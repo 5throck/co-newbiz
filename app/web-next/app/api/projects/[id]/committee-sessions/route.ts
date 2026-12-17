@@ -41,10 +41,12 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   // A panel lists only its own committee's sessions: `committeeKey` and/or `gate` narrow the list.
   const filter = sessionListFilterFromQuery(query);
   if (filter === null) return badRequest("invalid_request", "committeeKey and gate must be identifiers.");
+  const locale = await resolveRequestLocale(request, auth.auth, { db: getDb() });
   const sessions = listCommitteeSessions(id, "project", {
     sessionId: query.get("sessionId") || undefined,
     afterSeq: afterRaw === null ? undefined : Number(afterRaw),
     ...filter,
+    locale,
   });
   return ok({ sessions }, 200, { count: sessions.length });
 }

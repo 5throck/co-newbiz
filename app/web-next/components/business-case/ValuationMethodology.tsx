@@ -10,14 +10,14 @@
 import type { TranslatorFn } from "../../i18n/config.ts";
 import { fmtNpvEok } from "@/lib/npv-format";
 import { irrGuardBand, IRR_GUARD_DIAGNOSTIC_KEY, IRR_GUARD_LABEL_KEYS } from "@/lib/irr-guard";
-import { ANCHOR_SCOPE_CONFIDENCE_NOTE, type AnchorScopeFlag } from "@/lib/anchor-scope";
+import type { AnchorScopeFlag } from "@/lib/anchor-scope";
 import { captureSourceLabel, isShareUnsourced } from "@/lib/share-guard";
 import { useEffect, useState } from "react";
 import { api } from "../../lib/api.ts";
-import { KRW_MILLIONS_UNIT, formatPct } from "../../lib/format.ts";
+import { KRW_MILLIONS_UNIT, formatInteger, formatNumber, formatPct } from "../../lib/format.ts";
 import { noteNumber, parseSimNote } from "../../lib/sim-note.ts";
 import { s5ParamLinkage, type S5ParamKey } from "../../lib/s5-linkage-labels.ts";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 
 interface MethodCase {
   id: string;
@@ -60,8 +60,8 @@ interface ResolvedParams {
 // lib/format.ts (docs/guidelines/number-format.md), never a call-site toFixed.
 // Ramp-up curve steps stay ratios on purpose (a utilisation of 0.4 → 0.7).
 const pct1 = (v: number) => formatPct(v);
-const eok = (krwM: number, t: TranslatorFn) =>
-  t("p1HundredMillionKrw", { p1: (krwM / 100).toLocaleString("ko-KR", { maximumFractionDigits: 1 }) });
+const eok = (krwM: number, t: TranslatorFn, locale: string) =>
+  t("p1HundredMillionKrw", { p1: formatNumber(krwM / 100, locale, { maximumFractionDigits: 1 }) });
 
 export function ValuationMethodology({
   projectId,
@@ -78,6 +78,7 @@ export function ValuationMethodology({
   const t = useTranslations("stages.s8.valuationMethodology");
   const tr = useTranslations();
   const tc = useTranslations("common");
+  const locale = useLocale();
   const [params, setParams] = useState<ResolvedParams | null>(null);
   const [s5Run, setS5Run] = useState<{ drawCount: number } | null>(null);
   const [anchorScope, setAnchorScope] = useState<AnchorScopeFlag | null>(null);
@@ -184,7 +185,7 @@ export function ValuationMethodology({
                       <span
                         className="status-chip status-amber"
                         data-testid="methodology-anchor-scope-flag"
-                        title={`${anchorScope.reason} — ${ANCHOR_SCOPE_CONFIDENCE_NOTE}`}
+                        title={`${anchorScope.reason} — ${anchorScope.confidence_note}`}
                       >
                         {anchorScope.label}
                       </span>{" "}
@@ -199,16 +200,16 @@ export function ValuationMethodology({
                         className="status-chip status-amber"
                         data-testid="methodology-share-unsourced-flag"
                         title={t("p1NotAMarketShare", {
-                          p1: captureSourceLabel(params.captureSource, params.captureRate),
+                          p1: captureSourceLabel(params.captureSource, params.captureRate, locale),
                         })}
                       >
-                        {captureSourceLabel(params.captureSource, params.captureRate)}
+                        {captureSourceLabel(params.captureSource, params.captureRate, locale)}
                       </span>
                     </div>
                   )}
                 </td>
                 <td className="col-num mono-num">
-                  {revLine ? eok(revLine.annual_amount_krw_m, t) : "—"}
+                  {revLine ? eok(revLine.annual_amount_krw_m, t, locale) : "—"}
                   {isAcquisition ? ` (${n.revenue_anchor ?? ""})` : ""}
                 </td>
               </tr>
@@ -240,7 +241,7 @@ export function ValuationMethodology({
                   {pnlBasis ? (
                     t("s5PlannedPnlAppliedUtilizationOnRevenueOnlyP1P2P3", {
                       p1: n.pnl_fallback ? t("ratioFallbackP1Yr", { p1: n.pnl_fallback }) : "",
-                      p2: preLaunchKrwM != null ? t("investmentP1", { p1: eok(preLaunchKrwM, t) }) : "",
+                      p2: preLaunchKrwM != null ? t("investmentP1", { p1: eok(preLaunchKrwM, t, locale) }) : "",
                       p3: preLaunchKrwM === 0 ? t("preLaunchInvestmentNotSpecifiedParens") : "",
                     })
                   ) : s5Basis ? (
@@ -287,7 +288,7 @@ export function ValuationMethodology({
                     : pnlBasis
                       ? preLaunchKrwM != null
                         ? t("p1P2", {
-                            p1: eok(preLaunchKrwM, t),
+                            p1: eok(preLaunchKrwM, t, locale),
                             p2: preLaunchKrwM === 0 ? t("investmentNotSpecified") : "",
                           })
                         : t("investmentTotal")
@@ -315,7 +316,7 @@ export function ValuationMethodology({
                 <td>{t("distributionOutput")}</td>
                 <td>{t("monteCarloReproducibleWithThe")}</td>
                 <td className="col-num mono-num">
-                  {iterations != null ? iterations.toLocaleString() + tc("timesUnit") : "—"}{" "}
+                  {iterations != null ? formatInteger(iterations, locale) + tc("timesUnit") : "—"}{" "}
                   {t("bottomMedianTopAndIrr")}
                 </td>
               </tr>

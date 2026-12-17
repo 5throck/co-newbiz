@@ -9,6 +9,7 @@ import {
 } from "../../../db/repositories/investment-simulation-run.repository.ts";
 import { s5SimStatusForProject, type S5SimStaleReason } from "./investment-simulation-s8.ts";
 import { getCurrentS5PlanPin, s5SourceReverted } from "./s5-plan-pin-s8.ts";
+import { catalogText } from "./localization/prose.ts";
 
 /** none = no run at S5; unconfirmed = a run exists, nobody confirmed it; confirmed = confirmed, no S8 case reflects it yet. */
 export type S5ConnectSimState = "none" | "unconfirmed" | "confirmed" | "in_effect" | "stale";
@@ -25,23 +26,7 @@ export interface S5ConnectView {
   run: { id: string; drawCount: number } | null;
 }
 
-const LABEL: Record<S5ConnectSimState, string> = {
-  none: "실행 없음",
-  unconfirmed: "미확정",
-  confirmed: "확정됨 (사례에 아직 반영 안 됨)",
-  in_effect: "확정됨·반영됨",
-  stale: "재평가 필요",
-};
-
-const NEXT: Record<S5ConnectSimState, string | null> = {
-  none: "S5 탭에서 투자 시뮬레이션을 실행한 뒤 `가정 확정`을 누르고, S8에서 `자동 생성`을 다시 실행하세요.",
-  unconfirmed: "S5 탭에서 `가정 확정`을 누른 뒤 S8에서 `자동 생성`을 다시 실행하세요.",
-  confirmed: "S8에서 `자동 생성`을 다시 실행하면 확정된 S5 시뮬레이션이 사례에 반영됩니다.",
-  in_effect: null,
-  stale: "S8에서 `자동 생성`을 다시 실행하면 해소됩니다 (자동 재계산 없음).",
-};
-
-export function s5ConnectViewForProject(db: Database, projectId: string): S5ConnectView {
+export function s5ConnectViewForProject(db: Database, projectId: string, locale = "ko"): S5ConnectView {
   const proj = db.query("SELECT source_opportunity_id FROM md_project WHERE id = ?").get(projectId) as {
     source_opportunity_id: string | null;
   } | null;
@@ -74,7 +59,9 @@ export function s5ConnectViewForProject(db: Database, projectId: string): S5Conn
       run = pinnedRun?.confirmed_at ? { id: pinnedRun.id, drawCount: pinnedRun.draw_count } : null;
     }
   }
-  return { sim: { state, staleReason: status.reason, label: LABEL[state], nextStep: NEXT[state] }, run };
+  const label = catalogText(locale, `components.s5ConnectStatus.label.${state}`);
+  const nextStep = state === "in_effect" ? null : catalogText(locale, `components.s5ConnectStatus.next.${state}`);
+  return { sim: { state, staleReason: status.reason, label, nextStep }, run };
 }
 
 function safeRun(db: Database, opp: string, runId: string) {

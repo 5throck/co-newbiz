@@ -4,9 +4,11 @@ import { authenticate, requireBusinessActor } from "../../../../../lib/auth.ts";
 import { notFound, ok } from "../../../../../lib/envelope.ts";
 import { parseProfileEvidenceBody } from "../../../../../lib/profile-evidence-input.ts";
 import { appendAudit } from "../../../../../../../db/lib/access-control.ts";
+import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
 import { getDb } from "../../../../../../../db/client.ts";
 import { resolveCompanySubject, startCompanyProfilePipeline } from "../../../../../lib/company-profile-pipeline.ts";
 import { insertTargetEvidence, targetIdsForCompany } from "../../../../../lib/brownfield-targets.ts";
+import { catalogText } from "../../../../../lib/localization/prose.ts";
 
 export async function POST(request: Request, { params }: { params: Promise<{ companyId: string }> }) {
   const auth = authenticate(request);
@@ -18,6 +20,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ com
   if (denied) return denied;
   const { companyId } = await params;
   const db = getDb();
+  const outputLocale = await resolveRequestLocale(request, ctx, { db });
   const company = db.query("SELECT id, name_ko FROM md_company WHERE id = ?").get(companyId) as {
     id: string;
     name_ko: string;
@@ -36,6 +39,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ com
   startCompanyProfilePipeline(db, resolveCompanySubject(db, companyId), ctx.userId, {
     sourceUrls: evidence.sourceUrls,
     companyNote: evidence.companyNote,
+    outputLocale,
   });
   // 재분석 시점 근거 — 이 회사에 연결된 brownfield 후보 전체의 타임라인에
   // 적립한다(사용자 결정, 2026-09-16: 등록·재분석 시 정보를 구조적으로 보존).
@@ -45,9 +49,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ com
     insertTargetEvidence(db, {
       targetId,
       kind: "analysis",
-      title: `회사 AI 프로파일 재분석 실행 — ${company.name_ko}`,
-      detail:
-        "완료 시 회사 프로파일 버전(company_profile_version, append-only)으로 저장됩니다 — 후보 상세 SWOT·출처 탭에서 참고할 수 있습니다.",
+      title: catalogText(outputLocale, "components.routeTexts.profileReanalysisTitle", { company: company.name_ko }),
+      detail: catalogText(outputLocale, "components.routeTexts.profileReanalysisDetail"),
       sourceKind: "profile",
       createdBy: ctx.userId,
     });

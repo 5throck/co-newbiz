@@ -12,6 +12,7 @@
 // aggregation route may be added later (design §13).
 
 import { gateDisplayName } from "./review/review-display.ts";
+import { catalogText } from "./localization/prose.ts";
 
 export type InboxKind = "gate_proposal" | "decision_proposal" | "gate_hold" | "closure_precondition" | "notification";
 
@@ -53,9 +54,9 @@ export const countOpenDecisions = (items: readonly InboxItem[]): number =>
   items.filter((i) => i.kind !== "notification").length;
 
 export const SEVERITY_LABEL: Record<InboxSeverity, string> = {
-  high: "긴급",
-  medium: "보통",
-  low: "낮음",
+  high: catalogText("ko", "components.inbox.severity.high"),
+  medium: catalogText("ko", "components.inbox.severity.medium"),
+  low: catalogText("ko", "components.inbox.severity.low"),
 };
 
 const SEVERITY_RANK: Record<InboxSeverity, number> = { high: 0, medium: 1, low: 2 };
@@ -177,13 +178,16 @@ function dealNameOf(pipeline: PipelineSrc | undefined, id: string): string {
   return p ? (p.projectName ?? p.projectNo) : id;
 }
 
-function proposalTitle(p: ProposalSrc): string {
+function proposalTitle(p: ProposalSrc, locale = "ko"): string {
   if (p.kind === "gate_decision") {
     const gate = String(p.payload.gate ?? "");
     const dec = String(p.payload.decision ?? "").toUpperCase();
-    return `${gateDisplayName(gate)} 게이트 — ${dec} 제안 확인`;
+    return catalogText(locale, "components.inbox.proposalTitle.gateDecision", {
+      gate: gateDisplayName(gate, locale),
+      decision: dec,
+    });
   }
-  return `${p.kind.replaceAll("_", " ")} 제안 확인`;
+  return catalogText(locale, "components.inbox.proposalTitle.generic", { kind: p.kind.replaceAll("_", " ") });
 }
 
 /** Deep link carried in the notification payload (same-origin path only); else the generic project fallback. */
@@ -210,7 +214,7 @@ function notificationSummary(n: NotificationSrc): string {
 }
 
 /** Pure merge — unit-tested. Sorted by severity, then oldest first. */
-export function buildInbox(src: InboxSources, nowMs: number = Date.now()): InboxItem[] {
+export function buildInbox(src: InboxSources, nowMs: number = Date.now(), locale = "ko"): InboxItem[] {
   const items: InboxItem[] = [];
   for (const p of src.proposals ?? []) {
     if (p.status !== "pending") continue;
@@ -224,7 +228,7 @@ export function buildInbox(src: InboxSources, nowMs: number = Date.now()): Inbox
       gate: p.kind === "gate_decision" ? String(p.payload.gate ?? "") || undefined : undefined,
       dealName: dealNameOf(src.pipeline, p.entity_id),
       stage: p.stage_id,
-      title: proposalTitle(p),
+      title: proposalTitle(p, locale),
       ageDays: age,
       severity: hoursLeft <= 24 ? "high" : "medium",
       href: `/proposals/${encodeURIComponent(p.id)}/confirm`,
@@ -242,7 +246,7 @@ export function buildInbox(src: InboxSources, nowMs: number = Date.now()): Inbox
       gate: h.gate,
       dealName: h.label,
       stage: null,
-      title: `${gateDisplayName(h.gate)} 게이트 HOLD 해소 대기`,
+      title: catalogText(locale, "components.inbox.holdTitle", { gate: gateDisplayName(h.gate, locale) }),
       ageDays: h.ageDays,
       severity: h.ageDays >= 14 ? "high" : h.ageDays >= 7 ? "medium" : "low",
       href: gateHoldHref(h),
@@ -258,7 +262,7 @@ export function buildInbox(src: InboxSources, nowMs: number = Date.now()): Inbox
       entityType: "project",
       dealName: p.projectName ?? p.projectNo,
       stage: "S12",
-      title: `선결조건 미충족: ${p.blockers[0]}`,
+      title: catalogText(locale, "components.inbox.closureTitle", { blocker: p.blockers[0] }),
       ageDays: 0,
       severity: "medium",
       href: `/projects/${encodeURIComponent(p.projectId)}/portfolio`,

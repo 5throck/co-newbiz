@@ -158,8 +158,8 @@ describe("stage tabs", () => {
     const s12 = STAGE_TAB_GROUPS.find((g) => g.stage === "S12")!;
     expect([...s12.tabs, ...s12.more].map((t) => t.seg)).not.toContain("/charter");
     expect(PROJECT_COMMON_TABS).toEqual([
-      { seg: "/charter", label: "추진계획(차터)" },
-      { seg: "/milestones", label: "마일스톤" },
+      { seg: "/charter", label: "추진계획(차터)", labelKey: "components.stageTabs.tab.charter" },
+      { seg: "/milestones", label: "마일스톤", labelKey: "components.stageTabs.tab.milestones" },
     ]);
   });
 

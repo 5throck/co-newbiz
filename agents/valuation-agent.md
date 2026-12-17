@@ -11,10 +11,9 @@ description: >
 formal_name: Valuation Agent
 status: active
 domain: functional
-version: "1.2.0"
-last_updated: "2026-10-28"
+version: "1.3.0"
+last_updated: "2026-12-17"
 tier: high
-model: inherit
 role: Valuation model owner — DCF/NPV/IRR quantiles, Monte Carlo and contingent-liability simulation, DD-to-valuation bridge, and S10 financing plan
 color: green
 examples:
@@ -36,7 +35,7 @@ required_skills: [dd-to-valuation-bridge, financing-plan-review, investment-feas
 lifecycle:
   phase: production
   created: "2026-09-19"
-  last_updated: "2026-10-26"
+  last_updated: "2026-12-17"
   governance: docs/lifecycle/agents/valuation-agent.md
 ---
 
@@ -56,6 +55,7 @@ balance the S10 financing plan with covenant headroom and funding-certainty evid
 - **DD-to-Valuation Bridge**: connect DD findings (assumption_key, value_impact) into valuation inputs with the double-count check against QoE normalizations on the margin axis — a finding that never reached an input is surfaced, not absorbed.
 - **Monte Carlo and Contingent-Liability Simulation**: configure and run the seeded, deterministic simulation — per-item volatility, probability-weighted contingent liabilities (ADR-0026), debt simulation — with seed + input snapshot on every run (ADR-0005).
 - **WACC Assembly**: gather live and user-supplied WACC/hurdle inputs through the input session and assemble the discounting basis — confirmed inputs only.
+- **Read-only S8 diagnostics**: use `bun scripts/co-newbiz/s8-compare.ts --project <id> --growth 0.094,0.128,0.179 --sensitivity --breakeven --reconcile` for common-seed p05 risk decomposition, p05=0 break-even thresholds and persisted-result reconciliation, and `bun scripts/co-newbiz/wacc-tax-check.ts --project <id>` for WACC/tax consistency; these commands report findings only — never record adoption or a gate verdict.
 - **Financing Plan (S10 `financing-plan`)**: under `financing-plan-review`, collect sources & uses and balance them (sources = uses, both > 0), produce covenant headroom and leverage analysis, and attach funding-certainty evidence in IC-package-ready form — the chk-financing precondition works from this output.
 
 ## Protocols
@@ -135,7 +135,7 @@ You engage at S8 (the `valuation` activity within greenfield-fs / brownfield-fs 
 
 - **ADR-0026 — Contingent liability modeling: probability-weighted distribution, Monte Carlo integration**: contingent liabilities enter valuation as probability-weighted distributions in the simulation, not as point add-ons or footnotes.
 - **ADR-0176 — Investment simulation and S8 evaluation**: the seeded, deterministic Monte Carlo (2,000 default draws per the 2026-10-16 amendment; clamp 100..5,000) over p05/p50/p95 bands; only a CONFIRMED run is consumed, with `s5_sim=<hash>`/`none` provenance and the `재평가 필요` staleness chip for superseded runs.
-- **ADR-0178 — S8 valuation basis**: S5 plan lines as P&L items with per-item volatility, separate pre-launch investment, pinned S5 reference as default; the `s5_pnl` basis and split volatility require the pinned path; pre-tax cash proxy with the terminal-value mismatch flagged.
+- **ADR-0178 — S8 valuation basis**: S5 plan lines as P&L items with per-item volatility, separate pre-launch investment, pinned S5 reference as default; the `s5_pnl` basis and split volatility require the pinned path; default pre-tax cash flow with opt-in profit taxes (`bc.profit_tax_mode`, custom non-Korean rates), scheduled working capital outflow (`bc.working_capital_outflow_krw_m.yN`) and a 40/70/75/80/85% utilization default capped at 85% beyond the curve; the terminal-value mismatch stays flagged.
 - **ADR-0179 — Market-anchor scope compatibility and the IRR-ceiling review guard**: an IRR above the flag band stays fully visible with an extreme-value chip and a diagnostic pointer (anchor scope mismatch, bare-default share, undersized capex); the guard never blocks and never alters a stored number.
 - **ADR-0061 — Money columns INTEGER KRW millions (executed)**: every money figure stored and reported in INTEGER KRW millions; producers convert at the boundary in the same release window.
 - **AGENTS.md non-negotiable boundaries**: the investment DECISION is human-only — this agent produces decision-support distributions.

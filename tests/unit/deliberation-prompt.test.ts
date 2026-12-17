@@ -58,29 +58,19 @@ describe("flag", () => {
   });
 });
 
-describe("flag off — pre-ADR-0196 prompt, byte-identical", () => {
-  test("round 1 and round 2 match the legacy text exactly", () => {
+describe("flag off — registry prompt shape (English template, locale directive in system)", () => {
+  test("round 1 and round 2 carry the review topic and other members' prior positions", () => {
     const r1 = deliberationPrompt(member, "안건 A", [], 1);
-    expect(r1).toBe(
-      "당신은 'market-intelligence-agent' 위원입니다. 아래 검토/안건에 대한 입장을 작성하세요.\n\n## 검토/안건\n안건 A",
-    );
+    expect(r1).toContain("You are the committee member 'market-intelligence-agent'");
+    expect(r1).toContain("## Review topic\n안건 A");
+    expect(r1).not.toContain("## Response rules");
     const r2 = deliberationPrompt(member, "안건 A", [round1], 2);
-    expect(r2).toBe(
-      [
-        "당신은 'market-intelligence-agent' 위원입니다. 아래 검토/안건에 대한 입장을 작성하세요.",
-        "",
-        "## 검토/안건",
-        "안건 A",
-        "",
-        "## 타 위원 이전 라운드 입장 (전문)",
-        "",
-        "### risk-officer",
-        round1[1].positionMd,
-        "",
-        "### legal-counsel",
-        "LEGAL R1 VERBATIM",
-      ].join("\n"),
-    );
+    expect(r2).toContain("## Review topic\n안건 A");
+    expect(r2).toContain("## Other members' prior-round positions — round 1 (full text)");
+    expect(r2).toContain("### risk-officer");
+    expect(r2).toContain(round1[1].positionMd);
+    expect(r2).toContain("### legal-counsel");
+    expect(r2).toContain("LEGAL R1 VERBATIM");
     expect(r2).not.toContain("MY OWN R1 STANCE");
   });
 
@@ -102,7 +92,7 @@ describe("responsive rounds on", () => {
 
   test("round 2 carries own previous position, peers verbatim, and the response contract", () => {
     const p = deliberationPrompt(member, "안건 A", [round1], 2, { responsive: true });
-    expect(p).toContain("## 내 이전 입장 (라운드 1)");
+    expect(p).toContain("## My previous position (round 1)");
     expect(p).toContain("MY OWN R1 STANCE");
     // Peers verbatim — full text, including the position-meta tail inside it.
     expect(p).toContain(round1[1].positionMd);
@@ -110,24 +100,24 @@ describe("responsive rounds on", () => {
     // Own text appears once, only under the own-position heading.
     expect(p.split("MY OWN R1 STANCE").length - 1).toBe(1);
     // Contract: named peers, answer questions, stance-change line, meta fields.
-    expect(p).toContain("## 응답 규칙 (라운드 2");
+    expect(p).toContain("## Response rules (round 2 — live meeting");
     expect(p).toContain("agree");
     expect(p).toContain("rebut");
     expect(p).toContain("ask");
-    expect(p).toContain("지명 가능한 seat: risk-officer, legal-counsel");
-    expect(p).toContain("지난 라운드에 당신에게 던져진 질문에는 모두 답하세요");
+    expect(p).toContain("Seats you may name: risk-officer, legal-counsel");
+    expect(p).toContain("Answer every question that was put to you in the previous round.");
     expect(p).toContain("Stance change:");
     expect(p).toContain("responds_to");
     expect(p).toContain("stance_changed");
     // No agenda → no agenda section, no off-agenda line, no issues field.
-    expect(p).not.toContain("## 안건 쟁점");
+    expect(p).not.toContain("## Agenda issues");
     expect(p).not.toContain("New issue:");
     expect(p).not.toContain('"issues"');
   });
 
   test("env flag alone switches the prompt (no opts)", () => {
     process.env[ENV] = "1";
-    expect(deliberationPrompt(member, "안건 A", [round1], 2)).toContain("## 응답 규칙");
+    expect(deliberationPrompt(member, "안건 A", [round1], 2)).toContain("## Response rules");
   });
 
   test("with an agenda: issues listed, stay-on-agenda + New issue rule, issues field", () => {
@@ -136,17 +126,17 @@ describe("responsive rounds on", () => {
       { id: "I2", title: "인증 이전 가능성" },
     ];
     const p = deliberationPrompt(member, "안건 A", [round1], 2, { responsive: true, agenda });
-    expect(p).toContain("## 안건 쟁점 (의장 제안)");
-    expect(p).toContain("- I1: 수요 전제 신뢰도 (쟁점 분분; 제기: risk-officer)");
+    expect(p).toContain("## Agenda issues (chair proposal)");
+    expect(p).toContain("- I1: 수요 전제 신뢰도 (contested; Raised by: risk-officer)");
     expect(p).toContain("- I2: 인증 이전 가능성");
     expect(p).toContain("New issue:");
     expect(p).toContain('"issues":["I1"]');
     // Topic first, then agenda, then own position, then peers, then contract.
     const idx = (s: string) => p.indexOf(s);
-    expect(idx("## 검토/안건")).toBeLessThan(idx("## 안건 쟁점"));
-    expect(idx("## 안건 쟁점")).toBeLessThan(idx("## 내 이전 입장"));
-    expect(idx("## 내 이전 입장")).toBeLessThan(idx("## 타 위원 이전 라운드 입장"));
-    expect(idx("## 타 위원 이전 라운드 입장")).toBeLessThan(idx("## 응답 규칙"));
+    expect(idx("## Review topic")).toBeLessThan(idx("## Agenda issues"));
+    expect(idx("## Agenda issues")).toBeLessThan(idx("## My previous position"));
+    expect(idx("## My previous position")).toBeLessThan(idx("## Other members' prior-round positions"));
+    expect(idx("## Other members' prior-round positions")).toBeLessThan(idx("## Response rules"));
   });
 
   test("own previous position is the most recent one the member spoke", () => {
@@ -155,7 +145,7 @@ describe("responsive rounds on", () => {
       { memberKey: "risk-officer", positionMd: "RISK R2 VERBATIM" },
     ];
     const p = deliberationPrompt(member, "안건 A", [round1, round2], 3, { responsive: true });
-    expect(p).toContain("## 내 이전 입장 (라운드 2)");
+    expect(p).toContain("## My previous position (round 2)");
     expect(p).toContain("MY OWN R2 STANCE");
     expect(p).not.toContain("MY OWN R1 STANCE");
     expect(p).toContain("RISK R1 VERBATIM");
@@ -164,7 +154,7 @@ describe("responsive rounds on", () => {
 
   test("a member with no prior position gets no own-position section", () => {
     const p = deliberationPrompt({ agentKey: "newcomer" }, "안건 A", [round1], 2, { responsive: true });
-    expect(p).not.toContain("## 내 이전 입장");
+    expect(p).not.toContain("## My previous position");
     expect(p).toContain("RISK R1 VERBATIM");
   });
 
@@ -176,7 +166,7 @@ describe("responsive rounds on", () => {
       ],
     ];
     const p = deliberationPrompt(member, "안건 A", solo, 2, { responsive: true });
-    expect(p).toContain("위원 1명 이상을 seat key로 지명");
+    expect(p).toContain("Name at least 1 colleague(s) by seat key");
   });
 });
 
@@ -218,7 +208,7 @@ describe("peer paste cap", () => {
     const p = deliberationPrompt(member, "A", small, 3, { responsive: true });
     expect(p).toContain("RISK R1 VERBATIM");
     expect(p).toContain("RISK R2 VERBATIM");
-    expect(p).not.toContain("분량 상한");
+    expect(p).not.toContain("length cap");
   });
 
   test("over the cap: latest round verbatim, earlier rounds collapse to position-meta lines", () => {
@@ -229,20 +219,20 @@ describe("peer paste cap", () => {
     // Earlier round (1) — text dropped, meta kept.
     expect(p).not.toContain("RISK-R1-FULL");
     expect(p).not.toContain("LEGAL-R1-FULL");
-    expect(p).toContain("라운드 1 — 분량 상한으로 position-meta 요약만");
+    expect(p).toContain("## Other members' prior-round positions — round 1 (meta only due to the length cap)");
     expect(p).toContain('- risk-officer: {"recommendation":"kill","confidence":80,"veto_dissent":true}');
     expect(p).toContain(
       '- legal-counsel: {"recommendation":"go","confidence":70,"responds_to":[{"seat":"risk-officer","act":"rebut","issue":"I1"}],"stance_changed":true}',
     );
     // Own position and the contract are never capped.
     expect(p).toContain("own r2");
-    expect(p).toContain("## 응답 규칙");
+    expect(p).toContain("## Response rules");
   });
 
   test("a single over-cap latest round is still delivered in full", () => {
     const p = deliberationPrompt(member, "A", [mk(1)], 2, { responsive: true, peerTokenCap: 10 });
     expect(p).toContain(big("RISK-R1-FULL"));
-    expect(p).not.toContain("분량 상한");
+    expect(p).not.toContain("length cap");
   });
 
   test("collapsed meta falls back to the tail stored inside replayed position text", () => {

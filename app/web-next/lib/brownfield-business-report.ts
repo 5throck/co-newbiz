@@ -28,15 +28,16 @@ import {
 import STOP_WORD_LIST from "./brownfield-evidence-stopwords.json";
 import type { DisclosureText } from "./dart-client.ts";
 import type { WebSource } from "./web-research.ts";
+import { catalogText } from "./localization/prose.ts";
 
 /** Bump to re-extract every report once (one fetch each) — the only re-fetch path for an existing rcept_no. */
 export const BUSINESS_REPORT_EXTRACTOR_VERSION = "br-2";
 
 const SECTION_LABEL_KO: Record<BusinessReportSectionKey, string> = {
-  main_products: "주요 제품 및 서비스",
-  facilities: "생산설비",
-  rnd: "연구개발활동",
-  ip: "지적재산권",
+  main_products: catalogText("ko", "components.brownfieldBusinessReport.section.main_products"),
+  facilities: catalogText("ko", "components.brownfieldBusinessReport.section.facilities"),
+  rnd: catalogText("ko", "components.brownfieldBusinessReport.section.rnd"),
+  ip: catalogText("ko", "components.brownfieldBusinessReport.section.ip"),
 };
 
 // Numbered-heading forms only: "2. 주요 제품 및 서비스", "가. 연구개발활동", "Ⅱ. ...", "2) ...", "(2) ...", optionally

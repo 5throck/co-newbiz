@@ -18,6 +18,14 @@ import { directionRecordKeys } from "../../../../../lib/universe-direction.ts";
 import { evalDraftView } from "../../../../../lib/brownfield-eval-draft-view.ts";
 import { opportunityGrandfathered } from "../../../../../lib/process-flow.ts";
 import { resolveS1Reference, s1ReferenceSummary } from "../../../../../lib/s1-reference.ts";
+import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
+import { resolveOutputLocale } from "../../../../../lib/stage-prose.ts";
+import { overlayLocalized } from "../../../../../lib/localization/read.ts";
+import { localizeProseDeep } from "../../../../../lib/localization/server-prose.ts";
+import { detectLegacyProse } from "../../../../../lib/localization/legacy-prose.ts";
+import { replaceLocalizedSourceRows } from "../../../../../lib/localization/source-writes.ts";
+import { enqueueEagerLocalizationJobs } from "../../../../../lib/localization/enqueue.ts";
+import type { Locale } from "../../../../../i18n/config.ts";
 
 export async function GET(request: Request, { params }: { params: Promise<{ oppId: string }> }) {
   const auth = authenticate(request);
@@ -42,17 +50,35 @@ export async function GET(request: Request, { params }: { params: Promise<{ oppI
   // count coverage), so flagging rows the engine counts as covered would put a
   // contradiction on the same screen. One engine rule, one exported helper.
   const grandfathered = opportunityGrandfathered(opp);
-  let universe: unknown = null;
+  let rawUniverse: unknown = null;
   try {
-    universe = opp.target_universe_json ? JSON.parse(opp.target_universe_json) : null;
+    rawUniverse = opp.target_universe_json ? JSON.parse(opp.target_universe_json) : null;
   } catch {
     /* treat as unset */
+  }
+  const locale = (await resolveRequestLocale(request, auth.auth, { db })) as Locale;
+  let universe: unknown = rawUniverse;
+  let legacyProse: ReturnType<typeof detectLegacyProse> | null = null;
+  if (rawUniverse && typeof rawUniverse === "object" && !Array.isArray(rawUniverse)) {
+    const hasRows = !!db
+      .query(
+        "SELECT 1 AS ok FROM localized_content WHERE entity_type = 'opportunity_target_universe' AND entity_id = ? AND superseded_at IS NULL LIMIT 1",
+      )
+      .get(oppId);
+    legacyProse = hasRows
+      ? { legacy: false, fields: [], language: null }
+      : detectLegacyProse("opportunity_target_universe", rawUniverse);
+    universe = localizeProseDeep(
+      overlayLocalized(rawUniverse, "opportunity_target_universe", oppId, locale, { db }),
+      locale,
+    );
   }
   const s1Ref = resolveS1Reference(db, oppId, { purpose: "industry_market" });
   return ok(
     {
       opportunity: { id: opp.id, name: opp.name },
       universe,
+      legacyProse,
       s1_reference: s1ReferenceSummary(s1Ref),
       checklist: screeningItems().map((i) => ({
         id: i.id,
@@ -91,6 +117,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ oppI
   });
   if (denied) return denied;
   const { oppId } = await params;
+  const outputLocale = resolveOutputLocale(await resolveRequestLocale(request, ctx, { db: getDb() }));
   const body = (await request.json().catch(() => null)) as {
     definition?: string;
     criteria?: string[];
@@ -142,8 +169,32 @@ export async function PUT(request: Request, { params }: { params: Promise<{ oppI
     // the first 600 chars of the raw JSON). Preserve-when-absent; null clears.
     ...directionRecordKeys(existing, body ?? {}),
   };
-  db.run("UPDATE opportunity SET target_universe_json = ? WHERE id = ?", [JSON.stringify(universe), oppId]);
-  appendAudit(db, { actor: ctx.userId, action: "target_universe.save", target: oppId, now: new Date().toISOString() });
+  const now = new Date().toISOString();
+  db.transaction(() => {
+    db.run("UPDATE opportunity SET target_universe_json = ? WHERE id = ?", [JSON.stringify(universe), oppId]);
+    replaceLocalizedSourceRows(db, {
+      entityType: "opportunity_target_universe",
+      entityId: oppId,
+      payload: universe,
+      locale: outputLocale,
+      createdBy: ctx.userId,
+      createdAt: now,
+    });
+  })();
+  try {
+    enqueueEagerLocalizationJobs(db, {
+      entityType: "opportunity_target_universe",
+      entityId: oppId,
+      sourceLocale: outputLocale,
+      createdBy: ctx.userId,
+    });
+  } catch (err) {
+    console.warn(
+      `[targets] eager localization enqueue failed for ${oppId}:`,
+      err instanceof Error ? err.message : String(err),
+    );
+  }
+  appendAudit(db, { actor: ctx.userId, action: "target_universe.save", target: oppId, now });
   return ok({ universe }, 200);
 }
 
@@ -173,7 +224,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ opp
     db,
     oppId,
     "brownfield",
-    "S6 대상 후보 등록은 Brownfield Route에서만 할 수 있습니다 — 이 기회의 현재 Route 결정은 Greenfield입니다.",
+    "S6 candidate registration is available only for a Brownfield route — this opportunity route is currently Greenfield.",
   );
   if (conflict) return conflict;
   // T-20261022-039: the Short List is the S8 subjectScope set (ADR-0143) —
@@ -182,7 +233,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ opp
   const promoted = promotedCarrierResponse(
     db,
     oppId,
-    "이 기회는 이미 프로젝트로 승격되었습니다 — Short List 변경은 승격 전에, 승격 후에는 ADR-0157 대상별 DD 경로로 수행합니다.",
+    "This opportunity has already been promoted to a project — change the Short List before promotion; after promotion use the ADR-0157 per-target DD path.",
   );
   if (promoted) return promoted;
   // design 2026-11-11 §5.1 (D3) — code-or-canonical duplicate match replaces

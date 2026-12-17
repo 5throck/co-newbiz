@@ -14,6 +14,7 @@ import {
 } from "../../../../../../../lib/committee-scorecard.ts";
 import { regenerateCommitteeMinutes } from "../../../../../../../lib/committee-session.ts";
 import { badRequest, fail, notFound, ok } from "../../../../../../../lib/envelope.ts";
+import { resolveRequestLocale } from "../../../../../../../lib/request-locale.ts";
 import { getDb } from "../../../../../../../../../db/client.ts";
 import { appendAudit } from "../../../../../../../../../db/lib/access-control.ts";
 
@@ -27,13 +28,15 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const { id, sessionId } = await params;
   if (!committeeSessionForProject(id, sessionId)) return notFound();
   if (!visibleProject(auth.auth, id, { includeClosed: true })) return notFound();
+  const db = getDb();
+  const locale = await resolveRequestLocale(request, auth.auth, { db });
   const format = new URL(request.url).searchParams.get("format");
   if (format === "json") {
-    const payload = buildCommitteeMinutesJson(getDb(), sessionId);
+    const payload = buildCommitteeMinutesJson(db, sessionId, locale);
     if (payload === null) return notFound();
     return ok(payload, 200);
   }
-  const minutes = buildCommitteeMinutes(getDb(), sessionId);
+  const minutes = buildCommitteeMinutes(db, sessionId, locale);
   if (minutes === null) return notFound();
   return new Response(minutes, {
     status: 200,
@@ -77,7 +80,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   }
   if (body?.regenerate === true) {
     try {
-      const draft = await regenerateCommitteeMinutes(sessionId);
+      const draft = await regenerateCommitteeMinutes(sessionId, ctx.userId);
       appendAudit(getDb(), {
         actor: ctx.userId,
         action: "committee_minutes.regenerate",

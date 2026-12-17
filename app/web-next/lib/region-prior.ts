@@ -29,6 +29,11 @@
 // owns the calls and the storage; this module owns the arithmetic and the rules.
 
 import { formatPct, pctPoints } from "./format.ts";
+import { catalogText } from "./localization/prose.ts";
+
+function rp(locale: string | null | undefined, suffix: string, params: Record<string, string | number> = {}): string {
+  return catalogText(locale ?? "ko", `components.regionPrior.${suffix}`, params);
+}
 import { legacyKoText, prose, type ProseRef } from "./localization/prose.ts";
 import { renderFragment } from "./prompts.ts";
 import { externalGroundingOfCandidate, type CandidateGroundingInput } from "./s1-grounding.ts";
@@ -171,19 +176,22 @@ const round3v = (v: number): number => Math.round(v * 1000) / 1000;
  *     an unattributed mapping is exactly the R1 risk (an LLM inventing a
  *     mapping the publication never made), so its absence is a rejection.
  */
-export function readRegionSplit(input: {
-  raw: Record<string, number> | null | undefined;
-  map?: string | null;
-  estimate: number;
-  /** Per-region $B figures, when the source published them alongside `%`. */
-  regionSplitB?: Record<string, number> | null;
-  /** Axis codes to read the split against (default: legacy six, D-5). */
-  codes?: readonly string[];
-}): RegionSplitResult {
+export function readRegionSplit(
+  input: {
+    raw: Record<string, number> | null | undefined;
+    map?: string | null;
+    estimate: number;
+    /** Per-region $B figures, when the source published them alongside `%`. */
+    regionSplitB?: Record<string, number> | null;
+    /** Axis codes to read the split against (default: legacy six, D-5). */
+    codes?: readonly string[];
+  },
+  locale = "ko",
+): RegionSplitResult {
   const raw = input.raw;
   const codes = input.codes && input.codes.length > 0 ? input.codes : PRIOR_REGION_CODES;
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
-    return { ok: false, code: "missing_regions", detail: "분해 없음" };
+    return { ok: false, code: "missing_regions", detail: rp(locale, "split.noSplit") };
   }
   const share: Record<string, number> = {};
   const missing: string[] = [];
@@ -199,15 +207,19 @@ export function readRegionSplit(input: {
     share[code] = v;
   }
   if (missing.length > 0) {
-    return { ok: false, code: "missing_regions", detail: `누락 ${missing.join(", ")}` };
+    return { ok: false, code: "missing_regions", detail: rp(locale, "split.missing", { missing: missing.join(", ") }) };
   }
   const sumPct = round3v(codes.reduce((a, c) => a + share[c], 0));
   if (Math.abs(sumPct - 100) > REGION_PRIOR_SUM_TOLERANCE_PP) {
-    return { ok: false, code: "sum_out_of_tolerance", detail: `합 ${formatPct(sumPct, { unit: "percent" })}` };
+    return {
+      ok: false,
+      code: "sum_out_of_tolerance",
+      detail: rp(locale, "split.sum", { sum: formatPct(sumPct, { unit: "percent" }) }),
+    };
   }
   const map = typeof input.map === "string" ? input.map.trim() : "";
   if (!map) {
-    return { ok: false, code: "unmapped_regions", detail: "원문 라벨 해석 미기록" };
+    return { ok: false, code: "unmapped_regions", detail: rp(locale, "split.unmapped") };
   }
   const splitB = input.regionSplitB;
   if (!splitB || typeof splitB !== "object") {
@@ -217,7 +229,11 @@ export function readRegionSplit(input: {
   for (const code of codes) {
     const v = (splitB as Record<string, unknown>)[code];
     if (!isFiniteNum(v) || v < 0) {
-      return { ok: false, code: "invalid_value", detail: `${code} 지역총액=${String(v)}` };
+      return {
+        ok: false,
+        code: "invalid_value",
+        detail: rp(locale, "split.regionTotal", { region: code, value: String(v) }),
+      };
     }
     sumB += v;
   }
@@ -226,7 +242,7 @@ export function readRegionSplit(input: {
     return {
       ok: false,
       code: "own_total_mismatch",
-      detail: `지역합 ${round3v(sumB)}$B ≠ 자체 총액 ${round3v(input.estimate)}$B`,
+      detail: rp(locale, "split.ownTotal", { sum: round3v(sumB), estimate: round3v(input.estimate) }),
     };
   }
   const ownTotalGapPct = input.estimate > 0 ? round4((Math.abs(sumB - input.estimate) / input.estimate) * 100) : 0;
@@ -421,7 +437,7 @@ function compareCandidates(a: CandidateEvaluation, b: CandidateEvaluation): numb
  */
 function evaluateCandidate(
   candidate: RegionPriorCandidate,
-  ctx: { anchorTotal: number; anchorYear: number; index: number; codes?: readonly string[] },
+  ctx: { anchorTotal: number; anchorYear: number; index: number; codes?: readonly string[]; locale?: string },
 ): CandidateEvaluation {
   const base = {
     candidate,
@@ -445,8 +461,8 @@ function evaluateCandidate(
       reason: `h_excluded:${grounding.reason ?? "ungrounded_source"}` as RegionPriorSkipReason,
       detail:
         grounding.reason === "llm_prior_ineligible"
-          ? "LLM 선험/recollection — 외부 근거 없음"
-          : "검증된 외부 출처 URL/증거 없음",
+          ? rp(ctx.locale, "candidate.llmPrior")
+          : rp(ctx.locale, "candidate.noVerifiedExternal"),
     };
   }
   // H1 — the anchor is USD revenue, so only a revenue-basis split is the same
@@ -457,7 +473,7 @@ function evaluateCandidate(
       ...base,
       admissible: false,
       reason: "h_excluded:unit_mismatch",
-      detail: `기준 ${basis || "미상"}`,
+      detail: rp(ctx.locale, "candidate.basis", { basis: basis || rp(ctx.locale, "candidate.basisUnknown") }),
     };
   }
   // H3 — a split more than N years from the anchor describes a different market.
@@ -472,7 +488,7 @@ function evaluateCandidate(
       ...base,
       admissible: false,
       reason: "h_excluded:period_far",
-      detail: `${candidate.year} vs 앵커 ${ctx.anchorYear}`,
+      detail: rp(ctx.locale, "candidate.period", { year: String(candidate.year ?? ""), anchor: ctx.anchorYear }),
     };
   }
   // H6 — a source whose own total is >50% off the anchor is talking about another
@@ -482,19 +498,22 @@ function evaluateCandidate(
       ...base,
       admissible: false,
       reason: "h_excluded:definition_far",
-      detail: `정의 거리 ${formatPct(base.definitionGapPct)}`,
+      detail: rp(ctx.locale, "candidate.definitionGap", { gap: formatPct(base.definitionGapPct) }),
     };
   }
   // H2 (coverage + sum) and H5 (self-consistency) live in readRegionSplit: a
   // missing region or an unrecorded mapping is a partial universe; a sum or
   // own-total failure is the source contradicting itself.
-  const split = readRegionSplit({
-    raw: candidate.regionSplit,
-    map: candidate.regionSplitMap,
-    estimate: candidate.estimate,
-    regionSplitB: candidate.regionSplitB,
-    codes: ctx.codes,
-  });
+  const split = readRegionSplit(
+    {
+      raw: candidate.regionSplit,
+      map: candidate.regionSplitMap,
+      estimate: candidate.estimate,
+      regionSplitB: candidate.regionSplitB,
+      codes: ctx.codes,
+    },
+    ctx.locale,
+  );
   if (!split.ok) {
     const reason: RegionPriorSkipReason =
       split.code === "missing_regions" || split.code === "unmapped_regions"
@@ -544,12 +563,13 @@ export function selectRegionPrior(input: {
   asOf?: string;
   /** Axis codes the split must cover (default: legacy six) — D-5/D-15. */
   codes?: readonly string[];
+  locale?: string;
 }): RegionPrior {
   const anchorYear = input.anchorYear ?? REGION_PRIOR_ANCHOR_YEAR;
   const asOf = input.asOf ?? new Date().toISOString().slice(0, 10);
   const codes = input.codes && input.codes.length > 0 ? input.codes : PRIOR_REGION_CODES;
   const evaluated = input.pool.map((c, index) =>
-    evaluateCandidate(c, { anchorTotal: input.anchorTotal, anchorYear, index, codes }),
+    evaluateCandidate(c, { anchorTotal: input.anchorTotal, anchorYear, index, codes, locale: input.locale }),
   );
   const withSplit = input.pool.filter((c) => c.regionSplit !== undefined && c.regionSplit !== null).length;
   const admissible = evaluated.filter((e) => e.admissible).sort(compareCandidates);
@@ -858,7 +878,7 @@ export function regionPriorSummaryRefs(prior: RegionPrior, deviation?: RegionPri
     return [
       prose("payload.s1.step3.prior.conflict", {
         label: s.label,
-        otherLabel: c?.label ?? "다른 출처",
+        otherLabel: c?.label ?? rp("ko", "otherSource"),
         gap: pctPoints(c?.maxGapPp ?? REGION_PRIOR_CONFLICT_PP, { unit: "percent" }),
       }),
     ];
@@ -958,33 +978,49 @@ const priorSourceName = (prior: RegionNoteInput["prior"]): string | null => {
  *   legacy_uniform    → the even split was a FALLBACK, not an adjustment
  * A conflict run must not read as a single agreed source (§6.2 chip).
  */
-export function composeRegionNote(input: RegionNoteInput): string {
+export function composeRegionNote(input: RegionNoteInput, locale = "ko"): string {
   const src = priorSourceName(input.prior);
   const p = input.priorWeight;
   const d = input.weightDeviationPp;
   const hasPrior = isFiniteNum(p) && isFiniteNum(d);
+  const adopted = rp(locale, "note.adoptedSource");
+  const anchorSource = rp(locale, "note.anchorSource");
   let basisClause: string;
   switch (input.basis) {
     case "prior":
       basisClause = hasPrior
-        ? `앵커 근거 ${src ?? "채택 출처"}의 권역 분해 ${formatPct(p, { unit: "percent" })} 인용(편차 ${signedPp(d)})`
-        : "앵커 근거의 권역 분해 인용 — 편차 기록 없음";
+        ? rp(locale, "note.priorCited", {
+            source: src ?? adopted,
+            weight: formatPct(p, { unit: "percent" }),
+            deviation: signedPp(d),
+          })
+        : rp(locale, "note.priorCitedNoDeviation");
       break;
     case "model":
       basisClause = hasPrior
-        ? `앵커 근거 ${src ?? "채택 출처"}의 권역 분해 ${formatPct(p, { unit: "percent" })} 대비 ${signedPp(d)}(모델 조정)`
-        : `채택 출처 ${src ?? "앵커 근거"}에 이 권역 분해가 없어 외부 대조 없는 모델 추정`;
+        ? rp(locale, "note.modelAdjusted", {
+            source: src ?? adopted,
+            weight: formatPct(p, { unit: "percent" }),
+            deviation: signedPp(d),
+          })
+        : rp(locale, "note.modelNoSourceSplit", { source: src ?? anchorSource });
       break;
     case "model_unexplained":
       basisClause = hasPrior
-        ? `앵커 근거 ${src ?? "채택 출처"}의 권역 분해 ${formatPct(p, { unit: "percent" })} 대비 ${signedPp(d)} — 근거 미제시`
-        : "앵커 근거의 권역 분해 대비 이탈 — 근거 미제시";
+        ? rp(locale, "note.modelUnexplained", {
+            source: src ?? adopted,
+            weight: formatPct(p, { unit: "percent" }),
+            deviation: signedPp(d),
+          })
+        : rp(locale, "note.modelUnexplainedNoSplit");
       break;
     case "ungrounded":
-      basisClause = "앵커 근거에 권역 분해가 없어 외부 벤치마크 없음 — 모델 추정";
+      basisClause = rp(locale, "note.ungrounded");
       break;
     case "legacy_uniform":
-      basisClause = `균등 분배 ${formatPct(input.evenSharePct, { unit: "percent" })} 폴백 산출물 — 조정 아님(이전 버전이 응답 없는 권역을 균등값으로 메운 잔재)`;
+      basisClause = rp(locale, "note.legacyUniform", {
+        share: formatPct(input.evenSharePct, { unit: "percent" }),
+      });
       break;
   }
   // A quotation and a fallback artifact have no model-estimate origin to state.
@@ -994,14 +1030,20 @@ export function composeRegionNote(input: RegionNoteInput): string {
   // disagree, so the note says so instead of implying a settled single source.
   const conflictClause =
     input.prior?.state === "conflict"
-      ? ` · 복수 근거 불일치 — ${input.prior.conflictWith?.map((c) => c.label).join("/") || "다른 출처"}와 어긋남, 채택 출처 ${src ?? "위 출처"} 기준·사람 판정 대기`
+      ? rp(locale, "note.conflict", {
+          others: input.prior.conflictWith?.map((c) => c.label).join("/") || rp(locale, "otherSource"),
+          source: src ?? rp(locale, "note.aboveSource"),
+        })
       : "";
   return (
-    `기계 산출: 가중치 ${formatPct(input.weight, { unit: "percent" })} — ${basisClause}` +
+    rp(locale, "note.machinePrefix", {
+      weight: formatPct(input.weight, { unit: "percent" }),
+      basis: basisClause,
+    }) +
     originClause +
     conflictClause +
-    ` · 앵커 $${input.anchorTotal.toFixed(2)}B × 가중치×믹스로 기준선 셀 구성(소수 3자리 반올림)` +
-    ` — ${input.modelSentence} — 검증 전`
+    rp(locale, "note.anchorAndBaseline", { anchor: input.anchorTotal.toFixed(2) }) +
+    rp(locale, "note.modelAndUnverified", { modelSentence: input.modelSentence })
   );
 }
 

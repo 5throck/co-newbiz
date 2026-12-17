@@ -15,10 +15,10 @@ import { ColGroup, ParamTable } from "../ui.tsx";
 import { useAuth } from "../../lib/auth-client.tsx";
 import { canWriteProject } from "../../lib/project-write-access.ts";
 import { s5ParamLinkage, type S5ParamKey } from "../../lib/s5-linkage-labels.ts";
-import { ANCHOR_SCOPE_CONFIDENCE_NOTE, type AnchorScopeFlag } from "../../lib/anchor-scope.ts";
+import type { AnchorScopeFlag } from "../../lib/anchor-scope.ts";
 import { captureSourceLabel, isShareUnsourced, shareUnsourcedLabel } from "../../lib/share-guard.ts";
-import { formatPct } from "../../lib/format.ts";
-import { useTranslations } from "next-intl";
+import { formatInteger, formatPct } from "../../lib/format.ts";
+import { useLocale, useTranslations } from "next-intl";
 
 // Mirrors EV_BAND_OPTIMISM_FLAG_FACTOR / EV_BAND_MAX_SANE / EV_BAND_SPREAD_FLAG_RATIO / ACQUISITION_EV_REVENUE_BAND in
 // lib/business-case-generator.ts (DB-bound module, not bundleable here); drift is caught by
@@ -83,6 +83,9 @@ function SourceChip({ source, kind, label }: { source: string; kind?: SourceKind
 }
 
 interface ResolvedParams {
+  workingCapitalOutflowKrwM?: number[];
+  profitTaxMode?: 0 | 1 | 2;
+  customProfitTaxRates?: { nationalPct: number; localPct: number; rationale: string };
   captureRate: number;
   captureSource: string;
   rampUp: number[];
@@ -238,6 +241,7 @@ function CurrentParamsTable({
   const tr = useTranslations();
   const t = useTranslations("stages.s8.paramsPanel");
   const tc = useTranslations("common");
+  const locale = useLocale();
   const gf = track === "greenfield";
   const pct1 = (v: number) => formatPct(v, { suffix: "" });
   const s5Source =
@@ -320,7 +324,7 @@ function CurrentParamsTable({
           source: (
             <SourceChip
               source={resolved.captureSource}
-              label={captureSourceLabel(resolved.captureSource, resolved.captureRate)}
+              label={captureSourceLabel(resolved.captureSource, resolved.captureRate, locale)}
             />
           ),
           s5Key: "capture",
@@ -330,15 +334,15 @@ function CurrentParamsTable({
                 <span
                   data-testid="params-share-unsourced-flag"
                   className="status-chip status-amber"
-                  title={t("p1NotAMarketShare", { p1: shareUnsourcedLabel(resolved.captureRate) })}
+                  title={t("p1NotAMarketShare", { p1: shareUnsourcedLabel(resolved.captureRate, locale) })}
                 >
-                  {shareUnsourcedLabel(resolved.captureRate)}
+                  {shareUnsourcedLabel(resolved.captureRate, locale)}
                 </span>
               )}{" "}
               {anchorScope && anchorScope.status !== "ok" && (
                 <span
                   data-testid="params-anchor-scope-flag"
-                  title={`${anchorScope.reason} — ${ANCHOR_SCOPE_CONFIDENCE_NOTE}`}
+                  title={`${anchorScope.reason} — ${anchorScope.confidence_note}`}
                 >
                   <span className="status-chip status-amber">{anchorScope.label}</span>{" "}
                   <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
@@ -438,7 +442,7 @@ function CurrentParamsTable({
         {
           key: "iterations",
           label: tc("iterations"),
-          value: resolved.iterations.toLocaleString(),
+          value: formatInteger(resolved.iterations, locale),
           numeric: true,
           unit: tc("timesUnit"),
           source: <SourceChip source={resolved.iterationsSource} />,
@@ -588,6 +592,7 @@ export function ParamsPanel({ projectId, onOpenTargets }: { projectId: string; o
   const tr = useTranslations();
   const t = useTranslations("stages.s8.paramsPanel");
   const tc = useTranslations("common");
+  const locale = useLocale();
   const [resolved, setResolved] = useState<ResolvedParams | null>(null);
   const [s5Run, setS5Run] = useState<{ id: string; drawCount: number } | null>(null);
   const [s5Pin, setS5Pin] = useState<S5PinStatusView | null>(null);
@@ -671,6 +676,7 @@ export function ParamsPanel({ projectId, onOpenTargets }: { projectId: string; o
     }
   }
 
+  const [workingCapital, setWorkingCapital] = useState("");
   // biome-ignore lint/correctness/useExhaustiveDependencies: load is keyed on projectId; t only feeds the error text — adding the translator would recreate load and refetch on translator identity churn
   const load = useCallback(async () => {
     try {
@@ -701,6 +707,12 @@ export function ParamsPanel({ projectId, onOpenTargets }: { projectId: string; o
     load();
   }, [load]);
 
+  const currentProfitTaxMode = Number(form.profit_tax_mode ?? resolved?.profitTaxMode ?? 0);
+  const nationalProfitTaxPct =
+    form.corporate_profit_tax_pct ?? resolved?.customProfitTaxRates?.nationalPct?.toString() ?? "";
+  const localProfitTaxPct =
+    form.local_corporate_profit_tax_pct ?? resolved?.customProfitTaxRates?.localPct?.toString() ?? "";
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setMessage(null);
@@ -711,10 +723,38 @@ export function ParamsPanel({ projectId, onOpenTargets }: { projectId: string; o
     }
     const params: Record<string, unknown> = {};
     for (const [key, raw] of Object.entries(form)) {
+      if (key === "corporate_profit_tax_pct" || key === "local_corporate_profit_tax_pct") continue;
       if (raw.trim() !== "") params[key] = Number(raw);
     }
-    const rampValues = ramp.filter((v) => v.trim() !== "");
-    if (rampValues.length > 0) params.ramp_up = rampValues.map((v) => Number(v));
+    if (
+      currentProfitTaxMode === 2 &&
+      (form.profit_tax_mode === "2" ||
+        form.corporate_profit_tax_pct !== undefined ||
+        form.local_corporate_profit_tax_pct !== undefined)
+    ) {
+      const taxRates = [nationalProfitTaxPct, localProfitTaxPct];
+      if (
+        taxRates.some(
+          (value) => value.trim() === "" || !Number.isFinite(Number(value)) || Number(value) < 0 || Number(value) > 100,
+        )
+      ) {
+        setError(t("profitTaxRatesInvalid"));
+        return;
+      }
+      params.profit_tax_mode = 2;
+      params.corporate_profit_tax_pct = Number(nationalProfitTaxPct);
+      params.local_corporate_profit_tax_pct = Number(localProfitTaxPct);
+    }
+    const rampValues = ramp.map((v) => (v.trim() === "" ? null : Number(v)));
+    if (rampValues.some((v) => v !== null)) params.ramp_up = rampValues;
+    if (workingCapital.trim() !== "") {
+      const values = workingCapital.split(",").map((v) => v.trim());
+      if (values.length > 50 || values.some((v) => v === "" || !Number.isFinite(Number(v)))) {
+        setError(t("workingCapitalInvalid"));
+        return;
+      }
+      params.working_capital_outflow_krw_m = values.map(Number);
+    }
     if (Object.keys(params).length === 0) {
       setError(t("enterAtLeastOneValue"));
       return;
@@ -726,6 +766,7 @@ export function ParamsPanel({ projectId, onOpenTargets }: { projectId: string; o
       );
       setMessage(t("savedP1KeysRunP2", { p1: res.data.written.length, p2: res.data.run_id }));
       setForm({});
+      setWorkingCapital("");
       setRamp(["", "", "", "", ""]);
       setRationale("");
       load();
@@ -909,6 +950,57 @@ export function ParamsPanel({ projectId, onOpenTargets }: { projectId: string; o
                 onChange={(e) => setForm({ ...form, growth_terminal: e.target.value })}
                 placeholder="0.03"
               />
+            </label>
+            <label className="grid gap-1 text-sm">
+              {t("profitTaxMode")}
+              <select
+                className="form-input"
+                value={String(currentProfitTaxMode)}
+                onChange={(e) => setForm({ ...form, profit_tax_mode: e.target.value })}
+              >
+                <option value="0">{t("profitTaxDisabled")}</option>
+                <option value="1">{t("profitTaxEnabled")}</option>
+                <option value="2">{t("profitTaxCustom")}</option>
+              </select>
+              <span>{t("profitTaxProxy")}</span>
+            </label>
+            {currentProfitTaxMode === 2 && (
+              <>
+                <label className="grid gap-1 text-sm">
+                  {t("corporateProfitTaxPct")}
+                  <input
+                    className="form-input"
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="any"
+                    value={nationalProfitTaxPct}
+                    onChange={(e) => setForm({ ...form, corporate_profit_tax_pct: e.target.value })}
+                  />
+                </label>
+                <label className="grid gap-1 text-sm">
+                  {t("localCorporateProfitTaxPct")}
+                  <input
+                    className="form-input"
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="any"
+                    value={localProfitTaxPct}
+                    onChange={(e) => setForm({ ...form, local_corporate_profit_tax_pct: e.target.value })}
+                  />
+                </label>
+              </>
+            )}
+            <label className="grid gap-1 text-sm">
+              {t("workingCapitalOutflow")}
+              <input
+                className="form-input"
+                value={workingCapital}
+                onChange={(e) => setWorkingCapital(e.target.value)}
+                placeholder="0, 0, 0, 0, 0"
+              />
+              <span>{resolved?.workingCapitalOutflowKrwM?.join(", ") || "—"}</span>
             </label>
             <label className="grid gap-1 text-sm">
               {t("growthRateOverrideRatio")}
@@ -1194,7 +1286,11 @@ export function ParamsPanel({ projectId, onOpenTargets }: { projectId: string; o
               caption={t("simulationRunConditions")}
               labelHeader={t("conditions")}
               rows={[
-                { label: tc("iterations"), value: (snapshot.iterations ?? 0).toLocaleString(), unit: tc("timesUnit") },
+                {
+                  label: tc("iterations"),
+                  value: formatInteger(snapshot.iterations ?? 0, locale),
+                  unit: tc("timesUnit"),
+                },
                 { label: t("paybackPeriod2"), value: String(snapshot.horizon_years), unit: tc("year") },
                 {
                   label: t("discountRate"),

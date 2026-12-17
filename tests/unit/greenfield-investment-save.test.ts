@@ -276,7 +276,7 @@ describe("UI structure: one grid, shared columns, chips in-row, own save button"
     expect(koOf("common.krwMillionUnit")).toBe("백만원");
     expect(scope).toContain(normSrc("{CURRENCY_LABEL(tr).KRW}</option>"));
     // 2026-10-18: the linked row's period select now carries the full vocabulary (map-rendered).
-    expect(scope).toContain(normSrc("(Object.keys(PERIOD_LABEL) as BcPeriod[]).map((p2) =>"));
+    expect(scope).toContain(normSrc("(Object.keys(PERIOD_LABEL(tr)) as BcPeriod[]).map((p2) =>"));
     expect(scope).toContain(normSrc('{t("viewJudgement")}\n                                  </button>'));
     expect(koOf("stages.s5.stage.viewJudgement")).toBe("판정 보기");
     expect(scope).toContain(normSrc('{t("unreflect2")}</button>'));
@@ -350,7 +350,7 @@ describe("save button wiring: lines-only payload, dirty tracking, success note",
     expect(s).toContain(normSrc("business_case_lines: [metaEntry(), ...body.business_case_lines.map"));
     expect(s).toContain(normSrc("amount_mismatch"));
     expect(s).toContain(
-      normSrc('setLinesNote(t("p1ItemSSavedTotal", { p1: savedCount, p2: formatKrwM(invTotals.grandKrwM) }))'),
+      normSrc('setLinesNote(t("p1ItemSSavedTotal", { p1: savedCount, p2: formatKrwM(invTotals.grandKrwM, locale) }))'),
     );
     expect(koOf("stages.s5.stage.p1ItemSSavedTotal")).toBe("{p1}건 저장 · 합계 {p2}");
     expect(s).toContain(normSrc("investDirty ||"));

@@ -28,7 +28,9 @@ import { appendAudit } from "../../../../../../../db/lib/access-control.ts";
 import { authenticate, requireBusinessActor } from "../../../../../lib/auth.ts";
 import { notFound, ok } from "../../../../../lib/envelope.ts";
 import { completeOrFallback, type LlmOrFallback } from "../../../../../lib/llm.ts";
-import { systemMessage } from "../../../../../lib/prompts.ts";
+import { renderPrompt } from "../../../../../lib/prompts.ts";
+import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
+import { stageText } from "../../../../../lib/stage-prose.ts";
 import { trackConflictResponse } from "../../../../../lib/route-track-guard.ts";
 import {
   buildDraftProvenance,
@@ -39,7 +41,7 @@ import {
   s1StructureLines,
   s1UnsetLabel,
   s3CapabilityLines,
-  STALE_PIN_FALLBACK_LINE,
+  stalePinFallbackLine,
   stageFinancialsLines,
   type StageFinancialRow,
 } from "../../../../../lib/brownfield-universe.ts";
@@ -75,6 +77,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ opp
   if (denied) return denied;
   const { oppId } = await params;
   const db = getDb();
+  const outputLocale = await resolveRequestLocale(request, auth.auth, { db });
   const opp = db.query("SELECT id, name, market_scope, capability_gap_json FROM opportunity WHERE id = ?").get(oppId) as
     | { id: string; name: string; market_scope: string | null; capability_gap_json: string | null }
     | undefined;
@@ -88,7 +91,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ opp
     db,
     oppId,
     "brownfield",
-    "S6 선정 기준 초안 생성은 Brownfield Route에서만 할 수 있습니다 — 이 기회의 현재 Route 결정은 Greenfield입니다.",
+    "The S6 selection-criteria draft is available only for a Brownfield route — this opportunity route is currently Greenfield.",
   );
   if (conflict) return conflict;
 
@@ -100,30 +103,30 @@ export async function POST(request: Request, { params }: { params: Promise<{ opp
   if (s1.row) {
     // S1 identity + grade line, then the S1-declared structure blocks — every
     // line goes into the manifest AND the user message (§4.2).
-    const s1Line = s1ManifestLine(s1);
+    const s1Line = s1ManifestLine(s1, outputLocale);
     if (s1Line) manifest.push(s1Line);
     // QA condition 2 (DEC-20261111-05): a set-but-incomplete pin is discarded
     // and the resolution replaced it — say so in the manifest instead of
     // silently falling through (design §4.1 step 1). Inside this branch the
     // resolution is pinned/industry_fk/name_fallback; pinDiscarded is false
     // for "pinned" by construction, so this keys the fall-through exactly.
-    if (s1.pinDiscarded) manifest.push(STALE_PIN_FALLBACK_LINE);
-    manifest.push(...s1StructureLines(s1.row.payload));
+    if (s1.pinDiscarded) manifest.push(stalePinFallbackLine(outputLocale));
+    manifest.push(...s1StructureLines(s1.row.payload, outputLocale));
     // Value-chain stage financials (fact_industry, ADR-0066 plane) — 0 rows
     // emits the honest gap line naming the producing S1 activity (§4.3).
     stageFinancialRows = readStageFinancials(db, s1.row.industry_id);
-    manifest.push(...stageFinancialsLines(stageFinancialRows));
+    manifest.push(...stageFinancialsLines(stageFinancialRows, outputLocale));
   } else {
     // Honest unset — the gate-brief §9.4 labels; no anchor is quoted and the
     // draft may still run on S3 evidence alone.
-    manifest.push(s1UnsetLabel(db, oppId));
+    manifest.push(s1UnsetLabel(db, oppId, outputLocale));
   }
 
   let hasCapabilities = false;
   if (opp.capability_gap_json) {
-    const { lines, total } = s3CapabilityLines(opp.capability_gap_json);
+    const { lines, total } = s3CapabilityLines(opp.capability_gap_json, outputLocale);
     if (total > 0) {
-      manifest.push("S3 필요 역량 (역량 갭 레지스터)");
+      manifest.push(stageText(outputLocale, "s6", "universe.manifest.s3_capabilities"));
       manifest.push(...lines);
       hasCapabilities = true;
     }
@@ -133,7 +136,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ opp
       .query("SELECT COUNT(*) c FROM brownfield_target WHERE opportunity_id = ? AND status != 'excluded'")
       .get(oppId) as { c: number }
   ).c;
-  manifest.push("Long List 현황");
+  manifest.push(stageText(outputLocale, "s6", "universe.manifest.long_list"));
   const existingDefinition = (
     db.query("SELECT target_universe_json FROM opportunity WHERE id = ?").get(oppId) as {
       target_universe_json: string | null;
@@ -147,7 +150,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ opp
       {
         source: "synthesis",
         provider: "deterministic",
-        note: "제안에 필요한 S1 시장분석·S3 필요 역량 산출물이 아직 없습니다 — 먼저 S1 분석을 완료하거나 S3 역량 갭을 작성하세요.",
+        note: stageText(outputLocale, "s6", "universe.note.no_grounding"),
         criteria: null,
         draft: null,
         manifest,
@@ -162,31 +165,21 @@ export async function POST(request: Request, { params }: { params: Promise<{ opp
   // The numbered evidence catalog is the only evidence the model sees (design
   // 2026-11-17 §4.2): `[E3] S1 v7 · {fact} · confidence U`. Sources are server facts.
   const catalog = buildUniverseEvidenceCatalog(s1, stageFinancialRows, opp.capability_gap_json);
-  const userContent = [
-    `Review subject: ${opp.name}`,
-    "Evidence catalog (cite ids only):",
-    ...catalogPromptLines(catalog),
-    `Current long list: ${longListCount} candidates (excluded ones not counted)`,
-    existingDefinition ? `Existing definition (reference only): ${existingDefinition.slice(0, 200)}` : "",
-    "",
-    "Return the evaluation-target direction as the JSON object defined in the output contract.",
-  ]
-    .filter(Boolean)
-    .join("\n");
-
-  const llmRes: LlmOrFallback = await completeOrFallback(
-    [systemMessage("s6.universe_criteria_draft"), { role: "user" as const, content: userContent }],
-    () => "",
-    {
-      maxTokens: 800,
-      agent: {
-        key: "brownfield-agent",
-        purpose: "S6 평가 대상 방향성 초안 — S1·S3 근거 인용",
-        contextType: "opportunity",
-        contextId: oppId,
-      },
+  const rendered = renderPrompt("s6.universe_criteria_draft", {
+    outputLocale,
+    params: {
+      oppName: opp.name,
+      catalogLines: catalogPromptLines(catalog).join("\n"),
+      longListCount,
+      hasExistingDefinition: !!existingDefinition,
+      existingDefinition: existingDefinition ? existingDefinition.slice(0, 200) : "",
     },
-  );
+  });
+
+  const llmRes: LlmOrFallback = await completeOrFallback(rendered.messages, () => "", {
+    maxTokens: 800,
+    agent: rendered.agent,
+  });
 
   appendAudit(db, {
     actor: auth.auth.userId,
@@ -207,7 +200,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ opp
       {
         source: "synthesis",
         provider: llmRes.provider,
-        note: "LLM 호출 실패 — 결정론 폴백으로는 근거 없는 기준을 만들지 않습니다.",
+        note: stageText(outputLocale, "s6", "universe.note.llm_failed"),
         criteria: null,
         draft,
         counts: directionCounts(draft.checks),
@@ -226,7 +219,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ opp
       {
         source: "llm",
         provider: llmRes.provider,
-        note: "LLM 응답을 해석하지 못했습니다 — 다시 생성해 보세요.",
+        note: stageText(outputLocale, "s6", "universe.note.parse_failed"),
         criteria: null,
         draft: null,
         manifest,

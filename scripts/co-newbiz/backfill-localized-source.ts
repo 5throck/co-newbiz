@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-// @version 1.0.0
+// @version 1.1.0
 /**
  * Backfill Korean source rows into localized_content for existing immutable
  * versions (ADR-0230 / design 2026-12-16-llm-output-locale §7.7, §12 row 10).
@@ -12,7 +12,13 @@
  *   --apply (also with --rollback) REQUIRES explicit --db-path and --backup-dir (no defaults, so a
  *   wrong working directory or container can never silently pick another database or lose the
  *   backup); both are resolved to absolute paths and printed. In Docker pass --backup-dir /backups.
- * - For every manifest entity type (currently market_sizing_version), scans existing rows and
+ * v1.1.0 (2026-12-16, ADR-0230 PR 12): manifest entity types with
+ * `storage: "inline"` (committee_minutes — stored inside process_run.meta_json,
+ * written by the committee write path) are excluded from the default backfill
+ * and refused with a clear message when passed explicitly, so the preconditions
+ * no longer demand a non-existent backing table.
+ *
+ * - For every table-backed manifest entity type (currently market_sizing_version), scans existing rows and
  *   extracts manifest fields via localizedFields() plus legacy pre-PR-7 prose via
  *   legacyProseFields() (deduplicated by JSON Pointer path; narrative wins). Inserts one source
  *   row per missing field: is_source=1, locale='ko' (the factual source locale before ADR-0230 —
@@ -53,7 +59,7 @@ import {
 import { sha256Hex } from "../../app/web-next/lib/localization/source-writes.ts";
 import { runBackup } from "./backup.ts";
 
-export const SCRIPT_VERSION = "1.0.0";
+export const SCRIPT_VERSION = "1.1.0";
 export const BACKFILL_LOCALE = "ko";
 export const BACKFILL_CREATED_BY = "backfill:llm-output-locale";
 export const BACKFILL_ACTOR = "script:backfill-localized-source";
@@ -174,9 +180,18 @@ export function extractBackfillFields(entityType: string, payload: unknown): Ext
 }
 
 export function backfillEntityTypes(entityType?: string): string[] {
-  const all = Object.keys(LOCALIZATION_MANIFEST).sort();
+  // Only version-table entities are backfillable here; inline artifacts
+  // (committee_minutes in process_run.meta_json) carry their own write path.
+  const all = Object.keys(LOCALIZATION_MANIFEST)
+    .filter((t) => (LOCALIZATION_MANIFEST[t].storage ?? "version_table") === "version_table")
+    .sort();
   if (entityType === undefined) return all;
   if (!all.includes(entityType)) {
+    if (LOCALIZATION_MANIFEST[entityType]?.storage === "inline") {
+      throw new BackfillPreconditionError(
+        `manifest entity type '${entityType}' is stored inline (process_run.meta_json) and is not backfilled by this script`,
+      );
+    }
     throw new BackfillPreconditionError(`unknown manifest entity type '${entityType}'`);
   }
   return [entityType];

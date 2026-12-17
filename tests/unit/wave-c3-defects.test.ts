@@ -404,6 +404,30 @@ describe("D-5 known-target entry", () => {
     expect(t).toHaveLength(1);
     expect(t[0].company_name).toBe("이베이코리아");
     expect(t[0].universe_note.startsWith("[알려진 대상]")).toBe(true);
+    const lc = db
+      .query(
+        "SELECT field_path, locale, is_source FROM localized_content WHERE entity_type = 'opportunity_target_universe' AND entity_id = ? AND superseded_at IS NULL",
+      )
+      .all(id) as Array<{ field_path: string; locale: string; is_source: number }>;
+    expect(lc).toContainEqual({ field_path: "/definition", locale: "ko", is_source: 1 });
+    expect(
+      (
+        db
+          .query(
+            "SELECT COUNT(*) AS n FROM execution_job WHERE kind = 'localize_artifact' AND json_extract(payload_json, '$.entityId') = ?",
+          )
+          .get(id) as { n: number }
+      ).n,
+    ).toBeGreaterThanOrEqual(1);
+    const localized = db
+      .query(
+        "SELECT field_path, locale, is_source, content FROM localized_content WHERE entity_type = 'opportunity_target_universe' AND entity_id = ? AND field_path = '/definition' AND superseded_at IS NULL",
+      )
+      .all(id) as Array<{ field_path: string; locale: string; is_source: number; content: string }>;
+    expect(localized).toHaveLength(1);
+    expect(localized[0]!.locale).toBe("ko");
+    expect(localized[0]!.is_source).toBe(1);
+    expect(localized[0]!.content).toContain("기반 검토");
     const ev = evaluateProcess({ type: "opportunity", id });
     expect(ev.currentStage).toBe("S1"); // nothing skipped
     expect(ev.completedStages).toEqual([]);

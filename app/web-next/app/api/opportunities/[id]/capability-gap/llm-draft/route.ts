@@ -23,7 +23,9 @@ import {
 } from "../../../../../../lib/capability-requirement-sources.ts";
 import { failureSuffix, runRequirementDraft } from "../../../../../../lib/capability-requirement-draft.ts";
 import type { LlmCall } from "../../../../../../lib/llm-json.ts";
-import { promptAgent, systemMessage } from "../../../../../../lib/prompts.ts";
+import { promptAgent } from "../../../../../../lib/prompts.ts";
+import { resolveRequestLocale } from "../../../../../../lib/request-locale.ts";
+import { stageText } from "../../../../../../lib/stage-prose.ts";
 import { capabilityRegisterLead } from "../../../../../../lib/capability-register-lead.ts";
 import { buildSubjectMarketContext, subjectMarketPromptBlock } from "../../../../../../lib/entry-market-context.ts";
 
@@ -38,6 +40,7 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   }
   const { id } = await params;
   const db = getDb();
+  const outputLocale = await resolveRequestLocale(request, auth.auth, { db });
   const opp = db
     .query(
       "SELECT id, name, market_scope, sketch_json, capability_gap_json, value_chain_node, rationale, factors_json FROM opportunity WHERE id = ?",
@@ -98,10 +101,12 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   // (FACT, may be unset), never instructions.
   const subjectCtx = buildSubjectMarketContext(db, id);
   const subjectText = subjectCtx ? `\n\n${subjectMarketPromptBlock(subjectCtx)}` : "";
-  const usedNote = sourcesUsedNote(blocks);
+  const usedNote = sourcesUsedNote(blocks, outputLocale);
 
   // 행이 없어도 어느 한 근거라도 있으면 새 행 제안은 가능하다 — 모두 없으면 제안할 근거가 없다.
-  if (current.length === 0 && blocks.length === 0) return badRequest("no_rows", NO_REQUIREMENT_BASIS_MESSAGE);
+  if (current.length === 0 && blocks.length === 0)
+    return badRequest("no_rows", stageText(outputLocale, "s3", "requirement.no_basis"));
+  void NO_REQUIREMENT_BASIS_MESSAGE;
 
   const drafts: Record<string, DraftMark> = {};
   const missingBefore = countMissingRequirement(current);
@@ -116,7 +121,10 @@ export const POST = route(async (request: Request, { params }: { params: Promise
       try {
         const r = await completeDetailed(messages, {
           maxTokens,
-          agent: promptAgent("s3.capability_gap_draft", { key: capabilityRegisterLead(db, id) }),
+          agent: promptAgent("s3.capability_gap_draft", {
+            key: capabilityRegisterLead(db, id),
+            detail: { outputLocale },
+          }),
         });
         return { ok: true, text: r.text, finishReason: r.finishReason };
       } catch (err) {
@@ -124,7 +132,7 @@ export const POST = route(async (request: Request, { params }: { params: Promise
       }
     };
     const out = await runRequirementDraft({
-      system: systemMessage("s3.capability_gap_draft"),
+      outputLocale,
       ctx: {
         oppName: opp.name,
         marketScope: opp.market_scope,
@@ -139,22 +147,34 @@ export const POST = route(async (request: Request, { params }: { params: Promise
     Object.assign(drafts, out.drafts);
     proposedNew = out.proposedNew;
     source = out.answered ? "llm" : "synthesis";
+    const prefix =
+      proposedNew > 0
+        ? stageText(outputLocale, "s3", "requirement.note.proposed_prefix", { count: proposedNew })
+        : stageText(outputLocale, "s3", "requirement.note.no_new_prefix");
+    const missingReason = out.answered
+      ? stageText(outputLocale, "s3", "requirement.missing_reason.unsupported")
+      : stageText(outputLocale, "s3", "requirement.missing_reason.unusable");
     note =
-      `${proposedNew > 0 ? `${proposedNew}개 필요 역량 제안 (AI) — ` : "새 행 제안 없음 — "}` +
-      `${missingReport(missingBefore.total + 2 * proposedNew, countMissingRequirement(rows), out.answered ? "시너지 영역·요구 메모·프로필 근거가 값을 뒷받침하지 않아" : "LLM 응답을 쓸 수 없어")}` +
-      `${failureSuffix(out)}${usedNote ? ` ${usedNote}.` : ""} 보유 판정은 "보유 판정 확인"으로. 검토·수정해 저장하세요(저장은 사람의 행위, 경계 #2).`;
+      prefix +
+      missingReport(missingBefore.total + 2 * proposedNew, countMissingRequirement(rows), missingReason, outputLocale) +
+      `${failureSuffix(out, outputLocale)}${usedNote ? stageText(outputLocale, "s3", "requirement.note.used_note_suffix", { note: usedNote }) : ""} ${stageText(outputLocale, "s3", "requirement.note.suffix")}`;
   } else {
     // 결정론 폴백 — 같은 근거(시너지 영역 → S2 스케치 → S1 요인)에서 행만 만들고(중복 제외),
     // 필요도·필요 수준은 만들지 않는다.
     const seeded = deterministicSeedRows(blocks, rows, 5);
     if (seeded.length > 0) rows = [...rows, ...seeded];
     proposedNew = seeded.length;
+    const fallbackPrefix =
+      seeded.length > 0
+        ? stageText(outputLocale, "s3", "requirement.note.unconfigured_seeded", { count: seeded.length })
+        : stageText(outputLocale, "s3", "requirement.note.unconfigured_none");
     note =
-      `${seeded.length > 0 ? `LLM 미구성 — 근거에서 ${seeded.length}개를 필요 역량 행으로만 추가했습니다.` : "LLM 미구성 — 결정론 폴백은 필요도·필요 수준을 만들지 않습니다(행의 출처만으로 추정하지 않음)."}${usedNote ? ` ${usedNote}.` : ""} ` +
+      `${fallbackPrefix}${usedNote ? stageText(outputLocale, "s3", "requirement.note.used_note_suffix", { note: usedNote }) : ""} ` +
       missingReport(
         missingBefore.total + 2 * seeded.length,
         countMissingRequirement(rows),
-        "LLM이 구성되지 않아 근거 없이 추정하지 않고",
+        stageText(outputLocale, "s3", "requirement.missing_reason.unconfigured"),
+        outputLocale,
       );
   }
 

@@ -3,12 +3,14 @@
 // Pure module: no IO, no DB, no LLM imports. Domain registry data is injected structurally so the
 // Phase 2 registry module (WP3) can pass its SourceDomainRegistry without a circular dependency.
 import { stripDisplayTags } from "./industry-name-en.ts";
+import { catalogText } from "./localization/prose.ts";
 import { renderPrompt } from "./prompts.ts";
 import { defaultLocale } from "../i18n/config.ts";
 import {
   localeForMarket,
   normalizeCountryIso,
   type MarketGeography,
+  type SearchLanguage,
   type SearchMarketContext,
 } from "./s1-search-locale.ts";
 
@@ -104,7 +106,7 @@ function normalizeDomain(domain: string): string {
 // industry and must never reach a search query (design 2026-12-15-industry-name-en-auto).
 const clean = (s: string | null | undefined): string => stripDisplayTags(s ?? "");
 
-function chooseIndustryTerm(ctx: SearchMarketContext, lang: "ko" | "en"): string {
+function chooseIndustryTerm(ctx: SearchMarketContext, lang: SearchLanguage): string {
   const aliases = (ctx.aliases ?? []).map(clean).filter(Boolean);
   const candidates =
     lang === "ko"
@@ -125,7 +127,7 @@ function chooseIndustryTerm(ctx: SearchMarketContext, lang: "ko" | "en"): string
   return "산업";
 }
 
-function selectAliases(ctx: SearchMarketContext, lang: "ko" | "en", limit = 2): string[] {
+function selectAliases(ctx: SearchMarketContext, lang: SearchLanguage, limit = 2): string[] {
   const name = chooseIndustryTerm(ctx, lang).toLowerCase();
   const out: string[] = [];
   for (const raw of ctx.aliases ?? []) {
@@ -141,14 +143,14 @@ function selectAliases(ctx: SearchMarketContext, lang: "ko" | "en", limit = 2): 
 }
 
 const STEP_LABEL_KO: Record<QueryStep, string> = {
-  anchor: "시장 규모",
-  allocation: "지역별 시장 비중",
-  growth: "시장 성장률",
-  forecast: "시장 규모 전망",
-  consensus: "시장 전망 컨센서스",
-  qualitative: "산업 동향",
-  pipeline: "공급망",
-  regulatory: "규제 정책",
+  anchor: catalogText("ko", "components.s1QueryExpansion.family.anchor"),
+  allocation: catalogText("ko", "components.s1QueryExpansion.family.allocation"),
+  growth: catalogText("ko", "components.s1QueryExpansion.family.growth"),
+  forecast: catalogText("ko", "components.s1QueryExpansion.family.forecast"),
+  consensus: catalogText("ko", "components.s1QueryExpansion.family.consensus"),
+  qualitative: catalogText("ko", "components.s1QueryExpansion.family.qualitative"),
+  pipeline: catalogText("ko", "components.s1QueryExpansion.family.pipeline"),
+  regulatory: catalogText("ko", "components.s1QueryExpansion.family.regulatory"),
 };
 
 const STEP_LABEL_EN: Record<QueryStep, string> = {
@@ -218,7 +220,7 @@ export function domainHintsForMarket(
 function publisherNamesForMarket(
   registry: SourceDomainRegistryInput,
   input: QueryExpansionInput,
-  lang: "ko" | "en",
+  lang: SearchLanguage,
 ): string[] {
   const out: string[] = [];
   const add = (value: string | undefined | null) => {
@@ -249,7 +251,7 @@ export function domainTargetQuery(domain: string, baseQuery: string, supportsSit
 
 function buildStepTemplates(
   step: QueryStep,
-  lang: "ko" | "en",
+  lang: SearchLanguage,
   n: string,
   y: number,
   f: number,
@@ -358,7 +360,7 @@ function buildStepTemplates(
   }
 }
 
-function reportCandidates(step: QueryStep, lang: "ko" | "en", n: string, y: number): QuerySeed[] {
+function reportCandidates(step: QueryStep, lang: SearchLanguage, n: string, y: number): QuerySeed[] {
   if (lang === "ko") {
     if (step === "anchor") {
       return [

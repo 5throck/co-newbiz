@@ -9,10 +9,9 @@ description: >
 formal_name: Frontend Engineer
 status: active
 domain: technical
-version: "1.1.1"
-last_updated: "2026-10-26"
+version: "1.2.0"
+last_updated: 2026-12-17
 tier: medium
-model: inherit
 role: Next.js App Router UI, ECharts visualizations, the RAG dashboard, the admin console, accessibility, and next-intl localization
 color: green
 examples:
@@ -26,11 +25,11 @@ examples:
 phases: []
 handoff_to: [design-system-agent]
 handoff_from: [backend-engineer, platform-lead, ux-designer-agent]
-required_skills: []
+required_skills: [accessibility-audit]
 lifecycle:
   phase: production
   created: "2026-09-17"
-  last_updated: "2026-10-26"
+  last_updated: "2026-12-17"
   governance: docs/lifecycle/agents/frontend-engineer.md
 ---
 

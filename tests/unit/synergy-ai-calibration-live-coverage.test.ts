@@ -170,13 +170,13 @@ describe("AI calibration draft reads the live capability register (Amendment 202
     const prompt = prompts[0];
     // Live blend of the register the human has judged (75/100 보유율, 100%
     // 필수 충족율 → 88), with the shared note strings.
-    expect(prompt).toContain("- 필요 역량 충족도: 88/100");
+    expect(prompt).toContain("- Required-capability coverage: 88/100");
     expect(prompt).toContain("필요 역량 2건 중 판정 2건 — 보유율 75.00%, 필수 충족율 100.00%");
     // The stored pre-judgement snapshot must not reach the prompt.
     expect(prompt).not.toContain("60/100");
     expect(prompt).not.toContain("저장 스냅샷 노트");
     // Not the fallback either — the advertised input is present.
-    expect(prompt).not.toContain("미입력");
+    expect(prompt).not.toContain("not entered");
   });
 
   test("empty register (no rows) → 미입력 in the prompt (null rule)", async () => {
@@ -188,7 +188,7 @@ describe("AI calibration draft reads the live capability register (Amendment 202
       body: JSON.stringify({ analysisId: synId }),
     });
     expect(res.status).toBe(200);
-    expect(prompts[0]).toContain("- 필요 역량 충족도: 미입력");
+    expect(prompts[0]).toContain("- Required-capability coverage: not entered");
     expect(prompts[0]).not.toContain("60/100");
   });
 
@@ -201,7 +201,7 @@ describe("AI calibration draft reads the live capability register (Amendment 202
       body: JSON.stringify({ analysisId: synId }),
     });
     expect(res.status).toBe(200);
-    expect(prompts[0]).toContain("- 필요 역량 충족도: 미입력");
+    expect(prompts[0]).toContain("- Required-capability coverage: not entered");
     expect(prompts[0]).toContain("필요 역량 2건 모두 미판정 — 충족도 팩터 미반영");
   });
 

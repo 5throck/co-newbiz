@@ -5,7 +5,10 @@
 // (boundary #2). Nothing is persisted; every generation is audit-logged by the
 // routes that call into this module.
 import type { Database } from "bun:sqlite";
-import { translateStoredColumn } from "./localization/server-prose.ts";
+import { stageText } from "./stage-prose.ts";
+import { defaultLocale, isLocale, type Locale } from "../i18n/config.ts";
+import { prose } from "./localization/prose.ts";
+import { translateProseRef, translateStoredColumn } from "./localization/server-prose.ts";
 import { getDb } from "../../../db/client.ts";
 import { formatPct } from "./format.ts";
 import { readRagView } from "../../../db/lib/rag-service.ts";
@@ -16,18 +19,8 @@ import { irrGuardBand } from "./irr-guard.ts";
 import irrGuardLabels from "./irr-guard-labels.json" with { type: "json" };
 import { resolveAnchorScopeFlag, type AnchorScopeFlag } from "./anchor-scope.ts";
 import { resolveBusinessCaseParams } from "./business-case-generator.ts";
-import { SHARE_UN_SOURCED_LABEL, isShareUnsourced, resolveRatioGuardFlag } from "./share-guard.ts";
-import {
-  ATTAINABILITY_GRADE_LABEL,
-  HELD_STATUS_LABEL,
-  NECESSITY_LABEL,
-  NECESSITY_UNSET_LABEL,
-  RESOLUTION_LABEL,
-  gapCautions,
-  parseGapRegister,
-  summarizeGap,
-  type CapabilityGapRow,
-} from "./capability-gap.ts";
+import { isShareUnsourced, resolveRatioGuardFlag, shareUnsourcedBaseLabel } from "./share-guard.ts";
+import { gapCautions, parseGapRegister, summarizeGap, type CapabilityGapRow } from "./capability-gap.ts";
 import { attainabilitySummary } from "./capability-attainability.ts";
 import { entryStrategyText } from "./greenfield-entry-strategy.ts";
 import { isStale } from "./capability-linkage.ts";
@@ -58,50 +51,69 @@ export interface GateBrief {
 // ADR-0118 manifests — the ONLY artifacts each gate's brief reads. The UI
 // renders this list verbatim ("이 제안이 본 산출물") so the LLM's field of
 // view is auditable.
-const INVEST_MANIFEST_ENTRY = "S8 투자 불확실성(S5 시뮬레이션 산출물, 참고)";
-const MANIFESTS: Record<string, string[]> = {
+const MANIFEST_KEYS: Record<string, string[]> = {
   screening: [
-    "S1 시장 규모·성장 추정",
-    "S1 경쟁 구조",
-    "S2 기회 퍼널(매력도·요인)",
-    "S3 적합성·시너지 초안",
-    "S3 필요 역량 수준 요약",
-    "결정론 스크리닝 권고",
+    "manifest.screening_0",
+    "manifest.screening_1",
+    "manifest.screening_2",
+    "manifest.screening_3",
+    "manifest.screening_4",
+    "manifest.screening_5",
   ],
   pre_fs: [
-    "S1 시장 규모·성장 추정",
-    "S1 경쟁 구조",
-    "S3 적합성·시너지 초안",
-    "S3 필요 역량 수준 요약",
-    "S4 트랙 결정·라우트",
-    "S5 역량 격차·진출전략 또는 BF 쇼트리스트",
+    "manifest.pre_fs_0",
+    "manifest.pre_fs_1",
+    "manifest.pre_fs_2",
+    "manifest.pre_fs_3",
+    "manifest.pre_fs_4",
+    "manifest.pre_fs_5",
   ],
-  target_screening: ["S4 트랙 결정·라우트", "S6 Target Universe·Long List", "S7 대상 선정 판정"],
-  fs: ["S4 트랙 결정", "S8 채택 Business Case·밸류에이션 요약", "S8 기술적 타당성 요약(참고)", INVEST_MANIFEST_ENTRY],
-  dd: ["S8 채택 BC 요약", "체크리스트 판정 집계", "DD 발견사항(dd_finding)", "waiver 연결"],
-  entity_ic: ["채택 BC 요약", "DD 완료 요약", "RAG 제안(승인 아님)", "검토/안건구조 가설(S10)", "선행 의사결정(fs·dd)"],
+  target_screening: ["manifest.target_screening_0", "manifest.target_screening_1", "manifest.target_screening_2"],
+  fs: ["manifest.fs_0", "manifest.fs_1", "manifest.fs_2", "manifest.invest_entry"],
+  dd: ["manifest.dd_0", "manifest.dd_1", "manifest.dd_2", "manifest.dd_3"],
+  entity_ic: [
+    "manifest.entity_ic_0",
+    "manifest.entity_ic_1",
+    "manifest.entity_ic_2",
+    "manifest.entity_ic_3",
+    "manifest.entity_ic_4",
+  ],
   group_ic: [
-    "채택 BC 요약",
-    "DD 완료 요약",
-    "RAG 제안(승인 아님)",
-    "검토/안건구조 가설(S10)",
-    "선행 의사결정(entity_ic·dd)",
+    "manifest.group_ic_0",
+    "manifest.group_ic_1",
+    "manifest.group_ic_2",
+    "manifest.group_ic_3",
+    "manifest.group_ic_4",
   ],
 };
 
-export function gateManifest(entityType: GateBriefEntity, gate: string): string[] | null {
+function gateText(
+  locale: string | null | undefined,
+  suffix: string,
+  params: Record<string, string | number | boolean> = {},
+): string {
+  const loc = isLocale(locale) ? locale : defaultLocale;
+  return translateProseRef(prose(`payload.gate_brief.${suffix}`, params), loc);
+}
+
+export function gateManifest(entityType: GateBriefEntity, gate: string, locale?: string | null): string[] | null {
   if (entityType === "opportunity" && (OPPORTUNITY_GATE_BRIEFS as readonly string[]).includes(gate))
-    return MANIFESTS[gate] ?? null;
+    return (MANIFEST_KEYS[gate] ?? []).map((k) => gateText(locale, k));
   if (entityType === "project" && (PROJECT_GATE_BRIEFS as readonly string[]).includes(gate))
-    return MANIFESTS[gate] ?? null;
+    return (MANIFEST_KEYS[gate] ?? []).map((k) => gateText(locale, k));
   return null;
 }
 
 /** Project gate manifest without the S5-simulation entry when it does not apply (brownfield). */
-export function projectGateManifest(db: Database, projectId: string, gate: string): string[] | null {
-  const base = gateManifest("project", gate);
+export function projectGateManifest(
+  db: Database,
+  projectId: string,
+  gate: string,
+  locale?: string | null,
+): string[] | null {
+  const base = gateManifest("project", gate, locale);
   if (!base || investUncertaintyApplies(db, projectId)) return base;
-  return base.filter((m) => m !== INVEST_MANIFEST_ENTRY);
+  return base.filter((m) => m !== gateText(locale, "manifest.invest_entry"));
 }
 
 interface OppRow {
@@ -133,31 +145,47 @@ function oppRow(db: Database, id: string): OppRow | null {
 // v2.4.0 — 경쟁 구조 라인 (flow.spec S1 requiredArtifacts "경쟁 구조"). 요약
 // 문장 + 리더 플레이어 수만 노출한다 — 플레이어 명단은 S1 리포트의 경쟁 구조
 // 탭이 1차 근거다.
-function s1CompetitiveLine(comp?: { structure?: string; players?: Array<{ tier?: string }> }): string {
-  if (!comp?.structure) return "경쟁 구조: 미기록 (재분석으로 집중도·주요 플레이어 보강 권장)";
+function s1CompetitiveLine(
+  comp: { structure?: string; players?: Array<{ tier?: string }> } | undefined,
+  locale: string | null | undefined,
+): string {
+  if (!comp?.structure) return gateText(locale, "s1.competitive_none");
   const players = comp.players ?? [];
   const leaders = players.filter((p) => p.tier === "leader").length;
-  return `경쟁 구조: ${comp.structure}${leaders > 0 ? ` (리더 ${leaders}/${players.length})` : ""}`;
+  return gateText(locale, "s1.competitive_line", {
+    structure: comp.structure,
+    leaders: leaders > 0 ? gateText(locale, "s1.competitive_leaders", { leaders, players: players.length }) : "",
+  });
 }
 
 // S3 역량 갭 요약 (flow.spec v2.4.0) — 그룹/계열사 프로필 기준 보유 판정
 // 요약. 내부(자사 단독) 역량 평가는 후속 보강 사항임을 브리프에 명시한다.
-function s3GapSummary(db: Database, oppId: string): string {
+function s3GapSummary(db: Database, oppId: string, locale?: string | null): string {
   const row = db.query("SELECT capability_gap_json FROM opportunity WHERE id = ?").get(oppId) as
     | { capability_gap_json: string | null }
     | undefined;
   const reg = parseGapRegister(row?.capability_gap_json ?? null);
-  if (reg.rows.length === 0)
-    return "S3 필요 역량 수준: 미작성 (S3 시너지 화면 연계 시너지 탭에서 필요 역량과 보유 판정을 기록하세요)";
+  if (reg.rows.length === 0) return gateText(locale, "s1.gap_none");
   const s = summarizeGap(reg.rows);
   const unmet = reg.rows
     .filter((r) => r.held.status === "none")
     .map((r) => r.capability)
     .slice(0, 5);
   return [
-    `필요 역량 ${s.total}건 — 업계 리딩 ${s.leading}·업계 평균 ${s.average}·부분 보유 ${s.partial}·미보유 ${s.none}·미판정 ${s.unevaluated}${s.coveragePct !== null ? ` (보유율 ${formatPct(s.coveragePct, { unit: "percent" })})` : ""}`,
-    unmet.length > 0 ? `미보유: ${unmet.join(" / ")}` : "",
-    "근거: 그룹/계열사 프로필 기준 — 내부(자사 단독) 역량 평가는 후속 보강",
+    gateText(locale, "s1.gap_line", {
+      total: s.total,
+      leading: s.leading,
+      average: s.average,
+      partial: s.partial,
+      none: s.none,
+      unevaluated: s.unevaluated,
+      coverage:
+        s.coveragePct !== null
+          ? gateText(locale, "s1.gap_coverage", { pct: formatPct(s.coveragePct, { unit: "percent" }) })
+          : "",
+    }),
+    unmet.length > 0 ? gateText(locale, "s1.gap_unmet", { names: unmet.join(" / ") }) : "",
+    gateText(locale, "s1.gap_basis"),
   ]
     .filter(Boolean)
     .join("\n");
@@ -181,15 +209,6 @@ interface SizingVersionRow {
   derived?: boolean;
 }
 
-const S1_RESOLUTION_LABEL_KO: Record<S1Reference["resolution"], string> = {
-  artifact_pin: "\uC0B0\uCD9C\uBB3C \uAE30\uC900\uC120",
-  opportunity_pin: "\uACE0\uC815 \uBC84\uC804",
-  entry_market_mirror: "\uACE0\uC815 \uBC84\uC804(\uC9C4\uC785\uC2DC\uC7A5 \uBBF8\uB7EC)",
-  derived_latest: "\uCD5C\uC2E0 \uBC84\uC804 \uCC38\uACE0(\uBBF8\uACE0\uC815)",
-  name_fallback: "\uBA85\uCE6D \uB300\uCCB4",
-  unset: "\uBBF8\uC124\uC815",
-};
-
 /** Resolve the opportunity's S1 baseline through the single shared resolver
  *  (design D-1): the canonical opportunity pin is the only baseline for gate
  *  briefs; latest-completed is never read implicitly here. */
@@ -209,7 +228,7 @@ function resolveS1MarketRow(db: Database, opportunityId: string): SizingVersionR
 }
 
 // S1 artifact — the opportunity's canonical baseline resolution.
-function s1Summary(db: Database, opportunityId: string): string {
+function s1Summary(db: Database, opportunityId: string, locale?: string | null): string {
   const version = resolveS1MarketRow(db, opportunityId);
   if (!version) {
     // Honest unset (§9.4): the parenthesized label covers an opportunity that
@@ -219,9 +238,8 @@ function s1Summary(db: Database, opportunityId: string): string {
     const opp = db.query("SELECT market_scope, industry_id FROM opportunity WHERE id = ?").get(opportunityId) as
       | { market_scope: string | null; industry_id: string | null }
       | undefined;
-    if (!opp || (opp.market_scope === null && opp.industry_id === null))
-      return "S1 시장분석: 없음 (market_scope 미지정)";
-    return "S1 시장분석: 없음";
+    if (!opp || (opp.market_scope === null && opp.industry_id === null)) return gateText(locale, "s1.unset_scope");
+    return gateText(locale, "s1.unset");
   }
   try {
     const m =
@@ -236,46 +254,67 @@ function s1Summary(db: Database, opportunityId: string): string {
         }
       ).matrix ?? {};
     const resolution = version.resolution ?? "opportunity_pin";
-    const versionLabel = `S1 \uAE30\uC900: v${version.version_no} (${S1_RESOLUTION_LABEL_KO[resolution]})`;
+    const versionLabel = gateText(locale, "s1.version", {
+      versionNo: version.version_no,
+      resolution: gateText(locale, `s1.resolution.${resolution}`),
+    });
     return (
       [
         versionLabel,
-        `기준 규모: ${m.anchor?.total ? `$${m.anchor.total.toFixed(2)}B` : "미상"}`,
-        `CAGR: ${m.consistency?.bottomUpCagr != null ? formatPct(m.consistency.bottomUpCagr, { unit: "percent" }) : "미상"}`,
-        s1CompetitiveLine(m.competitive),
-        m.qualitative?.opportunityFactors?.length ? `기회 요인: ${m.qualitative.opportunityFactors.join(" / ")}` : "",
-        m.qualitative?.riskFactors?.length ? `위험 요인: ${m.qualitative.riskFactors.join(" / ")}` : "",
+        gateText(locale, "s1.size", {
+          size: m.anchor?.total ? `$${m.anchor.total.toFixed(2)}B` : gateText(locale, "s1.unset_value"),
+        }),
+        gateText(locale, "s1.cagr", {
+          cagr:
+            m.consistency?.bottomUpCagr != null
+              ? formatPct(m.consistency.bottomUpCagr, { unit: "percent" })
+              : gateText(locale, "s1.unset_value"),
+        }),
+        s1CompetitiveLine(m.competitive, locale),
+        m.qualitative?.opportunityFactors?.length
+          ? gateText(locale, "s1.opportunity_factors", { factors: m.qualitative.opportunityFactors.join(" / ") })
+          : "",
+        m.qualitative?.riskFactors?.length
+          ? gateText(locale, "s1.risk_factors", { factors: m.qualitative.riskFactors.join(" / ") })
+          : "",
       ]
         .filter(Boolean)
-        .join("\n") || "S1 시장분석: 요약 없음"
+        .join("\n") || gateText(locale, "s1.no_summary")
     );
   } catch {
-    return "S1 시장분석: payload 파싱 실패";
+    return gateText(locale, "s1.parse_failed");
   }
 }
 
-function s2Factors(opp: OppRow): string {
-  if (!opp.factors_json) return "S2 요인: 없음";
+function s2Factors(opp: OppRow, locale?: string | null): string {
+  if (!opp.factors_json) return gateText(locale, "s1.s2_none");
   try {
     const f = JSON.parse(opp.factors_json) as { opportunity?: string[]; risk?: string[] };
     return (
       [
-        f.opportunity?.length ? `기회 요인: ${f.opportunity.join(" / ")}` : "",
-        f.risk?.length ? `위험 요인: ${f.risk.join(" / ")}` : "",
+        f.opportunity?.length ? gateText(locale, "s1.opportunity_factors", { factors: f.opportunity.join(" / ") }) : "",
+        f.risk?.length ? gateText(locale, "s1.risk_factors", { factors: f.risk.join(" / ") }) : "",
       ]
         .filter(Boolean)
-        .join("\n") || "S2 요인: 없음"
+        .join("\n") || gateText(locale, "s1.s2_none")
     );
   } catch {
-    return "S2 요인: 파싱 실패";
+    return gateText(locale, "s1.s2_parse_failed");
   }
 }
 
-function s3Summary(opp: OppRow): string {
+function s3Summary(opp: OppRow, locale?: string | null): string {
+  const unset = gateText(locale, "s3.unset");
   return [
-    `매력도: ${opp.attractiveness_score ?? "미평가"}`,
+    gateText(locale, "s3.attractiveness", { score: opp.attractiveness_score ?? unset }),
     // 경계 #2 — 파이프라인 기록값은 권고이며, 사람 확정 여부를 브리프가 그대로 노출한다.
-    `시너지 점수: ${opp.synergy_score ?? "미평가"}${opp.synergy_score !== null ? (opp.synergy_score_confirmed_at ? " (사람 확정)" : " (권고·사람 미확정)") : ""}`,
+    gateText(locale, "s3.synergy", {
+      score: opp.synergy_score ?? unset,
+      status:
+        opp.synergy_score !== null
+          ? gateText(locale, opp.synergy_score_confirmed_at ? "s3.synergy_confirmed" : "s3.synergy_unconfirmed")
+          : "",
+    }),
   ].join("\n");
 }
 
@@ -288,15 +327,19 @@ function truncate(text: string, n: number): string {
   return text.length > n ? `${text.slice(0, n)}…` : text;
 }
 
-function s4Summary(db: Database, oppId: string): string {
+function s4Summary(db: Database, oppId: string, locale?: string | null): string {
   // ADR-0135: 권위 행은 is_current=1로 읽는다 — getCurrentRouteDecision 재사용.
   const row = getCurrentRouteDecision(oppId, db);
-  if (!row) return "S4 트랙 결정: 없음";
+  if (!row) return gateText(locale, "s4.none");
   return [
-    `트랙: ${row.track}${row.sub_track ? ` / 라우트: ${row.sub_track}` : ""}${row.intent ? ` / 의도: ${row.intent}` : ""}`,
-    row.total_score != null ? `5기준 합산: ${row.total_score}/3.0` : "",
-    row.rationale ? `결정 근거: ${truncate(row.rationale, 300)}` : "",
-    row.staging_recommended ? `스테이징 권고: ${row.staging_recommended}` : "",
+    gateText(locale, "s4.track", {
+      track: row.track,
+      subTrack: row.sub_track ? gateText(locale, "s4.sub_track", { subTrack: row.sub_track }) : "",
+      intent: row.intent ? gateText(locale, "s4.intent", { intent: row.intent }) : "",
+    }),
+    row.total_score != null ? gateText(locale, "s4.total", { score: row.total_score }) : "",
+    row.rationale ? gateText(locale, "s4.rationale", { rationale: truncate(row.rationale, 300) }) : "",
+    row.staging_recommended ? gateText(locale, "s4.staging", { staging: row.staging_recommended }) : "",
   ]
     .filter(Boolean)
     .join("\n");
@@ -306,28 +349,43 @@ function s4Summary(db: Database, oppId: string): string {
  * One capability row in the ADR-0172 order: 필요도, 보유 판정; 해소 방식, 기대 수준 (only when
  * short), 개월, 달성 가능성. Narrative text is never compared; this is a plain readout.
  */
-export function capabilityBriefLine(r: CapabilityGapRow): string {
+export function capabilityBriefLine(r: CapabilityGapRow, locale?: string | null): string {
   const a = r.attainability;
   const stale = isStale(r);
-  const necessity = r.necessity ? NECESSITY_LABEL[r.necessity] : NECESSITY_UNSET_LABEL;
-  const expected = a?.expectedLevel && a.expectedLevel.length <= 40 ? `기대 수준 ${a.expectedLevel}` : "";
+  const necessity = r.necessity
+    ? gateText(locale, `capability.necessity.${r.necessity}`)
+    : gateText(locale, "capability.necessity.unset");
+  const expected =
+    a?.expectedLevel && a.expectedLevel.length <= 40
+      ? gateText(locale, "capability.expected", { level: a.expectedLevel })
+      : "";
   const grade = stale
-    ? "재판정 필요"
+    ? gateText(locale, "capability.stale")
     : a?.grade
-      ? `달성 가능성 ${ATTAINABILITY_GRADE_LABEL[a.grade]}${a.confirmedAt ? "(확정)" : "(확정 전)"}`
-      : "달성 가능성 미판정";
+      ? gateText(locale, "capability.attainability", {
+          grade: gateText(locale, `capability.grade.${a.grade}`),
+          confirmed: gateText(locale, a.confirmedAt ? "capability.confirmed" : "capability.unconfirmed"),
+        })
+      : gateText(locale, "capability.unjudged");
   const judgement = [
-    r.resolution ? RESOLUTION_LABEL[r.resolution] : "해소 방식 미정",
+    r.resolution
+      ? gateText(locale, `capability.resolution.${r.resolution}`)
+      : gateText(locale, "capability.resolution.unset"),
     expected,
-    a?.monthsToAttain != null ? `${a.monthsToAttain}개월` : "",
+    a?.monthsToAttain != null ? gateText(locale, "capability.months", { months: a.monthsToAttain }) : "",
     grade,
   ]
     .filter(Boolean)
     .join(", ");
-  return `${r.capability}(필요도 ${necessity}, 보유 판정 ${HELD_STATUS_LABEL[r.held.status]}; ${judgement})`;
+  return gateText(locale, "capability.line", {
+    capability: r.capability,
+    necessity,
+    held: gateText(locale, `capability.held.${r.held.status}`),
+    judgement,
+  });
 }
 
-function s5Summary(db: Database, oppId: string): string {
+function s5Summary(db: Database, oppId: string, locale?: string | null): string {
   const row = db
     .query(
       "SELECT entry_strategy, alternatives_considered, rationale FROM greenfield_assessment WHERE opportunity_id = ? ORDER BY updated_at DESC, id DESC LIMIT 1",
@@ -343,7 +401,13 @@ function s5Summary(db: Database, oppId: string): string {
   const register = parseGapRegister(oppRow?.capability_gap_json ?? null);
   const gaps =
     register.rows.length > 0
-      ? `역량 격차 ${register.rows.length}건: ${register.rows.slice(0, 6).map(capabilityBriefLine).join(", ")}`
+      ? gateText(locale, "s5.gaps", {
+          total: register.rows.length,
+          items: register.rows
+            .slice(0, 6)
+            .map((r) => capabilityBriefLine(r, locale))
+            .join(", "),
+        })
       : "";
   // ADR-0171: the pre_fs brief carries the S5 capability-check line (warning-only, never a gate condition).
   const largeGaps = register.rows
@@ -354,24 +418,33 @@ function s5Summary(db: Database, oppId: string): string {
     register.rows.length > 0
       ? (() => {
           const s = attainabilitySummary(register.rows);
-          return `필요 역량 점검(S5): 확정 ${s.confirmed} · 확정 전 ${s.awaitingConfirmation} · 재판정 필요 ${s.stale} · 미판정 ${s.grades.unjudged - s.stale}건 — 참고 정보이며 승인 조건이 아닙니다`;
+          return gateText(locale, "s5.check", {
+            confirmed: s.confirmed,
+            awaiting: s.awaitingConfirmation,
+            stale: s.stale,
+            unjudged: s.grades.unjudged - s.stale,
+          });
         })()
       : "";
-  if (!row && !gaps) return "S5 역량 평가: 없음";
+  if (!row && !gaps) return gateText(locale, "s5.none");
   return (
     [
       gaps,
-      largeGaps.length > 0 ? `큰 격차 주의: ${largeGaps.join(" / ")}` : "",
+      largeGaps.length > 0 ? gateText(locale, "s5.large_gaps", { names: largeGaps.join(" / ") }) : "",
       check,
-      row?.entry_strategy ? `진출전략: ${entryStrategyText(row.entry_strategy).slice(0, 300)}` : "",
-      row?.rationale ? `평가 근거: ${row.rationale.slice(0, 200)}` : "",
+      row?.entry_strategy
+        ? gateText(locale, "s5.entry_strategy", {
+            text: entryStrategyText(row.entry_strategy, locale).slice(0, 300),
+          })
+        : "",
+      row?.rationale ? gateText(locale, "s5.rationale", { text: row.rationale.slice(0, 200) }) : "",
     ]
       .filter(Boolean)
-      .join("\n") || "S5 역량 평가: 요약 없음"
+      .join("\n") || gateText(locale, "s5.no_summary")
   );
 }
 
-function bfSummary(db: Database, oppId: string): string {
+function bfSummary(db: Database, oppId: string, locale?: string | null): string {
   const targets = db
     .query(
       "SELECT company_name, status, exclusion_reason, screening_json FROM brownfield_target WHERE opportunity_id = ? ORDER BY created_at DESC LIMIT 12",
@@ -382,35 +455,39 @@ function bfSummary(db: Database, oppId: string): string {
     exclusion_reason: string | null;
     screening_json: string | null;
   }>;
-  const lines = targets.map(
-    (t) => `- ${t.company_name}: ${t.status}${t.exclusion_reason ? ` (제외: ${t.exclusion_reason})` : ""}`,
+  const lines = targets.map((t) =>
+    gateText(locale, "s6.target_line", {
+      name: t.company_name,
+      status: t.status,
+      excluded: t.exclusion_reason ? gateText(locale, "s6.excluded", { reason: t.exclusion_reason }) : "",
+    }),
   );
   return (
     [
-      `Long/Short List ${targets.length}건`,
+      gateText(locale, "s6.count", { count: targets.length }),
       ...lines,
       // 2026-10-20 decider: the S7 per-target capability-check line is gone — capability
       // verification lives in S9 (capability-dd) and S7/S9 are not linked.
     ]
       .filter(Boolean)
-      .join("\n") || "S6/S7 대상: 없음"
+      .join("\n") || gateText(locale, "s6.none")
   );
 }
 
 // Project-side summaries (import-based — the same data the IC package composes).
-function s8Summary(projectId: string): string {
+function s8Summary(projectId: string, locale?: string | null): string {
   const db = getDb();
   try {
     // listBusinessCases already drops cases of targets removed from the Short List (ADR-0206).
     const { cases } = listBusinessCases(projectId);
     const adoption = latestAdoption(projectId);
-    if (cases.length === 0) return "S8 Business Case: 없음";
+    if (cases.length === 0) return gateText(locale, "s8.none");
     // ADR-0179 slice 1 - IRR ceiling guard markers per case (display metadata
     // for the gate-brief so risk-officer's optimism-bias review sees it; never
     // a gate condition).
     let bc = null;
     try {
-      bc = resolveBusinessCaseParams(getDb(), projectId);
+      bc = resolveBusinessCaseParams(getDb(), projectId, locale);
     } catch {
       bc = null;
     }
@@ -420,13 +497,13 @@ function s8Summary(projectId: string): string {
     // #4; the wording says so and never blocks.
     let scopeFlag: AnchorScopeFlag | null = null;
     try {
-      scopeFlag = resolveAnchorScopeFlag(getDb(), projectId);
+      scopeFlag = resolveAnchorScopeFlag(getDb(), projectId, locale);
     } catch {
       scopeFlag = null;
     }
     const scopeLine =
       scopeFlag && scopeFlag.status !== "ok"
-        ? [`시장 범위: ${scopeFlag.label} — ${scopeFlag.reason} (참고 정보이며 승인 조건이 아닙니다)`]
+        ? [gateText(locale, "s8.scope_line", { label: scopeFlag.label ?? "", reason: scopeFlag.reason })]
         : [];
     // ADR-0179 slice 3 - sourced-share and ratio-guard decision-support lines
     // (design §6.1/§7.1 gate-brief surface). Reference evidence the human
@@ -438,14 +515,24 @@ function s8Summary(projectId: string): string {
     const shareLine =
       gf && bc && isShareUnsourced(bc.captureSource)
         ? [
-            `시장점유율: ${SHARE_UN_SOURCED_LABEL} (${formatPct(bc.captureRate ?? 0)}) — 사람이 근거를 남긴 값이 아닙니다 (참고 정보이며 승인 조건이 아닙니다)`,
+            gateText(locale, "s8.share_line", {
+              label: shareUnsourcedBaseLabel(locale),
+              rate: formatPct(bc.captureRate ?? 0),
+            }),
           ]
         : [];
     let ratioLine: string[] = [];
     try {
-      const pg = resolveRatioGuardFlag(getDb(), projectId);
+      const pg = resolveRatioGuardFlag(getDb(), projectId, undefined, locale);
       if (pg?.tripped)
-        ratioLine = [`${pg.label} (매출/투자 ${pg.ratio?.toFixed(1)}배 > ${pg.threshold}배) — ${pg.diagnostic}`];
+        ratioLine = [
+          gateText(locale, "s8.ratio_line", {
+            label: pg.label,
+            ratio: pg.ratio?.toFixed(1) ?? "?",
+            threshold: pg.threshold,
+            diagnostic: pg.diagnostic,
+          }),
+        ];
     } catch {
       /* omit on read failure */
     }
@@ -453,46 +540,67 @@ function s8Summary(projectId: string): string {
       const p50 = c.simulations?.find((s) => s.percentile === "p50") ?? null;
       const band = irrGuardBand(p50?.irr, bc?.irrFlagThreshold, bc?.irrCautionThreshold);
       const guard = band ? ` [IRR ${(irrGuardLabels as Record<string, string>)[band]}]` : "";
-      return `- ${c.name} (${c.kind}${c.scenario ? `, ${c.scenario}` : ""}${c.variant ? `, ${c.variant}` : ""})${c.adopted ? " [채택]" : ""}${c.recommended ? " [결정론 RECOMMENDED]" : ""}${guard}`;
+      return gateText(locale, "s8.case_line", {
+        name: c.name,
+        kind: c.kind,
+        scenario: c.scenario ? `, ${c.scenario}` : "",
+        variant: c.variant ? `, ${c.variant}` : "",
+        adopted: c.adopted ? gateText(locale, "s8.adopted_tag") : "",
+        recommended: c.recommended ? gateText(locale, "s8.recommended_tag") : "",
+        guard,
+      });
     });
     return [
-      `채택: ${adoption ? `${adoption.adoptedBy} @ ${adoption.adoptedAt.slice(0, 10)}` : "없음"}`,
+      gateText(locale, "s8.adopted", {
+        value: adoption
+          ? gateText(locale, "s8.adopted_value", {
+              by: adoption.adoptedBy,
+              date: adoption.adoptedAt.slice(0, 10),
+            })
+          : gateText(locale, "s8.none_value"),
+      }),
       ...scopeLine,
       ...shareLine,
       ...ratioLine,
       ...lines,
     ].join("\n");
   } catch (err) {
-    return `S8 Business Case: 요약 실패 (${err instanceof Error ? err.message : "unknown"})`;
+    return gateText(locale, "s8.summary_failed", { reason: err instanceof Error ? err.message : "unknown" });
   }
 }
 
 /** ADR-0176 slice 4: investment-uncertainty simulation output as labeled decision support. Never a gate condition. */
-export function investUncertaintyLine(db: Database, projectId: string): string {
+export function investUncertaintyLine(db: Database, projectId: string, locale?: string | null): string {
   try {
-    return investUncertaintyBriefText(buildInvestUncertainty(db, projectId));
+    return investUncertaintyBriefText(
+      buildInvestUncertainty(db, projectId, locale),
+      isLocale(locale) ? locale : defaultLocale,
+    );
   } catch {
-    return "투자 불확실성: 요약 실패 - 참고 정보이며 승인 조건이 아닙니다";
+    return gateText(locale, "s8.invest_failed");
   }
 }
 
 /** One informational line: the S8 technical lens status (ADR-0169). Never a gate condition. */
-function technicalLensLine(db: Database, projectId: string): string {
+function technicalLensLine(db: Database, projectId: string, locale?: string | null): string {
   try {
     const t = buildS8LensSummary(db, projectId).technical;
-    return technicalLensBriefLine({
-      status: t.status,
-      judged: t.judged,
-      total: t.total,
-      cautionItems: t.items.filter((i) => i.status === "caution").map((i) => i.label),
-      staleCount: t.staleCount,
-    });
+    return technicalLensBriefLine(
+      {
+        status: t.status,
+        judged: t.judged,
+        total: t.total,
+        cautionItems: t.items.filter((i) => i.status === "caution").map((i) => i.label),
+        staleCount: t.staleCount,
+      },
+      locale,
+    );
   } catch {
-    return "기술적 타당성: 요약 실패 — 참고 정보이며 승인 조건이 아닙니다";
+    return gateText(locale, "s8.technical_failed");
   }
 }
 
-function ddSummary(db: Database, projectId: string): string {
+function ddSummary(db: Database, projectId: string, locale?: string | null): string {
   try {
     const s = ddCompletionSummary(projectId);
     const findings = db
@@ -505,53 +613,67 @@ function ddSummary(db: Database, projectId: string): string {
       .get(projectId) as unknown as { c: number };
     return (
       [
-        `체크리스트: 전체 ${s.total}건, 미판정 ${s.pending + s.unassessed}건, 필수 미충족 ${s.mandatoryUnmet}건`,
-        `waiver ${waiverCount.c}건`,
-        ...findings.map(
-          (f) =>
-            `- [${f.category}] ${f.description.slice(0, 160)}${f.value_impact ? ` (가치영향: ${f.value_impact})` : ""}`,
+        gateText(locale, "s9.checklist", {
+          total: s.total,
+          pending: s.pending + s.unassessed,
+          mandatoryUnmet: s.mandatoryUnmet,
+        }),
+        gateText(locale, "s9.waiver", { count: waiverCount.c }),
+        ...findings.map((f) =>
+          gateText(locale, "s9.finding", {
+            category: f.category,
+            description: f.description.slice(0, 160),
+            valueImpact: f.value_impact ? gateText(locale, "s9.value_impact", { value: f.value_impact }) : "",
+          }),
         ),
       ]
         .filter(Boolean)
-        .join("\n") || "S9 DD: 데이터 없음"
+        .join("\n") || gateText(locale, "s9.no_data")
     );
   } catch (err) {
-    return `S9 DD: 요약 실패 (${err instanceof Error ? err.message : "unknown"})`;
+    return gateText(locale, "s9.failed", { reason: err instanceof Error ? err.message : "unknown" });
   }
 }
 
-function dealSummary(db: Database, projectId: string): string {
+function dealSummary(db: Database, projectId: string, locale?: string | null): string {
   const rows = db
     .query(
       "SELECT vehicle, stake_type, instrument_mix, tax_structure_note, liability_isolation_note, financing_leverage_note, exit_structure_note, four_axis_review_completed, rationale FROM deal_structure_hypothesis WHERE project_id = ? ORDER BY hypothesized_at DESC, id DESC LIMIT 3",
     )
     .all(projectId) as Array<Record<string, string | number | null>>;
-  if (rows.length === 0) return "S10 검토/안건구조 가설: 없음";
+  if (rows.length === 0) return gateText(locale, "s10.none");
   return rows
-    .map(
-      (r) =>
-        `- ${r.vehicle ?? "?"} / 지분 ${r.stake_type ?? "?"} / 수단 ${r.instrument_mix ?? "?"}${r.four_axis_review_completed ? " [4축 완료]" : ""}${r.rationale ? ` — ${String(r.rationale).slice(0, 160)}` : ""}`,
+    .map((r) =>
+      gateText(locale, "s10.row", {
+        vehicle: r.vehicle ?? "?",
+        stake: r.stake_type ?? "?",
+        instrument: r.instrument_mix ?? "?",
+        fourAxis: r.four_axis_review_completed ? gateText(locale, "s10.four_axis") : "",
+        rationale: r.rationale
+          ? gateText(locale, "s10.rationale_suffix", { rationale: String(r.rationale).slice(0, 160) })
+          : "",
+      }),
     )
     .join("\n");
 }
 
-function ragSummary(db: Database, projectId: string): string {
+function ragSummary(db: Database, projectId: string, locale?: string | null): string {
   const view = readRagView(db, projectId);
   const rows = Object.entries(view.dimensions);
-  if (rows.length === 0) return "RAG 제안: 없음 (미산정)";
+  if (rows.length === 0) return gateText(locale, "rag.none");
   const lines = rows.flatMap(([dim, r]) =>
     r ? [`- ${dim}: ${r.grade}${r.rationale ? ` — ${r.rationale.slice(0, 120)}` : ""}`] : [],
   );
   const overall = view.overall;
   lines.push(
     view.status === "graded" && overall
-      ? `- 종합: ${overall.grade}`
-      : `- 종합: 미산정 — 미평가 차원 ${view.missing_dimensions.join(", ")} (색상 없음)`,
+      ? gateText(locale, "rag.overall", { grade: overall.grade })
+      : gateText(locale, "rag.overall_missing", { dimensions: view.missing_dimensions.join(", ") }),
   );
-  return `${lines.join("\n")} (AI 제안 — 승인 아님)`;
+  return `${lines.join("\n")}${gateText(locale, "rag.suffix")}`;
 }
 
-function priorGates(db: Database, projectId: string, gates: string[]): string {
+function priorGates(db: Database, projectId: string, gates: string[], locale?: string | null): string {
   const rows = db
     .query(
       `SELECT id, gate, decision, decided_by, rationale FROM (
@@ -567,49 +689,66 @@ function priorGates(db: Database, projectId: string, gates: string[]): string {
     decided_by: string;
     rationale: string;
   }>;
-  if (rows.length === 0) return `선행 진행(${gates.join(", ")}): 미기록`;
+  if (rows.length === 0) return gateText(locale, "prior.none", { gates: gates.join(", ") });
   // ADR-0186 D6: label an IC GO that still awaits its second-reviewer countersign (the brief must not present it as in force).
   return rows
-    .map(
-      (r) =>
-        `- ${r.gate}: ${r.decision.toUpperCase()}${effectiveState(db, projectId, r).awaiting ? " (awaiting countersign - not yet in force)" : ""}${r.rationale ? ` — ${r.rationale.slice(0, 160)}` : ""}`,
+    .map((r) =>
+      gateText(locale, "prior.row", {
+        gate: r.gate,
+        decision: r.decision.toUpperCase(),
+        awaiting: effectiveState(db, projectId, r).awaiting ? gateText(locale, "prior.awaiting") : "",
+        rationale: r.rationale
+          ? gateText(locale, "prior.rationale_suffix", { rationale: r.rationale.slice(0, 160) })
+          : "",
+      }),
     )
     .join("\n");
 }
 
 /** Build the prompt context for one gate — ONLY its manifest artifacts. */
-export function buildGateContext(db: Database, entityType: GateBriefEntity, entityId: string, gate: string): string {
+export function buildGateContext(
+  db: Database,
+  entityType: GateBriefEntity,
+  entityId: string,
+  gate: string,
+  locale?: string | null,
+): string {
   if (entityType === "opportunity") {
     const opp = oppRow(db, entityId);
-    if (!opp) return "기회를 찾을 수 없습니다.";
-    const base = `기회명: ${opp.name}\n시장: ${opp.market_scope ?? "미정"}\n가치사슬: ${opp.value_chain_node ?? "미정"}\n발굴 근거: ${opp.rationale ?? "없음"}`;
+    if (!opp) return gateText(locale, "context.opp_not_found");
+    const base = gateText(locale, "context.opp_base", {
+      name: opp.name,
+      market: opp.market_scope ?? gateText(locale, "context.unset"),
+      valueChain: opp.value_chain_node ?? gateText(locale, "context.unset"),
+      rationale: opp.rationale ?? gateText(locale, "context.none"),
+    });
     if (gate === "screening") {
       return [
         base,
-        `\n[S1 시장 규모·성장]\n${s1Summary(db, opp.id)}`,
-        `\n[S3 필요 역량 수준 요약]\n${s3GapSummary(db, entityId)}`,
-        `\n[S2 기회 퍼널]\n${s2Factors(opp)}`,
-        `\n[S3 적합성·시너지 초안]\n${s3Summary(opp)}`,
+        `${gateText(locale, "context.section_s1")}${s1Summary(db, opp.id, locale)}`,
+        `${gateText(locale, "context.section_s3_gap")}${s3GapSummary(db, entityId, locale)}`,
+        `${gateText(locale, "context.section_s2")}${s2Factors(opp, locale)}`,
+        `${gateText(locale, "context.section_s3")}${s3Summary(opp, locale)}`,
       ].join("\n");
     }
     if (gate === "pre_fs") {
       const bf = opp.target_universe_json
-        ? `\n[S5/BF 쇼트리스트 상태]\n${bfSummary(db, entityId)}`
-        : `\n[S5 역량 평가]\n${s5Summary(db, entityId)}`;
+        ? `${gateText(locale, "context.section_bf_status")}${bfSummary(db, entityId, locale)}`
+        : `${gateText(locale, "context.section_s5")}${s5Summary(db, entityId, locale)}`;
       return [
         base,
-        `\n[S1 시장 규모·성장]\n${s1Summary(db, opp.id)}`,
-        `\n[S3 필요 역량 수준 요약]\n${s3GapSummary(db, entityId)}`,
-        `\n[S3 적합성·시너지 초안]\n${s3Summary(opp)}`,
-        `\n[S4 트랙 결정·라우트]\n${s4Summary(db, entityId)}`,
+        `${gateText(locale, "context.section_s1")}${s1Summary(db, opp.id, locale)}`,
+        `${gateText(locale, "context.section_s3_gap")}${s3GapSummary(db, entityId, locale)}`,
+        `${gateText(locale, "context.section_s3")}${s3Summary(opp, locale)}`,
+        `${gateText(locale, "context.section_s4")}${s4Summary(db, entityId, locale)}`,
         bf,
       ].join("\n");
     }
     if (gate === "target_screening") {
       return [
         base,
-        `\n[S4 트랙 결정·라우트]\n${s4Summary(db, entityId)}`,
-        `\n[S6/S7 대상 목록·스크리닝]\n${bfSummary(db, entityId)}`,
+        `${gateText(locale, "context.section_s4")}${s4Summary(db, entityId, locale)}`,
+        `${gateText(locale, "context.section_s6")}${bfSummary(db, entityId, locale)}`,
       ].join("\n");
     }
     return base;
@@ -622,33 +761,37 @@ export function buildGateContext(db: Database, entityType: GateBriefEntity, enti
     project_name: string;
     source_opportunity_id?: string | null;
   } | null;
-  if (!project) return "프로젝트를 찾을 수 없습니다.";
+  if (!project) return gateText(locale, "context.project_not_found");
   const projectS1 = project.source_opportunity_id
-    ? `\n[S1 \uC2DC\uC7A5\uBD84\uC11D \uAE30\uC900\uC120]\n${s1Summary(db, project.source_opportunity_id)}`
+    ? `${gateText(locale, "context.project_s1_section")}${s1Summary(db, project.source_opportunity_id, locale)}`
     : "";
-  const base = `프로젝트: ${project.project_name}${projectS1}`;
+  const base = gateText(locale, "context.project_base", { name: project.project_name, s1: projectS1 });
   if (gate === "fs") {
     return [
       base,
-      `\n[S8 Business Case]\n${s8Summary(entityId)}`,
-      `\n[S8 기술적 타당성(참고)]\n${technicalLensLine(db, entityId)}`,
+      `${gateText(locale, "context.section_s8")}${s8Summary(entityId, locale)}`,
+      `${gateText(locale, "context.section_technical")}${technicalLensLine(db, entityId, locale)}`,
       ...(investUncertaintyApplies(db, entityId)
-        ? [`\n[S8 투자 불확실성(S5 시뮬레이션 산출물, 참고)]\n${investUncertaintyLine(db, entityId)}`]
+        ? [`${gateText(locale, "context.section_invest")}${investUncertaintyLine(db, entityId, locale)}`]
         : []),
     ].join("\n");
   }
   if (gate === "dd") {
-    return [base, `\n[S8 채택 BC 요약]\n${s8Summary(entityId)}`, `\n[S9 DD]\n${ddSummary(db, entityId)}`].join("\n");
-  }
-  if (gate === "entity_ic" || gate === "group_ic") {
-    const prior = priorGates(db, entityId, gate === "entity_ic" ? ["fs", "dd"] : ["entity_ic", "dd"]);
     return [
       base,
-      `\n[S8 채택 BC 요약]\n${s8Summary(entityId)}`,
-      `\n[S9 DD 완료]\n${ddSummary(db, entityId)}`,
-      `\n[RAG 제안]\n${ragSummary(db, entityId)}`,
-      `\n[S10 검토/안건구조 가설]\n${dealSummary(db, entityId)}`,
-      `\n[선행 진행]\n${prior}`,
+      `${gateText(locale, "context.section_s8_adopted")}${s8Summary(entityId, locale)}`,
+      `${gateText(locale, "context.section_s9_dd")}${ddSummary(db, entityId, locale)}`,
+    ].join("\n");
+  }
+  if (gate === "entity_ic" || gate === "group_ic") {
+    const prior = priorGates(db, entityId, gate === "entity_ic" ? ["fs", "dd"] : ["entity_ic", "dd"], locale);
+    return [
+      base,
+      `${gateText(locale, "context.section_s8_adopted")}${s8Summary(entityId, locale)}`,
+      `${gateText(locale, "context.section_s9_done")}${ddSummary(db, entityId, locale)}`,
+      `${gateText(locale, "context.section_rag")}${ragSummary(db, entityId, locale)}`,
+      `${gateText(locale, "context.section_s10")}${dealSummary(db, entityId, locale)}`,
+      `${gateText(locale, "context.section_prior")}${prior}`,
     ].join("\n");
   }
   return base;
@@ -694,6 +837,7 @@ export function synthesisGateBrief(
   entityId: string,
   gate: string,
   manifest: string[],
+  outputLocale: Locale = defaultLocale,
 ): GateBrief {
   const evidence: string[] = [];
   let recommendation: GateBrief["recommendation"] = null;
@@ -701,41 +845,55 @@ export function synthesisGateBrief(
   if (entityType === "opportunity") {
     const opp = oppRow(db, entityId);
     if (opp) {
-      evidence.push(s3Summary(opp));
+      evidence.push(s3Summary(opp, outputLocale));
       if (gate === "screening" || gate === "pre_fs")
-        evidence.push(s4Summary(db, entityId) === "S4 트랙 결정: 없음" ? "S4 트랙 결정: 없음" : "S4 트랙 결정: 기록됨");
+        evidence.push(
+          s4Summary(db, entityId, outputLocale) === gateText(outputLocale, "s4.none")
+            ? gateText(outputLocale, "s4.none")
+            : gateText(outputLocale, "s4.recorded"),
+        );
       if (gate === "screening") {
-        const rec = gateRecommendation(opp);
+        const rec = gateRecommendation(opp, outputLocale);
         if (rec) {
           recommendation = rec.recommendation.toLowerCase() as GateBrief["recommendation"];
           confidence = "medium";
           evidence.push(rec.rationale);
         }
       }
-      if (gate === "target_screening" || gate === "pre_fs") evidence.push(bfSummary(db, entityId));
+      if (gate === "target_screening" || gate === "pre_fs") evidence.push(bfSummary(db, entityId, outputLocale));
     }
   } else if (entityType === "project") {
-    evidence.push(s8Summary(entityId));
+    evidence.push(s8Summary(entityId, outputLocale));
     if (gate === "fs") {
-      evidence.push(technicalLensLine(db, entityId));
-      if (investUncertaintyApplies(db, entityId)) evidence.push(investUncertaintyLine(db, entityId));
+      evidence.push(technicalLensLine(db, entityId, outputLocale));
+      if (investUncertaintyApplies(db, entityId)) evidence.push(investUncertaintyLine(db, entityId, outputLocale));
     }
-    if (gate === "dd" || gate === "entity_ic" || gate === "group_ic") evidence.push(ddSummary(db, entityId));
+    if (gate === "dd" || gate === "entity_ic" || gate === "group_ic")
+      evidence.push(ddSummary(db, entityId, outputLocale));
     if (gate === "entity_ic" || gate === "group_ic") {
-      evidence.push(ragSummary(db, entityId));
-      evidence.push(dealSummary(db, entityId));
+      evidence.push(ragSummary(db, entityId, outputLocale));
+      evidence.push(dealSummary(db, entityId, outputLocale));
     }
   }
-  const found = evidence.filter((e) => e && !/없음|미평가|없다/.test(e.split("\n")[0])).length;
+  const found = evidence.filter(
+    (e) =>
+      e &&
+      !/없음|미평가|없다|\bnone\b|not assessed|not recorded|not found|no summary|parse failed|: none\b/i.test(
+        e.split("\n")[0],
+      ),
+  ).length;
   return {
     recommendation,
     confidence,
-    rationale_draft:
-      `결정론 폴백 — 매니페스트 ${manifest.length}건 중 판돈 가능한 근거 ${found}건. ` +
-      `권고는 ${recommendation ? "스펙 공개 기준으로만 산출했습니다" : "데이터만으로 산출할 수 없어 null입니다 (사람이 판단하세요)"}. ` +
-      `LLM 구성 후 '브리프 생성'으로 제안을 받을 수 있습니다.`,
+    rationale_draft: stageText(outputLocale, "s11", "gate_brief.fallback.rationale", {
+      manifest: manifest.length,
+      found,
+      verdictNote: recommendation
+        ? stageText(outputLocale, "s11", "gate_brief.fallback.verdict_derived")
+        : stageText(outputLocale, "s11", "gate_brief.fallback.verdict_null"),
+    }),
     key_evidence: evidence.slice(0, 8),
-    cautions: ["LLM 미구성 또는 실패 — 결정론 폴백이며 권고는 스펙 공개 기준으로만 산출됩니다."],
+    cautions: [stageText(outputLocale, "s11", "gate_brief.fallback.caution")],
   };
 }
 
@@ -755,10 +913,6 @@ export function synthesisGateBrief(
 // pre_fs resolution_notes from imitating viability conclusions without basis
 // (quantitative financial evidence is produced at S5/S8, after the route
 // decision; this brief grounds route/scope judgment only).
-const PRE_FS_BRIEF_SCOPE_LINE = "재무 정량 근거는 S5/S8에서 산출 — 본 심의는 라우트·범위 판단 근거임";
-// ADR-0181 honest-unset wording for the market figures (no silent defaults).
-const S1_MARKET_UNSET_LABEL = "시장 근거 미산출";
-const ENTRY_MARKET_UNSET_LABEL = "진입시장 미확정";
 
 /** The market_sizing_version row a pre_fs S1 figure was read from —
  * resolved through the SHARED ADR-0180-order resolver (design §9.4), so the
@@ -802,31 +956,36 @@ function preFsArtifactPresence(db: Database, opp: OppRow): boolean {
  * one — market_sizing_version.data_confidence_grade exists; the opportunity
  * S3 score columns carry no grade, so S3 rows are tagged proposal-only and
  * the absence of a grade is stated, never invented. */
-function preFsProvenanceLines(db: Database, opp: OppRow): string[] {
+function preFsProvenanceLines(db: Database, opp: OppRow, locale?: string | null): string[] {
   const lines: string[] = [];
   const v = latestSizingVersion(db, opp.id);
   if (v) {
-    const grade = v.data_confidence_grade ?? "미기록";
-    const hops = v.chain_hops != null ? ` · 근거 사슬 홉 ${v.chain_hops}` : "";
-    const basisText = translateStoredColumn(v.confidence_basis);
-    const basis = basisText ? ` · 근거: ${basisText.slice(0, 80)}` : "";
-    const derivedLabel = v.derived ? " \u00B7 \uCD5C\uC2E0 \uBC84\uC804 \uCC38\uACE0(\uBBF8\uACE0\uC815)" : "";
+    const grade = v.data_confidence_grade ?? gateText(locale, "pre_fs.grade_unrecorded");
+    const hops = v.chain_hops != null ? gateText(locale, "pre_fs.hops", { hops: v.chain_hops }) : "";
+    const basisText = translateStoredColumn(v.confidence_basis, isLocale(locale) ? locale : defaultLocale);
+    const basis = basisText ? gateText(locale, "pre_fs.basis", { basis: basisText.slice(0, 80) }) : "";
+    const derivedLabel = v.derived ? gateText(locale, "pre_fs.derived") : "";
     lines.push(
-      `- S1 시장 규모·성장·경쟁 구조: market_sizing_version v${v.version_no}${derivedLabel} · id ${v.id} · 데이터 신뢰도 등급 ${grade}${hops}${basis}`,
+      gateText(locale, "pre_fs.s1_line", {
+        versionNo: v.version_no,
+        derived: derivedLabel,
+        id: v.id,
+        grade,
+        hops,
+        basis,
+      }),
     );
   } else {
-    lines.push(`- S1 시장 규모·성장·경쟁 구조: ${S1_MARKET_UNSET_LABEL}`);
+    lines.push(gateText(locale, "pre_fs.s1_unset_line", { label: gateText(locale, "pre_fs.s1_market_unset") }));
   }
   const entry = buildSubjectMarketContext(db, opp.id);
   lines.push(
     entry?.growthRate != null
-      ? `- 진입시장 성장률 (S2 확정 — ADR-0181 진입시장 근거): ${formatPct(entry.growthRate)}/년`
-      : `- 진입시장 성장률: ${ENTRY_MARKET_UNSET_LABEL} (S2 확정 진입시장 없음)`,
+      ? gateText(locale, "pre_fs.entry_line", { pct: formatPct(entry.growthRate) })
+      : gateText(locale, "pre_fs.entry_unset_line", { label: gateText(locale, "pre_fs.entry_market_unset") }),
   );
   if (opp.attractiveness_score !== null || opp.synergy_score !== null) {
-    lines.push(
-      `- S3 적합성·시너지 점수: proposal (AI 초안 — 사람 확정 여부는 위 점수 행 표기) · 등급 데이터 없음 (등급 산정 컬럼이 없어 표기하지 않음)`,
-    );
+    lines.push(gateText(locale, "pre_fs.s3_line"));
   }
   return lines;
 }
@@ -837,26 +996,35 @@ function preFsProvenanceLines(db: Database, opp: OppRow): string[] {
  * recommendedTrack appears only as one labeled proposal line, matching the
  * flow.spec route-advisory comment ("산출물은 권고일 뿐이며 결정은 사람의
  * route_decision"). */
-function preFsAdvisorySection(advisory: TrackAdvisory): string {
-  const lines = advisory.signals.map((s) => `- ${s.label} · ${s.leans} · weight ${s.weight} — ${s.note}`);
+function preFsAdvisorySection(advisory: TrackAdvisory, locale?: string | null): string {
+  const lines = advisory.signals.map((s) =>
+    gateText(locale, "pre_fs.advisory_signal", { label: s.label, leans: s.leans, weight: s.weight, note: s.note }),
+  );
   lines.push(
     advisory.baseRates.length > 0
-      ? `- 베이스레이트 (과거 라우트 결정): ${advisory.baseRates
-          .map(
-            (b) =>
-              `${b.track} ${b.decisions}건 (entity_ic GO ${b.with_entity_ic_go}건${b.killed_with_learning != null ? `, 학습 후 kill ${b.killed_with_learning}건` : ""})`,
-          )
-          .join(" / ")}`
-      : "- 베이스레이트 (과거 라우트 결정): 기록 없음",
+      ? gateText(locale, "pre_fs.base_rates", {
+          items: advisory.baseRates
+            .map((b) =>
+              gateText(locale, "pre_fs.base_rate_item", {
+                track: b.track,
+                decisions: b.decisions,
+                go: b.with_entity_ic_go,
+                killed:
+                  b.killed_with_learning != null
+                    ? gateText(locale, "pre_fs.killed", { count: b.killed_with_learning })
+                    : "",
+              }),
+            )
+            .join(" / "),
+        })
+      : gateText(locale, "pre_fs.base_rates_none"),
   );
   lines.push(
     advisory.reReviewTriggers.length > 0
-      ? `- 재검토 트리거: ${advisory.reReviewTriggers.join(" / ")}`
-      : "- 재검토 트리거: 없음",
+      ? gateText(locale, "pre_fs.rereview", { triggers: advisory.reReviewTriggers.join(" / ") })
+      : gateText(locale, "pre_fs.rereview_none"),
   );
-  lines.push(
-    `- 결정론 트랙 권고: ${advisory.recommendedTrack} (proposal, not a decision — 권고일 뿐이며 결정은 사람의 route_decision)`,
-  );
+  lines.push(gateText(locale, "pre_fs.track_recommendation", { track: advisory.recommendedTrack }));
   return lines.join("\n");
 }
 
@@ -867,21 +1035,25 @@ function preFsAdvisorySection(advisory: TrackAdvisory): string {
  * caller convenes without a brief (declared-input grounding, never a gate
  * condition; §8.11: flow.spec S4 entry criteria gate only on S3 완료).
  */
-export function buildPreFsCommitteeBrief(db: Database, opportunityId: string): string | undefined {
+export function buildPreFsCommitteeBrief(
+  db: Database,
+  opportunityId: string,
+  locale?: string | null,
+): string | undefined {
   const opp = oppRow(db, opportunityId);
   if (!opp) return undefined;
   if (!preFsArtifactPresence(db, opp)) return undefined;
-  const advisory = computeTrackAdvisory(db, opportunityId);
+  const advisory = computeTrackAdvisory(db, opportunityId, locale);
   return [
-    `[범위] ${PRE_FS_BRIEF_SCOPE_LINE}`,
+    gateText(locale, "pre_fs.brief_scope", { scope: gateText(locale, "pre_fs.scope_line") }),
     "",
-    "## 판정 근거 매니페스트 (ADR-0118 pre_fs)",
-    buildGateContext(db, "opportunity", opportunityId, "pre_fs"),
+    gateText(locale, "pre_fs.brief_manifest"),
+    buildGateContext(db, "opportunity", opportunityId, "pre_fs", locale),
     "",
-    "## 산출 근거 버전·등급",
-    ...preFsProvenanceLines(db, opp),
+    gateText(locale, "pre_fs.brief_provenance"),
+    ...preFsProvenanceLines(db, opp, locale),
     "",
-    "## 트랙 어드바이저 판단 근거 (양방향 근거 — 권고는 결정이 아님)",
-    preFsAdvisorySection(advisory),
+    gateText(locale, "pre_fs.brief_advisory"),
+    preFsAdvisorySection(advisory, locale),
   ].join("\n");
 }

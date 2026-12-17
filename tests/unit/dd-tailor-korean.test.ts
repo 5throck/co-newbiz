@@ -5,22 +5,30 @@
 import { test, expect, describe, beforeEach, afterEach, mock } from "bun:test";
 
 const EN = JSON.stringify([
-  { item_label: "Assess revenue concentration on the top-3 customers", rationale: "Customer concentration is a common blind spot." },
+  {
+    item_label: "Assess revenue concentration on the top-3 customers",
+    rationale: "Customer concentration is a common blind spot.",
+  },
   { item_label: "Benchmark pricing power across the last downturn", rationale: "Pricing power needs a benchmark." },
 ]);
 const KO = JSON.stringify([
-  { item_label: "상위 3개 고객 매출 집중도를 계약서 기준으로 검증", rationale: "고객 집중도는 일반 항목이 놓치는 사각지대입니다." },
+  {
+    item_label: "상위 3개 고객 매출 집중도를 계약서 기준으로 검증",
+    rationale: "고객 집중도는 일반 항목이 놓치는 사각지대입니다.",
+  },
   { item_label: "경기 침체기 벤치마크로 가격 전가력을 검증", rationale: "가격 전가력에는 산업 벤치마크가 필요합니다." },
 ]);
 
 describe("makeLlmDdTailorExecutor Korean enforcement", () => {
   const resets: Array<() => void> = [];
-  afterEach(() => { for (const r of resets.splice(0)) r(); });
+  afterEach(() => {
+    for (const r of resets.splice(0)) r();
+  });
 
   async function setup(replies: string[]) {
     let call = 0;
     const seen: string[] = [];
-    const mod = { ...await import("../../app/web-next/lib/llm.ts") }; // snapshot before mock.module mutates the module in place
+    const mod = { ...(await import("../../app/web-next/lib/llm.ts")) }; // snapshot before mock.module mutates the module in place
     const mod2 = await import("../../app/web-next/lib/prompts.ts");
     resets.push(() => mock.restore());
     // bun's mock.restore() does not undo mock.module() — also re-register the
@@ -55,7 +63,10 @@ describe("makeLlmDdTailorExecutor Korean enforcement", () => {
 
   test("a Korean industry name inside an English sentence does NOT pass as Korean", async () => {
     const EN_WITH_KO_NAME = JSON.stringify([
-      { item_label: "Assess 휴머노이드 로봇 demand cyclicality against the proxy chain", rationale: "Ties DD back to the S8 demand anchor." },
+      {
+        item_label: "Assess 휴머노이드 로봇 demand cyclicality against the proxy chain",
+        rationale: "Ties DD back to the S8 demand anchor.",
+      },
     ]);
     const { run, seen } = await setup([EN_WITH_KO_NAME, KO]);
     const drafts = await run();
@@ -65,7 +76,7 @@ describe("makeLlmDdTailorExecutor Korean enforcement", () => {
 
   test("two failed repairs fail the tailor loudly (no silent English output)", async () => {
     const { run, seen } = await setup([EN, EN, EN]);
-    await expect(run()).rejects.toThrow("한국어로 작성되지 않았습니다");
+    await expect(run()).rejects.toThrow("not written in the required output language");
     expect(seen.length).toBe(3); // 1 pass + 2 repairs
   });
 

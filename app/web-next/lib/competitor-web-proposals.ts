@@ -14,7 +14,9 @@ import { completeOrFallback, type LlmOrFallback } from "./llm.ts";
 import { isWebResearchConfigured, researchSourcesDetailed, type WebSource } from "./web-research.ts";
 import { playwrightSearch } from "./playwright-search.ts";
 import { isSimilar } from "./name-similarity.ts";
-import { systemMessage } from "./prompts.ts";
+import { renderPrompt } from "./prompts.ts";
+import { defaultLocale, isLocale, type Locale } from "../i18n/config.ts";
+import { stageText } from "./stage-prose.ts";
 import type { ProfileSubject } from "./company-profile-pipeline.ts";
 
 export interface CompetitorWebSuggestion {
@@ -47,23 +49,15 @@ function evidenceBlock(sources: WebSource[]): string {
   return sources.map((s, i) => `[${i + 1}] ${s.title}\nURL: ${s.url}\n${s.snippet.slice(0, 220)}`).join("\n\n");
 }
 
-function buildUserPrompt(companyName: string, existingNames: string[], sources: WebSource[]): string {
-  return [
-    `대상 기업: ${companyName}`,
-    "",
-    "이 기업의 주요 경쟁 기업 후보를 아래 웹 검색 근거에서 찾아 제안하세요.",
-    "",
-    "웹 검색 근거:",
-    evidenceBlock(sources),
-    "",
-    "이미 등록된 경쟁사(중복 제안 금지):",
-    existingNames.length ? existingNames.map((n) => `- ${n}`).join("\n") : "(없음)",
-    "",
-    "규칙: 근거 발췌에 실제로 등장한 기업만 제안하세요. 각 후보의 source_indices에" +
-      " 근거가 된 항목 번호를 넣으세요. 근거에 없는 기업명은 절대 지어내지 않습니다." +
-      " 후보는 최대 5개까지, 확신이 없으면 줄여도 됩니다(0개도 가능).",
-    'JSON만 반환: {"candidates":[{"name":"기업명","note":"경쟁 관계 한 문장","source_indices":[1,2]}]}',
-  ].join("\n");
+function renderLivePrompt(companyName: string, existingNames: string[], sources: WebSource[], outputLocale: Locale) {
+  return renderPrompt("company_profile.competitor_web_search.live", {
+    outputLocale,
+    params: {
+      company: companyName,
+      sourcesBlock: evidenceBlock(sources),
+      existingBlock: existingNames.length ? existingNames.map((n) => `- ${n}`).join("\n") : "(none)",
+    },
+  });
 }
 
 /** 실검색 근거 기반 정규화 — source_indices가 유효한 후보만 남긴다(근거 없는
@@ -107,19 +101,21 @@ function numOrZero(v: unknown): number {
 
 /** LLM 자체 지식 폴백 — 실검색 근거 없이 제안하며 모든 후보에 미검증 라벨을
  *  강제로 붙인다(브라운필드 llmKnowledgeFallback 규약 준용). */
-function knowledgeFallbackText(companyName: string, existingNames: string[]): string {
-  return [
-    `대상 기업: ${companyName}`,
-    "",
-    "실시간 웹 검색을 쓸 수 없습니다 — 사전 학습 지식만으로 이 기업의 주요 경쟁 기업을" +
-      " 최대 3개까지만 제안하세요. 존재를 확신할 수 없는 기업명은 절대 지어내지 마세요.",
-    "이미 등록된 경쟁사(중복 제안 금지):",
-    existingNames.length ? existingNames.map((n) => `- ${n}`).join("\n") : "(없음)",
-    'JSON만 반환: {"candidates":[{"name":"기업명","note":"경쟁 관계 한 문장 + 미검증 명시"}]}',
-  ].join("\n");
+function renderKnowledgePrompt(companyName: string, existingNames: string[], outputLocale: Locale) {
+  return renderPrompt("company_profile.competitor_web_search.knowledge", {
+    outputLocale,
+    params: {
+      company: companyName,
+      existingBlock: existingNames.length ? existingNames.map((n) => `- ${n}`).join("\n") : "(none)",
+    },
+  });
 }
 
-function knowledgeNormalize(llmRes: LlmOrFallback, existingNames: string[]): CompetitorWebSuggestion[] {
+function knowledgeNormalize(
+  llmRes: LlmOrFallback,
+  existingNames: string[],
+  outputLocale: string,
+): CompetitorWebSuggestion[] {
   if (llmRes.source !== "llm") return [];
   const parsed = parseJson(llmRes.text);
   const candidates = parsed?.candidates;
@@ -132,7 +128,7 @@ function knowledgeNormalize(llmRes: LlmOrFallback, existingNames: string[]): Com
     const rationaleRaw = typeof c.note === "string" ? c.note.trim().slice(0, 500) : "";
     out.push({
       name,
-      note: `[미검증 — LLM 자체 지식, 실시간 검색 근거 없음] ${rationaleRaw}`,
+      note: `${stageText(outputLocale, "s3", "competitor_proposals.unverified_prefix")} ${rationaleRaw}`,
       sources: [],
       reliability: "C",
     });
@@ -146,7 +142,9 @@ export async function webSearchCompetitorProposals(
   db: Db,
   subject: ProfileSubject,
   actor: string,
+  outputLocaleInput: string | null = defaultLocale,
 ): Promise<CompetitorWebProposalResult> {
+  const outputLocale: Locale = isLocale(outputLocaleInput) ? outputLocaleInput : defaultLocale;
   const companyName = subject.companyName;
   const existingNames = (
     db
@@ -164,38 +162,25 @@ export async function webSearchCompetitorProposals(
       const headless = await playwrightSearch(queries, 8);
       if (headless.length > 0) {
         sources = headless;
-        searchNote =
-          "웹 검색 쿼터가 초과되어 Playwright headless 검색으로 근거를 확보했습니다 — 출처 URL을 반드시 확인하세요.";
+        searchNote = stageText(outputLocale, "s3", "competitor_proposals.note.playwright_quota");
       }
     }
   } else {
     sources = await playwrightSearch(queries, 8);
     if (sources.length > 0) {
-      searchNote =
-        "웹 검색 API가 설정되지 않아 Playwright headless 검색으로 근거를 확보했습니다 — 출처 URL을 반드시 확인하세요.";
+      searchNote = stageText(outputLocale, "s3", "competitor_proposals.note.playwright_unconfigured");
     }
   }
 
   if (sources.length === 0) {
     // 근거 0건 — 환경 문제면 LLM 자체 지식 폴백(미검증), 단순 0건이면 빈 결과를
     // 정직하게 돌려준다(경쟁사에는 md_company 결정론 매칭이 성립하지 않는다).
-    const llmRes: LlmOrFallback = await completeOrFallback(
-      [
-        systemMessage("company_profile.competitor_web_search"),
-        { role: "user" as const, content: knowledgeFallbackText(companyName, existingNames) },
-      ],
-      () => "",
-      {
-        maxTokens: 900,
-        agent: {
-          key: "market-intelligence-agent",
-          purpose: "경쟁사 웹검색 재제안 — LLM 자체 지식 폴백(미검증)",
-          contextType: subject.kind,
-          contextId: subject.id,
-        },
-      },
-    );
-    const suggestions = knowledgeNormalize(llmRes, existingNames);
+    const knowledgeRendered = renderKnowledgePrompt(companyName, existingNames, outputLocale);
+    const llmRes: LlmOrFallback = await completeOrFallback(knowledgeRendered.messages, () => "", {
+      maxTokens: 900,
+      agent: { ...knowledgeRendered.agent, contextType: subject.kind, contextId: subject.id },
+    });
+    const suggestions = knowledgeNormalize(llmRes, existingNames, outputLocale);
     appendAudit(db, {
       actor,
       action: "competitor_proposal.web_search_llm_knowledge",
@@ -206,28 +191,17 @@ export async function webSearchCompetitorProposals(
       source: "llm_knowledge",
       provider: llmRes.provider,
       note: suggestions.length
-        ? "실시간 검색 근거 없이 LLM 자체 지식으로 제안했습니다 — 등록 전 반드시 별도 검증하세요."
-        : "근거도 확보하고 제안도 만들지 못했습니다 — 프로필 재분석으로 제안을 갱신하세요.",
+        ? stageText(outputLocale, "s3", "competitor_proposals.note.llm_knowledge")
+        : stageText(outputLocale, "s3", "competitor_proposals.note.no_result"),
       suggestions,
     };
   }
 
-  const llmRes: LlmOrFallback = await completeOrFallback(
-    [
-      systemMessage("company_profile.competitor_web_search"),
-      { role: "user" as const, content: buildUserPrompt(companyName, existingNames, sources) },
-    ],
-    () => "",
-    {
-      maxTokens: 1200,
-      agent: {
-        key: "market-intelligence-agent",
-        purpose: "경쟁사 웹검색 재제안 — 실검색 근거 기반 후보 도출",
-        contextType: subject.kind,
-        contextId: subject.id,
-      },
-    },
-  );
+  const liveRendered = renderLivePrompt(companyName, existingNames, sources, outputLocale);
+  const llmRes: LlmOrFallback = await completeOrFallback(liveRendered.messages, () => "", {
+    maxTokens: 1200,
+    agent: { ...liveRendered.agent, contextType: subject.kind, contextId: subject.id },
+  });
 
   const suggestions = normalizeWebSuggestions(llmRes, sources, existingNames);
   appendAudit(db, {
@@ -241,8 +215,8 @@ export async function webSearchCompetitorProposals(
     provider: llmRes.provider,
     note:
       llmRes.source === "llm"
-        ? (searchNote ?? "웹검색 근거 기반 제안")
-        : "LLM 호출 실패 — 제안을 만들지 못했습니다. 프로필 재분석으로 제안을 갱신하세요.",
+        ? (searchNote ?? stageText(outputLocale, "s3", "competitor_proposals.note.live"))
+        : stageText(outputLocale, "s3", "competitor_proposals.note.llm_failed"),
     suggestions,
   };
 }

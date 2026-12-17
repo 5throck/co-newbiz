@@ -6,7 +6,7 @@
 
 import { type TranslatorFn, resolveLabels } from "../../i18n/config.ts";
 import {
-  PLAN_STATUS_TEXT,
+  planStatusText,
   codeMeta,
   countAnnouncement,
   countLocation,
@@ -15,7 +15,7 @@ import {
   notCountedNotice,
   planArtefactHref,
   planReadinessLabel,
-  REPLACED_PENDING_NOTE,
+  replacedPendingNote,
   pointerText,
   replacementUndecided,
   s9Heading,
@@ -59,9 +59,10 @@ import { ColGroup, useToast } from "../ui.tsx";
 import { useConfirm } from "../crud.tsx";
 import { canWriteProject } from "../../lib/project-write-access.ts";
 import { ReviewBadgeChip } from "../ReviewBadge.tsx";
+import { LocalizedContentStatus } from "../LocalizedContentStatus.tsx";
 import { DRAFT_AI_MARKER, reviewBadge, type ReviewStatus } from "../../lib/checklist-review-status.ts";
 import TargetSelector, { type AnalysisTarget } from "../TargetSelector.tsx";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { DD_DOMAIN_KEY, GF_DD_STEP_KEY, resolveLabelTokens } from "../../lib/label-keys.ts";
 
 // S9 실사·검증 — 표준 DD 체크리스트 판정 + 산업 맞춤 제안 승인 화면 (ADR-0099 §4).
@@ -115,6 +116,13 @@ interface CustomItem {
   approved_at: string | null;
   created_at: string;
   state: ItemState | null;
+  _localization?: {
+    requested?: string | null;
+    served?: Record<string, string>;
+    fallbacks?: string[];
+    stale?: string[];
+    provenance?: Record<string, string>;
+  };
 }
 interface FindingRow {
   id: string;
@@ -191,6 +199,7 @@ export function DdStage({ projectId }: { projectId: string }) {
   const t = useTranslations("stages.s9.stage");
   const tc = useTranslations("common");
   const tdd = useTranslations("stages.dd");
+  const locale = useLocale();
   const { me } = useAuth();
   const canAct = canWriteProject(me?.role);
   const { confirm, confirmDialog } = useConfirm();
@@ -531,7 +540,7 @@ export function DdStage({ projectId }: { projectId: string }) {
   }, [isBrownfield, projectId, tab]);
   const domainTabs = (data?.domains ?? []).map((d, i) => ({
     key: String(i),
-    label: resolveLabelTokens(tabLabel(data?.greenfield_scope, d), tr),
+    label: resolveLabelTokens(tabLabel(data?.greenfield_scope, d, locale), tr),
   }));
   const tabItems = data
     ? [
@@ -540,7 +549,7 @@ export function DdStage({ projectId }: { projectId: string }) {
           ? [
               {
                 key: String(data.domains.length),
-                label: resolveLabelTokens(planReadinessLabel(data.greenfield_scope), tr),
+                label: resolveLabelTokens(planReadinessLabel(data.greenfield_scope, locale), tr),
               },
             ]
           : []),
@@ -549,11 +558,13 @@ export function DdStage({ projectId }: { projectId: string }) {
       ]
     : domainTabs;
   const headerCount =
-    countLocation(data?.greenfield_scope) === "header" ? judgedLine(data?.greenfield_scope, data?.domains ?? []) : null;
+    countLocation(data?.greenfield_scope) === "header"
+      ? judgedLine(data?.greenfield_scope, data?.domains ?? [], locale)
+      : null;
   const split = domain ? splitItems(domain.items) : null;
   const counts = domain ? tabCounts(domain) : null;
-  const stepTags = domain ? tabStepTags(data?.greenfield_scope, domain) : [];
-  const notCounted = domain ? notCountedNotice(domain) : null;
+  const stepTags = domain ? tabStepTags(data?.greenfield_scope, domain, locale) : [];
+  const notCounted = domain ? notCountedNotice(domain, locale) : null;
   const previousHere = domain
     ? ws
       ? ws.previous_scope.filter((p) => p.checklist_id === domain.checklistId)
@@ -637,7 +648,7 @@ export function DdStage({ projectId }: { projectId: string }) {
                       data-testid="dd-header-judged"
                     >
                       {headerCount.text}
-                      <span className="sr-only">{countAnnouncement(headerCount)}</span>
+                      <span className="sr-only">{countAnnouncement(headerCount, locale)}</span>
                     </span>
                   )}
                 </>
@@ -918,7 +929,7 @@ export function DdStage({ projectId }: { projectId: string }) {
                 data-testid="dd-plan-readiness"
               >
                 <h3 className="sizing-step-title text-[length:var(--fs-body)]">
-                  {resolveLabelTokens(planReadinessLabel(data?.greenfield_scope), tr)}
+                  {resolveLabelTokens(planReadinessLabel(data?.greenfield_scope, locale), tr)}
                 </h3>
                 <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2">
                   {t("statusOfStepsWithoutChecklist")} {/* INTERIM-WORDING */}
@@ -939,7 +950,7 @@ export function DdStage({ projectId }: { projectId: string }) {
                     </thead>
                     <tbody>
                       {ws.plan_readiness.map((r) => {
-                        const st = PLAN_STATUS_TEXT[r.status];
+                        const st = planStatusText(r.status, locale);
                         const href = planArtefactHref(r.step);
                         return (
                           <tr key={r.step}>
@@ -996,7 +1007,7 @@ export function DdStage({ projectId }: { projectId: string }) {
               <div role="tabpanel" id={`dd-panel-${tab}`} aria-labelledby={`dd-tab-${tab}`}>
                 <div className="mt-3 mb-2" data-testid="dd-tab-header">
                   <h3 className="sizing-step-title text-[length:var(--fs-body)]">
-                    {resolveLabelTokens(tabLabel(data?.greenfield_scope, domain), tr)}
+                    {resolveLabelTokens(tabLabel(data?.greenfield_scope, domain, locale), tr)}
                     {(ws || bf) && (
                       <span
                         className="ml-2 text-[length:var(--fs-caption)] font-normal text-[color:var(--muted-fg)]"
@@ -1105,11 +1116,12 @@ export function DdStage({ projectId }: { projectId: string }) {
                   <table
                     className="data-table dd-table table-fixed-pct tmin-48"
                     aria-label={t("p1Checklist", {
-                      p1: resolveLabelTokens(tabLabel(data?.greenfield_scope, domain), tr),
+                      p1: resolveLabelTokens(tabLabel(data?.greenfield_scope, domain, locale), tr),
                     })}
                   >
                     <caption className="sr-only">
-                      {resolveLabelTokens(tabLabel(data?.greenfield_scope, domain), tr)} {t("checklistJudgement")}
+                      {resolveLabelTokens(tabLabel(data?.greenfield_scope, domain, locale), tr)}{" "}
+                      {t("checklistJudgement")}
                     </caption>
                     <ColGroup widths={rowCanAct ? DD_COL_PCT_ACT : DD_COL_PCT_READONLY} />
                     <thead>
@@ -1246,7 +1258,10 @@ export function DdStage({ projectId }: { projectId: string }) {
                                 <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] tabular-nums mr-1">
                                   {resolveLabelTokens(DD_DOMAIN_KEY[c.domain] ?? c.domain, tr)}-custom
                                 </span>
-                                {c.item_label}
+                                <span data-i18n-exempt={c.proposed_by_user ? "user-data" : undefined}>
+                                  {c.item_label}
+                                </span>
+                                <LocalizedContentStatus localization={c._localization} />
                                 <span
                                   className="status-chip status-not-started ml-1"
                                   title={t("itemsApprovedFromProposals")}
@@ -1323,7 +1338,7 @@ export function DdStage({ projectId }: { projectId: string }) {
                       {t("itemSNotJudged")}
                     </summary>{" "}
                     {/* INTERIM-WORDING */}
-                    {bfExcludedGroups(split.excluded, bfExtraTab).map((g) => (
+                    {bfExcludedGroups(split.excluded, bfExtraTab, locale).map((g) => (
                       // biome-ignore lint/a11y/useSemanticElements: grouping wrapper keyed by section; fieldset would change layout
                       <div
                         key={g.key}
@@ -1365,7 +1380,7 @@ export function DdStage({ projectId }: { projectId: string }) {
                             {p.item_id}
                           </span>
                           {p.code === "X" ? t("xReplaced") : t("nNotApplicable")} {t("recordedJudgement")}{" "}
-                          {statusText(p.status)}
+                          {statusText(p.status, locale)}
                           {p.assessed_by &&
                             ` (${p.assessed_by}${p.assessed_at ? ` · ${p.assessed_at.slice(0, 10)}` : ""})`}
                           {p.stays_unmet && (
@@ -1389,15 +1404,19 @@ export function DdStage({ projectId }: { projectId: string }) {
                       .filter((c) => c.status === "proposed")
                       .map((c) => (
                         <li key={c.id}>
-                          {c.item_label}
+                          <span data-i18n-exempt={c.proposed_by_user ? "user-data" : undefined}>{c.item_label}</span>
                           <span
                             className="ml-1 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]"
                             title={proposerLabel(c, tr)}
                           >
                             ({resolveLabelTokens(DD_DOMAIN_KEY[c.domain] ?? c.domain, tr)} · {proposerLabel(c, tr)})
                           </span>
+                          <LocalizedContentStatus localization={c._localization} />
                           {c.rationale && (
-                            <span className="block text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
+                            <span
+                              className="block text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]"
+                              data-i18n-exempt={c.proposed_by_user ? "user-data" : undefined}
+                            >
                               {tc("evidenceColon")} {c.rationale}
                             </span>
                           )}
@@ -1686,9 +1705,10 @@ const SELF_APPROVAL_HINT_KEY = "stages.s9.stage.theProposerCannotApproveIt"; // 
 function ScopeNote({ sc, brownfield = false }: { sc: WsItemScope; brownfield?: boolean }) {
   const t = useTranslations("stages.s9.stage");
   const tc = useTranslations("common");
+  const locale = useLocale();
   // Brownfield: a plain "A" row (as written, nothing special) carries no badge; only R / X / N and fail-closed rows do.
   if (brownfield && sc.code === "A" && sc.rule !== "fail_closed") return null;
-  const m = brownfield ? bfCodeMeta(sc) : codeMeta(sc);
+  const m = brownfield ? bfCodeMeta(sc, locale) : codeMeta(sc, locale);
   const fallbackNote = sc.fallback === "replacement_not_judged" ? t("judgingThisItemBecauseIts") : null; // INTERIM-WORDING
   return (
     <span className="block mt-1 text-[length:var(--fs-caption)]" data-testid="dd-scope-note" data-code={sc.code}>
@@ -1710,12 +1730,12 @@ function ScopeNote({ sc, brownfield = false }: { sc: WsItemScope; brownfield?: b
       {sc.code === "X" &&
         sc.replaced_by.map((p) => (
           <span key={`${p.checklist_id}:${p.item_id}`} className="block text-[color:var(--muted-fg)]">
-            {brownfield ? t("substituteItems") : t("substitute")}: {pointerText(p)}
+            {brownfield ? t("substituteItems") : t("substitute")}: {pointerText(p, locale)}
           </span>
         ))}
       {sc.code === "X" && replacementUndecided(sc) && (
         <span className="block text-[color:var(--muted-fg)]" data-testid="dd-replaced-pending">
-          {REPLACED_PENDING_NOTE}
+          {replacedPendingNote(locale)}
         </span>
       )}
       {fallbackNote && <span className="block text-[color:var(--muted-fg)]">{fallbackNote}</span>}
@@ -1914,10 +1934,11 @@ function NaReasonDialog({
 }) {
   const t = useTranslations("stages.s9.stage");
   const tc = useTranslations("common");
+  const locale = useLocale();
   const { panelRef, onKeyDown } = useModalFocus(onClose);
   const [note, setNote] = useState("");
   const [touched, setTouched] = useState(false);
-  const problem = validateNaReason(note);
+  const problem = validateNaReason(note, locale);
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: backdrop/stopPropagation guard, keyboard handled by the dialog
     <div className="modal-backdrop" role="presentation" onKeyDown={onKeyDown} onClick={onClose}>

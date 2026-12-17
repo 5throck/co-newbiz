@@ -13,7 +13,7 @@ import { authenticate, requireBusinessActor } from "../../../../../../lib/auth.t
 import { badRequest, notFound, ok } from "../../../../../../lib/envelope.ts";
 import type { CompetitiveStructure, SizingMatrix } from "../../../../../../lib/market-sizing.ts";
 import { classifyStoredVersionGrounding } from "../../../../../../lib/s1-grounding.ts";
-import { encodeProseRef, prose } from "../../../../../../lib/localization/prose.ts";
+import { catalogText, encodeProseRef, prose } from "../../../../../../lib/localization/prose.ts";
 import { insertLocalizedSourceRows } from "../../../../../../lib/localization/source-writes.ts";
 import { enqueueEagerLocalizationJobs } from "../../../../../../lib/localization/enqueue.ts";
 import { resolveRequestLocale } from "../../../../../../lib/request-locale.ts";
@@ -41,6 +41,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
   if (!Array.isArray(body?.players) || body.players.length === 0) {
     return badRequest("invalid_request", "At least one entry in players is required.");
   }
+  const inputLocale = await resolveRequestLocale(request, ctx, { db: getDb() });
   const players: CompetitiveStructure["players"] = [];
   for (const p of body.players) {
     const name = p.name?.trim();
@@ -50,14 +51,27 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     if (p.share_pct !== undefined && (typeof p.share_pct !== "number" || p.share_pct < 0 || p.share_pct > 100)) {
       return badRequest("invalid_request", "share_pct must be a number between 0 and 100.");
     }
-    const share = p.share_pct !== undefined ? `점유율 ${p.share_pct}%` : "";
-    const note = [p.note?.trim(), share].filter(Boolean).join(" · ") || "분석가 입력";
+    const share =
+      p.share_pct !== undefined
+        ? catalogText(inputLocale, "components.marketSizing.competitive.share", { pct: p.share_pct })
+        : "";
+    const note =
+      [p.note?.trim(), share].filter(Boolean).join(" · ") ||
+      catalogText(inputLocale, "components.marketSizing.competitive.analystInput");
     players.push({
       name,
       tier: (p.tier as "leader" | "challenger" | "niche" | undefined) ?? "challenger",
       note,
       evidenceRef: p.evidence_ref?.trim() || undefined,
-      attributes: p.share_pct !== undefined ? [{ label: "점유율(%)", value: String(p.share_pct) }] : undefined,
+      attributes:
+        p.share_pct !== undefined
+          ? [
+              {
+                label: catalogText(inputLocale, "components.marketSizing.competitive.shareLabel"),
+                value: String(p.share_pct),
+              },
+            ]
+          : undefined,
     });
   }
 

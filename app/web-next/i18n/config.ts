@@ -130,6 +130,38 @@ export const localeDirection = defaultLocaleConfig.localeDirection;
 export const intlTag = defaultLocaleConfig.intlTag;
 export const getLocaleEntry = defaultLocaleConfig.getLocaleEntry;
 
+/**
+ * Pick a value from a locale-keyed map along the registry fallback chain:
+ * the resolved locale first, then its registry `fallback` chain, then
+ * `defaultLocale` and `masterLocale`. Locale tags outside the registry (for
+ * example an unregistered regional tag) try their base language first.
+ *
+ * This is the registry-driven replacement for `locale === "en" ? ... : ...`
+ * branches over two-language display pairs (`{ko, en}`); pairs stay valid
+ * schema data, while locale selection comes from `i18n/locales.json`.
+ */
+export function pickLocalizedValue<T>(
+  locale: string | null | undefined,
+  values: Readonly<Record<string, T>>,
+  config: LocaleConfig = defaultLocaleConfig,
+): T | undefined {
+  const raw = typeof locale === "string" ? locale.trim() : "";
+  const entry = raw ? config.getLocaleEntry(raw) : undefined;
+  const chain: string[] = [];
+  if (entry && entry.status !== "retired") {
+    chain.push(entry.code, ...entry.fallback);
+  } else if (raw) {
+    chain.push(raw);
+    const base = raw.split("-")[0];
+    if (base && base !== raw) chain.push(base);
+  }
+  chain.push(config.defaultLocale, config.masterLocale);
+  for (const code of chain) {
+    if (code && Object.hasOwn(values, code)) return values[code];
+  }
+  return undefined;
+}
+
 /** A resolved-message lookup bound to a locale (the shape of next-intl's t(), including its optional ICU values argument). Label-map constants store full catalog keys; components resolve them through a TranslatorFn at render. */
 export type TranslatorFn = (key: string, values?: Record<string, string | number | Date>) => string;
 

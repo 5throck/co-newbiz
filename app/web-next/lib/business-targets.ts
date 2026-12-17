@@ -18,6 +18,7 @@ import {
   presetFor,
 } from "./business-targets-format.ts";
 import type { MetricPreset, TargetDirection, TargetUnit } from "./business-targets-format.ts";
+import { catalogText } from "./localization/prose.ts";
 
 export {
   CUSTOM_METRIC_KEY,
@@ -321,7 +322,10 @@ function directionMet(direction: TargetDirection, actual: number, target: number
   return direction === "gte" ? actual >= target : actual <= target;
 }
 
-const SHADOW_LABEL: Record<StandardSource, string> = { affiliate: "계열사 기준", group: "그룹 공통 기준" };
+const SHADOW_LABEL: Record<StandardSource, string> = {
+  affiliate: catalogText("ko", "components.businessTargets.shadowLabel.affiliate"),
+  group: catalogText("ko", "components.businessTargets.shadowLabel.group"),
+};
 
 interface EvalContext {
   /** Prefix for the NPV/IRR basis text, e.g. "채택 Case". */
@@ -428,7 +432,10 @@ export function evaluateTargets(
 ): TargetCheckEntry[] {
   const sim = caseView ? baseCaseSim(caseView, caseView.scenario) : { npv_krw_m: null, irr: null, missing: false };
   return evaluateResolved(resolved, scope, {
-    simBasis: basis === "adopted" ? "채택 Case" : "채택 전 — 기준(base) Case",
+    simBasis: catalogText(
+      "ko",
+      `components.businessTargets.simBasis.${basis === "adopted" ? "adopted" : "preAdoption"}`,
+    ),
     caseCase: caseView,
     sim,
   });

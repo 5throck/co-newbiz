@@ -21,7 +21,9 @@ import { badRequest, forbidden, notFound, ok } from "../../../../../lib/envelope
 import { completeOrFallback, isLlmConfigured } from "../../../../../lib/llm.ts";
 import { route } from "../../../../../lib/route.ts";
 import { visibleProject } from "../../../../../lib/project-visibility.ts";
-import { promptAgent, systemMessage } from "../../../../../lib/prompts.ts";
+import { renderPrompt } from "../../../../../lib/prompts.ts";
+import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
+import { resolveOutputLocale, stageText } from "../../../../../lib/stage-prose.ts";
 import {
   KILL_MANIFEST_ENTRY,
   briefKillEvaluation,
@@ -44,10 +46,11 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   }
   if (!visibleProject(ctx, id, { includeClosed: true, includeDeleted: true })) return notFound();
   const db = getDb();
+  const outputLocale = resolveOutputLocale(await resolveRequestLocale(request, ctx, { db }));
 
   // ADR-0186 D3: kill-criteria outcomes are evaluated (and, for a project gate, persisted) before the brief is composed.
   const killEval = briefKillEvaluation(db, { entityType: "project", entityId: id, gate, actor: ctx.userId });
-  const baseManifest = projectGateManifest(db, id, gate);
+  const baseManifest = projectGateManifest(db, id, gate, outputLocale);
   if (!baseManifest) return badRequest("invalid_request", `unknown project gate: ${gate}.`);
   const manifest = killEval ? [...baseManifest, KILL_MANIFEST_ENTRY] : baseManifest;
   // Gate-package assembly refreshes the RAG proposal first (Wave F-5) so the
@@ -60,7 +63,8 @@ export const POST = route(async (request: Request, { params }: { params: Promise
       console.error(`gate-brief: rag recompute failed for ${id}: ${(err as Error).message}`);
     }
   }
-  const context = buildGateContext(db, "project", id, gate) + (killEval ? killContextBlock(killEval.kill) : "");
+  const context =
+    buildGateContext(db, "project", id, gate, outputLocale) + (killEval ? killContextBlock(killEval.kill) : "");
   // Design 2026-12-15 D-2/D-4: project gate brief reads the source opportunity
   // pin (plus the adopted BC snapshot as artifact context) and records it.
   const projectRef = resolveProjectS1Reference(db, id, { purpose: "industry_market" });
@@ -81,19 +85,14 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   let provider: string | null = null;
   let note: string;
   if (isLlmConfigured()) {
-    const res = await completeOrFallback(
-      [
-        systemMessage("project.gate_brief"),
-        {
-          role: "user" as const,
-          content:
-            `아래 산출물을 근거로 ${gate} 진행 브리프를 작성하세요.\n` +
-            `JSON: {"recommendation":"go|hold|kill","confidence":"high|medium|low","rationale_draft":"근거 초안 2~4문장(산출물 인용)","key_evidence":["..."],"cautions":["..."]}\n\n${context}`,
-        },
-      ],
-      () => "",
-      { maxTokens: 1600, agent: promptAgent("project.gate_brief") },
-    );
+    const rendered = renderPrompt("project.gate_brief", {
+      outputLocale,
+      params: { gate, context },
+    });
+    const res = await completeOrFallback(rendered.messages, () => "", {
+      maxTokens: 1600,
+      agent: rendered.agent,
+    });
     if (res.source === "llm") {
       const start = res.text.indexOf("{");
       const end = res.text.lastIndexOf("}");
@@ -109,18 +108,18 @@ export const POST = route(async (request: Request, { params }: { params: Promise
         brief = normalizeGateBrief(raw);
         source = "llm";
         provider = res.provider;
-        note = "LLM 제안 — 근거에 반영해 검토한 뒤 사람이 진행을 기록합니다 (경계 #2).";
+        note = stageText(outputLocale, "s11", "gate_brief.note.llm");
       } else {
-        brief = synthesisGateBrief(db, "project", id, gate, manifest);
-        note = "LLM 응답 파싱 실패 — 결정론 폴백으로 대체했습니다.";
+        brief = synthesisGateBrief(db, "project", id, gate, manifest, outputLocale);
+        note = stageText(outputLocale, "s11", "gate_brief.note.parse_failed");
       }
     } else {
-      brief = synthesisGateBrief(db, "project", id, gate, manifest);
-      note = "LLM 호출 실패 — 결정론 폴백으로 대체했습니다.";
+      brief = synthesisGateBrief(db, "project", id, gate, manifest, outputLocale);
+      note = stageText(outputLocale, "s11", "gate_brief.note.llm_failed");
     }
   } else {
-    brief = synthesisGateBrief(db, "project", id, gate, manifest);
-    note = "LLM 미구성 — 결정론 폴백(권고는 데이터 요약만). CO_NEWBIZ_LLM_* 구성 후 재생성하세요.";
+    brief = synthesisGateBrief(db, "project", id, gate, manifest, outputLocale);
+    note = stageText(outputLocale, "s11", "gate_brief.note.unconfigured");
   }
 
   // ADR-0186 D9: the recommendation is stored beside the later human decision (brief_id travels with the decision).

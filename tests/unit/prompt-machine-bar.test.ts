@@ -75,12 +75,10 @@ describe("promptMachineBarViolations", () => {
       localePolicy: "request",
       params: [],
     };
-    expect(() =>
-      validatePromptEntries([directive, prompt], { transitionalAllowlist: [], now: new Date("2026-12-16T00:00:00Z") }),
-    ).not.toThrow();
+    expect(() => validatePromptEntries([directive, prompt], { now: new Date("2026-12-16T00:00:00Z") })).not.toThrow();
     const rogue = { ...prompt, system: VALID.replace("# Task", "# Role\nAnalyst.\n\n# Task") };
-    expect(() =>
-      validatePromptEntries([directive, rogue], { transitionalAllowlist: [], now: new Date("2026-12-16T00:00:00Z") }),
-    ).toThrow(/undeclared section marker/);
+    expect(() => validatePromptEntries([directive, rogue], { now: new Date("2026-12-16T00:00:00Z") })).toThrow(
+      /undeclared section marker/,
+    );
   });
 });

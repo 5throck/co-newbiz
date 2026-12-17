@@ -37,15 +37,33 @@ const importRepo = await import("../../db/repositories/s5-cost-import.ts");
 const NOW = new Date().toISOString();
 const ACTOR = "prelaunch-analyst";
 const json = JSON.stringify;
-const KO_CAPEX_ONLY = "\uc124\ube44\ud22c\uc790(capex) \ubd84\ub958\uc758 \uc77c\uc2dc\ubd88 \ud56d\ubaa9\uc5d0\ub9cc"; // capex lump sum only
+const KO_CAPEX_ONLY = "capex lump-sum";
 const KO_PRE = "\uc2dc\uc791 \uc804"; // si-jak jeon
 const KO_FLAG = "year-0 \uc740 s5_pnl \uae30\uc900\uc5d0\uc11c\ub9cc \ubc18\uc601\ub428";
 
-const ml = (line: string, category: string, amount: number, period: string, startYear?: number, endYear?: number, over: Record<string, unknown> = {}) => ({
-  line, category, amount, amountUnit: "krw_m", amountUnitConfirmed: true, currency: "KRW", period, startYear, endYear, ...over,
+const ml = (
+  line: string,
+  category: string,
+  amount: number,
+  period: string,
+  startYear?: number,
+  endYear?: number,
+  over: Record<string, unknown> = {},
+) => ({
+  line,
+  category,
+  amount,
+  amountUnit: "krw_m",
+  amountUnitConfirmed: true,
+  currency: "KRW",
+  period,
+  startYear,
+  endYear,
+  ...over,
 });
 const actor = { userId: ACTOR, at: NOW };
-const norm = (lines: unknown[]) => cl.normalizeBusinessCaseLines([...lines, { source: "plan_meta", horizonYears: 5 }], [], null, actor);
+const norm = (lines: unknown[]) =>
+  cl.normalizeBusinessCaseLines([...lines, { source: "plan_meta", horizonYears: 5 }], [], null, actor);
 
 beforeAll(async () => {
   await createUser(db, { userId: ACTOR, role: "analyst", password: "pw-prelaunch-12", createdBy: "test", now: NOW });
@@ -85,11 +103,27 @@ describe("validator: startYear 0 accept/reject matrix", () => {
   test("a year-0 line with an end year is rejected, never silently fixed", () => {
     const r = norm([ml("E", "capex", 100, "lumpsum", 0, 3)]);
     expect(r.ok).toBe(false);
-    expect((r as { error: { message: string } }).error.message).toContain("\uc885\ub8cc \uc5f0\ucc28"); // end year
+    expect((r as { error: { message: string } }).error.message).toContain("end year"); // end year
   });
   test("capability lines cannot be pre-launch (400, not a silent drop)", () => {
-    const rows = [{ id: "k1", capability: "Cap", resolution: "build", closing_cost_krw_m: 300, months_to_attain: 12, grade: "high", confirmed_at: NOW, stale: false }] as never[];
-    const r = cl.normalizeBusinessCaseLines([{ source: "capability", capabilityKey: "k1", reflected: true, category: "capex", startYear: 0 }], rows, null, actor);
+    const rows = [
+      {
+        id: "k1",
+        capability: "Cap",
+        resolution: "build",
+        closing_cost_krw_m: 300,
+        months_to_attain: 12,
+        grade: "high",
+        confirmed_at: NOW,
+        stale: false,
+      },
+    ] as never[];
+    const r = cl.normalizeBusinessCaseLines(
+      [{ source: "capability", capabilityKey: "k1", reflected: true, category: "capex", startYear: 0 }],
+      rows,
+      null,
+      actor,
+    );
     expect(r.ok).toBe(false);
     expect((r as { error: { code: string } }).error.code).toBe("invalid_request");
   });
@@ -99,7 +133,7 @@ describe("validator: startYear 0 accept/reject matrix", () => {
     expect(norm([ml("C", "opex", 1, "yearly")]).ok).toBe(true);
     expect(cl.validateLineYears({ startYear: 0, category: "capex", period: "lumpsum" }, 5)).toBeNull();
     expect(cl.validateLineYears({ startYear: 0 }, 5)).not.toBeNull();
-    expect(cl.validateLineYears({ startYear: -1 }, 5)).toBe("\uc2dc\uc791 \uc5f0\ucc28\ub294 1 \uc774\uc0c1\uc758 \uc815\uc218\uc5ec\uc57c \ud569\ub2c8\ub2e4.");
+    expect(cl.validateLineYears({ startYear: -1 }, 5)).toBe("Start year must be an integer >= 1.");
   });
   test("normalizeLegacyLine carries 0 faithfully (the reload path does not coerce to Y1)", () => {
     expect(cl.normalizeLegacyLine(ml("P", "capex", 10, "lumpsum", 0)).startYear).toBe(0);
@@ -109,18 +143,33 @@ describe("validator: startYear 0 accept/reject matrix", () => {
 
 describe("legacy plans are bit-identical (frozen hashes, no new keys)", () => {
   const baseInput = () => ({
-    manual: [
-      ml("m", "opex", 120, "yearly", 1, 3),
-      ml("c", "capex", 500, "lumpsum", 1, 1),
+    manual: [ml("m", "opex", 120, "yearly", 1, 3), ml("c", "capex", 500, "lumpsum", 1, 1)] as never[],
+    capLines: [
+      {
+        capabilityKey: "cap-a",
+        name: "cap-a",
+        line: "cap-a",
+        category: "opex",
+        costKrwM: 400,
+        startYear: 2,
+        defaultStartYear: 2,
+        monthsToAttain: null,
+        subCategory: null,
+        reflected: true,
+        persisted: true,
+      },
     ] as never[],
-    capLines: [{ capabilityKey: "cap-a", name: "cap-a", line: "cap-a", category: "opex", costKrwM: 400, startYear: 2, defaultStartYear: 2, monthsToAttain: null, subCategory: null, reflected: true, persisted: true }] as never[],
     horizon: 5,
     reflectedKeys: new Set(["cap-a"]),
     staffing: null,
   });
   test("simulationInputHash equals the frozen slice-0 baseline values", () => {
-    expect(simLib.simulationInputHash(baseInput(), 424242, 200)).toBe("afff30b3f621ad47dd0f5e8e59009e30a863d963d7eed82a62d574b8a3f98db9");
-    expect(simLib.simulationInputHash({ ...baseInput(), overrides: { capabilityRange: 0.5 } }, 7, 500)).toBe("a23ebbecae7da3dc787d5480d15a868b0b01f38eac0abfe2c2f09349c8bf3e0c");
+    expect(simLib.simulationInputHash(baseInput(), 424242, 200)).toBe(
+      "afff30b3f621ad47dd0f5e8e59009e30a863d963d7eed82a62d574b8a3f98db9",
+    );
+    expect(simLib.simulationInputHash({ ...baseInput(), overrides: { capabilityRange: 0.5 } }, 7, 500)).toBe(
+      "a23ebbecae7da3dc787d5480d15a868b0b01f38eac0abfe2c2f09349c8bf3e0c",
+    );
   });
   test("no pre-launch key appears anywhere for a legacy plan", () => {
     const v = vec.buildInvestmentVectors(baseInput());
@@ -129,7 +178,18 @@ describe("legacy plans are bit-identical (frozen hashes, no new keys)", () => {
     const s = cl.buildInvestmentSummary(baseInput().manual as never, [], 5, new Set());
     expect("preLaunchKrwM" in s).toBe(false);
     expect("preLaunchKrwM" in cl.scheduleTotals(s)).toBe(false);
-    expect("manualPreLaunchKrwM" in cl.investmentTotals({ lines: [], orphans: [], totals: { capabilityKrwM: 0, reflectedKrwM: 0, reflectedCount: 0, needsRejudgeCount: 0 } }, new Set(), baseInput().manual as never)).toBe(false);
+    expect(
+      "manualPreLaunchKrwM" in
+        cl.investmentTotals(
+          {
+            lines: [],
+            orphans: [],
+            totals: { capabilityKrwM: 0, reflectedKrwM: 0, reflectedCount: 0, needsRejudgeCount: 0 },
+          },
+          new Set(),
+          baseInput().manual as never,
+        ),
+    ).toBe(false);
     const sim = simLib.simulateInvestment({ ...baseInput(), seed: 5, draws: 100 });
     expect("preLaunch" in sim).toBe(false);
     expect("preLaunchKrwM" in sim.mode).toBe(false);
@@ -137,15 +197,24 @@ describe("legacy plans are bit-identical (frozen hashes, no new keys)", () => {
 });
 
 describe("year-0 in S5 totals, schedule, bands and simulation", () => {
-  const withPre = () => [ml("Plant", "capex", 1200, "lumpsum", 1), ml("Site0", "capex", 1500, "lumpsum", 0, undefined, { subCategory: "machinery" })];
+  const withPre = () => [
+    ml("Plant", "capex", 1200, "lumpsum", 1),
+    ml("Site0", "capex", 1500, "lumpsum", 0, undefined, { subCategory: "machinery" }),
+  ];
   test("manualLineYearVector never moves a year-0 line into Y1; preLaunchAmountOf counts it", () => {
     const l = ml("Site0", "capex", 1500, "lumpsum", 0);
     expect(cl.manualLineYearVector(l as never, 5)).toEqual([0, 0, 0, 0, 0]);
     expect(cl.preLaunchAmountOf([l])).toBe(1500);
     expect(cl.manualLineAmounts(l as never, 5)).toEqual({ annualKrwM: null, totalKrwM: 1500 });
     // unconfirmed unit / non-KRW / ineligible category never count
-    expect(cl.preLaunchAmountOf([ml("U", "capex", 5, "lumpsum", 0, undefined, { amountUnitConfirmed: false, amountUnit: undefined })])).toBe(0);
-    expect(cl.preLaunchAmountOf([ml("F", "capex", 5, "lumpsum", 0, undefined, { currency: "USD", amountUnit: "fx_m" })])).toBe(0);
+    expect(
+      cl.preLaunchAmountOf([
+        ml("U", "capex", 5, "lumpsum", 0, undefined, { amountUnitConfirmed: false, amountUnit: undefined }),
+      ]),
+    ).toBe(0);
+    expect(
+      cl.preLaunchAmountOf([ml("F", "capex", 5, "lumpsum", 0, undefined, { currency: "USD", amountUnit: "fx_m" })]),
+    ).toBe(0);
     expect(cl.preLaunchAmountOf([ml("O", "opex", 5, "lumpsum", 0)])).toBe(0);
   });
   test("summary: tile, capex row and totals include the \uc2dc\uc791 \uc804 amount; Y1..YN columns are untouched", () => {
@@ -167,14 +236,28 @@ describe("year-0 in S5 totals, schedule, bands and simulation", () => {
     expect(st.rowTotals.capex).toBe(2700);
     expect(st.yearTotals).toEqual(cl.scheduleTotals(legacy).yearTotals);
     expect(cl.buildInvestmentChartData(s).cumulative[0]).toBe(1500 + 1200);
-    const t = cl.investmentTotals({ lines: [], orphans: [], totals: { capabilityKrwM: 0, reflectedKrwM: 0, reflectedCount: 0, needsRejudgeCount: 0 } }, new Set(), withPre() as never);
+    const t = cl.investmentTotals(
+      {
+        lines: [],
+        orphans: [],
+        totals: { capabilityKrwM: 0, reflectedKrwM: 0, reflectedCount: 0, needsRejudgeCount: 0 },
+      },
+      new Set(),
+      withPre() as never,
+    );
     expect(t.manualPreLaunchKrwM).toBe(1500);
     expect(t.manualKrwM).toBe(2700);
     expect(t.manualLumpsumKrwM).toBe(2700);
     expect(t.grandKrwM).toBe(2700);
   });
   test("bands: the \uc2dc\uc791 \uc804 amount carries the manual-line range; Y1..H arrays are identical to the legacy plan", () => {
-    const inp = (m: unknown[]) => ({ manual: m as never[], capLines: [], horizon: 5, reflectedKeys: new Set<string>(), staffing: null });
+    const inp = (m: unknown[]) => ({
+      manual: m as never[],
+      capLines: [],
+      horizon: 5,
+      reflectedKeys: new Set<string>(),
+      staffing: null,
+    });
     const legacy = vec.buildInvestmentVectors(inp([withPre()[0]]));
     const v = vec.buildInvestmentVectors(inp(withPre()));
     for (const k of ["low", "mode", "high"] as const) {
@@ -189,7 +272,13 @@ describe("year-0 in S5 totals, schedule, bands and simulation", () => {
     expect(v.low.grandKrwM).toBe(Math.round((legacy.low.grandKrwM + 1200) * 100) / 100);
   });
   test("simulation: seeded draws are unchanged for Y1..H, the total includes the scaled \uc2dc\uc791 \uc804 amount, hash changes only with a line", () => {
-    const base = { manual: [withPre()[0]] as never[], capLines: [], horizon: 5, reflectedKeys: new Set<string>(), staffing: null };
+    const base = {
+      manual: [withPre()[0]] as never[],
+      capLines: [],
+      horizon: 5,
+      reflectedKeys: new Set<string>(),
+      staffing: null,
+    };
     const withP = { ...base, manual: withPre() as never[] };
     const a = simLib.simulateInvestment({ ...base, seed: 11, draws: 200 });
     const b = simLib.simulateInvestment({ ...withP, seed: 11, draws: 200 });
@@ -200,19 +289,27 @@ describe("year-0 in S5 totals, schedule, bands and simulation", () => {
     expect(b.preLaunch!.p95).toBeLessThanOrEqual(1800);
     expect(b.total.p50).toBeGreaterThan(a.total.p50 + 1000);
     expect(simLib.simulationInputHash(base, 11, 200)).not.toBe(simLib.simulationInputHash(withP, 11, 200));
-    expect(json(simLib.investmentInputPayload(withP))).toContain("\"p\":1500");
+    expect(json(simLib.investmentInputPayload(withP))).toContain('"p":1500');
   });
 });
 
 describe("plan_hash changes only when a year-0 line exists", () => {
-  const base = (manual: unknown[]) => ({ manual: manual as never[], capLines: [], horizon: 5, reflectedKeys: new Set<string>(), staffing: null });
+  const base = (manual: unknown[]) => ({
+    manual: manual as never[],
+    capLines: [],
+    horizon: 5,
+    reflectedKeys: new Set<string>(),
+    staffing: null,
+  });
   test("a pin made without the line is stale against the source with it (and vice versa)", () => {
     const without = base([ml("Plant", "capex", 1200, "lumpsum", 1)]);
     const withLine = base([ml("Plant", "capex", 1200, "lumpsum", 1), ml("Site0", "capex", 1500, "lumpsum", 0)]);
     expect(pinLib.s5PlanHashOf(without)).toBe(pinLib.s5PlanHashOf(base([ml("Plant", "capex", 1200, "lumpsum", 1)])));
     expect(pinLib.s5PlanHashOf(withLine)).not.toBe(pinLib.s5PlanHashOf(without));
     // moving the same amount from year 0 to year 1 also changes the hash (covers startYear)
-    expect(pinLib.s5PlanHashOf(base([ml("Plant", "capex", 1200, "lumpsum", 1), ml("Site0", "capex", 1500, "lumpsum", 1)]))).not.toBe(pinLib.s5PlanHashOf(withLine));
+    expect(
+      pinLib.s5PlanHashOf(base([ml("Plant", "capex", 1200, "lumpsum", 1), ml("Site0", "capex", 1500, "lumpsum", 1)])),
+    ).not.toBe(pinLib.s5PlanHashOf(withLine));
     // snapshot round trip keeps the year-0 line
     const back = pinLib.parsePinSnapshot(pinLib.serializePinSnapshot(withLine))!;
     expect(pinLib.s5PlanHashOf(back)).toBe(pinLib.s5PlanHashOf(withLine));
@@ -226,27 +323,46 @@ describe("plan_hash changes only when a year-0 line exists", () => {
     expect(agg.preLaunchKrwM).toBe(1500);
     expect(agg.preLaunchLines).toBe(1);
     expect(agg.skippedLines).toBe(0);
-    const legacyAgg = pinLib.aggregatePlanLines(5, pinLib.pinPlanLinesOf(base([ml("Plant", "capex", 1200, "lumpsum", 1)])).lines);
+    const legacyAgg = pinLib.aggregatePlanLines(
+      5,
+      pinLib.pinPlanLinesOf(base([ml("Plant", "capex", 1200, "lumpsum", 1)])).lines,
+    );
     expect("preLaunchKrwM" in legacyAgg).toBe(false);
   });
   test("pinPlanLinesOf derives capability lines at 주기당 semantics (2026-10-19 decider report: 갱신 후에도 설비투자 미반영)", () => {
     // The pinned snapshot stores the SOURCE state (period + window); the annual
     // amount is derived at READ time — 월간 ×12, 연간 windowed, lumpsum at start.
-    const cap = (over: Record<string, unknown>) => ({
-      capabilityKey: "cap-a", name: "cap-a", line: "cap-a", category: "capex",
-      costKrwM: 2000, startYear: 1, defaultStartYear: 1, monthsToAttain: null,
-      subCategory: null, reflected: true, persisted: true, ...over,
-    }) as never;
-    const input = { manual: [] as never[], capLines: [
-      cap({ period: "monthly", endYear: 5, category: "opex" }),
-      cap({ period: "yearly", endYear: 2 }),
-      cap({ period: "lumpsum", endYear: 1 }),
-    ], horizon: 5, reflectedKeys: new Set<string>(), staffing: null };
+    const cap = (over: Record<string, unknown>) =>
+      ({
+        capabilityKey: "cap-a",
+        name: "cap-a",
+        line: "cap-a",
+        category: "capex",
+        costKrwM: 2000,
+        startYear: 1,
+        defaultStartYear: 1,
+        monthsToAttain: null,
+        subCategory: null,
+        reflected: true,
+        persisted: true,
+        ...over,
+      }) as never;
+    const input = {
+      manual: [] as never[],
+      capLines: [
+        cap({ period: "monthly", endYear: 5, category: "opex" }),
+        cap({ period: "yearly", endYear: 2 }),
+        cap({ period: "lumpsum", endYear: 1 }),
+      ],
+      horizon: 5,
+      reflectedKeys: new Set<string>(),
+      staffing: null,
+    };
     const derived = pinLib.pinPlanLinesOf(input as never).lines;
     expect(derived.map((l) => [l.annual_amount_krw_m, l.start_year, l.end_year])).toEqual([
       [24000, 1, 5], // 월 2,000 × 12, window kept
-      [2000, 1, 2],  // 연간 = per-year amount over the window (NOT 균분)
-      [2000, 1, 1],  // 일시불 total at start year
+      [2000, 1, 2], // 연간 = per-year amount over the window (NOT 균분)
+      [2000, 1, 1], // 일시불 total at start year
     ]);
   });
 });
@@ -254,22 +370,62 @@ describe("plan_hash changes only when a year-0 line exists", () => {
 // -- DB-backed: promotion copy, S8 copy path, pinned path, re-import -------------------------------
 function makeOpp(lines: unknown[]): string {
   const oppId = ulid();
-  db.run("INSERT INTO opportunity (id, name, market_scope, status, created_by, created_at, capability_gap_json, market_size_krw_m, growth_rate) VALUES (?,?,?,?,?,?,?,?,?)",
-    [oppId, "opp " + oppId.slice(-5), "scope", "selected", ACTOR, NOW, json({ rows: [{ id: "gap-1", capability: "g1", resolution: "hire" }], updatedAt: NOW }), 80000, 0.06]);
-  db.run("INSERT INTO route_decision (id, opportunity_id, track, rationale, alternatives_considered, decided_by, decided_at, is_current) VALUES (?,?,?,?,?,?,?,1)", [ulid(), oppId, "greenfield", "r", "alt", ACTOR, NOW]);
+  db.run(
+    "INSERT INTO opportunity (id, name, market_scope, status, created_by, created_at, capability_gap_json, market_size_krw_m, growth_rate) VALUES (?,?,?,?,?,?,?,?,?)",
+    [
+      oppId,
+      "opp " + oppId.slice(-5),
+      "scope",
+      "selected",
+      ACTOR,
+      NOW,
+      json({ rows: [{ id: "gap-1", capability: "g1", resolution: "hire" }], updatedAt: NOW }),
+      80000,
+      0.06,
+    ],
+  );
+  db.run(
+    "INSERT INTO route_decision (id, opportunity_id, track, rationale, alternatives_considered, decided_by, decided_at, is_current) VALUES (?,?,?,?,?,?,?,1)",
+    [ulid(), oppId, "greenfield", "r", "alt", ACTOR, NOW],
+  );
   for (const gate of ["screening", "pre_fs"]) {
-    db.run("INSERT INTO gate_decision (id, entity_type, entity_id, gate, decision, rationale, decided_by, decided_at) VALUES (?,?,?,?,?,?,?,?)", [ulid(), "opportunity", oppId, gate, "go", "t", ACTOR, NOW]);
+    db.run(
+      "INSERT INTO gate_decision (id, entity_type, entity_id, gate, decision, rationale, decided_by, decided_at) VALUES (?,?,?,?,?,?,?,?)",
+      [ulid(), "opportunity", oppId, gate, "go", "t", ACTOR, NOW],
+    );
   }
-  db.run("INSERT INTO greenfield_assessment (id, opportunity_id, entry_strategy, alternatives_considered, rationale, created_by, created_at, updated_at, business_case_lines_json) VALUES (?,?,?,?,?,?,?,?,?)",
-    [ulid(), oppId, "s", "a", "r", ACTOR, NOW, NOW, json(lines)]);
+  db.run(
+    "INSERT INTO greenfield_assessment (id, opportunity_id, entry_strategy, alternatives_considered, rationale, created_by, created_at, updated_at, business_case_lines_json) VALUES (?,?,?,?,?,?,?,?,?)",
+    [ulid(), oppId, "s", "a", "r", ACTOR, NOW, NOW, json(lines)],
+  );
   return oppId;
 }
-const promote = (oppId: string): string => promoteOpportunity(oppId, { promotedBy: ACTOR, needToKnowBasis: "t" }).project.id;
-const oppOf = (pid: string): string => (db.query("SELECT source_opportunity_id AS o FROM md_project WHERE id = ?").get(pid) as { o: string }).o;
-const setLines = (oppId: string, lines: unknown[]) => db.run("UPDATE greenfield_assessment SET business_case_lines_json = ? WHERE opportunity_id = ?", [json(lines), oppId]);
-const optIn = (pid: string, v: 0 | 1 = 1) => gen.recordBusinessCaseParams(db, { projectId: pid, params: { s5_source: v }, rationale: "t", actor: ACTOR });
-const setBasis = (pid: string, b: "ratio" | "s5_plan" | "s5_plan_full") => gen.recordBusinessCaseParams(db, { projectId: pid, params: { investment_basis: b }, rationale: "t", actor: ACTOR });
-const copiedLines = (pid: string) => db.query("SELECT name, category, start_year, end_year, annual_amount_krw_m, unit FROM business_case_line WHERE model_id IN (SELECT id FROM business_case_model WHERE project_id = ? AND kind = 'greenfield_cost' AND archived_at IS NULL) ORDER BY name").all(pid) as Array<{ name: string; category: string; start_year: number; end_year: number | null; annual_amount_krw_m: number; unit: string }>;
+const promote = (oppId: string): string =>
+  promoteOpportunity(oppId, { promotedBy: ACTOR, needToKnowBasis: "t" }).project.id;
+const oppOf = (pid: string): string =>
+  (db.query("SELECT source_opportunity_id AS o FROM md_project WHERE id = ?").get(pid) as { o: string }).o;
+const setLines = (oppId: string, lines: unknown[]) =>
+  db.run("UPDATE greenfield_assessment SET business_case_lines_json = ? WHERE opportunity_id = ?", [
+    json(lines),
+    oppId,
+  ]);
+const optIn = (pid: string, v: 0 | 1 = 1) =>
+  gen.recordBusinessCaseParams(db, { projectId: pid, params: { s5_source: v }, rationale: "t", actor: ACTOR });
+const setBasis = (pid: string, b: "ratio" | "s5_plan" | "s5_plan_full") =>
+  gen.recordBusinessCaseParams(db, { projectId: pid, params: { investment_basis: b }, rationale: "t", actor: ACTOR });
+const copiedLines = (pid: string) =>
+  db
+    .query(
+      "SELECT name, category, start_year, end_year, annual_amount_krw_m, unit FROM business_case_line WHERE model_id IN (SELECT id FROM business_case_model WHERE project_id = ? AND kind = 'greenfield_cost' AND archived_at IS NULL) ORDER BY name",
+    )
+    .all(pid) as Array<{
+    name: string;
+    category: string;
+    start_year: number;
+    end_year: number | null;
+    annual_amount_krw_m: number;
+    unit: string;
+  }>;
 
 const SAVED = [
   ml("Plant", "capex", 1200, "lumpsum", 1),
@@ -284,7 +440,13 @@ describe("copy / promotion / re-import carry year 0 faithfully", () => {
     const pid = promote(makeOpp(SAVED));
     const rows = copiedLines(pid);
     const site = rows.find((r) => r.name === "Site0")!;
-    expect(site).toMatchObject({ category: "capex", start_year: 0, end_year: 0, annual_amount_krw_m: 1500, unit: "KRW_M" });
+    expect(site).toMatchObject({
+      category: "capex",
+      start_year: 0,
+      end_year: 0,
+      annual_amount_krw_m: 1500,
+      unit: "KRW_M",
+    });
     expect(rows.find((r) => r.name === "Plant")!.start_year).toBe(1);
   });
   test("human re-import carries it, and a re-import after removing the line drops it", () => {
@@ -292,7 +454,11 @@ describe("copy / promotion / re-import carry year 0 faithfully", () => {
     expect(copiedLines(pid).some((r) => r.start_year === 0)).toBe(false);
     setLines(oppOf(pid), SAVED);
     importRepo.applyS5Reimport(db, pid, ACTOR);
-    expect(copiedLines(pid).find((r) => r.name === "Site0")).toMatchObject({ start_year: 0, end_year: 0, annual_amount_krw_m: 1500 });
+    expect(copiedLines(pid).find((r) => r.name === "Site0")).toMatchObject({
+      start_year: 0,
+      end_year: 0,
+      annual_amount_krw_m: 1500,
+    });
     setLines(oppOf(pid), SAVED_LEGACY);
     importRepo.applyS5Reimport(db, pid, ACTOR);
     expect(copiedLines(pid).some((r) => r.start_year === 0)).toBe(false);
@@ -323,7 +489,11 @@ describe("S8 COPY path: safe behaviour until s5_pnl (slice 2)", () => {
     const pid = promote(makeOpp(SAVED));
     await setBasis(pid, "s5_plan");
     await gen.generateBusinessCases(pid, { actor: ACTOR });
-    const notes = (db.query("SELECT DISTINCT note FROM valuation_simulation WHERE project_id = ?").all(pid) as Array<{ note: string }>).map((r) => r.note);
+    const notes = (
+      db.query("SELECT DISTINCT note FROM valuation_simulation WHERE project_id = ?").all(pid) as Array<{
+        note: string;
+      }>
+    ).map((r) => r.note);
     expect(notes.length).toBeGreaterThan(0);
     for (const n of notes) {
       expect(n).toContain("prelaunch_krw_m=1500.00");
@@ -333,14 +503,33 @@ describe("S8 COPY path: safe behaviour until s5_pnl (slice 2)", () => {
     const pid2 = promote(makeOpp(SAVED_LEGACY));
     await setBasis(pid2, "s5_plan");
     await gen.generateBusinessCases(pid2, { actor: ACTOR });
-    const legacyNotes = (db.query("SELECT DISTINCT note FROM valuation_simulation WHERE project_id = ?").all(pid2) as Array<{ note: string }>).map((r) => r.note);
+    const legacyNotes = (
+      db.query("SELECT DISTINCT note FROM valuation_simulation WHERE project_id = ?").all(pid2) as Array<{
+        note: string;
+      }>
+    ).map((r) => r.note);
     expect(legacyNotes.every((n) => !n.includes("prelaunch"))).toBe(true);
   });
   test("S9 capex reconciliation counts the single year-0 outlay (no silent drop)", () => {
     // the copy rows are what the reconciliation reads: start_year 0 contributes once, as entered
     const pid = promote(makeOpp(SAVED));
-    const modelId = (db.query("SELECT id FROM business_case_model WHERE project_id = ? AND kind = 'greenfield_cost' ORDER BY created_at DESC LIMIT 1").get(pid) as { id: string }).id;
-    const rows = db.query("SELECT annual_amount_krw_m, start_year, end_year, growth_rate FROM business_case_line WHERE model_id = ? AND category = 'capex'").all(modelId) as Array<{ annual_amount_krw_m: number; start_year: number; end_year: number | null; growth_rate: number }>;
+    const modelId = (
+      db
+        .query(
+          "SELECT id FROM business_case_model WHERE project_id = ? AND kind = 'greenfield_cost' ORDER BY created_at DESC LIMIT 1",
+        )
+        .get(pid) as { id: string }
+    ).id;
+    const rows = db
+      .query(
+        "SELECT annual_amount_krw_m, start_year, end_year, growth_rate FROM business_case_line WHERE model_id = ? AND category = 'capex'",
+      )
+      .all(modelId) as Array<{
+      annual_amount_krw_m: number;
+      start_year: number;
+      end_year: number | null;
+      growth_rate: number;
+    }>;
     expect(rows.map((r) => r.start_year).sort()).toEqual([0, 1]);
     const src = readFileSync(join(PROJECT_ROOT, "app/web-next/lib/greenfield-execution.ts"), "utf-8");
     expect(src).toContain("l.start_year === 0");
@@ -374,32 +563,55 @@ describe("pinned path: the pin carries year 0, same safe behaviour, stale vs a p
     expect(pinned.preLaunchLines).toBe(1);
     await setBasis(pid, "s5_plan");
     await gen.generateBusinessCases(pid, { actor: ACTOR });
-    const notes = (db.query("SELECT DISTINCT note FROM valuation_simulation WHERE project_id = ?").all(pid) as Array<{ note: string }>).map((r) => r.note);
-    for (const n of notes) { expect(n).toContain("s5_pin="); expect(n).toContain(KO_FLAG); }
+    const notes = (
+      db.query("SELECT DISTINCT note FROM valuation_simulation WHERE project_id = ?").all(pid) as Array<{
+        note: string;
+      }>
+    ).map((r) => r.note);
+    for (const n of notes) {
+      expect(n).toContain("s5_pin=");
+      expect(n).toContain(KO_FLAG);
+    }
   });
 });
 
 describe("no migration: business_case_line.start_year already accepts 0 (0143-0147 schema)", () => {
   test(":memory: schema through 0147 stores start_year 0 and end_year 0", () => {
     const DIR = join(PROJECT_ROOT, "db", "migrations");
-    const files = readdirSync(DIR).filter((f) => f.endsWith(".sql")).sort();
+    const files = readdirSync(DIR)
+      .filter((f) => f.endsWith(".sql"))
+      .sort();
     expect(files.some((f) => f.startsWith("0143_"))).toBe(true);
     expect(files.some((f) => f.startsWith("0147_"))).toBe(true);
     const d = new Database(":memory:");
     d.run("PRAGMA foreign_keys = ON");
-    d.run("CREATE TABLE IF NOT EXISTS schema_migrations (id TEXT PRIMARY KEY, filename TEXT NOT NULL UNIQUE, applied_at TEXT NOT NULL)");
+    d.run(
+      "CREATE TABLE IF NOT EXISTS schema_migrations (id TEXT PRIMARY KEY, filename TEXT NOT NULL UNIQUE, applied_at TEXT NOT NULL)",
+    );
     for (const f of files) {
       if (f > "0147_zzz") break;
       for (const s of splitSqlStatements(readFileSync(join(DIR, f), "utf-8"))) d.run(s);
     }
-    const info = (d.query("PRAGMA table_info(business_case_line)").all() as Array<{ name: string; type: string; notnull: number }>).find((c) => c.name === "start_year")!;
+    const info = (
+      d.query("PRAGMA table_info(business_case_line)").all() as Array<{ name: string; type: string; notnull: number }>
+    ).find((c) => c.name === "start_year")!;
     expect(info.type).toBe("INTEGER");
-    const ddl = (d.query("SELECT sql FROM sqlite_master WHERE name = 'business_case_line'").get() as { sql: string }).sql;
+    const ddl = (d.query("SELECT sql FROM sqlite_master WHERE name = 'business_case_line'").get() as { sql: string })
+      .sql;
     expect(ddl).not.toMatch(/CHECK\s*\(\s*start_year/i);
     d.run("INSERT INTO md_project (id, project_no, created_at, origin) VALUES ('p','PRJ-0',?,'internal')", [NOW]);
-    d.run("INSERT INTO business_case_model (id, project_id, kind, name, horizon_years, created_by, created_at) VALUES ('m','p','greenfield_cost','n',5,'u',?)", [NOW]);
-    d.run("INSERT INTO business_case_line (id, model_id, category, name, annual_amount_krw_m, unit, start_year, end_year, growth_rate, created_by, created_at) VALUES ('l','m','capex','x',10,'KRW_M',0,0,0,'u',?)", [NOW]);
-    const r = d.query("SELECT start_year AS s, end_year AS e FROM business_case_line WHERE id = 'l'").get() as { s: number; e: number };
+    d.run(
+      "INSERT INTO business_case_model (id, project_id, kind, name, horizon_years, created_by, created_at) VALUES ('m','p','greenfield_cost','n',5,'u',?)",
+      [NOW],
+    );
+    d.run(
+      "INSERT INTO business_case_line (id, model_id, category, name, annual_amount_krw_m, unit, start_year, end_year, growth_rate, created_by, created_at) VALUES ('l','m','capex','x',10,'KRW_M',0,0,0,'u',?)",
+      [NOW],
+    );
+    const r = d.query("SELECT start_year AS s, end_year AS e FROM business_case_line WHERE id = 'l'").get() as {
+      s: number;
+      e: number;
+    };
     expect(r).toEqual({ s: 0, e: 0 });
     expect(KO_PRE.length).toBeGreaterThan(0);
   });

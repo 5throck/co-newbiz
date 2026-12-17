@@ -6,13 +6,11 @@ import {
   buildPromptRegistrySource,
   validatePromptEntries,
   type PromptEntry,
-  type TransitionalAllowlistEntry,
 } from "../../scripts/co-newbiz/generate-prompt-registry.ts";
 
 const PROJECT_ROOT = join(import.meta.dirname, "../..");
 const ssot = JSON.parse(readFileSync(join(PROJECT_ROOT, "app/web-next/prompts/prompts.json"), "utf8")) as {
   prompts: PromptEntry[];
-  transitionalAllowlist?: TransitionalAllowlistEntry[];
 };
 
 function systemWithLanguage(language = "{{> _shared.language_directive}}"): string {
@@ -65,19 +63,18 @@ const DEFAULT_DIRECTIVE_ENTRY: PromptEntry = {
   params: [{ name: "languageName", type: "string", source: "locale", required: true }],
 };
 
-function validate(
-  prompts: PromptEntry[],
-  allowlist: TransitionalAllowlistEntry[] = [],
-  now = new Date("2026-12-16T00:00:00Z"),
-) {
+function validate(prompts: PromptEntry[], now = new Date("2026-12-16T00:00:00Z")) {
   const hasDirective = prompts.some((p) => p.kind === "fragment" && p.key === "_shared.language_directive");
   const all = hasDirective ? prompts : [DEFAULT_DIRECTIVE_ENTRY, ...prompts];
-  return validatePromptEntries(all, { transitionalAllowlist: allowlist, now });
+  return validatePromptEntries(all, { now });
 }
 
 describe("prompt registry v3 machine bar", () => {
-  test("the live SSOT passes with its transitional allowlist", () => {
-    expect(() => validate(ssot.prompts, ssot.transitionalAllowlist ?? [])).not.toThrow();
+  test("the live SSOT passes and carries no transitional allowlist field", () => {
+    expect(Object.hasOwn(ssot, "transitionalAllowlist")).toBe(false);
+    expect(() => validate(ssot.prompts)).not.toThrow();
+    const src = readFileSync(join(PROJECT_ROOT, "app/web-next/prompts/prompts.json"), "utf8");
+    expect(src).not.toContain("transitionalAllowlist");
   });
 
   test("Hangul is banned anywhere in system / userTemplate / template / fragment text", () => {
@@ -93,29 +90,22 @@ describe("prompt registry v3 machine bar", () => {
     expect(() => validate([fixtureFragment({ text: "한국어 fragment" })])).toThrow(/contains Hangul/);
   });
 
-  test("a transitional allowlist entry lets legacy Hangul pass and expires fail", () => {
+  test("no transitional allowlist path remains: Hangul always fails even when a legacy option is passed", () => {
     const withHangul = fixturePrompt({
       system: systemWithLanguage().replace("Do the task.", "Do the task. 검증 필요."),
     });
-    const allow: TransitionalAllowlistEntry[] = [
-      { key: "fixture.prompt", reason: "legacy marker until PR 7 migration", expires: "2027-03-31" },
-    ];
-    expect(() => validate([withHangul], allow, new Date("2026-12-16T00:00:00Z"))).not.toThrow();
-    expect(() => validate([withHangul], allow, new Date("2027-04-01T00:00:00Z"))).toThrow(/expired on 2027-03-31/);
-    // expired entry fails even once the key no longer contains Hangul
-    expect(() => validate([fixturePrompt()], allow, new Date("2027-04-01T00:00:00Z"))).toThrow(/expired/);
-  });
-
-  test("allowlist entries need a key, reason, valid date, and must reference known entries", () => {
+    expect(() => validate([withHangul])).toThrow(/contains Hangul/);
     expect(() =>
-      validate([fixturePrompt()], [{ key: "ghost", reason: "legacy marker migration", expires: "2027-01-01" }]),
-    ).toThrow(/unknown entry/);
-    expect(() =>
-      validate([fixturePrompt()], [{ key: "fixture.prompt", reason: "short", expires: "2027-01-01" }]),
-    ).toThrow(/reason/);
-    expect(() =>
-      validate([fixturePrompt()], [{ key: "fixture.prompt", reason: "legacy marker migration", expires: "soon" }]),
-    ).toThrow(/malformed expires/);
+      validatePromptEntries([DEFAULT_DIRECTIVE_ENTRY, withHangul], {
+        transitionalAllowlist: [
+          { key: "fixture.prompt", reason: "legacy marker until PR 7 migration", expires: "2027-03-31" },
+        ],
+      } as never),
+    ).toThrow(/contains Hangul/);
+    const generatorSrc = readFileSync(join(PROJECT_ROOT, "scripts/co-newbiz/generate-prompt-registry.ts"), "utf8");
+    expect(generatorSrc).not.toContain("loadTransitionalAllowlist");
+    expect(generatorSrc).not.toContain("validateAllowlist");
+    expect(generatorSrc).not.toContain("parseExpiry");
   });
 
   test("template validation rejects undeclared/unused params, unknown fragment, cycle and non-boolean conditional", () => {

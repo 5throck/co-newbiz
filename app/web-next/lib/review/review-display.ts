@@ -3,6 +3,8 @@
 // may be pulled into the bundle. The review-item-keys catalog is pure
 // constants, so importing it stays client-safe.
 import { REVIEW_ITEM_KEYS, isReviewItemKey, type ReviewItemKey } from "./review-item-keys.ts";
+import { defaultLocale, isLocale, localeEntries } from "../../i18n/config.ts";
+import { catalogText } from "../localization/prose.ts";
 //
 // Boundary: this file only re-words AI 1st's deterministic English templates
 // into Korean for display. It never changes what a reason MEANS, never turns a
@@ -10,48 +12,84 @@ import { REVIEW_ITEM_KEYS, isReviewItemKey, type ReviewItemKey } from "./review-
 // Stored review rows (and their content hashes) are untouched; unknown text
 // (AI 2nd output, future templates) falls through unchanged.
 
+type Loc = string | null | undefined;
+function rd(locale: Loc, suffix: string, params: Record<string, string | number> = {}): string {
+  const loc = isLocale(locale) ? locale : defaultLocale;
+  return catalogText(loc, `components.reviewDisplay.${suffix}`, params);
+}
+
 export type BucketKey = "verified" | "could_not_verify" | "needs_judgement";
 
-/** Korean bucket titles are fixed by the dissent condition (item 5); English is tooltip-only. */
-export const BUCKET_TITLE: Record<BucketKey, { ko: string; en: string }> = {
-  verified: { ko: "확인됨", en: "Verified" },
-  could_not_verify: { ko: "확인하지 못함", en: "Could not verify" },
-  needs_judgement: { ko: "판단 필요", en: "Needs judgement" },
+/** Korean bucket titles are fixed by the dissent condition (item 5); English is tooltip-only.
+ * The locale keys come from the registry; `en` stays available for the audit tooltip. */
+const BUCKET_TITLE_KEYS: Record<BucketKey, string> = {
+  verified: "review.buckets.verified",
+  could_not_verify: "review.buckets.couldNotVerify",
+  needs_judgement: "review.buckets.needsJudgement",
 };
+const BUCKET_TITLE_LOCALES = localeEntries.filter((e) => e.status !== "retired").map((e) => e.code);
+export const BUCKET_TITLE = Object.fromEntries(
+  (Object.keys(BUCKET_TITLE_KEYS) as BucketKey[]).map((bucket) => [
+    bucket,
+    Object.fromEntries(BUCKET_TITLE_LOCALES.map((code) => [code, catalogText(code, BUCKET_TITLE_KEYS[bucket])])),
+  ]),
+) as Record<BucketKey, Record<string, string> & { ko: string; en: string }>;
 
+const GATE_IDS = [
+  "screening",
+  "pre_fs",
+  "target_screening",
+  "fs",
+  "dd",
+  "entity_ic",
+  "group_ic",
+  "transition",
+] as const;
 /** Gate display names (the lowercase ids are internal identifiers). */
-export const GATE_DISPLAY: Record<string, string> = {
-  screening: "Screening",
-  pre_fs: "Pre-FS",
-  target_screening: "Target Screening",
-  fs: "FS",
-  dd: "DD",
-  entity_ic: "법인 심의",
-  group_ic: "그룹 심의",
-  transition: "S12 전환",
-};
-export const gateDisplayName = (id: string): string => GATE_DISPLAY[id] ?? id;
+export const GATE_DISPLAY: Record<string, string> = Object.fromEntries(
+  GATE_IDS.map((id) => [id, catalogText("ko", `components.reviewDisplay.gate.${id}`)]),
+);
+export const gateDisplayName = (id: string, locale: Loc = "ko"): string =>
+  (GATE_IDS as readonly string[]).includes(id) ? rd(locale, `gate.${id}`) : id;
 
-const GATE_ID_RE = /\b(screening|pre_fs|target_screening|fs|dd|entity_ic|group_ic)\b(?= (?:진행 HOLD|게이트))/g;
+function gateIdRegex(): RegExp {
+  // Legacy stored Korean recognizer: the needles are the ko master patterns in
+  // every viewer locale.
+  const hold = catalogText("ko", "components.reviewDisplay.gateScan.holdNeedle");
+  const word = catalogText("ko", "components.reviewDisplay.gateScan.gateWord");
+  const ids = "screening|pre_fs|target_screening|fs|dd|entity_ic|group_ic";
+  return new RegExp(`\\b(${ids})\\b(?= (?:${hold}|${word}))`, "g");
+}
 /** Replace internal gate ids that precede "진행 HOLD" / "게이트" with display names. */
-export const withGateNames = (text: string): string => text.replace(GATE_ID_RE, (g) => gateDisplayName(g));
+export const withGateNames = (text: string, locale: Loc = "ko"): string =>
+  text.replace(gateIdRegex(), (g) => gateDisplayName(g, locale));
 
 /** Drop blank and punctuation-only entries so an empty list never renders as a dangling label. */
 export const cleanList = (xs: readonly (string | null | undefined)[] | null | undefined): string[] =>
   (xs ?? []).map((x) => (x ?? "").trim()).filter((x) => /[\p{L}\p{N}]/u.test(x));
 
+function escapeRegExp(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
 /** `보완 필요:` blocker text from a HOLD verdict; never renders an empty list. */
 export function holdBlockerText(
   gate: string,
   missing: readonly (string | null | undefined)[] | null | undefined,
+  locale?: string | null,
 ): string {
-  return `${gate} 진행 HOLD — 보완 필요: ${cleanList(missing).join(", ") || "근거 확인"}`;
+  const loc = isLocale(locale) ? locale : defaultLocale;
+  const list = cleanList(missing).join(", ") || catalogText(loc, "payload.process_flow.hold_missing_fallback");
+  return catalogText(loc, "payload.process_flow.hold_blocker", { gate, missing: list });
 }
 
 /** Join blocker strings: trims blanks and repairs a dangling "보완 필요:" label. */
-export function joinBlockers(blockers: readonly string[] | null | undefined): string {
+export function joinBlockers(blockers: readonly string[] | null | undefined, locale: Loc = "ko"): string {
+  const need = rd(locale, "tidy.needLabel");
+  const fallback = rd(locale, "tidy.fallbackReason");
+  const dangling = new RegExp(`${escapeRegExp(need)}:\\s*[.]*$`);
   return cleanList(blockers)
-    .map((b) => (/보완 필요:\s*[.]*$/.test(b) ? b.replace(/보완 필요:\s*[.]*$/, "보완 필요: 근거 확인") : b))
+    .map((b) => (dangling.test(b) ? b.replace(dangling, `${need}: ${fallback}`) : b))
     .join(" / ");
 }
 
@@ -90,57 +128,66 @@ const stripDot = (s: string): string => s.replace(/\.+\s*$/, "");
 
 /** Display-only repair of stored reason text: an empty "보완 필요:" payload gets the
  *  "근거 확인" wording, an empty "누락된 산출물" clause is omitted, and ".." collapses to ".". */
-export function tidyReasonText(text: string): string {
+export function tidyReasonText(text: string, locale: Loc = "ko"): string {
+  const missingLabels = [
+    catalogText("ko", "components.reviewDisplay.tidy.missingLabel"),
+    catalogText("en", "components.reviewDisplay.tidy.missingLabel"),
+    "Missing",
+  ]
+    .filter((v, i, arr) => v && arr.indexOf(v) === i)
+    .map(escapeRegExp)
+    .join("|");
+  const need = rd(locale, "tidy.needLabel");
+  const fallback = rd(locale, "tidy.fallbackReason");
   return text
-    .replace(/\s*(?:누락된 산출물|Missing artifacts|Missing):\s*[.,;\s]*$/g, "")
-    .replace(/보완 필요:\s*[.,;\s]*(?=\/|$)/g, "보완 필요: 근거 확인")
+    .replace(new RegExp(`\\s*(?:${missingLabels}):\\s*[.,;\\s]*$`, "g"), "")
+    .replace(new RegExp(`${escapeRegExp(need)}:\\s*[.,;\\s]*(?=\\/|$)`, "g"), `${need}: ${fallback}`)
     .replace(/(?<!\.)\.\.(?!\.)/g, ".")
     .trim();
 }
 
 /** Internal review-domain ids -> Korean labels (never show the raw id or "?"). */
 export const REVIEW_DOMAIN_LABEL: Record<string, string> = {
-  functional: "기능",
-  technical: "기술",
-  industry: "산업",
-  region: "지역",
+  functional: catalogText("ko", "components.reviewDisplay.domain.functional"),
+  technical: catalogText("ko", "components.reviewDisplay.domain.technical"),
+  industry: catalogText("ko", "components.reviewDisplay.domain.industry"),
+  region: catalogText("ko", "components.reviewDisplay.domain.region"),
 };
-export const reviewDomainLabel = (d: string | null | undefined): string | null =>
-  d && d !== "none" ? (REVIEW_DOMAIN_LABEL[d] ?? d) : null;
+export const reviewDomainLabel = (d: string | null | undefined, locale: Loc = "ko"): string | null =>
+  d && d !== "none" ? (Object.hasOwn(REVIEW_DOMAIN_LABEL, d) ? rd(locale, `domain.${d}`) : d) : null;
 
-/** Korean text for AI 2nd "not performed" claims/reasons (lib/review/ai-second.ts, domains.ts). Unknown -> unchanged. */
-export function localizeNotPerformedReason(text: string): string {
+/** Localized text for AI 2nd "not performed" claims/reasons (lib/review/ai-second.ts, domains.ts). Unknown -> unchanged. */
+export function localizeNotPerformedReason(text: string, locale: Loc = "ko"): string {
   let m: RegExpExecArray | null;
+  const domain = (d: string): string => reviewDomainLabel(d, locale) ?? d;
+  const namesOf = (raw: string): string =>
+    raw
+      .split(/,\s*/)
+      .map((d) => domain(d))
+      .join(", ");
   if (text === "AI 1st found structural gaps (incomplete or locked stages); nothing worth cross-domain review yet")
-    return "AI 1차에서 미완료·잠김 단계 같은 구조적 빈틈이 발견되어, 아직 교차 도메인 검토를 할 단계가 아닙니다.";
+    return rd(locale, "notPerformed.structuralGaps");
   if (text === "No stage of this gate has been reached yet; there is nothing to review cross-domain")
-    return "이 게이트의 어느 단계에도 아직 도달하지 않아, 교차 도메인으로 검토할 내용이 없습니다.";
-  if (text === "LLM provider is not configured") return "LLM 제공자가 설정되지 않아 검토하지 못했습니다.";
+    return rd(locale, "notPerformed.noStageReached");
+  if (text === "LLM provider is not configured") return rd(locale, "notPerformed.llmNotConfigured");
   m = /^monthly token cap reached \(used (\d+) of (\d+)\)$/.exec(text);
-  if (m) return `월간 토큰 한도에 도달해 검토하지 못했습니다 (${m[2]} 중 ${m[1]} 사용).`;
-  if (/^LLM call failed(?::|$)/.test(text)) return "LLM 호출에 실패해 검토하지 못했습니다.";
-  if (text === "reviewer output was not valid after one retry")
-    return "검토 결과가 한 번 다시 시도한 뒤에도 올바른 형식이 아니어서 쓰지 않았습니다.";
-  if (text === "reviewer domain unresolved")
-    return "작성 에이전트의 도메인을 확인하지 못해 검토자를 정하지 못했습니다.";
+  if (m) return rd(locale, "notPerformed.monthlyCap", { used: m[1], cap: m[2] });
+  if (/^LLM call failed(?::|$)/.test(text)) return rd(locale, "notPerformed.llmCallFailed");
+  if (text === "reviewer output was not valid after one retry") return rd(locale, "notPerformed.invalidOutput");
+  if (text === "reviewer domain unresolved") return rd(locale, "notPerformed.reviewerDomainUnresolved");
   m = /^no cross-domain reviewer: authors span (.*) and the default reviewer domain (\S+) is among them$/.exec(text);
   if (m) {
-    const names = m[1]
-      .split(/,\s*/)
-      .map((d) => reviewDomainLabel(d) ?? d)
-      .join(", ");
-    return `작성자가 ${names} 도메인에 걸쳐 있고 기본 검토 도메인(${reviewDomainLabel(m[2]) ?? m[2]})도 포함되어, 다른 도메인 검토자를 정하지 못했습니다.`;
+    return rd(locale, "notPerformed.noReviewerDefault", {
+      names: namesOf(m[1]),
+      defaultDomain: domain(m[2]),
+    });
   }
   m =
     /^no cross-domain reviewer: authors span (.*) and no matrix or fallback reviewer outside those domains exists$/.exec(
       text,
     );
   if (m) {
-    const names = m[1]
-      .split(/,\s*/)
-      .map((d) => reviewDomainLabel(d) ?? d)
-      .join(", ");
-    return `작성자가 ${names} 도메인에 걸쳐 있고, 교차검증 매트릭스와 대체 규칙 어디에도 그 밖의 도메인 검토자가 없습니다.`;
+    return rd(locale, "notPerformed.noReviewerFallback", { names: namesOf(m[1]) });
   }
   m = /^(.*); default cross-domain lead (\S+) reviewed\.(.*)$/.exec(text);
   if (m) {
@@ -150,80 +197,86 @@ export function localizeNotPerformedReason(text: string): string {
       m[1],
     );
     const cause = why
-      ? `산출물 유형 '${why[1]}'과 작성 도메인 '${reviewDomainLabel(why[2]) ?? why[2]}' 조합이 매트릭스에 없어`
+      ? rd(locale, "notPerformed.fallbackCauseNoMatrix", { artifact: why[1], domain: domain(why[2]) })
       : why2
-        ? `매트릭스 검토자 '${why2[1]}'가 작성 도메인(${why2[2]
-            .split(/,\s*/)
-            .map((d) => reviewDomainLabel(d) ?? d)
-            .join(", ")})과 같아 교차 검토가 되지 않아(1차 검토로만 인정)`
-        : "매트릭스가 쓸 수 있는 교차 도메인 검토자를 정하지 못해";
-    return `${cause} 기본 교차 도메인 리드 ${m[2]}가 검토했습니다${spec ? `. 전문 검토자 ${spec}는 같은 도메인이라 1차 검토로만 인정됩니다` : ""}.`;
+        ? rd(locale, "notPerformed.fallbackCauseSameDomain", {
+            reviewer: why2[1],
+            domains: namesOf(why2[2]),
+          })
+        : rd(locale, "notPerformed.fallbackCauseUnknown");
+    const specialist = spec ? rd(locale, "notPerformed.fallbackSpecialist", { specialist: spec }) : "";
+    return rd(locale, "notPerformed.fallbackLead", { cause, lead: m[2], specialist });
   }
   m =
     /^(.*): no review domain by explicit matrix exemption; the artifact domain comes from the other authoring agents\.$/.exec(
       text,
     );
-  if (m)
-    return `${m[1]}: 매트릭스의 명시적 면제로 검토 도메인이 없으며, 산출물의 도메인은 다른 작성 에이전트로 정합니다.`;
+  if (m) return rd(locale, "notPerformed.exemption", { artifact: m[1] });
   if (text === "Reviewer chosen by fallback routing, not by a cross-validation matrix entry")
-    return "검토자를 교차검증 매트릭스 항목이 아니라 대체 규칙으로 정했습니다";
+    return rd(locale, "notPerformed.fallbackRouting");
   if (text === "Orchestrator agents excluded from the author-domain check")
-    return "조정 에이전트는 작성 도메인 판단에서 제외했습니다";
-  if (text === "unspecified") return "사유가 기록되지 않았습니다.";
-  if (text === "AI 2nd cross-domain review was not performed") return "AI 2차 교차 도메인 검토가 수행되지 않았습니다";
+    return rd(locale, "notPerformed.orchestratorExcluded");
+  if (text === "unspecified") return rd(locale, "notPerformed.unspecified");
+  if (text === "AI 2nd cross-domain review was not performed") return rd(locale, "notPerformed.ai2NotPerformed");
   if (text === "Domain of some authoring agents could not be resolved")
-    return "일부 작성 에이전트의 도메인을 확인하지 못했습니다";
+    return rd(locale, "notPerformed.authorDomainUnresolved");
   m = /^Excluded from the cross-domain check: (.*)\.$/.exec(text);
-  if (m) return `교차 도메인 검사에서 제외됨: ${m[1]}.`;
+  if (m) return rd(locale, "notPerformed.excludedFromCheck", { detail: m[1] });
   return text;
 }
 
 /** Origin line of a review stage; never prints "?" or the raw "none" agent. */
-export function reviewOriginText(s: {
-  origin: string;
-  performed: boolean;
-  reviewer_agent?: string | null;
-  reviewer_domain?: string | null;
-}): string {
-  if (s.origin === "AI 1st") return "AI 1차 (결정론 검사)";
+export function reviewOriginText(
+  s: {
+    origin: string;
+    performed: boolean;
+    reviewer_agent?: string | null;
+    reviewer_domain?: string | null;
+  },
+  locale: Loc = "ko",
+): string {
+  if (s.origin === "AI 1st") return rd(locale, "origin.ai1");
   const agent = s.reviewer_agent && s.reviewer_agent !== "none" ? s.reviewer_agent : null;
-  const domain = reviewDomainLabel(s.reviewer_domain);
-  if (!s.performed || (!agent && !domain)) return "AI 2차 · 수행되지 않음";
-  return ["AI 2차", domain ? `${domain} 도메인` : null, agent].filter(Boolean).join(" · ");
+  const domain = reviewDomainLabel(s.reviewer_domain, locale);
+  if (!s.performed || (!agent && !domain)) return rd(locale, "origin.ai2NotPerformed");
+  const join = rd(locale, "origin.join");
+  return [rd(locale, "origin.ai2"), domain ? rd(locale, "origin.domainSuffix", { domain }) : null, agent]
+    .filter(Boolean)
+    .join(join);
 }
 /** Korean display text for AI 1st's deterministic templates (lib/review/ai-first.ts). */
-export function localizeItem(it: ItemLike): LocalizedItem {
+export function localizeItem(it: ItemLike, locale: Loc = "ko"): LocalizedItem {
   const { claim, reason } = it;
   let m: RegExpExecArray | null;
   m = /^Stage (S\d+) \((.*)\) completion predicate is satisfied$/.exec(claim);
   if (m) {
     return {
-      claim: `${m[1]} ${m[2]} 단계의 완료 조건이 충족되었습니다`,
-      reason: "완료 조건을 결정론적으로 검사했습니다. 필요한 기록이 있다는 것만 확인하며, 내용이 옳다는 뜻은 아닙니다.",
+      claim: rd(locale, "item.stageComplete.claim", { stage: m[1], name: m[2] }),
+      reason: rd(locale, "item.stageComplete.reason"),
       localized: true,
     };
   }
   m = /^Substance of (S\d+) artifacts: (.*)$/.exec(claim);
   if (m) {
     return {
-      claim: `${m[1]} 산출물의 내용: ${m[2]}`,
-      reason: "산출물이 있는지는 결정론적으로 확인했습니다. 내용이 충분한지는 검토자의 판단이 필요합니다.",
+      claim: rd(locale, "item.substance.claim", { stage: m[1], name: m[2] }),
+      reason: rd(locale, "item.substance.reason"),
       localized: true,
     };
   }
   m = /^Stage (S\d+) \((.*)\) does not apply to this track$/.exec(claim);
   if (m) {
     return {
-      claim: `${m[1]} ${m[2]} 단계는 이 트랙에 해당하지 않습니다`,
-      reason: "프로세스 정의(트랙별 적용 단계)에 따른 판정입니다.",
+      claim: rd(locale, "item.notApplicable.claim", { stage: m[1], name: m[2] }),
+      reason: rd(locale, "item.notApplicable.reason"),
       localized: true,
     };
   }
   m = /^Stage (S\d+) \((.*)\) was not evaluated$/.exec(claim);
   if (m) {
     return {
-      claim: `${m[1]} ${m[2]} 단계는 평가하지 않았습니다`,
-      reason: "기록된 KILL 결정으로 이 건이 종료되었습니다.",
+      claim: rd(locale, "item.notEvaluated.claim", { stage: m[1], name: m[2] }),
+      reason: rd(locale, "item.notEvaluated.reason"),
       localized: true,
     };
   }
@@ -232,83 +285,92 @@ export function localizeItem(it: ItemLike): LocalizedItem {
     // reason = `${blockers.join(" / ") || fallback}${" Missing: a; b."}`
     const miss = /\s*Missing: (.*?)\.?\s*$/s.exec(reason);
     const head = miss ? reason.slice(0, miss.index) : reason;
+    const fallback = rd(locale, "item.completionNotSatisfied");
     const blockers =
       head.trim() === "Completion predicate not satisfied."
-        ? "완료 조건이 충족되지 않았습니다"
-        : stripDot(tidyReasonText(withGateNames(head.trim())));
+        ? fallback
+        : stripDot(tidyReasonText(withGateNames(head.trim(), locale), locale));
     const missing = miss ? cleanList(miss[1].split(";")) : [];
+    const missingClause =
+      missing.length > 0 ? rd(locale, "item.incomplete.missingClause", { missing: missing.join("; ") }) : "";
     return {
-      claim: `${m[1]} ${m[2]} 단계가 아직 완료되지 않았습니다`,
-      reason: `${blockers || "완료 조건이 충족되지 않았습니다"}.${missing.length > 0 ? ` 누락된 산출물: ${missing.join("; ")}.` : ""}`,
+      claim: rd(locale, "item.incomplete.claim", { stage: m[1], name: m[2] }),
+      reason: rd(locale, "item.incomplete.reason", { blockers: blockers || fallback, missing: missingClause }),
       localized: true,
     };
   }
   m = /^Stage (S\d+) \((.*)\) is locked behind an incomplete predecessor$/.exec(claim);
   if (m) {
     return {
-      claim: `${m[1]} ${m[2]} 단계는 앞선 단계가 끝나지 않아 잠겨 있습니다`,
-      reason: "순차 진입 조건이 충족되지 않아 이 단계의 산출물은 확인하지 않았습니다.",
+      claim: rd(locale, "item.locked.claim", { stage: m[1], name: m[2] }),
+      reason: rd(locale, "item.locked.reason"),
       localized: true,
     };
   }
   const notReached = /^Stage (S\d+) \((.*)\) has not been reached yet$/.exec(claim);
   if (notReached) {
     return {
-      claim: `${notReached[1]} ${notReached[2]} 단계에는 아직 도달하지 않았습니다`,
-      reason: "이 건이 아직 앞선 단계에 있어 이 단계의 산출물은 확인하지 않았습니다.",
+      claim: rd(locale, "item.notReached.claim", { stage: notReached[1], name: notReached[2] }),
+      reason: rd(locale, "item.notReached.reason"),
       localized: true,
     };
   }
   m = /^The (\S+) gate verdict \(go \/ hold \/ kill\)$/.exec(claim);
   if (m) {
     return {
-      claim: `${gateDisplayName(m[1])} 게이트 판정 (진행 / 보류 / 중단)`,
-      reason: "게이트 승인과 투자 결정은 사람의 몫입니다. 이 검토는 근거와 빈틈만 보여줍니다.",
+      claim: rd(locale, "item.gateVerdict.claim", { gate: gateDisplayName(m[1], locale) }),
+      reason: rd(locale, "item.gateVerdict.reason"),
       localized: true,
     };
   }
   m = /^The acceptance of stage (S\d+) artifact "(.*)"$/.exec(claim);
   if (m) {
     return {
-      claim: `${m[1]} 산출물 "${m[2]}"의 수용 여부`,
-      reason: "게이트 승인과 투자 결정은 사람의 몫입니다. 이 검토는 근거와 빈틈만 보여줍니다.",
+      claim: rd(locale, "item.acceptance.claim", { stage: m[1], artifact: m[2] }),
+      reason: rd(locale, "item.acceptance.reason"),
       localized: true,
     };
   }
   if (claim === "Accuracy, sourcing and internal consistency of artifact content") {
     return {
-      claim: "산출물 내용의 정확성, 출처, 내부 일관성",
-      reason: "AI 1차는 구조 완결성만 검사합니다. 어떤 기록의 내용도 읽거나 검증하지 않았습니다.",
+      claim: rd(locale, "item.accuracy.claim"),
+      reason: rd(locale, "item.accuracy.reason"),
       localized: true,
     };
   }
-  const lc = localizeNotPerformedReason(claim);
-  const lr = localizeNotPerformedReason(reason);
+  const lc = localizeNotPerformedReason(claim, locale);
+  const lr = localizeNotPerformedReason(reason, locale);
   if (lc !== claim || lr !== reason) return { claim: lc, reason: lr, localized: true };
-  return { claim, reason: tidyReasonText(withGateNames(reason)), localized: false };
+  return { claim, reason: tidyReasonText(withGateNames(reason, locale), locale), localized: false };
 }
 
 /**
  * Status line shown after an AI 2nd review request. The reason is rendered in the AI 2nd line
  * ABOVE the buckets, so this message repeats it instead of pointing at a direction.
  */
-// INTERIM-WORDING
 export function ai2ndStatusMessage(
   stage: { performed: boolean; not_performed_reason: string | null } | null | undefined,
+  locale: Loc = "ko",
 ): string {
-  if (!stage || stage.performed) return "AI 2차 검토 결과가 갱신되었습니다.";
-  const reason = stage.not_performed_reason ? localizeNotPerformedReason(stage.not_performed_reason).trim() : "";
-  return reason
-    ? `AI 2차 검토는 수행되지 않았습니다 — ${reason}`
-    : 'AI 2차 검토는 수행되지 않았습니다. 위쪽 "AI 2차" 줄에서 사유를 확인하세요.';
+  if (!stage || stage.performed) return rd(locale, "status.performed");
+  const reason = stage.not_performed_reason
+    ? localizeNotPerformedReason(stage.not_performed_reason, locale).trim()
+    : "";
+  return reason ? rd(locale, "status.notPerformedWithReason", { reason }) : rd(locale, "status.notPerformedEmpty");
 }
 
 /** User-facing citation: no stage:S8 style identifiers. */
-export function citationLabel(origin: string, reviewerDomain: string | null, ref?: string): string {
-  const d = reviewDomainLabel(reviewerDomain);
-  const who = origin === "AI 1st" ? "AI 1차" : d ? `AI 2차 · ${d}` : "AI 2차";
+export function citationLabel(origin: string, reviewerDomain: string | null, ref?: string, locale: Loc = "ko"): string {
+  const d = reviewDomainLabel(reviewerDomain, locale);
+  const join = rd(locale, "origin.join");
+  const who =
+    origin === "AI 1st"
+      ? rd(locale, "origin.citationAi1")
+      : d
+        ? [rd(locale, "origin.ai2"), d].join(join)
+        : rd(locale, "origin.ai2");
   const m = ref ? /^stage:(S\d+)$/.exec(ref) : null;
-  return m ? `${who} · ${m[1]} 단계` : who;
+  return m ? rd(locale, "origin.stageSuffix", { who, stage: m[1] }) : who;
 }
 
 export interface BucketCounts {

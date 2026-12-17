@@ -25,7 +25,7 @@ const es = await import("../../app/web-next/lib/greenfield-entry-strategy.ts");
 const ed = await import("../../app/web-next/lib/entry-strategy-draft.ts");
 const jd = await import("../../app/web-next/lib/capability-judgement-draft.ts");
 const cg = await import("../../app/web-next/lib/capability-gap.ts");
-const { systemMessage } = await import("../../app/web-next/lib/prompts.ts");
+const { renderPrompt } = await import("../../app/web-next/lib/prompts.ts");
 
 const read = (rel: string) => readFileSync(join(ROOT, rel), "utf8");
 const E = (modes: string[], main: string | null) => es.normalizeModes(modes, main);
@@ -142,8 +142,8 @@ describe("AI normalizer", () => {
     })!;
     expect(n.modes.map((m) => m.mode)).toEqual(["build", "partner"]);
     expect(n.modes.filter((m) => m.main)).toHaveLength(1);
-    expect(n.modes.find((m) => m.main)!.mode).toBe("partner");
-    expect(n.modes.find((m) => m.mode === "partner")!.reason).not.toContain("010");
+    expect(n.modes.find((m) => m.main)?.mode).toBe("partner");
+    expect(n.modes.find((m) => m.mode === "partner")?.reason).not.toContain("010");
     expect(n.rationale.length).toBe(600);
     expect(n.alternatives.length).toBe(600);
     expect(n.cautions).toEqual(["주의"]);
@@ -152,7 +152,7 @@ describe("AI normalizer", () => {
   test("nothing usable -> null; label and Korean mode names accepted", () => {
     expect(ed.normalizeEntryProposal(null)).toBeNull();
     expect(ed.normalizeEntryProposal({ modes: [] })).toBeNull();
-    expect(ed.normalizeEntryProposal({ modes: [{ mode: "전략 제휴", main: true, reason: "r" }] })!.modes[0].mode).toBe(
+    expect(ed.normalizeEntryProposal({ modes: [{ mode: "전략 제휴", main: true, reason: "r" }] })?.modes[0].mode).toBe(
       "partner",
     );
   });
@@ -162,14 +162,14 @@ describe("AI normalizer", () => {
       { id: "b", capability: "격차", necessity: "essential", requiredLevel: "y", held: { status: "none" } },
     ]);
     const lines = ed.capabilityEvidenceLines(rows as any);
-    expect(lines[0]).toContain("[핵심 격차] 격차");
+    expect(lines[0]).toContain("[core gap] 격차");
     expect(ed.routeDecisionLines(db as any, "nope")).toEqual([]);
   });
 });
 
 describe("orchestrator with a fake LLM", () => {
   const base = {
-    system: systemMessage("s5.entry_strategy_draft"),
+    system: renderPrompt("s5.entry_strategy_draft", { outputLocale: "ko" }).messages[0],
     oppName: "기회",
     marketScope: "시장",
     capabilityLines: ["- [핵심 격차] 금형"],
@@ -198,8 +198,8 @@ describe("orchestrator with a fake LLM", () => {
       },
     });
     expect(res.source).toBe("llm");
-    expect(res.proposal!.modes[0]).toMatchObject({ mode: "build", main: true });
-    for (const k of ["핵심 격차", "S4", "정확히 하나만", "지어내지 마세요", "개인정보"])
+    expect(res.proposal?.modes[0]).toMatchObject({ mode: "build", main: true });
+    for (const k of ["[core gap]", "S4", "Exactly one mode", "Never fabricate", "personal data"])
       expect(prompt + base.system.content).toContain(k);
     expect(res.note).toContain("외부 웹 검색은 쓰지 않았습니다");
   });
@@ -215,7 +215,7 @@ describe("orchestrator with a fake LLM", () => {
     expect(empty.note).toContain("근거가 부족");
   });
   test("registered prompt never asks for a decision", () => {
-    const sys = systemMessage("s5.entry_strategy_draft").content;
+    const sys = renderPrompt("s5.entry_strategy_draft", { outputLocale: "ko" }).messages[0].content;
     expect(sys).toContain("proposal");
     expect(sys).toContain("Do not fabricate");
   });
@@ -233,9 +233,9 @@ describe("consumers use the parsed text", () => {
   });
   test("recommendation, gate brief and charter read through entryStrategyText", () => {
     expect(read("app/web-next/app/api/greenfield/[oppId]/recommendation/route.ts")).toContain(
-      "entryStrategyText(assessment?.entry_strategy)",
+      "entryStrategyText(assessment?.entry_strategy, outputLocale)",
     );
-    expect(read("app/web-next/lib/gate-brief.ts")).toContain("entryStrategyText(row.entry_strategy)");
+    expect(read("app/web-next/lib/gate-brief.ts")).toContain("entryStrategyText(row.entry_strategy, locale)");
     expect(read("app/web-next/lib/project-charter.ts")).toContain("entryStrategyText(gf?.entry_strategy)");
   });
 });
@@ -396,7 +396,7 @@ describe("registration and UI structure", () => {
       'tc("discardAiDraft")',
       't("theResolutionMethodJudgementsBelow")',
       't("aiEvidence")',
-      "cautionText(mismatches)",
+      "cautionText(mismatches, 3, locale)",
       "/entry-strategy-draft",
       'aria-hidden="true">✦',
     ])

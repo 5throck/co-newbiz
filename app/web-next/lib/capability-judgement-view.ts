@@ -1,6 +1,7 @@
 // Pure view helpers for the S5/S8 required-capability summary table and judgement dialog:
 // the one-sentence 판정 요약, the to-do filter (tabs + counts) and prev/next navigation.
 import { ATTAINABILITY_GRADE_LABEL, RESOLUTION_LABEL, type GapResolution } from "./capability-gap.ts";
+import { catalogText } from "./localization/prose.ts";
 
 export interface SummaryDraft {
   resolution: string;
@@ -12,7 +13,8 @@ export interface SummaryDraft {
 const resLabel = (d: SummaryDraft) => (d.resolution ? (RESOLUTION_LABEL[d.resolution as GapResolution] ?? "") : "");
 const gradeLabel = (d: SummaryDraft) =>
   d.grade ? (ATTAINABILITY_GRADE_LABEL[d.grade as keyof typeof ATTAINABILITY_GRADE_LABEL] ?? "") : "";
-const monthsLabel = (d: SummaryDraft) => (d.months.trim() !== "" ? `${d.months.trim()}개월` : "");
+const monthsLabel = (d: SummaryDraft, locale = "ko") =>
+  d.months.trim() !== "" ? catalogText(locale, "format.monthsValue", { value: d.months.trim() }) : "";
 
 /** Short table sentence: "인수 통합 · 높음" (해소 방식 · 달성 가능성; months only in the detail); "" when empty. */
 export function buildJudgementSummary(d: SummaryDraft): string {
@@ -20,10 +22,10 @@ export function buildJudgementSummary(d: SummaryDraft): string {
 }
 
 /** Full detail for the tooltip: "인수 통합 → <기대 수준 전체> · 12개월 · 높음". */
-export function buildJudgementDetail(d: SummaryDraft): string {
+export function buildJudgementDetail(d: SummaryDraft, locale = "ko"): string {
   const lvl = d.expectedLevel.trim().replace(/\s+/g, " ");
   const head = [resLabel(d), lvl ? `→ ${lvl}` : ""].filter(Boolean).join(" ");
-  return [head, monthsLabel(d), gradeLabel(d)].filter(Boolean).join(" · ");
+  return [head, monthsLabel(d, locale), gradeLabel(d)].filter(Boolean).join(" · ");
 }
 
 export type JudgementFilter = "todo" | "all";

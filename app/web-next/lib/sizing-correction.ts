@@ -33,7 +33,7 @@ import {
   markDegenerateRegions,
   segmentsOf,
 } from "./market-sizing.ts";
-import { legacyKoText, type ProseValue } from "./localization/prose.ts";
+import { catalogText, legacyKoText, type ProseValue } from "./localization/prose.ts";
 import {
   CAGR_FALLBACK,
   type DerivedMatrix,
@@ -122,12 +122,12 @@ export type CorrectionResult =
 const isFiniteNumber = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 
 const KIND_LABEL: Record<MatrixCorrectionChange["kind"], string> = {
-  anchor: "앵커",
-  weight: "가중치",
-  mix: "믹스",
-  cagr: "CAGR",
-  band: "밴드",
-  band_remove: "밴드 제거",
+  anchor: catalogText("ko", "components.sizingCorrection.kind.anchor"),
+  weight: catalogText("ko", "components.sizingCorrection.kind.weight"),
+  mix: catalogText("ko", "components.sizingCorrection.kind.mix"),
+  cagr: catalogText("ko", "components.sizingCorrection.kind.cagr"),
+  band: catalogText("ko", "components.sizingCorrection.kind.band"),
+  band_remove: catalogText("ko", "components.sizingCorrection.kind.band_remove"),
 };
 
 /** English label for the developer-facing error prose (`errors.codes.*` localizes the copy). */
@@ -603,13 +603,21 @@ const regionTotals = (
  * 보정 실행 — §5.1의 다섯 단계 전체. 저장 라우트와 미리보기 라우트가 **같은
  * 함수**를 부른다(미리보기와 저장이 다른 수를 낼 수 없게, §5.5 규칙 2).
  */
-export function buildCorrection(payloadIn: CorrectionPayload, req: CorrectionRequest): CorrectionResult {
+export function buildCorrection(payloadIn: CorrectionPayload, req: CorrectionRequest, locale = "ko"): CorrectionResult {
   const base = payloadIn.matrix;
   if (!base || !Array.isArray(base.regions) || base.regions.length === 0) {
-    return { ok: false, code: "matrix_incomplete", message: "기준 버전의 매트릭스 구조가 온전하지 않습니다." };
+    return {
+      ok: false,
+      code: "matrix_incomplete",
+      message: catalogText(locale, "components.sizingCorrection.error.incompleteMatrix"),
+    };
   }
   if (!isFiniteNumber(base.anchor?.total)) {
-    return { ok: false, code: "matrix_incomplete", message: "기준 버전의 앵커가 유효하지 않습니다." };
+    return {
+      ok: false,
+      code: "matrix_incomplete",
+      message: catalogText(locale, "components.sizingCorrection.error.invalidAnchor"),
+    };
   }
   const validated = validateChanges(base, req.changes);
   if (!validated.ok) return validated;
@@ -839,7 +847,7 @@ export function buildCorrection(payloadIn: CorrectionPayload, req: CorrectionReq
               state: "degraded" as const,
               degradation: gate.degradation ?? {
                 code: "segment_source_divergence",
-                detail: "세그먼트 출처 성장률과 primary 전망/성장률이 어긋남",
+                detail: catalogText(locale, "payload.s1.degradation.segment_source_divergence"),
               },
             }
           : {}),

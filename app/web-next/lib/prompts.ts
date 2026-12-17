@@ -2,8 +2,8 @@
 // SSOT: prompts/prompts.json (→ prompts.generated.ts, 재생성 스크립트로만 갱신).
 // v3 (ADR-0230 / design 2026-12-16-llm-output-locale §5): renderPrompt() renders
 // the registry system/template with the language directive filled for the
-// entry's localePolicy; systemMessage()/promptSystem() are thin migration
-// wrappers over the default locale.
+// entry's localePolicy. The migration wrappers systemMessage()/promptSystem()
+// were removed in PR 16 (design §12 row 16).
 import { createHash } from "node:crypto";
 import {
   FRAGMENTS,
@@ -48,9 +48,17 @@ const TEMPLATE_RECORD = TEMPLATES as unknown as Record<string, UserTemplateEntry
 export interface RenderPromptOptions {
   params?: Record<string, string | number | boolean>;
   outputLocale: Locale;
+  /** Runtime agent override for prompts whose registry agent is null
+   * (the committee prompts choose the seat at call time). */
+  agentKey?: string;
   /** Optional test seam: inject a locale registry (design §11.4 third-locale test). */
   config?: LocaleConfig;
 }
+
+/** Sentinel agent key returned by renderPrompt for a dynamic-agent prompt
+ * rendered without an explicit agentKey (dry render only; call sites that
+ * write the run ledger always pass agentKey). */
+export const DYNAMIC_AGENT_KEY = "dynamic";
 
 export interface RenderPromptResult {
   messages: LlmMessage[];
@@ -234,7 +242,10 @@ export function renderPrompt(key: PromptKey | TemplateKey, opts: RenderPromptOpt
   }
   const detail: Record<string, unknown> = { outputLocale: opts.outputLocale };
   if (source.entryKind === "user_template") detail.template = source.key;
-  const agent = promptAgent(key, { detail });
+  const staticAgent = opts.agentKey ?? source.prompt.agent ?? undefined;
+  const agent: AgentCallMeta = staticAgent
+    ? promptAgent(key, { key: staticAgent, detail })
+    : { key: DYNAMIC_AGENT_KEY, purpose: source.prompt.purpose, detail };
   return {
     messages,
     agent,
@@ -297,16 +308,6 @@ export function promptTemplateSource(key: PromptKey | TemplateKey): string | nul
 export function promptTemplateKey(key: PromptKey | TemplateKey): string | null {
   const source = resolvePromptSource(key);
   return source.entryKind === "user_template" ? source.key : null;
-}
-
-/** 키에 해당하는 시스템 프롬프트 원문 (default locale로 지시문을 채운 렌더 결과). */
-export function promptSystem(key: PromptKey): string {
-  return renderSystemPrompt(key, defaultLocale);
-}
-
-/** 키에 해당하는 시스템 메시지(완전한 LlmMessage). */
-export function systemMessage(key: PromptKey): LlmMessage {
-  return { role: "system", content: promptSystem(key) };
 }
 
 /**

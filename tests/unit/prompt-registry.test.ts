@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { FRAGMENTS, PROMPTS, type PromptKey } from "../../app/web-next/lib/prompts.generated.ts";
 import { AGENT_REGISTRY } from "../../app/web-next/lib/agent-registry.generated.ts";
-import { promptAgent, promptSystem, systemMessage } from "../../app/web-next/lib/prompts.ts";
+import { promptAgent, promptParams, renderPrompt } from "../../app/web-next/lib/prompts.ts";
 
 const SSOT = JSON.parse(readFileSync(join(import.meta.dir, "../../app/web-next/prompts/prompts.json"), "utf-8")) as {
   prompts: Array<{
@@ -19,7 +19,6 @@ const SSOT = JSON.parse(readFileSync(join(import.meta.dir, "../../app/web-next/p
     localePolicy?: string;
     params?: unknown[];
   }>;
-  transitionalAllowlist?: Array<{ key: string; reason: string; expires: string }>;
 };
 
 const promptEntries = SSOT.prompts.filter((p) => p.kind === "prompt");
@@ -104,22 +103,39 @@ describe("prompt registry", () => {
     }
   });
 
-  test("systemMessage/promptSystem render the default-locale directive from the registry template", () => {
+  test("renderPrompt fills the directive from the registry template and the migration wrappers are gone", async () => {
     for (const p of promptEntries) {
       if (p.localePolicy === "none") continue;
-      const system = promptSystem(p.key as PromptKey);
-      expect(systemMessage(p.key as PromptKey)).toEqual({ role: "system", content: system });
+      const params: Record<string, string | number | boolean> = {};
+      for (const decl of promptParams(p.key as PromptKey)) {
+        if ((decl.source ?? "caller") !== "caller") continue;
+        if (decl.type === "boolean") params[decl.name] = false;
+        else if (decl.type === "number") params[decl.name] = 1;
+        else params[decl.name] = "sample";
+      }
+      const rendered = renderPrompt(p.key as PromptKey, { outputLocale: "ko", params });
+      const system = rendered.messages[0].content;
+      expect(rendered.messages[0].role).toBe("system");
       expect(system).not.toContain("{{> _shared.language_directive}}");
       expect(system).not.toContain("{{languageName}}");
       expect(system).toMatch(/Write every narrative value in (Korean|English|the search market language)/);
     }
     // fixed:en resolves English; search_market ignores the default ko output locale.
-    expect(promptSystem("s1.industry_name_translate")).toContain("Write every narrative value in English.");
-    expect(promptSystem("s1.search_query_expand")).toContain(
+    expect(renderPrompt("s1.industry_name_translate", { outputLocale: "ko" }).messages[0].content).toContain(
+      "Write every narrative value in English.",
+    );
+    expect(renderPrompt("s1.search_query_expand", { outputLocale: "ko" }).messages[0].content).toContain(
       "the search market language requested in the user message",
     );
-    expect(promptSystem("pm.query_classify")).toContain("No narrative output is produced");
-    expect(promptSystem("pm.query_classify")).not.toContain("Write every narrative value");
+    expect(renderPrompt("pm.query_classify", { outputLocale: "ko" }).messages[0].content).toContain(
+      "No narrative output is produced",
+    );
+    expect(renderPrompt("pm.query_classify", { outputLocale: "ko" }).messages[0].content).not.toContain(
+      "Write every narrative value",
+    );
+    const mod = (await import("../../app/web-next/lib/prompts.ts")) as Record<string, unknown>;
+    expect("systemMessage" in mod).toBe(false);
+    expect("promptSystem" in mod).toBe(false);
   });
 
   test("s6.universe_criteria_draft@3 output schema is the structured direction (design 2026-11-17)", () => {

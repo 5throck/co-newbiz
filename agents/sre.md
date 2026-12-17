@@ -10,9 +10,8 @@ formal_name: SRE
 status: active
 domain: technical
 version: "1.1.1"
-last_updated: "2026-10-26"
+last_updated: 2026-12-17
 tier: medium
-model: inherit
 role: Monitoring and alerting, the log pipeline, and incident response with post-incident analysis
 color: red
 examples:

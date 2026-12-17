@@ -6,6 +6,9 @@
  * rationale. Legacy plain text (no header) reads as rationale-only with no modes. Pure and client-safe (no server imports).
  */
 import type { GapResolution } from "./capability-gap.ts";
+import { defaultLocale, isLocale } from "../i18n/config.ts";
+import { catalogText, prose } from "./localization/prose.ts";
+import { translateProseRef } from "./localization/server-prose.ts";
 
 export type EntryMode = GapResolution;
 export const ENTRY_MODES: EntryMode[] = ["build", "partner", "hire", "invest"];
@@ -14,10 +17,10 @@ export const ENTRY_MODES: EntryMode[] = ["build", "partner", "hire", "invest"];
  *  names in LLM drafts / stored text (lib/entry-strategy-draft.ts), and entryStrategyText renders
  *  stored values for downstream prompts and charters (server content, not UI). */
 export const ENTRY_MODE_LABEL: Record<EntryMode, string> = {
-  build: "직접 구축",
-  partner: "전략 제휴",
-  hire: "인력 영입",
-  invest: "지분 투자",
+  build: catalogText("ko", "components.greenfieldEntryStrategy.mode.build"),
+  partner: catalogText("ko", "components.greenfieldEntryStrategy.mode.partner"),
+  hire: catalogText("ko", "components.greenfieldEntryStrategy.mode.hire"),
+  invest: catalogText("ko", "components.greenfieldEntryStrategy.mode.invest"),
 };
 /** Catalog keys (stages.s5.entryStrategy.*) for UI rendering; resolve with the section translator. */
 export const ENTRY_MODE_LABEL_KEYS: Record<EntryMode, string> = {
@@ -107,14 +110,31 @@ export function normalizeStoredEntryStrategy(raw: string | null | undefined): st
 }
 
 /** Labelled one-line text for downstream consumers: "진출방식: 직접 구축(주), 전략 제휴 — 근거: …". Legacy text passes through unchanged. */
-export function entryStrategyText(raw: string | null | undefined): string {
+function entryText(
+  locale: string | null | undefined,
+  suffix: string,
+  params: Record<string, string | number | boolean> = {},
+): string {
+  const loc = isLocale(locale) ? locale : defaultLocale;
+  return translateProseRef(prose(`payload.s5.entry_strategy.${suffix}`, params), loc);
+}
+
+function entryModeLabel(mode: EntryMode, locale?: string | null): string {
+  return entryText(locale, `mode_${mode}`);
+}
+
+export function entryStrategyText(raw: string | null | undefined, locale?: string | null): string {
   const p = parseEntryStrategy(raw);
   if (p.modes.length === 0) return p.rationale;
   const main = p.main;
   const modes = p.modes
-    .map((m) => `${ENTRY_MODE_LABEL[m]}${p.modes.length > 1 && m === main ? "(주)" : ""}`)
+    .map(
+      (m) => `${entryModeLabel(m, locale)}${p.modes.length > 1 && m === main ? entryText(locale, "main_suffix") : ""}`,
+    )
     .join(", ");
-  return p.rationale ? `진출방식: ${modes} — 근거: ${p.rationale}` : `진출방식: ${modes}`;
+  return p.rationale
+    ? entryText(locale, "text_with_rationale", { modes, rationale: p.rationale })
+    : entryText(locale, "text_no_rationale", { modes });
 }
 
 // ── caution: judgement 해소 방식 outside the selected modes ───────────────────
@@ -125,16 +145,16 @@ export interface CautionRow {
 }
 
 /** Capabilities whose 해소 방식 is not among the selected modes (empty when no mode is selected). Decision support only. */
-export function strategyMismatches(e: EntryModes, rows: readonly CautionRow[]): string[] {
+export function strategyMismatches(e: EntryModes, rows: readonly CautionRow[], locale?: string | null): string[] {
   if (e.modes.length === 0) return [];
   return rows
     .filter((r) => r.resolution && !e.modes.includes(r.resolution))
-    .map((r) => r.capability.trim() || "(이름 없음)");
+    .map((r) => r.capability.trim() || entryText(locale, "no_name"));
 }
 
-export function cautionText(names: readonly string[], max = 3): string {
+export function cautionText(names: readonly string[], max = 3, locale?: string | null): string {
   const shown = names.slice(0, max).join(", ");
-  return `진출전략에 없는 방식: ${shown}${names.length > max ? ` 외 ${names.length - max}건` : ""}`;
+  return `${entryText(locale, "not_in_strategy", { shown })}${names.length > max ? entryText(locale, "more", { count: names.length - max }) : ""}`;
 }
 
 // ── AI proposal merge (fill-empty-only) ───────────────────────────────────────

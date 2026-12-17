@@ -88,12 +88,12 @@ describe("renderPrompt", () => {
   });
 
   test("prompt entries without a userTemplate return a single system message", () => {
-    const r = renderPrompt("s2.discover", { outputLocale: "ko" });
+    const r = renderPrompt("s3.synergy_synergy", { outputLocale: "ko" });
     expect(r.messages).toHaveLength(1);
     expect(r.messages[0].role).toBe("system");
   });
 
-  test("renderSystemPrompt and the thin wrappers render the default locale", () => {
+  test("renderSystemPrompt renders the requested locale (default ko)", () => {
     expect(renderSystemPrompt("s2.discover", "en")).toContain("Write every narrative value in English.");
     expect(renderSystemPrompt("s2.discover")).toContain("Write every narrative value in Korean.");
     expect(promptAgent("s2.discover").detail).toBeUndefined();

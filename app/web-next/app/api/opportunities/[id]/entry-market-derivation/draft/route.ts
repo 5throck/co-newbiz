@@ -27,16 +27,20 @@ import { getDb } from "../../../../../../../../db/client.ts";
 import { authenticate, requireBusinessActor } from "../../../../../../lib/auth.ts";
 import { fail, notFound, ok } from "../../../../../../lib/envelope.ts";
 import { completeDetailed, isLlmConfigured } from "../../../../../../lib/llm.ts";
-import { promptAgent, systemMessage } from "../../../../../../lib/prompts.ts";
+import { renderFragment, renderPrompt } from "../../../../../../lib/prompts.ts";
+import { resolveRequestLocale } from "../../../../../../lib/request-locale.ts";
+import { defaultLocale, type Locale } from "../../../../../../i18n/config.ts";
+import { stageText } from "../../../../../../lib/stage-prose.ts";
+import { catalogText } from "../../../../../../lib/localization/prose.ts";
 import { anchorPromptBlock, storedAnchorEvidenceLabel } from "../../../../../../lib/anchor-source-evidence.ts";
 import {
   compareReachedScope,
   computeEntryMarketChain,
+  entryMarketScopeNote,
+  regionDefinitionCaveat,
   confidenceLoweringCount,
-  ENTRY_MARKET_SCOPE_NOTE,
   normalizeEntryMarketDerivationInput,
   reachedScopeOf,
-  REGION_DEFINITION_CAVEAT,
   type EntryMarketStep,
 } from "../../../../../../lib/entry-market.ts";
 import { extractSizingVersionScope } from "../../../../../../lib/anchor-scope.ts";
@@ -76,6 +80,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   }
   const { id } = await params;
   const db = getDb();
+  const outputLocale = await resolveRequestLocale(request, auth.auth, { db });
   const opp = db.query("SELECT id FROM opportunity WHERE id = ?").get(id) as { id: string } | undefined;
   if (!opp) return notFound();
   const linked = readLinkedDraftContext(db, id);
@@ -210,36 +215,40 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   let source: "llm" | "unavailable" = "unavailable";
   let note: string;
   if (!isLlmConfigured()) {
-    note = "LLM이 구성되지 않아 추천을 생성하지 못했습니다 — 패널은 정상 동작합니다.";
+    note = stageText(outputLocale, "s2", "entry_market.note.unconfigured");
   } else {
     try {
-      const res = await completeDetailed(
-        [
-          systemMessage("s2.entry_market_draft"),
-          { role: "user" as const, content: buildDraftUserPrompt(linked.promptContext, targetScope, marketBrief) },
-        ],
-        { maxTokens: 1600, agent: promptAgent("s2.entry_market_draft") },
-      );
+      const draftRendered = renderPrompt("s2.entry_market_draft.draft", {
+        outputLocale,
+        params: draftPromptParams(linked.promptContext, targetScope, marketBrief),
+      });
+      const res = await completeDetailed(draftRendered.messages, {
+        maxTokens: 1600,
+        agent: draftRendered.agent,
+      });
       // Strict validation with the SAME rules as PUT: one parse of the whole
       // chain — invalid model output is rejected whole, never coerced.
-      let steps = draftStepsFromReply(res.text);
+      let steps = draftStepsFromReply(res.text, outputLocale);
       if (!steps) {
         // One repair retry (design §5.4 #3): feed the failing rule and the
         // rejected text back for corrected JSON only — still strictly
         // validated, still writes nothing.
-        const repair = await completeDetailed(
-          [
-            systemMessage("s2.entry_market_draft"),
-            {
-              role: "user" as const,
-              content: buildRepairUserPrompt(res.text, lastDraftFailure ?? "모델 응답에서 JSON을 찾을 수 없습니다."),
-            },
-          ],
-          { maxTokens: 1600, agent: promptAgent("s2.entry_market_draft") },
-        );
-        steps = draftStepsFromReply(repair.text);
+        const repairRendered = renderPrompt("s2.entry_market_draft.repair", {
+          outputLocale,
+          params: {
+            rejectedText: res.text,
+            failure: lastDraftFailure ?? stageText(outputLocale, "s2", "entry_market.failure.no_json"),
+          },
+        });
+        const repair = await completeDetailed(repairRendered.messages, {
+          maxTokens: 1600,
+          agent: repairRendered.agent,
+        });
+        steps = draftStepsFromReply(repair.text, outputLocale);
       }
-      if (!steps) throw new Error(lastDraftFailure ?? "모델 응답을 검증 규칙에 맞게 수정하지 못했습니다.");
+      if (!steps) {
+        throw new Error(lastDraftFailure ?? stageText(outputLocale, "s2", "entry_market.failure.unrepairable"));
+      }
       // ADR-0181 slice 2 — the model never invents tags: the server derives
       // them from the PERSON's selection (step 0 = scope regions, step 1 =
       // scope segments). The growth proposal is read from the S1 matrix's own
@@ -286,12 +295,18 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
           unresolvedRegions: resolvedScope.unresolvedRegions,
         },
         comparisonScope,
+        outputLocale,
       );
       (draftState as { comparisonScope: TargetScope | null }).comparisonScope = comparisonScope;
       source = "llm";
-      note = "AI 배수 추천 초안 — 모든 단계의 배율과 출처를 검증·보완한 뒤 저장하세요 (저장은 사람의 행위, 경계 #2).";
+      note = stageText(outputLocale, "s2", "entry_market.note.llm");
     } catch (err) {
-      note = `AI 추천 생성 실패 — ${err instanceof Error ? err.message.slice(0, 140) : "호출 실패"} (패널은 정상 동작합니다; 초안 없음)`;
+      note = stageText(outputLocale, "s2", "entry_market.note.failed", {
+        error:
+          err instanceof Error
+            ? err.message.slice(0, 140)
+            : stageText(outputLocale, "s2", "entry_market.error.call_failed"),
+      });
     }
   }
   return ok(
@@ -302,15 +317,15 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
             computed: computeEntryMarketChain(linked.anchorValue, draftSteps),
             confidence_lowering_count: confidenceLoweringCount(draftSteps),
             scope_flag: {
-              ...compareReachedScope(reachedScopeOf(draftSteps), draftState.comparisonScope),
-              note: ENTRY_MARKET_SCOPE_NOTE,
+              ...compareReachedScope(reachedScopeOf(draftSteps), draftState.comparisonScope, outputLocale),
+              note: entryMarketScopeNote(outputLocale),
             },
             growth_proposal: growthProposal,
           }
         : null,
       source,
       note,
-      region_caveat: REGION_DEFINITION_CAVEAT,
+      region_caveat: regionDefinitionCaveat(outputLocale),
       market_geography: marketGeography ?? null,
       scope_notice: marketGeography == null ? "legacy_default_global" : null,
       resolved_regions: resolvedScope.effectiveRegions,
@@ -356,6 +371,7 @@ export function deriveGrowthProposal(
     unresolvedRegions?: readonly string[];
   },
   scope: { regions?: readonly string[]; countries?: readonly string[]; segments: readonly string[] } | null,
+  locale = "ko",
 ): {
   growth_rate: number;
   basis: string;
@@ -416,7 +432,7 @@ export function deriveGrowthProposal(
       if (cagr != null) {
         const base = {
           growth_rate: cagr,
-          basis: `S1 매트릭스 cagrBase (${segCode}) — 사람 확정 필요`,
+          basis: catalogText(locale, "components.routeTexts.entryMarketDerivationBasis", { segCode }),
           source_level: "region" as const,
           region,
           segment: segCode,
@@ -597,47 +613,47 @@ function readLinkedDraftContext(db: ReturnType<typeof getDb>, opportunityId: str
  *  explicit factor-is-a-number rule — replacing the old prose placeholder
  *  (`0.0-1.0 배율`) that taught models to emit string factors. */
 export function draftOutputInstruction(): string {
-  return [
-    "JSON만 출력합니다 (설명·코드펜스 금지). 출력 예시 (유효한 JSON):",
-    '{"steps":[{"base":"s1_anchor","factor":0.35,"source":"앵커 지역 범위 중 사업 대상 지역 비중 추정 ([[needs_verification]])","as_of":"2026-06","region_tags":["we"],"segment_tags":[]},{"base":"step:0","factor":0.4,"source":"대상 세그먼트 시장 비율 추정 ([[needs_verification]])","as_of":"2026-06","region_tags":[],"segment_tags":["seg"]}]}',
-    '규칙: factor는 JSON 숫자 리터럴(예: 0.35)이며 문자열이 아닙니다. 모든 단계에 비어있지 않은 source와 as_of를 넣고, 첫 단계 base는 "s1_anchor", 두 번째 단계부터는 직전 단계를 가리키는 "step:0", "step:1", ... (0부터 시작), 단계는 최대 6개입니다.',
-  ].join("\n");
+  return renderFragment("s2.entry_market_draft.output_rules");
+}
+
+function draftPromptParams(
+  ctx: DraftPromptContext,
+  targetScope: { regions: readonly string[]; segments: readonly string[] } | null,
+  marketBrief: string | null,
+): Record<string, string | boolean> {
+  const scopeLine = ctx.declared_scope
+    ? `Declared scope: regions ${ctx.declared_scope.regions.join(", ")}${ctx.declared_scope.segments.length ? ` · segments ${ctx.declared_scope.segments.join(", ")}` : ""}${ctx.declared_scope.unit_basis ? ` · unit ${ctx.declared_scope.unit_basis}` : ""}`
+    : "Declared scope: not stated";
+  const regions =
+    ctx.regions.length > 0
+      ? ctx.regions.map((r) => `- ${r.label} (${r.code}): weight ${r.weight}%`).join("\n")
+      : "- none";
+  const target = targetScope
+    ? `Regions: ${targetScope.regions.join(", ")}${targetScope.segments.length ? ` · Segments: ${targetScope.segments.join(", ")}` : ""}`
+    : "Not set";
+  return {
+    target,
+    hasMarketBrief: Boolean(marketBrief),
+    marketBrief: marketBrief ?? "",
+    scopeLine,
+    regions,
+    anchorBlock: anchorPromptBlock(ctx.anchor_evidence, ctx.anchor_sources).join("\n"),
+    targetScopeLine: target,
+  };
 }
 
 export function buildDraftUserPrompt(
   ctx: DraftPromptContext,
   targetScope: { regions: readonly string[]; segments: readonly string[] } | null,
   marketBrief: string | null,
+  outputLocale: Locale = defaultLocale,
 ): string {
-  const scopeLine = ctx.declared_scope
-    ? `선언 범위: 지역 ${ctx.declared_scope.regions.join(", ")}${ctx.declared_scope.segments.length ? ` · 세그먼트 ${ctx.declared_scope.segments.join(", ")}` : ""}${ctx.declared_scope.unit_basis ? ` · 단위 ${ctx.declared_scope.unit_basis}` : ""}`
-    : "선언 범위: 미기재";
-  const regions =
-    ctx.regions.length > 0
-      ? ctx.regions.map((r) => `- ${r.label} (${r.code}): 가중치 ${r.weight}%`).join("\n")
-      : "- 없음";
-  const target = targetScope
-    ? `지역 ${targetScope.regions.join(", ")}${targetScope.segments.length ? ` · 세그먼트 ${targetScope.segments.join(", ")}` : ""}`
-    : "미설정";
-  const brief = marketBrief ? `[진입 시장 정보 (사람 입력)]\n${marketBrief}\n` : "";
-  return [
-    "연결된 S1 시장규모 분석과 사람이 선택한 대상 범위·진입 시장 정보를 근거로, S2 진입 시장 도출 사슬의 배율 인자 단계를 초안하세요. 사람이 선택한 지역·세그먼트는 확정된 전제이며, 배율과 출처만 제안합니다.",
-    "",
-    `[사람이 선택한 진입 대상]`,
-    target,
-    brief,
-    `[S1 앵커]`,
-    scopeLine,
-    `[지역 구성과 가중치]`,
-    regions,
-    // 앵커 증거 등급과 출처 목록 (design 2026-12-11-anchor-source-dedup 개정
-    // 2026-12-14 §3) — 문구의 단일 소유자는 anchor-source-evidence.ts다.
-    ...anchorPromptBlock(ctx.anchor_evidence, ctx.anchor_sources),
-    `[기회의 대상 범위 (사람 설정)]`,
-    target,
-    "",
-    draftOutputInstruction(),
-  ].join("\n");
+  return (
+    renderPrompt("s2.entry_market_draft.draft", {
+      outputLocale,
+      params: draftPromptParams(ctx, targetScope, marketBrief),
+    }).messages[1]?.content ?? ""
+  );
 }
 
 /** The failing rule from the last strict validation (the Korean
@@ -647,11 +663,11 @@ let lastDraftFailure: string | null = null;
 
 /** Extract + strictly normalize a model reply into draft steps; null and a
  *  recorded failure reason when the reply does not pass (never coerced). */
-function draftStepsFromReply(text: string): EntryMarketStep[] | null {
+function draftStepsFromReply(text: string, outputLocale: Locale = defaultLocale): EntryMarketStep[] | null {
   lastDraftFailure = null;
   const parsed = extractJsonObject(text);
   if (!parsed) {
-    lastDraftFailure = "모델 응답에서 JSON을 찾을 수 없습니다.";
+    lastDraftFailure = stageText(outputLocale, "s2", "entry_market.failure.no_json");
     return null;
   }
   try {
@@ -662,17 +678,19 @@ function draftStepsFromReply(text: string): EntryMarketStep[] | null {
   }
 }
 
-/** The one repair-retry prompt (design §5.4 #3): the validator's Korean
- *  error message plus the rejected reply, corrected strict JSON only. */
-export function buildRepairUserPrompt(rejectedText: string, failure: string): string {
-  return [
-    "이전 응답이 검증 규칙에 맞지 않아 기각되었습니다.",
-    `실패 사유: ${failure}`,
-    "기각된 이전 응답:",
-    rejectedText.slice(0, 2000),
-    "검증 규칙을 모두 만족하는 수정된 JSON만 출력하세요 (설명·코드펜스 금지). factor는 (0, 1] 범위의 JSON 숫자 리터럴이며 문자열이 아닙니다.",
-    draftOutputInstruction(),
-  ].join("\n");
+/** The one repair-retry prompt (design §5.4 #3): the validator error plus
+ *  the rejected reply, corrected strict JSON only. */
+export function buildRepairUserPrompt(
+  rejectedText: string,
+  failure: string,
+  outputLocale: Locale = defaultLocale,
+): string {
+  return (
+    renderPrompt("s2.entry_market_draft.repair", {
+      outputLocale,
+      params: { rejectedText: rejectedText.slice(0, 2000), failure },
+    }).messages[1]?.content ?? ""
+  );
 }
 
 /** Extract the first JSON object from a model reply (redesign slice 3,

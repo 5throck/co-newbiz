@@ -11,17 +11,16 @@ import { ColGroup } from "../ui.tsx";
 import { ClampedText } from "./ClampedText.tsx";
 import { CapabilityJudgementDialog, type DialogNav } from "./CapabilityJudgementDialog.tsx";
 import {
-  ATTAINABILITY_GRADE_LABEL,
   HELD_STATUS_CHIP,
-  HELD_STATUS_LABEL,
-  NECESSITY_LABEL,
-  NECESSITY_UNSET_LABEL,
+  attainabilityGradeLabel,
   gapCautions,
+  heldStatusLabel,
+  necessityLabel,
   type RemovedCapability,
 } from "../../lib/capability-gap.ts";
 import type { AttainabilityRowView, AttainabilitySummary } from "../../lib/capability-attainability.ts";
 import {
-  JUDGEMENT_FIELD_LABEL,
+  judgementFieldLabel,
   type AiMarks,
   type JudgementField,
   type JudgementProposal,
@@ -36,7 +35,7 @@ import {
   neighborId,
   type JudgementFilter,
 } from "../../lib/capability-judgement-view.ts";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 
 export interface AttainabilityViewData {
   opportunity_id: string | null;
@@ -153,6 +152,7 @@ export function SummaryStrip({ s }: { s: AttainabilitySummary }) {
 export function RemovedCapabilities({ removed }: { removed: RemovedCapability[] }) {
   const t = useTranslations("components.capabilityJudgement.table");
   const tc = useTranslations("common");
+  const locale = useLocale();
   if (removed.length === 0) return null;
   return (
     <details className="mb-2">
@@ -165,7 +165,7 @@ export function RemovedCapabilities({ removed }: { removed: RemovedCapability[] 
           <li key={`${x.rowId}-${x.removedAt}`}>
             {x.capability} {t("required")} {levelText(x.requiredLevel, tc)} {t("held")} {levelText(x.currentLevel, tc)}
             {t("lastJudgement")}{" "}
-            {x.attainability?.grade ? ATTAINABILITY_GRADE_LABEL[x.attainability.grade] : tc("unjudged")}
+            {x.attainability?.grade ? attainabilityGradeLabel(x.attainability.grade, locale) : tc("unjudged")}
             {x.attainability?.confirmedBy ? t("confirmedP1", { p1: x.attainability.confirmedBy }) : ""} ·{" "}
             {x.removedAt.slice(0, 10)} {t("deletedInS3")}
             {x.removedBy})
@@ -246,6 +246,7 @@ export function CapabilityJudgementTable({
   const tr = useTranslations();
   const t = useTranslations("components.capabilityJudgement.table");
   const tc = useTranslations("common");
+  const locale = useLocale();
   const canEdit = editable && !!onSet;
   const counts = filterCounts(rows, dirty);
   const judgeLabelText = judgeLabel ?? tc("judgedInS5");
@@ -310,12 +311,15 @@ export function CapabilityJudgementTable({
             </thead>
             <tbody>
               {shown.map((r) => {
-                const cautions = gapCautions({
-                  necessity: r.necessity,
-                  requiredLevel: r.required_level,
-                  currentLevel: r.current_level,
-                  held: { status: r.held_status, holders: r.held_holders, evidence: r.held_evidence },
-                }).filter((c) => c.key !== "unevaluated");
+                const cautions = gapCautions(
+                  {
+                    necessity: r.necessity,
+                    requiredLevel: r.required_level,
+                    currentLevel: r.current_level,
+                    held: { status: r.held_status, holders: r.held_holders, evidence: r.held_evidence },
+                  },
+                  locale,
+                ).filter((c) => c.key !== "unevaluated");
                 const sentence = r.stale && !dirty.has(r.id) ? "" : buildJudgementSummary(draftOf(r));
                 return (
                   <tr key={r.id}>
@@ -344,15 +348,15 @@ export function CapabilityJudgementTable({
                     <td className="text-[length:var(--fs-caption)]">
                       {r.necessity ? (
                         <span className="status-chip status-not-started">
-                          <span aria-hidden="true">●</span> {NECESSITY_LABEL[r.necessity]}
+                          <span aria-hidden="true">●</span> {necessityLabel(r.necessity, locale)}
                         </span>
                       ) : (
-                        <span className="text-[color:var(--muted-fg)]">{NECESSITY_UNSET_LABEL}</span>
+                        <span className="text-[color:var(--muted-fg)]">{necessityLabel("", locale)}</span>
                       )}
                     </td>
                     <td className="text-[length:var(--fs-caption)]">
                       <span className={`status-chip ${HELD_STATUS_CHIP[r.held_status]}`}>
-                        {HELD_STATUS_LABEL[r.held_status]}
+                        {heldStatusLabel(r.held_status, locale)}
                       </span>
                     </td>
                     <td className="text-[length:var(--fs-caption)]" data-testid="judgement-summary">
@@ -396,7 +400,7 @@ export function CapabilityJudgementTable({
                                       className="status-chip status-not-started"
                                       data-testid="ai-draft-chip"
                                       title={t("aiDraftUnsavedP1A", {
-                                        p1: ai.marks[r.id].map((f) => JUDGEMENT_FIELD_LABEL[f]).join(", "),
+                                        p1: ai.marks[r.id].map((f) => judgementFieldLabel(f, locale)).join(", "),
                                       })}
                                     >
                                       <span aria-hidden="true">✦</span> {tc("aiDraft")}

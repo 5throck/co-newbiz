@@ -12,10 +12,13 @@
 // proposal, never auto-applied). The model is invoked ONLY on this
 // person-initiated call; failure degrades to draft: null with an honest note.
 import { getDb } from "../../../../../../../../../db/client.ts";
+import { formatNumber } from "../../../../../../../lib/format.ts";
 import { authenticate, requireBusinessActor } from "../../../../../../../lib/auth.ts";
 import { fail, notFound, ok } from "../../../../../../../lib/envelope.ts";
 import { completeDetailed, isLlmConfigured } from "../../../../../../../lib/llm.ts";
-import { promptAgent, systemMessage } from "../../../../../../../lib/prompts.ts";
+import { renderPrompt } from "../../../../../../../lib/prompts.ts";
+import { resolveRequestLocale } from "../../../../../../../lib/request-locale.ts";
+import { resolveOutputLocale, stageText } from "../../../../../../../lib/stage-prose.ts";
 import {
   ACQUISITION_EV_REVENUE_BAND,
   resolveConfirmedEvBand,
@@ -78,6 +81,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   }
   const { id } = await params;
   const db = getDb();
+  const outputLocale = resolveOutputLocale(await resolveRequestLocale(request, auth.auth, { db }));
   const project = db
     .query("SELECT id, track, company_id, source_opportunity_id FROM md_project WHERE id = ?")
     .get(id) as
@@ -112,31 +116,32 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   let llmSource: "llm" | "unavailable" = "unavailable";
   let note: string;
   if (!isLlmConfigured()) {
-    note = "LLM이 구성되지 않아 추천을 생성하지 못했습니다 — 밴드 확정은 정상 동작합니다.";
+    note = stageText(outputLocale, "s8", "ev_band.note.unconfigured");
   } else {
     let lastFailure: string | null = null;
-    const userPrompt = [
-      `대상 회사: ${picked.name}`,
+    const revenueLine =
       revenueKrwM !== null
-        ? `대상 최신 연매출: ${Math.round(revenueKrwM).toLocaleString("ko-KR")} 백만원 (${revenueSource})`
-        : "대상 연매출: 확인 불가",
-      `참고 밴드 (출처 미확보 스크리닝 자리값): ${ACQUISITION_EV_REVENUE_BAND.min}–${ACQUISITION_EV_REVENUE_BAND.max}×`,
-      confirmed
-        ? `현재 확정 밴드: ${confirmed.min}–${confirmed.max}×${confirmed.default ? ` (기본 ${confirmed.default}×)` : ""}`
-        : "현재 확정 밴드: 없음",
-      "위 정보를 근거로 EV/Revenue 밴드 {min, max, default, rationale, source}를 초안하세요.",
-      '출력 스키마: {"min": 숫자, "max": 숫자, "default": 숫자, "rationale": "10자 이상", "source": "3자 이상"}',
-    ].join("\n");
+        ? `${formatNumber(Math.round(revenueKrwM), "en")} million KRW (${revenueSource})`
+        : "unavailable";
+    const confirmedLine = confirmed
+      ? `${confirmed.min}–${confirmed.max}×${confirmed.default ? ` (default ${confirmed.default}×)` : ""}`
+      : "none";
+    const rendered = renderPrompt("s8.ev_band_recommend.draft", {
+      outputLocale,
+      params: {
+        targetCompany: picked.name,
+        revenueLine,
+        referenceBand: `${ACQUISITION_EV_REVENUE_BAND.min}–${ACQUISITION_EV_REVENUE_BAND.max}×`,
+        confirmedLine,
+      },
+    });
     try {
-      const res = await completeDetailed(
-        [systemMessage("s8.ev_band_recommend"), { role: "user" as const, content: userPrompt }],
-        { maxTokens: 800, agent: promptAgent("s8.ev_band_recommend") },
-      );
+      const res = await completeDetailed(rendered.messages, { maxTokens: 800, agent: rendered.agent });
       const parse = (text: string) => {
         lastFailure = null;
         const parsed = extractJsonObject(text);
         if (!parsed) {
-          lastFailure = "모델 응답에서 JSON을 찾을 수 없습니다.";
+          lastFailure = "No JSON object found in the model reply.";
           return null;
         }
         try {
@@ -155,30 +160,27 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       let v = parse(res.text);
       if (!v) {
         // One repair retry: feed the failing rule + rejected text back for corrected JSON only.
-        const repair = await completeDetailed(
-          [
-            systemMessage("s8.ev_band_recommend"),
-            {
-              role: "user" as const,
-              content: [
-                "이전 응답이 검증 규칙에 맞지 않아 기각되었습니다.",
-                `실패 사유: ${lastFailure ?? "JSON 파싱 실패"}`,
-                "기각된 이전 응답:",
-                res.text.slice(0, 1200),
-                "검증 규칙을 모두 만족하는 수정된 JSON만 출력하세요 (설명·코드펜스 금지).",
-              ].join("\n"),
-            },
-          ],
-          { maxTokens: 800, agent: promptAgent("s8.ev_band_recommend") },
-        );
+        const repairPrompt = renderPrompt("s8.ev_band_recommend.repair", {
+          outputLocale,
+          params: {
+            failure: lastFailure ?? "JSON parse failed",
+            rejectedText: res.text.slice(0, 1200),
+          },
+        });
+        const repair = await completeDetailed(repairPrompt.messages, {
+          maxTokens: 800,
+          agent: repairPrompt.agent,
+        });
         v = parse(repair.text);
       }
-      if (!v) throw new Error(lastFailure ?? "모델 응답을 검증 규칙에 맞게 수정하지 못했습니다.");
+      if (!v) throw new Error(lastFailure ?? "The model reply could not be corrected to satisfy the validation rules.");
       draft = v;
       llmSource = "llm";
-      note = "AI 밴드 추천 초안 — 근거를 검증·보완한 뒤 밴드 확정하세요 (확정은 사람의 행위, 경계 #2).";
+      note = stageText(outputLocale, "s8", "ev_band.note.draft");
     } catch (err) {
-      note = `AI 추천 생성 실패 — ${err instanceof Error ? err.message.slice(0, 140) : "호출 실패"} (밴드 확정은 정상 동작합니다; 초안 없음)`;
+      note = stageText(outputLocale, "s8", "ev_band.note.failure", {
+        reason: err instanceof Error ? err.message.slice(0, 140) : "call failed",
+      });
     }
   }
   return ok(

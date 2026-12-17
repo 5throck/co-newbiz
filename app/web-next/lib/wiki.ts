@@ -14,6 +14,7 @@ import {
   WIKI_SIDEBAR_GROUPS,
 } from "./wiki.generated.ts";
 import { wikiHeadingSlug } from "./wiki-heading-slug.ts";
+import { catalogText } from "./localization/prose.ts";
 
 export interface WikiPageSummary {
   slug: string;
@@ -153,13 +154,12 @@ export function rewriteWikiLinks(markdown: string, ctx: WikiRewriteContext = def
 // ── 렌더(marked 보강 두 가지 — 헤딩 id, GitHub alert 콜아웃) ──────────────────
 
 // GitHub alert 라벨의 한국어 표기(설계 D8 — UI 문구는 한글 평문).
-const ALERT_LABELS: Record<string, string> = {
-  NOTE: "노트",
-  TIP: "팁",
-  IMPORTANT: "중요",
-  WARNING: "주의",
-  CAUTION: "경고",
-};
+const ALERT_LABELS: Record<string, string> = Object.fromEntries(
+  ["NOTE", "TIP", "IMPORTANT", "WARNING", "CAUTION"].map((k) => [
+    k,
+    catalogText("ko", `components.wiki.alertLabel.${k}`),
+  ]),
+);
 
 // 전역 marked 싱글턴을 건드리지 않는다 — /library가 같은 프로세스의 전역
 // 인스턴스로 렌더하므로 이 오버라이드가 새어 나가면 문서 허브 렌더가 변한다.

@@ -19,7 +19,7 @@ import { ddCompletionSummary } from "./dd-checklist-tailor.ts";
 import { establishmentProgress, reopenedAfterGate } from "./establishment.ts";
 import { isFreshReviewCycle } from "./portfolio.ts";
 import { s11ConditionBlockers } from "./gate-conditions.ts";
-import { blocker, blockerKeyForLabel } from "./process-blocker-keys.ts";
+import { blocker, blockerKeyForLabel, blockerMessageKey } from "./process-blocker-keys.ts";
 import { s10M1Checks, s10M1Grandfathered } from "./s10-checks.ts";
 import { checklistStageBlockers } from "./checklist-gate-consumers.ts";
 import { latestCompletedS1 } from "./s1-reference.ts";
@@ -38,162 +38,32 @@ export interface StageDefinition {
   requiredArtifacts: string[]; // human-readable artifact identifiers
 }
 
-export const STAGES: StageDefinition[] = [
-  // Derived verbatim from process/flow.spec.yaml (id·name·sequence·objective·
-  // gates·requiredArtifacts). Parity is enforced by
-  // tests/unit/process-flow.test.ts — regenerate via that script path, do not
-  // hand-edit divergent strings. applicableTracks ["all"] == spec
-  // [greenfield, brownfield] (engine normalization for the skip logic).
-  {
-    id: "S1",
-    name: "시장분석",
-    sequence: 1,
-    objective: "어디에 기회가 있는가? — 시장 규모·성장·경쟁구조와 가치사슬을 파악한다",
-    applicableTracks: ["all"],
-    gateIds: ["screening"],
-    requiredArtifacts: ["시장 규모·성장 추정", "경쟁 구조", "가치사슬 구조"],
-  },
-  {
-    id: "S2",
-    name: "기회 발굴",
-    sequence: 2,
-    objective: "무엇을 할 것인가? — 가치사슬상 사업 기회를 등록·평가한다",
-    applicableTracks: ["all"],
-    gateIds: ["screening"],
-    requiredArtifacts: ["기회 등록(가치사슬 노드·매력도)", "진입시장 산정 (S1 링크·대상 범위·도출 사슬)"],
-  },
-  {
-    id: "S3",
-    name: "시너지·전략적 적합성",
-    sequence: 3,
-    objective: "우리가 해야 하는가? — 자사 역량과의 시너지를 평가한다",
-    applicableTracks: ["all"],
-    gateIds: ["screening"],
-    requiredArtifacts: ["시너지 평가", "시너지 점수 확정·근거 (전략적 적합성 판단)"],
-  },
-  {
-    id: "S4",
-    name: "진출방식 결정",
-    sequence: 4,
-    objective:
-      "어떻게 들어갈 것인가? — Greenfield(자체 역량 진출) vs Brownfield(기존 기업·자산 결합)를 결정한다. Brownfield ≠ M&A — M&A·JV·전략적 투자·소수점 지분·파트너십·R&BD·사내벤처(CVC) 중 Route를 고른다",
-    applicableTracks: ["all"],
-    gateIds: ["screening", "pre_fs"],
-    requiredArtifacts: [
-      "트랙 결정(GF/BF)·근거",
-      "Brownfield 선택 시 Route 유형(M&A/JV/전략적 투자/소수점 지분/파트너십/R&BD/CVC)",
-      "5criteria 채점 결과(통제 필요도·역량 결정성·시장 불확실성·통합 역량·역량확보 속도 각 20%)",
-      "검토한 대안",
-      "법무·규제 스크리닝 판정 (chk-legal-regulatory lr-01~lr-07 — regulatory-screening 활동)",
-    ],
-  },
-  {
-    id: "S5",
-    name: "자체 진출",
-    sequence: 5,
-    objective:
-      "스스로 진입할 수 있는가? — 자체 역량을 평가하고 격차를 구축 방안(Build/Partner/Hire/Invest)으로 해소해 진출전략을 세운다 (Greenfield 전용 — Target Company 객체가 존재하지 않는다)",
-    applicableTracks: ["greenfield"],
-    gateIds: ["pre_fs"],
-    requiredArtifacts: [
-      "역량 격차 평가",
-      "진출전략(Build/Partner/Hire/Invest 결정·근거)",
-      "그린필드 실현가능성 체크리스트 판정 (chk-greenfield-feasibility gf-01~gf-12)",
-      "부지 선정 체크리스트 판정 (chk-site-selection ss-01~ss-09)",
-    ],
-  },
-  {
-    id: "S6",
-    name: "대상 후보 발굴",
-    sequence: 6,
-    objective:
-      "누구와 결합할 것인가? — Opportunity에 진입 가능한 기존 기업·자산의 Target Universe를 정의하고 Target Company Long List를 작성한다 (Brownfield 전용)",
-    applicableTracks: ["brownfield"],
-    gateIds: ["pre_fs"],
-    requiredArtifacts: ["Target Universe 정의", "Target Company Long List"],
-  },
-  {
-    id: "S7",
-    name: "대상 선정",
-    sequence: 7,
-    objective:
-      "어떤 대상이 유망한가? — Long List를 전략·역량·재무·소유권·규제 기준으로 스크리닝해 Target Company Short List로 좁힌다 (Brownfield 전용 — CDD/TDD는 최종 후보 목록 확정 후 S9에서 수행한다)",
-    applicableTracks: ["brownfield"],
-    gateIds: ["target_screening"],
-    // v2.20.0: the deal-shape evaluation is declared in the spec as a non-blocking artifact (kill criterion #9 carries the RECYCLE signal).
-    requiredArtifacts: [
-      "Target Company Short List",
-      "Target Ranking/Score",
-      "Exclusion Reasons",
-      "Deal Shape Evaluation (overall viability; viable shapes with intent and rationale)",
-    ],
-  },
-  {
-    id: "S8",
-    name: "사업성 분석",
-    sequence: 8,
-    objective:
-      "돈이 되는가? — Greenfield는 진출전략 기반 Business Case, Brownfield는 최종 후보 목록 대상별 밸류에이션을 정량화해 비교·선정한다",
-    applicableTracks: ["all"],
-    gateIds: ["fs"],
-    requiredArtifacts: [
-      "Business Case(비용·수익 라인 또는 밸류에이션 — brownfield는 대상별)",
-      "시뮬레이션 NPV 분위수",
-      "BEP 시점과 시뮬레이션 입력 스냅샷",
-      "Target 비교 분석 (brownfield)",
-      "대상 선정 기록 (brownfield)",
-    ],
-  },
-  {
-    id: "S9",
-    name: "실사·검증",
-    sequence: 9,
-    objective:
-      "사실인가? 위험은 무엇인가? — 트랙별 실사 체크리스트를 수행한다 (brownfield는 S8에서 선정된 대상 DD, 선택적으로 다른 최종 후보 목록 대상 DD를 비교 근거로 열 수 있다. greenfield는 실현가능성 검증)",
-    applicableTracks: ["all"],
-    gateIds: ["dd"],
-    requiredArtifacts: ["DD 체크리스트 판정(필수 항목 해소)"],
-  },
-  {
-    id: "S10",
-    name: "투자구조 설계",
-    sequence: 10,
-    objective:
-      "어떤 그릇으로, 어떤 자금으로 들어갈 것인가? — 투자 주체(direct/SPC/holdco/내부 스핀오프/JV)과 ADR-0045 4대 축(절세 구조·책임 격리·재무 레버리지·엑싯 구조)을 검토하고 자금조달 계획(sources & uses)을 균형시킨다 (투자심의의 입력 설계)",
-    applicableTracks: ["all"],
-    gateIds: [],
-    requiredArtifacts: ["투자구조 가설(4축 검토 완료)", "자금조달 계획(sources & uses 균형)"],
-  },
-  {
-    id: "S11",
-    name: "투자심사·실행",
-    sequence: 11,
-    objective:
-      "투자할 것인가? — S10에서 설계한 투자 구조와 자금 조달 계획을 투자심의 자료로 묶어 법인·그룹 투자심의위원회 심사를 통과하고, 승인되면 트랙에 맞는 실행에 들어간다(인수 종결, 설립 또는 사업부 신설 실행, greenfield 실행 기준선 확정)",
-    applicableTracks: ["all"],
-    gateIds: ["entity_ic", "group_ic"],
-    requiredArtifacts: [
-      "투자심의 자료",
-      "추진계획(차터) 기준선 — 목적·트랙 근거·진출 범위·KPI 선커밋",
-      "사람 최종 승인(reviewer 기록)",
-      "설립 실행 기록(신규 법인 설립 — 설립준비·등기·인허가 분류·인력이전·완료확인 — chk-entity-formation 증적, origin∈{internal,joint} / 신규 사업부 추진 — 신설 결의·사업자등록 정리·인허가 명의 확인·인력 배치·완료 확인 — chk-business-unit-formation 증적, origin=internal)",
-    ],
-  },
-  {
-    id: "S12",
-    name: "사후 관리",
-    sequence: 12,
-    objective: "투자 후 사업이 궤도에 올랐는가? — 포트폴리오 성과를 모니터링한다",
-    applicableTracks: ["all"],
-    gateIds: [],
-    requiredArtifacts: [
-      "벤처 스코어카드 (greenfield — brownfield은 integration/partnership 모니터링, 권장·비차단)",
-      "사람 전환 결정 기록(어휘 5종, decided_by=venture-portfolio-ic, rationale 필수 — venture_transition_decision 원장)",
-      "전환별 결정 부속 기록: 차기 트랜치 조건(next_tranche_released/held_evidence_incomplete), 핵심사업 인계 기록(graduate_to_core), 매각/청산 계획(reduce_or_divest), 학습 포착 기록(kill_with_learning_captured — group-review-agent 기록, risk-officer가 S1/S2 기본률에 환류)",
-      "실행 기준선 대비 차이(greenfield)",
-    ],
-  },
-];
+// The STAGES list mirrors process/flow.spec.yaml verbatim (id, name, objective,
+// gates, requiredArtifacts). The raw spec Korean lives in the JSON mirror so this
+// file carries no Korean literals; localized display copy is resolved separately
+// through payload.stage_defs.* in localizedStage().
+export const STAGES: StageDefinition[] = (
+  stageMirror as Array<{
+    id: StageId;
+    name: string;
+    sequence: number;
+    objective: string;
+    gateIds: GateId[];
+    requiredArtifacts: string[];
+  }>
+).map((s) => ({
+  id: s.id,
+  name: s.name,
+  sequence: s.sequence,
+  objective: s.objective,
+  applicableTracks: ["all"] as StageDefinition["applicableTracks"],
+  gateIds: s.gateIds,
+  requiredArtifacts: s.requiredArtifacts,
+}));
+// applicableTracks per spec: S5 greenfield-only, S6/S7 brownfield-only; all others both.
+STAGES.find((s) => s.id === "S5")!.applicableTracks = ["greenfield"];
+STAGES.find((s) => s.id === "S6")!.applicableTracks = ["brownfield"];
+STAGES.find((s) => s.id === "S7")!.applicableTracks = ["brownfield"];
 
 /** S12 포트폴리오 전환 결정 어휘 5종 (flow.spec S12, portfolio-venture-monitoring). */
 export const PORTFOLIO_TRANSITIONS = [
@@ -253,6 +123,52 @@ import { cleanList, holdBlockerText } from "./review/review-display.ts";
 import { resolveTrack } from "./project-track.ts";
 import { gateIntegrityMode } from "./gate-integrity-flags.ts";
 import { resolveWaccConfirmation, type WaccMissingItem } from "../../../db/lib/wacc-confirmation.ts";
+import { defaultLocale, isLocale } from "../i18n/config.ts";
+import { catalogText, prose } from "./localization/prose.ts";
+import stageMirror from "./process-flow-stages.json";
+import { translateProseRef } from "./localization/server-prose.ts";
+
+/** Map a registered blocker label to its catalog text in the requested locale. */
+function pfBlockerLabel(label: string, locale?: string | null, stage?: string): string {
+  const loc = isLocale(locale) ? locale : defaultLocale;
+  if (loc === defaultLocale) return label;
+  const key = blockerMessageKey(label, stage);
+  if (!key) return label;
+  return translateProseRef(prose(key, {}), loc);
+}
+
+/** Stage metadata localized for the viewer locale (STAGES stays the Korean
+ * spec mirror; catalogs under payload.stage_defs hold the display copy). */
+function localizedStage<T extends StageDefinition>(stage: T, locale?: string | null): T {
+  if (!locale || (isLocale(locale) && locale === defaultLocale)) return stage;
+  const loc = isLocale(locale) ? locale : defaultLocale;
+  const tr = (suffix: string): string | null => {
+    const code = `payload.stage_defs.${stage.id}.${suffix}`;
+    const value = translateProseRef(prose(code, {}), loc);
+    return value === code ? null : value;
+  };
+  const name = tr("name") ?? stage.name;
+  const objective = tr("objective") ?? stage.objective;
+  const requiredArtifacts = stage.requiredArtifacts.map((a, i) => tr(`artifact_${i}`) ?? a);
+  return { ...stage, name, objective, requiredArtifacts };
+}
+
+/** Catalog text for process-flow blockers/progress (payload.process_flow.*).
+ * Default locale is ko so existing callers keep their Korean wording. */
+function pf(
+  locale: string | null | undefined,
+  suffix: string,
+  params: Record<string, string | number | boolean> = {},
+): string {
+  const loc = isLocale(locale) ? locale : defaultLocale;
+  return translateProseRef(prose(`payload.process_flow.${suffix}`, params), loc);
+}
+
+function pfStageName(id: StageId, locale: string | null | undefined): string {
+  const loc = isLocale(locale) ? locale : defaultLocale;
+  if (loc === defaultLocale) return STAGES.find((s) => s.id === id)?.name ?? id;
+  return translateProseRef(prose(`payload.stage_names.${id}`, {}), loc);
+}
 
 /** Wave F-6 predicate cut (design 2026-11-21-s67-completion-visibility §API C
  * reuses this exact engine rule so per-target `gaps` and the S6 predicate can
@@ -472,13 +388,15 @@ type StageEvaluation = {
 };
 interface OpportunityStageArgs {
   opp: OpportunityRow;
+  locale?: string | null;
 }
 interface ProjectStageArgs {
   project: ProjectRowLite;
   gateStatus: Partial<Record<GateId, GateVerdict>>;
+  locale?: string | null;
 }
 
-function s6DataEvaluation(opp: OpportunityRow): { blockers: string[]; missing: string[] } {
+function s6DataEvaluation(opp: OpportunityRow, locale?: string | null): { blockers: string[]; missing: string[] } {
   const blockers: string[] = [];
   const missing: string[] = [];
   // flow.spec S6 (brownfield only): Target Universe 정의 + Long List 최소 커버리지.
@@ -489,7 +407,7 @@ function s6DataEvaluation(opp: OpportunityRow): { blockers: string[]; missing: s
     /* treat as undefined */
   }
   if (!universe) {
-    blockers.push("Target Universe 정의가 필요합니다 (선정 기준·커버리지·최소 후보 수)");
+    blockers.push(pf(locale, "blockers.target_universe_needed"));
     missing.push(blocker("s6.target_universe"));
     return { blockers, missing };
   }
@@ -512,17 +430,25 @@ function s6DataEvaluation(opp: OpportunityRow): { blockers: string[]; missing: s
     covered = candidates.length - incomplete.length;
     if (incomplete.length > 0) {
       blockers.push(
-        `필수 속성·출처가 없는 Long List 후보 ${incomplete.length}건 — ${incomplete
-          .slice(0, 3)
-          .map((t) => t.company_name)
-          .join(", ")}${incomplete.length > 3 ? " 외" : ""} (식별자·Universe 적합 메모·발굴 출처 기록 필요)`,
+        pf(locale, "blockers.longlist_incomplete", {
+          count: incomplete.length,
+          names: incomplete
+            .slice(0, 3)
+            .map((t) => t.company_name)
+            .join(", "),
+          more: incomplete.length > 3 ? pf(locale, "suffix.more") : "",
+        }),
       );
       missing.push(blocker("s6.longlist_attributes"));
     }
   }
   if (covered < minLongList) {
     blockers.push(
-      `Long List 커버리지 부족 (${covered}/${minLongList}${covered !== longList ? " — 필수 속성·출처를 갖춘 후보만 산입" : ""})`,
+      pf(locale, "blockers.longlist_coverage", {
+        covered,
+        min: minLongList,
+        note: covered !== longList ? pf(locale, "blockers.longlist_coverage_note") : "",
+      }),
     );
     missing.push(blocker("s6.longlist_coverage"));
   }
@@ -531,26 +457,22 @@ function s6DataEvaluation(opp: OpportunityRow): { blockers: string[]; missing: s
 
 /** S6 data blockers (target_universe, longlist_attributes, longlist_coverage) - the part of S6 a person can
  * satisfy before the Pre-FS gate. gateGoPrerequisiteGaps("pre_fs") uses this (ADR-0205 circularity fix). */
-export function s6DataBlockers(opp: OpportunityRow): { blockers: string[]; missing: string[] } {
-  return s6DataEvaluation(opp);
+export function s6DataBlockers(opp: OpportunityRow, locale?: string | null): { blockers: string[]; missing: string[] } {
+  return s6DataEvaluation(opp, locale);
 }
 
 /** S6 = data blockers + `s6.pre_fs_go`, always LAST, also after the no-Universe early return, so
  * blockers[] and missing[] stay index-aligned (ADR-0205). The effective verdict is read (not raw), and the
  * blocker is skipped for opportunities created before PRE_FS_S6_GATE_DATE. */
-function evaluateS6(opp: OpportunityRow): StageEvaluation {
-  const { blockers, missing } = s6DataEvaluation(opp);
+function evaluateS6(opp: OpportunityRow, locale?: string | null): StageEvaluation {
+  const { blockers, missing } = s6DataEvaluation(opp, locale);
   let exempt = false;
   if (opportunityPreFsS6Grandfathered(opp)) {
     exempt = true;
   } else {
     const latest = latestGateDecisions("opportunity", opp.id).get("pre_fs");
     if (latest?.decision !== "go") {
-      blockers.push(
-        latest?.decision === "hold"
-          ? "Pre-FS 게이트의 최근 결정이 HOLD입니다 — GO가 다시 기록되어야 S7이 열립니다"
-          : "Pre-FS 게이트 GO 결정이 필요합니다 (사람이 기록)",
-      );
+      blockers.push(pf(locale, latest?.decision === "hold" ? "blockers.pre_fs_hold" : "blockers.pre_fs_go_needed"));
       missing.push(blocker("s6.pre_fs_go"));
     }
   }
@@ -558,7 +480,7 @@ function evaluateS6(opp: OpportunityRow): StageEvaluation {
 }
 
 const OPPORTUNITY_STAGE_COMPLETION: Partial<Record<StageId, (args: OpportunityStageArgs) => StageEvaluation>> = {
-  S1: ({ opp }) => {
+  S1: ({ opp, locale }) => {
     const blockers: string[] = [];
     const missing: string[] = [];
     let complete = false;
@@ -577,17 +499,17 @@ const OPPORTUNITY_STAGE_COMPLETION: Partial<Record<StageId, (args: OpportunitySt
         .get(industry.id, industry.id);
     if (opp.market_size_krw_m === null || opp.growth_rate === null) {
       if (hasMatrix) {
-        blockers.push("산업 시장분석 매트릭스로 대체 충족 — 기회 필드(규모·성장률)는 S2 평가 전 입력 권장");
+        blockers.push(pf(locale, "blockers.s1_matrix_substitute"));
       } else {
-        blockers.push("시장 규모·성장 추정이 필요합니다 (시장분석에서 산업 분석 후 기회 등록)");
+        blockers.push(pf(locale, "blockers.s1_market_needed"));
         missing.push(blocker("s1.market_size_growth"));
       }
     }
     if (!opp.value_chain_node) {
       if (hasChain || hasMatrix) {
-        blockers.push("산업 가치사슬 구조로 대체 충족 — value_chain_node 입력 권장");
+        blockers.push(pf(locale, "blockers.s1_chain_substitute"));
       } else {
-        blockers.push("가치사슬 노드가 필요합니다");
+        blockers.push(pf(locale, "blockers.s1_chain_needed"));
         missing.push(blocker("s1.value_chain_structure"));
       }
     }
@@ -609,7 +531,7 @@ const OPPORTUNITY_STAGE_COMPLETION: Partial<Record<StageId, (args: OpportunitySt
           }
         })();
       if (!hasCompetitive) {
-        blockers.push("S1 경쟁 구조 미기록 — 재분석으로 집중도·주요 플레이어를 보강해야 합니다");
+        blockers.push(pf(locale, "blockers.s1_competitive_missing"));
         missing.push(blocker("s1.competitive_structure"));
       }
     }
@@ -619,21 +541,19 @@ const OPPORTUNITY_STAGE_COMPLETION: Partial<Record<StageId, (args: OpportunitySt
     if (!opportunityGrandfathered(opp)) {
       const graded = latestS1 ? { g: latestS1.data_confidence_grade } : undefined;
       if (!graded?.g) {
-        blockers.push(
-          "S1 데이터 신뢰도 등급(A|B|C|U)이 기록되지 않았습니다 — 산업 시장분석(재분석)으로 프록시 hop 수와 출처에서 산출해야 합니다",
-        );
+        blockers.push(pf(locale, "blockers.s1_grade_missing"));
         missing.push(blocker("s1.data_confidence_grade"));
       }
     }
     complete = !missing.length; // blockers에 권고 문구가 있어도 산출물이 있으면 완료
     return { complete, blockers, missing };
   },
-  S2: ({ opp }) => {
+  S2: ({ opp, locale }) => {
     const blockers: string[] = [];
     const missing: string[] = [];
     let complete = false;
     if (opp.attractiveness_score === null) {
-      blockers.push("매력도 평가가 필요합니다");
+      blockers.push(pf(locale, "blockers.s2_attractiveness_needed"));
       missing.push(blocker("s2.attractiveness_assessment"));
     }
     // flow.spec S2 completionCriteria (v2.9.0, ADR-0180): the entry-market
@@ -648,22 +568,22 @@ const OPPORTUNITY_STAGE_COMPLETION: Partial<Record<StageId, (args: OpportunitySt
     // is never retroactively un-completed.
     if ((opp.created_at ?? "") >= ADR_0180_PREDICATE_DATE) {
       if (!opp.sizing_version_id) {
-        blockers.push("진입시장 산정: S1 시장규모 버전 연결이 필요합니다 (진입시장 산정 1단계)");
+        blockers.push(pf(locale, "blockers.s2_entry_link"));
         missing.push(blocker("s2.entry_market"));
       } else if (!readTargetScope(getDb(), opp.id)) {
-        blockers.push("진입시장 산정: 대상 범위 기록이 필요합니다 (진입시장 산정 2단계)");
+        blockers.push(pf(locale, "blockers.s2_entry_scope"));
         missing.push(blocker("s2.entry_market"));
       }
     }
     complete = blockers.length === 0;
     return { complete, blockers, missing };
   },
-  S3: ({ opp }) => {
+  S3: ({ opp, locale }) => {
     const blockers: string[] = [];
     const missing: string[] = [];
     let complete = false;
     if (opp.synergy_score === null) {
-      blockers.push("시너지 평가가 필요합니다");
+      blockers.push(pf(locale, "blockers.s3_synergy_needed"));
       missing.push(blocker("s3.synergy_assessment"));
     }
     // ADR-0192 (option A): the strategic-fit judgement is the confirmed
@@ -673,34 +593,32 @@ const OPPORTUNITY_STAGE_COMPLETION: Partial<Record<StageId, (args: OpportunitySt
     // field is the S2 attractiveness rationale).
     if ((opp.created_at ?? "") >= ADR_0192_PREDICATE_DATE) {
       if (opp.synergy_score_confirmed_at === null || !(opp.synergy_rationale ?? "").trim()) {
-        blockers.push(
-          "시너지 평가 확정과 근거(synergy_rationale) 기록이 필요합니다 — 시너지 평가를 확정해야 전략적 적합성 판단이 충족됩니다",
-        );
+        blockers.push(pf(locale, "blockers.s3_fit_confirmed"));
         missing.push(blocker("s3.strategic_fit_judgement"));
       }
     } else if (!opp.rationale) {
-      blockers.push("전략적 적합성 판단 근거가 필요합니다");
+      blockers.push(pf(locale, "blockers.s3_rationale_needed"));
       missing.push(blocker("s3.strategic_fit_judgement"));
     }
     // flow.spec S3 / Wave F-6: the required-capability list must exist with a
     // recorded source per row (grandfathered opportunities exempt).
     if (!opportunityGrandfathered(opp) && countSourcedCapabilityRows(opp.capability_gap_json) === 0) {
-      blockers.push("필요 역량 목록이 필요합니다 — 출처(source)가 있는 역량 1건 이상 (S3 역량 갭 레지스터)");
+      blockers.push(pf(locale, "blockers.s3_capability_needed"));
       missing.push(blocker("s3.capability_register"));
     }
     // flow.spec S3 completionCriteria: 최소 1개 기회가 selected. 이 기회 자체가
     // 진출 검토 대상으로 선택되지 않았으면 S4로 진행할 수 없다.
     if (opp.status === "dropped") {
-      blockers.push("제외(dropped)된 기회입니다 — S4 진행 대상이 아닙니다");
+      blockers.push(pf(locale, "blockers.s3_dropped"));
       missing.push(blocker("s3.opportunity_selected"));
     } else if (opp.status !== "selected") {
-      blockers.push("기회 선택(selected)이 필요합니다 — 시너지·적합성 평가 후 진출 대상으로 선택");
+      blockers.push(pf(locale, "blockers.s3_selected_needed"));
       missing.push(blocker("s3.opportunity_selected"));
     }
     complete = missing.length === 0;
     return { complete, blockers, missing };
   },
-  S4: ({ opp }) => {
+  S4: ({ opp, locale }) => {
     const blockers: string[] = [];
     const missing: string[] = [];
     let complete = false;
@@ -712,11 +630,11 @@ const OPPORTUNITY_STAGE_COMPLETION: Partial<Record<StageId, (args: OpportunitySt
     // 동일한 비어 있지 않은 문자열 검사).
     const decision = latestRouteDecision(opp.id);
     if (!decision) {
-      blockers.push("진출방식 결정(route_decision)이 필요합니다");
+      blockers.push(pf(locale, "blockers.s4_route_needed"));
       missing.push(blocker("s4.route_decision"));
     } else {
       if (decision.track === "brownfield" && !decision.sub_track) {
-        blockers.push("brownfield 라우트 유형(sub_track) 선택이 필요합니다");
+        blockers.push(pf(locale, "blockers.s4_subtrack_needed"));
         missing.push(blocker("s4.brownfield_sub_track"));
       }
       const scoreCount = (
@@ -725,11 +643,11 @@ const OPPORTUNITY_STAGE_COMPLETION: Partial<Record<StageId, (args: OpportunitySt
         }
       ).c;
       if (scoreCount < 5) {
-        blockers.push(`5-criteria 채점 부족 (${scoreCount}/5)`);
+        blockers.push(pf(locale, "blockers.s4_five_criteria", { count: scoreCount }));
         missing.push(blocker("s4.five_criteria_scores"));
       }
       if (!decision.alternatives_considered?.trim()) {
-        blockers.push("검토한 대안 기록이 필요합니다");
+        blockers.push(pf(locale, "blockers.alternatives_needed"));
         missing.push(blocker("s4.alternatives_considered"));
       }
     }
@@ -737,14 +655,14 @@ const OPPORTUNITY_STAGE_COMPLETION: Partial<Record<StageId, (args: OpportunitySt
     // (compliance-engine semantics, lib/checklist-gate-consumers.ts) - off / shadow /
     // enforce by CO_NEWBIZ_CHECKLIST_CONSUMERS, opportunities before the P3 date exempt.
     {
-      const lr = checklistStageBlockers(getDb(), opp, "S4", decision?.track ?? null);
+      const lr = checklistStageBlockers(getDb(), opp, "S4", decision?.track ?? null, undefined, locale);
       blockers.push(...lr.blockers);
       missing.push(...lr.missing);
     }
     complete = missing.length === 0;
     return { complete, blockers, missing };
   },
-  S5: ({ opp }) => {
+  S5: ({ opp, locale }) => {
     const blockers: string[] = [];
     const missing: string[] = [];
     let complete = false;
@@ -765,34 +683,34 @@ const OPPORTUNITY_STAGE_COMPLETION: Partial<Record<StageId, (args: OpportunitySt
       )
       .get(opp.id) as { entry_strategy: string | null; alternatives_considered: string | null } | undefined;
     if (gapCount === 0) {
-      blockers.push("역량 격차 항목이 필요합니다(S3에서 필요 역량 정의)");
+      blockers.push(pf(locale, "blockers.s5_gap_needed"));
       missing.push(blocker("s5.capability_gap_register"));
     }
     if (!a) {
-      blockers.push("역량 평가가 필요합니다");
+      blockers.push(pf(locale, "blockers.s5_assessment_needed"));
       missing.push(blocker("s5.capability_assessment"));
     } else {
       if (!a.entry_strategy) {
-        blockers.push("진출전략이 필요합니다");
+        blockers.push(pf(locale, "blockers.s5_strategy_needed"));
         missing.push(blocker("s5.entry_strategy"));
       }
       if (!a.alternatives_considered) {
-        blockers.push("검토한 대안 기록이 필요합니다");
+        blockers.push(pf(locale, "blockers.alternatives_needed"));
         missing.push(blocker("s5.alternatives_considered"));
       }
     }
     // ADR-0187 P3 (finding H9): chk-greenfield-feasibility and chk-site-selection are
     // Pre-FS requirements (S5 is greenfield only) - same flag and cut-over as S4.
     {
-      const gf = checklistStageBlockers(getDb(), opp, "S5", "greenfield");
+      const gf = checklistStageBlockers(getDb(), opp, "S5", "greenfield", undefined, locale);
       blockers.push(...gf.blockers);
       missing.push(...gf.missing);
     }
     complete = missing.length === 0;
     return { complete, blockers, missing };
   },
-  S6: ({ opp }) => evaluateS6(opp),
-  S7: ({ opp }) => {
+  S6: ({ opp, locale }) => evaluateS6(opp, locale),
+  S7: ({ opp, locale }) => {
     const blockers: string[] = [];
     const missing: string[] = [];
     let complete = false;
@@ -800,7 +718,7 @@ const OPPORTUNITY_STAGE_COMPLETION: Partial<Record<StageId, (args: OpportunitySt
     // exclusion_reason 보유. Kill criterion: knock-out 통과 후보 0건 → KILL 검토.
     const targets = listTargets(opp.id);
     if (targets.length === 0) {
-      blockers.push("스크리닝 대상 후보가 필요합니다 (Long List에서 추가)");
+      blockers.push(pf(locale, "blockers.s7_targets_needed"));
       missing.push(blocker("s7.candidate_screening"));
       return { complete, blockers, missing };
     }
@@ -808,7 +726,7 @@ const OPPORTUNITY_STAGE_COMPLETION: Partial<Record<StageId, (args: OpportunitySt
       (t) => t.status !== "shortlisted" && !(t.status === "excluded" && t.exclusion_reason),
     );
     if (unresolved.length > 0) {
-      blockers.push(`판정 대기 후보 ${unresolved.length}건 — 최종 후보 목록 심사 종료 또는 제외 사유 기록 필요`);
+      blockers.push(pf(locale, "blockers.s7_unresolved", { count: unresolved.length }));
       missing.push(blocker("s7.candidate_verdict"));
     }
     // Wave F-6: a shortlisted candidate needs screening evidence (an excluded
@@ -818,17 +736,21 @@ const OPPORTUNITY_STAGE_COMPLETION: Partial<Record<StageId, (args: OpportunitySt
       const noEvidence = targets.filter((t) => t.status === "shortlisted" && !hasScreeningEvidence(t));
       if (noEvidence.length > 0) {
         blockers.push(
-          `스크리닝 근거가 기록되지 않은 최종 후보 목록 후보 ${noEvidence.length}건 — ${noEvidence
-            .slice(0, 3)
-            .map((t) => t.company_name)
-            .join(", ")} (후보별 근거 저장 필요)`,
+          pf(locale, "blockers.s7_no_evidence", {
+            count: noEvidence.length,
+            names: noEvidence
+              .slice(0, 3)
+              .map((t) => t.company_name)
+              .join(", "),
+            more: noEvidence.length > 3 ? pf(locale, "suffix.more") : "",
+          }),
         );
         missing.push(blocker("s7.candidate_evidence"));
       }
     }
     const koPassed = targets.filter((t) => t.status === "shortlisted" && screeningSummary(t).knockOutsPassed);
     if (koPassed.length === 0) {
-      blockers.push("knock-out 통과 후보 0건 — Target Screening 진행 KILL 기준 검토가 필요합니다");
+      blockers.push(pf(locale, "blockers.s7_ko_none"));
       missing.push(blocker("s7.knockout_shortlist"));
     }
     complete = missing.length === 0;
@@ -846,14 +768,22 @@ const OPPORTUNITY_STAGE_COMPLETION: Partial<Record<StageId, (args: OpportunitySt
 /** Single-stage predicate evaluation for an opportunity row — used by
  * evaluateProcess and by unit tests that target one stage's completion
  * criteria directly (e.g. the ADR-0192 S3 fit-judgement predicate). */
-export function opportunityStageCompletion(stageId: StageId, opp: OpportunityRow): StageEvaluation {
+export function opportunityStageCompletion(
+  stageId: StageId,
+  opp: OpportunityRow,
+  locale?: string | null,
+): StageEvaluation {
   const stage = STAGES.find((s) => s.id === stageId);
-  return stage ? evaluateOpportunityStage(stage, opp) : { complete: false, blockers: [], missing: [] };
+  return stage ? evaluateOpportunityStage(stage, opp, locale) : { complete: false, blockers: [], missing: [] };
 }
 
-function evaluateOpportunityStage(stage: StageDefinition, opp: OpportunityRow): StageEvaluation {
+function evaluateOpportunityStage(
+  stage: StageDefinition,
+  opp: OpportunityRow,
+  locale?: string | null,
+): StageEvaluation {
   const predicate = OPPORTUNITY_STAGE_COMPLETION[stage.id];
-  return predicate ? predicate({ opp }) : { complete: false, blockers: [], missing: [] };
+  return predicate ? predicate({ opp, locale }) : { complete: false, blockers: [], missing: [] };
 }
 
 interface ProjectRowLite {
@@ -877,7 +807,7 @@ interface ProjectRowLite {
  * (latest-cycle freshness) — no REFINEMENT markers remain.
  */
 const PROJECT_STAGE_COMPLETION: Partial<Record<StageId, (args: ProjectStageArgs) => StageEvaluation>> = {
-  S8: ({ project }) => {
+  S8: ({ project, locale }) => {
     const blockers: string[] = [];
     const missing: string[] = [];
     const db = getDb();
@@ -899,7 +829,7 @@ const PROJECT_STAGE_COMPLETION: Partial<Record<StageId, (args: ProjectStageArgs)
     // here; S11's classification_conflict blocker surfaces the ambiguity.
     if (resolveTrack(project.id, db).track === "brownfield") {
       if (!project.source_opportunity_id) {
-        blockers.push("원 기회(source opportunity) 연결이 필요합니다");
+        blockers.push(pf(locale, "blockers.s8_source_opp_needed"));
         missing.push(blocker("s8.business_case_per_target"));
         return { complete: false, blockers, missing };
       }
@@ -911,7 +841,7 @@ const PROJECT_STAGE_COMPLETION: Partial<Record<StageId, (args: ProjectStageArgs)
         )
         .all(project.source_opportunity_id) as Array<{ id: string; company_name: string }>;
       if (targets.length === 0) {
-        blockers.push("최종 후보 목록 대상이 없습니다 — S7 최종 후보 목록을 확인하세요");
+        blockers.push(pf(locale, "blockers.s8_targets_none"));
         missing.push(blocker("s8.business_case_per_target"));
         return { complete: false, blockers, missing };
       }
@@ -928,7 +858,7 @@ const PROJECT_STAGE_COMPLETION: Partial<Record<StageId, (args: ProjectStageArgs)
           )
           .get(project.id, target.id) as { id: string; inputs_json: string | null } | undefined;
         if (!model) {
-          blockers.push(`대상 [${target.company_name}]의 Business Case가 필요합니다 (최종 후보 목록 대상별 분석)`);
+          blockers.push(pf(locale, "blockers.s8_target_case_needed", { name: target.company_name }));
           missing.push(blocker("s8.business_case_per_target"));
           continue;
         }
@@ -939,9 +869,7 @@ const PROJECT_STAGE_COMPLETION: Partial<Record<StageId, (args: ProjectStageArgs)
           )
           .get(model.id) as { bep_year: number | null } | undefined;
         if (!p50 || p50.bep_year == null || model.inputs_json == null) {
-          blockers.push(
-            `대상 [${target.company_name}]의 BEP 시점·입력 스냅샷이 필요합니다 (대상별 분석을 재생성하세요)`,
-          );
+          blockers.push(pf(locale, "blockers.s8_target_bep_needed", { name: target.company_name }));
           missing.push(blocker("s8.bep_input_snapshot"));
         }
       }
@@ -955,7 +883,7 @@ const PROJECT_STAGE_COMPLETION: Partial<Record<StageId, (args: ProjectStageArgs)
         )
         .get(project.id) as { meta_json: string | null } | undefined;
       if (!selection?.meta_json) {
-        blockers.push("대상 비교 분석과 사람의 대상 선정 기록이 필요합니다 (fs 진행 입력)");
+        blockers.push(pf(locale, "blockers.s8_selection_needed"));
         missing.push(blocker("s8.target_selection_record"));
       } else {
         let selectedTargetId: string | null = null;
@@ -969,7 +897,7 @@ const PROJECT_STAGE_COMPLETION: Partial<Record<StageId, (args: ProjectStageArgs)
             .query("SELECT status FROM brownfield_target WHERE id = ? AND opportunity_id = ?")
             .get(selectedTargetId, project.source_opportunity_id ?? "") as { status: string } | undefined;
           if (sel?.status !== "shortlisted") {
-            blockers.push("선정된 대상이 최종 후보 목록에서 제외되었습니다 — 대상을 재선정하세요");
+            blockers.push(pf(locale, "blockers.s8_selected_excluded"));
             missing.push(blocker("s8.target_selection_record"));
           }
         }
@@ -1009,7 +937,7 @@ const PROJECT_STAGE_COMPLETION: Partial<Record<StageId, (args: ProjectStageArgs)
       return !!row && row.bep_year != null;
     };
     if (!model) {
-      blockers.push("Business Case / 밸류에이션 모델이 필요합니다");
+      blockers.push(pf(locale, "blockers.s8_model_needed"));
       missing.push(blocker("s8.business_case"));
     } else {
       const simsOf = (id: string) =>
@@ -1020,22 +948,20 @@ const PROJECT_STAGE_COMPLETION: Partial<Record<StageId, (args: ProjectStageArgs)
         ).c;
       // Same non-regression OR as the BEP check: the old rule (latest-created model) never un-completes.
       if (simsOf(model.id) === 0 && !(latest && simsOf(latest.id) > 0)) {
-        blockers.push("민감도가 포함된 정량 평가(시뮬레이션 NPV 분위수)가 필요합니다");
+        blockers.push(pf(locale, "blockers.s8_npv_needed"));
         missing.push(blocker("s8.npv_quantiles"));
       }
       // 2026-09-18 spec update: BEP year + input snapshot are completion
       // artifacts too - both land on the judged model's p50 row / inputs_json.
       if (!bepOk(model) && !bepOk(latest)) {
-        const scenarioLabel = adoptedModel ? "채택한 케이스" : "기준(base) 시나리오";
-        blockers.push(
-          `BEP 시점과 시뮬레이션 입력 스냅샷이 필요합니다 (${scenarioLabel} 기준 — 사업성 분석을 재생성하세요)`,
-        );
+        const scenarioLabel = pf(locale, adoptedModel ? "scenario_adopted" : "scenario_base");
+        blockers.push(pf(locale, "blockers.s8_bep_needed", { scenario: scenarioLabel }));
         missing.push(blocker("s8.bep_input_snapshot"));
       }
     }
     return { complete: missing.length === 0, blockers, missing };
   },
-  S9: ({ project }) => {
+  S9: ({ project, locale }) => {
     const blockers: string[] = [];
     const missing: string[] = [];
     // 적용 체크리스트 범위·필수 미충족 0건 검사
@@ -1044,25 +970,25 @@ const PROJECT_STAGE_COMPLETION: Partial<Record<StageId, (args: ProjectStageArgs)
     // opened comparison target can never move this predicate.
     const state = ddCompletionSummary(project.id, { targetId: null });
     if (state.total === 0 && state.unassessed === 0) {
-      blockers.push("DD 체크리스트 판정이 필요합니다");
+      blockers.push(pf(locale, "blockers.s9_dd_needed"));
       missing.push(blocker("s9.dd_checklist_judgement"));
     } else {
       if (state.unassessed > 0) {
-        blockers.push(`아직 판정하지 않은 표준 체크리스트 항목 ${state.unassessed}건이 있습니다 (ADR-0148)`);
+        blockers.push(pf(locale, "blockers.s9_unassessed", { count: state.unassessed }));
         missing.push(blocker("s9.dd_checklist_judgement"));
       }
       if (state.pending > 0) {
-        blockers.push(`판정 대기 체크리스트 항목 ${state.pending}건이 있습니다`);
+        blockers.push(pf(locale, "blockers.s9_pending", { count: state.pending }));
         missing.push(blocker("s9.dd_checklist_judgement"));
       }
       if (state.mandatoryUnmet > 0) {
-        blockers.push(`필수 항목 미충족 ${state.mandatoryUnmet}건이 있습니다 (필수 미충족 0건 필요)`);
+        blockers.push(pf(locale, "blockers.s9_mandatory", { count: state.mandatoryUnmet }));
         missing.push(blocker("s9.dd_mandatory_resolved"));
       }
     }
     return { complete: missing.length === 0, blockers, missing };
   },
-  S10: ({ project }) => {
+  S10: ({ project, locale }) => {
     const blockers: string[] = [];
     const missing: string[] = [];
     const db = getDb();
@@ -1074,10 +1000,10 @@ const PROJECT_STAGE_COMPLETION: Partial<Record<StageId, (args: ProjectStageArgs)
       )
       .get(project.id) as { id: string; four_axis_review_completed: number } | undefined;
     if (!latest) {
-      blockers.push("투자구조 가설이 필요합니다");
+      blockers.push(pf(locale, "blockers.s10_hypothesis_needed"));
       missing.push(blocker("s10.deal_structure_hypothesis"));
     } else if (latest.four_axis_review_completed !== 1) {
-      blockers.push("최신 투자구조 가설의 4축 검토(절세·책임격리·레버리지·엑싯)가 완료되지 않았습니다");
+      blockers.push(pf(locale, "blockers.s10_four_axis_needed"));
       missing.push(blocker("s10.deal_structure_hypothesis"));
     }
     const fin = db
@@ -1089,20 +1015,20 @@ const PROJECT_STAGE_COMPLETION: Partial<Record<StageId, (args: ProjectStageArgs)
       )
       .get(project.id) as { sources: number; uses: number };
     if (fin.sources <= 0 || fin.uses <= 0 || Math.abs(fin.sources - fin.uses) > 0.001) {
-      blockers.push(`자금조달 sources & uses 균형이 필요합니다 (조달 ${fin.sources} / 사용 ${fin.uses} 백만 KRW)`);
+      blockers.push(pf(locale, "blockers.s10_balance_needed", { sources: fin.sources, uses: fin.uses }));
       missing.push(blocker("s10.sources_uses_balance"));
     }
     // ADR-0187 P3 (finding M1, flow.spec 2.16.0 S10 completionCriteria 2-4): uses
     // reconcile to the S8 adopted investment, downside DSCR headroom, funding
     // evidence per source. Grandfathered projects keep the legacy predicate.
     if (!s10M1Grandfathered(db, project)) {
-      const m1 = s10M1Checks(db, project.id);
+      const m1 = s10M1Checks(db, project.id, locale);
       blockers.push(...m1.blockers, ...m1.advisories);
       missing.push(...m1.missing);
     }
     return { complete: missing.length === 0, blockers, missing };
   },
-  S11: ({ project, gateStatus }) => {
+  S11: ({ project, gateStatus, locale }) => {
     const blockers: string[] = [];
     const missing: string[] = [];
     const db = getDb();
@@ -1110,19 +1036,11 @@ const PROJECT_STAGE_COMPLETION: Partial<Record<StageId, (args: ProjectStageArgs)
     // ADR-0186 D6: a recorded IC GO still awaiting its second-reviewer countersign is named as such (not "missing").
     const awaiting = (gate: "entity_ic" | "group_ic") => effectiveGateVerdict(db, project.id, gate)?.awaiting === true;
     if (gateStatus.entity_ic !== "go") {
-      blockers.push(
-        awaiting("entity_ic")
-          ? "법인 투자심의위원회 GO가 기록되었으나 다른 검토자의 승인(countersign)이 필요합니다"
-          : "법인 투자심의위원회 승인 기록이 필요합니다",
-      );
+      blockers.push(pf(locale, awaiting("entity_ic") ? "blockers.s11_entity_awaiting" : "blockers.s11_entity_needed"));
       missing.push(blocker("s11.entity_ic_approval"));
     }
     if (gateStatus.group_ic !== "go") {
-      blockers.push(
-        awaiting("group_ic")
-          ? "그룹 투자심의위원회 GO가 기록되었으나 다른 검토자의 승인(countersign)이 필요합니다"
-          : "그룹 투자심의위원회 승인 기록이 필요합니다",
-      );
+      blockers.push(pf(locale, awaiting("group_ic") ? "blockers.s11_group_awaiting" : "blockers.s11_group_needed"));
       missing.push(blocker("s11.group_ic_approval"));
     }
     // 스펙 requiredArtifacts 정합 (flow.spec S11): 채택된 Business Case(투자심의 자료의
@@ -1143,14 +1061,14 @@ const PROJECT_STAGE_COMPLETION: Partial<Record<StageId, (args: ProjectStageArgs)
       missing.push(blocker("s11.adopted_business_case"));
     }
     if (!adoption) {
-      blockers.push("채택된 Business Case가 필요합니다 (투자심의 자료 입력)");
+      blockers.push(pf(locale, "blockers.s11_adoption_needed"));
       missing.push(blocker("s11.adopted_business_case"));
     }
     const charter = db
       .query("SELECT charter_json, charter_confirmed_at FROM md_project WHERE id = ?")
       .get(project.id) as { charter_json: string | null; charter_confirmed_at: string | null } | undefined;
     if (!charter?.charter_json || !charter.charter_confirmed_at) {
-      blockers.push("추진계획(차터) 기준선 확정이 필요합니다");
+      blockers.push(pf(locale, "blockers.s11_charter_needed"));
       missing.push(blocker("s11.charter_baseline"));
     }
     // Wave F-6 (grandfathered projects exempt):
@@ -1169,9 +1087,7 @@ const PROJECT_STAGE_COMPLETION: Partial<Record<StageId, (args: ProjectStageArgs)
         .all(project.id) as Array<{ gate: string; decided_by: string }>;
       const unreviewed = reviewers.filter((r) => !r.decided_by?.trim() || AGENT_KEYS.has(r.decided_by));
       if (unreviewed.length > 0) {
-        blockers.push(
-          `사람 최종 승인(reviewer) 기록이 필요합니다 — ${unreviewed.map((r) => r.gate).join(", ")} 진행 기록의 결정자가 사람이 아닙니다`,
-        );
+        blockers.push(pf(locale, "blockers.s11_reviewer_needed", { gates: unreviewed.map((r) => r.gate).join(", ") }));
         missing.push(blocker("s11.human_reviewer_record"));
       }
       if (resolveTrack(project.id, db).track === "brownfield") {
@@ -1179,7 +1095,7 @@ const PROJECT_STAGE_COMPLETION: Partial<Record<StageId, (args: ProjectStageArgs)
           ? (latestRouteDecision(project.source_opportunity_id)?.sub_track ?? null)
           : null;
         if (pmiKickoffApplies("brownfield", sub) && !latestPmiKickoff(db, project.id)) {
-          blockers.push("Brownfield PMI 킥오프 기록이 필요합니다 (통합 책임자·통합 계획 기준선 — S11 IC 승인 후 기록)");
+          blockers.push(pf(locale, "blockers.s11_pmi_needed"));
           missing.push(blocker("s11.pmi_kickoff"));
         }
       }
@@ -1187,7 +1103,7 @@ const PROJECT_STAGE_COMPLETION: Partial<Record<StageId, (args: ProjectStageArgs)
     // 설립 실행 기록은 project_id 키로 직접 조회한다 (0070 백필, ADR-0100 §5);
     // 백필 이전 행만 source_opportunity_id 백링크로 대체 조회한다.
     if (project.origin === "internal" || project.origin === "joint") {
-      const est = establishmentS11Check(project.id);
+      const est = establishmentS11Check(project.id, locale);
       blockers.push(...est.blockers);
       missing.push(...est.missing);
     }
@@ -1218,7 +1134,7 @@ const PROJECT_STAGE_COMPLETION: Partial<Record<StageId, (args: ProjectStageArgs)
     }
     return { complete: missing.length === 0, blockers, missing };
   },
-  S12: ({ project }) => {
+  S12: ({ project, locale }) => {
     const blockers: string[] = [];
     const missing: string[] = [];
     const db = getDb();
@@ -1242,10 +1158,10 @@ const PROJECT_STAGE_COMPLETION: Partial<Record<StageId, (args: ProjectStageArgs)
       .get(project.id) as { c: string | null };
     if (resolveTrack(project.id, db).track === "greenfield") {
       if (!latest.c) {
-        blockers.push("벤처 스코어카드가 필요합니다");
+        blockers.push(pf(locale, "blockers.s12_scorecard_needed"));
         missing.push(blocker("s12.venture_scorecard"));
       } else if (!isFreshReviewCycle(latest.c)) {
-        blockers.push(`스코어카드 주기가 낡았습니다 (최신 ${latest.c} — 현재 분기 기준 갱신 필요)`);
+        blockers.push(pf(locale, "blockers.s12_scorecard_stale", { cycle: latest.c }));
         missing.push(blocker("s12.scorecard_refresh"));
       }
     }
@@ -1277,11 +1193,11 @@ const PROJECT_STAGE_COMPLETION: Partial<Record<StageId, (args: ProjectStageArgs)
           }
         | undefined;
       if (!decision) {
-        blockers.push(`사람 전환 결정 기록이 필요합니다 (${latest.c} 주기 — venture_transition_decision)`);
+        blockers.push(pf(locale, "blockers.s12_transition_needed", { cycle: latest.c }));
         missing.push(blocker("s12.transition_decision"));
       } else {
         if (!decision.decided_by || decision.rationale.trim() === "") {
-          blockers.push("전환 결정 기록의 decided_by(venture-portfolio-ic)·근거(rationale)가 필요합니다");
+          blockers.push(pf(locale, "blockers.s12_transition_invalid"));
           missing.push(blocker("s12.transition_decision"));
         }
         // ADR-0150 기준 3~6 — 전환별 결정 부속 기록. 술어는 5개 전환을 모두
@@ -1299,22 +1215,20 @@ const PROJECT_STAGE_COMPLETION: Partial<Record<StageId, (args: ProjectStageArgs)
             (decision.decision === "next_tranche_released" || decision.decision === "held_evidence_incomplete") &&
             (decision.tranche_condition ?? "").trim() === ""
           ) {
-            blockers.push(`${decision.decision} 결정의 차기 트랜치 조건(tranche_condition)이 필요합니다 (ADR-0151)`);
+            blockers.push(pf(locale, "blockers.s12_tranche_condition", { decision: decision.decision }));
             missing.push(blocker("s12.tranche_condition"));
           }
           if (decision.decision === "graduate_to_core" && (decision.core_handoff ?? "").trim() === "") {
-            blockers.push("핵심사업 진입 결정(graduate_to_core)의 인계 기록(core_handoff)이 필요합니다 (ADR-0151)");
+            blockers.push(pf(locale, "blockers.s12_core_handoff"));
             missing.push(blocker("s12.core_handoff"));
           }
           if (decision.decision === "reduce_or_divest" && (decision.divest_plan ?? "").trim() === "") {
-            blockers.push("매각/청산 결정(reduce_or_divest)의 처분 계획(divest_plan)이 필요합니다 (ADR-0151)");
+            blockers.push(pf(locale, "blockers.s12_divest_plan"));
             missing.push(blocker("s12.divest_plan"));
           }
         }
         if (decision.decision === "kill_with_learning_captured" && (decision.learning_capture ?? "").trim() === "") {
-          blockers.push(
-            "중단 결정(kill_with_learning_captured)의 학습 포착 기록(learning_capture)이 필요합니다 — group-review-agent 기록, risk-officer가 S1/S2 기본률에 환류",
-          );
+          blockers.push(pf(locale, "blockers.s12_learning"));
           missing.push(blocker("s12.learning_capture"));
         }
       }
@@ -1332,6 +1246,7 @@ const WACC_MISSING_TEXT: Record<WaccMissingItem, string> = {
   wacc: "the WACC (kind=user)",
   hurdle_irr: "the hurdle IRR (kind=user)",
 };
+// (WACC blocker text is English developer text on purpose; localize the wrapper sentence below.)
 PROJECT_STAGE_COMPLETION.S8 = (args) => {
   const base = s8ArtifactCompletion(args);
   if (gateIntegrityMode("wacc") !== "enforce") return base;
@@ -1355,9 +1270,10 @@ function evaluateProjectStage(
   stage: StageDefinition,
   project: ProjectRowLite,
   gateStatus: Partial<Record<GateId, GateVerdict>>,
+  locale?: string | null,
 ): StageEvaluation {
   const predicate = PROJECT_STAGE_COMPLETION[stage.id];
-  return predicate ? predicate({ project, gateStatus }) : { complete: false, blockers: [], missing: [] };
+  return predicate ? predicate({ project, gateStatus, locale }) : { complete: false, blockers: [], missing: [] };
 }
 
 export interface OpportunityRow {
@@ -1388,27 +1304,30 @@ export interface OpportunityRow {
  * Field project that has not chosen a mode is blocked with its own reason
  * ("establishment mode not chosen") instead of silently assuming new_entity.
  */
-export function establishmentS11Check(projectId: string): { blockers: string[]; missing: string[] } {
+export function establishmentS11Check(
+  projectId: string,
+  locale?: string | null,
+): { blockers: string[]; missing: string[] } {
   const progress = establishmentProgress(projectId);
   if (progress.mode === null) {
     return {
-      blockers: ["설립 방식이 아직 정해지지 않았습니다. S10에서 설립 방식을 확정해야 합니다."],
+      blockers: [pf(locale, "blockers.establishment_mode_needed")],
       missing: [blocker("s11.establishment_mode")],
     };
   }
   if (progress.done >= 5) return { blockers: [], missing: [] };
   return progress.mode === "business_unit"
     ? {
-        blockers: [`사업부 신설 실행 미완료 (${progress.done}/5단계)`],
+        blockers: [pf(locale, "blockers.business_unit_progress", { done: progress.done })],
         missing: [blocker("s11.business_unit_execution")],
       }
     : {
-        blockers: [`설립 실행 미완료 (${progress.done}/5단계)`],
+        blockers: [pf(locale, "blockers.entity_establishment_progress", { done: progress.done })],
         missing: [blocker("s11.entity_establishment_execution")],
       };
 }
 
-export function evaluateProcess(entity: ProcessEntity): ProcessEvaluation {
+export function evaluateProcess(entity: ProcessEntity, locale?: string | null): ProcessEvaluation {
   const db = getDb();
   const stages: ProcessEvaluation["stages"] = [];
   const completedStages: StageId[] = [];
@@ -1455,7 +1374,7 @@ export function evaluateProcess(entity: ProcessEntity): ProcessEvaluation {
         stages.push({ ...stage, status: "locked", blockers: [], missing: [] });
         continue;
       }
-      const res = evaluateOpportunityStage(stage, opp);
+      const res = evaluateOpportunityStage(stage, opp, locale);
       if (res.complete) {
         completedStages.push(stage.id);
         stages.push({
@@ -1493,7 +1412,7 @@ export function evaluateProcess(entity: ProcessEntity): ProcessEvaluation {
       for (const g of current?.gateIds ?? []) {
         const verdict = gates.get(g);
         if (verdict?.decision === "hold") {
-          blockers.push(holdBlockerText(g, verdict.missing));
+          blockers.push(holdBlockerText(g, verdict.missing, locale));
           {
             // A HOLD with a blank/empty `missing` list must not blank out the stage's own required artifacts.
             const heldMissing = cleanList(verdict.missing);
@@ -1559,7 +1478,7 @@ export function evaluateProcess(entity: ProcessEntity): ProcessEvaluation {
         stages.push({ ...stage, status: "locked", blockers: [], missing: [] });
         continue;
       }
-      const res = evaluateProjectStage(stage, project, gateStatus);
+      const res = evaluateProjectStage(stage, project, gateStatus, locale);
       if (res.complete) {
         completedStages.push(stage.id);
         stages.push({
@@ -1593,7 +1512,7 @@ export function evaluateProcess(entity: ProcessEntity): ProcessEvaluation {
       for (const g of current?.gateIds ?? []) {
         const verdict = gates.get(g);
         if (verdict?.decision === "hold") {
-          blockers.push(holdBlockerText(g, verdict.missing));
+          blockers.push(holdBlockerText(g, verdict.missing, locale));
           {
             // A HOLD with a blank/empty `missing` list must not blank out the stage's own required artifacts.
             const heldMissing = cleanList(verdict.missing);
@@ -1623,12 +1542,18 @@ export function evaluateProcess(entity: ProcessEntity): ProcessEvaluation {
     blockedStages,
     nextStage,
     blockers: uniqueBlockers,
-    requiredArtifacts,
+    requiredArtifacts:
+      locale && !(isLocale(locale) && locale === defaultLocale)
+        ? requiredArtifacts.map((label) => pfBlockerLabel(label, locale, currentStage ?? undefined))
+        : requiredArtifacts,
     gateStatus,
     track,
     subTrack,
     terminated,
-    stages: stages.map((st) => ({ ...st, exempt: st.exempt === true })),
+    stages: stages.map((st) => ({
+      ...localizedStage(st, locale),
+      exempt: st.exempt === true,
+    })),
     projectId,
     carrierScopeFinished,
     ...(entity.type === "project"
@@ -1682,14 +1607,15 @@ export function pushAiDraftReviewGap(opportunityId: string, gaps: string[], db =
   if (n > 0) gaps.push(`${AI_DRAFT_REVIEW_GAP_PREFIX}${n}`);
 }
 
-export function gateGoPrerequisiteGaps(entity: ProcessEntity, gate: GateId): string[] {
-  const ev = evaluateProcess(entity);
-  const stageName = (id: StageId) => `${id} ${STAGES.find((s) => s.id === id)?.name ?? ""}`.trim();
+export function gateGoPrerequisiteGaps(entity: ProcessEntity, gate: GateId, locale?: string | null): string[] {
+  const ev = evaluateProcess(entity, locale);
+  const stageName = (id: StageId) => `${id} ${pfStageName(id, locale)}`.trim();
   const gaps: string[] = [];
   const need = (ids: StageId[]) => {
-    for (const id of ids) if (!ev.completedStages.includes(id)) gaps.push(`${stageName(id)} 미완료`);
+    for (const id of ids)
+      if (!ev.completedStages.includes(id)) gaps.push(pf(locale, "gaps.stage_incomplete", { stage: stageName(id) }));
   };
-  if (ev.terminated) return ["프로세스가 KILL로 종료되었습니다"];
+  if (ev.terminated) return [pf(locale, "gaps.killed")];
   switch (gate) {
     case "screening":
       need(["S1", "S2", "S3"]);
@@ -1704,7 +1630,8 @@ export function gateGoPrerequisiteGaps(entity: ProcessEntity, gate: GateId): str
             | OpportunityRow
             | undefined;
           if (opp) {
-            for (const label of s6DataBlockers(opp).missing) gaps.push(`S6 대상 후보 발굴 데이터 미완료 — ${label}`);
+            for (const label of s6DataBlockers(opp, locale).missing)
+              gaps.push(pf(locale, "gaps.s6_data_incomplete", { label: pfBlockerLabel(label, locale, "S6") }));
           }
         } else need(["S6"]);
         // ADR-0202: live AI-draft verdicts a person has not reviewed are INCOMPLETE review items.
@@ -1713,7 +1640,7 @@ export function gateGoPrerequisiteGaps(entity: ProcessEntity, gate: GateId): str
       }
       break;
     case "target_screening":
-      if (ev.track !== "brownfield") gaps.push("brownfield 트랙 결정(S4 route_decision)이 필요합니다");
+      if (ev.track !== "brownfield") gaps.push(pf(locale, "gaps.brownfield_track_needed"));
       need(["S7"]);
       // ADR-0202: re-checked here — S7 consumes the S6 verdicts.
       if (ev.track === "brownfield") pushAiDraftReviewGap(entity.id, gaps);

@@ -7,6 +7,7 @@ import { getDb } from "../../../../../../../../db/client.ts";
 import { appendAudit } from "../../../../../../../../db/lib/access-control.ts";
 import { authenticate, requireBusinessActor } from "../../../../../../lib/auth.ts";
 import { badRequest, notFound, ok } from "../../../../../../lib/envelope.ts";
+import { resolveRequestLocale } from "../../../../../../lib/request-locale.ts";
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = authenticate(request);
@@ -18,6 +19,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (denied) return denied;
   const { id } = await params;
   const db = getDb();
+  const outputLocale = await resolveRequestLocale(request, ctx, { db });
   const row = db
     .query("SELECT id, status, target_type, member_id, group_id, rerun_in_progress FROM synergy_analysis WHERE id = ?")
     .get(id) as {
@@ -74,7 +76,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   appendAudit(db, { actor: ctx.userId, action: "synergy_analysis.rerun", target: id, now });
 
   const { runSynergyPipeline } = await import("../../../../../../lib/synergy-pipeline.ts");
-  void runSynergyPipeline(db, id).catch((err) => {
+  void runSynergyPipeline(db, id, { outputLocale, actor: ctx.userId }).catch((err) => {
     console.error(`synergy rerun ${id} failed:`, err);
     if (protectPriorVersion) {
       db.run("UPDATE synergy_analysis SET rerun_in_progress = 0, error_message = ? WHERE id = ?", [

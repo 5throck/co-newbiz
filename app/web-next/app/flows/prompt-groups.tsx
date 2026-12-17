@@ -8,9 +8,10 @@
 // deep link filtered by the prompt's purpose, and the system prompt text viewer.
 // Presentational: data and the dry-run action come from BlueprintView.
 import Link from "next/link";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { SectionToolbar } from "../../components/layout.tsx";
 import { ColGroup } from "../../components/ui.tsx";
+import { promptPurposeText } from "../../lib/prompt-purpose-i18n.ts";
 import {
   fmtDateTime,
   fmtInt,
@@ -64,6 +65,7 @@ const TIER_KEYS = new Set(["high", "medium", "low"]);
 export function PromptGroups({ groups, systemByKey, usageByPurpose, creatingPromptKey, onDryRun }: PromptGroupsProps) {
   const t = useTranslations("pages.flows.promptGroups");
   const tb = useTranslations("pages.flows.blueprint");
+  const locale = useLocale();
   if (groups.length === 0) return null;
   return (
     <>
@@ -113,7 +115,7 @@ export function PromptGroups({ groups, systemByKey, usageByPurpose, creatingProm
                         <code className="dd-item-id">{p.key}</code>
                         {p.purpose && (
                           <span className="block text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-                            {p.purpose}
+                            {promptPurposeText(p.purpose, locale)}
                           </span>
                         )}
                         {p.purposeShared && (

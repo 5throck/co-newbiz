@@ -37,6 +37,11 @@ import {
 } from "./business-case-generator.ts";
 import { resolveS8Staleness } from "./business-case.ts";
 import { adoptedModelId } from "./greenfield-execution.ts";
+import { catalogText } from "./localization/prose.ts";
+
+function cd(locale: string, suffix: string, params: Record<string, string | number> = {}): string {
+  return catalogText(locale, `components.covenantDscr.${suffix}`, params);
+}
 
 /**
  * D2 starting value 1.2x (2026-10-27, ADR-0187) raised to 1.3x by owner decision 2026-10-29, aligning the gate with the
@@ -294,9 +299,9 @@ function liveYears(
  * now produce different flows the case is stale: judged on the snapshot, flagged in an advisory.
  * Snapshots that predate frozen flows fall back to live inputs, with an advisory.
  */
-function adoptedCfads(db: Database, projectId: string): Cfads | { missing: string } {
+function adoptedCfads(db: Database, projectId: string, locale = "ko"): Cfads | { missing: string } {
   const modelId = adoptedModelId(projectId, db);
-  if (!modelId) return { missing: "S8 채택 Business Case" };
+  if (!modelId) return { missing: cd(locale, "missing.adoptedCase") };
   const model = db
     .query(
       "SELECT id, created_at, COALESCE(variant, 'market_forward') AS variant, target_id FROM business_case_model WHERE id = ? AND project_id = ?",
@@ -307,7 +312,7 @@ function adoptedCfads(db: Database, projectId: string): Cfads | { missing: strin
     variant: "market_forward" | "historical";
     target_id: string | null;
   } | null;
-  if (!model) return { missing: "S8 채택 Business Case 모델" };
+  if (!model) return { missing: cd(locale, "missing.adoptedCaseModel") };
   const adoptedAt =
     (
       db
@@ -335,7 +340,7 @@ function adoptedCfads(db: Database, projectId: string): Cfads | { missing: strin
       .sort((a, b) => Math.abs(Date.parse(a.created_at) - t0) - Math.abs(Date.parse(b.created_at) - t0))[0];
   const down = pick("downside");
   const chosen = down ?? pick("base");
-  if (!chosen) return { missing: "채택 케이스와 같은 생성 회차의 다운사이드/기준 시나리오 케이스" };
+  if (!chosen) return { missing: cd(locale, "missing.downsideSibling") };
   const scenario = down ? "downside" : "base";
   const snap = snapshotOf(chosen.inputs_json);
   let years: Array<{ year: number; cfads: number }>;
@@ -371,7 +376,7 @@ function adoptedCfads(db: Database, projectId: string): Cfads | { missing: strin
 }
 
 /** Compute the deterministic downside DSCR report for a project. A project with no debt reports `no_debt`. */
-export function computeDownsideDscr(db: Database, projectId: string): DscrReport {
+export function computeDownsideDscr(db: Database, projectId: string, locale = "ko"): DscrReport {
   const out = empty();
   const debt = db
     .query(
@@ -392,13 +397,13 @@ export function computeDownsideDscr(db: Database, projectId: string): DscrReport
     };
   }
 
-  const cf = adoptedCfads(db, projectId);
+  const cf = adoptedCfads(db, projectId, locale);
   if ("missing" in cf) {
     return {
       ...out,
       reason: "no_adopted_case",
       missing_inputs: [cf.missing],
-      message: `다운사이드 DSCR을 계산할 수 없습니다 — ${cf.missing}이(가) 없습니다 (S8에서 케이스를 채택하세요)`,
+      message: cd(locale, "message.noAdoptedCase", { missing: cf.missing }),
     };
   }
   if (cf.years.length === 0) {
@@ -406,7 +411,7 @@ export function computeDownsideDscr(db: Database, projectId: string): DscrReport
       ...out,
       reason: "no_cash_flows",
       case_id: cf.caseId,
-      message: "다운사이드 DSCR을 계산할 수 없습니다 — 채택 케이스에 연도별 현금흐름이 없습니다",
+      message: cd(locale, "message.noCashFlows"),
     };
   }
 
@@ -418,17 +423,26 @@ export function computeDownsideDscr(db: Database, projectId: string): DscrReport
     const amort = parseAmortization(d.amortization);
     const tenor = parseTenorYears(d.maturity, cf.adoptedAt);
     const bad: string[] = [];
-    if (!(d.principal > 0)) bad.push("원금(principal)");
-    if (!(d.rate > 0)) bad.push("금리(rate, % 단위; 0이거나 없음)");
+    if (!(d.principal > 0)) bad.push(cd(locale, "missing.principal"));
+    if (!(d.rate > 0)) bad.push(cd(locale, "missing.rate"));
     else if (d.rate < 1)
       bad.push(
-        `금리(rate=${d.rate} — % 단위입니다. 0.05처럼 소수로 입력했다면 5로 고쳐 주세요; 정말 ${formatPct(d.rate, { unit: "percent" })}라면 확인 후 재입력)`,
+        cd(locale, "missing.rateFraction", {
+          rate: d.rate,
+          pct: formatPct(d.rate, { unit: "percent" }),
+        }),
       );
-    else if (d.rate > 100) bad.push(`금리(rate=${d.rate} — 100% 초과)`);
-    // biome-ignore format: keep on one line — i18n-lint counts Korean lines
-    if (tenor === null) bad.push(d.maturity?.trim() ? `만기/상환기간(maturity='${d.maturity}' — 'N년' 또는 채택일 이후 날짜 필요)` : "만기/상환기간(maturity)");
-    // biome-ignore format: keep on one line — i18n-lint counts Korean lines
-    if (amort === null) bad.push(d.amortization?.trim() ? `상환방식(amortization='${d.amortization}' — 원리금균등·원금균등·만기일시 중 하나)` : "상환방식(amortization)");
+    else if (d.rate > 100) bad.push(cd(locale, "missing.rateTooHigh", { rate: d.rate }));
+    if (tenor === null)
+      bad.push(
+        d.maturity?.trim() ? cd(locale, "missing.tenorValue", { maturity: d.maturity }) : cd(locale, "missing.tenor"),
+      );
+    if (amort === null)
+      bad.push(
+        d.amortization?.trim()
+          ? cd(locale, "missing.amortizationValue", { amortization: d.amortization })
+          : cd(locale, "missing.amortization"),
+      );
     if (bad.length > 0) {
       for (const b of bad) missing.push(`${b} [${who}]`);
       continue;
@@ -441,7 +455,7 @@ export function computeDownsideDscr(db: Database, projectId: string): DscrReport
       reason: "missing_input",
       case_id: cf.caseId,
       missing_inputs: missing,
-      message: `다운사이드 DSCR 계산에 필요한 부채 조건이 없습니다 — ${missing.join("; ")}`,
+      message: cd(locale, "message.missingInput", { missing: missing.join("; ") }),
     };
   }
 
@@ -476,28 +490,12 @@ export function computeDownsideDscr(db: Database, projectId: string): DscrReport
   }
   const advisories: string[] = [];
   const untested = [...new Set(declared.filter((c) => !/^dscr/i.test(c.key)).map((c) => c.key))];
-  if (untested.length > 0)
-    advisories.push(
-      `[권고·비차단] 커버넌트 ${untested.join(", ")}은(는) 재무상태표 입력이 없어 자동 시험하지 않았습니다 — 사람이 직접 확인하세요.`,
-    );
-  if (cf.fallback)
-    advisories.push(
-      "[권고·비차단] 이 프로젝트에는 다운사이드 케이스가 없어 기준(base) 시나리오 현금흐름으로 DSCR을 계산했습니다 — 다운사이드 케이스를 생성하면 다운사이드 기준으로 다시 계산됩니다.",
-    );
-  if (cf.stale)
-    advisories.push(
-      "[권고·비차단] 채택 케이스의 입력이 채택 이후 바뀌었습니다(채택 케이스가 오래됨) — 채택 당시 저장된 스냅샷 현금흐름으로 판정했습니다. 최신 입력으로 보려면 S8에서 케이스를 재생성·재채택하세요.",
-    );
-  if (cf.legacy)
-    advisories.push(
-      "[권고·비차단] 채택 케이스 스냅샷에 저장된 현금흐름이 없어(구버전 생성물) 현재 입력으로 계산했습니다 — 재생성하면 스냅샷에 고정됩니다.",
-    );
-  if (longest > horizon)
-    advisories.push(
-      `[권고·비차단] 차입 상환기간(${longest}년)이 사업 계획 기간(${horizon}년)보다 길어 계획 기간 이후 연도는 DSCR을 시험하지 않았습니다.`,
-    );
-  if (tested.length === 0)
-    advisories.push("[권고·비차단] 계획 기간 안에 원리금 상환 연도가 없어 DSCR 시험 대상 기간이 없습니다.");
+  if (untested.length > 0) advisories.push(cd(locale, "advisory.untested", { untested: untested.join(", ") }));
+  if (cf.fallback) advisories.push(cd(locale, "advisory.fallbackBase"));
+  if (cf.stale) advisories.push(cd(locale, "advisory.stale"));
+  if (cf.legacy) advisories.push(cd(locale, "advisory.legacy"));
+  if (longest > horizon) advisories.push(cd(locale, "advisory.longest", { longest, horizon }));
+  if (tested.length === 0) advisories.push(cd(locale, "advisory.noPeriods"));
 
   return {
     ...out,

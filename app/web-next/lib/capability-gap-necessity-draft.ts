@@ -1,3 +1,4 @@
+import { catalogText } from "./localization/prose.ts";
 // @version 1.0.0
 /**
  * ADR-0172 amendment 2026-10-14: the S3 AI proposal may DRAFT 필요도 (necessity) and 필요 수준
@@ -13,6 +14,8 @@ import {
   type GapHeldStatus,
   type GapNecessity,
 } from "./capability-gap.ts";
+import { defaultLocale } from "../i18n/config.ts";
+import { stageText } from "./stage-prose.ts";
 
 export const DRAFT_BASIS_CAP = 300;
 export type NecessityDraftField = "necessity" | "necessityScopeNote" | "requiredLevel" | "heldStatus" | "currentLevel";
@@ -168,11 +171,23 @@ export function countMissingRequirement(
  * many remain missing (with the reason), so the answer is never a bare "no changes" while cells are empty.
  * `startMissing` counts every missing cell before the call, including both cells of each proposed new row.
  */
-export function missingReport(startMissing: number, after: MissingCounts, reason: string): string {
+export function missingReport(
+  startMissing: number,
+  after: MissingCounts,
+  reason: string,
+  outputLocale: string | null = defaultLocale,
+): string {
   const filled = Math.max(0, startMissing - after.total);
-  if (startMissing === 0 && after.total === 0) return "누락된 필요도·필요 수준이 없습니다.";
-  if (after.total === 0) return `누락 ${filled}건을 모두 채웠습니다(초안).`;
-  return `누락 ${startMissing}건 중 ${filled}건을 채웠고, ${after.total}건(필요도 ${after.necessity}·필요 수준 ${after.requiredLevel})은 ${reason} 비워 뒀습니다 — 해당 칸에 "누락" 표시가 남으니 직접 입력하세요.`;
+  if (startMissing === 0 && after.total === 0) return stageText(outputLocale, "s3", "requirement.missing.none");
+  if (after.total === 0) return stageText(outputLocale, "s3", "requirement.missing.all_filled", { filled });
+  return stageText(outputLocale, "s3", "requirement.missing.partial", {
+    start: startMissing,
+    filled,
+    total: after.total,
+    necessity: after.necessity,
+    requiredLevel: after.requiredLevel,
+    reason,
+  });
 }
 
 /**
@@ -403,12 +418,17 @@ export interface CitedHeld {
 
 export type HeldDropReason = "no_item" | "unevaluated" | "no_basis" | "no_citation" | "unverified_profile";
 export const HELD_DROP_LABEL: Record<HeldDropReason, string> = {
-  no_item: "LLM이 이 행에 답하지 않음",
-  unevaluated: "LLM이 미판정으로 답함",
-  no_basis: "판단 이유(basis) 없음",
-  no_citation: "인용할 프로필·출처 없음",
-  unverified_profile: "프로필 근거가 미검증(LLM 추정)",
+  no_item: catalogText("ko", "components.capabilityGap.heldDrop.no_item"),
+  unevaluated: catalogText("ko", "components.capabilityGap.heldDrop.unevaluated"),
+  no_basis: catalogText("ko", "components.capabilityGap.heldDrop.no_basis"),
+  no_citation: catalogText("ko", "components.capabilityGap.heldDrop.no_citation"),
+  unverified_profile: catalogText("ko", "components.capabilityGap.heldDrop.unverified_profile"),
 };
+
+/** Localized held-drop diagnostic label. */
+export function heldDropLabel(reason: HeldDropReason, locale = "ko"): string {
+  return catalogText(locale, `components.capabilityGap.heldDrop.${reason}`);
+}
 
 /** Source numbers an LLM may write as 1, "1", "[1]" or "출처 1" — anything with a clean integer is accepted. */
 function sourceNumber(v: unknown): number {

@@ -1174,7 +1174,7 @@
       "name": "antitrust-agent",
       "scope": "root",
       "capability": "antitrust-agent",
-      "content_hash": "ba3b42e3c99bc114",
+      "content_hash": "afe8fbc3c4468a3c",
       "version": "1.1.0",
       "mirrors": [
         "agents/antitrust-agent.md"
@@ -1200,7 +1200,7 @@
       "name": "backend-engineer",
       "scope": "root",
       "capability": "backend-engineer",
-      "content_hash": "a34d0714839d0eb3",
+      "content_hash": "7183b65eb6cfabe2",
       "version": "1.1.1",
       "mirrors": [
         "agents/backend-engineer.md"
@@ -1213,7 +1213,7 @@
       "name": "brownfield-agent",
       "scope": "root",
       "capability": "brownfield-agent",
-      "content_hash": "57a8b126b2087bd8",
+      "content_hash": "91a100fbfe095a9a",
       "version": "1.2.0",
       "mirrors": [
         "agents/brownfield-agent.md"
@@ -1226,7 +1226,7 @@
       "name": "certification-agent",
       "scope": "root",
       "capability": "certification-agent",
-      "content_hash": "664d814e1c99eb79",
+      "content_hash": "b0e9798ab3b474d3",
       "version": "1.1.1",
       "mirrors": [
         "agents/certification-agent.md"
@@ -1239,7 +1239,7 @@
       "name": "commercial-dd-agent",
       "scope": "root",
       "capability": "commercial-dd-agent",
-      "content_hash": "30e0730ef9c18b3b",
+      "content_hash": "7eede794bb2e85f0",
       "version": "1.1.1",
       "mirrors": [
         "agents/commercial-dd-agent.md"
@@ -1252,7 +1252,7 @@
       "name": "compliance-officer",
       "scope": "root",
       "capability": "compliance-officer",
-      "content_hash": "5544d3188c6b4aa4",
+      "content_hash": "3de17f658853a8ce",
       "version": "1.1.2",
       "mirrors": [
         "agents/compliance-officer.md"
@@ -1278,7 +1278,7 @@
       "name": "customer-retention-agent",
       "scope": "root",
       "capability": "customer-retention-agent",
-      "content_hash": "1ccd3a8aa287b647",
+      "content_hash": "c9b5f0b31b06d724",
       "version": "1.1.1",
       "mirrors": [
         "agents/customer-retention-agent.md"
@@ -1291,7 +1291,7 @@
       "name": "data-architect",
       "scope": "root",
       "capability": "data-architect",
-      "content_hash": "ad5a22403ce3aa53",
+      "content_hash": "02f99f6258e0a8ba",
       "version": "1.1.1",
       "mirrors": [
         "agents/data-architect.md"
@@ -1304,7 +1304,7 @@
       "name": "dba",
       "scope": "root",
       "capability": "dba",
-      "content_hash": "a300af9eda11d201",
+      "content_hash": "ea998c842a561b93",
       "version": "1.1.1",
       "mirrors": [
         "agents/dba.md"
@@ -1317,8 +1317,8 @@
       "name": "design-system-agent",
       "scope": "root",
       "capability": "design-system-agent",
-      "content_hash": "15c751064ecd0501",
-      "version": "1.1.1",
+      "content_hash": "97c2c0ac50d47634",
+      "version": "1.2.0",
       "mirrors": [
         "agents/design-system-agent.md"
       ]
@@ -1343,7 +1343,7 @@
       "name": "docs-writer",
       "scope": "root",
       "capability": "docs-writer",
-      "content_hash": "a9028c0b35bddce6",
+      "content_hash": "24a5758ff3bcbdf7",
       "version": "1.1.1",
       "mirrors": [
         "agents/docs-writer.md"
@@ -1356,8 +1356,8 @@
       "name": "financial-analyst",
       "scope": "root",
       "capability": "financial-analyst",
-      "content_hash": "3a4d6ea7ab9bc5dd",
-      "version": "1.3.0",
+      "content_hash": "77c35f5410ef9aec",
+      "version": "1.4.0",
       "mirrors": [
         "agents/financial-analyst.md"
       ]
@@ -1369,7 +1369,7 @@
       "name": "financing-agent",
       "scope": "root",
       "capability": "financing-agent",
-      "content_hash": "f2902b4900be4ed2",
+      "content_hash": "47cf78fdabf8d6af",
       "version": "1.2.0",
       "mirrors": [
         "agents/financing-agent.md"
@@ -1382,8 +1382,8 @@
       "name": "frontend-engineer",
       "scope": "root",
       "capability": "frontend-engineer",
-      "content_hash": "7e681daf839ec544",
-      "version": "1.1.1",
+      "content_hash": "8b4d4bfee7206a71",
+      "version": "1.2.0",
       "mirrors": [
         "agents/frontend-engineer.md"
       ]
@@ -1395,7 +1395,7 @@
       "name": "glossary-curator",
       "scope": "root",
       "capability": "glossary-curator",
-      "content_hash": "b5ca56b4388cc650",
+      "content_hash": "5374ec9f45863873",
       "version": "1.1.1",
       "mirrors": [
         "agents/glossary-curator.md"
@@ -1408,7 +1408,7 @@
       "name": "greenfield-agent",
       "scope": "root",
       "capability": "greenfield-agent",
-      "content_hash": "360e6ab7bf2d9950",
+      "content_hash": "943f36626b35fcbd",
       "version": "1.2.0",
       "mirrors": [
         "agents/greenfield-agent.md"
@@ -1421,7 +1421,7 @@
       "name": "group-review-agent",
       "scope": "root",
       "capability": "group-review-agent",
-      "content_hash": "7b9f0578f690fbbe",
+      "content_hash": "e9924b61a5b21116",
       "version": "1.1.1",
       "mirrors": [
         "agents/group-review-agent.md"
@@ -1434,8 +1434,8 @@
       "name": "hr-integration-agent",
       "scope": "root",
       "capability": "hr-integration-agent",
-      "content_hash": "69b88a336a8264f4",
-      "version": "1.1.1",
+      "content_hash": "3b8755f2ea3de501",
+      "version": "1.2.0",
       "mirrors": [
         "agents/hr-integration-agent.md"
       ]
@@ -1460,7 +1460,7 @@
       "name": "incentive-agent",
       "scope": "root",
       "capability": "incentive-agent",
-      "content_hash": "453d04ebc61023b3",
+      "content_hash": "589bc4f7762efe52",
       "version": "1.1.1",
       "mirrors": [
         "agents/incentive-agent.md"
@@ -1473,7 +1473,7 @@
       "name": "industry-lead",
       "scope": "root",
       "capability": "industry-lead",
-      "content_hash": "b08a1591963a9a74",
+      "content_hash": "3c4362ae4b6c95e4",
       "version": "1.1.1",
       "mirrors": [
         "agents/industry-lead.md"
@@ -1486,8 +1486,8 @@
       "name": "infra-automation-engineer",
       "scope": "root",
       "capability": "infra-automation-engineer",
-      "content_hash": "5b47d29a390e8634",
-      "version": "1.1.1",
+      "content_hash": "6c587ba7aa30f2f5",
+      "version": "1.2.0",
       "mirrors": [
         "agents/infra-automation-engineer.md"
       ]
@@ -1499,7 +1499,7 @@
       "name": "ip-agent",
       "scope": "root",
       "capability": "ip-agent",
-      "content_hash": "b36bf0102d829b47",
+      "content_hash": "37883460525a02f5",
       "version": "1.1.2",
       "mirrors": [
         "agents/ip-agent.md"
@@ -1512,7 +1512,7 @@
       "name": "ir-agent",
       "scope": "root",
       "capability": "ir-agent",
-      "content_hash": "c79872bbff4b96ff",
+      "content_hash": "6fd5b1767da7a5d0",
       "version": "1.1.1",
       "mirrors": [
         "agents/ir-agent.md"
@@ -1525,7 +1525,7 @@
       "name": "legal-counsel",
       "scope": "root",
       "capability": "legal-counsel",
-      "content_hash": "f6a206db9717bb37",
+      "content_hash": "dda43e4adf58205e",
       "version": "1.1.1",
       "mirrors": [
         "agents/legal-counsel.md"
@@ -1538,8 +1538,8 @@
       "name": "market-intelligence-agent",
       "scope": "root",
       "capability": "market-intelligence-agent",
-      "content_hash": "7aec4d7abe2669ea",
-      "version": "1.2.0",
+      "content_hash": "b8489836d3f8a805",
+      "version": "1.3.0",
       "mirrors": [
         "agents/market-intelligence-agent.md"
       ]
@@ -1551,7 +1551,7 @@
       "name": "partnership-agent",
       "scope": "root",
       "capability": "partnership-agent",
-      "content_hash": "9f0f5551ac6accad",
+      "content_hash": "5b2b7a7c6dbd4d18",
       "version": "1.1.2",
       "mirrors": [
         "agents/partnership-agent.md"
@@ -1564,7 +1564,7 @@
       "name": "platform-lead",
       "scope": "root",
       "capability": "platform-lead",
-      "content_hash": "1870be721510a718",
+      "content_hash": "1575804383a082b3",
       "version": "1.1.1",
       "mirrors": [
         "agents/platform-lead.md"
@@ -1577,7 +1577,7 @@
       "name": "pm",
       "scope": "root",
       "capability": "pm",
-      "content_hash": "db98a52f314ca4d2",
+      "content_hash": "36a6d81365b8d0b8",
       "version": "1.4.7",
       "mirrors": [
         "agents/pm.md"
@@ -1590,7 +1590,7 @@
       "name": "pmi-agent",
       "scope": "root",
       "capability": "pmi-agent",
-      "content_hash": "b2444a60fa59b391",
+      "content_hash": "4470197eca6347b5",
       "version": "1.1.1",
       "mirrors": [
         "agents/pmi-agent.md"
@@ -1603,8 +1603,8 @@
       "name": "process-governance-manager",
       "scope": "root",
       "capability": "process-governance-manager",
-      "content_hash": "d6c6695ba9d6c714",
-      "version": "1.1.4",
+      "content_hash": "d99c41c619afe6d0",
+      "version": "1.2.0",
       "mirrors": [
         "agents/process-governance-manager.md"
       ]
@@ -1629,7 +1629,7 @@
       "name": "quant-methodologist",
       "scope": "root",
       "capability": "quant-methodologist",
-      "content_hash": "8cbc66a395fedc3d",
+      "content_hash": "af47bf23beb1950c",
       "version": "1.1.2",
       "mirrors": [
         "agents/quant-methodologist.md"
@@ -1642,7 +1642,7 @@
       "name": "region-lead",
       "scope": "root",
       "capability": "region-lead",
-      "content_hash": "82648151838ad040",
+      "content_hash": "d879795d51d414ce",
       "version": "1.1.2",
       "mirrors": [
         "agents/region-lead.md"
@@ -1655,7 +1655,7 @@
       "name": "release-engineer",
       "scope": "root",
       "capability": "release-engineer",
-      "content_hash": "6c0a069fb2c4a050",
+      "content_hash": "b993d8654b26bf55",
       "version": "1.1.1",
       "mirrors": [
         "agents/release-engineer.md"
@@ -1668,8 +1668,8 @@
       "name": "risk-officer",
       "scope": "root",
       "capability": "risk-officer",
-      "content_hash": "2506e72c8e27fc26",
-      "version": "1.3.0",
+      "content_hash": "f8d139227641eeb4",
+      "version": "1.4.0",
       "mirrors": [
         "agents/risk-officer.md"
       ]
@@ -1681,8 +1681,8 @@
       "name": "security-engineer",
       "scope": "root",
       "capability": "security-engineer",
-      "content_hash": "a1790033c0e9d771",
-      "version": "1.1.1",
+      "content_hash": "04a094547eab88cf",
+      "version": "1.2.0",
       "mirrors": [
         "agents/security-engineer.md"
       ]
@@ -1694,8 +1694,8 @@
       "name": "site-facility-agent",
       "scope": "root",
       "capability": "site-facility-agent",
-      "content_hash": "3cdeb361f99b01d4",
-      "version": "1.1.3",
+      "content_hash": "35803b7c8d742394",
+      "version": "1.2.0",
       "mirrors": [
         "agents/site-facility-agent.md"
       ]
@@ -1707,7 +1707,7 @@
       "name": "sre",
       "scope": "root",
       "capability": "sre",
-      "content_hash": "ba6dd7bdfb44e8e4",
+      "content_hash": "729e1f60bf06990f",
       "version": "1.1.1",
       "mirrors": [
         "agents/sre.md"
@@ -1720,7 +1720,7 @@
       "name": "technical-dd-agent",
       "scope": "root",
       "capability": "technical-dd-agent",
-      "content_hash": "b257385b884327c2",
+      "content_hash": "310e13e78aaf21d1",
       "version": "1.1.1",
       "mirrors": [
         "agents/technical-dd-agent.md"
@@ -1733,8 +1733,8 @@
       "name": "ux-designer-agent",
       "scope": "root",
       "capability": "ux-designer-agent",
-      "content_hash": "e5428cd97ded44b3",
-      "version": "1.1.1",
+      "content_hash": "28fcd1bcd4bc9bc1",
+      "version": "1.2.0",
       "mirrors": [
         "agents/ux-designer-agent.md"
       ]
@@ -1746,8 +1746,8 @@
       "name": "valuation-agent",
       "scope": "root",
       "capability": "valuation-agent",
-      "content_hash": "e77d3fe3a9986a8e",
-      "version": "1.2.0",
+      "content_hash": "696aec2c7dc4d269",
+      "version": "1.3.0",
       "mirrors": [
         "agents/valuation-agent.md"
       ]
@@ -2584,8 +2584,8 @@
       "name": "assumption-audit",
       "scope": "root",
       "capability": "assumption-audit",
-      "content_hash": "488fe6d8f7706b3e",
-      "version": "1.2.0",
+      "content_hash": "74e92aa954366b86",
+      "version": "1.3.0",
       "mirrors": [
         "skills/assumption-audit/SKILL.md",
         ".claude/skills/assumption-audit/SKILL.md",
@@ -2723,6 +2723,24 @@
         ".agents/skills/company-intelligence/SKILL.md",
         ".codex/skills/company-intelligence/SKILL.md",
         ".hermes/skills/company-intelligence/SKILL.md"
+      ]
+    },
+    {
+      "id": "skill:root/comparable-case-research",
+      "type": "skill",
+      "layer": "L3",
+      "name": "comparable-case-research",
+      "scope": "root",
+      "capability": "comparable-case-research",
+      "content_hash": "8e9fd212ba8860ac",
+      "version": "1.0.0",
+      "mirrors": [
+        "skills/comparable-case-research/SKILL.md",
+        ".claude/skills/comparable-case-research/SKILL.md",
+        ".gemini/skills/comparable-case-research/SKILL.md",
+        ".agents/skills/comparable-case-research/SKILL.md",
+        ".codex/skills/comparable-case-research/SKILL.md",
+        ".hermes/skills/comparable-case-research/SKILL.md"
       ]
     },
     {
@@ -3338,8 +3356,8 @@
       "name": "investment-feasibility-modeling",
       "scope": "root",
       "capability": "investment-feasibility-modeling",
-      "content_hash": "8ddac360d5b8577e",
-      "version": "1.3.0",
+      "content_hash": "8472a6ab326331a0",
+      "version": "1.6.0",
       "mirrors": [
         "skills/investment-feasibility-modeling/SKILL.md",
         ".claude/skills/investment-feasibility-modeling/SKILL.md",
@@ -3608,8 +3626,8 @@
       "name": "monte-carlo-simulation",
       "scope": "root",
       "capability": "monte-carlo-simulation",
-      "content_hash": "6d32d89a23954059",
-      "version": "1.1.0",
+      "content_hash": "684c5ccfd22a9bbc",
+      "version": "1.2.1",
       "mirrors": [
         "skills/monte-carlo-simulation/SKILL.md",
         ".claude/skills/monte-carlo-simulation/SKILL.md",
@@ -3950,8 +3968,8 @@
       "name": "sample-driven-report-writing",
       "scope": "root",
       "capability": "sample-driven-report-writing",
-      "content_hash": "22672e8d3859aaec",
-      "version": "1.1.1",
+      "content_hash": "d228dccb0741f296",
+      "version": "1.2.0",
       "mirrors": [
         "skills/sample-driven-report-writing/SKILL.md",
         ".claude/skills/sample-driven-report-writing/SKILL.md",
@@ -3968,8 +3986,8 @@
       "name": "scenario-planning",
       "scope": "root",
       "capability": "scenario-planning",
-      "content_hash": "f43b63b9c71687e9",
-      "version": "1.1.0",
+      "content_hash": "6d4c63a3bbc4118e",
+      "version": "1.2.1",
       "mirrors": [
         "skills/scenario-planning/SKILL.md",
         ".claude/skills/scenario-planning/SKILL.md",
@@ -4112,8 +4130,8 @@
       "name": "stage-gate-governance",
       "scope": "root",
       "capability": "stage-gate-governance",
-      "content_hash": "5e3944ce41ad6e11",
-      "version": "1.4.3",
+      "content_hash": "bb3ef012d7108cb7",
+      "version": "1.5.1",
       "mirrors": [
         "skills/stage-gate-governance/SKILL.md",
         ".claude/skills/stage-gate-governance/SKILL.md",
@@ -4206,8 +4224,8 @@
       "name": "talent-pipeline-planning",
       "scope": "root",
       "capability": "talent-pipeline-planning",
-      "content_hash": "65c64b9c72628d00",
-      "version": "1.1.0",
+      "content_hash": "a1b2e699d1782fd0",
+      "version": "1.1.3",
       "mirrors": [
         "skills/talent-pipeline-planning/SKILL.md",
         ".claude/skills/talent-pipeline-planning/SKILL.md",
@@ -4440,8 +4458,8 @@
       "name": "wacc-input-session",
       "scope": "root",
       "capability": "wacc-input-session",
-      "content_hash": "ce3d0580317374c3",
-      "version": "1.3.3",
+      "content_hash": "9aa34a013b5ba658",
+      "version": "1.3.6",
       "mirrors": [
         "skills/wacc-input-session/SKILL.md",
         ".claude/skills/wacc-input-session/SKILL.md",
@@ -6071,6 +6089,12 @@
     {
       "type": "references",
       "from": "agent:root/market-intelligence-agent",
+      "to": "skill:root/comparable-case-research",
+      "source": "prose"
+    },
+    {
+      "type": "references",
+      "from": "agent:root/market-intelligence-agent",
       "to": "skill:root/competitive-intelligence",
       "source": "prose"
     },
@@ -7527,6 +7551,39 @@
       "source": "workflow-doc"
     },
     {
+      "type": "used_by",
+      "from": "skill:root/accessibility-audit",
+      "to": "agent:root/design-system-agent",
+      "source": "required_skills",
+      "provenance": {
+        "file": "agents/design-system-agent.md",
+        "field": "required_skills",
+        "index": 1
+      }
+    },
+    {
+      "type": "used_by",
+      "from": "skill:root/accessibility-audit",
+      "to": "agent:root/frontend-engineer",
+      "source": "required_skills",
+      "provenance": {
+        "file": "agents/frontend-engineer.md",
+        "field": "required_skills",
+        "index": 0
+      }
+    },
+    {
+      "type": "used_by",
+      "from": "skill:root/accessibility-audit",
+      "to": "agent:root/ux-designer-agent",
+      "source": "required_skills",
+      "provenance": {
+        "file": "agents/ux-designer-agent.md",
+        "field": "required_skills",
+        "index": 2
+      }
+    },
+    {
       "type": "composes_with",
       "from": "skill:root/agent-lifecycle-manager",
       "to": "skill:root/skill-lifecycle-manager",
@@ -7867,6 +7924,12 @@
         "field": "required_skills",
         "index": 0
       }
+    },
+    {
+      "type": "references",
+      "from": "skill:root/assumption-audit",
+      "to": "skill:root/scenario-planning",
+      "source": "prose"
     },
     {
       "type": "used_by",
@@ -8638,7 +8701,7 @@
       "provenance": {
         "file": "agents/market-intelligence-agent.md",
         "field": "required_skills",
-        "index": 1
+        "index": 2
       }
     },
     {
@@ -8650,6 +8713,101 @@
         "file": "agents/process-governance-manager.md",
         "field": "required_skills",
         "index": 2
+      }
+    },
+    {
+      "type": "used_by",
+      "from": "skill:root/comparable-case-research",
+      "to": "agent:root/market-intelligence-agent",
+      "source": "required_skills",
+      "provenance": {
+        "file": "agents/market-intelligence-agent.md",
+        "field": "required_skills",
+        "index": 1
+      }
+    },
+    {
+      "type": "references",
+      "from": "skill:root/comparable-case-research",
+      "to": "skill:root/assumption-audit",
+      "source": "prose"
+    },
+    {
+      "type": "composes_with",
+      "from": "skill:root/comparable-case-research",
+      "to": "skill:root/company-intelligence",
+      "source": "relates_to",
+      "symmetric": true,
+      "provenance": {
+        "file": "skills/comparable-case-research/SKILL.md",
+        "field": "relates_to",
+        "index": 2
+      }
+    },
+    {
+      "type": "composes_with",
+      "from": "skill:root/comparable-case-research",
+      "to": "skill:root/competitive-intelligence",
+      "source": "relates_to",
+      "symmetric": true,
+      "provenance": {
+        "file": "skills/comparable-case-research/SKILL.md",
+        "field": "relates_to",
+        "index": 1
+      }
+    },
+    {
+      "type": "references",
+      "from": "skill:root/comparable-case-research",
+      "to": "skill:root/competitive-intelligence",
+      "source": "prose"
+    },
+    {
+      "type": "composes_with",
+      "from": "skill:root/comparable-case-research",
+      "to": "skill:root/financial-statement-analysis",
+      "source": "relates_to",
+      "symmetric": true,
+      "provenance": {
+        "file": "skills/comparable-case-research/SKILL.md",
+        "field": "relates_to",
+        "index": 3
+      }
+    },
+    {
+      "type": "references",
+      "from": "skill:root/comparable-case-research",
+      "to": "skill:root/financial-statement-analysis",
+      "source": "prose"
+    },
+    {
+      "type": "composes_with",
+      "from": "skill:root/comparable-case-research",
+      "to": "skill:root/research-analysis",
+      "source": "relates_to",
+      "symmetric": true,
+      "provenance": {
+        "file": "skills/comparable-case-research/SKILL.md",
+        "field": "relates_to",
+        "index": 0
+      }
+    },
+    {
+      "type": "references",
+      "from": "skill:root/comparable-case-research",
+      "to": "skill:root/scenario-planning",
+      "source": "prose"
+    },
+    {
+      "type": "composes_with",
+      "from": "skill:root/comparable-case-research",
+      "to": "skill:root/stage-gate-governance",
+      "source": "relates_to",
+      "symmetric": true,
+      "provenance": {
+        "file": "skills/comparable-case-research/SKILL.md",
+        "field": "relates_to",
+        "index": 4
       }
     },
     {
@@ -8747,7 +8905,7 @@
       "provenance": {
         "file": "agents/market-intelligence-agent.md",
         "field": "required_skills",
-        "index": 2
+        "index": 3
       }
     },
     {
@@ -9545,6 +9703,17 @@
       }
     },
     {
+      "type": "used_by",
+      "from": "skill:root/decision-record",
+      "to": "agent:root/process-governance-manager",
+      "source": "required_skills",
+      "provenance": {
+        "file": "agents/process-governance-manager.md",
+        "field": "required_skills",
+        "index": 4
+      }
+    },
+    {
       "type": "composes_with",
       "from": "skill:root/decision-record",
       "to": "skill:root/documentation-writing",
@@ -9648,6 +9817,17 @@
         "file": "skills/documentation-writing/SKILL.md",
         "field": "relates_to",
         "index": 0
+      }
+    },
+    {
+      "type": "used_by",
+      "from": "skill:root/evidence-ledger",
+      "to": "agent:root/process-governance-manager",
+      "source": "required_skills",
+      "provenance": {
+        "file": "agents/process-governance-manager.md",
+        "field": "required_skills",
+        "index": 5
       }
     },
     {
@@ -10188,7 +10368,7 @@
       "provenance": {
         "file": "agents/market-intelligence-agent.md",
         "field": "required_skills",
-        "index": 3
+        "index": 4
       }
     },
     {
@@ -10199,7 +10379,7 @@
       "provenance": {
         "file": "agents/process-governance-manager.md",
         "field": "required_skills",
-        "index": 4
+        "index": 6
       }
     },
     {
@@ -10368,7 +10548,7 @@
       "provenance": {
         "file": "agents/process-governance-manager.md",
         "field": "required_skills",
-        "index": 5
+        "index": 7
       }
     },
     {
@@ -10981,7 +11161,7 @@
       "provenance": {
         "file": "agents/market-intelligence-agent.md",
         "field": "required_skills",
-        "index": 4
+        "index": 5
       }
     },
     {
@@ -10992,7 +11172,7 @@
       "provenance": {
         "file": "agents/process-governance-manager.md",
         "field": "required_skills",
-        "index": 6
+        "index": 8
       }
     },
     {
@@ -11189,6 +11369,24 @@
       "source": "skill_manifest"
     },
     {
+      "type": "references",
+      "from": "skill:root/investment-feasibility-modeling",
+      "to": "skill:root/assumption-audit",
+      "source": "prose"
+    },
+    {
+      "type": "references",
+      "from": "skill:root/investment-feasibility-modeling",
+      "to": "skill:root/comparable-case-research",
+      "source": "prose"
+    },
+    {
+      "type": "references",
+      "from": "skill:root/investment-feasibility-modeling",
+      "to": "skill:root/deal-execution-playbook",
+      "source": "prose"
+    },
+    {
       "type": "composes_with",
       "from": "skill:root/investment-feasibility-modeling",
       "to": "skill:root/debt-and-contingent-liability-simulation",
@@ -11204,6 +11402,12 @@
       "type": "references",
       "from": "skill:root/investment-feasibility-modeling",
       "to": "skill:root/debt-and-contingent-liability-simulation",
+      "source": "prose"
+    },
+    {
+      "type": "references",
+      "from": "skill:root/investment-feasibility-modeling",
+      "to": "skill:root/executive-presentation",
       "source": "prose"
     },
     {
@@ -11245,6 +11449,12 @@
         "field": "relates_to",
         "index": 1
       }
+    },
+    {
+      "type": "references",
+      "from": "skill:root/investment-feasibility-modeling",
+      "to": "skill:root/investment-vehicle-structuring",
+      "source": "prose"
     },
     {
       "type": "follows",
@@ -11303,6 +11513,12 @@
       "type": "references",
       "from": "skill:root/investment-feasibility-modeling",
       "to": "skill:root/regional-incentive-sourcing",
+      "source": "prose"
+    },
+    {
+      "type": "references",
+      "from": "skill:root/investment-feasibility-modeling",
+      "to": "skill:root/sample-driven-report-writing",
       "source": "prose"
     },
     {
@@ -12160,7 +12376,7 @@
       "provenance": {
         "file": "agents/market-intelligence-agent.md",
         "field": "required_skills",
-        "index": 5
+        "index": 6
       }
     },
     {
@@ -12518,7 +12734,7 @@
       "provenance": {
         "file": "agents/market-intelligence-agent.md",
         "field": "required_skills",
-        "index": 6
+        "index": 7
       }
     },
     {
@@ -13205,7 +13421,7 @@
       "provenance": {
         "file": "agents/process-governance-manager.md",
         "field": "required_skills",
-        "index": 7
+        "index": 9
       }
     },
     {
@@ -13769,7 +13985,7 @@
       "provenance": {
         "file": "agents/process-governance-manager.md",
         "field": "required_skills",
-        "index": 8
+        "index": 10
       }
     },
     {
@@ -13928,7 +14144,7 @@
       "provenance": {
         "file": "agents/process-governance-manager.md",
         "field": "required_skills",
-        "index": 9
+        "index": 11
       }
     },
     {
@@ -14044,7 +14260,7 @@
       "provenance": {
         "file": "agents/market-intelligence-agent.md",
         "field": "required_skills",
-        "index": 7
+        "index": 8
       }
     },
     {
@@ -14055,7 +14271,7 @@
       "provenance": {
         "file": "agents/process-governance-manager.md",
         "field": "required_skills",
-        "index": 10
+        "index": 12
       }
     },
     {
@@ -14273,7 +14489,7 @@
       "provenance": {
         "file": "agents/process-governance-manager.md",
         "field": "required_skills",
-        "index": 11
+        "index": 13
       }
     },
     {
@@ -14848,7 +15064,7 @@
       "provenance": {
         "file": "agents/process-governance-manager.md",
         "field": "required_skills",
-        "index": 12
+        "index": 14
       }
     },
     {
@@ -14870,7 +15086,7 @@
       "provenance": {
         "file": "agents/process-governance-manager.md",
         "field": "required_skills",
-        "index": 13
+        "index": 15
       }
     },
     {
@@ -15003,7 +15219,7 @@
       "provenance": {
         "file": "agents/market-intelligence-agent.md",
         "field": "required_skills",
-        "index": 8
+        "index": 9
       }
     },
     {
@@ -15264,7 +15480,7 @@
       "provenance": {
         "file": "agents/process-governance-manager.md",
         "field": "required_skills",
-        "index": 14
+        "index": 16
       }
     },
     {
@@ -15595,7 +15811,18 @@
       "provenance": {
         "file": "agents/process-governance-manager.md",
         "field": "required_skills",
-        "index": 15
+        "index": 17
+      }
+    },
+    {
+      "type": "used_by",
+      "from": "skill:root/research-analysis",
+      "to": "agent:root/market-intelligence-agent",
+      "source": "required_skills",
+      "provenance": {
+        "file": "agents/market-intelligence-agent.md",
+        "field": "required_skills",
+        "index": 10
       }
     },
     {
@@ -15617,7 +15844,7 @@
       "provenance": {
         "file": "agents/process-governance-manager.md",
         "field": "required_skills",
-        "index": 16
+        "index": 18
       }
     },
     {
@@ -15800,10 +16027,32 @@
       }
     },
     {
+      "type": "used_by",
+      "from": "skill:root/security-scan",
+      "to": "agent:root/security-engineer",
+      "source": "required_skills",
+      "provenance": {
+        "file": "agents/security-engineer.md",
+        "field": "required_skills",
+        "index": 0
+      }
+    },
+    {
       "type": "references",
       "from": "skill:root/security-scan",
       "to": "skill:root/update-bun-packages",
       "source": "prose"
+    },
+    {
+      "type": "used_by",
+      "from": "skill:root/service-design",
+      "to": "agent:root/ux-designer-agent",
+      "source": "required_skills",
+      "provenance": {
+        "file": "agents/ux-designer-agent.md",
+        "field": "required_skills",
+        "index": 1
+      }
     },
     {
       "type": "follows",
@@ -15847,6 +16096,17 @@
         "file": "agents/greenfield-agent.md",
         "field": "required_skills",
         "index": 5
+      }
+    },
+    {
+      "type": "used_by",
+      "from": "skill:root/site-infrastructure-assessment",
+      "to": "agent:root/site-facility-agent",
+      "source": "required_skills",
+      "provenance": {
+        "file": "agents/site-facility-agent.md",
+        "field": "required_skills",
+        "index": 0
       }
     },
     {
@@ -16062,7 +16322,7 @@
       "provenance": {
         "file": "agents/process-governance-manager.md",
         "field": "required_skills",
-        "index": 17
+        "index": 19
       }
     },
     {
@@ -16238,7 +16498,7 @@
       "provenance": {
         "file": "agents/process-governance-manager.md",
         "field": "required_skills",
-        "index": 18
+        "index": 20
       }
     },
     {
@@ -16360,7 +16620,7 @@
       "provenance": {
         "file": "agents/market-intelligence-agent.md",
         "field": "required_skills",
-        "index": 9
+        "index": 11
       }
     },
     {
@@ -16548,7 +16808,7 @@
       "provenance": {
         "file": "agents/process-governance-manager.md",
         "field": "required_skills",
-        "index": 19
+        "index": 21
       }
     },
     {
@@ -16655,6 +16915,17 @@
       }
     },
     {
+      "type": "used_by",
+      "from": "skill:root/token-usage-lint",
+      "to": "agent:root/design-system-agent",
+      "source": "required_skills",
+      "provenance": {
+        "file": "agents/design-system-agent.md",
+        "field": "required_skills",
+        "index": 0
+      }
+    },
+    {
       "type": "follows",
       "from": "skill:root/token-usage-lint",
       "to": "skill:root/ui-ux-design-intelligence",
@@ -16685,7 +16956,7 @@
       "provenance": {
         "file": "agents/process-governance-manager.md",
         "field": "required_skills",
-        "index": 20
+        "index": 22
       }
     },
     {
@@ -16784,6 +17055,17 @@
       }
     },
     {
+      "type": "used_by",
+      "from": "skill:root/ui-ux-design-intelligence",
+      "to": "agent:root/ux-designer-agent",
+      "source": "required_skills",
+      "provenance": {
+        "file": "agents/ux-designer-agent.md",
+        "field": "required_skills",
+        "index": 0
+      }
+    },
+    {
       "type": "follows",
       "from": "skill:root/ui-ux-design-intelligence",
       "to": "skill:root/documentation-writing",
@@ -16842,7 +17124,7 @@
       "provenance": {
         "file": "agents/process-governance-manager.md",
         "field": "required_skills",
-        "index": 21
+        "index": 23
       }
     },
     {
@@ -16864,7 +17146,7 @@
       "provenance": {
         "file": "agents/market-intelligence-agent.md",
         "field": "required_skills",
-        "index": 10
+        "index": 12
       }
     },
     {
@@ -16956,7 +17238,7 @@
       "provenance": {
         "file": "agents/market-intelligence-agent.md",
         "field": "required_skills",
-        "index": 11
+        "index": 13
       }
     },
     {
@@ -16967,7 +17249,7 @@
       "provenance": {
         "file": "agents/process-governance-manager.md",
         "field": "required_skills",
-        "index": 22
+        "index": 24
       }
     },
     {
@@ -17087,7 +17369,7 @@
       "provenance": {
         "file": "agents/process-governance-manager.md",
         "field": "required_skills",
-        "index": 23
+        "index": 25
       }
     },
     {

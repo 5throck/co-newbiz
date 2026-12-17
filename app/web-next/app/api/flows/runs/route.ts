@@ -21,6 +21,9 @@ import { isLlmConfigured } from "../../../../lib/llm.ts";
 import { llmUsageAggregate } from "../../../../lib/llm-rollup.ts";
 import { llmDailyBuckets } from "../../../../lib/llm-daily.ts";
 import { route } from "../../../../lib/route.ts";
+import { resolveRequestLocale } from "../../../../lib/request-locale.ts";
+import { prose } from "../../../../lib/localization/prose.ts";
+import { translateProseRef } from "../../../../lib/localization/server-prose.ts";
 import { PM_CATALOG } from "../../../../lib/pm-catalog.generated.ts";
 import {
   groupByPurpose,
@@ -76,14 +79,13 @@ function parseFilters(url: URL, callerId: string) {
   // 요약 카드 기간 창(화면 설계 §5.1) — 목록 커서와 독립.
   const windowParam = url.searchParams.get("window")?.trim() || "7d";
 
-  if (okParam !== null && okParam !== "0" && okParam !== "1")
-    return { error: "ok 는 0 또는 1 이어야 합니다." } as const;
+  if (okParam !== null && okParam !== "0" && okParam !== "1") return { error: "ok must be 0 or 1." } as const;
   if (source !== null && source !== "llm" && source !== "synthesis")
-    return { error: "source 는 llm 또는 synthesis 이어야 합니다." } as const;
+    return { error: "source must be llm or synthesis." } as const;
   if ((entityType === null) !== (entityId === null))
-    return { error: "entityType 과 entityId 는 함께 지정해야 합니다." } as const;
+    return { error: "entityType and entityId must be provided together." } as const;
   if (entityType !== null && entityType !== "opportunity" && entityType !== "project") {
-    return { error: "entityType 은 opportunity 또는 project 이어야 합니다." } as const;
+    return { error: "entityType must be opportunity or project." } as const;
   }
   const windowMs =
     windowParam === "24h"
@@ -93,7 +95,7 @@ function parseFilters(url: URL, callerId: string) {
         : windowParam === "7d"
           ? 7 * 86400_000
           : null;
-  if (windowMs === null) return { error: "window 는 24h, 7d, 30d 중 하나여야 합니다." } as const;
+  if (windowMs === null) return { error: "window must be one of 24h, 7d, 30d." } as const;
   const windowStart = new Date(Date.now() - windowMs).toISOString();
 
   // 프로세스 런 가시성: opportunity는 전체 공개, project는 멤버십 서브쿼리.
@@ -432,6 +434,7 @@ export const GET = route(async (request: Request) => {
   const guard = requireBusinessActor(auth.auth, "read");
   if (guard) return guard;
 
+  const outputLocale = await resolveRequestLocale(request, auth.auth);
   const parsed = parseFilters(new URL(request.url), auth.auth.userId);
   if ("error" in parsed && parsed.error) return badRequest("invalid_filter", parsed.error);
   const {
@@ -689,7 +692,9 @@ export const GET = route(async (request: Request) => {
       // 남긴다(켜져 있으면 필터가 실제로 작동하므로 안내가 필요 없다).
       ...(includeDryRun
         ? {}
-        : { includeDryRunNote: "드라이런 런(is_dry_run=1)은 기본 제외입니다 — includeDryRun=1 로 포함하세요." }),
+        : {
+            includeDryRunNote: translateProseRef(prose("payload.flows.runs.include_dry_run_note"), outputLocale),
+          }),
       counts: { processRuns: processRuns.length, llmCalls: llmCalls.length, searchRuns: searchRuns.length },
       nextBefore: {
         processRuns:

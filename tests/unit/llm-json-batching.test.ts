@@ -36,9 +36,9 @@ describe("extractJsonArrays", () => {
     const body = obj([item("a")]);
     for (const text of [
       body,
-      "```json\n" + body + "\n```",
-      "다음은 제안입니다.\n" + body + "\n검토하세요.",
-      "```\n" + body + "\n```\n끝",
+      `\`\`\`json\n${body}\n\`\`\``,
+      `다음은 제안입니다.\n${body}\n검토하세요.`,
+      `\`\`\`\n${body}\n\`\`\`\n끝`,
     ]) {
       const r = J.extractJsonArrays(text, ["rows"]);
       expect(r.category).toBe("ok");
@@ -60,13 +60,13 @@ describe("extractJsonArrays", () => {
   });
   test("braces inside strings and escaped quotes do not break the scan", () => {
     const rows = [item("a", { requiredLevel: '설비 {핵심} "라인" 운영' }), item("b")];
-    const text = "머리말 " + obj(rows).slice(0, -2); // drop the closing ]} -> truncated after the last item
+    const text = `머리말 ${obj(rows).slice(0, -2)}`; // drop the closing ]} -> truncated after the last item
     const r = J.extractJsonArrays(text, ["rows"]);
     expect(r.arrays.rows.map((x: any) => x.id)).toEqual(["a", "b"]);
   });
   test("one invalid item among valid ones: the valid items survive", () => {
     const r = J.extractJsonArrays(
-      '{"rows":[' + JSON.stringify(item("a")) + ', 7, "x", {"id": oops}, ' + JSON.stringify(item("b")) + "]}",
+      `{"rows":[${JSON.stringify(item("a"))}, 7, "x", {"id": oops}, ${JSON.stringify(item("b"))}]}`,
       ["rows"],
     );
     expect(r.arrays.rows.map((x: any) => x.id)).toEqual(["a", "b"]);
@@ -282,7 +282,7 @@ describe("runRequirementDraft with a fake LLM", () => {
     const kinds: string[] = [];
     const call = async (messages: any[]) => {
       const u = messages.at(-1).content as string;
-      if (u.includes("newRows로 제안")) {
+      if (u.includes("as newRows")) {
         kinds.push("new");
         expect(u).toContain("역량 1"); // existing names for de-duplication
         return ok(

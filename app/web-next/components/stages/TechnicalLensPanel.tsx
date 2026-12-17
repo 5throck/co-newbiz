@@ -9,21 +9,21 @@
 // blocks a gate.
 import { useEffect, useState } from "react";
 import { api } from "../../lib/api.ts";
-import { LENS_VIEW } from "../../lib/s8-lens-status.ts";
+import { lensCard } from "../../lib/s8-lens-status.ts";
 import type { S8LensSummary } from "../../lib/s8-lens-summary.ts";
 import type { LensItemView } from "../../lib/technical-lens.ts";
 import {
-  ROLLUP_LABEL,
   TECHNICAL_EVIDENCE_BASE,
   constituentsOf,
   ddItemStatusView,
   indexDdItems,
   rollupConstituentStatuses,
+  rollupLabel,
   type DdItemLookup,
   type TechnicalItemKey,
 } from "../../lib/technical-item-constituents.ts";
 import { CapabilityAttainabilityPanel } from "./CapabilityAttainabilityPanel.tsx";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 
 const S9_ITEM_KEYS = new Set<string>(["T2", "T3", "T4", "T5"]);
 type DdDomainsPayload = {
@@ -32,6 +32,7 @@ type DdDomainsPayload = {
 
 export function TechnicalLensPanel({ projectId }: { projectId: string }) {
   const t = useTranslations("stages.s8.technicalLens");
+  const locale = useLocale();
   const [data, setData] = useState<S8LensSummary | null>(null);
   const [ddIndex, setDdIndex] = useState<Map<string, DdItemLookup> | null>(null);
   const [tab, setTab] = useState("T1");
@@ -79,7 +80,7 @@ export function TechnicalLensPanel({ projectId }: { projectId: string }) {
             data-testid="tech-item-tabs"
           >
             {items.map((it) => {
-              const v = LENS_VIEW[it.status];
+              const v = lensCard(it.status, locale);
               const selected = active?.key === it.key;
               return (
                 <button
@@ -134,6 +135,7 @@ export function TechnicalLensPanel({ projectId }: { projectId: string }) {
 /** One S9 checklist item row: live state chip + text + owning DD tab. */
 function ConstituentRow({ c }: { c: DdItemLookup | { id: string; missing: true } }) {
   const t = useTranslations("stages.s8.technicalLens");
+  const locale = useLocale();
   if ("missing" in c) {
     return (
       <li className="text-[color:var(--muted-fg)]">
@@ -142,7 +144,7 @@ function ConstituentRow({ c }: { c: DdItemLookup | { id: string; missing: true }
       </li>
     );
   }
-  const v = ddItemStatusView(c.status);
+  const v = ddItemStatusView(c.status, locale);
   return (
     <li>
       <span className={`status-chip ${v.cls} mr-1`}>
@@ -167,7 +169,8 @@ function TechItemVerdictView({
   ddIndex: Map<string, DdItemLookup> | null;
 }) {
   const t = useTranslations("stages.s8.technicalLens");
-  const v = LENS_VIEW[item.status];
+  const locale = useLocale();
+  const v = lensCard(item.status, locale);
   const rows = ddIndex ? constituentsOf(item.key as TechnicalItemKey, ddIndex) : [];
   // ADR-0160 addendum b: a constituent the workspace scope excludes (N/X) is not rendered
   // by its S9 tab and takes no judgement — the mirror here treats it as absent, never
@@ -193,7 +196,7 @@ function TechItemVerdictView({
               className="ml-2 text-[length:var(--fs-caption)] font-normal text-[color:var(--muted-fg)]"
               data-testid={`tech-item-rollup-${item.key}`}
             >
-              {t("item")} {ROLLUP_LABEL[rollup.status]} ({rollup.judged}/{rollup.total} {t("judgement")}
+              {t("item")} {rollupLabel(rollup.status, locale)} ({rollup.judged}/{rollup.total} {t("judgement")}
             </span>
           )}
         </h4>
@@ -254,6 +257,7 @@ function PairingView({
   ddIndex: Map<string, DdItemLookup> | null;
 }) {
   const t = useTranslations("stages.s8.technicalLens");
+  const locale = useLocale();
   const basis = (it: LensItemView) =>
     it.key === "T1"
       ? t("fromTheRequiredCapabilityJudgement")

@@ -1,9 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { api, type GlossaryTermSummary } from "../../lib/api.ts";
 import { dedupTermNames, glossaryCategoryLabel } from "../../lib/labels.ts";
+import { masterLocale } from "../../i18n/config.ts";
 
 // 용어집 (Glossary) — 목록 카드(정의 미리보기 포함) + 클릭 시 상세 사이드
 // 패널(정의·중요성·별칭·관련 용어·사용 프로시저/스킬·소유 에이전트). 상세는
@@ -155,6 +156,7 @@ function GlossaryDetailPanel({
 }) {
   const t = useTranslations("pages.glossary");
   const tc = useTranslations("common");
+  const locale = useLocale();
   if (!detail) {
     return (
       <aside className="glossary-detail" aria-label={t("detailAriaEmpty")}>
@@ -177,13 +179,14 @@ function GlossaryDetailPanel({
           <span className="dd-category-badge ml-2">{glossaryCategoryLabel(detail.category).label}</span>
         )}
       </p>
+      {locale !== masterLocale && <p className="glossary-fallback-note">{t("koreanOnlyNotice")}</p>}
       <section aria-label={t("secDefinition")}>
         <h3>{t("secDefinition")}</h3>
-        <p>{detail.definition_ko || "—"}</p>
+        <p lang={masterLocale}>{detail.definition_ko || "—"}</p>
       </section>
       <section aria-label={t("secWhy")}>
         <h3>{t("secWhy")}</h3>
-        <p>{detail.why_it_matters_ko || "—"}</p>
+        <p lang={masterLocale}>{detail.why_it_matters_ko || "—"}</p>
       </section>
       {detail.aliases && detail.aliases.length > 0 && (
         <section aria-label={t("secAliases")}>

@@ -3,6 +3,7 @@ import { authenticate, requireBusinessActor } from "../../../../../../lib/auth.t
 import { notFound, ok } from "../../../../../../lib/envelope.ts";
 import { parseProfileEvidenceBody } from "../../../../../../lib/profile-evidence-input.ts";
 import { appendAudit } from "../../../../../../../../db/lib/access-control.ts";
+import { resolveRequestLocale } from "../../../../../../lib/request-locale.ts";
 import { getDb } from "../../../../../../../../db/client.ts";
 import { resolveMemberSubject, startCompanyProfilePipeline } from "../../../../../../lib/company-profile-pipeline.ts";
 
@@ -16,6 +17,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ mem
   if (denied) return denied;
   const { memberId } = await params;
   const db = getDb();
+  const outputLocale = await resolveRequestLocale(request, ctx, { db });
   const member = db.query("SELECT id, company_name FROM company_group_member WHERE id = ?").get(memberId) as {
     id: string;
     company_name: string;
@@ -36,6 +38,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ mem
   startCompanyProfilePipeline(db, resolveMemberSubject(db, memberId), ctx.userId, {
     sourceUrls: evidence.sourceUrls,
     companyNote: evidence.companyNote,
+    outputLocale,
   });
   return ok({ member_id: memberId, company: member.company_name, status: "in_progress" });
 }

@@ -146,7 +146,9 @@ function TurnRow({ tr, t }: { tr: Translator; t: TurnView }) {
           <span className="status-chip status-green">{tr(`${T}.human`)}</span>
         ) : null}
         {kind !== "chair" && kind !== "close" && kind !== "pass" && (
-          <span className="font-semibold">{speakerLabel(tr, t)}</span>
+          <span className="font-semibold" data-i18n-exempt="user-data">
+            {speakerLabel(tr, t)}
+          </span>
         )}
         <span className="text-[color:var(--muted-fg)]">{moveLabel(tr, t.move)}</span>
         {t.addressedTo && (
@@ -205,7 +207,11 @@ function TurnRow({ tr, t }: { tr: Translator; t: TurnView }) {
         </p>
       )}
 
-      {showBody && <p className="whitespace-pre-wrap text-[length:var(--fs-caption)] m-0">{t.utteranceMd}</p>}
+      {showBody && (
+        <p className="whitespace-pre-wrap text-[length:var(--fs-caption)] m-0" data-i18n-exempt="user-data">
+          {t.utteranceMd}
+        </p>
+      )}
     </li>
   );
 }
@@ -242,7 +248,9 @@ export function AttendeeLine({
         {items.map((p, i) => (
           <Fragment key={p.seat}>
             {i > 0 && ", "}
-            <span title={p.reason || undefined}>{p.name}</span>
+            <span title={p.reason || undefined} data-i18n-exempt="user-data">
+              {p.name}
+            </span>
           </Fragment>
         ))}
       </p>
@@ -251,7 +259,7 @@ export function AttendeeLine({
           <summary className="text-[length:var(--fs-caption)] cursor-pointer text-[color:var(--muted-fg)]">
             {tr(`${T}.participants.reasons`)}
           </summary>
-          <p className="m-0 mt-1 pl-2 text-[length:var(--fs-caption)]">
+          <p className="m-0 mt-1 pl-2 text-[length:var(--fs-caption)]" data-i18n-exempt="user-data">
             {withReason.map((p) => `${p.name} — ${p.reason}`).join("; ")}
           </p>
         </details>

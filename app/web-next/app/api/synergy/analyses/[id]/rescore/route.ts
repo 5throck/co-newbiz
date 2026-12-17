@@ -9,6 +9,8 @@ import { appendAudit } from "../../../../../../../../db/lib/access-control.ts";
 import { authenticate, requireBusinessActor } from "../../../../../../lib/auth.ts";
 import { fail, notFound, ok } from "../../../../../../lib/envelope.ts";
 import { rescoreLatestVersion, type RescoreError } from "../../../../../../lib/synergy-rescore.ts";
+import { resolveRequestLocale } from "../../../../../../lib/request-locale.ts";
+import { stageText } from "../../../../../../lib/stage-prose.ts";
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = authenticate(request);
@@ -20,9 +22,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (denied) return denied;
   const { id } = await params;
   const db = getDb();
+  const outputLocale = await resolveRequestLocale(request, ctx, { db });
   if (!db.query("SELECT id FROM synergy_analysis WHERE id = ?").get(id)) return notFound();
   try {
-    const result = await rescoreLatestVersion(db, id, ctx.userId);
+    const result = await rescoreLatestVersion(db, id, ctx.userId, { outputLocale });
     appendAudit(db, {
       actor: ctx.userId,
       action: "synergy.rescore",
@@ -32,7 +35,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     return ok(
       {
         ...result,
-        message: `v${result.versionNo}로 재계산했습니다 — 권고 ${result.score ?? "산출 불가"}점 (${result.method}). 점수가 바뀌면 기존 사람 확정은 무효화됩니다.`,
+        message: stageText(outputLocale, "s3", "synergy.rescore.message", {
+          versionNo: result.versionNo,
+          score: result.score ?? stageText(outputLocale, "s3", "synergy.score.unavailable"),
+          method: result.method,
+        }),
       },
       201,
     );

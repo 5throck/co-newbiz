@@ -8,6 +8,9 @@ import {
   deterministicCaseYearTable,
   deterministicCashflows,
   resolveBusinessCaseParamsDefaults,
+  runSeededSimulation,
+  koreanProfitTaxes,
+  buildS8JobSpec,
   type BusinessCaseParams,
   type CaseInputs,
 } from "../../app/web-next/lib/business-case-generator.ts";
@@ -111,6 +114,87 @@ describe("deterministicCaseYearTable (재무분석 탭 데이터)", () => {
     expect(pinned.npv).not.toBe(same.npv);
   });
 
+  test("working capital is a separate scheduled cash outflow in deterministic and stochastic results", () => {
+    const inputs = inputsFor("s5_pnl");
+    const baseline = deterministicCaseYearTable(inputs, "base");
+    const withWorkingCapital = inputsFor("s5_pnl", {
+      bcParams: {
+        ...resolveBusinessCaseParamsDefaults(),
+        investmentBasis: "s5_pnl",
+        workingCapitalOutflowKrwM: [100, 200],
+      },
+    });
+    const result = deterministicCaseYearTable(withWorkingCapital, "base");
+    expect(result.rows[1].workingCapitalOutflow).toBe(100);
+    expect(result.rows[1].opex).toBe(baseline.rows[1].opex);
+    expect(result.rows[1].fcf).toBeCloseTo(baseline.rows[1].fcf - 100, 8);
+    expect(result.rows[2].fcf).toBeCloseTo(baseline.rows[2].fcf - 200, 8);
+    expect(result.rows[5].fcf).toEqual(baseline.rows[5].fcf);
+    const presentValue = 100 / 1.08 + 200 / 1.08 ** 2;
+    expect(baseline.npv - result.npv).toBeCloseTo(presentValue, 1);
+    expect(runSeededSimulation(inputs, "base").p50 - runSeededSimulation(withWorkingCapital, "base").p50).toBeCloseTo(
+      presentValue,
+      8,
+    );
+  });
+
+  test("Korean profit tax uses separate progressive national and local rates", () => {
+    expect(koreanProfitTaxes(-100)).toEqual({ national: 0, local: 0 });
+    expect(koreanProfitTaxes(200)).toEqual({ national: 20, local: 2 });
+    expect(koreanProfitTaxes(250)).toEqual({ national: 30, local: 3 });
+    expect(koreanProfitTaxes(20_100)).toEqual({ national: 4_002, local: 400.2 });
+    expect(koreanProfitTaxes(300_100)).toEqual({ national: 65_605, local: 6_560.5 });
+  });
+
+  test("a taxable S5 P&L deducts taxes from cash flow without treating capex or working capital as tax deductions", () => {
+    const inputs = inputsFor("s5_pnl");
+    const testInputs = inputsFor("s5_pnl", {
+      bcParams: {
+        ...resolveBusinessCaseParamsDefaults(),
+        investmentBasis: "s5_pnl",
+        captureRate: 0.15,
+        workingCapitalOutflowKrwM: [100],
+      },
+    });
+    const untaxed = deterministicCaseYearTable(testInputs, "base");
+    const taxedInputs = { ...testInputs, bcParams: { ...testInputs.bcParams!, profitTaxMode: 1 as const } };
+    const taxed = deterministicCaseYearTable(taxedInputs, "base");
+    const y2 = taxed.rows[2];
+    const expected = koreanProfitTaxes(y2.revenue * y2.utilization - y2.opex);
+    expect(y2.nationalProfitTax).toBeCloseTo(expected.national, 8);
+    expect(y2.localProfitTax).toBeCloseTo(expected.local, 8);
+    expect(y2.fcf).toBeCloseTo(untaxed.rows[2].fcf - expected.national - expected.local, 8);
+    expect(taxed.wacc).toBe(inputs.wacc.value);
+    expect(taxed.npv).toBeLessThan(untaxed.npv);
+    expect(runSeededSimulation(taxedInputs, "base").p50).toBeLessThan(runSeededSimulation(testInputs, "base").p50);
+  });
+
+  test("unconfirmed utilization after Y5 is capped while explicit Y5 is preserved", () => {
+    const input = inputsFor("s5_pnl", {
+      bcParams: { ...resolveBusinessCaseParamsDefaults(), horizonYears: 7, rampUp: [0.4, 0.7, 0.9, 1, 0.95] },
+    });
+    const result = deterministicCaseYearTable(input, "base");
+    expect(result.rows.slice(5).map((row) => row.utilization)).toEqual([0.95, 0.85, 0.85]);
+  });
+
+  test("custom rates share the operating profit proxy and are recorded in the snapshot", () => {
+    const input = inputsFor("s5_pnl");
+    const params = { ...resolveBusinessCaseParamsDefaults(), investmentBasis: "s5_pnl" as const, captureRate: 0.2 };
+    const without = { ...input, bcParams: params };
+    const customProfitTaxRates = { nationalPct: 18, localPct: 1.5, rationale: "Tax source" };
+    const withTax = { ...input, bcParams: { ...params, profitTaxMode: 2 as const, customProfitTaxRates } };
+    const result = deterministicCaseYearTable(withTax, "base");
+    const untaxed = deterministicCaseYearTable(without, "base");
+    for (const row of result.rows.slice(1)) {
+      const profit = Math.max(0, row.revenue * row.utilization - row.opex);
+      expect(row.nationalProfitTax).toBeCloseTo(profit * 0.18, 8);
+      expect(row.localProfitTax).toBeCloseTo(profit * 0.015, 8);
+      expect(row.fcf).toBeCloseTo(untaxed.rows[row.year].fcf - profit * 0.195, 8);
+    }
+    expect(buildS8JobSpec(withTax, "base").profit_tax).toMatchObject(customProfitTaxRates);
+    expect(runSeededSimulation(withTax, "base").p50).toBeLessThan(runSeededSimulation(without, "base").p50);
+  });
+
   test("s5_pnl keeps the utilization-into-revenue break-even form", () => {
     const pnl = inputsFor("s5_pnl");
     const t = deterministicCaseYearTable(pnl, "base");
@@ -125,8 +209,14 @@ describe("S8 tab restructure: 재무분석 → 대상회사 + 신규 재무분�
 
   test("stage-tabs carries 대상회사 (renamed) and the new 재무분석(bep) sub-tab", () => {
     const src = read("app/web-next/lib/stage-tabs.ts");
-    expect(src).toContain('label: "대상회사"');
-    expect(src).toContain('query: "bep", label: "재무분석"');
+    const koCatalog = JSON.parse(read("app/web-next/locales/ko.json")) as Record<string, any>;
+    expect(src).toContain('seg: "/wacc", label: "WACC"'); // static acronym stays inline
+    expect(src).toContain('query: "bep"');
+    expect(src).toContain('labelKey: tabKey("bep")');
+    expect(koCatalog.components.stageTabs.tab.bep).toBe("재무분석");
+    expect(src).toContain('query: "financial-model"');
+    expect(src).toContain('labelKey: tabKey("financialModel")');
+    expect(koCatalog.components.stageTabs.tab.financialAnalysis).toBe("대상회사");
     const goals = read("app/web-next/lib/business-goals-view.ts");
     expect(goals).toContain('"bep"');
     expect(goals).toContain('"financial-analysis", "bep", "params"');

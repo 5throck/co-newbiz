@@ -3,6 +3,8 @@
 import dynamic from "next/dynamic";
 import type { EChartsOption } from "echarts";
 import { useChartTheme } from "../lib/echarts-theme.ts";
+import { formatNumber, formatPct } from "../lib/format.ts";
+import { useLocale } from "next-intl";
 
 const ReactECharts = dynamic(() => import("echarts-for-react"), { ssr: false });
 
@@ -25,6 +27,7 @@ export function RoicWaterfallChart({
   numberFormat?: "amount" | "percent";
 }) {
   const ct = useChartTheme();
+  const locale = useLocale();
   const bars = steps.filter((s) => s.kind !== "pct");
   const base: number[] = [];
   const vals: number[] = [];
@@ -57,8 +60,8 @@ export function RoicWaterfallChart({
         const raw = bars[p.dataIndex];
         const display =
           numberFormat === "percent" || raw.kind === "pct"
-            ? `${(raw.value * 100).toFixed(2)}%`
-            : raw.value.toLocaleString("ko-KR");
+            ? formatPct(raw.value, { locale })
+            : formatNumber(raw.value, locale);
         return `${p.name}<br/>${display}`;
       },
     },
@@ -73,7 +76,7 @@ export function RoicWaterfallChart({
       axisLabel: {
         color: ct.muted,
         fontSize: 11,
-        formatter: numberFormat === "percent" ? (v: number) => `${(v * 100).toFixed(1)}%` : undefined,
+        formatter: numberFormat === "percent" ? (v: number) => formatPct(v, { locale }) : undefined,
       },
     },
     series: [

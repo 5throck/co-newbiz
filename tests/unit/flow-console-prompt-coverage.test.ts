@@ -12,7 +12,7 @@
  *    chip, dry-run action or exclusion reason, usage, ledger deep link, text viewer.
  */
 import { describe, expect, test } from "bun:test";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { PM_CATALOG, type PmCatalogEntry } from "../../app/web-next/lib/pm-catalog.generated.ts";
 import { SPEC_STAGES } from "../../app/web-next/lib/spec-activities.generated.ts";
@@ -30,14 +30,9 @@ const registryKeys = registryEntries.filter((p) => (p.kind ?? "prompt") !== "fra
 const fragmentEntries = registryEntries.filter((p) => p.kind === "fragment");
 
 /** Prompt sources that call an LLM but are NOT registry prompts yet, so the console cannot show
- *  them. A separate migration moves them into prompts.json; until then they are documented here
- *  (and the test below pins that they still bypass the registry). */
-const KNOWN_UNREGISTERED_PROMPT_SOURCES: Array<{ file: string; reason: string }> = [
-  {
-    file: "app/web-next/lib/review/ai-second.ts",
-    reason: "AI-2nd reviewer builds its system prompt inline (locale-switched); no registry entry yet",
-  },
-];
+ *  them. PR 16 migrated the last exception (lib/review/ai-second.ts) into the registry, so the
+ *  allowlist is empty and stays pinned empty. */
+const KNOWN_UNREGISTERED_PROMPT_SOURCES: Array<{ file: string; reason: string }> = [];
 
 /** Keys the blueprint payload would place on an activity row (mirrors GET /api/flows). */
 function activityPromptKeys(): Set<string> {
@@ -128,14 +123,11 @@ describe("console prompt coverage — every registry prompt is visible", () => {
     expect(groups[1]!.prompts.every((p) => p.key.startsWith("committee."))).toBe(true);
   });
 
-  test("known unregistered prompt sources are documented, exist, and still bypass the registry", () => {
-    for (const { file, reason } of KNOWN_UNREGISTERED_PROMPT_SOURCES) {
-      expect(reason.length).toBeGreaterThan(10);
-      expect(existsSync(join(ROOT, file))).toBe(true);
-      const src = readFileSync(join(ROOT, file), "utf8");
-      // Once the source reads the registry it is no longer an exception — drop it from the allowlist.
-      expect(/systemMessage\(|promptAgent\(|PROMPTS\[|prompts\.generated/.test(src)).toBe(false);
-    }
+  test("no unregistered prompt sources remain and ai-second reads the registry", () => {
+    expect(KNOWN_UNREGISTERED_PROMPT_SOURCES).toEqual([]);
+    const src = readFileSync(join(ROOT, "app/web-next/lib/review/ai-second.ts"), "utf8");
+    expect(src).toMatch(/renderPrompt\(\s*"review\.ai_second"/);
+    expect(/systemMessage\(|promptSystem\(/.test(src)).toBe(false);
   });
 
   test("ledger attribution: purposes are unique per group (a shared purpose never spans groups)", () => {

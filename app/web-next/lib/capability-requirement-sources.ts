@@ -9,6 +9,8 @@
 import { ulid } from "../../../db/lib/ulid.ts";
 import { gapSourceLabel, type CapabilityGapRow, type GapSource } from "./capability-gap.ts";
 import { normalizeSketchV2 } from "./sketch-schema.ts";
+import { defaultLocale } from "../i18n/config.ts";
+import { stageText } from "./stage-prose.ts";
 
 export type RequirementSourceKind = Extract<GapSource, "synergy_area" | "s2_sketch" | "s1_factors">;
 export const REQUIREMENT_SOURCE_KINDS: RequirementSourceKind[] = ["synergy_area", "s2_sketch", "s1_factors"];
@@ -40,9 +42,9 @@ export interface RequirementSourceInput {
 }
 
 const SOURCE_NAME: Record<RequirementSourceKind, string> = {
-  synergy_area: "시너지 영역",
-  s2_sketch: "S2 스케치",
-  s1_factors: "S1 요인",
+  synergy_area: "synergy area",
+  s2_sketch: "S2 sketch",
+  s1_factors: "S1 factors",
 };
 const clip = (v: unknown, cap: number): string =>
   String(v ?? "")
@@ -109,14 +111,14 @@ function sketchBlock(sketchJson: string | null | undefined): SourceBlock | null 
   const required = strList(raw.requiredCapabilities, 20, 200);
   const lines: string[] = [];
   const names = [...required];
-  if (required.length > 0) lines.push(`필요 역량(스케치 기재): ${required.join(" / ")}`);
+  if (required.length > 0) lines.push(`Required capabilities (stated in the sketch): ${required.join(" / ")}`);
   if (raw.schema === 2) {
     const sk = normalizeSketchV2(raw);
     const blocks: Array<[string, string[]]> = [
-      ["핵심 활동", sk.canvas.keyActivities.map((i) => clip(i.text, 120))],
-      ["핵심 자원", sk.canvas.keyResources.map((i) => clip(i.text, 120))],
-      ["핵심 파트너", sk.canvas.keyPartners.map((i) => clip(i.text, 120))],
-      ["가치 제안", sk.canvas.valuePropositions.map((i) => clip(i.text, 120))],
+      ["Key activities", sk.canvas.keyActivities.map((i) => clip(i.text, 120))],
+      ["Key resources", sk.canvas.keyResources.map((i) => clip(i.text, 120))],
+      ["Key partners", sk.canvas.keyPartners.map((i) => clip(i.text, 120))],
+      ["Value propositions", sk.canvas.valuePropositions.map((i) => clip(i.text, 120))],
     ];
     for (const [label, items] of blocks) if (items.length > 0) lines.push(`${label}: ${items.join(" / ")}`);
     if (names.length === 0)
@@ -128,7 +130,7 @@ function sketchBlock(sketchJson: string | null | undefined): SourceBlock | null 
   if (lines.length === 0) return null;
   return {
     kind: "s2_sketch",
-    heading: "[S2 비즈니스 모델 스케치]",
+    heading: "[S2 business model sketch]",
     text: lines.join("\n"),
     names: names.filter(Boolean).slice(0, 10),
   };
@@ -150,16 +152,16 @@ function factorsBlock(input: RequirementSourceInput): SourceBlock | null {
   // Content test: the name / market scope alone are not evidence of what the business needs.
   if (opportunity.length === 0 && risk.length === 0 && !rationale) return null;
   const lines = [
-    `기회명: ${clip(input.oppName, 120)}`,
-    ...(input.marketScope?.trim() ? [`시장 범위: ${clip(input.marketScope, 120)}`] : []),
-    ...(input.valueChainNode?.trim() ? [`가치사슬 노드: ${clip(input.valueChainNode, 120)}`] : []),
-    ...(rationale ? [`근거: ${rationale}`] : []),
-    ...(opportunity.length > 0 ? [`기회 요인: ${opportunity.join(" / ")}`] : []),
-    ...(risk.length > 0 ? [`위험 요인: ${risk.join(" / ")}`] : []),
+    `Opportunity: ${clip(input.oppName, 120)}`,
+    ...(input.marketScope?.trim() ? [`Market scope: ${clip(input.marketScope, 120)}`] : []),
+    ...(input.valueChainNode?.trim() ? [`Value-chain node: ${clip(input.valueChainNode, 120)}`] : []),
+    ...(rationale ? [`Rationale: ${rationale}`] : []),
+    ...(opportunity.length > 0 ? [`Opportunity factors: ${opportunity.join(" / ")}`] : []),
+    ...(risk.length > 0 ? [`Risk factors: ${risk.join(" / ")}`] : []),
   ];
   return {
     kind: "s1_factors",
-    heading: "[S1 요인·기회 정보]",
+    heading: "[S1 factors and opportunity information]",
     text: lines.join("\n"),
     names: opportunity.map((o) => clip(o, 80)).slice(0, 3),
   };
@@ -174,11 +176,11 @@ export function buildRequirementSources(input: RequirementSourceInput): SourceBl
   if (areas.length > 0) {
     out.push({
       kind: "synergy_area",
-      heading: "[S3 연계 시너지 영역 — 선별 우선]",
+      heading: "[S3 linked synergy areas — shortlist priority]",
       text: areas
         .map(
           (a, i) =>
-            `${i + 1}. ${a.area}${a.shortlist ? " (선별)" : ""} — 기회: ${a.opportunity ?? "—"} · 위험: ${a.risk ?? "—"}`,
+            `${i + 1}. ${a.area}${a.shortlist ? " (shortlisted)" : ""} — opportunity: ${a.opportunity ?? "—"} · risk: ${a.risk ?? "—"}`,
         )
         .join("\n"),
       names: areas.map((a) => a.area.trim()),
@@ -192,8 +194,15 @@ export function buildRequirementSources(input: RequirementSourceInput): SourceBl
 }
 
 /** "근거: 시너지 영역·S2 스케치" — which sources the proposal was based on. */
-export function sourcesUsedNote(blocks: Array<Pick<SourceBlock, "kind">>): string {
-  return blocks.length > 0 ? `근거: ${blocks.map((b) => SOURCE_NAME[b.kind]).join("·")}` : "";
+export function sourcesUsedNote(
+  blocks: Array<Pick<SourceBlock, "kind">>,
+  outputLocale: string | null = defaultLocale,
+): string {
+  if (blocks.length === 0) return "";
+  const sources = blocks
+    .map((b) => stageText(outputLocale, "s3", `requirement.source.${b.kind}`))
+    .join(stageText(outputLocale, "s3", "requirement.source.separator"));
+  return stageText(outputLocale, "s3", "requirement.sources_used", { sources });
 }
 
 /** Precise 400 text when there is neither a row nor any source. */

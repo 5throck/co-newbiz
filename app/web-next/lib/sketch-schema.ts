@@ -8,12 +8,14 @@
 //           one of the Blue Ocean ERRC actions — the item's blue-ocean move.
 //   marketEntry / scenarios / keyRisks: carried over from v1.
 
+import { catalogText, isProseRef, type ProseValue } from "./localization/prose.ts";
+
 export type ErrcAction = "eliminate" | "reduce" | "raise" | "create";
 
 export interface SketchItem {
-  text: string;
+  text: ProseValue;
   action?: ErrcAction;
-  why?: string;
+  why?: ProseValue;
 }
 
 export type SketchBlockKey =
@@ -31,23 +33,31 @@ export interface SketchV2 {
   schema: 2;
   canvas: Record<SketchBlockKey, SketchItem[]>;
   /** 블록 배치 위치를 특정할 수 없는 ERRC 항목의 보관 영역 (선택). */
-  errc?: Partial<Record<ErrcAction, Array<{ item: string; why?: string }>>>;
-  marketEntry: string[];
-  scenarios: Array<{ name: string; assumption: string }>;
-  keyRisks: string[];
+  errc?: Partial<Record<ErrcAction, Array<{ item: ProseValue; why?: ProseValue }>>>;
+  marketEntry: ProseValue[];
+  scenarios: Array<{ name: ProseValue; assumption: ProseValue }>;
+  keyRisks: ProseValue[];
+}
+
+function blockLabel(key: SketchBlockKey, locale = "ko"): string {
+  return catalogText(locale, `payload.sketch_block.${key}`);
 }
 
 export const SKETCH_BLOCK_LABELS: Record<SketchBlockKey, string> = {
-  keyPartners: "핵심 파트너",
-  keyActivities: "핵심 활동",
-  keyResources: "핵심 자원",
-  valuePropositions: "가치 제안",
-  customerRelationships: "고객 관계",
-  channels: "채널",
-  customerSegments: "고객 세그먼트",
-  costStructure: "비용 구조",
-  revenueStreams: "수익 스트림",
+  keyPartners: blockLabel("keyPartners"),
+  keyActivities: blockLabel("keyActivities"),
+  keyResources: blockLabel("keyResources"),
+  valuePropositions: blockLabel("valuePropositions"),
+  customerRelationships: blockLabel("customerRelationships"),
+  channels: blockLabel("channels"),
+  customerSegments: blockLabel("customerSegments"),
+  costStructure: blockLabel("costStructure"),
+  revenueStreams: blockLabel("revenueStreams"),
 };
+
+export function sketchBlockLabel(key: SketchBlockKey, locale = "ko"): string {
+  return blockLabel(key, locale);
+}
 
 export const SKETCH_BLOCKS: SketchBlockKey[] = [
   "keyPartners",
@@ -64,34 +74,42 @@ export const SKETCH_BLOCKS: SketchBlockKey[] = [
 const ERRC_ACTIONS: ErrcAction[] = ["eliminate", "reduce", "raise", "create"];
 
 /** Coerce an unknown scalar into a trimmed string — "" when not coercible. */
-const str = (v: unknown): string => {
+const _str = (v: unknown): string => {
   if (typeof v === "string") return v.trim();
   if (typeof v === "number" && Number.isFinite(v)) return String(v);
   return "";
 };
 
-const strArr = (v: unknown, cap = 8): string[] =>
+/** Coerce an unknown scalar into a ProseValue (string or ProseRef) — null when not coercible. */
+const proseStr = (v: unknown): ProseValue | null => {
+  if (isProseRef(v)) return v;
+  if (typeof v === "string") return v.trim() !== "" ? v.trim() : null;
+  if (typeof v === "number" && Number.isFinite(v)) return String(v);
+  return null;
+};
+
+const strArr = (v: unknown, cap = 8): ProseValue[] =>
   Array.isArray(v)
     ? v
-        .filter((x): x is string => typeof x === "string" && x.trim() !== "")
-        .map((x) => x.trim())
+        .map(proseStr)
+        .filter((x): x is ProseValue => x !== null)
         .slice(0, cap)
-    : typeof v === "string" && v.trim() !== ""
-      ? [v.trim()]
-      : [];
+    : (() => {
+        const one = proseStr(v);
+        return one !== null ? [one] : [];
+      })();
 
 /** Coerce one LLM item (string or {text,action,why}) into a normalized SketchItem. */
 function toItem(v: unknown): SketchItem | null {
-  if (typeof v === "string") {
-    return v.trim() !== "" ? { text: v.trim() } : null;
-  }
+  const plain = proseStr(v);
+  if (plain !== null) return { text: plain };
   if (v && typeof v === "object") {
     const o = v as Record<string, unknown>;
-    const text = str(o.text ?? o.item ?? o.value);
+    const text = proseStr(o.text ?? o.item ?? o.value);
     if (!text) return null;
     const action = ERRC_ACTIONS.includes(o.action as ErrcAction) ? (o.action as ErrcAction) : undefined;
-    const why = typeof o.why === "string" && o.why.trim() !== "" ? o.why.trim() : undefined;
-    return action ? { text, action, why: why ?? "" } : { text, ...(why ? { why } : {}) };
+    const why = proseStr(o.why);
+    return action ? { text, action, why: why ?? "" } : { text, ...(why !== null ? { why } : {}) };
   }
   return null;
 }
@@ -117,7 +135,7 @@ export function normalizeSketchV2(raw: unknown): SketchV2 {
   // v2 allows ERRC as a separate object too — fold its items back into the
   // blocks is not possible without placement hints, so it is preserved as a
   // top-level companion the UI renders under the canvas when present.
-  const errc: Partial<Record<ErrcAction, Array<{ item: string; why?: string }>>> = {};
+  const errc: Partial<Record<ErrcAction, Array<{ item: ProseValue; why?: ProseValue }>>> = {};
   for (const action of ERRC_ACTIONS) {
     const list = rawErrc[action];
     if (Array.isArray(list) && list.length > 0) {
@@ -131,8 +149,8 @@ export function normalizeSketchV2(raw: unknown): SketchV2 {
   const scenarios = (Array.isArray(o.scenarios) ? o.scenarios : [])
     .map((s) => {
       const sc = (s ?? {}) as Record<string, unknown>;
-      const name = typeof sc.name === "string" ? sc.name.trim() : "";
-      const assumption = typeof sc.assumption === "string" ? sc.assumption.trim() : "";
+      const name = proseStr(sc.name) ?? "";
+      const assumption = proseStr(sc.assumption) ?? "";
       return { name, assumption };
     })
     .filter((s) => s.name !== "" || s.assumption !== "")

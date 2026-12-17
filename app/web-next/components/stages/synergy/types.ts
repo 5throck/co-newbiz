@@ -66,6 +66,13 @@ export interface SynergyPayload {
   scoreAdjustment?: { delta: number; reason: string } | null;
   /** ADR-0094 — 재사용된 프로파일 딥링크 (상세 재무·SWOT는 /our-company 담당) */
   profileRef?: { kind: "affiliate" | "group"; id: string; label: string; profileVersion: number | null };
+  _localization?: {
+    requested?: string | null;
+    served?: Record<string, string>;
+    fallbacks?: string[];
+    stale?: string[];
+    provenance?: Record<string, string>;
+  } | null;
 }
 export interface SynergyAnalysis {
   id: string;
@@ -93,6 +100,7 @@ export interface SynergyAnalysis {
     changelog: string | null;
     created_by: string;
     created_at: string;
+    legacyProse?: { legacy?: boolean; fields?: string[]; language?: string | null } | null;
   }>;
 }
 

@@ -76,11 +76,20 @@ describe("pm catalog (ADR-0183 D1)", () => {
     // ADR-0204 adds the turn engine's committee.turn / committee.consensus.
     expect(nullAgentKeys).toEqual([
       "committee.agenda",
+      "committee.agenda.prompt",
       "committee.consensus",
+      "committee.consensus.prompt",
       "committee.minutes",
+      "committee.minutes.prompt",
       "committee.minutes_turns",
+      "committee.minutes_turns.prompt",
       "committee.position",
+      "committee.position.prompt",
       "committee.turn",
+      "committee.turn.prompt",
+      "committee.turn.vote",
+      "pm.agent_query",
+      "review.ai_second",
       "s8.business_case_prose",
     ]);
     expect([...DYNAMIC_AGENT_PROMPTS].sort()).toEqual(nullAgentKeys);
@@ -123,7 +132,11 @@ describe("pm catalog (ADR-0183 D1)", () => {
       expect(activity).toBeDefined();
       if (!activity) continue;
       const specRef = `${entry.stageId}.${entry.activityId}`;
-      if (!dual.has(`${entry.promptKey}\u0000${specRef}`)) {
+      const ownerKey =
+        entry.promptKey in TEMPLATES
+          ? (TEMPLATES as Record<string, { parent: string }>)[entry.promptKey].parent
+          : (entry.promptKey as string);
+      if (!dual.has(`${ownerKey}\u0000${specRef}`)) {
         expect(entry.agentKey).toBe(activity.agent);
       }
     }
@@ -136,6 +149,7 @@ describe("pm catalog (ADR-0183 D1)", () => {
   test("dual assignments are exactly the documented set with rationales", () => {
     expect(DUAL_ASSIGNMENTS.map((d) => d.promptKey as string)).toEqual([
       "s3.synergy_fa",
+      "s3.synergy_fa_summary",
       "s11.integrated_insight",
       "s3.attractiveness_recommendation",
       "company_profile.competitor_web_search",
@@ -200,10 +214,10 @@ describe("pm catalog (ADR-0183 D1)", () => {
     for (const [key, purpose] of Object.entries(expected)) {
       const entry = PM_CATALOG[key as keyof typeof PM_CATALOG];
       expect(entry).toBeDefined();
-      expect(entry!.purpose).toBe(purpose);
-      expect(entry!.agentKey).toBe("market-intelligence-agent");
-      expect(entry!.stageId).toBe("S1");
-      expect(entry!.activityId).toBe("data-source-acquisition");
+      expect(entry?.purpose).toBe(purpose);
+      expect(entry?.agentKey).toBe("market-intelligence-agent");
+      expect(entry?.stageId).toBe("S1");
+      expect(entry?.activityId).toBe("data-source-acquisition");
     }
   });
 

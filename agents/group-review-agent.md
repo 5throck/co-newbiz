@@ -10,9 +10,8 @@ formal_name: Group Review Agent
 status: active
 domain: functional
 version: "1.1.1"
-last_updated: "2026-10-26"
+last_updated: 2026-12-17
 tier: high
-model: inherit
 role: Group-level review lead — portfolio fit, intra-group transaction compliance, capital-allocation ranking across concurrent proposals, and S12 venture portfolio monitoring
 color: cyan
 examples:

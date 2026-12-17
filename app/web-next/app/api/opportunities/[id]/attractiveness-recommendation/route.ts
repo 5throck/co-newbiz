@@ -8,7 +8,9 @@ import { authenticate, requireBusinessActor } from "../../../../../lib/auth.ts";
 import { notFound, ok } from "../../../../../lib/envelope.ts";
 import { completeOrFallback, isLlmConfigured } from "../../../../../lib/llm.ts";
 import { route } from "../../../../../lib/route.ts";
-import { promptAgent, systemMessage } from "../../../../../lib/prompts.ts";
+import { renderPrompt } from "../../../../../lib/prompts.ts";
+import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
+import { stageText } from "../../../../../lib/stage-prose.ts";
 import { cagrPromptValue } from "../../../../../lib/sizing-cagr-display.ts";
 import { resolveS1Reference } from "../../../../../lib/s1-reference.ts";
 
@@ -54,6 +56,7 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   }
   const { id } = await params;
   const db = getDb();
+  const outputLocale = await resolveRequestLocale(request, ctx, { db });
   const opp = db
     .query(
       "SELECT id, name, market_scope, value_chain_node, rationale, attractiveness_score, factors_json FROM opportunity WHERE id = ?",
@@ -72,7 +75,7 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   // 매니페스트 (flow.spec S2 inputs): S1 시장 규모·성장 + 가치사슬 + 자기 요인.
   // Design 2026-12-15 D-2: S2 draft reads the opportunity pin first and labels
   // an unpinned industry latest as derived_latest (exploration only).
-  let s1 = "S1 시장분석: 없음";
+  let s1 = "S1 market analysis: none";
   const ref = resolveS1Reference(db, id, { purpose: "industry_market", allowDerivedLatest: true });
   const version =
     ref.version_id && ref.payload
@@ -96,10 +99,10 @@ export const POST = route(async (request: Request, { params }: { params: Promise
           }
         ).matrix ?? {};
       s1 = [
-        `S1 \uAE30\uC900: v${version.version_no ?? "?"}${version.derived ? " (\uCD5C\uC2E0 \uBC84\uC804 \uCC38\uACE0(\uBBF8\uACE0\uC815))" : ""}`,
-        `기준 규모: ${m.anchor?.total ? `$${m.anchor.total.toFixed(2)}B` : "미상"}`,
+        `S1 baseline: v${version.version_no ?? "?"}${version.derived ? " (latest-version reference, unpinned)" : ""}`,
+        `Reference size: ${m.anchor?.total ? `$${m.anchor.total.toFixed(2)}B` : "unknown"}`,
         `CAGR: ${cagrPromptValue(m.consistency)}`,
-        m.competitive?.structure ? `경쟁 구조: ${m.competitive.structure}` : "",
+        m.competitive?.structure ? `Competitive structure: ${m.competitive.structure}` : "",
       ]
         .filter(Boolean)
         .join("\n");
@@ -107,27 +110,29 @@ export const POST = route(async (request: Request, { params }: { params: Promise
       /* keep default */
     }
   }
-  let factors = "요인: 없음";
+  let factors = "Factors: none";
   if (opp.factors_json) {
     try {
       const f = JSON.parse(opp.factors_json) as { opportunity?: string[]; risk?: string[] };
       factors =
         [
-          f.opportunity?.length ? `기회 요인: ${f.opportunity.join(" / ")}` : "",
-          f.risk?.length ? `위험 요인: ${f.risk.join(" / ")}` : "",
+          f.opportunity?.length ? `Opportunity factors: ${f.opportunity.join(" / ")}` : "",
+          f.risk?.length ? `Risk factors: ${f.risk.join(" / ")}` : "",
         ]
           .filter(Boolean)
-          .join("\n") || "요인: 없음";
+          .join("\n") || "Factors: none";
     } catch {
-      factors = "요인: 파싱 실패";
+      factors = "Factors: parse failed";
     }
   }
-  const manifest = ["S1 시장 규모·성장 추정", "가치사슬 구조", "기회·위험 요인"];
+  const manifest = ["S1 market size and growth estimate", "value-chain structure", "opportunity and risk factors"];
   const context = [
-    `기회명: ${opp.name} / 시장: ${opp.market_scope ?? "미정"} / 가치사슬: ${opp.value_chain_node ?? "미정"} / 발굴 근거: ${opp.rationale ?? "없음"}`,
-    opp.attractiveness_score != null ? `현재 기록된 매력도: ${opp.attractiveness_score}` : "현재 기록된 매력도: 없음",
-    `\n[S1 시장 규모·성장]\n${s1}`,
-    `\n[요인]\n${factors}`,
+    `Opportunity: ${opp.name} / Market: ${opp.market_scope ?? "unset"} / Value chain: ${opp.value_chain_node ?? "unset"} / Discovery rationale: ${opp.rationale ?? "none"}`,
+    opp.attractiveness_score != null
+      ? `Currently recorded attractiveness: ${opp.attractiveness_score}`
+      : "Currently recorded attractiveness: none",
+    `\n[S1 market size and growth]\n${s1}`,
+    `\n[Factors]\n${factors}`,
   ].join("\n");
 
   let payload: RecoPayload;
@@ -135,19 +140,14 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   let provider: string | null = null;
   let note: string;
   if (isLlmConfigured()) {
-    const res = await completeOrFallback(
-      [
-        systemMessage("s3.attractiveness_recommendation"),
-        {
-          role: "user" as const,
-          content:
-            "이 기회의 매력도 점수(0-100 정수) 초안과 근거를 작성하세요.\n" +
-            `JSON: {"suggested_score":정수,"rationale_draft":"점수 근거 2~4문장(S1·요인 인용)","key_evidence":["..."],"cautions":["..."]}\n\n${context}`,
-        },
-      ],
-      () => "",
-      { maxTokens: 1200, agent: promptAgent("s3.attractiveness_recommendation") },
-    );
+    const rendered = renderPrompt("s3.attractiveness_recommendation", {
+      outputLocale,
+      params: { context },
+    });
+    const res = await completeOrFallback(rendered.messages, () => "", {
+      maxTokens: 1200,
+      agent: rendered.agent,
+    });
     if (res.source === "llm") {
       const start = res.text.indexOf("{");
       const end = res.text.lastIndexOf("}");
@@ -163,18 +163,18 @@ export const POST = route(async (request: Request, { params }: { params: Promise
         payload = normalize(raw as Record<string, unknown>);
         source = "llm";
         provider = res.provider;
-        note = "LLM 초안 — 반영한 뒤 수정하고 매력도 평가를 기록하는 것은 사람입니다 (경계 #2).";
+        note = stageText(outputLocale, "s3", "attractiveness.note.llm");
       } else {
-        payload = synthesisFallback(opp.attractiveness_score);
-        note = "LLM 응답 파싱 실패 — 결정론 폴백으로 대체했습니다.";
+        payload = synthesisFallback(opp.attractiveness_score, outputLocale);
+        note = stageText(outputLocale, "s3", "attractiveness.note.parse_failed");
       }
     } else {
-      payload = synthesisFallback(opp.attractiveness_score);
-      note = "LLM 호출 실패 — 결정론 폴백으로 대체했습니다.";
+      payload = synthesisFallback(opp.attractiveness_score, outputLocale);
+      note = stageText(outputLocale, "s3", "attractiveness.note.llm_failed");
     }
   } else {
-    payload = synthesisFallback(opp.attractiveness_score);
-    note = "LLM 미구성 — 결정론 폴백(점수 초안 없음). CO_NEWBIZ_LLM_* 구성 후 재생성하세요.";
+    payload = synthesisFallback(opp.attractiveness_score, outputLocale);
+    note = stageText(outputLocale, "s3", "attractiveness.note.unconfigured");
   }
 
   appendAudit(db, {
@@ -186,14 +186,14 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   return ok({ source, provider, note, manifest, recommendation: payload }, 200);
 });
 
-function synthesisFallback(existing: number | null): RecoPayload {
+function synthesisFallback(existing: number | null, outputLocale: string): RecoPayload {
   return {
     suggested_score: null,
     rationale_draft:
       existing != null
-        ? `결정론 폴백 — 현재 기록된 매력도는 ${existing}점입니다. 점수 초안은 LLM 구성 후 생성하거나 요인 근거 위에서 사람이 직접 산출하세요.`
-        : "결정론 폴백 — 데이터만으로 점수를 산출할 수 없어 null입니다. S1 시장분석·요인을 채운 뒤 LLM 초안을 받거나 사람이 직접 평가하세요.",
+        ? stageText(outputLocale, "s3", "attractiveness.fallback.with_score", { score: existing })
+        : stageText(outputLocale, "s3", "attractiveness.fallback.no_score"),
     key_evidence: [],
-    cautions: ["LLM 미구성 또는 실패 — 점수 초안은 포함되지 않았습니다."],
+    cautions: [stageText(outputLocale, "s3", "attractiveness.fallback.caution")],
   };
 }

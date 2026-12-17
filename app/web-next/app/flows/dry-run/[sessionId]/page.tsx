@@ -8,11 +8,12 @@
 import { Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { SectionToolbar } from "../../../../components/layout.tsx";
 import { Button, FilterChip, PageState, PrimaryAction, useToast } from "../../../../components/ui.tsx";
 import { useConfirm } from "../../../../components/crud.tsx";
 import { api, ApiError } from "../../../../lib/api.ts";
+import { promptPurposeText } from "../../../../lib/prompt-purpose-i18n.ts";
 import { ListBackButton } from "../../../../components/ListBackButton.tsx";
 import { CandidateChips, SuggestionResult, SuggestionTrigger, useSuggestion } from "../suggestion-panel.tsx";
 import { AgentCombobox } from "../agent-combobox.tsx";
@@ -56,6 +57,7 @@ const AUTORUN_KEY = (id: string) => `dry-run-autorun:${id}`;
 
 export function DryRunSessionView() {
   const t = useTranslations("pages.flows.dryRunSession");
+  const locale = useLocale();
   const tc = useTranslations("common");
   const tr = useTranslations();
   /** Preference label — resolves the catalog key emitted by flows-view-lib ("—" when unrecorded). */
@@ -391,7 +393,7 @@ export function DryRunSessionView() {
       {/* Sticky summary bar — status badge (icon + text), cost, one primary action. Wraps at narrow widths. */}
       <div className="dry-run-summary-bar">
         <ListBackButton href="/flows/dry-run" label={t("sessionListLink")} />
-        <h1>{session.purpose || t("h1")}</h1>
+        <h1>{session.purpose ? promptPurposeText(session.purpose, locale) : t("h1")}</h1>
         <span className="dry-run-summary-meta">
           <span className={statusChip.cls}>
             <span aria-hidden="true">{statusIcon} </span>
@@ -456,7 +458,9 @@ export function DryRunSessionView() {
               </button>
             </span>
           </MetaRow>
-          <MetaRow label={t("labelPurpose")}>{session.purpose}</MetaRow>
+          <MetaRow label={t("labelPurpose")}>
+            {session.purpose ? promptPurposeText(session.purpose, locale) : "—"}
+          </MetaRow>
           <MetaRow label={t("labelActivity")}>
             {session.activity_id ? (
               <code className="dd-item-id">{session.activity_id}</code>
@@ -696,7 +700,7 @@ export function DryRunSessionView() {
                   className="sizing-new-input sizing-new-input-sm w-full"
                   value={sampleUser}
                   maxLength={500}
-                  placeholder={session.purpose || undefined}
+                  placeholder={session.purpose ? promptPurposeText(session.purpose, locale) : undefined}
                   onChange={(e) => setSampleUser(e.target.value)}
                 />
               </label>

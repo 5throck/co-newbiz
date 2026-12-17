@@ -17,7 +17,11 @@ import type {
   SourcedRegionalReconciliation,
 } from "./market-sourced-regional-model.ts";
 import type { CorrectionScope } from "./sizing-correction.ts";
-import { prose, type ProseValue } from "./localization/prose.ts";
+import { catalogText, prose, type ProseValue } from "./localization/prose.ts";
+
+function ms(locale: string | null | undefined, suffix: string, params: Record<string, string | number> = {}): string {
+  return catalogText(locale ?? "ko", `components.marketSizing.${suffix}`, params);
+}
 import type { SegmentAxis } from "./segment-axis.ts";
 import type { SourceLineage } from "./s1-citation-extract.ts";
 
@@ -25,9 +29,9 @@ export type { MarketGeography, KoreaEvidenceType, SectionScope };
 export { HOME_MARKET_ISO } from "./market-pinning.ts";
 
 export const SEGMENTS = [
-  { code: "construction", label: "건설" },
-  { code: "mining", label: "광산" },
-  { code: "other", label: "기타(철거·리노베이션)" },
+  { code: "construction", label: catalogText("ko", "components.marketSizing.segment.construction") },
+  { code: "mining", label: catalogText("ko", "components.marketSizing.segment.mining") },
+  { code: "other", label: catalogText("ko", "components.marketSizing.segment.other") },
 ] as const;
 /**
  * Industry-agnostic fallback segments (Wave C-3, pilot-009 D-7). Used by the
@@ -36,9 +40,9 @@ export const SEGMENTS = [
  * no `segments` of their own.
  */
 export const GENERIC_SEGMENTS = [
-  { code: "primary_demand", label: "주요 수요처 (분석가 정의 필요)" },
-  { code: "secondary_demand", label: "보조 수요처 (분석가 정의 필요)" },
-  { code: "other_demand", label: "기타 수요처" },
+  { code: "primary_demand", label: catalogText("ko", "components.marketSizing.segment.primary_demand") },
+  { code: "secondary_demand", label: catalogText("ko", "components.marketSizing.segment.secondary_demand") },
+  { code: "other_demand", label: catalogText("ko", "components.marketSizing.segment.other_demand") },
 ] as const;
 export type SegmentCode = (typeof SEGMENTS)[number]["code"];
 
@@ -1118,10 +1122,14 @@ function isSourcedExternalCagrCell(m: ConsistencyMatrixInput, region: string, se
   return false;
 }
 
-export function checkMatrixConsistencyDetailed(m: ConsistencyMatrixInput): {
+export function checkMatrixConsistencyDetailed(
+  m: ConsistencyMatrixInput,
+  locale = "ko",
+): {
   violations: ConsistencyViolation[];
   warnings: ConsistencyWarning[];
 } {
+  const loc = locale;
   const violations: ConsistencyViolation[] = [];
   const warnings: ConsistencyWarning[] = [];
   const regions = m.regions ?? [];
@@ -1135,13 +1143,17 @@ export function checkMatrixConsistencyDetailed(m: ConsistencyMatrixInput): {
     if (isFiniteNumber(r.weight)) weightSum += r.weight;
     else {
       weightFinite = false;
-      violations.push({ code: "WEIGHT_SUM", region: r.code, detail: `가중치가 유한한 수가 아님(${String(r.weight)})` });
+      violations.push({
+        code: "WEIGHT_SUM",
+        region: r.code,
+        detail: ms(loc, "violation.nonfiniteWeight", { value: String(r.weight) }),
+      });
     }
   }
   if (weightFinite && Math.abs(weightSum - 100) > tol.weightSum) {
     violations.push({
       code: "WEIGHT_SUM",
-      detail: `가중치 합계 ${fmt(weightSum)} ≠ 100 (허용 ${fmt(tol.weightSum)})`,
+      detail: ms(loc, "violation.weightSum", { sum: fmt(weightSum), tol: fmt(tol.weightSum) }),
     });
   }
 
@@ -1158,7 +1170,7 @@ export function checkMatrixConsistencyDetailed(m: ConsistencyMatrixInput): {
           code: "MIX_SUM",
           region: r.code,
           segment: seg,
-          detail: `믹스가 유한한 수가 아님(${String(v)})`,
+          detail: ms(loc, "violation.nonfiniteMix", { value: String(v) }),
         });
       }
     }
@@ -1166,7 +1178,7 @@ export function checkMatrixConsistencyDetailed(m: ConsistencyMatrixInput): {
       violations.push({
         code: "MIX_SUM",
         region: r.code,
-        detail: `${r.code} 믹스 합계 ${fmt(mixSum)} ≠ 100 (허용 ${fmt(tol.mixSum)})`,
+        detail: ms(loc, "violation.mixSum", { region: r.code, sum: fmt(mixSum), tol: fmt(tol.mixSum) }),
       });
     }
   }
@@ -1188,7 +1200,7 @@ export function checkMatrixConsistencyDetailed(m: ConsistencyMatrixInput): {
           code: "CELL_SUM",
           region: r.code,
           segment: seg,
-          detail: `기준선 셀이 유한한 수가 아님(${String(v)})`,
+          detail: ms(loc, "violation.nonfiniteBaseline", { value: String(v) }),
         });
       }
     }
@@ -1204,7 +1216,7 @@ export function checkMatrixConsistencyDetailed(m: ConsistencyMatrixInput): {
           code: "CAGR_RANGE",
           region: r.code,
           segment: seg,
-          detail: `CAGR이 유한한 수가 아님(${String(v)})`,
+          detail: ms(loc, "violation.nonfiniteCagr", { value: String(v) }),
         });
       } else if (v < 0 || v > 0.25) {
         // F-4 carve-out: an external segment source's published CAGR is never
@@ -1238,7 +1250,7 @@ export function checkMatrixConsistencyDetailed(m: ConsistencyMatrixInput): {
   if (!anchorValid) {
     violations.push({
       code: "CELL_SUM",
-      detail: `앵커가 0 이하이거나 유한한 수가 아님(${String(anchorTotal)}) — 셀 합계·점유율 검증 불가`,
+      detail: ms(loc, "violation.anchorInvalid", { value: String(anchorTotal) }),
     });
     return { violations, warnings };
   }
@@ -1247,7 +1259,7 @@ export function checkMatrixConsistencyDetailed(m: ConsistencyMatrixInput): {
   if (Math.abs(cellTotal - anchorTotal) > tol.cellSum) {
     violations.push({
       code: "CELL_SUM",
-      detail: `셀 합계 ${fmt(cellTotal)} ≠ 앵커 ${fmt(anchorTotal)} (허용 ${fmt(tol.cellSum)})`,
+      detail: ms(loc, "violation.cellSum", { sum: fmt(cellTotal), anchor: fmt(anchorTotal), tol: fmt(tol.cellSum) }),
     });
   }
   const shareTol = regionShareTolerancePct(regions.length, axis.length, anchorTotal);
@@ -1259,7 +1271,11 @@ export function checkMatrixConsistencyDetailed(m: ConsistencyMatrixInput): {
       violations.push({
         code: "REGION_SHARE",
         region: r.code,
-        detail: `셀 기준 점유율 ${formatPct(share, { unit: "percent" })} ≠ 저장 가중치 ${formatPct(stored, { unit: "percent" })} (허용 ${pctPoints(shareTol, { unit: "percent" })})`,
+        detail: ms(loc, "violation.regionShare", {
+          share: formatPct(share, { unit: "percent" }),
+          stored: formatPct(stored, { unit: "percent" }),
+          tol: pctPoints(shareTol, { unit: "percent" }),
+        }),
       });
     }
   }
@@ -1283,6 +1299,7 @@ export interface SegmentAxisViolation {
 
 export function checkSegmentAxis(
   m: Pick<SizingMatrix, "regions" | "segments" | "baseline2026" | "cagrBase">,
+  locale = "ko",
 ): SegmentAxisViolation[] {
   const violations: SegmentAxisViolation[] = [];
   const regionCodes = new Set((m.regions ?? []).map((r) => r.code));
@@ -1293,7 +1310,7 @@ export function checkSegmentAxis(
     if (typeof rows !== "object" || rows === null) continue;
     for (const [code, row] of Object.entries(rows)) {
       if (!regionCodes.has(code)) {
-        violations.push({ region: code, detail: `${table}에 축 밖 권역 키가 있다: ${code}` });
+        violations.push({ region: code, detail: ms(locale, "violation.axisRegionKey", { table, region: code }) });
         continue;
       }
       for (const seg of Object.keys(row ?? {})) {
@@ -1301,7 +1318,7 @@ export function checkSegmentAxis(
           violations.push({
             region: code,
             segment: seg,
-            detail: `${table}에 축 밖 세그먼트 키가 있다: ${code}/${seg}`,
+            detail: ms(locale, "violation.axisSegmentKey", { table, region: code, segment: seg }),
           });
         }
       }
@@ -1316,7 +1333,7 @@ export function checkSegmentAxis(
         violations.push({
           region: r.code,
           segment: seg,
-          detail: `축 세그먼트 ${seg}의 셀이 ${r.code}에 없다 (${missing.join("·")})`,
+          detail: ms(locale, "violation.axisMissingCell", { segment: seg, region: r.code, missing: missing.join("·") }),
         });
       }
     }
@@ -1531,20 +1548,28 @@ export function weightedMeanCagrOfCells(
 }
 
 export const VALIDATION_STATUS_META: Record<string, { label: string; chip: string }> = {
-  confirmed: { label: "확인", chip: "status-green" },
-  directional: { label: "방향성 일치", chip: "status-in-progress" },
-  impossible: { label: "검증 불가", chip: "status-red" },
+  confirmed: { label: catalogText("ko", "components.marketSizing.validation.confirmed"), chip: "status-green" },
+  directional: {
+    label: catalogText("ko", "components.marketSizing.validation.directional"),
+    chip: "status-in-progress",
+  },
+  impossible: { label: catalogText("ko", "components.marketSizing.validation.impossible"), chip: "status-red" },
 };
 
+const stepMeta = (id: string): { id: string; title: string; short: string } => ({
+  id,
+  title: catalogText("ko", `components.marketSizing.steps.${id}.title`),
+  short: catalogText("ko", `components.marketSizing.steps.${id}.short`),
+});
 export const STEPS = [
-  { id: "step-1", title: "축·프록시 구조 정의", short: "축 정의" },
-  { id: "step-2", title: "기준 시장규모 산정 (다중 소스 교차)", short: "기준 규모" },
-  { id: "step-3", title: "권역·세그먼트 배분", short: "배분" },
-  { id: "step-4", title: "셀별 CAGR·시나리오 밴드", short: "CAGR·밴드" },
-  { id: "step-5", title: "성장률 정합성 확인 (바텀업 vs 탑다운)", short: "정합성" },
-  { id: "step-6", title: "기업 공시 교차검증", short: "공시 검증" },
-  { id: "step-7", title: "분석 한계 목록", short: "한계" },
-  { id: "step-8", title: "가정 레지스트리 등록", short: "등록" },
+  stepMeta("step-1"),
+  stepMeta("step-2"),
+  stepMeta("step-3"),
+  stepMeta("step-4"),
+  stepMeta("step-5"),
+  stepMeta("step-6"),
+  stepMeta("step-7"),
+  stepMeta("step-8"),
 ];
 
 /* ── Step-2 anchor notes for the frozen analysis (rendered as a list) ── */
@@ -1557,7 +1582,16 @@ export const REGISTRY = {
 };
 
 export const AXES = [
-  { axis: "권역 (Region)", values: "중국 / APAC-exCN / 북미 / 유럽 / MEA / 중남미·기타 (6개)" },
-  { axis: "최종수요 세그먼트", values: "건설 / 광산 / 기타·철거·리노베이션 (3개)" },
-  { axis: "시나리오", values: "비관 / 기본 / 낙관 (3개, CAGR 밴드)" },
+  {
+    axis: catalogText("ko", "components.marketSizing.axes.region.axis"),
+    values: catalogText("ko", "components.marketSizing.axes.region.values"),
+  },
+  {
+    axis: catalogText("ko", "components.marketSizing.axes.segment.axis"),
+    values: catalogText("ko", "components.marketSizing.axes.segment.values"),
+  },
+  {
+    axis: catalogText("ko", "components.marketSizing.axes.scenario.axis"),
+    values: catalogText("ko", "components.marketSizing.axes.scenario.values"),
+  },
 ];

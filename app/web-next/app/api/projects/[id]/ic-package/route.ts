@@ -49,6 +49,9 @@ import {
 } from "../../../../../../../db/repositories/financing-plan.repository.ts";
 import { countersignState } from "../../../../../../../db/lib/gate-effective.ts";
 import { listConditions } from "../../../../../../../db/repositories/condition-precedent.repository.ts";
+import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
+import { resolveOutputLocale } from "../../../../../lib/stage-prose.ts";
+import { catalogText } from "../../../../../lib/localization/prose.ts";
 
 const IC_GATES: GateId[] = ["entity_ic", "group_ic"];
 const TOP_FINDINGS = 10;
@@ -60,6 +63,7 @@ export const GET = route(async (request: Request, { params }: { params: Promise<
   const project = visibleProject(auth.auth, id, { includeClosed: true, includeDeleted: true });
   if (!project) return notFound();
   const db = getDb();
+  const outputLocale = resolveOutputLocale(await resolveRequestLocale(request, auth.auth, { db }));
 
   // Business case — the human ADOPTED case only feeds the committees; when
   // nothing is adopted yet the package says so rather than substituting a case.
@@ -232,19 +236,19 @@ export const GET = route(async (request: Request, { params }: { params: Promise<
           : {
               adopted: null,
               adoption,
-              note: "채택(adopt)된 Business Case가 없습니다 — 법인 투자심의위원회 심사 전 S8 채택이 필요합니다.",
+              note: catalogText(outputLocale, "components.routeTexts.icNoAdoptedCase"),
             },
       // Informational only (never gates): in-scope checklist items still draft-AI, shown in the IC "could not verify" area.
       dd: { completion, findings, finding_count: findings.length, review_status: draftAiSummary(listDdWorkspace(id)) },
       // ADR-0122 #2 — the S9 risk heatmap snapshot auto-attaches to the IC
       // package: same server builder as the heatmap page, hash-stamped so the
       // committee can tell which snapshot it read. Informational, never gates.
-      risk_heatmap: heatmapSnapshot(buildRiskHeatmap(db, id)),
+      risk_heatmap: heatmapSnapshot(buildRiskHeatmap(db, id, outputLocale)),
       // 2026-10-21 — entity-ic-review / group-investment-review step status
       // (lib/ic-review-steps). procedure_gaps are the step items that also ride
       // go_gaps (decider 2026-10-21: the GO gap-rationale contract covers them).
       ic_steps: (() => {
-        const v = icReviewStepsView(db, id);
+        const v = icReviewStepsView(db, id, outputLocale);
         return {
           entity: v.entity.map((s) => ({ id: s.id, output_type: s.output_type, status: s.status })),
           group: v.group.map((s) => ({ id: s.id, output_type: s.output_type, status: s.status })),
@@ -260,7 +264,7 @@ export const GET = route(async (request: Request, { params }: { params: Promise<
         missing_dimensions: rag.missing_dimensions,
         confidence_cap: confidence?.grade ?? null,
         confidence_note: confidence
-          ? `데이터 신뢰도 등급(${confidence.grade})이 전체 등급 상한을 규정합니다 — 2-hop 프록시 추정은 재무가 좋아도 Green일 수 없습니다.`
+          ? catalogText(outputLocale, "components.routeTexts.icConfidenceCap", { grade: confidence.grade })
           : null,
       },
       gates: {
@@ -298,7 +302,7 @@ export const GET = route(async (request: Request, { params }: { params: Promise<
         ),
         conditions_open: listConditions(id, { status: "open", db }).length,
         // What an IC GO would be missing right now - the screen warns and asks for a rationale (R2-B item 3).
-        go_gaps: icGoGapItems(id),
+        go_gaps: icGoGapItems(id, undefined, outputLocale),
       },
       deal_structure: (() => {
         // S10 투자구조 설계 산출물 (flow.spec v2.2.0) — 최신 가설의 4축 검토
@@ -325,7 +329,7 @@ export const GET = route(async (request: Request, { params }: { params: Promise<
         return { applies: pmiKickoffApplies(p?.track ?? null, sub), sub_track: sub, record: latestPmiKickoff(db, id) };
       })(),
       // ADR-0167 (D8): standing risk lines tied to the establishment mode; informational, never a gate.
-      standing_risks: icStandingRisks(establishmentProgress(id).mode),
+      standing_risks: icStandingRisks(establishmentProgress(id).mode, outputLocale),
       // ADR-0196 Phase C (M6) — committee session refs with minutes link +
       // confirmation state. No minutes content is copied (dissent is never
       // duplicated); the link is exposed only for opportunity-scoped sessions.

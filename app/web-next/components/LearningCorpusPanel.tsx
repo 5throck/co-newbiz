@@ -6,6 +6,7 @@
 // 그 판단의 재료(코퍼스)를 S1/S2에 가져다 놓는다. 비멤버에게는 프로젝트 식별이
 // 가려지고 학습 문장만 보인다.
 import { useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
 import { api } from "../lib/api.ts";
 
 interface LearningRow {
@@ -27,6 +28,7 @@ interface Corpus {
 const TRACK_LABEL: Record<string, string> = { greenfield: "Green Field", brownfield: "Brown Field" };
 
 export function LearningCorpusPanel({ track, limit = 5 }: { track?: string | null; limit?: number }) {
+  const t = useTranslations("components.learningCorpusPanel");
   const [corpus, setCorpus] = useState<Corpus | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -52,14 +54,17 @@ export function LearningCorpusPanel({ track, limit = 5 }: { track?: string | nul
   return (
     <details className="card mt-2" data-testid="learning-corpus">
       <summary className="cursor-pointer text-[length:var(--fs-caption)]">
-        <span className="status-chip status-not-started mr-1">과거 학습 {corpus.total}건</span>
-        중단(kill) 결정에서 포착된 학습 — 기본률 참고 (
-        {corpus.by_track.map((t) => `${TRACK_LABEL[t.track ?? ""] ?? t.track ?? "미분류"} ${t.kills}`).join(" · ")})
+        <span className="status-chip status-not-started mr-1">{t("count", { total: corpus.total })}</span>
+        {t("body", {
+          breakdown: corpus.by_track
+            .map((row) => `${TRACK_LABEL[row.track ?? ""] ?? row.track ?? t("unclassified")} ${row.kills}`)
+            .join(" · "),
+        })}
       </summary>
       <ul className="sizing-note-list mt-1">
         {corpus.rows.map((r) => (
           <li key={`${r.project_id ?? "anon"}-${r.review_cycle}-${r.decided_at}`}>
-            <strong>{r.name ?? "(프로젝트 비공개)"}</strong>
+            <strong>{r.name ?? t("privateName")}</strong>
             <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] ml-1">
               {TRACK_LABEL[r.track ?? ""] ?? r.track ?? ""} · {r.review_cycle} · {r.decided_at.slice(0, 10)}
             </span>
@@ -68,7 +73,7 @@ export function LearningCorpusPanel({ track, limit = 5 }: { track?: string | nul
         ))}
       </ul>
       <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]" style={{ marginBottom: 0 }}>
-        참고 표시 — S1/S2 기본률에 어떻게 반영할지는 risk-officer·사람이 판단합니다 (ADR-0150 기준 6).
+        {t("note")}
       </p>
     </details>
   );

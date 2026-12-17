@@ -208,7 +208,7 @@ describe("buildPreFsCommitteeBrief (design §8.2, supplements A + C)", () => {
     // Supplement C — the leading scope line comes FIRST.
     expect(md.startsWith("[범위] 재무 정량 근거는 S5/S8에서 산출 — 본 심의는 라우트·범위 판단 근거임")).toBe(true);
     // Manifest context (ADR-0118 pre_fs blocks).
-    expect(md).toContain("## 판정 근거 매니페스트 (ADR-0118 pre_fs)");
+    expect(md).toContain("## 판정 근거 매니페스트 (pre_fs)");
     expect(md).toContain("[S1 시장 규모·성장]");
     // Supplement A — the S1 figure carries the source version id AND the
     // grade column the table exposes (data_confidence_grade B, chain_hops 1).

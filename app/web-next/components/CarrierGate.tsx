@@ -21,6 +21,7 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { api } from "../lib/api.ts";
 import { PageState, PrimaryAction } from "./ui.tsx";
 import { MarketAnalysisStage } from "./stages/MarketAnalysisStage.tsx";
@@ -35,50 +36,30 @@ import {
   type FlatRouteKey,
 } from "../lib/carrier-resolve.ts";
 
-const TITLE_BY_ROUTE: Record<FlatRouteKey, string> = {
-  market: "S1 시장분석",
-  opportunities: "S2 기회 발굴",
-  synergy: "S3 시너지·전략적 적합성",
-  greenfield: "S5 자체 진출",
-  brownfield: "S6 대상 후보 발굴 · S7 대상 선정",
+const TITLE_KEY: Record<FlatRouteKey, string> = {
+  market: "title.market",
+  opportunities: "title.opportunities",
+  synergy: "title.synergy",
+  greenfield: "title.greenfield",
+  brownfield: "title.brownfield",
 };
 
-const SUMMARY_BY_ROUTE: Record<FlatRouteKey, string> = {
-  market: "어느 시장을 볼 것인가? — 산업을 정하고 수요를 추정한다.",
-  opportunities: "시장분석(S1) 산출물에서 기회를 발굴하고 매력도를 평가합니다.",
-  synergy: "그룹/계열사 역량과의 시너지와 전략적 적합성을 평가해 기회를 선별합니다.",
-  greenfield: "Greenfield 경로 — 자체 역량으로 진입할 수 있는지 평가합니다.",
-  brownfield: "Brownfield 경로 — 대상 후보를 발굴하고(S6) 선정합니다(S7).",
+const SUMMARY_KEY: Record<FlatRouteKey, string> = {
+  market: "summary.market",
+  opportunities: "summary.opportunities",
+  synergy: "summary.synergy",
+  greenfield: "summary.greenfield",
+  brownfield: "summary.brownfield",
 };
 
 /** Create action of each picker page (R2-A page contract: pickers are list + create + breadcrumb).
     S3-S7 pages need a deal that already passed S1/S2, so their create action starts a new review. */
-const CREATE_BY_ROUTE: Record<FlatRouteKey, { label: string; href: string; hint: string }> = {
-  market: {
-    label: "새 시장분석 시작",
-    href: "/market?new=1",
-    hint: "산업을 새로 정해 분석을 시작합니다 — 아래 목록은 이미 진행 중인 검토/안건의 S1 화면입니다.",
-  },
-  opportunities: {
-    label: "새 기회 등록",
-    href: "/opportunities?new=1",
-    hint: "기회를 직접 등록합니다 — 아래 목록은 진행 중인 검토/안건의 S2 화면입니다.",
-  },
-  synergy: {
-    label: "그룹·계열사 프로파일 등록",
-    href: "/our-company",
-    hint: "시너지 평가는 그룹/계열사 프로파일이 먼저 필요합니다. 새 검토는 시장분석부터 시작합니다.",
-  },
-  greenfield: {
-    label: "새 검토 시작 (시장분석부터)",
-    href: "/market?new=1",
-    hint: "새 검토는 시장분석(S1)부터 시작합니다.",
-  },
-  brownfield: {
-    label: "새 검토 시작 (시장분석부터)",
-    href: "/market?new=1",
-    hint: "새 검토는 시장분석(S1)부터 시작합니다.",
-  },
+const CREATE_BY_ROUTE: Record<FlatRouteKey, { href: string }> = {
+  market: { href: "/market?new=1" },
+  opportunities: { href: "/opportunities?new=1" },
+  synergy: { href: "/our-company" },
+  greenfield: { href: "/market?new=1" },
+  brownfield: { href: "/market?new=1" },
 };
 
 function dealHref(id: string, stage: string): string {
@@ -100,6 +81,7 @@ function anyTrack(): Promise<CarrierRow[]> {
 }
 
 function CarrierGatePicker({ route, initialRows }: { route: FlatRouteKey; initialRows: CarrierRow[] | null }) {
+  const tr = useTranslations("components.carrierGate");
   const searchParams = useSearchParams();
   const stage = FLAT_ROUTE_STAGE[route];
   const carrierId = searchParams.get("opportunity") ?? searchParams.get("deal");
@@ -121,8 +103,8 @@ function CarrierGatePicker({ route, initialRows }: { route: FlatRouteKey; initia
     if (initialRows !== null) return;
     const track = TRACK_BY_ROUTE[route];
     const p = track ? trackFiltered(track) : anyTrack();
-    p.then(setRows).catch((e) => setError(e instanceof Error ? e.message : "불러오기 실패"));
-  }, [route, initialRows]);
+    p.then(setRows).catch((e) => setError(e instanceof Error ? e.message : tr("error.loadFailed")));
+  }, [route, initialRows, tr]);
 
   useEffect(() => {
     if (initialRows !== null) return;
@@ -158,7 +140,7 @@ function CarrierGatePicker({ route, initialRows }: { route: FlatRouteKey; initia
   ) {
     return (
       <main>
-        <StageFrame stageId="S2">{SUMMARY_BY_ROUTE.opportunities}</StageFrame>
+        <StageFrame stageId="S2">{tr(SUMMARY_KEY.opportunities)}</StageFrame>
         <OpportunityFunnelStage
           startRegister={startsKnownTarget || startsNew ? (startsKnownTarget ? "known_target" : "name") : undefined}
         />
@@ -182,35 +164,38 @@ function CarrierGatePicker({ route, initialRows }: { route: FlatRouteKey; initia
   return (
     <main>
       <Breadcrumb
-        items={[{ label: "홈", href: "/" }, { label: "검토/안건", href: "/deals" }, { label: TITLE_BY_ROUTE[route] }]}
+        items={[
+          { label: tr("crumb.home"), href: "/" },
+          { label: tr("crumb.deals"), href: "/deals" },
+          { label: tr(TITLE_KEY[route]) },
+        ]}
       />
       <div className="stage-head">
-        <h1>{TITLE_BY_ROUTE[route]}</h1>
-        <PrimaryAction inline href={CREATE_BY_ROUTE[route].href} label={CREATE_BY_ROUTE[route].label} />
+        <h1>{tr(TITLE_KEY[route])}</h1>
+        <PrimaryAction inline href={CREATE_BY_ROUTE[route].href} label={tr(`create.${route}.label`)} />
       </div>
       <p className="mt-[0.15rem] mb-3 text-[color:var(--muted-fg)] text-[length:var(--fs-body)]">
-        {SUMMARY_BY_ROUTE[route]} {CREATE_BY_ROUTE[route].hint}
+        {tr(SUMMARY_KEY[route])} {tr(`create.${route}.hint`)}
       </p>
       {error && <PageState state="error" errorText={error} onRetry={loadRows} />}
       {!error && rows === null && <PageState state="loading" />}
       {!error && rows !== null && rows.length === 0 && (
         <PageState
           state="empty"
-          emptyText="진행 중인 검토/안건이 없습니다 — 검토/안건 보드에서 새 검토를 시작하세요."
+          emptyText={tr("empty.text")}
           // empty state는 대화형 막다른 길이 없어야 한다(설계 §6) — 안내 링크만.
           emptyAction={
             <Link href="/deals" className="btn-ghost btn-sm">
-              검토/안건 보드로 이동 →
+              {tr("empty.action")}
             </Link>
           }
         />
       )}
       {!error && rows !== null && rows.length > 1 && (
         <div className="card">
-          <h2>검토/안건 선택</h2>
+          <h2>{tr("pick.heading")}</h2>
           <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-3">
-            여러 진행 중인 검토/안건이 있어 어느 곳으로 갈지 자동으로 정할 수 없습니다 — 열 화면({TITLE_BY_ROUTE[route]}
-            )을 열 검토/안건을 선택하세요.
+            {tr("pick.body", { title: tr(TITLE_KEY[route]) })}
           </p>
           <div className="deal-pick-grid">
             {rows.map((o, i) => (
@@ -223,10 +208,10 @@ function CarrierGatePicker({ route, initialRows }: { route: FlatRouteKey; initia
                 <span className="deal-pick-card-title">{o.name}</span>
                 <span className="deal-pick-card-stats">
                   <span className="status-chip status-not-started">
-                    매력도 <strong className="ml-1">{o.attractiveness_score ?? "—"}</strong>
+                    {tr("pick.attractiveness")} <strong className="ml-1">{o.attractiveness_score ?? "—"}</strong>
                   </span>
                   <span className="status-chip status-not-started">
-                    시너지 <strong className="ml-1">{o.synergy_score ?? "—"}</strong>
+                    {tr("pick.synergy")} <strong className="ml-1">{o.synergy_score ?? "—"}</strong>
                   </span>
                 </span>
               </Link>

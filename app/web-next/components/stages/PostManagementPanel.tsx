@@ -13,7 +13,8 @@ import { canWriteProject } from "../../lib/project-write-access.ts";
 import { ColGroup, ParamTable } from "../ui.tsx";
 import { TRANSITION_DECISION_KEY, TRANSITION_HELP_KEY } from "../../lib/label-keys.ts";
 import { baselineErrorText } from "../../lib/execution-baseline-view.ts";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { formatInteger } from "../../lib/format.ts";
 import { resolveI18n } from "../../lib/execution-baseline-view.ts";
 import {
   applicableItems,
@@ -22,7 +23,7 @@ import {
   CUSTOM_GOAL_OPTION,
   effectiveClassText,
   emptyMeasureDraft,
-  EVIDENCE_REF_HINT,
+  evidenceRefHint,
   isVentureOverride,
   MEASURE_STATUS_VALUES,
   scorecardErrorText,
@@ -65,6 +66,7 @@ export function PostManagementPanel({ projectId }: { projectId: string }) {
   const tr = useTranslations();
   const t = useTranslations("stages.s12.postManagement");
   const tc = useTranslations("common");
+  const locale = useLocale();
   /** Resolve a lib-emitted render reference: catalog key + params, or raw server text passthrough. */
   const tx = (m: { key: string | null; params: Record<string, string>; text: string | null }): string =>
     m.key ? tr(m.key, m.params) : (m.text ?? "");
@@ -164,8 +166,11 @@ export function PostManagementPanel({ projectId }: { projectId: string }) {
             </span>
             <span className="status-chip status-not-started ml-1" data-testid="pm-effective-class">
               {t("currentlyApplied")}{" "}
-              {effectiveClassText(ramp.venture_class, ramp.default_venture_class, (cls) =>
-                resolveI18n(ventureClassI18n(cls), tr),
+              {effectiveClassText(
+                ramp.venture_class,
+                ramp.default_venture_class,
+                (cls) => resolveI18n(ventureClassI18n(cls), tr),
+                locale,
               )}
             </span>
             {ramp.review_cycle && (
@@ -206,7 +211,7 @@ export function PostManagementPanel({ projectId }: { projectId: string }) {
                         <td className="tabular-nums">goal:{g.metric_key}</td>
                         <td>{g.label ?? g.metric_key}</td>
                         <td className="tabular-nums">
-                          {g.target_value.toLocaleString("ko-KR")} {goalDirectionText(g.direction)}
+                          {formatInteger(g.target_value, locale)} {goalDirectionText(g.direction, locale)}
                         </td>
                         <td>
                           <span className={`status-chip ${m.cls}`}>
@@ -387,7 +392,7 @@ export function PostManagementPanel({ projectId }: { projectId: string }) {
             rows={[
               {
                 label: t("synergyCertificationCount"),
-                value: integ.synergy.certifications.toLocaleString("ko-KR"),
+                value: formatInteger(integ.synergy.certifications, locale),
                 unit: tc("countUnit"),
               },
               {
@@ -404,17 +409,17 @@ export function PostManagementPanel({ projectId }: { projectId: string }) {
               },
               {
                 label: t("keyTalentEmployment"),
-                value: integ.key_talent.active.toLocaleString("ko-KR"),
+                value: formatInteger(integ.key_talent.active, locale),
                 unit: tc("peopleUnit"),
               },
               {
                 label: t("regrettedAttrition"),
-                value: integ.key_talent.departed_regretted.toLocaleString("ko-KR"),
+                value: formatInteger(integ.key_talent.departed_regretted, locale),
                 unit: tc("peopleUnit"),
               },
               {
                 label: t("plannedRetirementsAndMoves"),
-                value: integ.key_talent.departed_planned.toLocaleString("ko-KR"),
+                value: formatInteger(integ.key_talent.departed_planned, locale),
                 unit: tc("peopleUnit"),
               },
               { label: t("keyTalentRetentionRate"), value: retentionText(integ.key_talent.retention_pct) },
@@ -427,7 +432,7 @@ export function PostManagementPanel({ projectId }: { projectId: string }) {
         <div className="mt-3" data-testid="pm-partnership">
           <h4 className="text-[length:var(--fs-body)] mb-1">{t("strategicAllianceMonitoringJvAnd")}</h4>
           <p className="text-[length:var(--fs-caption)] mb-1">
-            {t("recordedJvConditions")} {partner.jv_terms.toLocaleString("ko-KR")}
+            {t("recordedJvConditions")} {formatInteger(partner.jv_terms, locale)}
             {tc("countUnit")}
             {partner.review_cycle && (
               <span className="status-chip status-not-started ml-2">
@@ -506,6 +511,7 @@ function ScorecardForm({
   const tr = useTranslations();
   const t = useTranslations("stages.s12.postManagement");
   const tc = useTranslations("common");
+  const locale = useLocale();
   const def = ramp.default_venture_class;
   const effective = ramp.venture_class?.effective ?? def ?? "";
   const uidRef = useRef(0);
@@ -525,7 +531,11 @@ function ScorecardForm({
 
   async function submit() {
     setSuccess(null);
-    const built = buildScorecardPayload({ review_cycle: cycle, venture_class: vclass, note, measures: rows }, def);
+    const built = buildScorecardPayload(
+      { review_cycle: cycle, venture_class: vclass, note, measures: rows },
+      def,
+      locale,
+    );
     if (!built.ok) {
       setErrors(built.errors);
       return;
@@ -548,7 +558,8 @@ function ScorecardForm({
         scorecardErrorText(
           code,
           e instanceof ApiError ? e.status : undefined,
-          e instanceof Error ? e.message : undefined,
+          e instanceof ApiError ? e.rawMessage : e instanceof Error ? e.message : undefined,
+          locale,
         ),
       ]);
     } finally {
@@ -704,7 +715,7 @@ function ScorecardForm({
                   <td>
                     <input
                       aria-label={t("evidenceReferenceP1", { p1: i + 1 })}
-                      title={EVIDENCE_REF_HINT}
+                      title={evidenceRefHint(locale)}
                       placeholder="doc:… / src:… / https://…"
                       maxLength={SCORECARD_FORM_LIMITS.evidence_ref}
                       className="sizing-new-input w-full"
@@ -738,7 +749,7 @@ function ScorecardForm({
           </table>
         </div>
         <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mt-1">
-          {t("evidenceReferenceFormat")} {EVIDENCE_REF_HINT}
+          {t("evidenceReferenceFormat")} {evidenceRefHint(locale)}
           {t("whenActualOrTargetIs")}
         </p>
 

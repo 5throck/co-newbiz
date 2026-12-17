@@ -131,3 +131,41 @@ describe("POST /api/agents/query chain locale", () => {
     expect(data?.answer).toBe("결정론 폴백 — 각 관점 분석을 확인한 뒤 분석가가 종합하세요.");
   });
 });
+
+describe("POST /api/agents/query single-agent locale", () => {
+  test("Accept-Language en renders the single-agent prompt fallback in English and records outputLocale", async () => {
+    const before = db.query("SELECT COUNT(*) c FROM llm_call_log").get() as { c: number };
+    const res = await nextRequest("/api/agents/query", {
+      method: "POST",
+      headers: { cookie, "content-type": "application/json", "accept-language": "en-US,en;q=0.9" },
+      body: JSON.stringify({ query: "시장 규모와 산업을 분석해줘" }),
+    });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      data?: { mode: string; agentKey: string; answer: string; source: string };
+    };
+    expect(body.data?.mode).toBe("single");
+    expect(body.data?.agentKey).toBe("market-intelligence-agent");
+    expect(body.data?.source).toBe("synthesis");
+    expect(body.data?.answer).toContain("LLM is not configured");
+    expect(body.data?.answer).not.toMatch(/[\u1100-\u11FF\u3130-\u318F\uAC00-\uD7AF]/);
+    const after = db.query("SELECT COUNT(*) c FROM llm_call_log").get() as { c: number };
+    expect(after.c).toBeGreaterThan(before.c);
+    const rows = db
+      .query("SELECT detail_json FROM llm_call_log ORDER BY created_at DESC, id DESC LIMIT 1")
+      .all() as Array<{ detail_json: string | null }>;
+    expect(rows[0]?.detail_json ?? "").toContain('"outputLocale":"en"');
+  });
+
+  test("explicit locale ko renders the single-agent prompt fallback in Korean", async () => {
+    const res = await nextRequest("/api/agents/query", {
+      method: "POST",
+      headers: { cookie, "content-type": "application/json", "accept-language": "en-US,en;q=0.9" },
+      body: JSON.stringify({ query: "시장 규모와 산업을 분석해줘", locale: "ko" }),
+    });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { data?: { mode: string; answer: string } };
+    expect(body.data?.mode).toBe("single");
+    expect(body.data?.answer).toContain("LLM이 구성되지 않았습니다");
+  });
+});

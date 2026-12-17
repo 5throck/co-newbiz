@@ -35,6 +35,9 @@ import {
   type PositionResponse,
 } from "./agent-orchestrator.ts";
 import { isCommitteeResponsive } from "./committee-flags.ts";
+import { renderPrompt } from "./prompts.ts";
+import { committeeText } from "./committee-text.ts";
+import { defaultLocale, type Locale } from "../i18n/config.ts";
 // Type-only import (design §9.2, F2): deliberation.ts is the SSOT for the
 // chair-pass result types, and committee-minutes-schema.ts imports only zod —
 // no cycle in either direction.
@@ -213,6 +216,8 @@ export interface DeliberationPromptOpts {
   agenda?: AgendaIssue[];
   /** Override the peer-text paste cap (tokens); default PEER_PASTE_TOKEN_CAP. */
   peerTokenCap?: number;
+  /** Session output locale (the convener's locale, Q4); defaults to defaultLocale. */
+  outputLocale?: Locale;
 }
 
 /**
@@ -248,43 +253,86 @@ function peerMetaLine(p: DeliberationPosition): string {
   if (Object.keys(m).length > 0) return `- ${p.memberKey}: ${JSON.stringify(m)}`;
   // Positions replayed from storage keep their tail inside the text.
   const tail = p.positionMd.match(META_TAIL_RE);
-  return `- ${p.memberKey}: ${tail ? tail[1] : "(position-meta 없음)"}`;
+  return `- ${p.memberKey}: ${tail ? tail[1] : "(no position-meta)"}`;
 }
 
-function responseContractLines(round: number, peers: string[], agenda: AgendaIssue[] | undefined): string[] {
-  const named = Math.min(2, peers.length);
-  const lines = [
-    "",
-    `## 응답 규칙 (라운드 ${round} — 회의 중)`,
-    "위의 '내 이전 입장'과 '타 위원 이전 라운드 입장'을 읽고, 첫 라운드 입장을 반복하지 말고 동료에게 직접 응답하세요.",
-  ];
-  if (named > 0) {
-    lines.push(
-      `- 위원 ${named}명 이상을 seat key로 지명하고, 각 위원에 대해 동의(agree), 반박(rebut, 이유 명시), 질문(ask, 직접 질문) 중 하나로 응답하세요. 지명 가능한 seat: ${peers.join(", ")}.`,
+/** Preformatted data blocks (English labels) passed into committee.position.prompt. */
+function deliberationBlocks(
+  member: CommitteeMember,
+  priorRounds: DeliberationPosition[][],
+  round: number,
+  opts: DeliberationPromptOpts,
+): { agendaBlock: string; ownBlock: string; peersBlock: string; peers: string[] } {
+  const responsive = (opts.responsive ?? isCommitteeResponsive()) && round >= 2;
+  const agenda = opts.agenda && opts.agenda.length > 0 ? opts.agenda : undefined;
+  let agendaBlock = "";
+  if (responsive && agenda) {
+    const lines = ["## Agenda issues (chair proposal)"];
+    for (const issue of agenda) {
+      const tags = [
+        issue.contested ? "contested" : null,
+        issue.raisedBy && issue.raisedBy.length > 0 ? `Raised by: ${issue.raisedBy.join(", ")}` : null,
+      ].filter(Boolean);
+      lines.push(`- ${issue.id}: ${issue.title}${tags.length > 0 ? ` (${tags.join("; ")})` : ""}`);
+    }
+    agendaBlock = lines.join("\n");
+  }
+  let ownBlock = "";
+  if (responsive) {
+    for (let i = priorRounds.length - 1; i >= 0; i--) {
+      const own = priorRounds[i].find((p) => p.memberKey === member.agentKey);
+      if (own) {
+        ownBlock = `## My previous position (round ${i + 1})\n${own.positionMd}`;
+        break;
+      }
+    }
+  }
+  const peerLines: string[] = [];
+  const peerKeys: string[] = [];
+  if (!responsive) {
+    if (round >= 2) {
+      for (let i = 0; i < priorRounds.length; i++) {
+        const others = priorRounds[i].filter((p) => p.memberKey !== member.agentKey);
+        if (others.length === 0) continue;
+        peerLines.push(`## Other members' prior-round positions — round ${i + 1} (full text)`);
+        for (const p of others) {
+          peerKeys.push(p.memberKey);
+          peerLines.push("", `### ${p.memberKey}`, p.positionMd);
+        }
+        peerLines.push("");
+      }
+    }
+  } else {
+    const peersByRound = priorRounds.map((prior) => prior.filter((p) => p.memberKey !== member.agentKey));
+    const cap = opts.peerTokenCap ?? PEER_PASTE_TOKEN_CAP;
+    const totalTokens = peersByRound.reduce(
+      (n, others) => n + others.reduce((m, p) => m + estimateTokens(p.positionMd), 0),
+      0,
     );
+    const collapseEarlier = totalTokens > cap;
+    const latestIndex = peersByRound.length - 1;
+    peersByRound.forEach((others, i) => {
+      if (others.length === 0) return;
+      for (const p of others) if (!peerKeys.includes(p.memberKey)) peerKeys.push(p.memberKey);
+      if (collapseEarlier && i < latestIndex) {
+        peerLines.push(`## Other members' prior-round positions — round ${i + 1} (meta only due to the length cap)`);
+        for (const p of others) peerLines.push(peerMetaLine(p));
+        return;
+      }
+      peerLines.push(`## Other members' prior-round positions (full text) — round ${i + 1}`);
+      for (const p of others) {
+        peerLines.push("", `### ${p.memberKey}`, p.positionMd);
+      }
+    });
   }
-  lines.push(
-    "- 지난 라운드에 당신에게 던져진 질문에는 모두 답하세요.",
-    "- 본문에 'Stance change:' 줄을 한 줄 두세요: 'unchanged' 또는 'changed (from X to Y) because <위원/근거>'.",
-  );
-  if (agenda && agenda.length > 0) {
-    lines.push("- 위 '안건 쟁점' 안에서 논의하세요. 쟁점 밖의 내용은 'New issue:' 아래에 한 문단 이내로만 쓰세요.");
-  }
-  lines.push(
-    `- 끝의 position-meta JSON에 선택 필드를 추가하세요: "responds_to":[{"seat":"<seat key>","act":"agree|rebut|ask"${agenda && agenda.length > 0 ? ',"issue":"I1"' : ""}}], "stance_changed":true|false${agenda && agenda.length > 0 ? ', "issues":["I1"]' : ""}.`,
-  );
-  return lines;
+  return { agendaBlock, ownBlock, peersBlock: peerLines.join("\n").trim(), peers: peerKeys };
 }
 
 /**
- * Member prompt. Round 1 (and every round while responsive rounds are off):
- * the topic alone for round 1; rounds 2+ carry the other members' prior-round
- * positions verbatim — the pre-ADR-0196 prompt, byte-identical.
- *
- * Responsive rounds (CO_NEWBIZ_COMMITTEE_RESPONSIVE, ADR-0196 §2.1) change
- * round 2+ only: the prompt adds the member's OWN previous position, optional
- * chair agenda, keeps peers' positions verbatim (ADR-0096 §4), caps pasted
- * peer text, and ends with the response contract.
+ * Member prompt (ADR-0196 responsive rounds; ADR-0230 registry v3): the
+ * instruction prose lives in the English registry entry
+ * `committee.position.prompt`; this function only formats data blocks and
+ * renders the template for the session output locale.
  */
 export function deliberationPrompt(
   member: CommitteeMember,
@@ -293,80 +341,29 @@ export function deliberationPrompt(
   round: number,
   opts: DeliberationPromptOpts = {},
 ): string {
-  const lines = [
-    `당신은 '${member.memberType === "human" ? (member.humanUserId ?? member.agentKey) : member.agentKey}' 위원입니다. 아래 검토/안건에 대한 입장을 작성하세요.`,
-    "",
-    `## 검토/안건`,
-    topic,
-  ];
+  const outputLocale = opts.outputLocale ?? defaultLocale;
   const responsive = (opts.responsive ?? isCommitteeResponsive()) && round >= 2;
-  if (!responsive) {
-    // Rounds 2+: EVERY member receives the FULL prior-round positions of all
-    // OTHER members, verbatim — the core requirement (ADR-0096 §4). Own prior
-    // positions are omitted (the member already knows their own stance).
-    if (round >= 2) {
-      for (const prior of priorRounds) {
-        const others = prior.filter((p) => p.memberKey !== member.agentKey);
-        if (others.length === 0) continue;
-        lines.push("", `## 타 위원 이전 라운드 입장 (전문)`);
-        for (const p of others) {
-          lines.push("", `### ${p.memberKey}`, p.positionMd);
-        }
-      }
-    }
-    return lines.join("\n");
-  }
-
-  // ── Responsive round (ADR-0196 §2.1) ──
-  const agenda = opts.agenda && opts.agenda.length > 0 ? opts.agenda : undefined;
-  if (agenda) {
-    lines.push("", `## 안건 쟁점 (의장 제안)`);
-    for (const issue of agenda) {
-      const tags = [
-        issue.contested ? "쟁점 분분" : null,
-        issue.raisedBy && issue.raisedBy.length > 0 ? `제기: ${issue.raisedBy.join(", ")}` : null,
-      ].filter(Boolean);
-      lines.push(`- ${issue.id}: ${issue.title}${tags.length > 0 ? ` (${tags.join("; ")})` : ""}`);
-    }
-  }
-
-  // Own most recent position: a stateless LLM call cannot state a stance change
-  // without seeing what it said last time.
-  for (let i = priorRounds.length - 1; i >= 0; i--) {
-    const own = priorRounds[i].find((p) => p.memberKey === member.agentKey);
-    if (own) {
-      lines.push("", `## 내 이전 입장 (라운드 ${i + 1})`, own.positionMd);
-      break;
-    }
-  }
-
-  // Peers' prior positions, verbatim. Over the cap: latest round stays in
-  // full, earlier rounds collapse to position-meta lines.
-  const peersByRound = priorRounds.map((prior) => prior.filter((p) => p.memberKey !== member.agentKey));
-  const cap = opts.peerTokenCap ?? PEER_PASTE_TOKEN_CAP;
-  const totalTokens = peersByRound.reduce(
-    (n, others) => n + others.reduce((m, p) => m + estimateTokens(p.positionMd), 0),
-    0,
-  );
-  const collapseEarlier = totalTokens > cap;
-  const latestIndex = peersByRound.length - 1;
-  const peerKeys: string[] = [];
-  peersByRound.forEach((others, i) => {
-    if (others.length === 0) return;
-    for (const p of others) if (!peerKeys.includes(p.memberKey)) peerKeys.push(p.memberKey);
-    if (collapseEarlier && i < latestIndex) {
-      lines.push("", `## 타 위원 이전 라운드 입장 (라운드 ${i + 1} — 분량 상한으로 position-meta 요약만)`);
-      for (const p of others) lines.push(peerMetaLine(p));
-      return;
-    }
-    lines.push("", `## 타 위원 이전 라운드 입장 (전문) — 라운드 ${i + 1}`);
-    for (const p of others) {
-      lines.push("", `### ${p.memberKey}`, p.positionMd);
-    }
+  const { agendaBlock, ownBlock, peersBlock, peers } = deliberationBlocks(member, priorRounds, round, opts);
+  const memberName = member.memberType === "human" ? (member.humanUserId ?? member.agentKey) : member.agentKey;
+  const rendered = renderPrompt("committee.position.prompt", {
+    outputLocale,
+    agentKey: member.agentKey,
+    params: {
+      memberName,
+      topic,
+      agendaBlock,
+      ownBlock,
+      peersBlock,
+      hasAgenda: agendaBlock !== "",
+      hasOwn: ownBlock !== "",
+      hasPeers: peersBlock !== "",
+      responsive,
+      round,
+      namedCount: Math.min(2, peers.length),
+      peers: peers.join(", "),
+    },
   });
-
-  lines.push(...responseContractLines(round, peerKeys, agenda));
-  return lines.join("\n");
+  return rendered.messages.find((m) => m.role === "user")?.content ?? "";
 }
 
 /**
@@ -430,8 +427,9 @@ export async function runDeliberationRounds(entity: EntityRef, opts: RunDelibera
         emit({ phase: "discussion", round, speakerSeat: member.agentKey });
         const prompt = deliberationPrompt(member, opts.topic, priorRounds, round, {
           agenda: opts.agenda ?? agendaResult?.agenda,
+          outputLocale: opts.outputLocale,
         });
-        const out = await opts.callAgent(member.agentKey, prompt);
+        const out = await opts.callAgent(member.agentKey, prompt, { outputLocale: opts.outputLocale });
         const position: DeliberationPosition = {
           memberKey: member.agentKey,
           memberType: member.memberType ?? "agent",
@@ -469,7 +467,7 @@ export async function runDeliberationRounds(entity: EntityRef, opts: RunDelibera
     emit({ phase: "consensus" });
     const synthesis = opts.synthesize
       ? await opts.synthesize(finalPositions)
-      : await Promise.resolve(defaultSynthesis(finalPositions));
+      : await Promise.resolve(defaultSynthesis(finalPositions, opts.outputLocale));
 
     const evalId = ulid();
     const dissentJson = buildSynthesis(finalPositions).dissent_json; // dissent rule — never summarized
@@ -527,11 +525,14 @@ export async function runDeliberationRounds(entity: EntityRef, opts: RunDelibera
 }
 
 /** Default chair synthesis: majority recommendation + recorded rationale. */
-function defaultSynthesis(positions: DeliberationPosition[]): SynthesisInput {
+function defaultSynthesis(positions: DeliberationPosition[], locale: Locale = defaultLocale): SynthesisInput {
   const { recommendation } = buildSynthesis(positions);
   return {
     recommendation,
-    rationale: `위원 ${positions.length}인 합의에 따른 다수 권고: ${recommendation}`,
+    rationale: committeeText(locale, "position.synthesis_rationale", {
+      count: positions.length,
+      recommendation,
+    }),
   };
 }
 

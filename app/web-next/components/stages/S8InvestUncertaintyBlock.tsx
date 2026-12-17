@@ -6,11 +6,10 @@
 import { type TranslatorFn, resolveLabels } from "../../i18n/config.ts";
 import Link from "next/link";
 import type { InvestUncertaintyView } from "../../lib/investment-uncertainty-s8.ts";
-import { formatPct } from "../../lib/format.ts";
-import { useTranslations } from "next-intl";
+import { formatInteger, formatPct } from "../../lib/format.ts";
+import { useLocale, useTranslations } from "next-intl";
 
 const CAP = "text-[length:var(--fs-caption)]";
-const fmt = (n: number): string => Math.round(n).toLocaleString("ko-KR");
 const STALE_REASON = (tr: TranslatorFn): Record<string, string> =>
   resolveLabels(tr, {
     run_confirmed_after_generation: "stages.s8.investUncertainty.theS5InvestmentSimulationWas",
@@ -23,6 +22,8 @@ export function S8InvestUncertaintyBlock({ view }: { view: InvestUncertaintyView
   const tr = useTranslations();
   const t = useTranslations("stages.s8.investUncertainty");
   const tc = useTranslations("common");
+  const locale = useLocale();
+  const fmt = (n: number): string => formatInteger(n, locale);
   const s5Link = view.opportunityId ? (
     <Link
       href={`/deals/${encodeURIComponent(view.opportunityId)}/s5?tab=simulation`}
@@ -85,7 +86,7 @@ export function S8InvestUncertaintyBlock({ view }: { view: InvestUncertaintyView
           )}
           <p className={`${CAP} text-[color:var(--muted-fg)]`} data-testid="s8-invest-uncertainty-provenance">
             {t("s5ConfirmedRun")} {view.run.hash.slice(0, 12)} {t("confirmed")} {view.run.confirmedBy ?? "-"} @{" "}
-            {(view.run.confirmedAt ?? "").slice(0, 10)} · {view.run.drawCount.toLocaleString("ko-KR")}
+            {(view.run.confirmedAt ?? "").slice(0, 10)} · {formatInteger(view.run.drawCount, locale)}
             {t("draws")} {s5Link}
           </p>
         </>

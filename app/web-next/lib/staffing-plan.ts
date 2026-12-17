@@ -14,6 +14,7 @@
 // nothing saves without the person's POST.
 import { sha256Hex } from "./capability-linkage.ts";
 import { formatNumber, formatPct, type Locale } from "./format.ts";
+import { catalogText } from "./localization/prose.ts";
 
 export const STAFFING_PLAN_SOURCE = "staffing_plan" as const;
 
@@ -495,9 +496,152 @@ export function findStaffingDuplicateWarnings(
   return out;
 }
 
-/** "1,250백만원" — same format as the capability lib's formatKrwM, kept local to avoid a cycle. */
+/** "1,250백만원" (ko) / "1,250 million KRW" (en) — same format as the capability lib's formatKrwM. */
 export const formatStaffingKrwM = (krwM: number, locale: Locale | string = "ko"): string =>
-  `${formatNumber(round2(krwM), locale, { maximumFractionDigits: 2 })}백만원`;
+  catalogText(locale ?? "ko", "format.krwMValue", {
+    value: formatNumber(round2(krwM), locale, { maximumFractionDigits: 2 }),
+  });
+
+export type StaffingAuditCode =
+  | "missing_salary"
+  | "missing_on_cost"
+  | "missing_salary_source"
+  | "unpriced_headcount"
+  | "headcount_dip"
+  | "duplicate_row_label"
+  | "manual_labor_overlap"
+  | "no_headcount";
+
+export interface StaffingPlanAuditFinding {
+  code: StaffingAuditCode;
+  severity: "error" | "warning";
+  rowId: string | null;
+  rowLabel: string | null;
+  message: string;
+}
+
+export interface StaffingPlanAuditReport {
+  horizon: number;
+  headcountByYear: number[];
+  costByYear: number[];
+  totalKrwM: number;
+  recruitingTotalKrwM: number;
+  findings: StaffingPlanAuditFinding[];
+  errorCount: number;
+  warningCount: number;
+  ok: boolean;
+}
+
+/**
+ * Read-only audit of a stored S5 staffing plan. Errors mark rows whose cost is
+ * silently excluded or whose source is absent; warnings mark quality issues the
+ * reviewer should inspect. Never invents a salary or a headcount.
+ */
+export function auditStaffingPlan(
+  entry: StaffingPlanEntry,
+  horizon: number,
+  manual: Array<{
+    line?: string;
+    note?: string;
+    dupDismissed?: string[];
+    source?: unknown;
+    category?: unknown;
+    subCategory?: unknown;
+  }> = [],
+): StaffingPlanAuditReport {
+  const view = staffingPlanView(entry, horizon);
+  const findings: StaffingPlanAuditFinding[] = [];
+  const add = (
+    code: StaffingAuditCode,
+    severity: "error" | "warning",
+    rowId: string | null,
+    rowLabel: string | null,
+    message: string,
+  ) => findings.push({ code, severity, rowId, rowLabel, message });
+  const labels = new Map<string, number>();
+  for (const row of entry.rows) {
+    const label = `${row.roleFamily.trim()} · ${row.grade.trim()}`;
+    labels.set(label, (labels.get(label) ?? 0) + 1);
+    const result = view.rows.find((r) => r.rowId === row.id);
+    const hcSum = row.headcountByYear.reduce((s, n) => s + n, 0);
+    const active = hcSum > 0;
+    if (active && row.avgAnnualBaseSalaryKrwM === null) {
+      add(
+        "missing_salary",
+        "error",
+        row.id,
+        label,
+        "Headcount is planned but the average annual salary is missing, so the cost is excluded.",
+      );
+    }
+    if (active && row.avgAnnualBaseSalaryKrwM !== null && row.onCostRatePct === null) {
+      add(
+        "missing_on_cost",
+        "error",
+        row.id,
+        label,
+        "Salary is recorded but the on-cost rate is missing, so the cost is excluded.",
+      );
+    }
+    if (row.avgAnnualBaseSalaryKrwM !== null && !row.salarySource?.trim()) {
+      add(
+        "missing_salary_source",
+        "warning",
+        row.id,
+        label,
+        "Salary is filled without a source (URL, document id or dataset name).",
+      );
+    }
+    if (active && (row.avgAnnualBaseSalaryKrwM === null || row.onCostRatePct === null)) {
+      add(
+        "unpriced_headcount",
+        "error",
+        row.id,
+        label,
+        "Headcount carries zero cost because the salary or on-cost rate is incomplete.",
+      );
+    }
+    if (result?.flags.includes(FLAG_HEADCOUNT_DIP)) {
+      add(
+        "headcount_dip",
+        "warning",
+        row.id,
+        label,
+        "Headcount drops to zero after it has started; verify this is intentional.",
+      );
+    }
+  }
+  for (const [label, count] of labels) {
+    if (count > 1) {
+      add("duplicate_row_label", "warning", null, label, `${count} rows share the role family and grade label.`);
+    }
+  }
+  if (view.headcountByYear.every((n) => n === 0)) {
+    add("no_headcount", "warning", null, null, "The staffing plan has no headcount in any year.");
+  }
+  for (const dup of findStaffingDuplicateWarnings(entry.rows, manual)) {
+    add(
+      "manual_labor_overlap",
+      "warning",
+      dup.rowId,
+      dup.rowLabel,
+      `Manual labor line may double-count the staffing plan: ${dup.manualLine}`,
+    );
+  }
+  const errorCount = findings.filter((f) => f.severity === "error").length;
+  const warningCount = findings.filter((f) => f.severity === "warning").length;
+  return {
+    horizon: Math.max(1, Math.floor(horizon)),
+    headcountByYear: view.headcountByYear,
+    costByYear: view.costByYear,
+    totalKrwM: view.totalKrwM,
+    recruitingTotalKrwM: view.recruitingTotalKrwM,
+    findings,
+    errorCount,
+    warningCount,
+    ok: errorCount === 0,
+  };
+}
 
 // ── Read-only role masking (design OD-5) ────────────────────────────────────
 

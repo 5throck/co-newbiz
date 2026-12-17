@@ -687,7 +687,7 @@ describe("consumer: brownfield-eval-bulk", () => {
 });
 
 describe("consumer: company-profile-pipeline", () => {
-  test("prompt block carries provenance; missing says 재무 공시 미확보; narrative numbers validated", () => {
+  test("prompt block carries provenance; missing says financial disclosure unavailable; narrative numbers validated", () => {
     const { db, insert } = setup();
     seedCompany(db, "comp1", { countryIso: "US" });
     seedStatementSet(insert, { companyId: "comp1" });
@@ -700,7 +700,7 @@ describe("consumer: company-profile-pipeline", () => {
 
     const empty = buildOverseasFinancialPromptBlock(db, "missing_company");
     expect(empty.available).toBe(false);
-    expect(empty.block).toContain("재무 공시 미확보");
+    expect(empty.block).toContain("Financial disclosure unavailable");
     expect(empty.facts).toEqual([]);
 
     seedCompany(db, "comp2", { countryIso: "US" });
@@ -715,7 +715,7 @@ describe("consumer: company-profile-pipeline", () => {
     expect(v.verified).toContain("123,456");
     expect(v.unverified).toContain("42");
     expect(v.annotated).toContain("123,456");
-    expect(v.annotated).toContain("42% (추정)");
+    expect(v.annotated).toContain("42% (estimated)");
     db.close();
   });
 });

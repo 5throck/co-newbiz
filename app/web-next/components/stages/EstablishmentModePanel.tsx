@@ -7,19 +7,19 @@ import { useEffect, useState } from "react";
 import { api, ApiError } from "../../lib/api.ts";
 import { useToast } from "../ui.tsx";
 import { useConfirm } from "../crud.tsx";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import {
   buildModeBody,
   isModeValue,
-  MODE_CHANGE_WARNING,
-  MODE_CHANGED_AFTER_GATE_TEXT,
+  modeChangeWarning,
+  modeChangedAfterGateText,
   modeEventSummary,
   modeErrorText,
   modeLabel,
   modeOptions,
   suggestionText,
   validateModeChange,
-  BUSINESS_UNIT_NO_ISOLATION_NOTE,
+  businessUnitNoIsolationNote,
   type EstablishmentModeValue,
   type ModeState,
 } from "../../lib/establishment-mode-view.ts";
@@ -36,6 +36,7 @@ export function EstablishmentModePanel({
 }) {
   const t = useTranslations("stages.s10.establishmentMode");
   const tc = useTranslations("common");
+  const locale = useLocale();
   const { confirm, confirmDialog } = useConfirm();
   const { toast } = useToast();
   const [state, setState] = useState<ModeState | null>(null);
@@ -77,13 +78,13 @@ export function EstablishmentModePanel({
   }
 
   const current = state.mode;
-  const options = modeOptions(state, null);
-  const suggestion = suggestionText(state.suggested);
+  const options = modeOptions(state, null, locale);
+  const suggestion = suggestionText(state.suggested, locale);
   const selecting = current === null || changing;
 
   function save() {
     const next = choice;
-    const problem = validateModeChange(current, next, reason);
+    const problem = validateModeChange(current, next, reason, locale);
     if (problem || !next) {
       setError(problem);
       return;
@@ -96,7 +97,12 @@ export function EstablishmentModePanel({
           setError(null);
           try {
             await api.put(url, buildModeBody(current, next, reason));
-            toast(t("theEstablishmentTypeWasP1", { p1: modeLabel(next), p2: current ? t("change") : tc("confirmed") }));
+            toast(
+              t("theEstablishmentTypeWasP1", {
+                p1: modeLabel(next, locale),
+                p2: current ? t("change") : tc("confirmed"),
+              }),
+            );
             setChanging(false);
             setChoice(null);
             setReason("");
@@ -104,7 +110,7 @@ export function EstablishmentModePanel({
           } catch (e) {
             setError(
               e instanceof ApiError
-                ? modeErrorText(e.code, e.message)
+                ? modeErrorText(e.code, e.message, locale)
                 : e instanceof Error
                   ? e.message
                   : t("failedToSaveTheEstablishment"),
@@ -116,8 +122,12 @@ export function EstablishmentModePanel({
       },
       {
         body: current
-          ? t("p1P2P3ThisChange", { p1: modeLabel(current), p2: modeLabel(next), p3: MODE_CHANGE_WARNING })
-          : t("confirmsAsP1TheEstablishment", { p1: modeLabel(next) }),
+          ? t("p1P2P3ThisChange", {
+              p1: modeLabel(current, locale),
+              p2: modeLabel(next, locale),
+              p3: modeChangeWarning(locale),
+            })
+          : t("confirmsAsP1TheEstablishment", { p1: modeLabel(next, locale) }),
         confirmLabel: current ? t("change2") : tc("confirmed"),
         tone: "neutral",
       },
@@ -142,13 +152,13 @@ export function EstablishmentModePanel({
       )}
       {state.changed_after_gate && (
         <p role="alert" className="text-[length:var(--fs-caption)] text-[color:var(--amber-fg,var(--accent))] mb-2">
-          ⚠ {MODE_CHANGED_AFTER_GATE_TEXT}
+          ⚠ {modeChangedAfterGateText(locale)}
         </p>
       )}
 
       {current && !changing && (
         <div className="flex flex-wrap items-center gap-2 mb-2">
-          <span className="status-chip status-green">● {modeLabel(current)}</span>
+          <span className="status-chip status-green">● {modeLabel(current, locale)}</span>
           {state.steps_started && (
             <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
               {t("s11EstablishmentExecutionHasAlready")}
@@ -182,7 +192,9 @@ export function EstablishmentModePanel({
         >
           <fieldset className="mb-2" disabled={!canAct || busy}>
             <legend className="text-[length:var(--fs-caption)] mb-1">
-              {current ? t("currentP1ChooseTheMode", { p1: modeLabel(current) }) : t("chooseTheEstablishmentTypeNo")}
+              {current
+                ? t("currentP1ChooseTheMode", { p1: modeLabel(current, locale) })
+                : t("chooseTheEstablishmentTypeNo")}
             </legend>
             <div className="flex flex-wrap gap-2">
               {options.map((o) => {
@@ -224,7 +236,7 @@ export function EstablishmentModePanel({
           </fieldset>
           {choice === "business_unit" && (
             <p role="note" className="text-[length:var(--fs-caption)] text-[color:var(--amber-fg,var(--accent))] mb-2">
-              ⚠ {BUSINESS_UNIT_NO_ISOLATION_NOTE}
+              ⚠ {businessUnitNoIsolationNote(locale)}
             </p>
           )}
           {current && (
@@ -240,7 +252,9 @@ export function EstablishmentModePanel({
                   disabled={!canAct || busy}
                 />
               </label>
-              <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2">{MODE_CHANGE_WARNING}</p>
+              <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2">
+                {modeChangeWarning(locale)}
+              </p>
             </>
           )}
           <div className="flex flex-wrap items-center gap-2">
@@ -282,7 +296,7 @@ export function EstablishmentModePanel({
             {state.history.map((h) => (
               <li key={h.id} className="text-[length:var(--fs-caption)]">
                 <span className="tabular-nums">{h.created_at.slice(0, 16).replace("T", " ")}</span> ·{" "}
-                {h.actor_name ?? h.actor_user_id} · {isModeValue(h.to_mode) ? modeEventSummary(h) : h.kind}
+                {h.actor_name ?? h.actor_user_id} · {isModeValue(h.to_mode) ? modeEventSummary(h, locale) : h.kind}
                 {h.reason && (
                   <span className="block text-[color:var(--muted-fg)]">
                     {tc("reasonColon")} {h.reason}

@@ -6,6 +6,10 @@ import { getDb } from "../../../../../db/client.ts";
 import { appendAudit } from "../../../../../db/lib/access-control.ts";
 import { autoLinkSizing } from "../../../lib/sizing-auto-link.ts";
 import { ACTIVITY_COLUMN, activityJoin } from "../../../lib/deal-activity.ts";
+import { resolveRequestLocale } from "../../../lib/request-locale.ts";
+import { resolveOutputLocale, stageText } from "../../../lib/stage-prose.ts";
+import { replaceLocalizedSourceRows } from "../../../lib/localization/source-writes.ts";
+import { enqueueEagerLocalizationJobs } from "../../../lib/localization/enqueue.ts";
 
 import { ulid } from "../../../../../db/lib/ulid.ts";
 import { authenticate, requireBusinessActor } from "../../../lib/auth.ts";
@@ -113,6 +117,7 @@ export async function POST(request: Request) {
   }
 
   const db = getDb();
+  const outputLocale = resolveOutputLocale(await resolveRequestLocale(request, ctx, { db }));
   // Wave C-3 (D-3): a hand-registered opportunity can be linked to an analysed
   // industry (the S1 predicate keys on opportunity.industry_id, migration 0126).
   const industryId = body.industry_id?.trim() || null;
@@ -161,20 +166,41 @@ export async function POST(request: Request) {
     // Pre-fill S6: the named target enters the Long List with a discovery
     // source, and the Target Universe is pre-defined around it (min 1
     // candidate). S1–S4 are NOT skipped — the S6 stage stays locked behind them.
-    const note = `${KNOWN_TARGET_NOTE_PREFIX} ${body.known_target?.note?.trim() || "사용자가 대상을 직접 지정하여 검토를 시작"}`;
+    const note = `${KNOWN_TARGET_NOTE_PREFIX} ${body.known_target?.note?.trim() || stageText(outputLocale, "s6", "known_target.default_note")}`;
     const target = createTarget(id, knownTargetName, body.known_target?.dart_corp_code?.trim() || null, note, {
       actorUserId: ctx.userId,
     });
     knownTargetId = target.id;
-    db.run("UPDATE opportunity SET target_universe_json = ? WHERE id = ?", [
-      JSON.stringify({
-        definition: `알려진 대상 ${knownTargetName} 기반 검토`,
-        criteria: [],
-        scope: null,
-        min_long_list: 1,
-      }),
-      id,
-    ]);
+    const universe = {
+      definition: stageText(outputLocale, "s6", "known_target.universe_definition", { name: knownTargetName }),
+      criteria: [],
+      scope: null,
+      min_long_list: 1,
+    };
+    db.transaction(() => {
+      db.run("UPDATE opportunity SET target_universe_json = ? WHERE id = ?", [JSON.stringify(universe), id]);
+      replaceLocalizedSourceRows(db, {
+        entityType: "opportunity_target_universe",
+        entityId: id,
+        payload: universe,
+        locale: outputLocale,
+        createdBy: ctx.userId,
+        createdAt: now,
+      });
+    })();
+    try {
+      enqueueEagerLocalizationJobs(db, {
+        entityType: "opportunity_target_universe",
+        entityId: id,
+        sourceLocale: outputLocale,
+        createdBy: ctx.userId,
+      });
+    } catch (err) {
+      console.warn(
+        `[opportunities] eager localization enqueue failed for ${id}:`,
+        err instanceof Error ? err.message : String(err),
+      );
+    }
     appendAudit(db, { actor: ctx.userId, action: "known_target.start", target: `${id}:${knownTargetName}`, now });
   }
   // ADR-0197 intake backfill — the intake carrier is optional and orthogonal

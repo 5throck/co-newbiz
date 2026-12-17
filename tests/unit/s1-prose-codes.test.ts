@@ -304,7 +304,6 @@ describe("server-side rendering and stored column encoding", () => {
   test("prompt registry contains no legacy Korean marker literal and pins the tokens", () => {
     const prompts = JSON.parse(readFileSync("app/web-next/prompts/prompts.json", "utf8")) as {
       prompts: Array<{ key: string; system?: string; template?: string; userTemplate?: string }>;
-      transitionalAllowlist: Array<{ key: string }>;
     };
     const text = prompts.prompts
       .map((p) => [p.system, p.template, p.userTemplate].filter(Boolean).join("\n"))
@@ -316,7 +315,8 @@ describe("server-side rendering and stored column encoding", () => {
     expect(text).toContain("[[estimate_needs_verification]]");
     expect(text).toContain("[[insufficient_evidence]]");
     expect(prompts.prompts.find((p) => p.key === "s1.sizing_ask_json")?.system).toContain("[[needs_verification]]");
-    expect(prompts.transitionalAllowlist.map((e) => e.key)).toEqual(["s9.dd_tailor"]);
+    expect(Object.hasOwn(prompts, "transitionalAllowlist")).toBe(false);
+    expect(text).not.toMatch(/[\uAC00-\uD7A3]/);
   });
 
   test("deterministic prose fields moved to catalogs do not contain Hangul in English catalog values", () => {

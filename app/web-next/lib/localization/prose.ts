@@ -165,7 +165,7 @@ function parseBranches(src: string): Map<string, string> {
 export function catalogText(locale: string, code: string, params: ProseParams = {}): string {
   const template = catalogMessage(locale, code);
   if (template === undefined) return code;
-  return formatTemplate(template, params);
+  return formatTemplate(template.replace(/''/g, "'"), params);
 }
 
 /** Korean master-locale text for a catalog code — used only by legacy helper

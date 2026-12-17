@@ -9,10 +9,9 @@ description: >
 formal_name: Process Governance Manager
 status: active
 domain: functional
-version: "1.1.4"
-last_updated: "2026-10-26"
+version: "1.2.0"
+last_updated: "2026-12-17"
 tier: high
-model: inherit
 role: Functional-domain lead and process authority — design and review owner of the rules the pipeline runs on, not a dispatcher
 color: yellow
 examples:
@@ -27,11 +26,11 @@ examples:
 phases: [S3, S11]
 handoff_to: [risk-officer, legal-counsel, compliance-officer, pm]
 handoff_from: [pm]
-required_skills: [assumption-audit, certification-transferability, company-intelligence, deal-execution-playbook, forward-industry-research, group-level-review, insight-synthesis, k-law, legal-due-diligence, legal-risk-register, market-data-pipeline, org-readiness-assessment, policy-and-procedure-governance, portfolio-fit-assessment, rag-scoring-framework, regulatory-screening, sample-driven-report-writing, stage-gate-governance, strategic-fit-screening, target-costing-analysis, two-tier-approval-chain, value-chain-driver-identification, value-chain-stage-financials, waiver-management]
+required_skills: [assumption-audit, certification-transferability, company-intelligence, deal-execution-playbook, decision-record, evidence-ledger, forward-industry-research, group-level-review, insight-synthesis, k-law, legal-due-diligence, legal-risk-register, market-data-pipeline, org-readiness-assessment, policy-and-procedure-governance, portfolio-fit-assessment, rag-scoring-framework, regulatory-screening, sample-driven-report-writing, stage-gate-governance, strategic-fit-screening, target-costing-analysis, two-tier-approval-chain, value-chain-driver-identification, value-chain-stage-financials, waiver-management]
 lifecycle:
   phase: production
   created: "2026-09-19"
-  last_updated: "2026-10-26"
+  last_updated: "2026-12-17"
   governance: docs/lifecycle/agents/process-governance-manager.md
 ---
 
@@ -69,6 +68,7 @@ process spine they plug into.
 - **Process Authority Layering (AGENTS.md §7)**: adjudicate conflicts between flow.spec, procedures,
   and skills; every divergence between a stage activity's dispatch and a procedure's `agent_key` is a
   defect to reconcile through a recorded decision, not a local fix.
+- **Read-only gate and brief prechecks**: before assembling a gate proposal run `bun scripts/co-newbiz/gate-precheck.ts --project <id> --gate <gate>`, `bun scripts/co-newbiz/staleness-report.ts --project <id>` and (when a brief draft is needed) `bun scripts/co-newbiz/execution-brief.ts --project <id>`; surface hard blockers separately from human acknowledgements, never treat the draft as a recorded decision.
 - **Procedure References and Overrides (ADR-0020)**: keep entity/region specializations traceable to
   their `_shared` bases, and keep the single-`agent_key`-per-step constraint honest — co-review
   obligations are recorded in procedure definitions, not invented at runtime.

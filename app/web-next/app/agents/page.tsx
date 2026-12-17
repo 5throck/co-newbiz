@@ -4,7 +4,8 @@
 // 질의하고, PM이 수행 에이전트(또는 체인)를 배정해 답변을 취합한다. 모든
 // 응답은 제안 전용(proposal-only)이며 단계별 provenance가 함께 표시된다.
 import { Suspense, useCallback, useEffect, useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { promptPurposeText } from "../../lib/prompt-purpose-i18n.ts";
 import { api } from "../../lib/api.ts";
 import { renderMarkers } from "../../lib/markers.ts";
 import { SectionToolbar } from "../../components/layout.tsx";
@@ -40,6 +41,7 @@ interface QueryResult {
 }
 
 export function AgentsView() {
+  const locale = useLocale();
   const tr = useTranslations();
   const t = useTranslations("pages.agents");
   const tc = useTranslations("common");
@@ -174,7 +176,7 @@ export function AgentsView() {
                       <tr key={s.step}>
                         <td className="tabular-nums">{s.step}</td>
                         <td>{s.agentKey}</td>
-                        <td>{s.purpose}</td>
+                        <td>{s.purpose ? promptPurposeText(s.purpose, locale) : "—"}</td>
                         <td className="cell-truncate text-[length:var(--fs-caption)]">
                           {renderMarkers(s.summary, tr)}
                         </td>

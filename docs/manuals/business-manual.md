@@ -413,7 +413,24 @@ was **registered**.
 - Search stays global and opens every group that matches; clearing the query restores your own folds. A
   wide month renders 24 cards and then `Show more ({n} left)`.
 
-## 10. Related Screens
+## 10. Reading the S8 Business Case Screen
+
+The S8 financial lens reads the case with the following inputs and labels (designs `2026-12-17-s8-working-capital-cash-flows-design` and `2026-12-17-s8-automation-toolkit-design`):
+
+- **Utilization (ramp-up).** Default 40, 70, 75, 80 and 85% in Y1–Y5; later unspecified years stay at 85%. Explicitly saved yearly values are kept, and a blank cell keeps its year position (it is not shifted forward).
+- **Profit tax (opt-in).** The `profit_tax_mode` select is off by default. The `2026 Korean schedule` mode applies the 2026 ordinary domestic corporation bands — national 10/20/22/25% and local 1/2/2.2/2.5% at 200 / 20,000 / 300,000 KRW-million thresholds — separately to the positive annual operating-profit proxy. The proxy is operating profit before capex, working capital, financing and exit and omits depreciation, loss carryforwards, tax credits, relief and group allocation; the WACC tax rate is not a cash-tax rate. The custom mode takes one flat national and one flat local rate (0–100 each), saved together with the rationale; it never infers a jurisdiction.
+- **Working-capital schedule.** Comma-separated KRW-million amounts (up to 50; the first value is Y1). Positive values are outflows, negative values are explicit releases, zero applies when a year has no amount, and there is no implicit terminal release. The schedule is fixed across simulation draws and shown as its own row in the `재무분석` annual table; profit taxes appear there as separate national and local rows.
+- **Deterministic vs stochastic results.** The scenario comparison still shows stochastic `NPV p05`/`p50`/`p95` from the seeded run; the p50 cell also shows `deterministicNpv` when present. Deterministic NPV comes from the deterministic cash flows, and IRR and discounted payback are computed from those deterministic flows. Never read the stochastic p50 as the deterministic NPV or vice versa.
+- **Review automation (read-only decision support).** Run from the repository root; the commands never write assumptions, adoptions or gate verdicts:
+  - `bun scripts/co-newbiz/s8-compare.ts --project <id> --growth ...` — deterministic NPV/IRR/payback and tax/working-capital rows; add `--sensitivity` (p05 decomposition), `--breakeven` (p05=0 thresholds), `--reconcile` (persisted scenario rows vs current inputs) and `--iterations N` (same seed, another sample size).
+  - `bun scripts/co-newbiz/s5-staffing-check.ts --project <id>` (or `--opportunity <id>`) — staffing-plan salary/on-cost/source completeness.
+  - `bun scripts/co-newbiz/gate-precheck.ts --project <id> --gate <gate>` — gate blockers, human acknowledgements, unassessed kill criteria and WACC state.
+  - `bun scripts/co-newbiz/wacc-tax-check.ts --project <id>` — WACC/hurdle confirmation and tax-rate consistency.
+  - `bun scripts/co-newbiz/staleness-report.ts --project <id>` — S2 entry-market chain, S5 pin and S8 reconciliation staleness.
+  - `bun scripts/co-newbiz/execution-brief.ts --project <id>` — explicitly marked execution-brief draft.
+  A flagged figure or stale row is a prompt to re-run the affected calculation and `--reconcile`, not an automatic correction.
+
+## 11. Related Screens
 
 - `/deals` — the deals board described in section 9.
 - `/flows` — stage-flow visualization with a dry-run lane (ADR-0183).

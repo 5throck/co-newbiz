@@ -9,16 +9,11 @@ import { appendAudit } from "../../../../../../../db/lib/access-control.ts";
 import { authenticate, humanOnlyDenied, requireBusinessActor } from "../../../../../lib/auth.ts";
 import { badRequest, fail, notFound, ok } from "../../../../../lib/envelope.ts";
 import { route } from "../../../../../lib/route.ts";
+import { catalogText } from "../../../../../lib/localization/prose.ts";
+import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
 
 const STATUSES = ["pending", "in_progress", "done", "halted", "escalated"] as const;
 const ORIGINS = ["internal", "joint"] as const;
-const STEP_TITLES: Record<number, string> = {
-  1: "설립준비(관할·주식구조·이사회 결의)",
-  2: "법인등기·정관·사업자등록",
-  3: "인허가 이전/재발급 분류",
-  4: "인력이전(신 근로계약+PIIA)",
-  5: "완료확인(IP양도체인·거버넌스 베이스라인)",
-};
 
 export const GET = route(async (request: Request, { params }: { params: Promise<{ id: string }> }) => {
   const auth = authenticate(request);
@@ -58,6 +53,7 @@ export const PUT = route(async (request: Request, { params }: { params: Promise<
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
   const ctx = auth.auth;
+  const locale = await resolveRequestLocale(request, ctx, { db: getDb() });
   {
     const denied = requireBusinessActor(ctx, "write", {
       viewerMessage: "Establishment-execution record updates require the analyst role or higher.",
@@ -166,7 +162,7 @@ export const PUT = route(async (request: Request, { params }: { params: Promise<
       id: rowId,
       step_no: stepNo,
       status,
-      title: STEP_TITLES[stepNo],
+      title: catalogText(locale, `components.establishment.step.new_entity.${stepNo}`),
       step_done: doneCount > 0,
       updated_at: now,
     },

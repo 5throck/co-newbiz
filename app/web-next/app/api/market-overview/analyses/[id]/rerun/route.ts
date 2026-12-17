@@ -5,6 +5,7 @@ import { getDb } from "../../../../../../../../db/client.ts";
 import { appendAudit } from "../../../../../../../../db/lib/access-control.ts";
 import { authenticate, requireBusinessActor } from "../../../../../../lib/auth.ts";
 import { resolveRequestLocale } from "../../../../../../lib/request-locale.ts";
+import { stageText } from "../../../../../../lib/stage-prose.ts";
 import { badRequest, fail, notFound, ok } from "../../../../../../lib/envelope.ts";
 import { runSizingPipeline, cancelPendingDependents } from "../../../../../../lib/market-sizing-pipeline.ts";
 import { markPropagationRerunStarted } from "../../../../../../lib/sizing-propagation.ts";
@@ -64,7 +65,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   // on the next fresh run; invalid shapes -> 400. Raw keywords are never logged;
   // only a count + short hash summary is written to the audit log.
   const extraQueriesProvided = Boolean(
-    body && Object.prototype.hasOwnProperty.call(body, "extra_queries") && body.extra_queries !== undefined,
+    body && Object.hasOwn(body, "extra_queries") && body.extra_queries !== undefined,
   );
   let extraQueries: string[] | null = null;
   if (extraQueriesProvided) {
@@ -155,11 +156,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
                rerun_in_progress = 0, error_message = ?
            WHERE id = ? AND status = 'in_progress'
              AND COALESCE(started_at, created_at) < ?`,
-          [
-            "이전 분석 실행이 진행 중단 상태로 남아 재분석 대기 상태로 복구했습니다. 재분석을 시작하세요.",
-            id,
-            graceCutoff,
-          ],
+          [stageText(outputLocale, "s1", "rerun.stale_recovered"), id, graceCutoff],
         );
         if (healed.changes > 0) {
           appendAudit(db, {
@@ -292,7 +289,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       return fail(
         409,
         LEGACY_REFERENCE_FAILURE_CODE,
-        `레거시 외부 참조(${activeReference.source_label})에 기준 연도·기준 규모·시장 범위가 없어 재분석할 수 없습니다. 레거시 참조를 폐기한 뒤 재분석하세요.`,
+        stageText(outputLocale, "s1", "rerun.legacy_reference_incomplete", { label: activeReference.source_label }),
         {
           reference_id: activeReference.id,
           reference_label: activeReference.source_label,
@@ -305,7 +302,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
   // 루트 재분석 시작 시 이전 세대의 대기 연계는 모두 취소한다(백엔드 패널 P1-4 —
   // 좀비 대기 방지). 재분석 완료 후 사용자가 모달에서 다시 선택한다.
-  cancelPendingDependents(db, id, "루트 재분석으로 대기 취소 — 재분석 완료 후 다시 선택하세요.");
+  cancelPendingDependents(db, id, stageText(outputLocale, "s1", "rerun.cancel_pending"));
 
   // ADR-0131 — 이미 완료된 분석을 재분석할 때는 status/completed_at을 건드리지
   // 않는다. 재분석 도중이나 실패 시에도 "최신 완료 버전" 조회 쿼리(전부

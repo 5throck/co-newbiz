@@ -358,10 +358,12 @@ describe("runDeliberationRounds agenda threading (agent_team)", () => {
       },
     );
     expect(result.agenda?.agenda).toHaveLength(2);
-    const round2 = prompts.filter((p) => p.startsWith("industry-lead::") && p.includes("응답 규칙"));
+    const round2 = prompts.filter(
+      (p) => p.startsWith("industry-lead::") && p.includes("## Response rules") && p.includes("## Agenda issues"),
+    );
     expect(round2.length).toBeGreaterThan(0);
-    expect(round2[0]).toContain("## 안건 쟁점 (의장 제안)");
-    expect(round2[0]).toContain("- I1: 수요 전제 신뢰도 (쟁점 분분)");
+    expect(round2[0]).toContain("## Agenda issues (chair proposal)");
+    expect(round2[0]).toContain("- I1: 수요 전제 신뢰도 (contested)");
     // Round 1 has no agenda section.
     expect(prompts[0]).not.toContain("## 안건 쟁점");
   });

@@ -9,7 +9,9 @@ import { authenticate, requireBusinessActor } from "../../../../../lib/auth.ts";
 import { notFound, ok } from "../../../../../lib/envelope.ts";
 import { completeDetailed, isLlmConfigured } from "../../../../../lib/llm.ts";
 import { route } from "../../../../../lib/route.ts";
-import { promptAgent, systemMessage } from "../../../../../lib/prompts.ts";
+import { promptAgent } from "../../../../../lib/prompts.ts";
+import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
+import { stageText } from "../../../../../lib/stage-prose.ts";
 import type { LlmCall } from "../../../../../lib/llm-json.ts";
 import { readRegister } from "../../../../../lib/capability-attainability.ts";
 import { opportunityContextLines } from "../../../../../lib/capability-holding-context.ts";
@@ -31,6 +33,7 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   }
   const { oppId } = await params;
   const db = getDb();
+  const outputLocale = await resolveRequestLocale(request, auth.auth, { db });
   const opp = db.query("SELECT id, name, market_scope FROM opportunity WHERE id = ?").get(oppId) as
     | { id: string; name: string; market_scope: string | null }
     | undefined;
@@ -40,7 +43,7 @@ export const POST = route(async (request: Request, { params }: { params: Promise
       {
         proposal: null,
         source: "synthesis",
-        note: "LLM 미구성 — 결정론 폴백은 진출전략 제안을 만들지 않습니다. 사람이 직접 선택하세요. 외부 웹 검색은 쓰지 않습니다.",
+        note: stageText(outputLocale, "s5", "entry_strategy.note.unconfigured"),
       },
       200,
     );
@@ -51,7 +54,11 @@ export const POST = route(async (request: Request, { params }: { params: Promise
     try {
       const r = await completeDetailed(messages, {
         maxTokens,
-        agent: promptAgent("s5.entry_strategy_draft", { contextType: "opportunity", contextId: oppId }),
+        agent: promptAgent("s5.entry_strategy_draft", {
+          contextType: "opportunity",
+          contextId: oppId,
+          detail: { outputLocale },
+        }),
       });
       return { ok: true, text: r.text, finishReason: r.finishReason };
     } catch (err) {
@@ -59,7 +66,7 @@ export const POST = route(async (request: Request, { params }: { params: Promise
     }
   };
   const res = await runEntryStrategyDraft({
-    system: systemMessage("s5.entry_strategy_draft"),
+    outputLocale,
     oppName: opp.name,
     marketScope: opp.market_scope,
     capabilityLines: capabilityEvidenceLines(reg?.rows ?? []),
@@ -72,7 +79,9 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   });
   const extra =
     evidence.companyNames.length === 0
-      ? "사용할 수 있는 회사 프로필이 없어 S3·S4 기록과 기회 맥락만 근거로 썼습니다."
-      : `사용한 프로필 ${evidence.companyNames.length}곳.`;
+      ? stageText(outputLocale, "s5", "entry_strategy.note.extra.no_profile")
+      : stageText(outputLocale, "s5", "entry_strategy.note.extra.used_profiles", {
+          count: evidence.companyNames.length,
+        });
   return ok({ ...res, note: `${res.note} ${extra}` }, 200);
 });

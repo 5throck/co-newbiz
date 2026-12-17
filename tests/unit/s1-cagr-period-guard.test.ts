@@ -8,7 +8,7 @@
  */
 import { describe, expect, test } from "bun:test";
 import { assessCagrPeriodFromText, guardCagrPeriod } from "../../app/web-next/lib/cagr-period-guard.ts";
-import { promptSystem } from "../../app/web-next/lib/prompts.ts";
+import { renderPrompt } from "../../app/web-next/lib/prompts.ts";
 
 const { EXCERPT_VALUE_BOUNDS, cagrAsFraction, validateExcerptItemsDetailed } = await import(
   "../../app/web-next/lib/market-sizing-pipeline.ts"
@@ -177,7 +177,7 @@ describe("extraction validation applies the guard", () => {
 
 describe("CAGR period rules live in the prompt registry (no prompt text in code)", () => {
   test("s1.search_excerpt_extract carries the CAGR-period rules", () => {
-    const system = promptSystem("s1.search_excerpt_extract");
+    const system = renderPrompt("s1.search_excerpt_extract", { outputLocale: "ko" }).messages[0].content;
     expect(system).toContain("multi-year forecast-period CAGR");
     expect(system).toContain("target-year size");
     expect(system).toContain("Never report a one-year growth rate");

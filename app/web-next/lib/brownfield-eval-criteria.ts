@@ -22,6 +22,8 @@ import {
   type FinancialDataRef,
 } from "./brownfield-financial-rubric.ts";
 
+import { catalogText } from "./localization/prose.ts";
+
 export type EvalCategory = "financial" | "technical";
 export type EvalSource = "builtin" | "seeded" | "custom";
 // pass=충족, partial=부분충족, fail=미충족 — 100점 점수 계산에 들어간다.
@@ -71,31 +73,21 @@ export interface EvalStateRow {
 // 무너지는 패턴을 놓치지 않기 위함. 영업부문(사업부문별 실적)은 DART에
 // 세그먼트 데이터를 주는 엔드포인트가 없어 v1에서 명시적으로 제외한다
 // (수기 노트로 남기고 싶으면 커스텀 항목으로 추가).
-const BUILTIN_FINANCIAL: Array<{ label: string; description: string; data_ref: string }> = [
-  {
-    label: "매출액 규모·5개년 추이",
-    description: "5개년 매출액과 전년대비 증감율(참고) — DART 동기화 값이 있으면 표시, 판정은 사람이 내린다.",
-    data_ref: "revenue_5y",
-  },
-  {
-    label: "영업이익 규모·5개년 추이(흑자 지속 여부 포함)",
-    description: "5개년 영업이익 절대액과 영업이익률·순이익률(참고) — 매출 성장과 마진 추세를 함께 확인한다.",
-    data_ref: "operating_profit_5y",
-  },
-  {
-    // 당기순이익 항목(ADR-0140) — 영업이익에 잡히지 않는 금융비용·일회성
-    // 손익까지 반영한 최종 수익성. facts는 이미 입수되고 있으므로 항목만 추가.
-    label: "당기순이익 규모·5개년 추이(순이익률 포함)",
-    description: "5개년 당기순이익과 순이익률(참고) — 영업외 손익·금융비용 부담을 포함한 최종 수익성을 확인한다.",
-    data_ref: "net_income_5y",
-  },
-  {
-    label: "부채 규모·5개년 추이(부채비율 포함)",
-    description:
-      "5개년 부채총계와 부채비율(참고). 영업부문(사업부문별 실적)은 DART 세그먼트 데이터 미지원으로 v1 범위 밖 — 필요 시 커스텀 항목으로 수기 기록.",
-    data_ref: "debt_5y",
-  },
-];
+function builtinFinancial(locale = "ko"): Array<{ label: string; description: string; data_ref: string }> {
+  const bec = (suffix: string) => catalogText(locale, `components.brownfieldEvalCriteria.financial.${suffix}`);
+  return [
+    { label: bec("revenue5y.label"), description: bec("revenue5y.description"), data_ref: "revenue_5y" },
+    { label: bec("operating5y.label"), description: bec("operating5y.description"), data_ref: "operating_profit_5y" },
+    {
+      // 당기순이익 항목(ADR-0140) — 영업이익에 잡히지 않는 금융비용·일회성
+      // 손익까지 반영한 최종 수익성. facts는 이미 입수되고 있으므로 항목만 추가.
+      label: bec("netIncome5y.label"),
+      description: bec("netIncome5y.description"),
+      data_ref: "net_income_5y",
+    },
+    { label: bec("debt5y.label"), description: bec("debt5y.description"), data_ref: "debt_5y" },
+  ];
+}
 
 function now(): string {
   return new Date().toISOString();
@@ -105,7 +97,12 @@ function now(): string {
  * 시딩을 lazy하게 채운다(둘 다 이미 있으면 아무것도 하지 않는다). 재무
  * 빌트인은 data_ref 단위로 보강한다 — 빌트인 항목이 추가돼도(예: 당기순이익,
  * ADR-0140) 이미 카탈로그가 있는 기존 오퍼튜니티에 새 항목만 시딩된다. */
-export function listOrSeedCriteria(opportunityId: string, seededBy: string, db: Database = getDb()): EvalCriterion[] {
+export function listOrSeedCriteria(
+  opportunityId: string,
+  seededBy: string,
+  db: Database = getDb(),
+  locale = "ko",
+): EvalCriterion[] {
   const existing = db
     .query(
       "SELECT * FROM brownfield_eval_criterion WHERE opportunity_id = ? AND deleted_at IS NULL AND retired_at IS NULL ORDER BY category, created_at",
@@ -115,7 +112,7 @@ export function listOrSeedCriteria(opportunityId: string, seededBy: string, db: 
   const existingFinancialRefs = new Set(existing.filter((c) => c.category === "financial").map((c) => c.data_ref));
   const inserted: EvalCriterion[] = [];
 
-  for (const item of BUILTIN_FINANCIAL) {
+  for (const item of builtinFinancial(locale)) {
     if (existingFinancialRefs.has(item.data_ref)) continue;
     inserted.push(
       insertCriterion(db, {
@@ -153,7 +150,9 @@ export function listOrSeedCriteria(opportunityId: string, seededBy: string, db: 
           category: "technical",
           source: "seeded",
           label: gap.capability,
-          description: `S3 필요 역량 평가 기준. ${gap.requiredNote || ""}`.trim(),
+          description: catalogText(locale, "components.brownfieldEvalCriteria.financial.capabilityNotePrefix", {
+            note: gap.requiredNote || "",
+          }).trim(),
           data_ref: null,
           seed_ref: gap.id,
           is_mandatory: 1,
@@ -561,6 +560,7 @@ export function reconcileCriteria(
   actor: string,
   db: Database = getDb(),
   at: string = now(),
+  locale = "ko",
 ): ReconcileResult {
   return db.transaction((): ReconcileResult => {
     const opp = db.query("SELECT capability_gap_json FROM opportunity WHERE id = ?").get(opportunityId) as
@@ -577,7 +577,9 @@ export function reconcileCriteria(
         category: "technical",
         source: "seeded",
         label: r.capability,
-        description: `S3 필요 역량 평가 기준. ${r.requiredNote || ""}`.trim(),
+        description: catalogText(locale, "components.brownfieldEvalCriteria.financial.capabilityNotePrefix", {
+          note: r.requiredNote || "",
+        }).trim(),
         data_ref: null,
         seed_ref: r.id,
         is_mandatory: 1,

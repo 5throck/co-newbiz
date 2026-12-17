@@ -516,9 +516,16 @@ paths:
           required: true
           schema:
             type: string
+        - $ref: '#/components/parameters/LocaleQuery'
+        - $ref: '#/components/parameters/AcceptLanguage'
       responses:
         '200':
-          $ref: '#/components/responses/Ok'
+          description: >-
+            Ok envelope whose data is the latest localized company profile (overlaid narrative), version history, status, legacyProse and optional _localization metadata.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '404':
@@ -4128,7 +4135,7 @@ paths:
   /api/projects/{id}/business-case/bep:
     get:
       operationId: getBusinessCaseBep
-      summary: Read-only deterministic per-year `재무 명세` + BEP `요약` for the `재무분석` tab (no persistence).
+      summary: Read-only deterministic per-year `재무 명세` + BEP `요약` for the `재무분석` tab (no persistence). Scenario year tables add `workingCapitalOutflow` when nonzero and `nationalProfitTax` / `localProfitTax` when profit tax is enabled.
       tags:
         - business-case
       responses:
@@ -5142,9 +5149,16 @@ paths:
           description: Only analyses linked to this opportunity. Unknown id returns an empty list.
           schema:
             type: string
+        - $ref: '#/components/parameters/LocaleQuery'
+        - $ref: '#/components/parameters/AcceptLanguage'
       responses:
         '200':
-          $ref: '#/components/responses/Ok'
+          description: >-
+            Ok envelope whose data lists synergy analyses; each version carries localized payload, translated changelog, legacyProse and optional _localization metadata.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
 
@@ -5154,9 +5168,17 @@ paths:
       summary: Synergy analysis detail with version history.
       tags:
         - Analysis
+      parameters:
+        - $ref: '#/components/parameters/LocaleQuery'
+        - $ref: '#/components/parameters/AcceptLanguage'
       responses:
         '200':
-          $ref: '#/components/responses/Ok'
+          description: >-
+            Ok envelope whose data is the analysis with versions; each version payload is overlaid in the resolved output locale with _localization metadata and legacyProse when it predates the localized write path.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
     delete:
@@ -6175,9 +6197,11 @@ paths:
   /api/opportunities/{id}/deal-shapes:
     get:
       operationId: getOpportunityDealShapes
-      summary: Opportunity-scope deal-shape evaluation, overall viability first (ADR-0194, ADR-0195, ADR-0201; hosted at S7 target screening, brownfield only) - {verdict (unassessed|not_viable|viable), overall (the live overall not-viable row or null), live (viable shape rows only), history (both row kinds, newest first), live_token, unselected_shapes (unevaluated_shapes is a one-release alias), viable_count (feeds kill criterion #9; null when nothing is recorded, 0 for an overall not-viable row), vocabulary}.
+      summary: Opportunity-scope deal-shape evaluation, overall viability first (ADR-0194, ADR-0195, ADR-0201; hosted at S7 target screening, brownfield only) - {verdict (unassessed|not_viable|viable), overall (the live overall not-viable row or null), live (viable shape rows only), history (both row kinds, newest first), live_token, unselected_shapes (unevaluated_shapes is a one-release alias), viable_count (feeds kill criterion #9; null when nothing is recorded, 0 for an overall not-viable row), vocabulary}. ADR-0230 PR 14: accepts ?locale= (standard precedence) and overlays each row's rationale from localized_content (requested -> fallback -> source) with additive _localization metadata; reads never write.
       tags:
         - Analysis
+      parameters:
+        - $ref: '#/components/parameters/LocaleQuery'
       responses:
         '200':
           $ref: '#/components/responses/Ok'
@@ -6357,6 +6381,8 @@ paths:
         - $ref: '#/components/parameters/CommitteeAfterSeq'
         - $ref: '#/components/parameters/CommitteeKeyFilter'
         - $ref: '#/components/parameters/CommitteeGateFilter'
+        - $ref: '#/components/parameters/LocaleQuery'
+        - $ref: '#/components/parameters/AcceptLanguage'
       responses:
         '200':
           description: Ok envelope whose data is {sessions} (CommitteeSessionListItem[]) and meta.count. Turn-engine sessions add engine, awaiting, turns and hasMoreTurns (ADR-0204 phase 2).
@@ -6400,6 +6426,8 @@ paths:
         - Analysis
       parameters:
         - $ref: '#/components/parameters/CommitteeAfterSeq'
+        - $ref: '#/components/parameters/LocaleQuery'
+        - $ref: '#/components/parameters/AcceptLanguage'
       responses:
         '200':
           description: Ok envelope whose data is a CommitteeSessionTranscript. Turn-engine sessions add engine, awaiting, turns and hasMoreTurns (ADR-0204 phase 2).
@@ -6510,9 +6538,11 @@ paths:
           required: true
           schema:
             type: string
+        - $ref: '#/components/parameters/LocaleQuery'
+        - $ref: '#/components/parameters/AcceptLanguage'
       responses:
         '200':
-          description: Markdown minutes
+          description: Markdown minutes (rendered in the resolved output locale; ?format=json returns the structured payload with localized narrative overlay and _localization metadata)
         '401':
           $ref: '#/components/responses/Unauthorized'
         '404':
@@ -6543,6 +6573,8 @@ paths:
         - $ref: '#/components/parameters/CommitteeAfterSeq'
         - $ref: '#/components/parameters/CommitteeKeyFilter'
         - $ref: '#/components/parameters/CommitteeGateFilter'
+        - $ref: '#/components/parameters/LocaleQuery'
+        - $ref: '#/components/parameters/AcceptLanguage'
       responses:
         '200':
           description: Ok envelope whose data is {sessions} (CommitteeSessionListItem[]) and meta.count. Turn-engine sessions add engine, awaiting, turns and hasMoreTurns (ADR-0204 phase 2).
@@ -6589,6 +6621,8 @@ paths:
         - Analysis
       parameters:
         - $ref: '#/components/parameters/CommitteeAfterSeq'
+        - $ref: '#/components/parameters/LocaleQuery'
+        - $ref: '#/components/parameters/AcceptLanguage'
       responses:
         '200':
           description: Ok envelope whose data is a CommitteeSessionTranscript. Turn-engine sessions add engine, awaiting, turns and hasMoreTurns (ADR-0204 phase 2).
@@ -6686,9 +6720,17 @@ paths:
       summary: Opportunity/risk factors for an opportunity.
       tags:
         - Analysis
+      parameters:
+        - $ref: '#/components/parameters/LocaleQuery'
+        - $ref: '#/components/parameters/AcceptLanguage'
       responses:
         '200':
-          $ref: '#/components/responses/Ok'
+          description: >-
+            Ok envelope whose data carries localized opportunity/risk factors, source, legacyProse and _localization metadata.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
     post:
@@ -6728,9 +6770,17 @@ paths:
       summary: Current business-model review + version history (?version=N for one) (ADR-0127).
       tags:
         - Analysis
+      parameters:
+        - $ref: '#/components/parameters/LocaleQuery'
+        - $ref: '#/components/parameters/AcceptLanguage'
       responses:
         '200':
-          $ref: '#/components/responses/Ok'
+          description: >-
+            Ok envelope whose data is the localized business-model sketch (or requested version), versions, legacyProse and _localization metadata.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
     post:
@@ -6947,9 +6997,17 @@ paths:
       summary: Member profile + version history.
       tags:
         - Analysis
+      parameters:
+        - $ref: '#/components/parameters/LocaleQuery'
+        - $ref: '#/components/parameters/AcceptLanguage'
       responses:
         '200':
-          $ref: '#/components/responses/Ok'
+          description: >-
+            Ok envelope whose data is the latest localized member profile (overlaid narrative), version history, status, legacyProse and optional _localization metadata.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
   /api/our-company/members/{memberId}/profile/sources:
@@ -7197,9 +7255,11 @@ paths:
   /api/brownfield/{oppId}/targets:
     get:
       operationId: listBrownfieldTargets
-      summary: "Long List + checklist definition + screening summaries. Each target carries eval_summary (ADR-0200 A8: per category the score, scored/total weight, judged_by_source {human, auto_rule, ai_draft} weights and unreviewed count, plus combined, complete and unreviewed_total) and eval_draft = version history and run state only ({financial?, technical?: {version_no, checked_at, stale, evidence_grade}, run_item?}); there is no provisional score because AI results are applied directly as item verdicts."
+      summary: "Long List + checklist definition + screening summaries. Each target carries eval_summary (ADR-0200 A8: per category the score, scored/total weight, judged_by_source {human, auto_rule, ai_draft} weights and unreviewed count, plus combined, complete and unreviewed_total) and eval_draft = version history and run state only ({financial?, technical?: {version_no, checked_at, stale, evidence_grade}, run_item?}); there is no provisional score because AI results are applied directly as item verdicts. ADR-0230 PR 14: accepts ?locale= (standard precedence), overlays universe definition/criteria/scope/financial_criteria from localized_content with additive universe._localization metadata and returns legacyProse {legacy, fields, language} for pre-change payloads; reads never write."
       tags:
         - Analysis
+      parameters:
+        - $ref: '#/components/parameters/LocaleQuery'
       responses:
         '200':
           $ref: '#/components/responses/Ok'
@@ -7696,7 +7756,7 @@ paths:
   /api/brownfield/{oppId}/targets/{targetId}/eval-draft-versions:
     get:
       operationId: listBrownfieldEvalDraftVersions
-      summary: "Draft versions of one candidate, newest first, each with applied_count (non-human verdicts resting on it) and reviewed_count (human verdicts resting on it) from source_version_id (ADR-0200 A5). Query category (financial|technical), limit (1..100, default 20), include=payload for the full payloads."
+      summary: "Draft versions of one candidate, newest first, each with applied_count (non-human verdicts resting on it) and reviewed_count (human verdicts resting on it) from source_version_id (ADR-0200 A5). Query category (financial|technical), limit (1..100, default 20), include=payload for the full payloads. ADR-0230 PR 16b-2: accepts ?locale= (standard precedence); include=payload overlays localized reasons/notes from localized_content (source rows written with the immutable version) and carries additive payload._localization metadata; reads never write."
       tags:
         - Brownfield
       parameters:
@@ -8362,7 +8422,7 @@ paths:
   /api/projects/{id}/business-case/params:
     get:
       operationId: getProjectBusinessCaseParams
-      summary: "Resolve the live bc.* simulation parameter set with provenance (user > derived > default). Includes the read-only acquisitionEvRevenueBand (nullable, human-confirmed). The business-case list/comparison response carries evRevenueBand and per-target acqEvBandSource; acqEvRevenueInBand is null unless a band is confirmed. Also returns s5_sim (ADR-0176 slice 3): {state: not_applicable|none|in_effect|stale, stale, reason, used, latest, label} - whether the latest s5_plan case consumed the latest confirmed S5 investment simulation run (s5_sim=<input_hash> in its note) or whether it is stale (the label is the re-evaluation-required flag; hash compare only, never auto-recompute, never blocks a gate or grade). ADR-0179 slice 2 additive field anchor_scope: {status: ok|mismatch|unknown, label, reason, has_target_scope, confidence_note} | null (no source opportunity) - live scope-compatibility flag between the opportunity's declared target scope and the market anchor's declared scope, recomputed on every read; display/evidence only, never a gate block or grade cap (boundary #4); today always unknown because no scoped anchor is linked (OPEN-3)."
+      summary: "Resolve the live bc.* simulation parameter set with provenance (user > derived > default). Resolved response adds workingCapitalOutflowKrwM (up to 50 KRW-million values), profitTaxMode (0=off, 1=2026 Korean ordinary domestic corporation schedule, 2=custom flat rates) and customProfitTaxRates {nationalPct, localPct, rationale} when mode 2; rampUp defaults to 40/70/75/80/85% with 85% for later unspecified years and explicit/blank positions are retained. Includes the read-only acquisitionEvRevenueBand (nullable, human-confirmed). The business-case list/comparison response carries evRevenueBand and per-target acqEvBandSource; acqEvRevenueInBand is null unless a band is confirmed. Also returns s5_sim (ADR-0176 slice 3): {state: not_applicable|none|in_effect|stale, stale, reason, used, latest, label} - whether the latest s5_plan case consumed the latest confirmed S5 investment simulation run (s5_sim=<input_hash> in its note) or whether it is stale (the label is the re-evaluation-required flag; hash compare only, never auto-recompute, never blocks a gate or grade). ADR-0179 slice 2 additive field anchor_scope: {status: ok|mismatch|unknown, label, reason, has_target_scope, confidence_note} | null (no source opportunity) - live scope-compatibility flag between the opportunity's declared target scope and the market anchor's declared scope, recomputed on every read; display/evidence only, never a gate block or grade cap (boundary #4); today always unknown because no scoped anchor is linked (OPEN-3)."
       tags:
         - Analysis
       parameters:
@@ -8380,7 +8440,7 @@ paths:
           $ref: '#/components/responses/NotFound'
     post:
       operationId: recordProjectBusinessCaseParams
-      summary: Record a user batch of bc.* parameters on a fresh run (analyst+; rationale required). Includes investment_basis (0=`비율 추정` ratio, 1=S5 `투자 계획` (legacy, capex-only), 2=S5 `투자 계획` (unified - capex + labor/opex), 3=S5 `계획 손익` s5_pnl (ADR-0178 slice 2 - Green Field + pinned path ONLY, human-only; agent principal 403, otherwise 400; year-0 = pre-launch total undiscounted, per-year plan P&L with utilization on revenue only, ratio substitution for plan-less years, bep_year NULL when pre-launch is 0); ADR-0174 — since 2026-10-16 the UI offers only 0 and 2; a stored 1 keeps capex-only behavior until re-set) — when not ratio the generator replaces the year-0 ratio investment and capex_ratio with the S5 capex schedule (Y1 spend counted in year 0) and bypasses the python sim engine. ADR-0179 slice 1 also accepts irr_flag_threshold (> 0) and irr_caution_threshold (>= 0, flag must stay strictly above caution; both validated before either is written) - the IRR ceiling review guard lines, stored as ratios and display metadata only.
+      summary: Record a user batch of bc.* parameters on a fresh run (analyst+; rationale required). Also accepts profit_tax_mode (0/1/2), corporate_profit_tax_pct and local_corporate_profit_tax_pct (0-100, required together for mode 2, saved in one run before the mode is published), working_capital_outflow_krw_m (at most 50 finite KRW-million values starting at Y1; positive reduces free cash flow, negative is an explicit release, no implicit terminal release; a shorter schedule ignores older trailing entries) and ramp_up null entries (blank cells keep their year positions). Includes investment_basis (0=`비율 추정` ratio, 1=S5 `투자 계획` (legacy, capex-only), 2=S5 `투자 계획` (unified - capex + labor/opex), 3=S5 `계획 손익` s5_pnl (ADR-0178 slice 2 - Green Field + pinned path ONLY, human-only; agent principal 403, otherwise 400; year-0 = pre-launch total undiscounted, per-year plan P&L with utilization on revenue only, ratio substitution for plan-less years, bep_year NULL when pre-launch is 0); ADR-0174 — since 2026-10-16 the UI offers only 0 and 2; a stored 1 keeps capex-only behavior until re-set) — when not ratio the generator replaces the year-0 ratio investment and capex_ratio with the S5 capex schedule (Y1 spend counted in year 0) and bypasses the python sim engine. ADR-0179 slice 1 also accepts irr_flag_threshold (> 0) and irr_caution_threshold (>= 0, flag must stay strictly above caution; both validated before either is written) - the IRR ceiling review guard lines, stored as ratios and display metadata only.
       tags:
         - Analysis
       parameters:
@@ -9200,9 +9260,11 @@ paths:
           required: true
           schema:
             type: string
+        - $ref: '#/components/parameters/LocaleQuery'
+        - $ref: '#/components/parameters/AcceptLanguage'
       responses:
         '200':
-          description: Markdown minutes
+          description: Markdown minutes (rendered in the resolved output locale; ?format=json returns the structured payload with localized narrative overlay and _localization metadata)
         '401':
           $ref: '#/components/responses/Unauthorized'
         '404':
@@ -11613,7 +11675,7 @@ paths:
   /api/projects/{id}/dd:
     get:
       operationId: getProjectDdWorkspace
-      summary: "S9 DD workspace aggregate — standard items with live state, custom items with provenance, findings, and completion (ADR-0099). Adds targets[] (one comparison summary per shortlisted target) and scope_target_id / selected_target_id (ADR-0157). Each of the seven domains carries counted (false + counted_reason for financial/hr/market/financing of a project created before 2026-10-01: judgeable, recorded for reference, not in completion). ADR-0160 addendum (b), greenfield projects in the workspace scope only: items[].scope (code A/R/X/N, reading, reason, replaced_by pointers with read-only status, fallback, steps), greenfield_scope.workspace_scope (items, tab_labels, step_tabs, plan_readiness rows for steps 4/5/6, previous_scope, counts) and completion.judged / judgeable / workspace_judgeable / excluded. Brownfield m_and_a, null sub-track and grandfathered payloads carry none of these keys. ADR-0162, brownfield non-baseline sub-tracks in the workspace scope only (created on/after BF_WORKSPACE_SCOPE_DATE or opted in): items[].scope on the seven domains AND the attached extra tabs (excluded deal-shape sections carry code N), brownfield_scope.workspace_scope (items, extra_checklists, previous_scope, opted_in, counts incl. extras_excluded) and the same completion keys. Each custom item also carries proposed_by_user (display name, else account id, of the human proposer from the dd_custom_item.create audit entry; null for agent proposals or when unknown, never an agent id) and is_proposer (true when the calling user proposed it and therefore cannot review it)."
+      summary: "S9 DD workspace aggregate — standard items with live state, custom items with provenance, findings, and completion (ADR-0099). Adds targets[] (one comparison summary per shortlisted target) and scope_target_id / selected_target_id (ADR-0157). Each of the seven domains carries counted (false + counted_reason for financial/hr/market/financing of a project created before 2026-10-01: judgeable, recorded for reference, not in completion). ADR-0160 addendum (b), greenfield projects in the workspace scope only: items[].scope (code A/R/X/N, reading, reason, replaced_by pointers with read-only status, fallback, steps), greenfield_scope.workspace_scope (items, tab_labels, step_tabs, plan_readiness rows for steps 4/5/6, previous_scope, counts) and completion.judged / judgeable / workspace_judgeable / excluded. Brownfield m_and_a, null sub-track and grandfathered payloads carry none of these keys. ADR-0162, brownfield non-baseline sub-tracks in the workspace scope only (created on/after BF_WORKSPACE_SCOPE_DATE or opted in): items[].scope on the seven domains AND the attached extra tabs (excluded deal-shape sections carry code N), brownfield_scope.workspace_scope (items, extra_checklists, previous_scope, opted_in, counts incl. extras_excluded) and the same completion keys. Each custom item also carries proposed_by_user (display name, else account id, of the human proposer from the dd_custom_item.create audit entry; null for agent proposals or when unknown, never an agent id) and is_proposer (true when the calling user proposed it and therefore cannot review it). ADR-0230 PR 15: accepts ?locale= (standard precedence) and overlays each custom item's item_label/rationale from localized_content (requested -> fallback -> source) with additive _localization metadata on custom items; reads never write."
       tags:
         - Analysis
       parameters:
@@ -11622,6 +11684,7 @@ paths:
           required: true
           schema:
             type: string
+        - $ref: '#/components/parameters/LocaleQuery'
         - name: target_id
           in: query
           required: false
@@ -13410,7 +13473,7 @@ components:
           description: Turn engine - more turns exist after the last returned seq; page again with afterSeq.
     CommitteeSessionTranscript:
       type: object
-      description: Full committee-session transcript (ADR-0204 phase 2 adds engine, awaiting, turns, hasMoreTurns).
+      description: Full committee-session transcript (ADR-0204 phase 2 adds engine, awaiting, turns, hasMoreTurns; ADR-0230 adds _localization, legacyMinutes, legacyProse).
       required: [sessionId, status, meta, agenda, agendaMeta, minutesDraft, progress, engine, awaiting, turns, hasMoreTurns, committee, rounds, evaluation]
       properties:
         sessionId: { type: string }
@@ -13487,6 +13550,16 @@ components:
             dissentJson: { type: [string, 'null'] }
             evaluatedBy: { type: string }
             createdAt: { type: string, format: date-time }
+        _localization:
+          type: object
+          description: ADR-0230 read-path overlay metadata (requested locale, served locale per JSON Pointer, fallback paths, stale paths, provenance).
+          additionalProperties: true
+        legacyMinutes:
+          type: boolean
+          description: True when the stored minutes predate the localized write path (served as stored with a Korean/fallback badge; never rewritten).
+        legacyProse:
+          type: [object, 'null']
+          description: Legacy Korean narrative detected in stored minutes ({legacy, fields, language}).
     CommitteeEngine:
       type: string
       enum: [turns, rounds]
@@ -13499,6 +13572,9 @@ components:
         committee_key: { type: string }
         decision_mode: { type: string }
         gate: { type: string }
+        outputLocale:
+          type: string
+          description: Convener's resolved output locale captured at session creation (ADR-0230); absent on sessions created before the field existed.
         engine:
           $ref: '#/components/schemas/CommitteeEngine'
         attempts:

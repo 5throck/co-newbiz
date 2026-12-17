@@ -44,7 +44,7 @@ test("origin label helper: no S3 self-reference inside S3, shared by S3 and S4",
   const s3 =
     read("components/stages/synergy/SynergyCapabilityTab.tsx") +
     read("components/stages/synergy/SynergyLinkageTab.tsx");
-  expect(s3).toContain("gapSourceLabel(r.source, true)");
+  expect(s3).toContain("gapSourceLabel(r.source, true, locale)");
   expect(s3).not.toContain("S3 시너지 영역");
-  expect(read("components/stages/route-decision/EvalTab.tsx")).toContain("gapSourceLabel(r.source, false)");
+  expect(read("components/stages/route-decision/EvalTab.tsx")).toContain("gapSourceLabel(r.source, false, locale)");
 });

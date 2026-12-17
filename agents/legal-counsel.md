@@ -10,9 +10,8 @@ formal_name: Legal Counsel
 status: active
 domain: functional
 version: "1.1.1"
-last_updated: "2026-10-26"
+last_updated: 2026-12-17
 tier: high
-model: inherit
 role: Domestic and overseas statute, contract, and regulatory advisory — legal DD, permit pathway judgment, and information-handling determinations
 color: blue
 examples:

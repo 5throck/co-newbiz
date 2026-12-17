@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { useTranslations } from "next-intl";
 import type { EChartsOption } from "echarts";
 import { useChartTheme } from "../lib/echarts-theme.ts";
 
@@ -20,6 +21,7 @@ export function EChart({
   height?: number;
   ariaLabel?: string;
 }) {
+  const t = useTranslations("components.echart");
   const ct = useChartTheme();
   const titleText = Array.isArray(option.title)
     ? option.title[0]?.text
@@ -28,7 +30,7 @@ export function EChart({
       : option.title?.text;
   const label = ariaLabel ?? (typeof titleText === "string" ? titleText : undefined);
   return (
-    <div role="img" aria-label={label ?? "차트"} style={{ height, width: "100%" }}>
+    <div role="img" aria-label={label ?? t("defaultAria")} style={{ height, width: "100%" }}>
       <ReactECharts option={{ ...ct.defaults, ...option }} style={{ height, width: "100%" }} notMerge lazyUpdate />
     </div>
   );

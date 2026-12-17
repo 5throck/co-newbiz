@@ -21,6 +21,7 @@
 //
 // The chair synthesis always goes through buildSynthesis() (ADR-0096 §6):
 // veto-dissent positions are copied VERBATIM into gate_evaluation.dissent_json.
+import type { Database } from "bun:sqlite";
 import { getDb } from "../../../db/client.ts";
 import { defaultLocale, isLocale, type Locale } from "../i18n/config.ts";
 import { ulid } from "../../../db/lib/ulid.ts";
@@ -49,6 +50,7 @@ import {
   TURN_PROMPT_VERSION,
   ensureAgendaParticipants,
   seatDisplayName,
+  seatDisplayNameFor,
   type SeatInfo,
   discussionTurnCount,
   isTurnText,
@@ -80,9 +82,12 @@ import {
 } from "./committee-chair.ts";
 import type { CallAgent, EntityRef, Recommendation } from "./agent-orchestrator.ts";
 import { COMMITTEE_LLM_GUIDANCE, committeeLlmAvailable, getCommitteeCallAgent } from "./committee-agents.ts";
+import { committeeText } from "./committee-text.ts";
 import { COMMITTEE_REGISTRY } from "./committee-registry.generated.ts";
 import { SPEC_VERSION } from "./spec-activities.generated.ts";
 import { buildPreFsCommitteeBrief } from "./gate-brief.ts";
+import { replaceLocalizedSourceRows } from "./localization/source-writes.ts";
+import { enqueueEagerLocalizationJobs } from "./localization/enqueue.ts";
 
 // ── Registry (procedures/_committees.yaml — governance data, ADR-0097 §3) ──
 
@@ -306,12 +311,76 @@ function readMeta(runId: string): { meta: SessionMeta; run: Record<string, unkno
   }
 }
 
-function writeMeta(runId: string, meta: SessionMeta): void {
-  const run = getDb().query("SELECT stage FROM process_run WHERE id = ?").get(runId) as { stage: string } | undefined;
-  // The engine creates the run first, so writeMeta only refuses stage ledgers here.
-  if (!run || /^s\d+_/.test(run.stage))
-    throw new CommitteeError("not_found", `committee session '${runId}' does not exist`);
-  getDb().run("UPDATE process_run SET meta_json = ? WHERE id = ?", [JSON.stringify(meta), runId]);
+/** The process_run row AND localized_content source rows written together.
+ * `afterWrite` runs inside the same transaction as the meta_json UPDATE so a
+ * failed source-row write rolls the minutes write back too. */
+function writeMeta(runId: string, meta: SessionMeta, afterWrite?: (db: Database) => void): void {
+  const db = getDb();
+  db.transaction(() => {
+    const run = db.query("SELECT stage FROM process_run WHERE id = ?").get(runId) as { stage: string } | undefined;
+    // The engine creates the run first, so writeMeta only refuses stage ledgers here.
+    if (!run || /^s\d+_/.test(run.stage))
+      throw new CommitteeError("not_found", `committee session '${runId}' does not exist`);
+    db.run("UPDATE process_run SET meta_json = ? WHERE id = ?", [JSON.stringify(meta), runId]);
+    afterWrite?.(db);
+  }).immediate();
+}
+
+/** The convener / actor recorded on the process_run row (used as created_by of
+ * localized_content source rows; agents hold no accounts). */
+function sessionActorOf(runId: string, fallback = "committee-session"): string {
+  const row = getDb().query("SELECT started_by FROM process_run WHERE id = ?").get(runId) as
+    | { started_by: string | null }
+    | undefined;
+  return row?.started_by ?? fallback;
+}
+
+/** Canonical projection written to `localized_content` and overlaid at read
+ * time (committee_minutes manifest pointers index `/agenda` and
+ * `/minutesDraft`). */
+export function committeeMinutesLocalizationPayload(
+  agenda: AgendaIssue[] | undefined,
+  minutesDraft: MinutesDraft,
+  locale: Locale,
+): { meta: { outputLocale: Locale }; agenda: AgendaIssue[]; minutesDraft: MinutesDraft } {
+  return { meta: { outputLocale: locale }, agenda: agenda ?? [], minutesDraft };
+}
+
+function writeMinutesSourceRows(
+  db: Database,
+  sessionId: string,
+  agenda: AgendaIssue[] | undefined,
+  draft: MinutesDraft,
+  createdBy: string,
+  locale: Locale,
+): void {
+  replaceLocalizedSourceRows(db, {
+    entityType: "committee_minutes",
+    entityId: sessionId,
+    payload: committeeMinutesLocalizationPayload(agenda, draft, locale),
+    locale,
+    createdBy,
+    createdAt: draft.created_at || nowIso(),
+  });
+}
+
+/** Eager localization for the other active eager locales (design §9.2, Q1).
+ * Best-effort after the artifact transaction commits: a failed enqueue never
+ * fails an already committed minutes write. */
+function enqueueMinutesLocalization(db: Database, sessionId: string, sourceLocale: Locale, createdBy: string): void {
+  try {
+    enqueueEagerLocalizationJobs(db, {
+      entityType: "committee_minutes",
+      entityId: sessionId,
+      sourceLocale,
+      createdBy,
+    });
+  } catch (err) {
+    console.warn(
+      `[committee-session] eager localization enqueue failed for ${sessionId}:`,
+      err instanceof Error ? err.message : String(err),
+    );
+  }
 }
 
 /**
@@ -323,7 +392,11 @@ function writeMeta(runId: string, meta: SessionMeta): void {
  * removed (JSON.stringify drops it). Same guards as writeMeta: stage ledgers
  * and non-committee runs are refused.
  */
-export function patchMeta(runId: string, patch: Partial<SessionMeta>): SessionMeta {
+export function patchMeta(
+  runId: string,
+  patch: Partial<SessionMeta>,
+  afterWrite?: (db: Database, merged: SessionMeta) => void,
+): SessionMeta {
   const db = getDb();
   return db
     .transaction((): SessionMeta => {
@@ -334,6 +407,7 @@ export function patchMeta(runId: string, patch: Partial<SessionMeta>): SessionMe
         throw new CommitteeError("not_found", `committee session '${runId}' does not exist`);
       const merged = { ...(JSON.parse(run.meta_json as string) as SessionMeta), ...patch } as SessionMeta;
       db.run("UPDATE process_run SET meta_json = ? WHERE id = ?", [JSON.stringify(merged), runId]);
+      afterWrite?.(db, merged);
       return merged;
     })
     .immediate();
@@ -610,8 +684,13 @@ function normalizeHumanAgenda(input: unknown): AgendaIssue[] | null {
   return clean;
 }
 
-async function runAgendaPassForRun(runId: string, topic: string, maxRound: number): Promise<AgendaPassResult> {
-  return runChairAgenda({ topic, rows: loadChairRows(runId, maxRound) });
+async function runAgendaPassForRun(
+  runId: string,
+  topic: string,
+  maxRound: number,
+  outputLocale: Locale = defaultLocale,
+): Promise<AgendaPassResult> {
+  return runChairAgenda({ topic, rows: loadChairRows(runId, maxRound), outputLocale });
 }
 
 /** The stored turn rows and roster a turn meeting's minutes (v2) are built from. */
@@ -623,7 +702,12 @@ function turnMinutesInputs(runId: string, meta: SessionMeta) {
   return { records, currentAttempt, chairSeat: committee.chair, seats };
 }
 
-async function runMinutesPassForRun(runId: string, topic: string, agenda: AgendaIssue[]): Promise<MinutesPassResult> {
+async function runMinutesPassForRun(
+  runId: string,
+  topic: string,
+  agenda: AgendaIssue[],
+  outputLocale: Locale = defaultLocale,
+): Promise<MinutesPassResult> {
   // Turn meetings (ADR-0204): minutes v2 — the dialogue excerpt is chosen from the stored turns, the full
   // transcript is the appendix. Round meetings keep the v1 pass unchanged.
   const stored = readMeta(runId);
@@ -635,12 +719,13 @@ async function runMinutesPassForRun(runId: string, topic: string, agenda: Agenda
       ...inputs,
       attempts: stored.meta.attempts,
       heldAt: stored.meta.attempts?.[0]?.started_at,
+      outputLocale,
     });
   }
   const rows = loadChairRows(runId);
   // Design §8.4: the topic flows into the minutes material (## 심의 안건) and
   // the input hash — the pass knows what meeting it is minuting.
-  return runChairMinutes({ topic, agenda, rows, seats: rows.map((r) => r.seat) });
+  return runChairMinutes({ topic, agenda, rows, seats: rows.map((r) => r.seat), outputLocale });
 }
 
 interface SessionRow {
@@ -760,9 +845,14 @@ export class CommitteeError extends Error {
 }
 
 function sessionTopic(committee: CommitteeDef, opts: ConveneOpts): string {
-  const scope = opts.targetRef ? `대상 ${opts.targetRef}` : opts.gate ? `진행 ${opts.gate}` : committee.applies_to;
-  const base = `${committee.applies_to} 심의 (${scope})`;
-  return opts.briefMd ? `${base}\n\n## 판정 근거\n${opts.briefMd}` : base;
+  const locale = opts.outputLocale ?? defaultLocale;
+  const scope = opts.targetRef
+    ? committeeText(locale, "session.topic_target", { target: opts.targetRef })
+    : opts.gate
+      ? committeeText(locale, "session.topic_gate", { gate: opts.gate })
+      : committee.applies_to;
+  const base = committeeText(locale, "session.topic", { base: committee.applies_to, scope });
+  return opts.briefMd ? `${base}${committeeText(locale, "session.brief_heading", { brief: opts.briefMd })}` : base;
 }
 
 function createSessionRun(entity: EntityRef, committee: CommitteeDef, opts: ConveneOpts, meta: SessionMeta): string {
@@ -846,7 +936,11 @@ export function createCommitteeSession(entity: EntityRef, opts: ConveneOpts): Cr
     try {
       // May itself return undefined (no artifacts) — then no brief, convening
       // proceeds with the plain one-liner topic (no fabrication, §8.2).
-      briefMd = buildPreFsCommitteeBrief(getDb(), entity.entityId);
+      briefMd = buildPreFsCommitteeBrief(
+        getDb(),
+        entity.entityId,
+        isLocale(opts.outputLocale) ? opts.outputLocale : defaultLocale,
+      );
     } catch (err) {
       // A brief-builder failure never blocks convening — log and proceed
       // without a brief (the brief is a declared-input grounding, not a gate
@@ -959,6 +1053,7 @@ export async function runCommitteeSession(
       const agents = seatsForSession(committee, meta.track)
         .filter((m) => m.type === "agent")
         .map((m) => ({ agentKey: m.key }));
+      const outputLocale = meta.outputLocale ?? defaultLocale;
       const topic = sessionTopic(committee, convOpts);
       const progress = createProgressRecorder(sessionId, {
         roundCount: Math.max(1, committee.rounds),
@@ -983,9 +1078,12 @@ export async function runCommitteeSession(
         // ADR-0196 phase B: the chair agenda pass after round 1 and the
         // minutes pass at synthesis. Both compute + return; persistence into
         // meta_json happens in the writeMeta below (one writer per meta key).
+        outputLocale,
         chairAgendaPass:
-          committee.rounds >= 2 ? async (ctx) => runAgendaPassForRun(ctx.processRunId, ctx.topic, 1) : undefined,
-        chairMinutesPass: async (ctx) => runMinutesPassForRun(ctx.processRunId, ctx.topic, ctx.agenda),
+          committee.rounds >= 2
+            ? async (ctx) => runAgendaPassForRun(ctx.processRunId, ctx.topic, 1, outputLocale)
+            : undefined,
+        chairMinutesPass: async (ctx) => runMinutesPassForRun(ctx.processRunId, ctx.topic, ctx.agenda, outputLocale),
       });
       // The engine ran ON the session shell (processRunId above), so its rows
       // are already under sessionId. The migration below only applies if an
@@ -1006,15 +1104,32 @@ export async function runCommitteeSession(
       }
       // patchMeta, not writeMeta of the convene-time `meta`: that copy is stale
       // by now (it would drop the progress snapshots and any concurrent edit).
-      patchMeta(sessionId, {
-        convening: false,
-        synthesized: true,
-        evaluation_id: result.evaluation?.gateEvaluationId,
-        ...(result.agenda ? { agenda: result.agenda.agenda, agenda_meta: toAgendaMeta(result.agenda) } : {}),
-        ...(result.minutesDraft ? { minutes_draft: toMinutesDraft(result.minutesDraft) } : {}),
-        progress: progress.done(countPositions(sessionId)),
-      });
+      const agentTeamDraft = result.minutesDraft ? toMinutesDraft(result.minutesDraft) : undefined;
+      const agentTeamAgenda = result.agenda?.agenda ?? meta.agenda;
+      patchMeta(
+        sessionId,
+        {
+          convening: false,
+          synthesized: true,
+          evaluation_id: result.evaluation?.gateEvaluationId,
+          ...(result.agenda ? { agenda: result.agenda.agenda, agenda_meta: toAgendaMeta(result.agenda) } : {}),
+          ...(agentTeamDraft ? { minutes_draft: agentTeamDraft } : {}),
+          progress: progress.done(countPositions(sessionId)),
+        },
+        agentTeamDraft
+          ? (d, merged) =>
+              writeMinutesSourceRows(
+                d,
+                sessionId,
+                merged.agenda ?? agentTeamAgenda,
+                agentTeamDraft,
+                convOpts.actor,
+                outputLocale,
+              )
+          : undefined,
+      );
       db.run("UPDATE process_run SET status = 'done', finished_at = ? WHERE id = ?", [nowIso(), sessionId]);
+      if (agentTeamDraft) enqueueMinutesLocalization(db, sessionId, outputLocale, convOpts.actor);
       return {
         sessionId,
         committeeKey: meta.committee_key,
@@ -1033,6 +1148,7 @@ export async function runCommitteeSession(
     // semantics: independent positions); humans join via submitHumanPosition
     // per round afterwards, exactly as before the split.
     const agentSeats = seatsForSession(committee, meta.track).filter((m) => m.type === "agent");
+    const outputLocale = meta.outputLocale ?? defaultLocale;
     const topic = sessionTopic(committee, convOpts);
     // Round 1 only runs at convene (humans join, advance() does the rest):
     // the progress shape is one round of the agent seats.
@@ -1048,7 +1164,11 @@ export async function runCommitteeSession(
         turnBudget: agentSeats.length,
       });
       const member = { agentKey: seat.key };
-      const out = await (opts.callAgent ?? getCommitteeCallAgent())(seat.key, deliberationPrompt(member, topic, [], 1));
+      const out = await (opts.callAgent ?? getCommitteeCallAgent())(
+        seat.key,
+        deliberationPrompt(member, topic, [], 1, { outputLocale }),
+        { outputLocale },
+      );
       writeAgentPosition(
         sessionId,
         {
@@ -1090,6 +1210,7 @@ async function runTurnSession(
   opts: { callAgent?: CallAgent; callTurn?: CallTurn },
 ): Promise<ConveneResult> {
   const roster = turnSeatRoster(committee, meta.track);
+  const outputLocale = meta.outputLocale ?? defaultLocale;
   const seats = roster.map((r) => r.key);
   const mandatorySeats = roster.filter((r) => r.mandatory).map((r) => r.key);
   const topic = sessionTopic(committee, convOpts);
@@ -1136,7 +1257,7 @@ async function runTurnSession(
       started_at: sitting.started_at,
       updated_at: now,
     });
-    const pass = await runChairOpeningAgenda(topic, roster);
+    const pass = await runChairOpeningAgenda(topic, roster, outputLocale);
     agenda = pass.agenda;
     patchMeta(sessionId, {
       agenda,
@@ -1146,7 +1267,15 @@ async function runTurnSession(
     // A stored agenda without participants (human edit, older sitting): complete it deterministically,
     // log it, and record the fallback in meta — never silent.
     const info = new Map(roster.map((r) => [r.key, r] as const));
-    const completed = ensureAgendaParticipants(agenda, seats, mandatorySeats, info);
+    const completed = ensureAgendaParticipants(
+      agenda,
+      seats,
+      mandatorySeats,
+      info,
+      seatDisplayNameFor(outputLocale),
+      false,
+      outputLocale,
+    );
     agenda = completed.agenda;
     const note = {
       source: "fallback" as const,
@@ -1197,7 +1326,8 @@ async function runTurnSession(
     stage: meta.committee_key,
     source: convOpts.source,
     onProgress: writeProgress,
-    chairMinutesPass: async (ctx) => runMinutesPassForRun(ctx.processRunId, ctx.topic, ctx.agenda),
+    outputLocale,
+    chairMinutesPass: async (ctx) => runMinutesPassForRun(ctx.processRunId, ctx.topic, ctx.agenda, outputLocale),
   });
 
   if (result.status === "awaiting_human" && result.awaiting) {
@@ -1223,18 +1353,27 @@ async function runTurnSession(
     started_at: sitting.started_at,
     updated_at: finished,
   };
-  patchMeta(sessionId, {
-    convening: false,
-    synthesized: true,
-    awaiting: undefined,
-    evaluation_id: result.evaluation?.gateEvaluationId,
-    ...(result.minutesDraft ? { minutes_draft: toMinutesDraft(result.minutesDraft) } : {}),
-    ...(result.notParticipating ? { not_participating: result.notParticipating } : {}),
-    turn_state: result.turnState,
-    attempts: attempts.map((a) => (a.attempt === sitting.attempt ? { ...a, ended_at: finished } : a)),
-    progress: done,
-  });
+  const turnDraft = result.minutesDraft ? toMinutesDraft(result.minutesDraft) : undefined;
+  patchMeta(
+    sessionId,
+    {
+      convening: false,
+      synthesized: true,
+      awaiting: undefined,
+      evaluation_id: result.evaluation?.gateEvaluationId,
+      ...(turnDraft ? { minutes_draft: turnDraft } : {}),
+      ...(result.notParticipating ? { not_participating: result.notParticipating } : {}),
+      turn_state: result.turnState,
+      attempts: attempts.map((a) => (a.attempt === sitting.attempt ? { ...a, ended_at: finished } : a)),
+      progress: done,
+    },
+    turnDraft
+      ? (d, merged) =>
+          writeMinutesSourceRows(d, sessionId, merged.agenda ?? agenda, turnDraft, convOpts.actor, outputLocale)
+      : undefined,
+  );
   getDb().run("UPDATE process_run SET status = 'done', finished_at = ? WHERE id = ?", [finished, sessionId]);
+  if (turnDraft) enqueueMinutesLocalization(getDb(), sessionId, outputLocale, convOpts.actor);
   return {
     sessionId,
     committeeKey: meta.committee_key,
@@ -1564,6 +1703,7 @@ export async function advanceCommitteeSession(
   const positions = loadPositions(sessionId);
   const currentRound = positions.length === 0 ? 0 : Math.max(...positions.map((p) => p.round));
   const hasHumanInCurrentRound = positions.some((p) => p.round === currentRound && p.memberType === "human");
+  const outputLocale = meta.outputLocale ?? defaultLocale;
   const topic = sessionTopic(committee, {
     committeeKey: meta.committee_key,
     decisionMode: meta.decision_mode,
@@ -1571,6 +1711,7 @@ export async function advanceCommitteeSession(
     targetRef: meta.target_ref,
     briefMd: meta.brief_md,
     actor: opts.actor,
+    outputLocale,
   });
 
   // A malformed agenda body is refused up front (ADR-0196 decision 3) —
@@ -1603,7 +1744,7 @@ export async function advanceCommitteeSession(
           created_at: nowIso(),
         };
       } else if (opts.agenda === undefined) {
-        const pass = await runAgendaPassForRun(sessionId, topic, 1);
+        const pass = await runAgendaPassForRun(sessionId, topic, 1, outputLocale);
         meta.agenda = pass.agenda;
         meta.agenda_meta = toAgendaMeta(pass);
       }
@@ -1631,7 +1772,8 @@ export async function advanceCommitteeSession(
         const member = { agentKey: seat.key };
         const out = await callAgent(
           seat.key,
-          deliberationPrompt(member, topic, priorRounds, nextRound, { agenda: meta.agenda }),
+          deliberationPrompt(member, topic, priorRounds, nextRound, { agenda: meta.agenda, outputLocale }),
+          { outputLocale },
         );
         writeAgentPosition(
           sessionId,
@@ -1827,20 +1969,31 @@ async function synthesize(
           targetRef: meta.target_ref,
           briefMd: meta.brief_md,
           actor: "chair",
+          outputLocale: meta.outputLocale,
         }),
         meta.agenda ?? [],
+        meta.outputLocale ?? defaultLocale,
       ),
     );
   } catch {
     minutesDraft = undefined; // the run never fails because of the minutes
   }
-  writeMeta(sessionId, {
-    ...meta,
-    synthesized: true,
-    evaluation_id: evalId,
-    ...(minutesDraft ? { minutes_draft: minutesDraft } : {}),
-  });
+  const synthesizeLocale = meta.outputLocale ?? defaultLocale;
+  const synthesizeActor = sessionActorOf(sessionId);
+  writeMeta(
+    sessionId,
+    {
+      ...meta,
+      synthesized: true,
+      evaluation_id: evalId,
+      ...(minutesDraft ? { minutes_draft: minutesDraft } : {}),
+    },
+    minutesDraft
+      ? (d) => writeMinutesSourceRows(d, sessionId, meta.agenda, minutesDraft, synthesizeActor, synthesizeLocale)
+      : undefined,
+  );
   getDb().run("UPDATE process_run SET status = 'done', finished_at = ? WHERE id = ?", [nowIso(), sessionId]);
+  if (minutesDraft) enqueueMinutesLocalization(getDb(), sessionId, synthesizeLocale, synthesizeActor);
   return {
     evaluation: { gateEvaluationId: evalId, gate: meta.gate, recommendation, dissentJson: dissent_json },
   };
@@ -1903,16 +2056,20 @@ function readTurns(
   sessionId: string,
   meta: SessionMeta,
   afterSeq: number | undefined,
+  locale: Locale = defaultLocale,
 ): { turns: TurnView[]; hasMore: boolean } {
   const records = loadTurnRecords(sessionId);
   const current = Math.max(1, ...(meta.attempts ?? []).map((a) => a.attempt), ...records.map((r) => r.attempt));
-  let views = turnViews(records, current);
+  let views = turnViews(records, current, locale);
   if (afterSeq !== undefined) views = views.filter((v) => v.seq > afterSeq);
   const limited = afterSeq !== undefined && views.length > TURN_PAGE_SIZE;
   return { turns: limited ? views.slice(0, TURN_PAGE_SIZE) : views, hasMore: limited };
 }
 
-export function getCommitteeSession(sessionId: string, opts: { afterSeq?: number } = {}): CommitteeTranscript | null {
+export function getCommitteeSession(
+  sessionId: string,
+  opts: { afterSeq?: number; locale?: Locale } = {},
+): CommitteeTranscript | null {
   let session = readMeta(sessionId);
   if (!session) return null;
   // A run lost with its process is shown as failed (runner_lost), never as convening forever.
@@ -1925,7 +2082,9 @@ export function getCommitteeSession(sessionId: string, opts: { afterSeq?: number
   const rounds: CommitteeTranscript["rounds"] = [];
   const engine = sessionEngine(session.meta);
   const turnRead =
-    engine === "turns" ? readTurns(sessionId, session.meta, opts.afterSeq) : { turns: [], hasMore: false };
+    engine === "turns"
+      ? readTurns(sessionId, session.meta, opts.afterSeq, opts.locale ?? defaultLocale)
+      : { turns: [], hasMore: false };
   const speech = engine === "turns" ? new Set(loadChairRows(sessionId).map((r) => r.id)) : null;
   for (const p of loadPositions(sessionId)) {
     if (speech && !speech.has(p.id)) continue; // turn sessions: chair mechanics / abandoned / error-passes are not positions
@@ -2060,6 +2219,8 @@ export function listCommitteeSessions(
     committeeKey?: string;
     /** Only sessions at this gate (meta.gate). */
     gate?: string;
+    /** Viewer output locale for deterministic turn labels (ADR-0230). */
+    locale?: Locale;
   } = {},
 ): CommitteeSessionListItem[] {
   const rows = getDb()
@@ -2091,7 +2252,9 @@ export function listCommitteeSessions(
       const phase = meta.progress?.phase;
       const live = meta.convening === true || phase === "failed" || phase === "awaiting_human";
       const wantsTurns = engine === "turns" && (live || opts.afterSeq !== undefined);
-      const turnRead = wantsTurns ? readTurns(r.id, meta, opts.afterSeq) : { turns: [], hasMore: false };
+      const turnRead = wantsTurns
+        ? readTurns(r.id, meta, opts.afterSeq, opts.locale ?? defaultLocale)
+        : { turns: [], hasMore: false };
       return [
         {
           sessionId: r.id,
@@ -2122,7 +2285,7 @@ export function listCommitteeSessions(
  * fallback). Never callable after `minutes_confirmed_by` is set (ADR-0104 —
  * confirmation freezes the draft). Audited by the route, not here.
  */
-export async function regenerateCommitteeMinutes(sessionId: string): Promise<MinutesDraft> {
+export async function regenerateCommitteeMinutes(sessionId: string, createdBy?: string): Promise<MinutesDraft> {
   const session = readMeta(sessionId);
   if (!session) throw new CommitteeError("not_found", `committee session '${sessionId}' does not exist`);
   const { meta } = session;
@@ -2135,6 +2298,7 @@ export async function regenerateCommitteeMinutes(sessionId: string): Promise<Min
   // never matches a pre-amendment stored hash — every UNCONFIRMED session is
   // regeneration-eligible; CONFIRMED sessions never reach this line (the
   // minutes_already_confirmed refusal above precedes the comparison).
+  const outputLocale = meta.outputLocale ?? defaultLocale;
   const topic = sessionTopic(getCommittee(meta.committee_key) as CommitteeDef, {
     committeeKey: meta.committee_key,
     decisionMode: meta.decision_mode,
@@ -2142,22 +2306,25 @@ export async function regenerateCommitteeMinutes(sessionId: string): Promise<Min
     targetRef: meta.target_ref,
     briefMd: meta.brief_md,
     actor: "chair",
+    outputLocale,
   });
   const currentHash =
     sessionEngine(meta) === "turns"
       ? (() => {
           const i = turnMinutesInputs(sessionId, meta);
-          return minutesV2InputHashFor(topic, agenda, i.records, i.currentAttempt);
+          return minutesV2InputHashFor(topic, agenda, i.records, i.currentAttempt, outputLocale);
         })()
-      : minutesInputHashFor(topic, agenda, rows);
+      : minutesInputHashFor(topic, agenda, rows, outputLocale);
   if (meta.minutes_draft && !meta.minutes_draft.fallback && meta.minutes_draft.input_hash === currentHash) {
     throw new CommitteeError(
       "regenerate_not_needed",
       "the stored minutes match the current input — regeneration is not applicable",
     );
   }
-  const draft = toMinutesDraft(await runMinutesPassForRun(sessionId, topic, agenda));
+  const draft = toMinutesDraft(await runMinutesPassForRun(sessionId, topic, agenda, outputLocale));
   meta.minutes_draft = draft;
-  writeMeta(sessionId, meta);
+  const actor = createdBy ?? sessionActorOf(sessionId);
+  writeMeta(sessionId, meta, (d) => writeMinutesSourceRows(d, sessionId, agenda, draft, actor, outputLocale));
+  enqueueMinutesLocalization(getDb(), sessionId, outputLocale, actor);
   return draft;
 }

@@ -24,7 +24,7 @@ import type { DriverSensitivity } from "./types.ts";
 import { UnmeasuredSensitivityNote, sensitivityBars } from "./SensitivityViews.tsx";
 import { ColGroup } from "../../ui.tsx";
 import { regionAllocationColPct } from "./constants.ts";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 
 /* ── 단계별 차트 ── */
 
@@ -81,6 +81,7 @@ export function StepSensitivityChart({
 
 export function AnchorChart({ matrix }: { matrix: SizingMatrix }) {
   const t = useTranslations("stages.s1.sizingCharts");
+  const locale = useLocale();
   const ct = useChartTheme();
   // 외부 참조 규모 일치 배지 (amendment 2026-11-12) — 파이프라인이 참조 규모를
   // 앵커 인용으로 기록한 경우(±20% 일치) 출처와 함께 표시한다.
@@ -125,7 +126,7 @@ export function AnchorChart({ matrix }: { matrix: SizingMatrix }) {
           data: [
             {
               xAxis: matrix.anchor.total,
-              label: { formatter: t("anchorP1B", { p1: fmtBillions(matrix.anchor.total) }), color: ct.muted },
+              label: { formatter: t("anchorP1B", { p1: fmtBillions(matrix.anchor.total, locale) }), color: ct.muted },
               lineStyle: { color: ct.color[3], type: "dashed" as const, width: 2 },
             },
           ],
@@ -223,6 +224,7 @@ export function SegmentMixStack({ matrix }: { matrix: SizingMatrix }) {
 
 export function RegionTable({ matrix }: { matrix: SizingMatrix }) {
   const t = useTranslations("stages.s1.sizingCharts");
+  const locale = useLocale();
   const ts = useTranslations("market.sizing");
   const tc = useTranslations("common");
   const tp = useTranslations();
@@ -385,7 +387,7 @@ export function RegionTable({ matrix }: { matrix: SizingMatrix }) {
                     ))}
                     <td className="col-num tabular-nums font-semibold">
                       {g.total.toFixed(2)} {t("anchor")}
-                      {fmtBillions(matrix.anchor.total)})
+                      {fmtBillions(matrix.anchor.total, locale)})
                     </td>
                   </>
                 );

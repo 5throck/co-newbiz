@@ -11,6 +11,7 @@ import { authenticate, requireBusinessActor } from "../../../../../lib/auth.ts";
 import { isLocale } from "../../../../../i18n/config.ts";
 import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
 import { suggestDryRunImprovement } from "../../../../../lib/dry-run.ts";
+import { catalogText } from "../../../../../lib/localization/prose.ts";
 import { badRequest, ok } from "../../../../../lib/envelope.ts";
 import { route } from "../../../../../lib/route.ts";
 
@@ -54,6 +55,6 @@ export const POST = route(async (request: Request) => {
   });
   return ok(r.suggestion, 200, {
     proposalOnly: true,
-    note: "제안은 수락 시 드라이런 세션 오버라이드에만 적용됩니다 — 저장소 반영은 제안 패키지 경로 뿐입니다.",
+    note: catalogText(outputLocale, "components.dryRun.routes.suggestNote"),
   });
 });

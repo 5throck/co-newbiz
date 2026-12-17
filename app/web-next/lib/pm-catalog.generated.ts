@@ -50,11 +50,11 @@ export interface SpecialistTrackAffinity {
 }
 
 export const CATALOG_VERSION = "1.1.0";
-export const SPEC_VERSION = "2.23.0";
+export const SPEC_VERSION = "2.23.1";
 /** SSOT 원문 해시(앞 16자) — 드리프트 원인 규명용. */
 export const CATALOG_SOURCES = {
-  "promptsJson": "28415e33fc1a8238",
-  "flowSpecYaml": "a75ae3a0fab05f86",
+  "promptsJson": "50f901a4a4aa9433",
+  "flowSpecYaml": "e1777eead7c8940b",
   "agentRoster": "ca52ae0fb7e729ce"
 };
 
@@ -215,6 +215,17 @@ export const PM_CATALOG: Record<PromptCatalogKey, PmCatalogEntry> = {
   },
   "s3.synergy_synergy": {
     "promptKey": "s3.synergy_synergy",
+    "agentKey": "market-intelligence-agent",
+    "activityId": "synergy-analysis",
+    "stageId": "S3",
+    "purpose": "시너지 산출 — 정량·정성 시너지 도출",
+    "trackScope": [
+      "greenfield",
+      "brownfield"
+    ]
+  },
+  "s3.synergy_synergy.base": {
+    "promptKey": "s3.synergy_synergy.base",
     "agentKey": "market-intelligence-agent",
     "activityId": "synergy-analysis",
     "stageId": "S3",
@@ -409,6 +420,28 @@ export const PM_CATALOG: Record<PromptCatalogKey, PmCatalogEntry> = {
       "brownfield"
     ]
   },
+  "s9.dd_tailor.draft": {
+    "promptKey": "s9.dd_tailor.draft",
+    "agentKey": "technical-dd-agent",
+    "activityId": "technical-dd",
+    "stageId": "S9",
+    "purpose": "S9 산업 맞춤 DD 체크리스트 항목 제안",
+    "trackScope": [
+      "greenfield",
+      "brownfield"
+    ]
+  },
+  "s9.dd_tailor.repair": {
+    "promptKey": "s9.dd_tailor.repair",
+    "agentKey": "technical-dd-agent",
+    "activityId": "technical-dd",
+    "stageId": "S9",
+    "purpose": "S9 산업 맞춤 DD 체크리스트 항목 제안",
+    "trackScope": [
+      "greenfield",
+      "brownfield"
+    ]
+  },
   "s12.monitoring_brief": {
     "promptKey": "s12.monitoring_brief",
     "agentKey": "group-review-agent",
@@ -442,6 +475,158 @@ export const PM_CATALOG: Record<PromptCatalogKey, PmCatalogEntry> = {
     "activityId": "our-company-profile",
     "stageId": "S3",
     "purpose": "S3 경쟁사 웹검색 재제안 (ADR-0142 후속)",
+    "trackScope": [
+      "greenfield",
+      "brownfield"
+    ]
+  },
+  "s2.entry_market_draft.draft": {
+    "promptKey": "s2.entry_market_draft.draft",
+    "agentKey": "market-intelligence-agent",
+    "activityId": "entry-market-sizing",
+    "stageId": "S2",
+    "purpose": "S2 진입 시장 도출 사슬 AI 배수 추천 초안 (제안 전용, 저장은 사람)",
+    "trackScope": [
+      "greenfield",
+      "brownfield"
+    ]
+  },
+  "s2.entry_market_draft.repair": {
+    "promptKey": "s2.entry_market_draft.repair",
+    "agentKey": "market-intelligence-agent",
+    "activityId": "entry-market-sizing",
+    "stageId": "S2",
+    "purpose": "S2 진입 시장 도출 사슬 AI 배수 추천 초안 (제안 전용, 저장은 사람)",
+    "trackScope": [
+      "greenfield",
+      "brownfield"
+    ]
+  },
+  "s3.capability_gap_draft.missing_batch": {
+    "promptKey": "s3.capability_gap_draft.missing_batch",
+    "agentKey": "greenfield-agent",
+    "activityId": "capability-register-greenfield",
+    "stageId": "S3",
+    "purpose": "S3 필요 역량 수준 필요도·필요 수준·보유 판정 초안",
+    "trackScope": [
+      "greenfield",
+      "brownfield"
+    ]
+  },
+  "s3.capability_gap_draft.new_rows": {
+    "promptKey": "s3.capability_gap_draft.new_rows",
+    "agentKey": "greenfield-agent",
+    "activityId": "capability-register-greenfield",
+    "stageId": "S3",
+    "purpose": "S3 필요 역량 수준 필요도·필요 수준·보유 판정 초안",
+    "trackScope": [
+      "greenfield",
+      "brownfield"
+    ]
+  },
+  "s3.synergy_ic.shortlist": {
+    "promptKey": "s3.synergy_ic.shortlist",
+    "agentKey": "risk-officer",
+    "activityId": "synergy-red-team",
+    "stageId": "S3",
+    "purpose": "시너지 종합 — IC 관점 검토",
+    "trackScope": [
+      "greenfield",
+      "brownfield"
+    ]
+  },
+  "s3.synergy_ic.score_adjustment": {
+    "promptKey": "s3.synergy_ic.score_adjustment",
+    "agentKey": "risk-officer",
+    "activityId": "synergy-red-team",
+    "stageId": "S3",
+    "purpose": "시너지 종합 — IC 관점 검토",
+    "trackScope": [
+      "greenfield",
+      "brownfield"
+    ]
+  },
+  "s3.synergy_ic.capability_derivation": {
+    "promptKey": "s3.synergy_ic.capability_derivation",
+    "agentKey": "risk-officer",
+    "activityId": "synergy-red-team",
+    "stageId": "S3",
+    "purpose": "시너지 종합 — IC 관점 검토",
+    "trackScope": [
+      "greenfield",
+      "brownfield"
+    ]
+  },
+  "s3.synergy_synergy.ai_areas": {
+    "promptKey": "s3.synergy_synergy.ai_areas",
+    "agentKey": "market-intelligence-agent",
+    "activityId": "synergy-analysis",
+    "stageId": "S3",
+    "purpose": "시너지 산출 — 정량·정성 시너지 도출",
+    "trackScope": [
+      "greenfield",
+      "brownfield"
+    ]
+  },
+  "s5.capability_judgement_draft.template": {
+    "promptKey": "s5.capability_judgement_draft.template",
+    "agentKey": "greenfield-agent",
+    "activityId": "capability-assessment",
+    "stageId": "S5",
+    "purpose": "S5 필요 역량 달성 가능성 판정 입력 제안 (해소 방식·기대 수준·비용·기간·달성 가능성·분류·근거)",
+    "trackScope": [
+      "greenfield"
+    ]
+  },
+  "s5.entry_strategy_draft.template": {
+    "promptKey": "s5.entry_strategy_draft.template",
+    "agentKey": "greenfield-agent",
+    "activityId": "entry-strategy",
+    "stageId": "S5",
+    "purpose": "S5 진출전략 제안 (진출 방식 선택·선택 근거·검토한 대안)",
+    "trackScope": [
+      "greenfield"
+    ]
+  },
+  "company_profile.competitor_web_search.live": {
+    "promptKey": "company_profile.competitor_web_search.live",
+    "agentKey": "market-intelligence-agent",
+    "activityId": "our-company-profile",
+    "stageId": "S3",
+    "purpose": "S3 경쟁사 웹검색 재제안 (ADR-0142 후속)",
+    "trackScope": [
+      "greenfield",
+      "brownfield"
+    ]
+  },
+  "company_profile.competitor_web_search.knowledge": {
+    "promptKey": "company_profile.competitor_web_search.knowledge",
+    "agentKey": "market-intelligence-agent",
+    "activityId": "our-company-profile",
+    "stageId": "S3",
+    "purpose": "S3 경쟁사 웹검색 재제안 (ADR-0142 후속)",
+    "trackScope": [
+      "greenfield",
+      "brownfield"
+    ]
+  },
+  "s3.synergy_fa_summary": {
+    "promptKey": "s3.synergy_fa_summary",
+    "agentKey": "financial-analyst",
+    "activityId": "synergy-analysis",
+    "stageId": "S3",
+    "purpose": "시너지 재무·사업 분석 요약",
+    "trackScope": [
+      "greenfield",
+      "brownfield"
+    ]
+  },
+  "s3.capability_holding_check": {
+    "promptKey": "s3.capability_holding_check",
+    "agentKey": "greenfield-agent",
+    "activityId": "capability-register-greenfield",
+    "stageId": "S3",
+    "purpose": "S3 보유 판정 확인 — 근거 인용 기반 보유 판정·보유 수준 초안",
     "trackScope": [
       "greenfield",
       "brownfield"
@@ -567,6 +752,62 @@ export const PM_CATALOG: Record<PromptCatalogKey, PmCatalogEntry> = {
     "activityId": null,
     "stageId": null,
     "purpose": "Chair minutes pass for a turn-based meeting - selects key exchanges and open items from the stored transcript, proposal only (ADR-0204)",
+    "trackScope": []
+  },
+  "committee.position.prompt": {
+    "promptKey": "committee.position.prompt",
+    "agentKey": null,
+    "activityId": null,
+    "stageId": null,
+    "purpose": "위원회 심의 포지션 초안 — 제안 전용",
+    "trackScope": []
+  },
+  "committee.agenda.prompt": {
+    "promptKey": "committee.agenda.prompt",
+    "agentKey": null,
+    "activityId": null,
+    "stageId": null,
+    "purpose": "Chair agenda pass draft - 2-5 discussion issues, proposal only (ADR-0196)",
+    "trackScope": []
+  },
+  "committee.minutes.prompt": {
+    "promptKey": "committee.minutes.prompt",
+    "agentKey": null,
+    "activityId": null,
+    "stageId": null,
+    "purpose": "Chair minutes pass draft - structured minutes JSON, proposal only (ADR-0196)",
+    "trackScope": []
+  },
+  "committee.minutes_turns.prompt": {
+    "promptKey": "committee.minutes_turns.prompt",
+    "agentKey": null,
+    "activityId": null,
+    "stageId": null,
+    "purpose": "Chair minutes pass for a turn-based meeting - selects key exchanges and open items from the stored transcript, proposal only (ADR-0204)",
+    "trackScope": []
+  },
+  "committee.turn.prompt": {
+    "promptKey": "committee.turn.prompt",
+    "agentKey": null,
+    "activityId": null,
+    "stageId": null,
+    "purpose": "Committee meeting turn - one short move of one seat in a live dialogue, proposal only (ADR-0204)",
+    "trackScope": []
+  },
+  "committee.turn.vote": {
+    "promptKey": "committee.turn.vote",
+    "agentKey": null,
+    "activityId": null,
+    "stageId": null,
+    "purpose": "Committee meeting turn - one short move of one seat in a live dialogue, proposal only (ADR-0204)",
+    "trackScope": []
+  },
+  "committee.consensus.prompt": {
+    "promptKey": "committee.consensus.prompt",
+    "agentKey": null,
+    "activityId": null,
+    "stageId": null,
+    "purpose": "Committee meeting consensus proposal - the chair puts one issue to a vote, proposal only (ADR-0204)",
     "trackScope": []
   },
   "s1.sizing_ask_json.value_chain_position": {
@@ -817,11 +1058,107 @@ export const PM_CATALOG: Record<PromptCatalogKey, PmCatalogEntry> = {
     "stageId": null,
     "purpose": "Opportunity evaluation chain — PM synthesis proposal",
     "trackScope": []
+  },
+  "s6.target_proposal_web_search.web": {
+    "promptKey": "s6.target_proposal_web_search.web",
+    "agentKey": "market-intelligence-agent",
+    "activityId": "target-longlist",
+    "stageId": "S6",
+    "purpose": "S6 대상 후보 웹검색 제안 — 실검색 근거 기반 후보 도출",
+    "trackScope": [
+      "brownfield"
+    ]
+  },
+  "s6.target_proposal_web_search.knowledge": {
+    "promptKey": "s6.target_proposal_web_search.knowledge",
+    "agentKey": "market-intelligence-agent",
+    "activityId": "target-longlist",
+    "stageId": "S6",
+    "purpose": "S6 대상 후보 웹검색 제안 — 실검색 근거 기반 후보 도출",
+    "trackScope": [
+      "brownfield"
+    ]
+  },
+  "s7.screening_draft.screening": {
+    "promptKey": "s7.screening_draft.screening",
+    "agentKey": "brownfield-agent",
+    "activityId": "target-screening",
+    "stageId": "S7",
+    "purpose": "S7 사전 검토 판정 제안 — 기확보 정보(재무·프로파일·공시)와 웹검색 근거 기반 5단 판정",
+    "trackScope": [
+      "brownfield"
+    ]
+  },
+  "s7.screening_draft.technical": {
+    "promptKey": "s7.screening_draft.technical",
+    "agentKey": "brownfield-agent",
+    "activityId": "target-screening",
+    "stageId": "S7",
+    "purpose": "S7 사전 검토 판정 제안 — 기확보 정보(재무·프로파일·공시)와 웹검색 근거 기반 5단 판정",
+    "trackScope": [
+      "brownfield"
+    ]
+  },
+  "s7.screening_draft.technical_report": {
+    "promptKey": "s7.screening_draft.technical_report",
+    "agentKey": "brownfield-agent",
+    "activityId": "target-screening",
+    "stageId": "S7",
+    "purpose": "S7 사전 검토 판정 제안 — 기확보 정보(재무·프로파일·공시)와 웹검색 근거 기반 5단 판정",
+    "trackScope": [
+      "brownfield"
+    ]
+  },
+  "s8.ev_band_recommend.draft": {
+    "promptKey": "s8.ev_band_recommend.draft",
+    "agentKey": "valuation-agent",
+    "activityId": "valuation",
+    "stageId": "S8",
+    "purpose": "S8 브라운필드 — EV/매출 밴드 AI 추천 초안 (제안 전용, 확정은 사람)",
+    "trackScope": [
+      "greenfield",
+      "brownfield"
+    ]
+  },
+  "s8.ev_band_recommend.repair": {
+    "promptKey": "s8.ev_band_recommend.repair",
+    "agentKey": "valuation-agent",
+    "activityId": "valuation",
+    "stageId": "S8",
+    "purpose": "S8 브라운필드 — EV/매출 밴드 AI 추천 초안 (제안 전용, 확정은 사람)",
+    "trackScope": [
+      "greenfield",
+      "brownfield"
+    ]
+  },
+  "pm.query_classify.route": {
+    "promptKey": "pm.query_classify.route",
+    "agentKey": "pm",
+    "activityId": null,
+    "stageId": null,
+    "purpose": "질의 분류 — 수행 에이전트 배정",
+    "trackScope": []
+  },
+  "pm.agent_query": {
+    "promptKey": "pm.agent_query",
+    "agentKey": null,
+    "activityId": null,
+    "stageId": null,
+    "purpose": "에이전트 질의 응답 — 단일 에이전트 근거 기반 답변",
+    "trackScope": []
+  },
+  "review.ai_second": {
+    "promptKey": "review.ai_second",
+    "agentKey": null,
+    "activityId": null,
+    "stageId": null,
+    "purpose": "AI 2nd 교차 도메인 리뷰 — 게이트 제안 산출물 검증",
+    "trackScope": []
   }
 };
 
 /** agent=null 동적 항목 — 실행 시점 활동 맥락(호출자가 선언한 agent 메타)으로 귀속된다. */
-export const DYNAMIC_AGENT_PROMPTS: PromptCatalogKey[] = ["s8.business_case_prose","committee.position","committee.agenda","committee.minutes","committee.turn","committee.consensus","committee.minutes_turns"];
+export const DYNAMIC_AGENT_PROMPTS: PromptCatalogKey[] = ["s8.business_case_prose","committee.position","committee.agenda","committee.minutes","committee.turn","committee.consensus","committee.minutes_turns","committee.position.prompt","committee.agenda.prompt","committee.minutes.prompt","committee.minutes_turns.prompt","committee.turn.prompt","committee.turn.vote","committee.consensus.prompt","pm.agent_query","review.ai_second"];
 
 /** 문서화된 이중 배정 — 유일한 "보조 관점" 예외 (근거 필수, 신규는 게이트 판정 요구). */
 export const DUAL_ASSIGNMENTS: DualAssignment[] = [
@@ -829,6 +1166,11 @@ export const DUAL_ASSIGNMENTS: DualAssignment[] = [
     "promptKey": "s3.synergy_fa",
     "activity": "S3.synergy-analysis",
     "rationale": "Sanctioned dual assignment (owner decision D6' 2026-10-28, amends ADR-0187 D6; DEC-20261028-03): financial-analyst supports the market-intelligence-agent-led synergy-analysis activity by quantifying each synergy line against the assumption register (greenfield-screening step 1.55, brownfield-screening step 2.55); the activity lead is unchanged."
+  },
+  {
+    "promptKey": "s3.synergy_fa_summary",
+    "activity": "S3.synergy-analysis",
+    "rationale": "Same sanctioned dual assignment as s3.synergy_fa (owner decision D6' 2026-10-28; DEC-20261028-03): the financial-analyst summarizes its own financial/business analysis for the synergy step summary while the market-intelligence-agent remains the activity lead."
   },
   {
     "promptKey": "s11.integrated_insight",

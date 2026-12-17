@@ -4,6 +4,14 @@
 // primary tabs per stage and a "More" overflow for the long tail. Pure data so
 // the mapping is unit-testable without a DOM.
 import type { StageMetaId } from "./stage-meta.ts";
+import { catalogText } from "./localization/prose.ts";
+
+function tabKey(slug: string): string {
+  return `components.stageTabs.tab.${slug}`;
+}
+function tabLabel(slug: string): string {
+  return catalogText("ko", tabKey(slug));
+}
 
 export type ProjectStageId = Extract<StageMetaId, "S8" | "S9" | "S10" | "S11" | "S12">;
 
@@ -47,13 +55,15 @@ export interface StageTabDef {
  * S12 post-management, with its S12 home.
  */
 export const PROJECT_COMMON_TABS: StageTabDef[] = [
-  { seg: "/charter", label: "추진계획(차터)" },
-  { seg: "/milestones", label: "마일스톤" },
+  { seg: "/charter", label: tabLabel("charter"), labelKey: tabKey("charter") },
+  { seg: "/milestones", label: tabLabel("milestones"), labelKey: tabKey("milestones") },
 ];
 
 export interface StageTabGroup {
   stage: ProjectStageId;
   name: string;
+  /** Catalog key for the localized stage group name (payload.stage_names.<id>). */
+  nameKey?: string;
   tabs: StageTabDef[];
   more: StageTabDef[];
   /** Second row shown while a tab with `lens: "financial"` is active (S8 only). */
@@ -68,7 +78,8 @@ export const MAX_PRIMARY_TABS = 6;
 export const STAGE_TAB_GROUPS: StageTabGroup[] = [
   {
     stage: "S8",
-    name: "사업성 분석",
+    name: catalogText("ko", "payload.stage_names.S8"),
+    nameKey: "payload.stage_names.S8",
     // ADR-0169: three parts (사업 목표 / 기술적 타당성 / 재무적 타당성); WACC, 재무분석 and the
     // scenario comparison are the financial sub-tab row. INTERIM-WORDING: labels are provisional.
     tabs: [
@@ -80,95 +91,118 @@ export const STAGE_TAB_GROUPS: StageTabGroup[] = [
       // under the 사업 목표 highlight. Deep link: /projects/{id}?tab=overview
       // (exact ?tab= match) and bare /projects/{id} (isDefault).
       { seg: "", query: "overview", label: "", labelKey: "common.overview", isDefault: true },
-      { seg: "/business-case", query: "goals", label: "사업 목표" }, // INTERIM-WORDING (ADR-0159)
-      { seg: "/business-case", query: "technical", label: "기술적 타당성", aliases: ["capability"], lens: "technical" },
+      { seg: "/business-case", query: "goals", label: tabLabel("goals"), labelKey: tabKey("goals") }, // INTERIM-WORDING (ADR-0159)
+      {
+        seg: "/business-case",
+        query: "technical",
+        label: tabLabel("technical"),
+        labelKey: tabKey("technical"),
+        aliases: ["capability"],
+        lens: "technical",
+      },
       {
         seg: "/business-case",
         query: "financial",
-        label: "재무적 타당성",
+        label: tabLabel("financial"),
+        labelKey: tabKey("financial"),
         aliases: ["scenarios", "financial-model", "params", "target-costing"],
         extraSegs: ["/wacc", "/financial-analysis"],
         isDefault: true,
         lens: "financial",
       },
-      { seg: "/business-case", query: "targets", label: "대상 비교·선정" },
-      { seg: "/business-case", query: "decision", label: "결정" },
+      { seg: "/business-case", query: "targets", label: tabLabel("targets"), labelKey: tabKey("targets") },
+      { seg: "/business-case", query: "decision", label: tabLabel("decision"), labelKey: tabKey("decision") },
     ],
     // 2026-10-20 decider: the S8 more-menu's lone "요약" entry (the project overview) was noise —
     // the header's "프로젝트 개요 돌아가기" already reaches it. Empty more = no 더보기 button.
     more: [],
     subtabs: [
-      { seg: "/business-case", query: "financial-model", label: "설명·생성·권고", isDefault: true },
-      { seg: "/business-case", query: "scenarios", label: "시나리오 비교" },
+      {
+        seg: "/business-case",
+        query: "financial-model",
+        label: tabLabel("financialModel"),
+        labelKey: tabKey("financialModel"),
+        isDefault: true,
+      },
+      { seg: "/business-case", query: "scenarios", label: tabLabel("scenarios"), labelKey: tabKey("scenarios") },
       { seg: "/wacc", label: "WACC" },
-      { seg: "/financial-analysis", label: "대상회사" },
-      { seg: "/business-case", query: "bep", label: "재무분석" },
-      { seg: "/business-case", query: "params", label: "파라미터·스냅샷" },
-      { seg: "/business-case", query: "target-costing", label: "타겟코스팅" },
+      { seg: "/financial-analysis", label: tabLabel("financialAnalysis"), labelKey: tabKey("financialAnalysis") },
+      { seg: "/business-case", query: "bep", label: tabLabel("bep"), labelKey: tabKey("bep") },
+      { seg: "/business-case", query: "params", label: tabLabel("params"), labelKey: tabKey("params") },
+      {
+        seg: "/business-case",
+        query: "target-costing",
+        label: tabLabel("targetCosting"),
+        labelKey: tabKey("targetCosting"),
+      },
     ],
   },
   {
     stage: "S9",
-    name: "실사·검증",
+    name: catalogText("ko", "payload.stage_names.S9"),
+    nameKey: "payload.stage_names.S9",
     tabs: [
-      { seg: "/dd", label: "실사 워크스페이스" },
-      { seg: "/proxy-chain", label: "가치사슬 연계" },
+      { seg: "/dd", label: tabLabel("dd"), labelKey: tabKey("dd") },
+      { seg: "/proxy-chain", label: tabLabel("proxyChain"), labelKey: tabKey("proxyChain") },
     ],
     // 2026-10-21 decider: the diligence tools (customer CoC, compensation, interviews)
     // are reached from the workspace's "실사 조사 도구" section — hidden from the menu,
     // still S9 pages. The backtest moved to S12 (it compares S8 forecasts with S12
     // actuals — ADR-0123 #3 addendum).
     more: [
-      { seg: "/interviews", label: "인터뷰", hidden: true },
-      { seg: "/comp-parity", label: "보상·형평", hidden: true },
-      { seg: "/customer-coc", label: "고객 CoC", hidden: true },
-      { seg: "/risk-heatmap", label: "리스크 히트맵", hidden: true },
+      { seg: "/interviews", label: tabLabel("interviews"), labelKey: tabKey("interviews"), hidden: true },
+      { seg: "/comp-parity", label: tabLabel("compParity"), labelKey: tabKey("compParity"), hidden: true },
+      { seg: "/customer-coc", label: tabLabel("customerCoc"), labelKey: tabKey("customerCoc"), hidden: true },
+      { seg: "/risk-heatmap", label: tabLabel("riskHeatmap"), labelKey: tabKey("riskHeatmap"), hidden: true },
     ],
   },
   {
     stage: "S10",
-    name: "투자구조 설계",
+    name: catalogText("ko", "payload.stage_names.S10"),
+    nameKey: "payload.stage_names.S10",
     tabs: [
-      { seg: "/deal-structure", label: "투자구조" },
+      { seg: "/deal-structure", label: tabLabel("dealStructure"), labelKey: tabKey("dealStructure") },
       // 2026-10-21 decider: "부채·커버넌트"는 차입 및 여신관리 화면 — 용어를 현업 언어로.
-      { seg: "/debt", label: "차입·여신" },
+      { seg: "/debt", label: tabLabel("debt"), labelKey: tabKey("debt") },
     ],
     more: [
-      { seg: "/incentives", label: "인센티브" },
-      { seg: "/sites", label: "부지·시설" },
-      { seg: "/permits", label: "인허가·인증" },
+      { seg: "/incentives", label: tabLabel("incentives"), labelKey: tabKey("incentives") },
+      { seg: "/sites", label: tabLabel("sites"), labelKey: tabKey("sites") },
+      { seg: "/permits", label: tabLabel("permits"), labelKey: tabKey("permits") },
     ],
   },
   {
     stage: "S11",
-    name: "투자심사·실행",
+    name: catalogText("ko", "payload.stage_names.S11"),
+    nameKey: "payload.stage_names.S11",
     tabs: [
-      { seg: "/ic-review", label: "투자심의" },
-      { seg: "/reports", label: "보고서" },
+      { seg: "/ic-review", label: tabLabel("icReview"), labelKey: tabKey("icReview") },
+      { seg: "/reports", label: tabLabel("reports"), labelKey: tabKey("reports") },
     ],
     // 2026-10-21 decider: 외부 공유·에이전트 이력은 더보기에서 제외(페이지는 URL로 유지).
     more: [
-      { seg: "/share", label: "외부 공유", hidden: true },
-      { seg: "/agent-runs", label: "에이전트 이력", hidden: true },
+      { seg: "/share", label: tabLabel("share"), labelKey: tabKey("share"), hidden: true },
+      { seg: "/agent-runs", label: tabLabel("agentRuns"), labelKey: tabKey("agentRuns"), hidden: true },
       // Charter home (flow.spec S11 charter-baseline); listed on every stage via PROJECT_COMMON_TABS.
-      { seg: "/charter", label: "추진계획(차터)", hidden: true },
+      { seg: "/charter", label: tabLabel("charter"), labelKey: tabKey("charter"), hidden: true },
     ],
   },
   {
     stage: "S12",
-    name: "사후 관리",
+    name: catalogText("ko", "payload.stage_names.S12"),
+    nameKey: "payload.stage_names.S12",
     tabs: [
-      { seg: "/portfolio", label: "포트폴리오" },
+      { seg: "/portfolio", label: tabLabel("portfolio"), labelKey: tabKey("portfolio") },
       { seg: "/pmi", label: "PMI" },
     ],
     more: [
-      { seg: "/partnership", label: "파트너·JV" },
-      { seg: "/process", label: "프로세스" },
-      { seg: "/timeline", label: "타임라인·SLA" },
+      { seg: "/partnership", label: tabLabel("partnership"), labelKey: tabKey("partnership") },
+      { seg: "/process", label: tabLabel("process"), labelKey: tabKey("process") },
+      { seg: "/timeline", label: tabLabel("timeline"), labelKey: tabKey("timeline") },
       // 2026-10-21 decider: S8 forecast vs S12 actuals belongs with the actuals (ADR-0123 #3 addendum).
-      { seg: "/backtest", label: "백테스트" },
+      { seg: "/backtest", label: tabLabel("backtest"), labelKey: tabKey("backtest") },
       // Milestone register home (post-management planning); reached from the common link on every stage.
-      { seg: "/milestones", label: "마일스톤", hidden: true },
+      { seg: "/milestones", label: tabLabel("milestones"), labelKey: tabKey("milestones"), hidden: true },
     ],
   },
 ];

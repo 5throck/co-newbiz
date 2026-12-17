@@ -217,7 +217,7 @@ describe("source-reading checks", () => {
   });
   test("TargetCheckPanel renders source badge, shadowed note, rationale, set_by", () => {
     const src = read("components/TargetCheckPanel.tsx");
-    for (const needle of ["SOURCE_VIEW", "shadowed_note", "e.rationale", "e.set_by"]) expect(src).toContain(needle);
+    for (const needle of ["sourceView", "shadowed_note", "e.rationale", "e.set_by"]) expect(src).toContain(needle);
   });
   test("new UI strings are marked INTERIM-WORDING and use no raw colours", () => {
     for (const f of [
@@ -448,7 +448,7 @@ describe("S8 greenfield single-perspective wording", () => {
     expect(method).toContain("{!greenfield && marketCase && historicalCase");
   });
   test("report composer does not ask for DART sync when no target company is linked", () => {
-    expect(read("lib/report-composer.ts")).toContain("시장 기반 단일 관점");
+    expect(read("lib/report-composer.ts")).toContain('t("perspective_single_market")');
   });
 });
 
@@ -465,12 +465,13 @@ describe("S8 decision tab: one AI judgement support section (ADR-0118)", () => {
     expect(dec).toContain("rationalePrefill");
   });
   test("section has two ordered blocks and a single generate button", () => {
-    expect(section.indexOf('aria-label="채택할 케이스"')).toBeGreaterThan(0);
-    expect(section.indexOf('aria-label="채택할 케이스"')).toBeLessThan(section.indexOf('aria-label="게이트 판단"'));
-    expect(section.match(/AI 판단 지원 생성/g)?.length).toBe(1);
+    expect(section.indexOf('aria-label={tr("recoAria")}')).toBeGreaterThan(0);
+    expect(section.indexOf('aria-label={tr("recoAria")}')).toBeLessThan(section.indexOf('aria-label={tr("gateAria")}'));
+    expect(section.match(/tr\("generate"\)/g)?.length).toBe(1);
     expect(section.match(/<button/g)?.length).toBe(1);
     expect(section).toContain("adoption-recommendation");
     expect(section).toContain("/gate-brief");
+    expect(koOf("components.aiJudgementSupport.generate")).toBe("AI 판단 지원 생성");
   });
   test("overview keeps only a pointer; the old reco section is gone", () => {
     expect(stage).not.toContain('AI 추천 채택 권고"');

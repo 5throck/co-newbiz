@@ -24,6 +24,8 @@ import {
   type ReviewStageRecord,
 } from "../../../../db/repositories/review.repository.ts";
 import { complete, completeStructured, getProviderConfig, isLlmConfigured, type LlmMessage } from "../llm.ts";
+import { renderPrompt } from "../prompts.ts";
+import { defaultLocale, isLocale } from "../../i18n/config.ts";
 import { estimateTokens as estimateTokensFallback, totalTokens } from "../llm-usage.ts";
 import { artifactTypeFor, selectReviewer } from "./domains.ts";
 import { canonicalJson, sanitizeContentForReview } from "./gate-artifacts.ts";
@@ -122,18 +124,6 @@ export interface Ai2ndResult {
   buckets: ReviewBuckets;
 }
 
-const SYSTEM_PROMPT =
-  "You are a reviewer for a new-business investment review team. You review a gate-proposal artifact written by agents from another domain. " +
-  "You produce decision SUPPORT only: you never approve, pass, score, or recommend go/hold/kill — a person decides. " +
-  "Respond with ONE JSON object and nothing else, with exactly these keys: " +
-  '"verified" (claims you could confirm from the artifact text itself), ' +
-  '"could_not_verify" (everything you could NOT check — source accuracy, missing evidence, anything outside the artifact; you MUST list at least one, because no reviewer checks everything), ' +
-  '"needs_judgement" (points where a human must weigh trade-offs). ' +
-  'Each item is {"claim": string, "reason": string, "evidence_ref": string (optional)}. Use only the artifact provided; do not invent facts. ' +
-  "Stages the entity has not reached yet are omitted from the artifact and are out of scope: do not grade, list or speculate about them. " +
-  "Do not raise items about system identifiers (entity ids, ULIDs, run ids), schema or plumbing fields, data-model nullability that an annotation in the artifact already explains (for example a field marked 'not yet decided'), or reviewer routing and agent assignment. " +
-  "Raise only matters about the deal's substance and its evidence.";
-
 /**
  * Artifact content as sent to the reviewer: opaque identifiers omitted, a null
  * owned by a stage that has not run yet (track before the S4 route decision)
@@ -152,6 +142,9 @@ export function ai2ndPayloadContent(content: Record<string, unknown>): Record<st
   };
 }
 
+/** Build the reviewer messages from the English prompt registry (review.ai_second).
+ * The advisory BCP-47 locale is honored when it is a registry locale; an
+ * unrecognized or absent value falls back to the registry default locale. */
 export function buildAi2ndMessages(
   artifact: ReviewArtifact,
   reviewerAgent: string,
@@ -159,18 +152,17 @@ export function buildAi2ndMessages(
   authorDomain: string,
   locale?: string,
 ): LlmMessage[] {
-  const system = locale
-    ? `${SYSTEM_PROMPT}\nWrite the claim and reason text of every item in ${locale} (BCP-47). Keep evidence_ref values and JSON keys exactly as specified.`
-    : SYSTEM_PROMPT;
-  return [
-    { role: "system", content: system },
-    {
-      role: "user",
-      content:
-        `Reviewer persona: ${reviewerAgent} (${reviewerDomain} domain). Author domain: ${authorDomain}.\n` +
-        `Artifact key: ${artifact.artifactKey}\nArtifact:\n${canonicalJson(ai2ndPayloadContent(artifact.content))}`,
+  const outputLocale = locale && isLocale(locale) ? locale : defaultLocale;
+  return renderPrompt("review.ai_second", {
+    outputLocale,
+    params: {
+      reviewerAgent,
+      reviewerDomain,
+      authorDomain,
+      artifactKey: artifact.artifactKey,
+      artifact: canonicalJson(ai2ndPayloadContent(artifact.content)),
     },
-  ];
+  }).messages;
 }
 
 /** Extract + validate the JSON object from a model reply; null when unusable. */

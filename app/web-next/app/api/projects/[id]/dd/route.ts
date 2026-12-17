@@ -21,6 +21,8 @@ import { scopeOrResponse } from "../../../../../lib/dd-target-http.ts";
 import { getDb } from "../../../../../../../db/client.ts";
 import { summarizeTriangulation, type InterviewSourceRow } from "../../../../../lib/interview-triangulation.ts";
 import { buildRiskHeatmap } from "../../../../../lib/risk-heatmap.ts";
+import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
+import type { Locale } from "../../../../../i18n/config.ts";
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = authenticate(request);
@@ -30,7 +32,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   // ADR-0157: optional ?target_id= — omitted = the selected/legacy scope the gate judges.
   const scope = scopeOrResponse(id, new URL(request.url).searchParams.get("target_id"));
   if ("response" in scope) return scope.response;
-  const workspace = listDdWorkspace(id, { targetId: scope.targetId, viewerId: auth.auth.userId });
+  const locale = (await resolveRequestLocale(request, auth.auth, { db: getDb() })) as Locale;
+  const workspace = listDdWorkspace(id, { targetId: scope.targetId, viewerId: auth.auth.userId, locale });
   // 2026-10-21 decider: the workspace surfaces its diligence tools (customer CoC,
   // compensation, interviews, heatmap) with record counts — the section cards read this.
   let tool_counts: Record<string, unknown> | null = null;
@@ -53,7 +56,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       .query("SELECT claim, interviewee, evidence_ref FROM dd_interview WHERE project_id = ?")
       .all(id) as InterviewSourceRow[];
     const tri = summarizeTriangulation(interviews);
-    const heat = buildRiskHeatmap(db, id);
+    const heat = buildRiskHeatmap(db, id, locale);
     tool_counts = {
       contracts: { total: coc.total, plotted: coc.plotted },
       compensation: compensation,

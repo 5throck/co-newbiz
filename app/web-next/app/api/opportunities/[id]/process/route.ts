@@ -3,6 +3,7 @@ import { getDb } from "../../../../../../../db/client.ts";
 import { authenticate, requireBusinessActor } from "../../../../../lib/auth.ts";
 import { notFound, ok } from "../../../../../lib/envelope.ts";
 import { evaluateProcess } from "../../../../../lib/process-flow.ts";
+import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = authenticate(request);
@@ -14,5 +15,6 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const { id } = await params;
   const exists = getDb().query("SELECT id FROM opportunity WHERE id = ?").get(id);
   if (!exists) return notFound();
-  return ok(evaluateProcess({ type: "opportunity", id }), 200);
+  const locale = await resolveRequestLocale(request, auth.auth, { db: getDb() });
+  return ok(evaluateProcess({ type: "opportunity", id }, locale), 200);
 }

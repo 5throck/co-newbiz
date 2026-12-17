@@ -564,7 +564,12 @@ export function ExecutionBaselinePanel({ projectId, canAct }: { projectId: strin
     } catch (e) {
       const code = (e as { code?: string } | null)?.code;
       const meta = e instanceof ApiError ? e.meta : {};
-      let msg = tx(confirmErrorText(code, e instanceof Error ? e.message : undefined));
+      let msg = tx(
+        confirmErrorText(
+          code,
+          e instanceof ApiError ? (e.rawMessage ?? e.message) : e instanceof Error ? e.message : undefined,
+        ),
+      );
       if (code === "findings_open") {
         // The server's open list wins: reopen the dialog with exactly those findings.
         const open = acknowledgeableFindings((meta.open_findings as Finding[] | undefined) ?? []);

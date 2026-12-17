@@ -11,6 +11,10 @@ import {
   saveFactors,
 } from "../../../../../lib/opportunity-factors.ts";
 import { route } from "../../../../../lib/route.ts";
+import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
+import { localizeProseDeep } from "../../../../../lib/localization/server-prose.ts";
+import { overlayLocalized } from "../../../../../lib/localization/read.ts";
+import { detectLegacyProse } from "../../../../../lib/localization/legacy-prose.ts";
 
 export const GET = route(async (request: Request, { params }: { params: Promise<{ id: string }> }) => {
   const auth = authenticate(request);
@@ -20,9 +24,21 @@ export const GET = route(async (request: Request, { params }: { params: Promise<
     if (denied) return denied;
   }
   const { id } = await params;
+  const locale = await resolveRequestLocale(request, auth.auth);
   const loaded = loadOpportunityWithFactors(id);
   if (!loaded) return notFound();
-  return ok({ factors: loaded.factors, source: loaded.source }, 200);
+  const payload = { opportunity: loaded.factors.opportunity, risk: loaded.factors.risk };
+  const legacyProse = detectLegacyProse("opportunity_factors", payload);
+  const overlaid = overlayLocalized(payload, "opportunity_factors", id, locale, { db: getDb() });
+  return ok(
+    {
+      factors: localizeProseDeep({ opportunity: overlaid.opportunity, risk: overlaid.risk }, locale),
+      ...(overlaid._localization ? { _localization: overlaid._localization } : {}),
+      legacyProse,
+      source: loaded.source,
+    },
+    200,
+  );
 });
 
 export const POST = route(async (request: Request, { params }: { params: Promise<{ id: string }> }) => {
@@ -36,6 +52,7 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   }
   const { id } = await params;
   const db = getDb();
+  const outputLocale = await resolveRequestLocale(request, auth.auth, { db });
   const row = db
     .query("SELECT id, name, market_scope, value_chain_node, rationale FROM opportunity WHERE id = ?")
     .get(id) as {
@@ -46,14 +63,17 @@ export const POST = route(async (request: Request, { params }: { params: Promise
     rationale: string | null;
   } | null;
   if (!row) return notFound();
-  const { factors, source, failed, error } = await deriveAndSaveFactors(db, row);
+  const { factors, source, failed, error } = await deriveAndSaveFactors(db, row, {
+    outputLocale,
+    actor: auth.auth.userId,
+  });
   appendAudit(db, {
     actor: auth.auth.userId,
     action: failed ? "opportunity.factors.derive_failed" : "opportunity.factors.derive",
     target: id,
     now: new Date().toISOString(),
   });
-  return ok({ factors, source, failed, error }, 200);
+  return ok({ factors: localizeProseDeep(factors, outputLocale), source, failed, error }, 200);
 });
 
 export const PUT = route(async (request: Request, { params }: { params: Promise<{ id: string }> }) => {
@@ -71,6 +91,7 @@ export const PUT = route(async (request: Request, { params }: { params: Promise<
   const text = body?.text?.trim();
   if (!type || !text) return badRequest("invalid_request", "type (opportunity|risk) and text are required.");
   const db = getDb();
+  const outputLocale = await resolveRequestLocale(request, auth.auth, { db });
   const row = db.query("SELECT factors_json, factors_source FROM opportunity WHERE id = ?").get(id) as {
     factors_json: string | null;
     factors_source: string | null;
@@ -79,14 +100,14 @@ export const PUT = route(async (request: Request, { params }: { params: Promise<
   const factors = readFactors(row);
   factors[type] = [...factors[type], text].slice(0, 6);
   const source = row.factors_source ? `${row.factors_source}+manual` : "manual";
-  saveFactors(db, id, factors, source);
+  saveFactors(db, id, factors, source, { outputLocale, actor: auth.auth.userId });
   appendAudit(db, {
     actor: auth.auth.userId,
     action: "opportunity.factors.update",
     target: `${id}:add:${type}`,
     now: new Date().toISOString(),
   });
-  return ok({ factors, source }, 200);
+  return ok({ factors: localizeProseDeep(factors, outputLocale), source }, 200);
 });
 
 export const DELETE = route(async (request: Request, { params }: { params: Promise<{ id: string }> }) => {
@@ -104,19 +125,20 @@ export const DELETE = route(async (request: Request, { params }: { params: Promi
   const index = body?.index;
   if (!type || typeof index !== "number") return badRequest("invalid_request", "type and index are required.");
   const db = getDb();
+  const outputLocale = await resolveRequestLocale(request, auth.auth, { db });
   const row = db.query("SELECT factors_json, factors_source FROM opportunity WHERE id = ?").get(id) as {
     factors_json: string | null;
     factors_source: string | null;
   } | null;
   if (!row) return notFound();
   const factors = readFactors(row);
-  factors[type] = factors[type].filter((_x: string, i: number) => i !== index);
-  saveFactors(db, id, factors, row.factors_source ?? "manual");
+  factors[type] = factors[type].filter((_x, i) => i !== index);
+  saveFactors(db, id, factors, row.factors_source ?? "manual", { outputLocale, actor: auth.auth.userId });
   appendAudit(db, {
     actor: auth.auth.userId,
     action: "opportunity.factors.update",
     target: `${id}:remove:${type}:${index}`,
     now: new Date().toISOString(),
   });
-  return ok({ factors }, 200);
+  return ok({ factors: localizeProseDeep(factors, outputLocale) }, 200);
 });

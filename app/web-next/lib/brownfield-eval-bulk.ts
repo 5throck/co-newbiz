@@ -84,7 +84,7 @@ import {
   disclosureEvidenceBlock,
   parseTechnicalDrafts,
   profileEvidenceBlock,
-  technicalDraftUserContent,
+  renderTechnicalDraftPrompt,
   webEvidenceBlock,
   type TechnicalCriterionInput,
 } from "./brownfield-technical-draft.ts";
@@ -103,8 +103,67 @@ import {
 import { loadLatestProfile } from "./company-profile-pipeline.ts";
 import { listConfirmedCompetitors } from "./company-competitors.ts";
 import { completeOrFallback, isLlmConfigured } from "./llm.ts";
-import { systemMessage } from "./prompts.ts";
 import { isWebResearchConfigured, researchSources, type WebSource } from "./web-research.ts";
+import { defaultLocale, type Locale } from "../i18n/config.ts";
+import { stageText } from "./stage-prose.ts";
+import { insertLocalizedSourceRows } from "./localization/source-writes.ts";
+import { enqueueEagerLocalizationJobs } from "./localization/enqueue.ts";
+import { catalogText } from "./localization/prose.ts";
+
+/** Deterministic eval-draft prose (payload.s7.eval_draft.*) in the run's output locale. */
+function edText(
+  locale: Locale | null | undefined,
+  suffix: string,
+  params: Record<string, string | number | boolean> = {},
+): string {
+  return stageText(locale ?? defaultLocale, "s7", `eval_draft.${suffix}`, params);
+}
+
+/** Write the immutable version's narrative source rows inside the caller's transaction. */
+function writeEvalDraftSourceRows(
+  db: Parameters<typeof insertLocalizedSourceRows>[0],
+  versionId: string,
+  payloadText: string,
+  locale: Locale | null | undefined,
+  createdBy: string,
+  createdAt: string,
+): void {
+  let payload: unknown;
+  try {
+    payload = JSON.parse(payloadText);
+  } catch {
+    return;
+  }
+  insertLocalizedSourceRows(db, {
+    entityType: "brownfield_eval_draft_version",
+    entityId: versionId,
+    payload,
+    locale: locale ?? defaultLocale,
+    createdBy,
+    createdAt,
+  });
+}
+
+function enqueueEvalDraftLocalization(
+  db: Parameters<typeof enqueueEagerLocalizationJobs>[0],
+  versionId: string,
+  locale: Locale | null | undefined,
+  createdBy: string,
+): void {
+  try {
+    enqueueEagerLocalizationJobs(db, {
+      entityType: "brownfield_eval_draft_version",
+      entityId: versionId,
+      sourceLocale: locale ?? defaultLocale,
+      createdBy,
+    });
+  } catch (err) {
+    console.warn(
+      `[brownfield-eval-bulk] eager localization enqueue failed for ${versionId}:`,
+      err instanceof Error ? err.message : String(err),
+    );
+  }
+}
 
 // ---------------------------------------------------------------------------------------------------------------
 // Constants and dependencies.
@@ -139,6 +198,8 @@ export interface BulkEvalDeps {
   complete: typeof completeOrFallback;
   isWebConfigured: () => boolean;
   webSearch: (query: string) => Promise<WebSource[]>;
+  /** Output locale passed to renderPrompt (captured requester locale; default ko). */
+  outputLocale?: Locale;
 }
 
 const defaultDeps: BulkEvalDeps = {
@@ -156,6 +217,7 @@ const defaultDeps: BulkEvalDeps = {
   complete: completeOrFallback,
   isWebConfigured: isWebResearchConfigured,
   webSearch: (q) => researchSources([q], 3),
+  outputLocale: defaultLocale,
 };
 
 let testDeps: Partial<BulkEvalDeps> | null = null;
@@ -212,7 +274,11 @@ export function classifyDartPause(
   message: string | null | undefined,
 ): "dart_budget_exhausted" | "dart_status_020" | null {
   const m = message ?? "";
-  if (m.includes("DART 일 호출 예산 초과")) return "dart_budget_exhausted";
+  if (
+    m.includes("DART daily call budget exceeded") ||
+    m.includes(catalogText("ko", "payload.s7.eval_draft.dart.legacy_budget_error"))
+  )
+    return "dart_budget_exhausted";
   if (m.includes("DART_RATE_LIMITED") || /status 020\b/.test(m)) return "dart_status_020";
   return null;
 }
@@ -630,6 +696,8 @@ async function financialDraft(
     createdBy: c.actor,
     now,
     apply: (version) => applyVersionToEvalState(db, { version, actor: c.actor, now: deps.now(), runId: c.runId }),
+    onVersionInserted: (txDb, version) =>
+      writeEvalDraftSourceRows(txDb, version.id, version.payload, deps.outputLocale, c.actor, now),
     produce: (): DraftVersionContent => {
       const dartAnalysis = deriveFinancialAnalysis({
         corpCode: facts.company.dart_corp_code ?? "",
@@ -645,6 +713,7 @@ async function financialDraft(
           it.data_ref as Parameters<typeof draftFinancialVerdict>[0],
           analysis,
           it.rubric_json,
+          deps.outputLocale ?? defaultLocale,
         );
         return {
           criterion_id: it.id,
@@ -686,6 +755,7 @@ async function financialDraft(
       };
     },
   });
+  if (result.outcome === "versioned") enqueueEvalDraftLocalization(db, result.version.id, deps.outputLocale, c.actor);
   auditVersion(c, target.id, "financial", result.outcome, result.version.version_no);
 }
 
@@ -706,8 +776,6 @@ function auditVersion(
 // ---------------------------------------------------------------------------------------------------------------
 // Technical draft.
 // ---------------------------------------------------------------------------------------------------------------
-
-const VERDICT_KO: Record<"pass" | "partial" | "fail", string> = { pass: "충족", partial: "부분충족", fail: "미충족" };
 
 /** Returns `{ pause }` when the business-report fetch hit the budget / rate limit; throws on other failures. */
 async function technicalDraft(
@@ -778,9 +846,15 @@ async function technicalDraft(
     evidence_key: TECHNICAL_EVIDENCE_KEY,
   });
 
+  const loc = deps.outputLocale ?? defaultLocale;
   const evidenceSummary = () => {
     const webCount = [...webByCriterion.values()].reduce((a, b) => a + b.length, 0);
-    return `공시 ${evidenceDisclosures.length}건(3년) · ${reportAvailable ? "사업보고서 본문" : "사업보고서 본문 확보 실패"} · ${profile ? "AI 프로파일" : "프로파일 없음"} · 웹 ${webCount}건`;
+    return edText(loc, "evidence.summary", {
+      count: evidenceDisclosures.length,
+      report: edText(loc, reportAvailable ? "evidence.report_available" : "evidence.report_unavailable"),
+      profile: edText(loc, profile ? "evidence.profile_present" : "evidence.profile_absent"),
+      web: webCount,
+    });
   };
 
   const result = await commitCategoryDraft(db, {
@@ -790,6 +864,8 @@ async function technicalDraft(
     createdBy: c.actor,
     now,
     apply: (version) => applyVersionToEvalState(db, { version, actor: c.actor, now: deps.now(), runId: c.runId }),
+    onVersionInserted: (txDb, version) =>
+      writeEvalDraftSourceRows(txDb, version.id, version.payload, deps.outputLocale, c.actor, now),
     produce: async (): Promise<DraftVersionContent> => {
       if (c.webEvidence && deps.isWebConfigured()) {
         for (const it of pending) {
@@ -803,30 +879,21 @@ async function technicalDraft(
       }
       const windows = selectPromptWindows(sections, criteria);
       const webCounts = new Map([...webByCriterion].map(([id, ws]) => [id, ws.length] as const));
-      const llmRes = await deps.complete(
-        [
-          systemMessage(TECHNICAL_PROMPT_KEY),
-          {
-            role: "user" as const,
-            content: technicalDraftUserContent(companyName, criteria, {
-              profile: profileText,
-              disclosures: disclosureEvidenceBlock(evidenceDisclosures),
-              web: webEvidenceBlock(webByCriterion, criteria),
-              businessReport: businessReportWindowsBlock(report?.rcept_no ?? null, windows, webCounts),
-            }),
-          },
-        ],
-        () => "",
+      const rendered = renderTechnicalDraftPrompt(
+        companyName,
+        criteria,
         {
-          maxTokens: 2400,
-          agent: {
-            key: "brownfield-agent",
-            purpose: "S6 일괄 기술 평가 판정 초안 — 공시·사업보고서·프로파일 근거 기반",
-            contextType: "opportunity",
-            contextId: c.oppId,
-          },
+          profile: profileText,
+          disclosures: disclosureEvidenceBlock(evidenceDisclosures),
+          web: webEvidenceBlock(webByCriterion, criteria),
+          businessReport: businessReportWindowsBlock(report?.rcept_no ?? null, windows, webCounts),
         },
+        deps.outputLocale ?? defaultLocale,
       );
+      const llmRes = await deps.complete(rendered.messages, () => "", {
+        maxTokens: 2400,
+        agent: rendered.agent,
+      });
       // ADR-0131: a genuine LLM failure never overwrites a good version — the step fails, no version is written.
       if (llmRes.source !== "llm") throw new Error("llm_failed");
       const parsed = parseTechnicalDrafts(llmRes, webByCriterion, criteria);
@@ -841,23 +908,23 @@ async function technicalDraft(
       let citationsRejected = 0;
       const items: EvalDraftPayload["items"] = pending.map((it) => {
         const d = parsed[it.id];
-        const metrics = [{ label: "근거", value: evidenceSummary() }];
+        const metrics = [{ label: edText(loc, "metric.evidence"), value: evidenceSummary() }];
         const web = webByCriterion.get(it.id) ?? [];
         const unverified = (why: string, code?: ReasonDetailCode) => ({
           ...(code ? { reason_detail: code } : {}),
           criterion_id: it.id,
           proposed_status: null,
-          reason: `확인 안됨 — ${why}`,
+          reason: edText(loc, "unverified.reason", { why }),
           metrics,
-          note: `확인 안됨(자동 진단, ${evidenceSummary()}) — ${why}. 판정은 사람이 직접 기록.`,
+          note: edText(loc, "unverified.note", { evidence: evidenceSummary(), why }),
           citations: [] as ValidCitation[],
         });
         if (!d)
           return unverified(
-            "LLM이 이 항목에 응답하지 않아 판정 보류",
+            edText(loc, "why.llm_omitted"),
             !reportAvailable && web.length === 0 ? "evidence_unavailable" : "llm_omitted",
           );
-        if (d.verdict === "unverified") return unverified(d.rationale || "근거 부족");
+        if (d.verdict === "unverified") return unverified(d.rationale || edText(loc, "why.no_grounds"));
         // Verdicts need at least one citation that exists in the evidence we hold; anything else stays unverified.
         // Provenance by construction: the model only names an evidence number; the engine copies the quote out of
         // the numbered window (or derives the web citation). An index that matches nothing lifts nothing.
@@ -883,13 +950,13 @@ async function technicalDraft(
                 ? "no_citation"
                 : "ref_unknown";
           if (rawIdx !== null) citationsRejected++;
-          return unverified("근거 번호가 없거나 가리키는 근거를 확인할 수 없어 판정 보류", code);
+          return unverified(edText(loc, "why.no_citation"), code);
         }
         if (d.source_url) {
           try {
-            metrics.push({ label: "출처", value: new URL(d.source_url).hostname });
+            metrics.push({ label: edText(loc, "metric.source"), value: new URL(d.source_url).hostname });
           } catch {
-            metrics.push({ label: "출처", value: d.source_url });
+            metrics.push({ label: edText(loc, "metric.source"), value: d.source_url });
           }
         }
         return {
@@ -897,7 +964,10 @@ async function technicalDraft(
           proposed_status: d.verdict as "pass" | "partial" | "fail",
           reason: null,
           metrics,
-          note: `자동초안(공시·사업보고서·프로파일·웹 근거, 수정 가능) — ${d.rationale} → ${VERDICT_KO[d.verdict as "pass" | "partial" | "fail"]} 제안`,
+          note: edText(loc, "note.auto_draft", {
+            rationale: d.rationale,
+            verdict: edText(loc, `verdict.${d.verdict as "pass" | "partial" | "fail"}`),
+          }),
           citations,
         };
       });
@@ -959,6 +1029,7 @@ async function technicalDraft(
       };
     },
   });
+  if (result.outcome === "versioned") enqueueEvalDraftLocalization(db, result.version.id, deps.outputLocale, c.actor);
   auditVersion(c, target.id, "technical", result.outcome, result.version.version_no);
   return "done";
 }

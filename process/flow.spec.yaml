@@ -21,7 +21,10 @@
 meta:
   id: co-newbiz-main-flow
   name: 신규사업 검토 메인 플로우
-  version: "2.23.0"
+  version: "2.23.1"
+  # v2.23.1 - S8 business-case-modeling lists comparable-case-research (location/asset-keyed
+  #   comparable base rates, 2026-12-17) so the Flow Console blueprint shows the skill; no gate,
+  #   blocker, track or artifact change.
   # v2.23.0 - design 2026-12-15-s1-search-source-acquisition-design D-15: S1 gains the
   #   data-source-acquisition activity (market-intelligence-agent; skills market-data-pipeline,
   #   research-analysis, systematic-market-sizing; procedure greenfield-screening,
@@ -1042,7 +1045,7 @@ stages:
     activities:
       - id: business-case-modeling
         agent: financial-analyst
-        skills: [growth-projection-modeling, investment-feasibility-modeling, target-costing-analysis, financial-statement-analysis, antitrust-screening, peer-benchmarking, quality-of-earnings, scenario-planning, value-chain-stage-financials, historical-financial-analysis, site-infrastructure-assessment]
+        skills: [growth-projection-modeling, investment-feasibility-modeling, comparable-case-research, target-costing-analysis, financial-statement-analysis, antitrust-screening, peer-benchmarking, quality-of-earnings, scenario-planning, value-chain-stage-financials, historical-financial-analysis, site-infrastructure-assessment]
         procedure: [greenfield-fs, brownfield-fs]
         # brownfield는 최종 후보 목록 대상별로 본 활동 체계를 반복 호출한다
         # (subjectScope: shortlist — 각 호출의 산출물은 target_id로 귀속).

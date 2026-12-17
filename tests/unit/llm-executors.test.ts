@@ -16,17 +16,17 @@ import { parsePositionMeta } from "../../app/web-next/lib/committee-llm.ts";
 
 // Stub the LLM HTTP endpoint the same way for both executors.
 const origFetch = globalThis.fetch;
-let llmReply = "";
+const llmReply = "";
 let llmCalls = 0;
 
 function stubLlm(reply: () => string) {
   globalThis.fetch = (async () => {
     llmCalls++;
     const text = reply();
-    return new Response(
-      JSON.stringify({ choices: [{ message: { content: text } }] }),
-      { status: 200, headers: { "content-type": "application/json" } },
-    );
+    return new Response(JSON.stringify({ choices: [{ message: { content: text } }] }), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    });
   }) as unknown as typeof fetch;
 }
 
@@ -57,7 +57,9 @@ describe("makeLlmBusinessCaseExecutor", () => {
   });
 
   test("LLM failure → deterministic prose passes through (chain survives)", async () => {
-    globalThis.fetch = (async () => { throw new Error("boom"); }) as unknown as typeof fetch;
+    globalThis.fetch = (async () => {
+      throw new Error("boom");
+    }) as unknown as typeof fetch;
     const executor = makeLlmBusinessCaseExecutor();
     const out = await executor("growth_projection", {
       scenario: "base" as never,
@@ -70,10 +72,14 @@ describe("makeLlmBusinessCaseExecutor", () => {
 
 describe("dd-tailor LLM drafts (via makeLlmDdTailorExecutor)", () => {
   // Import lazily to keep the module graph identical to production.
-  const { makeLlmDdTailorExecutor } = require("../../app/web-next/lib/llm-executors.ts") as typeof import("../../app/web-next/lib/llm-executors.ts");
+  const { makeLlmDdTailorExecutor } =
+    require("../../app/web-next/lib/llm-executors.ts") as typeof import("../../app/web-next/lib/llm-executors.ts");
 
   test("parses the JSON array; sources forced to null/'C'; >10 truncated; empty labels dropped", async () => {
-    const items = Array.from({ length: 14 }, (_, i) => ({ item_label: i === 13 ? "" : `항목 ${i}`, rationale: "사유" }));
+    const items = Array.from({ length: 14 }, (_, i) => ({
+      item_label: i === 13 ? "" : `항목 ${i}`,
+      rationale: "사유",
+    }));
     stubLlm(() => "```json\n" + JSON.stringify(items) + "\n```");
     const executor = makeLlmDdTailorExecutor();
     const drafts = await executor("commercial", { projectId: "p", industry: "반도체 테스트" });
@@ -87,7 +93,7 @@ describe("dd-tailor LLM drafts (via makeLlmDdTailorExecutor)", () => {
   test("unparseable reply throws — the activity records a failure, never silent", async () => {
     stubLlm(() => "죄송합니다, 배열을 만들 수 없습니다.");
     const executor = makeLlmDdTailorExecutor();
-    expect(executor("legal", { projectId: "p", industry: "x" })).rejects.toThrow(/해석하지 못했습니다/);
+    expect(executor("legal", { projectId: "p", industry: "x" })).rejects.toThrow(/could not be parsed/);
   });
 });
 

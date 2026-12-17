@@ -9,9 +9,8 @@ formal_name: Commercial DD Agent
 status: active
 domain: functional
 version: "1.1.1"
-last_updated: "2026-10-26"
+last_updated: 2026-12-17
 tier: medium
-model: inherit
 role: Commercial due diligence lead — customer concentration, pricing power, channel checks, and expert interviews under mandatory triangulation
 color: red
 examples:

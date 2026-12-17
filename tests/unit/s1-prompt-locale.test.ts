@@ -15,9 +15,20 @@ import {
   type PromptKey,
   type TemplateKey,
 } from "../../app/web-next/lib/prompts.generated.ts";
-import { renderPrompt, SEARCH_MARKET_LANGUAGE_NAME } from "../../app/web-next/lib/prompts.ts";
+import { promptParams, renderPrompt, SEARCH_MARKET_LANGUAGE_NAME } from "../../app/web-next/lib/prompts.ts";
 
 const HANGUL_RE = /[\u1100-\u11FF\u3130-\u318F\uAC00-\uD7AF]/;
+
+function sampleParams(key: PromptKey | TemplateKey): Record<string, string | number | boolean> {
+  const out: Record<string, string | number | boolean> = {};
+  for (const decl of promptParams(key)) {
+    if ((decl.source ?? "caller") !== "caller") continue;
+    if (decl.type === "boolean") out[decl.name] = false;
+    else if (decl.type === "number") out[decl.name] = 1;
+    else out[decl.name] = "sample";
+  }
+  return out;
+}
 
 const S1_REQUEST_PROMPT_KEYS = [
   "s1.sizing_summarize",
@@ -35,8 +46,9 @@ const SYSTEM_ONLY_PARENTS = ["s1.sizing_ask_json", "s1.search_excerpt_extract"] 
 describe("S1 prompt registry entries render English instructions per localePolicy", () => {
   test("request-policy S1 keys keep the English user instruction identical in ko and en while the directive switches language", () => {
     for (const key of [...S1_REQUEST_PROMPT_KEYS, ...S1_REQUEST_TEMPLATE_KEYS]) {
-      const ko = renderPrompt(key, { outputLocale: "ko" });
-      const en = renderPrompt(key, { outputLocale: "en" });
+      const params = sampleParams(key);
+      const ko = renderPrompt(key, { outputLocale: "ko", params });
+      const en = renderPrompt(key, { outputLocale: "en", params });
       expect(ko.messages).toHaveLength(2);
       expect(en.messages).toHaveLength(2);
       expect(ko.messages[0].role).toBe("system");
@@ -52,8 +64,9 @@ describe("S1 prompt registry entries render English instructions per localePolic
 
   test("parent system prompts render their English instruction with either output locale", () => {
     for (const key of SYSTEM_ONLY_PARENTS) {
-      const ko = renderPrompt(key, { outputLocale: "ko" });
-      const en = renderPrompt(key, { outputLocale: "en" });
+      const params = sampleParams(key);
+      const ko = renderPrompt(key, { outputLocale: "ko", params });
+      const en = renderPrompt(key, { outputLocale: "en", params });
       expect(ko.messages).toHaveLength(1);
       expect(en.messages[1] ?? ko.messages[0]).toBeDefined();
       expect(ko.messages[0].content).toContain("Write every narrative value in Korean.");
@@ -94,8 +107,9 @@ describe("S1 prompt registry entries render English instructions per localePolic
 describe("S1 templates, hashing, fencing and allowlist", () => {
   test("every user_template records detail.template + outputLocale and hashes identically across locales", () => {
     for (const key of Object.keys(TEMPLATES) as TemplateKey[]) {
-      const ko = renderPrompt(key, { outputLocale: "ko" });
-      const en = renderPrompt(key, { outputLocale: "en" });
+      const params = sampleParams(key);
+      const ko = renderPrompt(key, { outputLocale: "ko", params });
+      const en = renderPrompt(key, { outputLocale: "en", params });
       expect(ko.templateHash).toBe(en.templateHash);
       expect(ko.templateHash).toMatch(/^[0-9a-f]{16}$/);
       expect(ko.agent.detail?.template).toBe(key);
@@ -119,13 +133,15 @@ describe("S1 templates, hashing, fencing and allowlist", () => {
     expect(withMarker.messages[0].content).not.toContain("검증 필요");
   });
 
-  test("migrated S1 prompt entries are no longer on the transitional Hangul allowlist", () => {
+  test("the transitional Hangul allowlist field is gone and S1 prompt entries are Hangul-free", () => {
     const ssot = JSON.parse(
       readFileSync(join(import.meta.dirname, "../../app/web-next/prompts/prompts.json"), "utf8"),
-    ) as { transitionalAllowlist?: Array<{ key: string }> };
-    const allowlisted = new Set((ssot.transitionalAllowlist ?? []).map((e) => e.key));
+    ) as { transitionalAllowlist?: unknown; prompts: Array<{ key: string; system?: string; template?: string }> };
+    expect(ssot.transitionalAllowlist).toBeUndefined();
     for (const key of ["s1.sizing_ask_json", "s1.sizing_summarize", "market.related_candidates"]) {
-      expect(allowlisted.has(key)).toBe(false);
+      const entry = ssot.prompts.find((p) => p.key === key);
+      expect(entry).toBeDefined();
+      expect(`${entry?.system ?? ""}${entry?.template ?? ""}`).not.toMatch(/[\uAC00-\uD7A3]/);
     }
   });
 

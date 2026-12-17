@@ -7,6 +7,7 @@ import { appendAudit } from "../../../../../../db/lib/access-control.ts";
 import { authenticate, requireBusinessActor } from "../../../../lib/auth.ts";
 import { badRequest, ok } from "../../../../lib/envelope.ts";
 import { runSynergyPipeline } from "../../../../lib/synergy-pipeline.ts";
+import { resolveRequestLocale } from "../../../../lib/request-locale.ts";
 
 export async function GET(request: Request) {
   const auth = authenticate(request);
@@ -79,6 +80,7 @@ export async function POST(request: Request) {
     return badRequest("group_required", "A group-targeted analysis requires groupId.");
 
   const db = getDb();
+  const outputLocale = await resolveRequestLocale(request, ctx, { db });
   const now = new Date().toISOString();
 
   // 대상 프로파일 존재 검증 — 시너지 파이프라인은 그룹/계열사 분석의 최신 프로파일을 재사용한다 (ADR-0090).
@@ -126,7 +128,7 @@ export async function POST(request: Request) {
   );
   appendAudit(db, { actor: ctx.userId, action: "synergy_analysis.create", target: analysisId, now });
 
-  void runSynergyPipeline(db, analysisId).catch((err) => {
+  void runSynergyPipeline(db, analysisId, { outputLocale, actor: ctx.userId }).catch((err) => {
     console.error("synergy pipeline failed:", err);
   });
 

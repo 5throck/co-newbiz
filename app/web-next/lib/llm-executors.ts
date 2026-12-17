@@ -23,7 +23,8 @@ import {
   type BusinessCaseStepExecutor,
 } from "./business-case-generator.ts";
 import type { DdTailorExecutor, TailorItemDraft } from "./dd-checklist-tailor.ts";
-import { systemMessage, promptAgent } from "./prompts.ts";
+import { renderPrompt } from "./prompts.ts";
+import { defaultLocale, type Locale } from "../i18n/config.ts";
 
 function llmUnavailable(): Error {
   return new Error("LLM provider is not configured (CO_NEWBIZ_LLM_PROVIDER/API_KEY/MODEL).");
@@ -39,28 +40,32 @@ const BC_AGENT_KEY: Record<BusinessCaseStep, string> = {
 };
 
 const BC_STEP_ROLE: Record<BusinessCaseStep, string> = {
-  growth_projection: "재무 분석가(financial-analyst)",
-  valuation_model: "밸류에이션 전문가(valuation-agent)",
-  distributional_valuation: "정량 방법론 전문가(quant-methodologist)",
-  scenario_risk_assessment: "정량 방법론 전문가(quant-methodologist)",
+  growth_projection: "financial analyst (financial-analyst)",
+  valuation_model: "valuation specialist (valuation-agent)",
+  distributional_valuation: "quantitative methodology specialist (quant-methodologist)",
+  scenario_risk_assessment: "quantitative methodology specialist (quant-methodologist)",
 };
 
-export function makeLlmBusinessCaseExecutor(): BusinessCaseStepExecutor {
+export function makeLlmBusinessCaseExecutor(outputLocale: Locale = defaultLocale): BusinessCaseStepExecutor {
   const base = bcDefaultExecutor();
   return async (step, ctx) => {
     const deterministic = await base(step, ctx); // persistence + computed numbers
     if (!isLlmConfigured()) throw llmUnavailable();
     try {
-      const prose = await complete(
-        [
-          systemMessage("s8.business_case_prose"),
-          {
-            role: "user",
-            content: `단계/역할: ${BC_STEP_ROLE[step]}\n시나리오: ${ctx.scenario}\n\n[확정 수치 블록]\n${deterministic}`,
-          },
-        ],
-        { temperature: 0.4, maxTokens: 800, agent: promptAgent("s8.business_case_prose", { key: BC_AGENT_KEY[step] }) },
-      );
+      const rendered = renderPrompt("s8.business_case_prose", {
+        outputLocale,
+        agentKey: BC_AGENT_KEY[step],
+        params: {
+          stepRole: BC_STEP_ROLE[step],
+          scenario: ctx.scenario,
+          deterministicBlock: deterministic,
+        },
+      });
+      const prose = await complete(rendered.messages, {
+        temperature: 0.4,
+        maxTokens: 800,
+        agent: rendered.agent,
+      });
       return prose.trim() || deterministic;
     } catch {
       // LLM 실패 시에도 사업성 분석은 결정론적 산출물로 완결된다 — 체인이 죽지 않는다.
@@ -105,60 +110,59 @@ export function parseDrafts(raw: string): TailorItemDraft[] {
   return drafts.slice(0, 10);
 }
 
-export function makeLlmDdTailorExecutor(): DdTailorExecutor {
+export function makeLlmDdTailorExecutor(outputLocale: Locale = defaultLocale): DdTailorExecutor {
   return async (domain, ctx) => {
     if (!isLlmConfigured()) throw llmUnavailable();
-    const userPrompt = `도메인: ${domain}\n산업: ${ctx.industry}\n프로젝트: ${ctx.projectId}`;
-    const raw = await complete([systemMessage("s9.dd_tailor"), { role: "user", content: userPrompt }], {
+    const locale = ctx.outputLocale ?? outputLocale;
+    const rendered = renderPrompt("s9.dd_tailor.draft", {
+      outputLocale: locale,
+      params: { domain, industry: ctx.industry, projectId: ctx.projectId },
+    });
+    const raw = await complete(rendered.messages, {
       temperature: 0.4,
       maxTokens: 1400,
-      agent: promptAgent("s9.dd_tailor"),
+      agent: rendered.agent,
     });
     let drafts = parseDrafts(raw);
-    if (drafts.length === 0) throw new Error("LLM tailor 응답을 항목 배열로 해석하지 못했습니다.");
-    // 2026-10-19 decider report ("산업 맞춤 제안이 영어로 작성"): the model ignored the
-    // Korean instruction on the first pass. The test is HANGUL-MAJORITY on the LABEL
-    // alone — the Korean industry name inside an English sentence
-    // ("Assess ... in 휴머노이드 로봇 ...") must NOT pass, and a Korean rationale does
-    // not rescue an English label (the label is the visible one-liner). TWO repair
-    // retries; a reply that still refuses Korean fails the tailor loudly (the person
-    // retries) instead of shipping English items the decider already rejected.
-    const labelKorean = (d: { itemLabel: string }): boolean => {
+    if (drafts.length === 0) throw new Error("LLM tailor reply could not be parsed as an item array.");
+    // Output-language rule (ADR-0230 / design §6.1-§6.3): the item label is the
+    // visible one-liner, so the label alone decides. A valid industry name in the
+    // other script inside a sentence must NOT pass, and the rationale does not
+    // rescue a wrong-language label. TWO repair retries; a reply that still
+    // ignores the required output language fails the tailor loudly so the person
+    // can retry instead of shipping wrong-language items.
+    const labelScript: Record<string, "hangul" | "latin"> = { ko: "hangul" };
+    const labelMatchesLocale = (d: { itemLabel: string }): boolean => {
       const hangul = (d.itemLabel.match(/[가-힣]/g) ?? []).length;
       const latin = (d.itemLabel.match(/[A-Za-z]/g) ?? []).length;
-      return hangul >= latin;
+      if ((labelScript[locale] ?? "latin") === "hangul") return hangul >= latin;
+      return latin > 0 && hangul < latin;
     };
     const repairOnce = async (rejectedText: string, attempt: number) => {
-      const repair = await complete(
-        [
-          systemMessage("s9.dd_tailor"),
-          {
-            role: "user" as const,
-            content: [
-              `이전 응답이 한국어 규칙에 맞지 않아 기각되었습니다 (기각 ${attempt}회) — item_label을 반드시 한국어로 재작성하세요. rationale도 한국어로 쓰세요. 고유명사·규격명(예: ISO 45001)만 원어 병기합니다.`,
-              "기각된 이전 응답:",
-              rejectedText.slice(0, 1500),
-              "수정된 JSON 배열만 출력하세요 (설명·코드펜스 금지). item_label은 JSON 숫자·영문 문자열이 아니라 한국어 문장입니다.",
-            ].join("\n"),
-          },
-        ],
-        { temperature: 0.2 + attempt * 0.1, maxTokens: 1400, agent: promptAgent("s9.dd_tailor") },
-      );
+      const repairRendered = renderPrompt("s9.dd_tailor.repair", {
+        outputLocale: locale,
+        params: { attempt, rejectedText: rejectedText.slice(0, 1500) },
+      });
+      const repair = await complete(repairRendered.messages, {
+        temperature: 0.2 + attempt * 0.1,
+        maxTokens: 1400,
+        agent: repairRendered.agent,
+      });
       return parseDrafts(repair);
     };
-    if (!drafts.every(labelKorean)) {
+    if (!drafts.every(labelMatchesLocale)) {
       let rejectedText = raw;
       for (let attempt = 1; attempt <= 2; attempt++) {
         const repaired = await repairOnce(rejectedText, attempt);
-        if (repaired.length === 0) throw new Error("LLM tailor 재시도 응답을 항목 배열로 해석하지 못했습니다.");
-        if (repaired.every(labelKorean)) {
+        if (repaired.length === 0) throw new Error("LLM tailor retry reply could not be parsed as an item array.");
+        if (repaired.every(labelMatchesLocale)) {
           drafts = repaired;
           break;
         }
         rejectedText = JSON.stringify(repaired.map((d) => ({ item_label: d.itemLabel, rationale: d.rationale })));
-        if (attempt === 2 && !repaired.every(labelKorean)) {
+        if (attempt === 2 && !repaired.every(labelMatchesLocale)) {
           throw new Error(
-            "LLM tailor 응답이 두 번의 재시도 후에도 한국어로 작성되지 않았습니다 — 다시 생성을 실행하세요.",
+            "LLM tailor reply was not written in the required output language after two retries — run generation again.",
           );
         }
       }

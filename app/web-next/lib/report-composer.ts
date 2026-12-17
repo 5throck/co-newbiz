@@ -18,6 +18,9 @@ import { buildRiskHeatmap, heatmapSnapshot } from "./risk-heatmap.ts";
 import { covenantHeadroom } from "./covenant-headroom.ts";
 import { milestoneSummary } from "./milestones.ts";
 import { icReviewStepsView } from "./ic-review-steps.ts";
+import { defaultLocale, isLocale } from "../i18n/config.ts";
+import { prose } from "./localization/prose.ts";
+import { translateProseRef } from "./localization/server-prose.ts";
 
 export interface ComposedReport {
   title: string;
@@ -35,7 +38,14 @@ export function composeProjectReport(
   projectId: string,
   projectNo: string,
   projectName: string,
+  locale?: string | null,
 ): ComposedReport {
+  const loc = isLocale(locale) ? locale : defaultLocale;
+  const t = (suffix: string, params: Record<string, string | number | boolean> = {}): string =>
+    translateProseRef(prose(`payload.report.${suffix}`, params), loc);
+  const section = (key: string): string => t(`sections.${key}`);
+  const variantLabel = (variant: string | null | undefined): string =>
+    variant === "historical" ? t("variant_historical") : t("variant_market");
   const sections: string[] = [];
   const lines: string[] = [];
 
@@ -46,24 +56,33 @@ export function composeProjectReport(
   const adoptionStale = staleness.adoption;
   const adopted = adoptionStale ? null : findAdoptedCase(list);
   const simOf = (c: BusinessCaseView, p: string) => c.simulations.find((x) => x.percentile === p);
-  lines.push(`# 투자 검토 보고서 — ${projectName}`);
+  lines.push(`# ${t("title", { projectName })}`);
   lines.push("");
-  lines.push(
-    `프로젝트: ${projectNo} · 작성 기준일: ${new Date().toISOString().slice(0, 10)} · 이 문서는 초안이며 판정과 승인은 사람의 몫입니다 (경계 #2).`,
-  );
+  lines.push(t("meta", { projectNo, date: new Date().toISOString().slice(0, 10) }));
   lines.push("");
 
-  sections.push("Executive Summary");
-  lines.push("## 1. Executive Summary");
+  sections.push(section("summary"));
+  lines.push(`## 1. ${section("summary")}`);
   lines.push("");
   if (adopted) {
     const p50 = simOf(adopted, "p50");
     const p05 = simOf(adopted, "p05");
     lines.push(
-      `- 채택된 사업 케이스: **${adopted.name}**${adopted.archived_at ? " [보관됨]" : ""} (${adopted.variant === "market_forward" ? "시장 기반" : "과거 기반"} · 채택자 ${adoption?.adoptedBy ?? "—"}${adoption?.adoptedAt ? `, ${adoption.adoptedAt.slice(0, 10)}` : ""})`,
+      t("adopted_case", {
+        name: adopted.name,
+        archived: adopted.archived_at ? t("archived") : "",
+        variant: variantLabel(adopted.variant),
+        adoptedBy: adoption?.adoptedBy ?? "—",
+        adoptedAt: adoption?.adoptedAt ? t("adopted_at", { date: adoption.adoptedAt.slice(0, 10) }) : "",
+      }),
     );
     lines.push(
-      `- NPV p05 ${num(p05?.npv_krw_m)} / p50 ${num(p50?.npv_krw_m)} / p95 ${num(simOf(adopted, "p95")?.npv_krw_m)} 백만 KRW · IRR ${pct(p50?.irr ?? null)}`,
+      t("npv_line", {
+        p05: num(p05?.npv_krw_m),
+        p50: num(p50?.npv_krw_m),
+        p95: num(simOf(adopted, "p95")?.npv_krw_m),
+        irr: pct(p50?.irr ?? null),
+      }),
     );
     // Sibling-variant comparison — how much the growth assumption alone moves p50.
     // Same scenario of the SAME target only (ADR-0206: never crosses target_id).
@@ -76,56 +95,73 @@ export function composeProjectReport(
       if (sP50 !== null && aP50 !== null && aP50 !== 0) {
         const diff = aP50 - sP50;
         lines.push(
-          `- 관점 비교: ${sibling.variant === "historical" ? "과거 기반" : "시장 기반"} p50 ${num(sP50)} — 채택 관점 대비 ${diff >= 0 ? "+" : ""}${num(diff)} (${formatPct(diff / Math.abs(aP50))})`,
+          t("perspective_compare", {
+            variant: variantLabel(sibling.variant),
+            siblingP50: num(sP50),
+            diff: `${diff >= 0 ? "+" : ""}${num(diff)}`,
+            pct: formatPct(diff / Math.abs(aP50)),
+          }),
         );
       }
     } else {
       // No target company (Green Field) means no past-based variant by design — do not ask for DART sync.
-      lines.push(
-        adopted.target_id === null
-          ? "- 관점 비교: 시장 기반 단일 관점 (대상 회사 미연결 — 과거 기반 비교 없음)"
-          : "- 관점 비교: 과거 기반 변형 없음 (대상 회사 연결 + DART 동기화 필요)",
-      );
+      lines.push(adopted.target_id === null ? t("perspective_single_market") : t("perspective_no_historical"));
     }
   } else {
-    // biome-ignore format: keep on one line — i18n-lint counts Korean lines
-    lines.push(adoptionStale ? "- 채택된 사업 케이스의 대상이 Short List에서 제외되었거나 선택된 대상과 달라 수치를 표시하지 않습니다 — 대상을 다시 선택하고 분석안을 다시 채택해야 합니다." : "- 채택된 사업 케이스가 없습니다 — 법인 투자심의위원회 심사 전 S8 채택이 필요합니다.");
+    lines.push(adoptionStale ? t("adoption_stale") : t("no_adopted_case"));
   }
   lines.push("");
 
-  sections.push("사업 케이스 상세");
-  lines.push("## 2. 사업 케이스 상세");
+  sections.push(section("business_case"));
+  lines.push(t("heading_business_case"));
   lines.push("");
   if (adopted) {
     for (const l of adopted.lines) {
       lines.push(
-        `- ${l.category} · ${l.name}: ${num(l.annual_amount_krw_m)} 백만 KRW (y${l.start_year}${l.growth_rate ? `, 성장 ${formatPct(l.growth_rate)}` : ""})`,
+        t("line_amount", {
+          category: l.category,
+          name: l.name,
+          amount: num(l.annual_amount_krw_m),
+          startYear: l.start_year,
+          growth: l.growth_rate ? t("growth", { pct: formatPct(l.growth_rate) }) : "",
+        }),
       );
     }
     const note = parseNote(simOf(adopted, "p50")?.note);
     if (Object.keys(note).length > 0) {
       lines.push("");
       lines.push(
-        `> 산출 근거: seed=${note.seed ?? "—"} · iterations=${note.iterations ?? "—"} · WACC ${note.wacc ?? "—"} (${note.wacc_source ?? "—"}${note.wacc_scope === "target" ? " · 대상별 세션" : ""}) · 성장 ${note.growth ?? "—"} (${note.growth_source ?? "—"}) · σ ${note.sigma ?? "—"} (${note.sigma_source ?? "—"})`,
+        t("note_line", {
+          seed: note.seed ?? "—",
+          iterations: note.iterations ?? "—",
+          wacc: note.wacc ?? "—",
+          waccSource: note.wacc_source ?? "—",
+          waccScope: note.wacc_scope === "target" ? t("target_scope_suffix") : "",
+          growth: note.growth ?? "—",
+          growthSource: note.growth_source ?? "—",
+          sigma: note.sigma ?? "—",
+          sigmaSource: note.sigma_source ?? "—",
+        }),
       );
     }
   } else {
-    // biome-ignore format: keep on one line — i18n-lint counts Korean lines
-    lines.push(adoptionStale ? "(채택된 케이스의 대상이 제외되어 상세를 표시하지 않음)" : "(채택된 케이스 없음)");
+    lines.push(adoptionStale ? t("detail_stale") : t("detail_none"));
   }
   lines.push("");
 
-  sections.push("DD 요약");
+  sections.push(section("dd"));
   const dd = ddCompletionSummary(projectId);
-  lines.push("## 3. 실사(DD) 완료 요약");
+  lines.push(t("heading_dd"));
   lines.push("");
   lines.push(
-    `- 완료 판정: ${dd.pending === 0 && dd.unassessed === 0 && dd.mandatoryUnmet === 0 ? "완료" : "미완료"} · 필수 항목 해소 현황은 실사 탭 참조`,
+    t("dd_status", {
+      status: dd.pending === 0 && dd.unassessed === 0 && dd.mandatoryUnmet === 0 ? t("complete") : t("incomplete"),
+    }),
   );
   lines.push("");
 
-  sections.push("RAG 제안");
-  lines.push("## 4. RAG 제안 (AI 제안 — 승인 아님)");
+  sections.push(section("rag"));
+  lines.push(t("heading_rag"));
   lines.push("");
   const ragRows = db
     .query(
@@ -137,44 +173,52 @@ export function composeProjectReport(
     )
     .all(projectId) as Array<{ dimension: string; grade: string; rationale: string }>;
   if (ragRows.length === 0) {
-    lines.push("- RAG 평가 없음");
+    lines.push(t("no_rag"));
   } else {
     for (const r of ragRows) lines.push(`- ${r.dimension}: ${r.grade} — ${r.rationale}`);
   }
   lines.push("");
 
-  sections.push("투자구조");
-  lines.push("## 5. 투자구조 요약");
+  sections.push(section("structure"));
+  lines.push(t("heading_structure"));
   lines.push("");
   try {
     const hyps = getHypotheses(projectId, db as unknown as Parameters<typeof getHypotheses>[1]);
     const latest = hyps[hyps.length - 1];
     if (latest) {
       lines.push(
-        `- 자산/주식: ${latest.asset_or_stock} · 지분유형: ${latest.stake_type} · 법적 형태: ${latest.vehicle}`,
+        t("asset_stock", {
+          asset: String(latest.asset_or_stock),
+          stake: String(latest.stake_type),
+          vehicle: String(latest.vehicle),
+        }),
       );
     } else {
-      lines.push("- 등록된 투자구조 가설 없음");
+      lines.push(t("no_hypothesis"));
     }
     const totals = financingTotals(projectId, db as unknown as Parameters<typeof financingTotals>[1]);
     lines.push(
-      `- 자금조달: 조달 ${num(totals.sources)} / 운용 ${num(totals.uses)} 백만 KRW (균형 ${totals.sources === totals.uses ? "OK" : "불일치"})`,
+      t("financing_line", {
+        sources: num(totals.sources),
+        uses: num(totals.uses),
+        balanced: totals.sources === totals.uses ? t("balanced_ok") : t("balanced_mismatch"),
+      }),
     );
   } catch {
-    lines.push("- 투자구조 데이터 없음");
+    lines.push(t("no_structure_data"));
   }
   lines.push("");
 
-  sections.push("진행 이력");
+  sections.push(section("history"));
   // ADR-0186 D6: the history prints what was RECORDED, labelled when an IC GO still awaits its countersign.
   const gates = latestGateDecisions("project", projectId, { raw: true });
-  lines.push("## 6. 의사결정 이력");
+  lines.push(t("heading_history"));
   lines.push("");
   const gateEntries = [...gates.entries()] as Array<
     [GateId, { decision: string; rationale: string; awaitingCountersign: boolean }]
   >;
   if (gateEntries.length === 0) {
-    lines.push("- 기록된 의사결정 없음");
+    lines.push(t("no_decisions"));
   } else {
     for (const [gate, v] of gateEntries)
       lines.push(`- ${gate}: ${v.decision}${v.awaitingCountersign ? " (awaiting countersign)" : ""} — ${v.rationale}`);
@@ -183,60 +227,83 @@ export function composeProjectReport(
 
   // Pipeline snapshot — blockers the reviewer must clear (same briefing the
   // pause notifications attach, per ADR-0104 E1).
-  lines.push("## 7. 파이프라인 스냅샷");
+  lines.push(t("heading_snapshot"));
   lines.push("");
-  lines.push(buildBriefingPack(db, { type: "project", id: projectId }));
+  lines.push(buildBriefingPack(db, { type: "project", id: projectId }, loc));
   lines.push("");
 
   // 2026-10-21 (decider: 보고서가 전체 진행결과를 구체적으로 담을 것) — S9~S12의
   // 실제 판정·수치를 섹션 8~11로 추가한다. 모두 기존 원장의 계산값이며, 근거 없는
   // 숫자는 만들지 않는다.
-  sections.push("리스크 히트맵");
-  lines.push("## 8. 리스크 히트맵 요약");
+  sections.push(section("risk"));
+  lines.push(t("heading_risk"));
   lines.push("");
   try {
-    const heat = heatmapSnapshot(buildRiskHeatmap(db, projectId), 5);
+    const heat = heatmapSnapshot(buildRiskHeatmap(db, projectId, loc), 5);
     if (heat.total === 0) {
-      lines.push("- 플로팅된 리스크 없음 (DD·계약 CoC·클로백·커버넌트 기록 없음)");
+      lines.push(t("no_risks"));
     } else {
       lines.push(
-        `- 항목 ${heat.total}건 — 높음 ${heat.counts.high} · 중간 ${heat.counts.mid} · 낮음 ${heat.counts.low} (스냅샷 ${heat.snapshot_hash})`,
+        t("risk_count", {
+          total: heat.total,
+          high: heat.counts.high,
+          mid: heat.counts.mid,
+          low: heat.counts.low,
+          hash: heat.snapshot_hash,
+        }),
       );
-      for (const t of heat.top)
+      for (const item of heat.top)
         lines.push(
-          `  - [${t.severity}] ${t.label} (${t.likelihood}×${t.impact}${t.assessed ? ", 사람 판정" : ""}${t.mitigation ? ` — 완화: ${t.mitigation}` : ""})`,
+          t("risk_item", {
+            severity: item.severity,
+            label: item.label,
+            likelihood: item.likelihood,
+            impact: item.impact,
+            assessed: item.assessed ? t("assessed_suffix") : "",
+            mitigation: item.mitigation ? t("mitigation_suffix", { mitigation: item.mitigation }) : "",
+          }),
         );
     }
   } catch {
-    lines.push("- 리스크 히트맵 산출 실패");
+    lines.push(t("risk_failed"));
   }
   lines.push("");
 
-  sections.push("자금 확정성·커버넌트");
-  lines.push("## 9. 자금 확정성 및 커버넌트 여력");
+  sections.push(section("funds"));
+  lines.push(t("heading_funds"));
   lines.push("");
   try {
     const certainty = financingCertainty(projectId, db as unknown as Parameters<typeof financingCertainty>[1]);
     lines.push(
-      `- 조달 ${certainty.source_lines}건 중 증빙 ${certainty.evidenced_lines}건 · 미증빙 ${certainty.unevidenced_lines}건 (${certainty.unevidenced_amount_krw_m} 백만 KRW)`,
+      t("certainty_line", {
+        sourceLines: certainty.source_lines,
+        evidencedLines: certainty.evidenced_lines,
+        unevidencedLines: certainty.unevidenced_lines,
+        unevidencedAmount: certainty.unevidenced_amount_krw_m,
+      }),
     );
     const cov = covenantHeadroom(db as unknown as Parameters<typeof covenantHeadroom>[0], projectId);
     if (cov.status === "computed") {
       for (const c of cov.covenants)
         lines.push(
-          `- 커버넌트 ${c.covenant_key}: ${c.status}${c.min_headroom_pct != null ? ` (최소 여력 ${formatPct(c.min_headroom_pct)})` : ""}`,
+          t("covenant_line", {
+            key: c.covenant_key,
+            status: c.status,
+            headroom: c.min_headroom_pct != null ? t("covenant_headroom", { pct: formatPct(c.min_headroom_pct) }) : "",
+          }),
         );
     } else {
-      // biome-ignore format: keep on one line — i18n-lint counts Korean lines
-      lines.push(cov.reason === "no_debt" ? "- 커버넌트 여력: 차입 없음" : `- 커버넌트 여력: 계산 불가 (근거 부족) — ${cov.message ?? ""}`);
+      lines.push(
+        cov.reason === "no_debt" ? t("covenant_no_debt") : t("covenant_unavailable", { message: cov.message ?? "" }),
+      );
     }
   } catch {
-    lines.push("- 자금 데이터 없음");
+    lines.push(t("no_funds_data"));
   }
   lines.push("");
 
-  sections.push("인허가·인증 현황");
-  lines.push("## 10. 인허가·인증 현황");
+  sections.push(section("permits"));
+  lines.push(t("heading_permits"));
   lines.push("");
   try {
     const permits = db
@@ -245,40 +312,41 @@ export function composeProjectReport(
     const certs = db
       .query("SELECT name, status FROM certification WHERE project_id = ? ORDER BY rowid")
       .all(projectId) as Array<{ name: string; status: string }>;
-    if (permits.length === 0 && certs.length === 0) lines.push("- 등록된 인허가·인증 없음");
-    for (const p of permits) lines.push(`- [허가] ${p.name} — ${p.status}`);
-    for (const c of certs) lines.push(`- [인증] ${c.name} — ${c.status}`);
+    if (permits.length === 0 && certs.length === 0) lines.push(t("no_permits_certs"));
+    for (const p of permits) lines.push(t("permit_line", { name: p.name, status: p.status }));
+    for (const c of certs) lines.push(t("cert_line", { name: c.name, status: c.status }));
   } catch {
-    lines.push("- 인허가·인증 데이터 없음");
+    lines.push(t("no_permit_data"));
   }
   lines.push("");
 
-  sections.push("마일스톤");
-  lines.push("## 11. 마일스톤 요약");
+  sections.push(section("milestones"));
+  lines.push(t("heading_milestones"));
   lines.push("");
   try {
     const ms = milestoneSummary(db, projectId);
-    if (ms.total === 0) lines.push("- 등록된 마일스톤 없음");
-    else lines.push(`- 전체 ${ms.total}건 — 지연 ${ms.overdue} · 임박 ${ms.due_soon} · 완료 ${ms.done}`);
+    if (ms.total === 0) lines.push(t("no_milestones"));
+    else
+      lines.push(t("milestone_summary", { total: ms.total, overdue: ms.overdue, dueSoon: ms.due_soon, done: ms.done }));
   } catch {
-    lines.push("- 마일스톤 데이터 없음");
+    lines.push(t("no_milestone_data"));
   }
   lines.push("");
 
-  sections.push("투자심사 절차 상태");
-  lines.push("## 12. 투자심사 절차 단계");
+  sections.push(section("steps"));
+  lines.push(t("heading_steps"));
   lines.push("");
   try {
-    const steps = icReviewStepsView(db, projectId).entity;
+    const steps = icReviewStepsView(db, projectId, loc).entity;
     for (const s of steps) lines.push(`- step ${s.id} ${s.title}: ${s.status}`);
   } catch {
-    lines.push("- 절차 단계 산출 실패");
+    lines.push(t("steps_failed"));
   }
   lines.push("");
 
   const markdown = lines.join("\n");
   return {
-    title: `투자 검토 보고서 — ${projectName}`,
+    title: t("title", { projectName }),
     markdown,
     sections,
     stale: staleness.adoption ?? staleness.selection,

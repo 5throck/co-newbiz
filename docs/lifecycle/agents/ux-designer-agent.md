@@ -25,6 +25,8 @@ design-system-agent and the ADR procedure.
 - **2026-09-12**: Initial release. Created after the 2026-09-12 usability review found the web surface presented results without search/registration (CRUD) surfaces and missing stage-to-stage linkage. Definition informed by external conventions (awesome-copilot UX agent workflow, Figma design-agent's design-system-constrained generation, handoff accessibility checklists) and reviewed in a five-perspective session (PM, design-system-agent, frontend-engineer, process governance, deal-practitioner).
 - **2026-10-25**: Definition rewritten from stub to the canonical 9-section standard (design 2026-10-25-agent-and-context-ssot-upgrade, v1.0.0 → v1.1.0): Legal Basis / Role / Responsibilities / Protocols / Constraints / Meeting Participation / Engagement Context / Deliverable Standards / Special Instructions; frontmatter gains role, color, examples, phases, handoff wiring, required_skills.
 
+- **2026-12-17**: v1.2.0 — ui-ux-design-intelligence, service-design and accessibility-audit mapped; model frontmatter field removed.
+
 ## Acceptance Criteria
 
 - [x] Defined in `agents/ux-designer-agent.md`

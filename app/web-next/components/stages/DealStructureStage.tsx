@@ -31,11 +31,12 @@ import { useConfirm } from "../crud.tsx";
 import { canWriteProject } from "../../lib/project-write-access.ts";
 import { EstablishmentModePanel } from "./EstablishmentModePanel.tsx";
 import { useS10Subtitle } from "./S10Frame.tsx";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { formatNumber } from "../../lib/format.ts";
 import {
   BUSINESS_UNIT_FORMS,
   BUSINESS_UNIT_FORM_LABEL,
-  BUSINESS_UNIT_NO_ISOLATION_NOTE,
+  businessUnitNoIsolationNote,
   withBusinessUnitForm,
   type BusinessUnitForm,
   type ModeState,
@@ -136,14 +137,12 @@ const AXIS_LABEL = (tr: TranslatorFn): Record<string, string> =>
     exit_structure_note: "stages.s10.stage.exitStructure",
   });
 
-function fmt(n: number): string {
-  return n.toLocaleString("ko-KR", { maximumFractionDigits: 1 });
-}
-
 export function DealStructureStage({ projectId, embedded }: { projectId: string; embedded?: boolean }) {
   const tr = useTranslations();
   const t = useTranslations("stages.s10.stage");
   const tc = useTranslations("common");
+  const locale = useLocale();
+  const fmt = (n: number): string => formatNumber(n, locale, { maximumFractionDigits: 1 });
   const router = useRouter();
   const searchParams = useSearchParams();
   const urlSync = !embedded;
@@ -796,7 +795,7 @@ export function DealStructureStage({ projectId, embedded }: { projectId: string;
                 </div>
                 {isBu && (
                   <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mt-1">
-                    {t("theNewDivisionFormIs")} {BUSINESS_UNIT_NO_ISOLATION_NOTE}
+                    {t("theNewDivisionFormIs")} {businessUnitNoIsolationNote(locale)}
                   </p>
                 )}
                 {isGf && (

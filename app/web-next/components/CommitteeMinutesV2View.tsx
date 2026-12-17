@@ -15,6 +15,8 @@ import type { CommitteeMinutesV2Json, MinutesV2Issue } from "../lib/committee-mi
 import { formatDateTimeHm } from "../lib/format.ts";
 import { tallyOf } from "../lib/committee-minutes-view.ts";
 import { AttendeeLine, moveLabel, OutcomeBadge, seatName } from "./CommitteeTurnTranscript.tsx";
+import { CommitteeLocaleStatus } from "./CommitteeLocaleStatus.tsx";
+import type { LocalizationMeta } from "../lib/committee-minutes-view.ts";
 
 const T = "common.committee.turns";
 const M = "common.committee.minutesV2";
@@ -33,7 +35,9 @@ const VOTE_KEY: Record<string, string> = {
 function SeatRecommendation({ tr, rec }: { tr: Translator; rec: MinutesV2Issue["seat_recommendations"][number] }) {
   return (
     <li className="text-[length:var(--fs-caption)] mb-1">
-      <span className="font-semibold">{rec.name}</span>{" "}
+      <span className="font-semibold" data-i18n-exempt="user-data">
+        {rec.name}
+      </span>{" "}
       <span className={`status-chip ${REC_CHIP[rec.recommendation] ?? "status-not-started"}`}>
         {REC_LABEL[rec.recommendation] ?? rec.recommendation}
       </span>
@@ -47,7 +51,9 @@ function ExcerptLine({ tr, e }: { tr: Translator; e: CommitteeMinutesV2Json["iss
   return (
     <li className="mb-1 pl-2 border-l-2" style={{ borderColor: "var(--muted-fg)" }}>
       <p className="text-[length:var(--fs-caption)] m-0">
-        <span className="font-semibold">{e.speaker_name}</span>
+        <span className="font-semibold" data-i18n-exempt="user-data">
+          {e.speaker_name}
+        </span>
         <span className="text-[color:var(--muted-fg)]">
           {" · "}
           {moveLabel(tr, e.move)}
@@ -55,7 +61,9 @@ function ExcerptLine({ tr, e }: { tr: Translator; e: CommitteeMinutesV2Json["iss
         </span>
         {e.quote_repaired && <span className="status-chip status-amber ml-1">{tr(`${M}.quoteRepaired`)}</span>}
       </p>
-      <p className="whitespace-pre-wrap text-[length:var(--fs-caption)] m-0">“{e.quote}”</p>
+      <p className="whitespace-pre-wrap text-[length:var(--fs-caption)] m-0" data-i18n-exempt="user-data">
+        “{e.quote}”
+      </p>
     </li>
   );
 }
@@ -96,7 +104,9 @@ function IssueBlock({ tr, issue }: { tr: Translator; issue: MinutesV2Issue }) {
       {issue.consensus && (
         <blockquote className="minutes-quote mb-2">
           <p className="text-[length:var(--fs-caption)] font-semibold m-0 mb-1">{tr(`${M}.consensus`)}</p>
-          <p className="whitespace-pre-wrap text-[length:var(--fs-caption)] m-0">{issue.consensus.proposal}</p>
+          <p className="whitespace-pre-wrap text-[length:var(--fs-caption)] m-0" data-i18n-exempt="user-data">
+            {issue.consensus.proposal}
+          </p>
         </blockquote>
       )}
       <p className="flex flex-wrap items-center gap-2 m-0 mb-1 text-[length:var(--fs-caption)]">
@@ -115,7 +125,7 @@ function IssueBlock({ tr, issue }: { tr: Translator; issue: MinutesV2Issue }) {
           {issue.votes.map((v) => {
             const rec = issue.seat_recommendations.find((r) => r.seat === v.seat);
             return (
-              <li key={v.seat} className="mb-1">
+              <li key={v.seat} className="mb-1" data-i18n-exempt="user-data">
                 {voteLineText(tr, v, rec)}
               </li>
             );
@@ -139,10 +149,20 @@ function IssueBlock({ tr, issue }: { tr: Translator; issue: MinutesV2Issue }) {
 export function CommitteeMinutesV2View({
   minutes,
   dissents,
+  localization,
+  legacyMinutes,
+  confirmed,
+  regenerateUrl,
+  onRegenerated,
 }: {
   minutes: CommitteeMinutesV2Json;
   /** Verbatim dissent from the payload's dissent_json ([] = none). */
   dissents: Array<{ member_key: string; position_md: string }>;
+  localization?: LocalizationMeta | null;
+  legacyMinutes?: boolean;
+  confirmed?: boolean;
+  regenerateUrl?: string;
+  onRegenerated?: () => void;
 }) {
   const tr = useTranslations();
   const locale = useLocale();
@@ -152,6 +172,13 @@ export function CommitteeMinutesV2View({
   const attending = ov.seats.filter((s) => !absent.has(s.seat));
   return (
     <div className="committee-minutes-v2" data-testid="committee-minutes-v2">
+      <CommitteeLocaleStatus
+        localization={localization}
+        legacyMinutes={legacyMinutes}
+        confirmed={confirmed}
+        regenerateUrl={regenerateUrl}
+        onRegenerated={onRegenerated}
+      />
       <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2">{tr(`${M}.notice`)}</p>
       <p className="flex flex-wrap items-center gap-1 mb-2">
         <span className="status-chip status-not-started">
@@ -200,7 +227,7 @@ export function CommitteeMinutesV2View({
       ) : (
         <ul className="list-none p-0 m-0 mb-2 text-[length:var(--fs-caption)]">
           {minutes.open_items.map((o) => (
-            <li key={`${o.text}|${o.owner_name ?? ""}|${o.issue_id ?? ""}`}>
+            <li key={`${o.text}|${o.owner_name ?? ""}|${o.issue_id ?? ""}`} data-i18n-exempt="user-data">
               {o.text}
               {o.owner_name ? ` — ${tr(`${M}.owner`, { name: o.owner_name })}` : ""}
             </li>
@@ -224,6 +251,7 @@ export function CommitteeMinutesV2View({
               key={d.member_key}
               className="whitespace-pre-wrap text-[length:var(--fs-caption)] mb-2 pl-2 border-l-2 m-0"
               style={{ borderColor: "var(--red-fg)" }}
+              data-i18n-exempt="user-data"
             >
               &quot;{d.position_md}&quot; — {d.member_key}
             </p>

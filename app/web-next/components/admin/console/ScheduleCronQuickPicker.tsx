@@ -18,6 +18,7 @@
 // a 15-minute gap). The controls make the violation unreachable; the shared check decides.
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { intlTag } from "../../../i18n/config.ts";
 import {
   composeStructured,
   HOUR_INTERVALS,
@@ -101,7 +102,7 @@ export function ScheduleCronQuickPicker({
   onDowEmpty: (empty: boolean) => void;
 }) {
   const t = useTranslations("admin.ops");
-  const valueFirst = useLocale() === "ko"; // ko reads value-before-unit — see LocaleOrderedTimeLabel
+  const valueFirst = intlTag(useLocale()).toLowerCase().startsWith("ko"); // ko reads value-before-unit — see LocaleOrderedTimeLabel
   // Control values are state, seeded from parse-back of the dialog's cron; a cron written by
   // someone else (key re-pick in the create dialog) re-seeds them, a cron written here does
   // not (lastComposed ref). An unrepresentable cron seeds the neutral 매일 07:00 defaults.

@@ -1,12 +1,17 @@
 #!/usr/bin/env bun
 /**
- * @version 1.5.0
+ * @version 1.6.0
  */
 // generate-pm-catalog.ts — 3 SSOT 조인(prompts.json × flow.spec.yaml × agents/*.md)을
 // 런타임 PM 활동 카탈로그(app/web-next/lib/pm-catalog.generated.ts)로 투영한다
 // (ADR-0183 D1, design 2026-09-15-runtime-pm-agent-orchestration §6.2).
 // generate-spec-activities.ts와 동일한 규율: 결정론 출력 + --check 드리프트 게이트,
 // 생성 시점 참조 무결성 검증(프롬프트 에이전트·활동 에이전트·활동 매핑 모두 로스터/스펙에 존재).
+//
+// v1.6.0 (2026-12-17, ADR-0230 / design 2026-12-16-llm-output-locale §12
+// row 13): DUAL_ASSIGNMENTS gains `s3.synergy_fa_summary` under the same
+// owner decision D6' as `s3.synergy_fa` (financial-analyst supports the
+// market-intelligence-agent-led S3.synergy-analysis activity).
 //
 // v1.5.0 (2026-12-16, ADR-0230 / prompt registry v3): prompts.json entries carry
 // `kind` (prompt | user_template | fragment). Fragments are not catalog entries
@@ -183,6 +188,12 @@ const DUAL_ASSIGNMENTS: DualAssignment[] = [
     activity: "S3.synergy-analysis",
     rationale:
       "Sanctioned dual assignment (owner decision D6' 2026-10-28, amends ADR-0187 D6; DEC-20261028-03): financial-analyst supports the market-intelligence-agent-led synergy-analysis activity by quantifying each synergy line against the assumption register (greenfield-screening step 1.55, brownfield-screening step 2.55); the activity lead is unchanged.",
+  },
+  {
+    promptKey: "s3.synergy_fa_summary",
+    activity: "S3.synergy-analysis",
+    rationale:
+      "Same sanctioned dual assignment as s3.synergy_fa (owner decision D6' 2026-10-28; DEC-20261028-03): the financial-analyst summarizes its own financial/business analysis for the synergy step summary while the market-intelligence-agent remains the activity lead.",
   },
   {
     promptKey: "s11.integrated_insight",
@@ -362,7 +373,7 @@ const entries = catalogEntries.map((p) => {
   return {
     promptKey: p.key,
     agentKey: p.agent,
-    activityId: hit ? p.activity!.split(".").slice(1).join(".") : null,
+    activityId: hit ? p.activity?.split(".").slice(1).join(".") : null,
     stageId: hit?.stageId ?? null,
     purpose: p.purpose,
     trackScope: hit?.trackScope ?? [],

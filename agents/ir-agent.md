@@ -11,9 +11,8 @@ formal_name: IR Agent
 status: active
 domain: functional
 version: "1.1.1"
-last_updated: "2026-10-26"
+last_updated: 2026-12-17
 tier: medium
-model: inherit
 role: Investor-relations advisory — equity story, disclosure discipline, investor communications, and market-perception risk
 color: cyan
 examples:

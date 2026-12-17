@@ -88,6 +88,7 @@ function useProjectPmiApplies(projectId: string, enabled: boolean): boolean | nu
 
 function StageTabsInner({ projectId }: { projectId: string }) {
   const tr = useTranslations();
+  const tt = useTranslations("components.stageTabs");
   const pathname = usePathname();
   const tabParam = useSearchParams().get("tab");
   const seg = projectSegment(pathname);
@@ -163,10 +164,14 @@ function StageTabsInner({ projectId }: { projectId: string }) {
       {/* Layer 2 for every project page — StageFrame skips its own rail under /projects/ so it is never doubled. */}
       <StageRail current={[group.stage]} />
       <div className="stage-tabs-bar">
-        <nav aria-label={`${group.stage} 화면`} className="stage-tabs-wrap">
+        <nav aria-label={tt("navAria", { stage: group.stage })} className="stage-tabs-wrap">
           {/* biome-ignore lint/a11y/noStaticElementInteractions: composite container for the roving-tabindex tab bar — keydown is delegated here for tablist items and the overflow menu (WAI-ARIA tabs pattern) */}
           <div className="stage-tabs" ref={listRef} onKeyDown={onKeyDown}>
-            <div className="stage-tabs-list" role="tablist" aria-label={`${group.stage} · ${group.name}`}>
+            <div
+              className="stage-tabs-list"
+              role="tablist"
+              aria-label={`${group.stage} · ${group.nameKey ? tr(group.nameKey) : group.name}`}
+            >
               {group.tabs.map((t, i) => {
                 const active = i === activeIdx;
                 return (
@@ -202,12 +207,12 @@ function StageTabsInner({ projectId }: { projectId: string }) {
                     }
                   }}
                 >
-                  더보기 <span aria-hidden="true">▾</span>
+                  {tt("more")} <span aria-hidden="true">▾</span>
                 </button>
                 {moreOpen && (
                   <div
                     role="menu"
-                    aria-label={`${group.stage} 더보기`}
+                    aria-label={tt("moreAria", { stage: group.stage })}
                     className="stage-tab-menu"
                     onKeyDown={(e) => {
                       if (e.key === "Escape") {
@@ -250,7 +255,7 @@ function StageTabsInner({ projectId }: { projectId: string }) {
                     data-tab-item
                     aria-current={active ? "page" : undefined}
                     className={`stage-tab${active ? " stage-tab-active" : ""}`}
-                    title="프로젝트 공통 — 모든 단계에서 열 수 있습니다"
+                    title={tt("commonTitle")}
                   >
                     {labelOf(t)}
                     {badge && (
@@ -258,9 +263,9 @@ function StageTabsInner({ projectId }: { projectId: string }) {
                         className={`status-chip ml-1 ${badge.overdue > 0 ? "status-red" : "status-amber"}`}
                         data-testid="milestone-badge"
                       >
-                        {badge.overdue > 0 ? `지연 ${badge.overdue}` : ""}
+                        {badge.overdue > 0 ? tt("overdue", { count: badge.overdue }) : ""}
                         {badge.overdue > 0 && badge.n > badge.overdue ? " · " : ""}
-                        {badge.n > badge.overdue ? `임박 ${badge.n - badge.overdue}` : ""}
+                        {badge.n > badge.overdue ? tt("dueSoon", { count: badge.n - badge.overdue }) : ""}
                       </span>
                     )}
                   </Link>
@@ -273,8 +278,8 @@ function StageTabsInner({ projectId }: { projectId: string }) {
         리포트: S2처럼 h1 행 우상단 하나로 통일 — 이 중복 슬롯은 탭 행 아래 버튼을 만들었다). */}
       </div>
       {subIdx >= 0 && (
-        <nav aria-label="재무적 타당성 하위 화면" className="stage-tabs-wrap">
-          <div className="stage-tabs-list" role="tablist" aria-label="재무적 타당성 · 하위 탭">
+        <nav aria-label={tt("subnavAria")} className="stage-tabs-wrap">
+          <div className="stage-tabs-list" role="tablist" aria-label={tt("subtabAria")}>
             {subtabs.map((t, i) => (
               <Link
                 key={`${t.seg}|${t.query ?? ""}`}
@@ -284,7 +289,7 @@ function StageTabsInner({ projectId }: { projectId: string }) {
                 aria-current={i === subIdx ? "page" : undefined}
                 className={`stage-tab${i === subIdx ? " stage-tab-active" : ""}`}
               >
-                {t.label}
+                {labelOf(t)}
               </Link>
             ))}
           </div>
@@ -298,12 +303,9 @@ function StageTabsInner({ projectId }: { projectId: string }) {
             href={`/deals/${encodeURIComponent(sourceOppId)}/s4`}
             className="stage-source-link text-[color:var(--accent)] font-bold"
           >
-            사업 기회 보기
+            {tt("viewOpportunity")}
           </Link>
-          <span className="text-[color:var(--muted-fg)]">
-            {" "}
-            — S4 진출방식 결정 화면으로 이동합니다 (S1~S3는 단계 이동 메뉴에서).
-          </span>
+          <span className="text-[color:var(--muted-fg)]"> {tt("opportunityHint")}</span>
         </p>
       )}
     </>

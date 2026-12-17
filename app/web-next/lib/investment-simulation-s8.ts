@@ -11,6 +11,9 @@ import { drawInvestmentFactors, simulationInputHash } from "./investment-simulat
 import { loadInvestmentVectorsInput } from "./investment-simulation-input.ts";
 import { adoptedModelId } from "./greenfield-execution.ts";
 import type { effectiveAssumptions } from "./investment-vectors.ts";
+import { defaultLocale, isLocale } from "../i18n/config.ts";
+import { prose } from "./localization/prose.ts";
+import { translateProseRef } from "./localization/server-prose.ts";
 
 /** Per-draw factors of the latest confirmed S5 run. 2026-10-19 decider direction:
  *  ALL S5 assumption groups propagate — salary / increase / on-cost / ramp move the
@@ -85,25 +88,23 @@ export interface S5SimStatus {
   label: string;
 }
 
-const LABEL: Record<S5SimState, string> = {
-  not_applicable: "",
-  none: "투자 불확실성 미반영 (S5 시뮬레이션 없음)",
-  in_effect: "S5 투자 시뮬레이션 반영",
-  stale: "재평가 필요",
-};
-
 /**
  * Staleness of the latest S8 s5_plan case against the S5 simulation. Reads the project's most recent
  * s5_plan valuation_simulation note; never recomputes anything. `not_applicable` when no s5_plan case
  * has been generated (ratio basis, brownfield, nothing run yet).
  */
-export function s5SimStatusForProject(db: Database, projectId: string): S5SimStatus {
+export function s5SimStatusForProject(db: Database, projectId: string, locale?: string | null): S5SimStatus {
+  const loc = isLocale(locale) ? locale : defaultLocale;
+  const labelFor = (state: S5SimState): string => {
+    if (state === "not_applicable") return "";
+    return translateProseRef(prose(`payload.s8.invest_uncertainty.npv_label_${state}`), loc);
+  };
   const mk = (
     state: S5SimState,
     reason: S5SimStaleReason | null,
     used: string | null,
     latest: string | null,
-  ): S5SimStatus => ({ state, stale: state === "stale", reason, used, latest, label: LABEL[state] });
+  ): S5SimStatus => ({ state, stale: state === "stale", reason, used, latest, label: labelFor(state) });
   const proj = db.query("SELECT source_opportunity_id FROM md_project WHERE id = ?").get(projectId) as {
     source_opportunity_id: string | null;
   } | null;

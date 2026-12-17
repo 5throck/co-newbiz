@@ -12,27 +12,50 @@
 
 import type { Database } from "bun:sqlite";
 import { formatPct } from "./format.ts";
+import { defaultLocale, isLocale } from "../i18n/config.ts";
+import { prose } from "./localization/prose.ts";
+import { translateProseRef } from "./localization/server-prose.ts";
 
 /** Governance wording owned by process-governance-manager (design §6.3). */
 export const SHARE_UN_SOURCED_LABEL = "근거 없는 기본 점유율";
 
 /** Standalone display label — the value is spelled out so the label reads
  *  complete where the number is not already adjacent. */
-export function shareUnsourcedLabel(captureRate: number): string {
-  return `${SHARE_UN_SOURCED_LABEL} (${formatPct(captureRate)})`;
+function shareText(
+  locale: string | null | undefined,
+  suffix: string,
+  params: Record<string, string | number | boolean> = {},
+): string {
+  const loc = isLocale(locale) ? locale : defaultLocale;
+  return translateProseRef(prose(`payload.s8.share_guard.${suffix}`, params), loc);
+}
+
+export function shareUnsourcedBaseLabel(locale?: string | null): string {
+  return shareText(locale, "unsourced_label");
+}
+
+export function shareUnsourcedLabel(captureRate: number, locale?: string | null): string {
+  return shareText(locale, "unsourced_with_rate", {
+    label: shareUnsourcedBaseLabel(locale),
+    rate: formatPct(captureRate),
+  });
 }
 
 /** Display-side provenance rewrite: the bare default's source text
  *  ("기본값") renders as the unsourced label everywhere the share is shown;
  *  a person-confirmed source passes through untouched. */
-export function captureSourceLabel(captureSource: string | null | undefined, captureRate: number): string {
-  return captureSource === "기본값" ? shareUnsourcedLabel(captureRate) : (captureSource ?? "");
+export function captureSourceLabel(
+  captureSource: string | null | undefined,
+  captureRate: number,
+  locale?: string | null,
+): string {
+  return isShareUnsourced(captureSource) ? shareUnsourcedLabel(captureRate, locale) : (captureSource ?? "");
 }
 
 /** True when the capture rate in force is the bare default (no person-set
  *  source). The default VALUE stays — the fix is labelling, not removal. */
 export function isShareUnsourced(captureSource: string | null | undefined): boolean {
-  return captureSource === "기본값";
+  return captureSource === "기본값" || captureSource === "default";
 }
 
 /** Run-note fragment (design §6.1): appended ONLY when a market-anchored run
@@ -94,6 +117,7 @@ export function resolveRatioGuardFlag(
   db: Database,
   projectId: string,
   threshold: number = Y1_INVESTMENT_RATIO_THRESHOLD,
+  locale?: string | null,
 ): RatioGuardFlag | null {
   const model = db
     .query(
@@ -124,7 +148,7 @@ export function resolveRatioGuardFlag(
     y1_revenue_krw_m: y1v,
     investment_krw_m: inv,
     investment_source: typeof init?.source === "string" ? init.source : null,
-    label: RATIO_GUARD_LABEL,
-    diagnostic: RATIO_GUARD_DIAGNOSTIC,
+    label: shareText(locale, "ratio_label"),
+    diagnostic: shareText(locale, "ratio_diagnostic"),
   };
 }

@@ -1,4 +1,7 @@
-// @version 1.0.0
+// @version 1.1.0
+// 1.1.0 (ADR-0230 / design 2026-12-16-llm-output-locale): digest subject/body/severity/action/footer
+// strings render from the `notifications.digest.*` catalogs in the recipient's locale resolved from
+// app_user.preferred_locale (registry-validated, default ko), instead of a Korean-only literal map.
 /**
  * notify.digest - the daily-bundle worker (ADR-0189/0190, scheduled-jobs design section 13.2, phase P3 row 3).
  * Cron 30 8 * * * KST (D10); catchup skip BY DESIGN: a missed run folds into tomorrow's - the 24 h window below
@@ -24,6 +27,10 @@ import { ulid } from "../../../db/lib/ulid.ts";
 import {
   escapeHtml,
   isEmailConfigured,
+  notifyMessage,
+  notifySeverityLabel,
+  resolveNotifyLocale,
+  resolveRecipientLocale,
   sendEmail as sendEmailDefault,
   type NotifyView,
 } from "../../../db/lib/notify/email.ts";
@@ -52,40 +59,37 @@ interface DigestRow {
   project_id: string | null;
 }
 
-const SEVERITY_LABEL: Record<string, string> = {
-  opportunity: "기회",
-  warning: "주의",
-  urgent: "긴급",
-  info: "알림",
-  ops: "운영",
-};
-
-/** Render the digest email (ko, like the single-notification default): MNPI-safe fields only. */
-export function renderDigestEmail(items: { view: NotifyView }[]): { subject: string; text: string; html: string } {
-  const subject = `[co-newbiz] 알림 요약 ${items.length}건`;
-  const lines: string[] = ["오늘의 알림 요약입니다.", ""];
+/** Render the digest email in the recipient's locale (registry-validated, default ko): MNPI-safe fields only. */
+export function renderDigestEmail(
+  items: { view: NotifyView }[],
+  locale?: string | null,
+): { subject: string; text: string; html: string } {
+  const loc = resolveNotifyLocale(locale ?? items[0]?.view.locale);
+  const msg = (key: string, params: Record<string, string | number> = {}): string =>
+    notifyMessage(loc, `notifications.digest.${key}`, params);
+  const subject = msg("subject", { count: items.length });
+  const lines: string[] = [msg("intro"), ""];
   const htmlItems: string[] = [];
   for (const { view } of items) {
-    const project = view.projectCode ? ` | 프로젝트: ${view.projectCode}` : "";
-    lines.push(
-      `- [${SEVERITY_LABEL[view.severity] ?? view.severity}] ${view.title} | 트리거: ${view.triggerType}${project}`,
-    );
+    const sev = notifySeverityLabel(view.severity, loc);
+    const project = view.projectCode ? msg("projectSuffix", { projectCode: view.projectCode }) : "";
+    lines.push(msg("itemLine", { severity: sev, title: view.title, triggerType: view.triggerType, project }));
     if (view.deepLink) lines.push(`  ${view.deepLink}`);
     htmlItems.push(
-      `<li><strong>${escapeHtml(view.title)}</strong> — ${escapeHtml(SEVERITY_LABEL[view.severity] ?? view.severity)} / ${escapeHtml(view.triggerType)}${
+      `<li><strong>${escapeHtml(view.title)}</strong> — ${escapeHtml(sev)} / ${escapeHtml(view.triggerType)}${
         view.projectCode ? ` / ${escapeHtml(view.projectCode)}` : ""
-      }${view.deepLink ? ` <a href="${escapeHtml(view.deepLink)}">열기</a>` : ""}</li>`,
+      }${view.deepLink ? ` <a href="${escapeHtml(view.deepLink)}">${escapeHtml(msg("open"))}</a>` : ""}</li>`,
     );
   }
-  lines.push("", "본 알림에는 수치나 문서 내용이 포함되지 않습니다. 전체 내용은 앱에서만 확인할 수 있습니다.");
+  lines.push("", msg("disclaimer"));
   const text = lines.join("\n");
   const html = [
     `<div style="font-family:sans-serif;font-size:14px;color:#1a1a1a">`,
-    `<p style="margin:0 0 8px"><strong>알림 요약 ${items.length}건</strong></p>`,
+    `<p style="margin:0 0 8px"><strong>${escapeHtml(msg("heading", { count: items.length }))}</strong></p>`,
     `<ul style="margin:0 0 8px;padding-left:18px">`,
     ...htmlItems,
     `</ul>`,
-    `<p style="margin:0;color:#888;font-size:12px">수치·문서 내용은 포함되지 않습니다. 전체 내용은 앱에서만 확인할 수 있습니다.</p>`,
+    `<p style="margin:0;color:#888;font-size:12px">${escapeHtml(msg("disclaimerHtml"))}</p>`,
     `</div>`,
   ].join("\n");
   return { subject, text, html };
@@ -139,8 +143,9 @@ export async function digestOnce(db: any, opts: DigestOnceOptions): Promise<JobR
       rowsSkipped += items.length;
       continue;
     }
-    const views = items.map((item) => ({ view: buildNotifyView(db, item) }));
-    const body = renderDigestEmail(views);
+    const locale = resolveRecipientLocale(db, userId);
+    const views = items.map((item) => ({ view: buildNotifyView(db, item, locale) }));
+    const body = renderDigestEmail(views, locale);
     const digestId = ulid();
     try {
       const res = await sendEmail({ to: addr, subject: body.subject, text: body.text, html: body.html, signal });

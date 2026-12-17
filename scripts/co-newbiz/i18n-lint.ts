@@ -1,75 +1,109 @@
 #!/usr/bin/env bun
-// @version 1.2.0
+// @version 1.3.0
 /**
  * i18n-lint — the re-liquefaction guard (design 2026-10-23-i18n-ui-adoption
- * §3.6). Scans app/web-next sources for Hangul occurring in CODE (line and
- * block comments are stripped first) and compares the per-file Korean-line
- * counts against a committed baseline allowlist. The baseline records every
- * file still carrying Korean at extraction start; extraction batches shrink
- * their entries via `--update`, and the allowlist only ever shrinks.
+ * §3.6; guard hardening batch E, design 2026-12-17-locale-e-guard-hardening).
+ * Scans source files for Hangul occurring in CODE (line and block comments are
+ * stripped first) and compares per-file Korean-line counts against a committed
+ * baseline allowlist. Extraction batches shrink entries via `--update`, and
+ * the baseline only ever shrinks.
  *
- * Checks (all three gate the exit code):
+ * Checks (all gate the exit code):
  *   1. Korean-line baseline — Hangul in code vs the committed allowlist
- *      (this file's original check, v1.0.0).
+ *      (`i18n-lint.baseline.json`; v1.0.0; widened scope in v1.3.0 to
+ *      db/lib, scripts/co-newbiz/jobs, mcp, middleware.ts and JS/MJS/TSX/TS).
  *   2. Dotted-key — translator-taking label maps whose `stages.*`/`common.*`/
  *      `pages.*` values are rendered without a translator call (v1.1.0,
  *      review W1 H2).
- *   3. Dynamic-key catalog coverage — template-literal keys like
- *      `t(`handling_${e.handling}`)` are invisible to both checks above;
- *      v1.2.0 cross-checks every member of a source type-union (e.g.
- *      `RetentionHandling` in db/lib/retention-registry.ts — the SSOT) ×
- *      locale against the nested locale catalogs and fails on a missing or
- *      empty key. An unparseable values source is itself a violation
- *      (fail-loud). Design 2026-11-04-i18n-dynamic-key-lint.
+ *   3. Dynamic-key catalog coverage — cross-checks every member of a source
+ *      type-union (e.g. `RetentionHandling` in db/lib/retention-registry.ts)
+ *      × registry locale against the nested locale catalogs (v1.2.0; locales
+ *      derived from i18n/locales.json in v1.3.0, no hard-coded ko/en list).
+ *      An unparseable values source is itself a violation (fail-loud).
+ *   4. English UI-literal heuristic — JSX attributes `title`, `aria-label`,
+ *      `placeholder` and `alt` initialized with a literal natural-language
+ *      English phrase in app/web-next/{app,components} (v1.3.0). Technical
+ *      placeholders (URLs, emails, enum options, identifiers, format examples),
+ *      tests, generated files and `data-i18n-exempt` subtrees are excluded.
+ *      Shrink-only baseline `i18n-lint.english-baseline.json`.
  *
  * Rules:
- *   violation — a file NOT in the baseline contains Korean, or a file's
- *               count EXCEEDS its baseline count (a new literal was added).
+ *   violation — a file NOT in a baseline contains a new literal, or a file's
+ *               count EXCEEDS its baseline count.
  *   shrink    — a file's count is BELOW its baseline (informational only;
  *               run `--update` after an extraction batch to tighten it).
  *
- * Known blind spots (accepted; documented 2026-10-24 review):
+ * Known blind spots (accepted; documented 2026-10-24 review; scope update E):
  *   1. Unicode escapes — Hangul written as `\uXXXX` escape sequences is
  *      invisible to the scanner (it matches raw source text, not rendered
  *      characters).
  *   2. Count baseline, not content hash — the baseline stores per-file
  *      Korean-LINE COUNTS, so replacing one Korean literal with another that
  *      keeps the count passes.
- *   3. Scan scope — only `.ts`/`.tsx` under app/components/lib/i18n;
- *      generated files (`*.generated.ts`), test files (`*.test.ts`/`.tsx`),
- *      the `locales` directory, and non-TS files are excluded.
+ *   3. Scan scope — `.ts`/`.tsx`/`.js`/`.mjs`/`.cjs` under
+ *      app/web-next/{app,components,lib,i18n}, db/lib, scripts/co-newbiz/jobs,
+ *      mcp, plus app/web-next/middleware.ts. Generated files
+ *      (`*.generated.ts`), declaration files, test files, the `locales`
+ *      directory, node_modules/.next and non-JS files are excluded. Python
+ *      (`python/**`) is intentionally out of scope: its Korean content is
+ *      analytical/report domain data, and the comment/string stripper is
+ *      JS/TS-aware (a `#` Python comment would be miscounted).
  *   4. Commented-out literals are inert — comments are stripped before
  *      counting, so Korean in comments neither counts nor fails.
+ *   5. English-literal heuristic is attribute-scoped — only literal JSX
+ *      `title`/`aria-label`/`placeholder`/`alt` attributes are checked;
+ *      JSX text children and dynamic expressions are not flagged (Korean
+ *      literals are still caught by check 1, and catalog key coverage is
+ *      enforced elsewhere).
  *
  * Wired as `bun run lint:i18n` (package.json) and asserted green by
- * tests/unit/i18n-lint.test.ts (checks 1–2) and
- * tests/unit/i18n-dynamic-key-lint.test.ts (check 3), so the /sync unit
- * suite fails the PR that reintroduces a hard-coded string or ships an
- * enum value without catalog keys.
+ * tests/unit/i18n-lint.test.ts and
+ * tests/unit/i18n-dynamic-key-lint.test.ts, so the /sync unit suite fails the
+ * PR that reintroduces a hard-coded string or ships an enum value without
+ * catalog keys.
  *
  * Usage:
  *   bun scripts/co-newbiz/i18n-lint.ts            # check (exit 1 on violations)
- *   bun scripts/co-newbiz/i18n-lint.ts --update   # regenerate the baseline
+ *   bun scripts/co-newbiz/i18n-lint.ts --update   # tighten baselines (shrink-only)
  *   bun scripts/co-newbiz/i18n-lint.ts --json     # machine-readable result
  */
 
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+// TypeScript 5.9 compiler API lives under app/web-next/node_modules (same
+// path import as locale-union-lint.ts / prompt-literal-lint.ts).
+import ts from "../../app/web-next/node_modules/typescript/lib/typescript.js";
+import localeRegistry from "../../app/web-next/i18n/locales.json";
 
 /** Baseline allowlist keyed by repo-root-relative path → Korean-line count. */
 const BASELINE_FILE = join(import.meta.dirname, "i18n-lint.baseline.json");
+/** Shrink-only baseline for check 4 (English literal JSX UI attributes). */
+const ENGLISH_BASELINE_FILE = join(import.meta.dirname, "i18n-lint.english-baseline.json");
 
-/** Source roots under app/web-next, relative to the repo root. */
-const SCAN_ROOTS = ["app/web-next/app", "app/web-next/components", "app/web-next/lib", "app/web-next/i18n"];
+/** Source roots relative to the repo root (batch E widened scope). */
+const SCAN_ROOTS = [
+  "app/web-next/app",
+  "app/web-next/components",
+  "app/web-next/lib",
+  "app/web-next/i18n",
+  "db/lib",
+  "scripts/co-newbiz/jobs",
+  "mcp",
+];
+const SCAN_FILES = ["app/web-next/middleware.ts"];
 
-const SCANNED_EXTENSIONS = [".ts", ".tsx"];
+const SCANNED_EXTENSIONS = [".ts", ".tsx", ".js", ".mjs", ".cjs"];
+const SKIP_DIRS = new Set(["node_modules", ".next", "dist", "coverage"]);
 
 /** Hangul syllables + jamo + compatibility jamo. */
 const HANGUL = /[\uAC00-\uD7A3\u1100-\u11FF\u3130-\u318F]/;
 
 /** Files whose Korean content is out of scope for the UI-string guard. */
 const EXCLUDE_BASENAME = (basename: string): boolean =>
-  basename.endsWith(".generated.ts") || /\.test\.(ts|tsx)$/.test(basename);
+  basename.endsWith(".generated.ts") ||
+  basename.endsWith(".generated.tsx") ||
+  basename.endsWith(".d.ts") ||
+  /\.(?:test|spec)\.(ts|tsx|js|mjs|cjs)$/.test(basename);
 
 const EXCLUDE_DIR_SEGMENT = (relPath: string): boolean => relPath.split("/").includes("locales");
 
@@ -193,11 +227,22 @@ function displayPath(file: string, projectRoot: string): string {
   return rel.split("\\").join("/");
 }
 
-function collectScannedFiles(projectRoot: string): string[] {
-  const files: string[] = [];
+export function collectScannedFiles(projectRoot: string): string[] {
+  const files = new Set<string>();
+  const consider = (full: string, entry: string): void => {
+    if (SCANNED_EXTENSIONS.some((ext) => entry.endsWith(ext)) && !EXCLUDE_BASENAME(entry)) {
+      const rel = displayPath(full, projectRoot);
+      if (!EXCLUDE_DIR_SEGMENT(rel)) files.add(rel);
+    }
+  };
   for (const root of SCAN_ROOTS) {
     const absRoot = join(projectRoot, root);
     if (!existsSync(absRoot)) continue;
+    const stRoot = statSync(absRoot);
+    if (stRoot.isFile()) {
+      consider(absRoot, absRoot.split(/[\\/]/).pop() ?? "");
+      continue;
+    }
     const stack = [absRoot];
     while (stack.length) {
       const dir = stack.pop();
@@ -205,15 +250,19 @@ function collectScannedFiles(projectRoot: string): string[] {
       for (const entry of readdirSync(dir)) {
         const full = join(dir, entry);
         const st = statSync(full);
-        if (st.isDirectory()) stack.push(full);
-        else if (SCANNED_EXTENSIONS.some((ext) => entry.endsWith(ext)) && !EXCLUDE_BASENAME(entry)) {
-          const rel = displayPath(full, projectRoot);
-          if (!EXCLUDE_DIR_SEGMENT(rel)) files.push(rel);
+        if (st.isDirectory()) {
+          if (!SKIP_DIRS.has(entry)) stack.push(full);
+        } else {
+          consider(full, entry);
         }
       }
     }
   }
-  return files.sort();
+  for (const rel of SCAN_FILES) {
+    const full = join(projectRoot, rel);
+    if (existsSync(full) && statSync(full).isFile()) consider(full, rel.split("/").pop() ?? rel);
+  }
+  return [...files].sort();
 }
 
 export interface KoreanLineScan {
@@ -383,8 +432,16 @@ export function scanUnresolvedDottedKeys(projectRoot: string = findProjectRoot()
   return out.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
 }
 
-/** Locales with committed catalogs under app/web-next/locales/. */
-export const LOCALES = ["ko", "en"] as const;
+/** Locales with committed catalogs under app/web-next/locales/, derived from
+ * the locale registry SSOT (ADR-0230 §3) instead of a hard-coded list. */
+interface LocaleRegistryShape {
+  locales?: Array<{ code?: string; status?: string }>;
+}
+export const LOCALES: readonly string[] = ((localeRegistry as LocaleRegistryShape).locales ?? [])
+  .filter(
+    (entry): entry is { code: string; status?: string } => typeof entry.code === "string" && entry.status !== "retired",
+  )
+  .map((entry) => entry.code);
 
 /**
  * A dynamic key family: UI code interpolates an enum value into a template
@@ -566,6 +623,175 @@ export function buildBaseline(projectRoot: string = findProjectRoot()): Record<s
   return out;
 }
 
+// ── Check 4 — English literal JSX UI attributes (v1.3.0) ──────────────────
+
+const ENGLISH_UI_ATTRIBUTES = new Set(["title", "aria-label", "placeholder", "alt"]);
+
+export interface EnglishUiLiteralFinding {
+  file: string;
+  line: number;
+  attribute: string;
+  text: string;
+}
+
+/** Natural-language English heuristic for UI attribute literals: rejects URLs,
+ * emails, paths, enum chains, identifiers and placeholder examples so format
+ * hints and domain data do not flood the guard. */
+export function isEnglishNaturalLanguageLiteral(text: string): boolean {
+  const trimmed = text.trim();
+  if (!trimmed) return false;
+  if (HANGUL.test(trimmed)) return false;
+  if (/:\/\//.test(trimmed) || trimmed.startsWith("mailto:")) return false;
+  if (/[|…@/\\#·]/.test(trimmed)) return false;
+  if (!/\s/.test(trimmed) && /[_.:-]/.test(trimmed)) return false;
+  return /[A-Z][a-z]{1,}/.test(trimmed) || /(?:^|[^A-Za-z])[a-z]{2,}(?:$|[^A-Za-z])/.test(trimmed);
+}
+
+/** AST scan of one TSX source for literal English UI attributes. Exported so
+ * detector fixtures and tests exercise the exact production rule. */
+export function findEnglishUiLiterals(sourceText: string, file: string): EnglishUiLiteralFinding[] {
+  if (!file.endsWith(".tsx")) return [];
+  const sourceFile = ts.createSourceFile(file, sourceText, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const findings: EnglishUiLiteralFinding[] = [];
+  const lineOf = (node: ts.Node): number =>
+    sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line + 1;
+  const isExemptElement = (node: ts.Node | undefined): boolean => {
+    let cur: ts.Node | undefined = node;
+    while (cur && !ts.isJsxOpeningElement(cur) && !ts.isJsxSelfClosingElement(cur)) {
+      if (ts.isJsxElement(cur) || ts.isSourceFile(cur)) return false;
+      cur = cur.parent as ts.Node | undefined;
+    }
+    if (!cur) return false;
+    return cur.attributes.properties.some(
+      (attr) => ts.isJsxAttribute(attr) && attr.name.getText(sourceFile) === "data-i18n-exempt",
+    );
+  };
+  const visit = (node: ts.Node): void => {
+    if (ts.isJsxAttribute(node)) {
+      const attribute = node.name.getText(sourceFile);
+      if (ENGLISH_UI_ATTRIBUTES.has(attribute) && !isExemptElement(node.parent)) {
+        const init = node.initializer;
+        if (init && (ts.isStringLiteral(init) || ts.isNoSubstitutionTemplateLiteral(init))) {
+          const text = init.text;
+          if (isEnglishNaturalLanguageLiteral(text)) {
+            findings.push({ file, line: lineOf(node), attribute, text });
+          }
+        }
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sourceFile);
+  return findings;
+}
+
+export interface EnglishLiteralViolation {
+  file: string;
+  line: number;
+  attribute: string;
+  text: string;
+  reason: "not-in-baseline" | "exceeds-baseline";
+  baseline: number | null;
+  current: number;
+}
+
+export interface EnglishLiteralLintResult {
+  findings: EnglishUiLiteralFinding[];
+  counts: Record<string, number>;
+  violations: EnglishLiteralViolation[];
+  shrinks: Array<{ file: string; baseline: number; current: number }>;
+  scannedFiles: number;
+}
+
+/** Scan app/web-next/{app,components} TSX files in the widened file set. */
+export function scanEnglishUiLiterals(projectRoot: string = findProjectRoot()): {
+  findings: EnglishUiLiteralFinding[];
+  counts: Record<string, number>;
+  scannedFiles: number;
+} {
+  const files = collectScannedFiles(projectRoot).filter(
+    (file) =>
+      file.endsWith(".tsx") && (file.startsWith("app/web-next/app/") || file.startsWith("app/web-next/components/")),
+  );
+  const findings: EnglishUiLiteralFinding[] = [];
+  for (const file of files) {
+    findings.push(...findEnglishUiLiterals(readFileSync(join(projectRoot, file), "utf8"), file));
+  }
+  const counts: Record<string, number> = {};
+  for (const finding of findings) counts[finding.file] = (counts[finding.file] ?? 0) + 1;
+  return { findings, counts, scannedFiles: files.length };
+}
+
+export function loadEnglishBaseline(): Record<string, number> {
+  if (!existsSync(ENGLISH_BASELINE_FILE)) return {};
+  return JSON.parse(readFileSync(ENGLISH_BASELINE_FILE, "utf8")) as Record<string, number>;
+}
+
+export function lintEnglishUiLiterals(
+  projectRoot: string = findProjectRoot(),
+  baseline: Record<string, number> = loadEnglishBaseline(),
+): EnglishLiteralLintResult {
+  const { findings, counts, scannedFiles } = scanEnglishUiLiterals(projectRoot);
+  const violations: EnglishLiteralViolation[] = [];
+  const shrinks: Array<{ file: string; baseline: number; current: number }> = [];
+  for (const finding of findings) {
+    const limit = baseline[finding.file];
+    if (limit === undefined) {
+      violations.push({
+        file: finding.file,
+        line: finding.line,
+        attribute: finding.attribute,
+        text: finding.text,
+        reason: "not-in-baseline",
+        baseline: null,
+        current: counts[finding.file] ?? 1,
+      });
+    } else if ((counts[finding.file] ?? 0) > limit) {
+      violations.push({
+        file: finding.file,
+        line: finding.line,
+        attribute: finding.attribute,
+        text: finding.text,
+        reason: "exceeds-baseline",
+        baseline: limit,
+        current: counts[finding.file] ?? 1,
+      });
+    }
+  }
+  for (const [file, count] of Object.entries(counts)) {
+    const limit = baseline[file];
+    if (limit !== undefined && count < limit) shrinks.push({ file, baseline: limit, current: count });
+  }
+  for (const file of Object.keys(baseline)) {
+    if (counts[file] === undefined) shrinks.push({ file, baseline: baseline[file], current: 0 });
+  }
+  // De-duplicate per-file overflow violations: report each exceeding finding once per file.
+  const exceededFiles = new Set<string>();
+  const dedupedViolations = violations.filter((violation) => {
+    if (violation.reason !== "exceeds-baseline") return true;
+    if (exceededFiles.has(violation.file)) return false;
+    exceededFiles.add(violation.file);
+    return true;
+  });
+  return { findings, counts, violations: dedupedViolations, shrinks, scannedFiles };
+}
+
+export function buildEnglishBaseline(projectRoot: string = findProjectRoot()): Record<string, number> {
+  const { counts } = scanEnglishUiLiterals(projectRoot);
+  return Object.fromEntries(Object.entries(counts).sort(([a], [b]) => a.localeCompare(b)));
+}
+
+/** --update may only lower a baseline: refuses to add a file or raise a count. */
+export function shrinkOnlyRefusal(previous: Record<string, number>, next: Record<string, number>): string[] {
+  const refused: string[] = [];
+  for (const [file, count] of Object.entries(next)) {
+    const old = previous[file];
+    if (old === undefined) refused.push(`${file}: refusing to add a new baseline entry (${count})`);
+    else if (count > old) refused.push(`${file}: refusing to raise baseline ${old} -> ${count}`);
+  }
+  return refused;
+}
+
 function printResult(result: I18nLintResult): void {
   for (const v of result.violations) {
     const detail =
@@ -592,16 +818,38 @@ if (import.meta.main) {
   const projectRoot = findProjectRoot();
   if (args.includes("--update")) {
     const baseline = buildBaseline(projectRoot);
+    const englishBaseline = buildEnglishBaseline(projectRoot);
+    const refused = [
+      ...shrinkOnlyRefusal(loadBaseline(), baseline),
+      ...shrinkOnlyRefusal(loadEnglishBaseline(), englishBaseline),
+    ];
+    if (refused.length > 0) {
+      for (const r of refused) console.log(`i18n-lint  ${r}`);
+      console.log("\ni18n-lint: FAIL — the baselines may only shrink.");
+      process.exit(1);
+    }
     writeFileSync(BASELINE_FILE, `${JSON.stringify(baseline, null, 2)}\n`);
+    writeFileSync(ENGLISH_BASELINE_FILE, `${JSON.stringify(englishBaseline, null, 2)}\n`);
     const total = Object.values(baseline).reduce((a, b) => a + b, 0);
     console.log(`i18n-lint: baseline regenerated — ${Object.keys(baseline).length} file(s), ${total} Korean line(s).`);
+    console.log(
+      `i18n-lint: english baseline regenerated — ${Object.keys(englishBaseline).length} file(s), ` +
+        `${Object.values(englishBaseline).reduce((a, b) => a + b, 0)} literal(s).`,
+    );
     console.log("Only for post-extraction batches: the allowlist must shrink, never grow.");
   } else {
     const result = lintI18nStrings(projectRoot);
     const dotted = scanUnresolvedDottedKeys(projectRoot);
     const dynamic = scanDynamicKeyCoverage(DYNAMIC_KEY_FAMILIES, projectRoot);
+    const english = lintEnglishUiLiterals(projectRoot);
     if (args.includes("--json")) {
-      console.log(JSON.stringify({ ...result, dottedKeys: dotted, dynamicKeyCoverage: dynamic }, null, 2));
+      console.log(
+        JSON.stringify(
+          { ...result, dottedKeys: dotted, dynamicKeyCoverage: dynamic, englishLiterals: english },
+          null,
+          2,
+        ),
+      );
     } else {
       printResult(result);
       for (const d of dotted) {
@@ -620,7 +868,27 @@ if (import.meta.main) {
       console.log(
         `i18n-lint dynamic-keys: ${dynamic.length === 0 ? "PASS" : "FAIL"} — ${dynamic.length} missing catalog key(s).`,
       );
+      for (const v of english.violations) {
+        console.log(
+          `i18n-lint  ${v.file}:${v.line}  ${v.attribute}="${v.text}"  hard-coded English UI literal ` +
+            `(${v.reason}${v.baseline === null ? "" : `, baseline ${v.baseline}, current ${v.current}`})`,
+        );
+      }
+      console.log(
+        `i18n-lint english-literals: ${english.violations.length === 0 ? "PASS" : "FAIL"} — ` +
+          `${english.findings.length} finding(s) across ${Object.keys(english.counts).length} baselined file(s), ` +
+          `${english.violations.length} violation(s).`,
+      );
+      if (english.shrinks.length > 0) {
+        console.log(
+          `[info] ${english.shrinks.length} english-literal file(s) shrank below baseline — run --update to tighten.`,
+        );
+      }
     }
-    process.exit(result.violations.length === 0 && dotted.length === 0 && dynamic.length === 0 ? 0 : 1);
+    process.exit(
+      result.violations.length === 0 && dotted.length === 0 && dynamic.length === 0 && english.violations.length === 0
+        ? 0
+        : 1,
+    );
   }
 }

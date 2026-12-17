@@ -630,16 +630,18 @@ describe("HTTP: human_final only via the human gate POST; review routes", () => 
   });
 });
 
-describe("AI 2nd request locale (spec 2026-11-06-ai-review-stage-scope-fit-i18n follow-up)", () => {
-  const directive = (locale: string) =>
-    `Write the claim and reason text of every item in ${locale} (BCP-47). Keep evidence_ref values and JSON keys exactly as specified.`;
+describe("AI 2nd request locale (ADR-0230 / design §5, §12 row 16)", () => {
+  const directive = (languageName: string) => `Write every narrative value in ${languageName}.`;
 
-  test("buildAi2ndMessages: locale set -> directive appended; absent -> prompt unchanged", () => {
+  test("buildAi2ndMessages: registry prompt uses the resolved locale directive; absent falls back to the registry default", () => {
     const artifact = buildGateArtifact("screening", newOpp());
     const withKo = buildAi2ndMessages(artifact, "platform-lead", "technical", "functional", "ko");
-    expect(withKo[0].content).toContain(directive("ko"));
+    expect(withKo[0].content).toContain(directive("Korean"));
+    expect(withKo[0].content).not.toContain("(BCP-47)");
+    const withEn = buildAi2ndMessages(artifact, "platform-lead", "technical", "functional", "en");
+    expect(withEn[0].content).toContain(directive("English"));
     const without = buildAi2ndMessages(artifact, "platform-lead", "technical", "functional");
-    expect(without[0].content).not.toContain("(BCP-47)");
+    expect(without[0].content).toContain(directive("Korean"));
     expect(without[0].content).toContain("You are a reviewer for a new-business investment review team.");
   });
 
@@ -659,7 +661,7 @@ describe("AI 2nd request locale (spec 2026-11-06-ai-review-stage-scope-fit-i18n 
     };
     const out = await runAiSecond({ artifact, ai1stBuckets: CLEAN, userId: USER, locale: "en", db }, deps);
     expect(out.performed).toBe(true);
-    expect(system).toContain(directive("en"));
+    expect(system).toContain(directive("English"));
   });
 
   test("http: POST locale 'ko' reaches the AI 2nd prompt; invalid locales are ignored without error", async () => {
@@ -708,7 +710,7 @@ describe("AI 2nd request locale (spec 2026-11-06-ai-review-stage-scope-fit-i18n 
     const ok = await post(opp, { gate: "screening", locale: "ko" });
     expect(ok.status).toBe(200);
     expect(systems.length).toBe(1);
-    expect(systems[0]).toContain(directive("ko"));
+    expect(systems[0]).toContain(directive("Korean"));
     // A different artifact content (different opp) so no cache hit; the invalid
     // locales are advisory — ignored, English prompt, still 200.
     for (const bad of ["123", "<script>", "ko_KR"]) {
@@ -732,6 +734,7 @@ describe("AI 2nd request locale (spec 2026-11-06-ai-review-stage-scope-fit-i18n 
       const res = await post(opp2, { gate: "screening", locale: bad });
       expect(res.status).toBe(200);
       expect(systems.length).toBe(2);
+      expect(systems[1]).toContain(directive("Korean"));
       expect(systems[1]).not.toContain("(BCP-47)");
       systems.length = 1;
     }

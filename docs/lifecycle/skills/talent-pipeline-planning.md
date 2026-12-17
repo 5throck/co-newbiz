@@ -7,7 +7,7 @@
 - **Skill**: talent-pipeline-planning
 - **Status**: active
 - **Owner**: hr-integration-agent
-- **Created**: 2026-08-23
+- **Created**: 2026-12-17
 
 ## Description
 
@@ -17,7 +17,7 @@ Assesses local labor-market capacity for a Green Field site — headcount availa
 
 | Date | From | To | Reason | Approver |
 |------|------|----|--------|----------|
-| 2026-08-23 | - | production | Initial record derived from SKILL.md frontmatter | hr-integration-agent |
+| 2026-12-17 | - | production | Initial record derived from SKILL.md frontmatter | hr-integration-agent |
 
 ## Acceptance Criteria
 

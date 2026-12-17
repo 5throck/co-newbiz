@@ -4,7 +4,7 @@
 // 2026-10-20 decider: verdict/weight edits are LOCAL until the person presses the category's
 // 저장 button (explicit save instead of save-on-change); the score chip shows judged/total items.
 import { useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { isFinancialDataRef, parseRubric, rubricFields } from "../../lib/brownfield-financial-rubric.ts";
 import { AcceptRuleDialog, EvalAiBar } from "./TargetEvalParts.tsx";
 import { OriginBadge } from "./OriginBadge.tsx";
@@ -27,6 +27,7 @@ export function TargetEvalTab({
   const tk = useTranslations("components.brownfieldTarget.constants");
   const tc = useTranslations("common");
   const ta = useTranslations("stages.s67.aiEval");
+  const locale = useLocale();
   const {
     profileTab,
     canAct,
@@ -268,7 +269,7 @@ export function TargetEvalTab({
                                   className="w-full mt-1 flex flex-wrap items-center gap-2 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]"
                                 >
                                   <span>{t("thresholdPrefix")}</span>
-                                  {rubricFields(it.data_ref).map((f) => (
+                                  {rubricFields(it.data_ref, locale).map((f) => (
                                     <label key={f.key} className="flex items-center gap-1" title={f.hint}>
                                       {f.label}
                                       <input

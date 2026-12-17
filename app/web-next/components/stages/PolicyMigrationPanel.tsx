@@ -11,7 +11,7 @@ import { ColGroup } from "../ui.tsx";
 import { useConfirm } from "../crud.tsx";
 import { baselineErrorText, INSIDER_REQUIRED_KEY, MAX_MIGRATION_NOTE_LEN } from "../../lib/execution-baseline-view.ts";
 import { useIsProjectLead } from "./useIsProjectLead.ts";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { resolveI18n } from "../../lib/execution-baseline-view.ts";
 import {
   migrationFormState,
@@ -27,6 +27,7 @@ export function PolicyMigrationPanel({ projectId, canAct }: { projectId: string;
   const t = useTranslations("stages.s12.policyMigration");
   const tc = useTranslations("common");
   const tr = useTranslations();
+  const locale = useLocale();
   /** Resolve a lib-emitted render reference: catalog key + params, or raw server text passthrough. */
   const tx = (m: { key: string | null; params: Record<string, string>; text: string | null }): string =>
     m.key ? tr(m.key, m.params) : (m.text ?? "");
@@ -77,7 +78,7 @@ export function PolicyMigrationPanel({ projectId, canAct }: { projectId: string;
   if (formState === "hidden") return null;
 
   function record() {
-    const problem = validateMigrationNote(note, MAX_MIGRATION_NOTE_LEN);
+    const problem = validateMigrationNote(note, MAX_MIGRATION_NOTE_LEN, locale);
     setNoteError(problem);
     if (problem) return;
     confirm(

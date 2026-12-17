@@ -15,6 +15,9 @@ import {
   type CompetitiveCrossCheck,
 } from "../../app/web-next/lib/company-profile-crosscheck.ts";
 import { selectBusinessReport, type DisclosureRow } from "../../app/web-next/lib/dart-client.ts";
+import { translateProseValue } from "../../app/web-next/lib/localization/server-prose.ts";
+
+const koNote = (note: Parameters<typeof translateProseValue>[0]) => translateProseValue(note, "ko");
 
 const row = (rceptNo: string, reportNm: string, rceptDt: string): DisclosureRow => ({
   rcept_no: rceptNo,
@@ -77,7 +80,10 @@ describe("extractDisclosureContext", () => {
 describe("buildClaims", () => {
   test("경쟁사별 주장 + 포지셔닝 서술 1건", () => {
     const claims = buildClaims({
-      competitors: [{ name: "한전KPS", note: "발전소 정비 경쟁 [1]" }, { name: "두산밥캣", note: "" }],
+      competitors: [
+        { name: "한전KPS", note: "발전소 정비 경쟁 [1]" },
+        { name: "두산밥캣", note: "" },
+      ],
       positioning: "정비 시장 1위 [2]",
     });
     expect(claims).toEqual([
@@ -111,13 +117,15 @@ describe("deriveCompetitiveSectionGrade", () => {
 
   test("미생성·폴백은 D", () => {
     expect(deriveCompetitiveSectionGrade(undefined, undefined).grade).toBe("D");
-    expect(deriveCompetitiveSectionGrade({ competitors: [], positioning: "", degraded: "파싱 실패" }, undefined).grade).toBe("D");
+    expect(
+      deriveCompetitiveSectionGrade({ competitors: [], positioning: "", degraded: "파싱 실패" }, undefined).grade,
+    ).toBe("D");
   });
 
   test("대조 전(구버전)은 C — 기존 노트 유지", () => {
     const g = deriveCompetitiveSectionGrade(competitive, undefined);
     expect(g.grade).toBe("C");
-    expect(g.note).toContain("대조 전");
+    expect(koNote(g.note)).toContain("대조 전");
   });
 
   test("DART 대조 + confirmed 존재 → B-", () => {
@@ -131,8 +139,8 @@ describe("deriveCompetitiveSectionGrade", () => {
     };
     const g = deriveCompetitiveSectionGrade(competitive, cc);
     expect(g.grade).toBe("B-");
-    expect(g.note).toContain("원문 대조 완료");
-    expect(g.note).toContain("확인 1");
+    expect(koNote(g.note)).toContain("원문 대조 완료");
+    expect(koNote(g.note)).toContain("확인 1");
   });
 
   test("DART 대조 완료였지만 직접 확인 0건 → C", () => {
@@ -151,15 +159,20 @@ describe("deriveCompetitiveSectionGrade", () => {
       claims: [{ claim: "경쟁사 한전KPS: 경쟁", verdict: "contradicted", source: "dart", evidence: "원문과 상충" }],
     };
     const g = deriveCompetitiveSectionGrade(competitive, cc);
-    expect(g.note).toContain("상충 1건");
+    expect(koNote(g.note)).toContain("상충 1건");
   });
 
   test("비상장(research_only)은 C, 공시 대조 실패(dart_unavailable)는 C-", () => {
     const ro: CompetitiveCrossCheck = { status: "research_only", checkedAt: "2026-09-10T00:00:00Z", claims: [] };
     expect(deriveCompetitiveSectionGrade(competitive, ro).grade).toBe("C");
-    const du: CompetitiveCrossCheck = { status: "dart_unavailable", checkedAt: "2026-09-10T00:00:00Z", claims: [], note: "원문이 ZIP이 아닙니다" };
+    const du: CompetitiveCrossCheck = {
+      status: "dart_unavailable",
+      checkedAt: "2026-09-10T00:00:00Z",
+      claims: [],
+      note: "원문이 ZIP이 아닙니다",
+    };
     const g = deriveCompetitiveSectionGrade(competitive, du);
     expect(g.grade).toBe("C-");
-    expect(g.note).toContain("원문이 ZIP이 아닙니다");
+    expect(koNote(g.note)).toContain("원문이 ZIP이 아닙니다");
   });
 });

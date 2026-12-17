@@ -31,6 +31,8 @@ import { primeSnapshotCache } from "../../../../../lib/gate-snapshot.ts";
 import { countersignState, type CountersignState } from "../../../../../../../db/lib/gate-effective.ts";
 import { parseConditionsInput } from "../../../../../lib/gate-conditions.ts";
 import { captureReviewSnapshot, recordHumanFinalReview } from "../../../../../lib/review/human-final.ts";
+import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
+import { resolveOutputLocale } from "../../../../../lib/stage-prose.ts";
 
 const GATES = new Set(["fs", "dd", "entity_ic", "group_ic"]);
 const DECISIONS = new Set(["go", "hold", "kill"]);
@@ -209,6 +211,7 @@ export const POST = route(async (request: Request, { params }: { params: Promise
     );
   }
   const db = getDb();
+  const outputLocale = resolveOutputLocale(await resolveRequestLocale(request, ctx, { db }));
   // ADR-0186 D4: conditions[] ride an IC GO only; the shape is validated whatever the flag mode.
   if (
     body.conditions !== undefined &&
@@ -271,7 +274,11 @@ export const POST = route(async (request: Request, { params }: { params: Promise
       actor: ctx.userId,
     });
     if (targetDenied) return targetDenied;
-    const gaps = gateGoPrerequisiteGaps({ type: "project", id }, body.gate as GateId);
+    const gaps = gateGoPrerequisiteGaps(
+      { type: "project", id },
+      body.gate as GateId,
+      await resolveRequestLocale(request, ctx, { db }),
+    );
     if (gaps.length > 0) {
       return fail(
         409,
@@ -314,7 +321,7 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   // grandfathered (write-time check only, nothing re-read or rewritten).
   const gapRationale = body.gap_rationale?.trim();
   const icGo = body.decision === "go" && (IC_GAP_GATES as readonly string[]).includes(body.gate);
-  const openGaps = icGo ? icGoGapItems(id, ctx.userId) : [];
+  const openGaps = icGo ? icGoGapItems(id, ctx.userId, outputLocale) : [];
   if (icGo && openGaps.length > 0 && !gapRationale) {
     return unprocessable(
       "ic_gap_rationale_required",

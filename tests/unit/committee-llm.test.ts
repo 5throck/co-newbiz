@@ -325,7 +325,7 @@ describe("makeLlmChairMinutes timeout budget", () => {
     }) as unknown as typeof fetch;
     try {
       const minutes = makeLlmChairMinutes();
-      const text = await minutes("심의 자료");
+      const text = await minutes({ topic: "심의 자료", agenda: "- I1: 안건", positions: "### seat" });
       expect(text).toBe("의사록 초안");
       // The minutes pass's signal rides the complete() options all the way to the fetch.
       const minutesSignal = captured?.signal;
