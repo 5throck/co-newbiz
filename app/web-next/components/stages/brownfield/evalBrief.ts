@@ -29,12 +29,12 @@ export function buildEvalBriefMd(
     t("stages.s67.evalBrief.dealsShortlistFinalRecommendationTarget"),
     "",
     t("stages.s67.evalBrief.targetCandidatesP1", {
-      p1: candidates.map((t) => `${t.company_name}${t.rank ? ` (rank ${t.rank})` : ""}`).join(", "),
+      candidates: candidates.map((t) => `${t.company_name}${t.rank ? ` (rank ${t.rank})` : ""}`).join(", "),
     }),
     t("stages.s67.evalBrief.requestedDecisionBasedOnEach"),
     t("stages.s67.evalBrief.deliberatesAndProposesOneOf"),
   ].join("\n");
-  const header = t("stages.s67.evalBrief.candidateP1JudgementCompositeScore", { p1: ids.join(" | ") });
+  const header = t("stages.s67.evalBrief.candidateP1JudgementCompositeScore", { items: ids.join(" | ") });
   const sep = `| --- |${" --- |".repeat(ids.length + 1)}`;
   let hasProposed = false;
   const rows = candidates.map((t) => {

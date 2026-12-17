@@ -244,7 +244,7 @@ export function BepAnalysisPanel({ projectId }: { projectId: string }) {
         <ul className="flex flex-wrap gap-2 list-none m-0 p-0" aria-label={t("bepSummary")}>
           <li className={`status-chip ${table.bepYear != null ? "status-green" : "status-amber"}`}>
             {t("paybackYear")}{" "}
-            {table.bepYear != null ? t("yearP1", { p1: table.bepYear.toFixed(2) }) : t("notReachedWithinTheReview")}
+            {table.bepYear != null ? t("yearP1", { year: table.bepYear.toFixed(2) }) : t("notReachedWithinTheReview")}
           </li>
           {acquisition ? (
             <li className="status-chip status-not-started">
@@ -382,7 +382,7 @@ export function BepAnalysisPanel({ projectId }: { projectId: string }) {
           <EChart
             option={option}
             height={320}
-            ariaLabel={t("p1ScenarioYearlyFinancialStatement", { p1: SCENARIO_LABEL(tr)[scenario] })}
+            ariaLabel={t("p1ScenarioYearlyFinancialStatement", { scenario: SCENARIO_LABEL(tr)[scenario] })}
           />
         </div>
       )}
@@ -391,5 +391,5 @@ export function BepAnalysisPanel({ projectId }: { projectId: string }) {
 }
 
 function safeMarginText(m: number | null, t: TranslatorFn): string {
-  return m !== null && Number.isFinite(m) ? t("safetyMarginP1", { p1: formatPct(m) }) : "";
+  return m !== null && Number.isFinite(m) ? t("safetyMarginP1", { margin: formatPct(m) }) : "";
 }

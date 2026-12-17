@@ -146,7 +146,7 @@ export function useBrownfieldTargets(
         } catch (err) {
           failures.push(target.company_name);
           lastError = err instanceof Error ? err : new Error(String(err));
-          setError(t("failedToGenerateProposalsP1", { p1: target.company_name, p2: lastError.message }));
+          setError(t("failedToGenerateProposalsP1", { company: target.company_name, error: lastError.message }));
         }
       }
       if (failures.length > 0 && failures.length === shortlistedTargets.length) {

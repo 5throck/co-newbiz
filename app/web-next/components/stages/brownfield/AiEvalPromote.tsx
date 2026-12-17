@@ -60,7 +60,7 @@ export function PromoteButton({
         className={className}
         disabled={busy}
         title={title ?? t("financialAndTechnologyEvaluationComplete")}
-        aria-label={t("promoteP1ToTheShortlist", { p1: companyName })}
+        aria-label={t("promoteP1ToTheShortlist", { company: companyName })}
         onClick={() => (m.total > 0 || hasGaps ? setOpen(true) : onPromote())}
       >
         {label ?? t("promote")}

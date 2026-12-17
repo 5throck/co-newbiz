@@ -207,7 +207,7 @@ function TechItemVerdictView({
             {[...groups.entries()].map(([domainTitle, list]) => (
               <section
                 key={domainTitle}
-                aria-label={t("p1Items", { p1: domainTitle })}
+                aria-label={t("p1Items", { domain: domainTitle })}
                 data-testid={`tech-item-group-${item.key}`}
               >
                 <p className="m-0 mb-1 text-[length:var(--fs-caption)] font-semibold">

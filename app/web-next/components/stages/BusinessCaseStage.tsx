@@ -489,7 +489,7 @@ export function BusinessCaseStage({ projectId, embedded }: { projectId: string; 
   function adopt(modelId: string, scenario: string | null, variant: string) {
     confirm(
       t("adoptBusinessCaseP1", {
-        p1: scenario ? ` — ${SCEN_LABEL(tr)[scenario] ?? scenario} · ${VARIANT_LABEL(tr)[variant] ?? variant}` : "",
+        detail: scenario ? ` — ${SCEN_LABEL(tr)[scenario] ?? scenario} · ${VARIANT_LABEL(tr)[variant] ?? variant}` : "",
       }),
       () => {
         void postAdopt(modelId);
@@ -576,7 +576,7 @@ export function BusinessCaseStage({ projectId, embedded }: { projectId: string; 
     const modelId = c.id;
     const targetLabel = c.target_name ?? tc("noTargetSelected");
     confirm(
-      t("deleteBusinessCaseTargetP1", { p1: targetLabel }),
+      t("deleteBusinessCaseTargetP1", { target: targetLabel }),
       () => {
         void (async () => {
           setBusy(true);
@@ -594,8 +594,8 @@ export function BusinessCaseStage({ projectId, embedded }: { projectId: string; 
       },
       {
         body: t("deleteBusinessCaseTargetP1P2", {
-          p1: targetLabel,
-          p2: `${c.scenario ? `${SCEN_LABEL(tr)[c.scenario] ?? c.scenario} · ` : ""}${VARIANT_LABEL(tr)[c.variant] ?? c.variant}.`,
+          target: targetLabel,
+          detail: `${c.scenario ? `${SCEN_LABEL(tr)[c.scenario] ?? c.scenario} · ` : ""}${VARIANT_LABEL(tr)[c.variant] ?? c.variant}.`,
         }),
         confirmLabel: tc("delete"),
       },
@@ -608,8 +608,8 @@ export function BusinessCaseStage({ projectId, embedded }: { projectId: string; 
     const toDelete = models.length - toArchive;
     confirm(
       all
-        ? t("cleanUpP1LegacyModel", { p1: models.length })
-        : t("cleanUpLegacyModelsP1", { p1: models[0]?.name ?? "" }),
+        ? t("cleanUpP1LegacyModel", { count: models.length })
+        : t("cleanUpLegacyModelsP1", { model: models[0]?.name ?? "" }),
       () => {
         void (async () => {
           setBusy(true);
@@ -626,7 +626,10 @@ export function BusinessCaseStage({ projectId, embedded }: { projectId: string; 
           }
         })();
       },
-      { body: t("unreferencedP1CaseSAre", { p1: toDelete, p2: toArchive }), confirmLabel: t("organize") },
+      {
+        body: t("unreferencedP1CaseSAre", { unreferenced: toDelete, referenced: toArchive }),
+        confirmLabel: t("organize"),
+      },
     );
   }
 
@@ -799,7 +802,7 @@ export function BusinessCaseStage({ projectId, embedded }: { projectId: string; 
                                 className="btn-ghost btn-sm"
                                 disabled={busy}
                                 onClick={() => cleanupLegacy([m], false)}
-                                aria-label={t("cleanUpLegacyModelsP12", { p1: m.name })}
+                                aria-label={t("cleanUpLegacyModelsP12", { model: m.name })}
                               >
                                 {t("cleanUpLegacyModels")}
                               </button>
@@ -1172,27 +1175,27 @@ export function BusinessCaseStage({ projectId, embedded }: { projectId: string; 
                                 <span
                                   className={`status-chip block mt-1 whitespace-nowrap ${tgt.acqEvRevenueInBand ? "status-not-started" : "status-amber"}`}
                                   title={t("referenceMarkerAgainstThePersonConfirmedProjectBandP1P8", {
-                                    p1: evBand.confirmed.min,
-                                    p2: evBand.confirmed.max,
-                                    p3: evBand.confirmed.rationale,
-                                    p4: evBand.confirmed.source,
-                                    p5: evBand.confirmed.confirmedBy,
-                                    p6: evBand.confirmed.confirmedAt,
-                                    p7: evBand.stale
-                                      ? t("neededP1DaysSinceConfirmation", { p1: evBand.ageDays ?? "?" })
+                                    min: evBand.confirmed.min,
+                                    max: evBand.confirmed.max,
+                                    rationale: evBand.confirmed.rationale,
+                                    source: evBand.confirmed.source,
+                                    confirmedBy: evBand.confirmed.confirmedBy,
+                                    confirmedAt: evBand.confirmed.confirmedAt,
+                                    stale: evBand.stale
+                                      ? t("neededP1DaysSinceConfirmation", { days: evBand.ageDays ?? "?" })
                                       : "",
-                                    p8: data?.methods_mixed ? t("bandJudgementsCannotBeCompared") : "",
+                                    mixed: data?.methods_mixed ? t("bandJudgementsCannotBeCompared") : "",
                                   })}
                                 >
                                   <span aria-hidden="true">{tgt.acqEvRevenueInBand ? "ⓘ" : "⚠"}</span>{" "}
                                   {tgt.acqEvRevenueInBand
                                     ? t("withinTheConfirmedBandP1", {
-                                        p1: evBand.confirmed.min,
-                                        p2: evBand.confirmed.max,
+                                        min: evBand.confirmed.min,
+                                        max: evBand.confirmed.max,
                                       })
                                     : t("outsideTheConfirmedBandP1", {
-                                        p1: evBand.confirmed.min,
-                                        p2: evBand.confirmed.max,
+                                        min: evBand.confirmed.min,
+                                        max: evBand.confirmed.max,
                                       })}
                                   {evBand.stale && (
                                     <>
@@ -1206,8 +1209,8 @@ export function BusinessCaseStage({ projectId, embedded }: { projectId: string; 
                                 <span
                                   className="status-chip status-not-started block mt-1 whitespace-nowrap"
                                   aria-label={t("bandNotConfirmedReferenceGlobal", {
-                                    p1: refBand.min,
-                                    p2: refBand.max,
+                                    min: refBand.min,
+                                    max: refBand.max,
                                   })}
                                   title={t("noProjectBandExistsSo")}
                                 >
@@ -1597,8 +1600,8 @@ export function BusinessCaseStage({ projectId, embedded }: { projectId: string; 
                   className="market-section sizing-step mt-3"
                   aria-label={
                     greenfield
-                      ? t("p1Valuation", { p1: SCEN_LABEL(tr)[s] })
-                      : t("p1Comparison", { p1: SCEN_LABEL(tr)[s] })
+                      ? t("p1Valuation", { scenario: SCEN_LABEL(tr)[s] })
+                      : t("p1Comparison", { scenario: SCEN_LABEL(tr)[s] })
                   }
                 >
                   <h3 className="sizing-step-title">
@@ -1727,7 +1730,7 @@ export function BusinessCaseStage({ projectId, embedded }: { projectId: string; 
                                   {c.adopted && (
                                     <span
                                       className="status-chip status-green ml-1"
-                                      title={t("adoptedByP1", { p1: data?.adoption?.adoptedBy ?? "" })}
+                                      title={t("adoptedByP1", { user: data?.adoption?.adoptedBy ?? "" })}
                                     >
                                       {t("adopted")}
                                     </span>
@@ -1830,8 +1833,8 @@ export function BusinessCaseStage({ projectId, embedded }: { projectId: string; 
                                           {t("theGrowthAssumptionDifferenceDominates")}
                                           {growthGapPp !== null
                                             ? t("growthP1P2VsMarket", {
-                                                p1: growthGapPp >= 0 ? "+" : "",
-                                                p2: growthGapPp.toFixed(1),
+                                                sign: growthGapPp >= 0 ? "+" : "",
+                                                gap: growthGapPp.toFixed(1),
                                               })
                                             : ""}{" "}
                                           <button
@@ -1850,9 +1853,9 @@ export function BusinessCaseStage({ projectId, embedded }: { projectId: string; 
                                     {note.xcheck_fade_npv ? (
                                       <span
                                         title={t("fadedDcfExplicitP1Window", {
-                                          p1: note.xcheck_horizon ?? "?",
-                                          p2: (Number(note.xcheck_terminal_growth ?? "0") * 100).toFixed(1),
-                                          p3:
+                                          window: note.xcheck_horizon ?? "?",
+                                          growth: (Number(note.xcheck_terminal_growth ?? "0") * 100).toFixed(1),
+                                          irr:
                                             note.xcheck_fade_irr && note.xcheck_fade_irr !== "null"
                                               ? `${(Number(note.xcheck_fade_irr) * 100).toFixed(1)}%`
                                               : "—",
@@ -1872,7 +1875,7 @@ export function BusinessCaseStage({ projectId, embedded }: { projectId: string; 
                                         <button
                                           type="button"
                                           className="btn-ghost btn-sm whitespace-nowrap"
-                                          aria-label={t("viewP1", { p1: c.name })}
+                                          aria-label={t("viewP1", { name: c.name })}
                                           onClick={() => startView(c)}
                                           data-testid="scenario-row-view"
                                         >
@@ -1896,14 +1899,14 @@ export function BusinessCaseStage({ projectId, embedded }: { projectId: string; 
                                             type="button"
                                             className="btn-ghost btn-sm whitespace-nowrap font-semibold text-[color:var(--accent)]"
                                             disabled={busy}
-                                            aria-label={t("p1Adopt", { p1: rowCtx })}
+                                            aria-label={t("p1Adopt", { row: rowCtx })}
                                             onClick={() => adopt(c.id, c.scenario, c.variant)}
                                           >
                                             {t("adopt")}
                                           </button>
                                         )}
                                         <RowMenu
-                                          label={t("p1WorkOn", { p1: rowCtx })}
+                                          label={t("p1WorkOn", { row: rowCtx })}
                                           items={[
                                             {
                                               key: "lines",
@@ -2139,7 +2142,7 @@ export function BusinessCaseStage({ projectId, embedded }: { projectId: string; 
             </p>
             <textarea
               ref={editorTextRef}
-              aria-label={t("lineJsonP1", { p1: editing.label })}
+              aria-label={t("lineJsonP1", { label: editing.label })}
               className="sizing-new-input w-full font-mono text-[length:var(--fs-caption)]"
               rows={10}
               value={editing.text}

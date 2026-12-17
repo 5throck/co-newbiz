@@ -297,8 +297,8 @@ describe("S8 scenario row actions (RowMenu)", () => {
     );
     expect(koOf("stages.s8.stage.viewLines")).toBe("라인 보기");
     expect(koOf("stages.s8.stage.editLine")).toBe("라인 편집");
-    expect(src).toMatch(/aria-label=\{t\("p1Adopt", \{ p1: rowCtx \}\)\}[^>]*onClick=\{\(\) => adopt\(/);
-    expect(koOf("stages.s8.stage.p1Adopt")).toBe("{p1} 채택");
+    expect(src).toMatch(/aria-label=\{t\("p1Adopt", \{ row: rowCtx \}\)\}[^>]*onClick=\{\(\) => adopt\(/);
+    expect(koOf("stages.s8.stage.p1Adopt")).toBe("{row} 채택");
     expect(src).not.toMatch(/btn-danger btn-sm[^\n]*remove\(c\)/);
   });
   test("lines action is labelled per track and scrolls/focuses the editor, naming the row", () => {

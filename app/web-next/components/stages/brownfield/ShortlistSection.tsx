@@ -68,7 +68,7 @@ export function ShortlistSection({ ctx, stage }: { ctx: BrownfieldStageState; st
                     <span className={`status-chip ml-2 ${precheckIncomplete === 0 ? "status-green" : "status-amber"}`}>
                       {precheckIncomplete === 0
                         ? t("reviewComplete")
-                        : t("incompleteP1P2", { p1: precheckIncomplete, p2: shortlistedTargets.length })}
+                        : t("incompleteP1P2", { incomplete: precheckIncomplete, total: shortlistedTargets.length })}
                     </span>
                   </span>
                 }
@@ -141,7 +141,7 @@ export function ShortlistSection({ ctx, stage }: { ctx: BrownfieldStageState; st
                               <th
                                 key={it.id}
                                 scope="col"
-                                title={t("p1P2", { p1: it.text, p2: it.mandatory ? tc("requiredSuffix") : "" })}
+                                title={t("p1P2", { item: it.text, required: it.mandatory ? tc("requiredSuffix") : "" })}
                               >
                                 <code className="dd-item-id mr-1">{it.id}</code>
                                 {it.text.split(" — ")[0]}
@@ -203,7 +203,7 @@ export function ShortlistSection({ ctx, stage }: { ctx: BrownfieldStageState; st
                                         <span
                                           className={`status-chip ${reco.cls}`}
                                           title={t("committeeRecommendationAgainstPart1", {
-                                            p1: dirtyCount > 0 ? t("includesUnconfirmedProposals") : "",
+                                            note: dirtyCount > 0 ? t("includesUnconfirmedProposals") : "",
                                           })}
                                         >
                                           {t("recommendation")} {reco.label}
@@ -212,16 +212,16 @@ export function ShortlistSection({ ctx, stage }: { ctx: BrownfieldStageState; st
                                       <span
                                         className={`status-chip ${mergedClass}`}
                                         title={t("nineItemJudgementP1P2P3P4P5", {
-                                          p1: mergedAssessed,
-                                          p2: total,
-                                          p3:
+                                          assessed: mergedAssessed,
+                                          total: total,
+                                          unconfirmed:
                                             dirtyCount > 0
-                                              ? t("p1UnconfirmedProposalSIncluded", { p1: dirtyCount })
+                                              ? t("p1UnconfirmedProposalSIncluded", { count: dirtyCount })
                                               : "",
-                                          p4: sm?.mandatoryOpen.length
-                                            ? t("unjudgedRequiredP1", { p1: sm.mandatoryOpen.join(", ") })
+                                          unjudged: sm?.mandatoryOpen.length
+                                            ? t("unjudgedRequiredP1", { items: sm.mandatoryOpen.join(", ") })
                                             : "",
-                                          p5: sm?.anyKnockOutFail ? t("hasUnmetRequiredItems") : "",
+                                          unmet: sm?.anyKnockOutFail ? t("hasUnmetRequiredItems") : "",
                                         })}
                                       >
                                         {tc("judgement")} {mergedAssessed}/{total}
@@ -238,15 +238,15 @@ export function ShortlistSection({ ctx, stage }: { ctx: BrownfieldStageState; st
                                   // '사전 검토 근거' 탭에서 본다.
                                   const tip = [
                                     it.text,
-                                    meta?.rationale ? t("proposalReasonP1", { p1: meta.rationale }) : null,
-                                    meta?.source_url ? t("sourceP1", { p1: meta.source_url }) : null,
+                                    meta?.rationale ? t("proposalReasonP1", { reason: meta.rationale }) : null,
+                                    meta?.source_url ? t("sourceP1", { source: meta.source_url }) : null,
                                   ]
                                     .filter(Boolean)
                                     .join("\n");
                                   return (
                                     <td key={it.id}>
                                       <select
-                                        aria-label={t("p1P2Judgement", { p1: tgt.company_name, p2: it.id })}
+                                        aria-label={t("p1P2Judgement", { company: tgt.company_name, item: it.id })}
                                         className="sizing-new-input sizing-new-input-sm w-full"
                                         style={{ minWidth: "5.5rem" }}
                                         title={tip}
@@ -288,7 +288,7 @@ export function ShortlistSection({ ctx, stage }: { ctx: BrownfieldStageState; st
                                         }}
                                       >
                                         {t("saveJudgement2")}
-                                        {dirtyCount > 0 ? t("p1ItemS", { p1: dirtyCount }) : ""}
+                                        {dirtyCount > 0 ? t("p1ItemS", { count: dirtyCount }) : ""}
                                       </button>
                                     )}
                                     {canAct && dirtyCount === 0 && (
@@ -384,7 +384,7 @@ export function ShortlistSection({ ctx, stage }: { ctx: BrownfieldStageState; st
           {/* ADR-0095 — S7→S8 승격 표면: 완료 요건 충족 시 사람이 승격을 기록한다 */}
           <PromotionPanel
             opportunityId={selected.opportunity.id}
-            heading={t("p1ProceedAsAProject", { p1: selected.opportunity.name })}
+            heading={t("p1ProceedAsAProject", { opportunity: selected.opportunity.name })}
           />
         </div>
       )}

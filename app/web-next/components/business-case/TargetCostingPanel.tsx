@@ -53,7 +53,7 @@ interface GapAnalysis {
 }
 
 const won = (v: number, t: TranslatorFn, locale: string): string =>
-  t("p1Krw", { p1: formatNumber(v, locale, { maximumFractionDigits: 1 }) });
+  t("p1Krw", { value: formatNumber(v, locale, { maximumFractionDigits: 1 }) });
 // target_margin and gap_ratio are ratios (lib/target-costing.ts: "target_margin
 // must be in the [0, 1) range"); two decimals come from lib/format.ts, and a
 // non-finite gap (allowable cost = 0) renders as an em dash, not "Infinity%".
@@ -158,7 +158,12 @@ export function TargetCostingPanel({ projectId }: { projectId: string }) {
       searched_at: new Date().toISOString(),
     });
     setMessage(
-      t("filledInPriceP1P2", { p1: formatNumber(p.unit_price, locale), p2: p.currency, p3: p.unit, p4: p.source_name }),
+      t("filledInPriceP1P2", {
+        price: formatNumber(p.unit_price, locale),
+        currency: p.currency,
+        unit: p.unit,
+        source: p.source_name,
+      }),
     );
   }
 
@@ -204,8 +209,8 @@ export function TargetCostingPanel({ projectId }: { projectId: string }) {
           outcomeOfSuccess(res.meta) === "replayed"
             ? t("savedReplayed")
             : res.data.analysis.thresholdExceeded
-              ? t("savedGapP1ThresholdExceeded", { p1: pct(res.data.analysis.gapRatio) })
-              : t("savedGapP1WithinThreshold", { p1: pct(res.data.analysis.gapRatio) }),
+              ? t("savedGapP1ThresholdExceeded", { gap: pct(res.data.analysis.gapRatio) })
+              : t("savedGapP1WithinThreshold", { gap: pct(res.data.analysis.gapRatio) }),
         );
         load();
       });

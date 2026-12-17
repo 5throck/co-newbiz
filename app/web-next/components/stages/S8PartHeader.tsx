@@ -7,7 +7,7 @@ export function S8PartHeader({ part }: { part: S8Part }) {
   const t = useTranslations("stages.s8.partHeader");
   const v = S8_PART_VIEW[part];
   return (
-    <section className="mb-3" aria-label={t("p1Area", { p1: v.title })}>
+    <section className="mb-3" aria-label={t("p1Area", { title: v.title })}>
       <div className="section-toolbar">
         <span className="section-title">
           <h2>{v.title}</h2>

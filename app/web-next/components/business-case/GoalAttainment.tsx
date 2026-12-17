@@ -119,11 +119,11 @@ export function GoalAttainmentTable({
           .map((c) => {
             const sum = summarizeAttainment(attainment?.[c.id]);
             return t("p1MetP2MissedP3", {
-              p1: c.header,
-              p2: sum.met,
-              p3: sum.missed,
-              p4: sum.indeterminate,
-              p5: sum.manual,
+              header: c.header,
+              met: sum.met,
+              missed: sum.missed,
+              indeterminate: sum.indeterminate,
+              manual: sum.manual,
             });
           })
           .join("  |  ")}
