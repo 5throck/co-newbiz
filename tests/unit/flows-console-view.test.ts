@@ -318,7 +318,7 @@ describe("flows 화면 소스 — a11y·IA 정적 규약 (화면 설계 §9)", (
     expect(ledger).not.toContain("bucketLlmCallsByDay");
     expect(ledger).not.toContain('t("chartScopeCaption"');
     expect(ledger).not.toContain('t("chartTableNote"');
-    expect(ledger).toMatch(/t\("basisWindow", \{ p1: windowKey/);
+    expect(ledger).toMatch(/t\("basisWindow", \{ window: windowKey/);
   });
 
   test("F7 — 차트 계열 색은 상태 규약 토큰 순서다(성공=초록 → 실패=빨강, 절대 반대)", () => {
@@ -543,7 +543,7 @@ describe("단계 흐름 그래프 — flow-graph.tsx (design 2026-10-25-agent-as
     expect(koOf("pages.flows.graph.markers.decisionRef")).toContain("DEC-20261025-02");
     // 노트 벽: 네이티브 <details> 접기(viewAsTable과 같은 공개 패턴) + ✓ 구분자 유지.
     expect(graph).toMatch(/<details className="mt-1">[\s\S]*markers\.detailsSummary/);
-    expect(graph).toContain('tg("markers.detailsSummary", { p1: markers.length })');
+    expect(graph).toContain('tg("markers.detailsSummary", { count: markers.length })');
     expect(graph).toContain('</code>{" "}');
     expect(graph).toContain('tg("markers.noteLine"');
   });

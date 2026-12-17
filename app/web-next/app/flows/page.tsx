@@ -109,7 +109,7 @@ export function FlowsView() {
         <SectionToolbar title={t("boundaryTitle")} />
         <p className="mb-0 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
           {t("boundaryNote")}
-          {t("experimentBoundary", { p1: "(/flows/dry-run)" })}
+          {t("experimentBoundary", { sessionPath: "(/flows/dry-run)" })}
         </p>
       </section>
     </main>

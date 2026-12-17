@@ -263,13 +263,13 @@ function PersonalTokensSection() {
       if (e.code === "rate_limited") return t("errIssueRate");
       if (e.code === "role_required" || e.code === "role_forbidden") return t("errIssueRole");
       if (e.code === "invalid_request") return t("errIssueInvalid");
-      return t("errIssueWithCode", { p1: e.code });
+      return t("errIssueWithCode", { code: e.code });
     }
     return t("errIssue");
   }
 
   function listErrorText(e: unknown): string {
-    return e instanceof ApiError ? t("errListWithCode", { p1: e.code }) : t("errList");
+    return e instanceof ApiError ? t("errListWithCode", { code: e.code }) : t("errList");
   }
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: t is only read in the error fallback (listErrorText) — adding it would refetch on translator identity churn (house pattern, deals board load)
@@ -309,7 +309,7 @@ function PersonalTokensSection() {
 
   function revoke(tok: PersonalToken) {
     confirm(
-      t("tokenRevokeConfirmTitle", { p1: tok.label }),
+      t("tokenRevokeConfirmTitle", { label: tok.label }),
       () => void doRevoke(tok),
       {
         body: t("tokenRevokeBody"),
@@ -342,14 +342,14 @@ function PersonalTokensSection() {
   async function doRevoke(tok: PersonalToken) {
     try {
       await api.delete(`/api/tokens/${encodeURIComponent(tok.id)}`);
-      toast(t("tokenRevokedToast", { p1: tok.label }));
+      toast(t("tokenRevokedToast", { label: tok.label }));
       load();
     } catch (e) {
       toast(
         e instanceof ApiError && e.code === "session_required"
           ? t("errRevokeSession")
           : e instanceof ApiError
-            ? t("errRevokeWithCode", { p1: e.code })
+            ? t("errRevokeWithCode", { code: e.code })
             : t("errRevoke"),
         "alert",
       );
@@ -445,7 +445,7 @@ function PersonalTokensSection() {
                   </Button>
                   {canIssue && tokens !== null && (
                     <p className="pat-help" role="status">
-                      {slotsLeft === 0 ? t("slotsFull", { p1: TOKEN_ACTIVE_CAP }) : t("slotsRemaining", { p1: slotsLeft, p2: TOKEN_ACTIVE_CAP })}
+                      {slotsLeft === 0 ? t("slotsFull", { limit: TOKEN_ACTIVE_CAP }) : t("slotsRemaining", { remaining: slotsLeft, limit: TOKEN_ACTIVE_CAP })}
                     </p>
                   )}
                 </div>
@@ -486,7 +486,7 @@ function PersonalTokensSection() {
                     ] as const
                   ).map(([value, key, n]) => (
                     <FilterChip key={value} selected={statusFilter === value} onClick={() => setStatusFilter(value)}>
-                      {t(key, { p1: n })}
+                      {t(key, { count: n })}
                     </FilterChip>
                   ))}
                 </div>
@@ -498,7 +498,7 @@ function PersonalTokensSection() {
                     aria-controls={visibleTokens.length > 0 ? "pat-token-table" : undefined}
                     onClick={() => setStatusFilter(statusFilter === "all" ? "active" : "all")}
                   >
-                    {statusFilter === "all" ? t("hideInactive") : t("showInactive", { p1: inactiveCount })}
+                    {statusFilter === "all" ? t("hideInactive") : t("showInactive", { count: inactiveCount })}
                   </Button>
                 )}
               </div>
@@ -544,8 +544,8 @@ function PersonalTokensSection() {
                                 <span>{fmtShort(tok.expires_at, locale)}</span>
                                 {exp.kind === "days" && (
                                   // biome-ignore lint/a11y/useAriaPropsSupportedByRole: the aria-label enriches the badge's announcement where a role supports it; giving the bare span a live/interactive role would change what AT announces (behavior change, not this batch)
-                                  <span className="pat-dn" aria-label={t("expiryDaysLeftAria", { p1: exp.days })}>
-                                    {t("expiryDaysLeft", { p1: exp.days })}
+                                  <span className="pat-dn" aria-label={t("expiryDaysLeftAria", { days: exp.days })}>
+                                    {t("expiryDaysLeft", { days: exp.days })}
                                   </span>
                                 )}
                                 {exp.kind === "expired" && <span className="pat-dn">{t("expiryExpiredBadge")}</span>}
@@ -563,7 +563,7 @@ function PersonalTokensSection() {
                             <td className="cell-nowrap">{fmtShort(tok.created_at, locale)}</td>
                             <td className="sizing-actions-cell">
                               {tok.status === "active" ? (
-                                <RowMenu label={t("rowMenuAria", { p1: tok.label })} items={menuItems(tok)} />
+                                <RowMenu label={t("rowMenuAria", { label: tok.label })} items={menuItems(tok)} />
                               ) : (
                                 "—"
                               )}
@@ -610,7 +610,7 @@ export default function ConnectedAppsPage() {
   useEffect(load, [load]);
 
   function revoke(app: ConnectedApp) {
-    confirm(t("appRevokeConfirmTitle", { p1: app.name }), () => void doRevoke(app), {
+    confirm(t("appRevokeConfirmTitle", { app: app.name }), () => void doRevoke(app), {
       body: t("appRevokeBody"),
       confirmLabel: t("revokeButton"),
     });
@@ -620,7 +620,7 @@ export default function ConnectedAppsPage() {
     setBusyId(app.client_id);
     try {
       await api.delete(`/api/oauth/apps/${encodeURIComponent(app.client_id)}`);
-      toast(t("appRevokedToast", { p1: app.name }));
+      toast(t("appRevokedToast", { app: app.name }));
       load();
     } catch (e) {
       toast(e instanceof ApiError ? e.message : t("errRevoke"), "alert");
@@ -712,7 +712,7 @@ export default function ConnectedAppsPage() {
                         size="sm"
                         onClick={() => void revoke(a)}
                         disabled={busyId === a.client_id}
-                        aria-label={t("appRevokeAria", { p1: a.name })}
+                        aria-label={t("appRevokeAria", { app: a.name })}
                       >
                         {t("revokeButton")}
                       </Button>

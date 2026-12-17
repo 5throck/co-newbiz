@@ -464,7 +464,7 @@ export function OpportunityDetail() {
                   <span
                     className={`status-chip ${rec === "Go" ? "status-green" : rec === "Kill" ? "status-red" : "status-amber"}`}
                   >
-                    {t("screeningRecommendation", { p1: rec })}
+                    {t("screeningRecommendation", { recommendation: rec })}
                   </span>
                 );
               })()
@@ -473,7 +473,7 @@ export function OpportunityDetail() {
             )}
             {opp.synergy_score !== null && (
               <span className="block mt-1 text-[length:var(--fs-caption)]">
-                <strong>{t("synergyScorePoint", { p1: opp.synergy_score })}</strong>
+                <strong>{t("synergyScorePoint", { score: opp.synergy_score })}</strong>
                 <span className={opp.synergy_score_confirmed_at ? "" : "text-[color:var(--muted-fg)]"}>
                   {" "}
                   {opp.synergy_score_confirmed_at ? t("confirmedSuffix") : t("recommendedSuffix")}
@@ -702,7 +702,7 @@ export function OpportunityDetail() {
             <>
               {viewingVersion !== null && (
                 <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-1">
-                  {t("viewingPastVersion", { p1: viewingVersion })}{" "}
+                  {t("viewingPastVersion", { version: viewingVersion })}{" "}
                   <button
                     type="button"
                     className="btn-ghost btn-sm"
@@ -718,8 +718,8 @@ export function OpportunityDetail() {
               <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-1">
                 {viewingVersion === null &&
                   t("currentVersionMeta", {
-                    p1: sketchView.source === "llm" ? t("sourceAi") : t("sourceSynthesis"),
-                    p2: sketchView.created_at?.slice(0, 10) ?? "",
+                    source: sketchView.source === "llm" ? t("sourceAi") : t("sourceSynthesis"),
+                    date: sketchView.created_at?.slice(0, 10) ?? "",
                   })}
               </p>
               {viewingVersion === null && (
@@ -741,7 +741,7 @@ export function OpportunityDetail() {
           {sketchVersions.length > 0 && (
             <details className="mt-2">
               <summary className="cursor-pointer text-[length:var(--fs-caption)] text-[color:var(--accent)]">
-                {t("historySummary", { p1: sketchVersions.length })}
+                {t("historySummary", { count: sketchVersions.length })}
               </summary>
               {/* biome-ignore lint/a11y/useSemanticElements: keyboard-scroll affordance shared by every table-scroll region */}
               {/* biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable region must be keyboard-focusable */}

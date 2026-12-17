@@ -117,14 +117,14 @@ describe("dry-run-view-lib — 만료 칩(§13-3)과 비용 추정(§6.2)", () =
     expect(measured.costUsd).toBeCloseTo(0.01);
     expect(measured.noteKey).toBe("pages.flows.chips.costMeasuredNote");
     expect(koOf("pages.flows.chips.costMeasuredNote")).toContain("실측");
-    expect(measured.noteParams.p1).toBe("$0.04"); // 누계
-    expect(measured.noteParams.p2).toBe("4"); // llm 호출 수
-    expect(measured.noteParams.p3).toBe("$0.01"); // 회당
+    expect(measured.noteParams.cost).toBe("$0.04"); // 누계
+    expect(measured.noteParams.calls).toBe("4"); // llm 호출 수
+    expect(measured.noteParams.perCall).toBe("$0.01"); // 회당
     const unknown = estimateFromLedger(ledger({ llmCalls: 0, costUsd: null }));
     expect(unknown.basis).toBe("unknown");
     expect(unknown.costUsd).toBeNull();
     expect(unknown.noteKey).toBe("pages.flows.chips.costUnknownNote");
-    expect(unknown.noteParams.p1).toBe("1,500"); // fmtInt(DRY_RUN_MAX_TOKENS_UI) — 토큰 상한 안내
+    expect(unknown.noteParams.tokenCap).toBe("1,500"); // fmtInt(DRY_RUN_MAX_TOKENS_UI) — 토큰 상한 안내
     expect(koOf("pages.flows.chips.costUnknownNote")).toContain("토큰 상한");
   });
   test("비용 확인 문구는 catalog 키로 방출되며 execute 응답 meta.note와 동일 문장을 유지한다(§6.2)", () => {
@@ -270,8 +270,8 @@ describe("드라이런 화면 소스 — a11y·상호작용·경계 규약 (화�
     expect(koOf("pages.flows.dryRunSession.labelExpiry")).toBe("TTL 만료");
     expect(sessionPage).toContain('t("labelExpiry")');
     expect(sessionPage).toContain('t("createdValue"');
-    expect(koOf("pages.flows.dryRunSession.createdValue")).toContain("{p1}");
-    expect(koOf("pages.flows.dryRunSession.createdValue")).toContain("{p2}");
+    expect(koOf("pages.flows.dryRunSession.createdValue")).toContain("{createdAt}");
+    expect(koOf("pages.flows.dryRunSession.createdValue")).toContain("{createdBy}");
     // 제안 전용 문구는 배너 1곳 — 배지 줄·부제·패키지 노트에는 더 이상 없다.
     expect(sessionPage).not.toContain("proposalOnlyChip");
     expect(sessionPage.split('t("proposalOnlyBanner")').length - 1).toBe(1);
@@ -302,8 +302,8 @@ describe("드라이런 화면 소스 — a11y·상호작용·경계 규약 (화�
     // diff +N/−M — 색이 단독 채널이 아니다: 추가=녹색 칩, 삭제=적색 칩, 칩 문구에 수치 포함.
     expect(sessionPage).toContain('"status-chip status-approved">{t("diffAdded"');
     expect(sessionPage).toMatch(/status-chip status-rejected">\s*\{t\("diffRemoved"/);
-    expect(koOf("pages.flows.dryRunSession.diffAdded")).toBe("+{p1}줄 추가");
-    expect(koOf("pages.flows.dryRunSession.diffRemoved")).toBe("−{p1}줄 삭제");
+    expect(koOf("pages.flows.dryRunSession.diffAdded")).toBe("+{count}줄 추가");
+    expect(koOf("pages.flows.dryRunSession.diffRemoved")).toBe("−{count}줄 삭제");
     expect(koOf("pages.flows.dryRunSession.diffSame")).toBe("원본과 동일");
     // dirty 상태는 편집기 툴바(섹션 제목 옆)에 amber 칩으로 표시된다.
     expect(sessionPage).toMatch(/\{t\("dirtyChip"\)\}\s*<\/span>/); // 색 단독이 아니라 "저장 안 된 편집" 텍스트 라벨

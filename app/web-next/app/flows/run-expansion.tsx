@@ -22,8 +22,8 @@ export function RunExpansionRows({ run, colCount }: { run: ProcessRunRow; colCou
       <td colSpan={colCount}>
         <details className="mt-1 mb-1">
           <summary className="cursor-pointer text-[length:var(--fs-caption)] text-[color:var(--accent)]">
-            {t("detailsSummary", { p1: run.activities.length, p2: fmtDateTime(run.started_at) })}
-            {durMs !== null ? t("durationSuffix", { p1: fmtSeconds(durMs) }) : ""}
+            {t("detailsSummary", { activities: run.activities.length, startedAt: fmtDateTime(run.started_at) })}
+            {durMs !== null ? t("durationSuffix", { duration: fmtSeconds(durMs) }) : ""}
           </summary>
           {run.activities.length === 0 ? (
             <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("noActivities")}</p>
@@ -31,8 +31,8 @@ export function RunExpansionRows({ run, colCount }: { run: ProcessRunRow; colCou
             // biome-ignore lint/a11y/noNoninteractiveTabindex: a horizontally scrollable region must be keyboard-focusable
             // biome-ignore lint/a11y/useSemanticElements: the div is the styled keyboard-scroll container every table-scroll region uses (ADR-0088)
             <div className="table-scroll" role="region" aria-label={t("tableScrollRegion")} tabIndex={0}>
-              <table className="data-table table-fixed-pct tmin-40 mt-1" aria-label={t("tableAria", { p1: run.id })}>
-                <caption className="sr-only">{t("tableCaption", { p1: run.id })}</caption>
+              <table className="data-table table-fixed-pct tmin-40 mt-1" aria-label={t("tableAria", { runId: run.id })}>
+                <caption className="sr-only">{t("tableCaption", { runId: run.id })}</caption>
                 <ColGroup widths={EXPANSION_AGENT_COL_PCT} />
                 <thead>
                   <tr>
@@ -103,7 +103,10 @@ function ActivityRows({
                 <>
                   <code className="dd-item-id">{activity.activity_id}</code>
                   <span className="ml-1 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-                    {t("activitySummary", { p1: aChip.key ? tr(aChip.key) : aChip.label, p2: fmtSeconds(aDur) })}
+                    {t("activitySummary", {
+                      activity: aChip.key ? tr(aChip.key) : aChip.label,
+                      duration: fmtSeconds(aDur),
+                    })}
                   </span>
                 </>
               )}

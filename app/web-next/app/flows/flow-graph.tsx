@@ -457,7 +457,7 @@ export function FlowGraph({ stages, agentsByKey, markers, selectedStage, onSelec
           // 헬퍼(markerNote)로 로케일 해소 — 미지 마커만 페이로드 note 폴백.
           <details className="mt-1">
             <summary className="cursor-pointer" title={tg("markers.decisionRef")}>
-              {tg("markers.detailsSummary", { p1: markers.length })}
+              {tg("markers.detailsSummary", { count: markers.length })}
             </summary>
             <ul className="ml-4 mt-1 list-disc">
               {markers.map((m) => (

@@ -161,7 +161,7 @@ export function DryRunSessionsView() {
           </div>
           {purged !== null && purged > 0 && (
             <p role="status" className="mb-2 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-              {t("purgedNote", { p1: fmtInt(purged) })}
+              {t("purgedNote", { count: fmtInt(purged) })}
             </p>
           )}
           {status === "loading" && <PageState state="loading" rows={5} />}

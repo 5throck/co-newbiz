@@ -44,7 +44,7 @@ function MilestonesView() {
   const t = useTranslations("pages.projects.milestones");
   const tc = useTranslations("common");
   const statusText = (st: MilestoneStatus): string =>
-    st === "due_soon" ? t("statusDueSoon", { p1: DUE_SOON_DAYS }) : t(STATUS_META[st].key);
+    st === "due_soon" ? t("statusDueSoon", { days: DUE_SOON_DAYS }) : t(STATUS_META[st].key);
   const { id } = useParams<{ id: string }>();
   const { toast } = useToast();
   const { me } = useAuth();
@@ -85,7 +85,7 @@ function MilestonesView() {
       setSuggestions(r.data.suggestions);
       toast(r.data.source === "llm" ? t("suggestLlmToast") : t("suggestFallbackToast"));
     } catch (e) {
-      toast(e instanceof Error ? t("suggestFailedPrefix", { p1: e.message }) : t("suggestFailed"));
+      toast(e instanceof Error ? t("suggestFailedPrefix", { error: e.message }) : t("suggestFailed"));
     } finally {
       setSuggestBusy(false);
     }
@@ -98,11 +98,11 @@ function MilestonesView() {
         category: sg.category,
         due_date: sg.due_date,
       });
-      toast(t("suggestAddedToast", { p1: sg.title }));
+      toast(t("suggestAddedToast", { title: sg.title }));
       setSuggestions((cur) => (cur ? cur.filter((x) => x.title !== sg.title) : cur));
       load();
     } catch (e) {
-      toast(e instanceof Error ? t("createFailedPrefix", { p1: e.message }) : tc("errors.createFailed"));
+      toast(e instanceof Error ? t("createFailedPrefix", { error: e.message }) : tc("errors.createFailed"));
     }
   }
 
@@ -158,7 +158,7 @@ function MilestonesView() {
       setForm({ ...form, title: "", due_date: "", owner: "", notes: "" });
       load();
     } catch (err) {
-      toast(err instanceof Error ? t("createFailedPrefix", { p1: err.message }) : tc("errors.createFailed"));
+      toast(err instanceof Error ? t("createFailedPrefix", { error: err.message }) : tc("errors.createFailed"));
     } finally {
       setBusy(false);
     }
@@ -171,7 +171,7 @@ function MilestonesView() {
       });
       load();
     } catch (e) {
-      toast(e instanceof Error ? t("updateFailedPrefix", { p1: e.message }) : t("updateFailed"));
+      toast(e instanceof Error ? t("updateFailedPrefix", { error: e.message }) : t("updateFailed"));
     }
   }
 
@@ -185,11 +185,11 @@ function MilestonesView() {
             toast(t("deletedToast"));
             load();
           } catch (e) {
-            toast(e instanceof Error ? t("deleteFailedPrefix", { p1: e.message }) : tc("errors.deleteFailed"));
+            toast(e instanceof Error ? t("deleteFailedPrefix", { error: e.message }) : tc("errors.deleteFailed"));
           }
         })();
       },
-      { body: t("deleteBody", { p1: r.title }), confirmLabel: tc("delete") },
+      { body: t("deleteBody", { title: r.title }), confirmLabel: tc("delete") },
     );
   }
 
@@ -203,13 +203,13 @@ function MilestonesView() {
       );
       toast(
         t("importToast", {
-          p1: r.data.added,
-          p2: r.data.skipped > 0 ? t("importSkippedSuffix", { p1: r.data.skipped }) : "",
+          count: r.data.added,
+          skippedDetail: r.data.skipped > 0 ? t("importSkippedSuffix", { count: r.data.skipped }) : "",
         }),
       );
       load();
     } catch (e) {
-      toast(e instanceof Error ? t("importFailedPrefix", { p1: e.message }) : t("importFailed"));
+      toast(e instanceof Error ? t("importFailedPrefix", { error: e.message }) : t("importFailed"));
     } finally {
       setImporting(false);
     }
@@ -240,10 +240,10 @@ function MilestonesView() {
 
       {summary && summary.total > 0 && (
         <p className="text-[length:var(--fs-caption)] mb-2" data-testid="milestone-summary">
-          <span className="status-chip status-gray">{t("chipTotal", { p1: summary.total })}</span>{" "}
-          <span className="status-chip status-red">{t("chipOverdue", { p1: summary.overdue })}</span>{" "}
-          <span className="status-chip status-amber">{t("chipDueSoon", { p1: summary.due_soon })}</span>{" "}
-          <span className="status-chip status-green">{t("chipDone", { p1: summary.done })}</span>
+          <span className="status-chip status-gray">{t("chipTotal", { count: summary.total })}</span>{" "}
+          <span className="status-chip status-red">{t("chipOverdue", { count: summary.overdue })}</span>{" "}
+          <span className="status-chip status-amber">{t("chipDueSoon", { count: summary.due_soon })}</span>{" "}
+          <span className="status-chip status-green">{t("chipDone", { count: summary.done })}</span>
         </p>
       )}
 
@@ -257,13 +257,16 @@ function MilestonesView() {
             <h2 className=" mb-2">
               <span className={`status-chip ${STATUS_META[s].cls}`}>{statusText(s)}</span>{" "}
               <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-                {t("countSuffix", { p1: (grouped.get(s) ?? []).length })}
+                {t("countSuffix", { count: (grouped.get(s) ?? []).length })}
               </span>
             </h2>
             {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a horizontally scrollable region must be keyboard-focusable */}
             {/* biome-ignore lint/a11y/useSemanticElements: the div is the styled keyboard-scroll container every table-scroll region uses (ADR-0088) */}
             <div className="table-scroll" role="region" aria-label={t("tableScrollRegion")} tabIndex={0}>
-              <table className="data-table table-fixed-pct tmin-56" aria-label={t("tableAria", { p1: statusText(s) })}>
+              <table
+                className="data-table table-fixed-pct tmin-56"
+                aria-label={t("tableAria", { status: statusText(s) })}
+              >
                 <caption className="sr-only">{t("tableCaption")}</caption>
                 <ColGroup widths={MILESTONE_COL_PCT} />
                 <thead>
@@ -311,7 +314,7 @@ function MilestonesView() {
                           <label>
                             <input
                               type="checkbox"
-                              aria-label={t("doneAria", { p1: r.title })}
+                              aria-label={t("doneAria", { title: r.title })}
                               checked={r.done_at != null}
                               onChange={() => void toggleDone(r)}
                             />
@@ -416,9 +419,9 @@ function MilestonesView() {
                   <strong>{sg.title}</strong>
                   <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] ml-1">
                     {t("suggestMeta", {
-                      p1: CATEGORY_KEY[sg.category] ? t(CATEGORY_KEY[sg.category]) : sg.category,
-                      p2: sg.due_date,
-                      p3: sg.reason,
+                      category: CATEGORY_KEY[sg.category] ? t(CATEGORY_KEY[sg.category]) : sg.category,
+                      dueDate: sg.due_date,
+                      reason: sg.reason,
                     })}
                   </span>
                   {canAct && (

@@ -88,12 +88,12 @@ function DealCard({ card: c, paused }: { card: BoardCard; paused?: PausedInfo })
               with no recorded activity renders nothing here: its registration date
               is already shown and must not pose as activity. */}
           {c.activityText && (
-            <span className="col-date tabular-nums">{t("pages.deals.activityOn", { p1: c.activityText })}</span>
+            <span className="col-date tabular-nums">{t("pages.deals.activityOn", { activity: c.activityText })}</span>
           )}
         </span>
         {paused && (
           <span className="funnel-card-meta" style={{ color: "var(--amber-fg)" }}>
-            {t("pages.deals.pausedWarning", { p1: paused.reason })}
+            {t("pages.deals.pausedWarning", { reason: paused.reason })}
             {paused.link && (
               <>
                 {" "}

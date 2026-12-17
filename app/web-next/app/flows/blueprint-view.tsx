@@ -248,7 +248,7 @@ export function BlueprintView({ blueprint }: { blueprint: FlowsBlueprint }) {
               </FilterChip>
               {selectedStage && (
                 <FilterChip selected={false} onClick={() => selectStage(null)}>
-                  {t("clearStage", { p1: selectedStage })}
+                  {t("clearStage", { stage: selectedStage })}
                 </FilterChip>
               )}
             </span>
@@ -330,7 +330,7 @@ export function BlueprintView({ blueprint }: { blueprint: FlowsBlueprint }) {
                               </p>
                             )}
                             <p className="mb-1">
-                              <strong>{t("sourcePrompts", { p1: activity.prompts.length })}</strong>
+                              <strong>{t("sourcePrompts", { count: activity.prompts.length })}</strong>
                               {hasDynamic && (
                                 <span className="status-chip status-not-started ml-1">{t("includesDynamic")}</span>
                               )}
@@ -356,7 +356,7 @@ export function BlueprintView({ blueprint }: { blueprint: FlowsBlueprint }) {
                             ) : (
                               <>
                                 <p className="mt-1">
-                                  <strong>{t("recentRunsCount", { p1: runs.length })}</strong>
+                                  <strong>{t("recentRunsCount", { count: runs.length })}</strong>
                                 </p>
                                 {/* biome-ignore lint/a11y/useSemanticElements: the div is the styled keyboard-scroll container every table-scroll region uses (ADR-0088) */}
                                 <div
@@ -368,9 +368,11 @@ export function BlueprintView({ blueprint }: { blueprint: FlowsBlueprint }) {
                                 >
                                   <table
                                     className="data-table table-fixed-pct tmin-40 mb-1"
-                                    aria-label={t("recentRunsAria", { p1: activity.id })}
+                                    aria-label={t("recentRunsAria", { activityId: activity.id })}
                                   >
-                                    <caption className="sr-only">{t("recentRunsCaption", { p1: activity.id })}</caption>
+                                    <caption className="sr-only">
+                                      {t("recentRunsCaption", { activityId: activity.id })}
+                                    </caption>
                                     <ColGroup widths={RECENT_RUN_COL_PCT} />
                                     <thead>
                                       <tr>
@@ -434,7 +436,7 @@ export function BlueprintView({ blueprint }: { blueprint: FlowsBlueprint }) {
                                 <strong>{agent.name}</strong>
                               </p>
                               <p className="mb-0 text-[color:var(--muted-fg)]">{agent.role || t("roleUnspecified")}</p>
-                              <p className="mb-0">{t("domainLabel", { p1: agent.domain ?? "—" })}</p>
+                              <p className="mb-0">{t("domainLabel", { domain: agent.domain ?? "—" })}</p>
                             </div>
                           </details>
                         ) : (
@@ -502,7 +504,7 @@ export function BlueprintView({ blueprint }: { blueprint: FlowsBlueprint }) {
         {/* §4.1-3 각주 — 동적 항목 귀속 설명. */}
         <p className="mt-1 mb-0 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
           {t("footnotePrefix")} <span className="status-chip status-not-started">{t("dynamicChip")}</span>{" "}
-          {t("footnoteTail", { p1: fmtInt(dynamicPromptCount) })}
+          {t("footnoteTail", { count: fmtInt(dynamicPromptCount) })}
         </p>
       </section>
 

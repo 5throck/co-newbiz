@@ -229,7 +229,7 @@ export default function PartnershipPage() {
 
       <section className="market-section mb-3" aria-label={t("partnerSection")}>
         <div className="section-toolbar">
-          <h2 className=" font-semibold">{t("partnerHeading", { p1: data?.partners.length ?? 0 })}</h2>
+          <h2 className=" font-semibold">{t("partnerHeading", { count: data?.partners.length ?? 0 })}</h2>
         </div>
         {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a horizontally scrollable region must be keyboard-focusable */}
         {/* biome-ignore lint/a11y/useSemanticElements: the div is the styled keyboard-scroll container every table-scroll region uses (ADR-0088) */}
@@ -270,7 +270,7 @@ export default function PartnershipPage() {
                     </span>
                   </td>
                   <td>{p.nda_signed === 1 ? t("ndaSigned") : t("ndaUnsigned")}</td>
-                  <td>{t("countSuffix", { p1: p.findings.length })}</td>
+                  <td>{t("countSuffix", { count: p.findings.length })}</td>
                   <td>
                     {canAct && (
                       <span className="flex gap-1">
@@ -284,7 +284,7 @@ export default function PartnershipPage() {
                               () => {
                                 void send("delete", `/partners/${p.id}`);
                               },
-                              { body: t("deletePartnerBody", { p1: p.name }), confirmLabel: tc("delete") },
+                              { body: t("deletePartnerBody", { partner: p.name }), confirmLabel: tc("delete") },
                             )
                           }
                         >
@@ -420,7 +420,7 @@ export default function PartnershipPage() {
               {/* biome-ignore lint/a11y/useSemanticElements: the div is the styled keyboard-scroll container every table-scroll region uses (ADR-0088) */}
               <div className="table-scroll" role="region" aria-label={t("tableScrollRegion")} tabIndex={0}>
                 <table className="data-table">
-                  <caption className="sr-only">{t("findingTableCaption", { p1: p.name })}</caption>
+                  <caption className="sr-only">{t("findingTableCaption", { partner: p.name })}</caption>
                   <thead>
                     <tr>
                       <th scope="col">{t("colWorkstream")}</th>
@@ -536,7 +536,7 @@ export default function PartnershipPage() {
       </section>
 
       <section className="market-section" aria-label={t("termSection")}>
-        <h2 className=" font-semibold mb-2">{t("termHeading", { p1: data?.terms.length ?? 0 })}</h2>
+        <h2 className=" font-semibold mb-2">{t("termHeading", { count: data?.terms.length ?? 0 })}</h2>
         {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a horizontally scrollable region must be keyboard-focusable */}
         {/* biome-ignore lint/a11y/useSemanticElements: the div is the styled keyboard-scroll container every table-scroll region uses (ADR-0088) */}
         <div className="table-scroll" role="region" aria-label={t("tableScrollRegion")} tabIndex={0}>
@@ -591,7 +591,7 @@ export default function PartnershipPage() {
                             () => {
                               void send("delete", `/jv-terms/${term.id}`);
                             },
-                            { body: t("deleteTermBody", { p1: term.partner_name }), confirmLabel: tc("delete") },
+                            { body: t("deleteTermBody", { partner: term.partner_name }), confirmLabel: tc("delete") },
                           )
                         }
                       >

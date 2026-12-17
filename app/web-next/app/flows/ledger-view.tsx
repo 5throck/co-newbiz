@@ -379,7 +379,7 @@ export function LedgerView({
               <FilterChip selected={filters.window === "30d"} onClick={() => applyFilters({ window: "30d" })}>{t("window30d")}</FilterChip>
             </span>
           }
-          summary={<span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("basisWindow", { p1: windowKey ? t(windowKey) : (summary?.window ?? "—") })}</span>}
+          summary={<span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("basisWindow", { window: windowKey ? t(windowKey) : (summary?.window ?? "—") })}</span>}
         />
         <div className="flex flex-wrap gap-2">
           <SummaryCard label={t("callsCount")} value={fmtInt(summary?.llmCalls ?? 0)} />
@@ -392,12 +392,12 @@ export function LedgerView({
           <SummaryCard
             label={t("tokensSum")}
             value={fmtInt((summary?.inputTokens ?? 0) + (summary?.outputTokens ?? 0) + (summary?.cacheReadTokens ?? 0) + (summary?.cacheWriteTokens ?? 0))}
-            sub={summary && summary.estimatedCalls > 0 ? t("estimatedIncluded", { p1: fmtInt(summary.estimatedCalls) }) : undefined}
+            sub={summary && summary.estimatedCalls > 0 ? t("estimatedIncluded", { count: fmtInt(summary.estimatedCalls) }) : undefined}
           />
           <SummaryCard
             label={t("costSum")}
             value={fmtUsd(summary?.costUsd ?? 0)}
-            sub={summary && summary.unpricedCalls > 0 ? t("unpricedExcluded", { p1: fmtInt(summary.unpricedCalls) }) : undefined}
+            sub={summary && summary.unpricedCalls > 0 ? t("unpricedExcluded", { count: fmtInt(summary.unpricedCalls) }) : undefined}
           />
         </div>
 
@@ -408,13 +408,13 @@ export function LedgerView({
           <div className="mb-1 flex flex-wrap items-baseline gap-x-2">
             <h3 className="m-0 text-[length:var(--fs-body)] font-semibold">{t("chartTitle")}</h3>
             <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-              {t("basisWindow", { p1: windowKey ? t(windowKey) : (summary?.window ?? "—") })}
+              {t("basisWindow", { window: windowKey ? t(windowKey) : (summary?.window ?? "—") })}
             </span>
           </div>
           <EChart
             option={chartOption(buckets, t, { ok: chartTheme.statusOk, failed: chartTheme.statusFailed })}
             height={260}
-            ariaLabel={t("chartAria", { p1: windowKey ? t(windowKey) : (summary?.window ?? "—") })}
+            ariaLabel={t("chartAria", { window: windowKey ? t(windowKey) : (summary?.window ?? "—") })}
           />
           <details className="mt-1">
             <summary className="cursor-pointer text-[length:var(--fs-caption)] text-[color:var(--accent)]">{t("viewAsTable")}</summary>
@@ -463,7 +463,7 @@ export function LedgerView({
           }
         />
         {dryRunNote && !filters.excludeDryRun && (
-          <p className="mb-2 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("dryRunNotePrefix", { p1: dryRunNote })}</p>
+          <p className="mb-2 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("dryRunNotePrefix", { note: dryRunNote })}</p>
         )}
         {runs !== null && runs.length === 0 ? (
           !llmConfigured ? (
@@ -682,7 +682,7 @@ export function LedgerView({
           </div>
         )}
         <p className="mt-1 mb-0 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-          {t("llmTokensNote", { p1: fmtInt(llmRows?.length ?? 0), p2: fmtInt(totalTokensSum) })}
+          {t("llmTokensNote", { records: fmtInt(llmRows?.length ?? 0), tokens: fmtInt(totalTokensSum) })}
         </p>
         {nextBefore.llmCalls && (
           <button type="button" className="btn-ghost btn-sm mt-2" disabled={busyLlm} onClick={() => void loadMore("llmCalls")}>

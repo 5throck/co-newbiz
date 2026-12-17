@@ -153,18 +153,18 @@ export function TargetDetailView() {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <span className={`status-chip ${scoreChip(scores.financial.score)}`} title={tr("financialScoreTitle")}>
-              {tr("financialScore", { p1: scores.financial.score ?? "—" })}
+              {tr("financialScore", { score: scores.financial.score ?? "—" })}
             </span>
             <span className={`status-chip ${scoreChip(scores.technical.score)}`} title={tr("technicalScoreTitle")}>
-              {tr("technicalScore", { p1: scores.technical.score ?? "—" })}
+              {tr("technicalScore", { score: scores.technical.score ?? "—" })}
             </span>
             <span className={`status-chip ${scoreChip(scores.combined)}`} title={tr("combinedScoreTitle")}>
               {tr("combinedPrefix")}{" "}
-              {scores.combined != null ? tr("scoreOf100", { p1: scores.combined }) : tr("scorePending")}
+              {scores.combined != null ? tr("scoreOf100", { score: scores.combined }) : tr("scorePending")}
             </span>
             {t.exclusion_reason && (
               <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-                {tr("exclusionReason", { p1: t.exclusion_reason })}
+                {tr("exclusionReason", { reason: t.exclusion_reason })}
               </span>
             )}
           </div>
@@ -267,7 +267,7 @@ export function TargetDetailView() {
                 type="button"
                 className="btn-ghost btn-sm"
                 onClick={() =>
-                  confirm(tr("deleteConfirmTitle", { p1: t.company_name }), () => void deleteTarget(), {
+                  confirm(tr("deleteConfirmTitle", { company: t.company_name }), () => void deleteTarget(), {
                     body: tr("deleteConfirmBody"),
                     confirmLabel: tc("delete"),
                   })
