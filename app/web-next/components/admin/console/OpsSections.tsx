@@ -112,9 +112,9 @@ export function DatabasePanel({ ctx }: { ctx: AdminConsoleState }) {
             <p>{tc("loading")}</p>
           ) : (
             <p className="mb-1 text-[length:var(--fs-body)]">
-              {t("migrationSummary", { p1: dbOverview.migrations.applied_count })}
+              {t("migrationSummary", { count: dbOverview.migrations.applied_count })}
               {dbOverview.migrations.latest &&
-                ` · ${t("migrationLatest", { p1: dbOverview.migrations.latest.filename, p2: formatDateTime(dbOverview.migrations.latest.applied_at, locale) })}`}
+                ` · ${t("migrationLatest", { filename: dbOverview.migrations.latest.filename, at: formatDateTime(dbOverview.migrations.latest.applied_at, locale) })}`}
             </p>
           )}
           <p className="mb-3 text-[color:var(--muted-fg)] text-[length:var(--fs-body)]">{t("backupNote")}</p>
@@ -162,9 +162,9 @@ export function DatabasePanel({ ctx }: { ctx: AdminConsoleState }) {
                         <td>
                           {e.policy
                             ? t("policySummary", {
-                                p1: columnLabel(e.table, e.policy.basis),
-                                p2: e.policy.retention_months,
-                                p3: t(`handling_${e.handling}`),
+                                basis: columnLabel(e.table, e.policy.basis),
+                                months: e.policy.retention_months,
+                                handling: t(`handling_${e.handling}`),
                               })
                             : t("noPolicy")}
                         </td>
@@ -232,7 +232,7 @@ export function DatabasePanel({ ctx }: { ctx: AdminConsoleState }) {
                               <button
                                 type="button"
                                 className="btn-ghost btn-sm"
-                                aria-label={t("editRowAria", { p1: name })}
+                                aria-label={t("editRowAria", { policy: name })}
                                 onClick={() => {
                                   setTableKey(r.table_key);
                                   setBasis(r.basis);
@@ -245,7 +245,7 @@ export function DatabasePanel({ ctx }: { ctx: AdminConsoleState }) {
                             <button
                               type="button"
                               className="btn-danger btn-sm"
-                              aria-label={t("removeRowAria", { p1: name })}
+                              aria-label={t("removeRowAria", { policy: name })}
                               onClick={() => removeRetentionPolicy(r.table_key)}
                             >
                               {tc("delete")}
@@ -332,7 +332,7 @@ export function DatabasePanel({ ctx }: { ctx: AdminConsoleState }) {
             <p role="status" aria-live="polite" className="m-0 text-[length:var(--fs-body)]">
               {preview.state === "ready" &&
                 preview.count !== null &&
-                t("impactPreview", { p1: preview.count.toLocaleString(locale) })}
+                t("impactPreview", { count: preview.count.toLocaleString(locale) })}
               {preview.state === "loading" && t("impactLoading")}
               {preview.state === "error" && t("impactError")}
               {preview.state === "idle" && <span className="text-[color:var(--muted-fg)]">{t("impactIdle")}</span>}
@@ -340,7 +340,7 @@ export function DatabasePanel({ ctx }: { ctx: AdminConsoleState }) {
             {editingKey && (
               <p role="status" className="m-0 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
                 {t("editingNotice", {
-                  p1: (() => {
+                  policy: (() => {
                     const label = eligibleByKey.get(editingKey)?.label;
                     return label ? pickLabel(label) || editingKey : editingKey;
                   })(),

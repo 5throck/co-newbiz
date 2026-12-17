@@ -122,7 +122,12 @@ export function GovernancePanel({ ctx }: { ctx: AdminConsoleState }) {
       const res = await api.post<GovSyncResult>("/api/admin/governance/sync", {});
       setSync(res.data);
       setNotice(
-        t("syncDone", { p1: res.data.inserted, p2: res.data.superseded, p3: res.data.updated, p4: res.data.unchanged }),
+        t("syncDone", {
+          added: res.data.inserted,
+          superseded: res.data.superseded,
+          updated: res.data.updated,
+          unchanged: res.data.unchanged,
+        }),
       );
       const list = await api.get<GovernanceDocRow[]>("/api/admin/governance");
       setFresh(list.data);
@@ -202,12 +207,12 @@ export function GovernancePanel({ ctx }: { ctx: AdminConsoleState }) {
             {sync && (
               <section role="status" aria-live="polite" className="market-section mb-3">
                 {sync.orphans.length > 0 && (
-                  <p className="text-[length:var(--fs-caption)]">{t("orphansNote", { p1: sync.orphans.length })}</p>
+                  <p className="text-[length:var(--fs-caption)]">{t("orphansNote", { count: sync.orphans.length })}</p>
                 )}
                 {sync.findings.length > 0 && (
                   <>
                     <h3 className="text-[length:var(--fs-body)] font-semibold mb-1">
-                      {t("findingsHeading", { p1: sync.findings.length })}
+                      {t("findingsHeading", { count: sync.findings.length })}
                     </h3>
                     <ul className="text-[length:var(--fs-caption)]">
                       {sync.findings.map((f) => (
@@ -216,7 +221,7 @@ export function GovernancePanel({ ctx }: { ctx: AdminConsoleState }) {
                             {f.severity === "error" ? t("findingNotRegistered") : t("findingIncomplete")}
                           </span>{" "}
                           <span className="font-mono">{f.path}</span> —{" "}
-                          {t("findingMissing", { p1: missingText(f.missing) })}
+                          {t("findingMissing", { missing: missingText(f.missing) })}
                         </li>
                       ))}
                     </ul>
@@ -256,7 +261,7 @@ export function GovernancePanel({ ctx }: { ctx: AdminConsoleState }) {
                             <div>
                               {g.superseded_by ? (
                                 <span className="status-chip status-not-started">
-                                  {t("superseded", { p1: g.superseded_by })}
+                                  {t("superseded", { supersededBy: g.superseded_by })}
                                 </span>
                               ) : null}
                             </div>
@@ -271,7 +276,7 @@ export function GovernancePanel({ ctx }: { ctx: AdminConsoleState }) {
                           <td>{label("govEnforce", g.enforceability)}</td>
                           <td>{label("govOwner", g.owner_agent)}</td>
                           <td>
-                            <span className="mono-num">{t("waiverCount", { p1: g.active_waivers ?? 0 })}</span>
+                            <span className="mono-num">{t("waiverCount", { count: g.active_waivers ?? 0 })}</span>
                             {g.waiver_concentrated && (
                               <span className="status-chip status-amber ml-1" title={t("waiverConcentratedNote")}>
                                 {t("waiverConcentrated")}

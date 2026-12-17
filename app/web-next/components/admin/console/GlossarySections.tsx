@@ -103,15 +103,15 @@ export function GlossaryLintPanel({ ctx }: { ctx: AdminConsoleState }) {
             <p>{t("scanning")}</p>
           ) : lintQueue.undefined.length === 0 ? (
             <p className="text-[color:var(--muted-fg)] italic">
-              {t("lintEmpty", { p1: lintQueue.scanned_files, p2: lintQueue.known_count })}
+              {t("lintEmpty", { files: lintQueue.scanned_files, terms: lintQueue.known_count })}
             </p>
           ) : (
             <>
               <p>
                 {t("lintSummary", {
-                  p1: lintQueue.scanned_files,
-                  p2: lintQueue.known_count,
-                  p3: lintQueue.undefined.length,
+                  files: lintQueue.scanned_files,
+                  terms: lintQueue.known_count,
+                  candidates: lintQueue.undefined.length,
                 })}
               </p>
               {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a horizontally scrollable region must be keyboard-focusable */}
@@ -251,7 +251,7 @@ export function GlossaryFormPanel({ ctx }: { ctx: AdminConsoleState }) {
         owner: draft.owner,
         aliases,
       });
-      setNotice(t("createdNotice", { p1: res.key, p2: res.file }));
+      setNotice(t("createdNotice", { key: res.key, file: res.file }));
       setDraft(EMPTY_DRAFT);
       setKeyTouched(false);
       setAliasDraft("");
@@ -326,7 +326,7 @@ export function GlossaryFormPanel({ ctx }: { ctx: AdminConsoleState }) {
                   }}
                 >
                   {" "}
-                  {t("keyResetSuggestion", { p1: suggested })}
+                  {t("keyResetSuggestion", { key: suggested })}
                 </button>
               )}
             </p>
@@ -381,7 +381,7 @@ export function GlossaryFormPanel({ ctx }: { ctx: AdminConsoleState }) {
                     <button
                       type="button"
                       className="btn-ghost"
-                      aria-label={t("aliasRemoveAria", { p1: alias })}
+                      aria-label={t("aliasRemoveAria", { alias: alias })}
                       onClick={() => patch({ aliases: draft.aliases.filter((a) => a !== alias) })}
                     >
                       ×
@@ -424,10 +424,10 @@ export function GlossaryFormPanel({ ctx }: { ctx: AdminConsoleState }) {
                 {duplicates.map((d) => (
                   <li key={`${d.field}-${d.value}-${d.entryKey}`}>
                     {t("dupItem", {
-                      p1: fieldLabel(d.field),
-                      p2: d.value,
-                      p3: d.entryKey,
-                      p4: fieldLabel(d.entryField),
+                      field: fieldLabel(d.field),
+                      value: d.value,
+                      term: d.entryKey,
+                      entryField: fieldLabel(d.entryField),
                     })}
                   </li>
                 ))}

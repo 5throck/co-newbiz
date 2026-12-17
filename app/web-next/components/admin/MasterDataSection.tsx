@@ -171,12 +171,12 @@ export function MasterDataSection() {
       if (editingId) {
         await api.put("/api/admin/master-data", { table: tab, id: editingId, fields: newFields });
         setNotice(
-          t("codeUpdated", { p1: tableName, p2: newFields.iso_code || newFields.code || newFields.name_ko || "" }),
+          t("codeUpdated", { table: tableName, code: newFields.iso_code || newFields.code || newFields.name_ko || "" }),
         );
       } else {
         await api.post("/api/admin/master-data", { table: tab, fields: newFields });
         setNotice(
-          t("codeAdded", { p1: tableName, p2: newFields.iso_code || newFields.code || newFields.name_ko || "" }),
+          t("codeAdded", { table: tableName, code: newFields.iso_code || newFields.code || newFields.name_ko || "" }),
         );
       }
       resetForm();
@@ -196,7 +196,7 @@ export function MasterDataSection() {
       if (err instanceof ApiError && err.code === "referenced_row") {
         const refs = (err.details?.references as Array<{ table: string; count: number }> | undefined) ?? [];
         const usage = refs.map((r) => `${r.table} (${r.count})`).join(", ");
-        setError(t("referencedRow", { p1: usage }));
+        setError(t("referencedRow", { usage: usage }));
       } else {
         setError(err instanceof Error ? err.message : tc("errors.deleteFailed"));
       }
@@ -294,7 +294,7 @@ export function MasterDataSection() {
                 {/* biome-ignore lint/a11y/useSemanticElements: the div is the styled keyboard-scroll container every table-scroll region uses (ADR-0088) */}
                 <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
                   <table className="data-table list-table list-wide">
-                    <caption className="sr-only">{t("tableCaption", { p1: tableName })}</caption>
+                    <caption className="sr-only">{t("tableCaption", { table: tableName })}</caption>
                     <thead>
                       <tr>
                         <th scope="col">{t("colKsic")}</th>
@@ -318,7 +318,7 @@ export function MasterDataSection() {
                           <td>{e.profile ? t("profileYes") : "—"}</td>
                           <td>
                             {e.matched_by === "alias"
-                              ? t("matchAlias", { p1: e.alias ?? "" })
+                              ? t("matchAlias", { alias: e.alias ?? "" })
                               : e.matched_by === "name"
                                 ? t("matchName")
                                 : "—"}
@@ -356,7 +356,7 @@ export function MasterDataSection() {
               />
             </div>
             {data.rows.length === 0 ? (
-              <p className="text-[color:var(--muted-fg)] italic">{t("emptyTable", { p1: tableName })}</p>
+              <p className="text-[color:var(--muted-fg)] italic">{t("emptyTable", { table: tableName })}</p>
             ) : filteredRows.length === 0 ? (
               <p className="text-[color:var(--muted-fg)] italic">{t("noMatch")}</p>
             ) : (
@@ -365,7 +365,7 @@ export function MasterDataSection() {
                 {/* biome-ignore lint/a11y/useSemanticElements: the div is the styled keyboard-scroll container every table-scroll region uses (ADR-0088) */}
                 <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
                   <table className="data-table list-table list-wide">
-                    <caption className="sr-only">{t("tableCaption", { p1: tableName })}</caption>
+                    <caption className="sr-only">{t("tableCaption", { table: tableName })}</caption>
                     <thead>
                       <tr>
                         {shownCols.map((c) => (
@@ -392,7 +392,7 @@ export function MasterDataSection() {
                                 <button
                                   type="button"
                                   className="btn-ghost btn-sm"
-                                  aria-label={t("editRowAria", { p1: nameOf(row) })}
+                                  aria-label={t("editRowAria", { name: nameOf(row) })}
                                   onClick={() => startEdit(row)}
                                 >
                                   {t("editRowButton")}
@@ -400,10 +400,10 @@ export function MasterDataSection() {
                                 <button
                                   type="button"
                                   className="btn-danger btn-sm"
-                                  aria-label={t("deleteAria", { p1: nameOf(row) })}
+                                  aria-label={t("deleteAria", { name: nameOf(row) })}
                                   title={t("deleteRowTitle")}
                                   onClick={() =>
-                                    confirm(t("deleteRowConfirmTitle", { p1: tableName }), () => deleteRow(row), {
+                                    confirm(t("deleteRowConfirmTitle", { table: tableName }), () => deleteRow(row), {
                                       body: t("deleteRowBody"),
                                     })
                                   }
@@ -439,7 +439,7 @@ export function MasterDataSection() {
               <input
                 key={c}
                 type="text"
-                aria-label={t("fieldValueAria", { p1: colName(c) })}
+                aria-label={t("fieldValueAria", { field: colName(c) })}
                 placeholder={colName(c)}
                 value={newFields[c] ?? ""}
                 onChange={(e) => setNewFields((prev) => ({ ...prev, [c]: e.target.value }))}

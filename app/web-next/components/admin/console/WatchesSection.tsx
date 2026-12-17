@@ -127,7 +127,7 @@ export function WatchesSection() {
                     )}
                   </td>
                   <td className="cell-truncate">{w.user_id}</td>
-                  <td>{t("rulesCount", { p1: w.enabled_rule_count, p2: w.rule_count })}</td>
+                  <td>{t("rulesCount", { enabled: w.enabled_rule_count, total: w.rule_count })}</td>
                   <td>
                     {w.enabled ? (
                       <span className="inline-flex items-center gap-[0.3rem] px-[0.55rem] py-[0.15rem] rounded-full text-[length:var(--fs-caption)] bg-[color:var(--green-bg)] text-[color:var(--green-fg)]">
@@ -145,7 +145,7 @@ export function WatchesSection() {
                   </td>
                   <td className="sizing-actions-cell">
                     <RowMenu
-                      label={t("menuAria", { p1: w.project?.project_no ?? w.id })}
+                      label={t("menuAria", { watch: w.project?.project_no ?? w.id })}
                       items={[
                         { key: "rules", label: t("rulesManage"), onSelect: () => setRulesWatch(w) },
                         w.enabled

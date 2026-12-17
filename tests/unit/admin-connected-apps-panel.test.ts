@@ -172,9 +172,9 @@ describe("§ fleet table (P2 Report standard)", () => {
   });
 
   test("연결 사용자 cell renders the server-derived count (never recomputed client-side)", () => {
-    expect(SECTION).toMatch(/t\("userCount", \{ p1: a\.authorized_users \}\)/);
+    expect(SECTION).toMatch(/t\("userCount", \{ count: a\.authorized_users \}\)/);
     expect(SECTION).toContain('className="tabular-nums"');
-    expect(koOf("admin.connectedApps.userCount")).toBe("{p1, plural, other {#명}}");
+    expect(koOf("admin.connectedApps.userCount")).toBe("{count, plural, other {#명}}");
   });
 
   test("중단 일시 cell: compact date-time, — while operating", () => {
@@ -185,17 +185,17 @@ describe("§ fleet table (P2 Report standard)", () => {
 describe("row actions + confirm flow (the house commitment pattern)", () => {
   test("one action per row, state-dependent: danger 중단 when running, ghost 시작 when stopped", () => {
     expect(SECTION).toMatch(
-      /<Button\n?\s*variant="danger"\n?\s*size="sm"\n?\s*aria-label=\{t\("stopButtonAria", \{ p1: a\.name \}\)\}/,
+      /<Button\n?\s*variant="danger"\n?\s*size="sm"\n?\s*aria-label=\{t\("stopButtonAria", \{ app: a\.name \}\)\}/,
     );
     expect(SECTION).toMatch(
-      /<Button\n?\s*variant="ghost"\n?\s*size="sm"\n?\s*aria-label=\{t\("startButtonAria", \{ p1: a\.name \}\)\}/,
+      /<Button\n?\s*variant="ghost"\n?\s*size="sm"\n?\s*aria-label=\{t\("startButtonAria", \{ app: a\.name \}\)\}/,
     );
     expect(SECTION.match(/<Button/g)?.length).toBe(2); // exactly the two variants — no third action
     expect(SECTION).toMatch(/useConfirm\(\)/);
   });
 
   test("중단 confirm carries both consequences (immediate revocation; no silent resume after 시작)", () => {
-    expect(SECTION).toMatch(/confirm\(\s*t\("stopConfirmTitle", \{ p1: app\.name \}\),/);
+    expect(SECTION).toMatch(/confirm\(\s*t\("stopConfirmTitle", \{ app: app\.name \}\),/);
     expect(SECTION).toMatch(/\{ body: t\("stopConfirmBody"\), confirmLabel: t\("stopButton"\) \}/);
     expect(koOf("admin.connectedApps.stopConfirmBody")).toContain("모든 사용자의 연결이 즉시 해지되고");
     expect(koOf("admin.connectedApps.stopConfirmBody")).toContain("기존 연결은 복구되지 않습니다");
@@ -212,8 +212,8 @@ describe("row actions + confirm flow (the house commitment pattern)", () => {
     expect(SECTION).toMatch(
       /api\.put<\{ ok: true; status: string; revoked\?: number \}>\(\s*`\/api\/admin\/oauth-clients\/\$\{encodeURIComponent\(app\.client_id\)\}`,\s*\{ action \},?\s*\)/,
     );
-    expect(SECTION).toMatch(/t\("stoppedToast", \{ p1: app\.name, p2: res\.data\.revoked \?\? 0 \}\)/);
-    expect(SECTION).toMatch(/t\("startedToast", \{ p1: app\.name \}\)/);
+    expect(SECTION).toMatch(/t\("stoppedToast", \{ app: app\.name, connections: res\.data\.revoked \?\? 0 \}\)/);
+    expect(SECTION).toMatch(/t\("startedToast", \{ app: app\.name \}\)/);
     expect(SECTION).toContain("reload();");
   });
 });
@@ -250,12 +250,12 @@ describe("toolbar: search + status FilterChip trio", () => {
     expect(SECTION).toMatch(/<FilterChip selected=\{statusFilter === "all"\}/);
     expect(SECTION).toMatch(/<FilterChip selected=\{statusFilter === "operating"\}/);
     expect(SECTION).toMatch(/<FilterChip selected=\{statusFilter === "stopped"\}/);
-    expect(SECTION).toMatch(/t\("filterAll", \{ p1: apps\?\.length \?\? 0 \}\)/);
-    expect(SECTION).toMatch(/t\("filterOperating", \{ p1: countBy\(false\) \}\)/);
-    expect(SECTION).toMatch(/t\("filterStopped", \{ p1: countBy\(true\) \}\)/);
-    expect(koOf("admin.connectedApps.filterAll")).toBe("전체 ({p1})");
-    expect(koOf("admin.connectedApps.filterOperating")).toBe("운영 중 ({p1})");
-    expect(koOf("admin.connectedApps.filterStopped")).toBe("중단 ({p1})");
+    expect(SECTION).toMatch(/t\("filterAll", \{ count: apps\?\.length \?\? 0 \}\)/);
+    expect(SECTION).toMatch(/t\("filterOperating", \{ count: countBy\(false\) \}\)/);
+    expect(SECTION).toMatch(/t\("filterStopped", \{ count: countBy\(true\) \}\)/);
+    expect(koOf("admin.connectedApps.filterAll")).toBe("전체 ({count})");
+    expect(koOf("admin.connectedApps.filterOperating")).toBe("운영 중 ({count})");
+    expect(koOf("admin.connectedApps.filterStopped")).toBe("중단 ({count})");
   });
 });
 
@@ -334,11 +334,13 @@ describe("catalog (ko master + en parity, the design's key table)", () => {
   });
 
   test("confirm and toast copy pins the JTBD consequence sentences", () => {
-    // quoted names use the curly-quote house form — ASCII '{p1}' is the forbidden
+    // quoted names use the curly-quote house form — ASCII '{app}' is the forbidden
     // literal-brace param (the i18n-audit quote-discipline gate).
-    expect(koOf("admin.connectedApps.stopConfirmTitle")).toBe("‘{p1}’ 앱을 중단할까요?");
-    expect(koOf("admin.connectedApps.startConfirmTitle")).toBe("‘{p1}’ 앱을 시작할까요?");
-    expect(koOf("admin.connectedApps.stoppedToast")).toContain("{p2, plural, other {#개 연결이 해지되었습니다}}");
+    expect(koOf("admin.connectedApps.stopConfirmTitle")).toBe("‘{app}’ 앱을 중단할까요?");
+    expect(koOf("admin.connectedApps.startConfirmTitle")).toBe("‘{app}’ 앱을 시작할까요?");
+    expect(koOf("admin.connectedApps.stoppedToast")).toContain(
+      "{connections, plural, other {#개 연결이 해지되었습니다}}",
+    );
     expect(koOf("admin.connectedApps.startedToast")).toContain("다시 연결해야 합니다");
     expect(koOf("admin.pageIntro.connectedApps")).toContain("즉시 해지됩니다");
   });

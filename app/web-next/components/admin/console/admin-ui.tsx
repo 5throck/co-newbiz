@@ -156,14 +156,14 @@ export function IdCell({ id }: { id: string }) {
   const short = id.length > 10 ? `${id.slice(0, 8)}…` : id;
   return (
     <span className="inline-flex items-center gap-1">
-      <code className="font-mono text-xs text-[color:var(--muted-fg)]" title={t("idCopyTitle", { p1: id })}>
+      <code className="font-mono text-xs text-[color:var(--muted-fg)]" title={t("idCopyTitle", { id: id })}>
         {short}
       </code>
       {id.length > 10 && (
         <button
           type="button"
           className="btn-ghost btn-sm"
-          aria-label={t("idCopyAria", { p1: id })}
+          aria-label={t("idCopyAria", { id: id })}
           onClick={() => {
             void navigator.clipboard.writeText(id);
           }}

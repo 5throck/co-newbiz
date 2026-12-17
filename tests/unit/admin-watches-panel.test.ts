@@ -262,7 +262,7 @@ describe("list envelope typing (P4 QA S-1 — the {rows} runtime-crash guard)", 
     // then crashes at runtime (watches.map over a non-array) — the defect the browser
     // pass caught. The shared RowList type makes the .rows access compiler-enforced;
     // this pin keeps a revert from passing the suite again.
-    expect(API_LIB).toMatch(/export interface RowList<T> \{\n  rows: T\[\];\n\}/);
+    expect(API_LIB).toMatch(/export interface RowList<T> \{\n {2}rows: T\[\];\n\}/);
     expect(SECTION).toMatch(/\.get<RowList<WatchListRow>>\(\s*"\/api\/admin\/watches"\s*\)/);
     expect(SECTION).toContain("setWatches(res.data.rows);");
     expect(DIALOG).toMatch(/api\s*\.get<RowList<WatchRuleRow>>\(`\/api\/admin\/watches/);
@@ -277,7 +277,7 @@ describe("catalog (ko master + en parity)", () => {
     expect(koOf("admin.watches.rulesManage")).toBe("규칙 관리");
     expect(koOf("admin.watches.stateEnabled")).toBe("사용 중");
     expect(koOf("admin.watches.stateDisabled")).toBe("중지");
-    expect(koOf("admin.watches.rulesCount")).toBe("{p1} / {p2}");
+    expect(koOf("admin.watches.rulesCount")).toBe("{enabled} / {total}");
     for (const key of [
       "heading",
       "note",
