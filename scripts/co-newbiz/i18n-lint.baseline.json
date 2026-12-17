@@ -125,5 +125,18 @@
   "app/web-next/lib/value-chain-proposals.ts": 2,
   "app/web-next/lib/web-research.ts": 9,
   "app/web-next/lib/wiki-heading-slug.ts": 6,
-  "app/web-next/lib/wiki.ts": 16
+  "app/web-next/lib/wiki.ts": 16,
+  "db/lib/applies-when.ts": 2,
+  "db/lib/credit-interest-facts.ts": 1,
+  "db/lib/credit-rating-disclosure.ts": 36,
+  "db/lib/dart-financial-accounts.ts": 6,
+  "db/lib/financial-source-reason-codes.ts": 16,
+  "db/lib/fsc-bond-evidence.ts": 7,
+  "db/lib/kofia-grade-yield.ts": 3,
+  "db/lib/retention-registry.ts": 18,
+  "db/lib/wacc-components.ts": 23,
+  "db/lib/wacc-reference.ts": 18,
+  "mcp/co-newbiz/tools/decision-tools.ts": 1,
+  "mcp/co-newbiz/tools/stage-tools.ts": 1,
+  "scripts/co-newbiz/jobs/collect/law.ts": 1
 }

@@ -1,15 +1,5 @@
 {
   "app/web-next/app/library/page.tsx": 3,
   "app/web-next/components/admin/console/GlossarySections.tsx": 1,
-  "app/web-next/components/admin/console/OpsSections.tsx": 2,
-  "app/web-next/components/admin/console/ScheduleCreateDialog.tsx": 1,
-  "app/web-next/components/admin/console/ScheduleCronField.tsx": 1,
-  "app/web-next/components/admin/console/ScheduleCronQuickPicker.tsx": 1,
-  "app/web-next/components/admin/console/ScheduleSection.tsx": 1,
-  "app/web-next/components/admin/SourceDomainsSection.tsx": 1,
-  "app/web-next/components/TargetScopeEditor.tsx": 3,
-  "app/web-next/lib/format.ts": 1,
-  "app/web-next/lib/gate-integrity-kpis-view.ts": 1,
-  "app/web-next/lib/library.ts": 1,
-  "app/web-next/lib/market-sizing-pipeline.ts": 1
+  "app/web-next/lib/library.ts": 1
 }

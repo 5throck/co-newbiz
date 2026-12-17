@@ -372,7 +372,7 @@ describe("dual-mode field source pins (§4.4 invariants over the client sources)
     // selects in every locale — ko counts value-before-unit (07시 00분), so there the pair must
     // flip to select-then-label; en keeps the label-first "Hour [07] Minute [00]" order.
     expect(PICKER).toMatch(/import \{[\s\S]*?useLocale[\s\S]*?\} from "next-intl";/);
-    expect(PICKER).toContain('useLocale() === "ko"');
+    expect(PICKER).toContain('intlTag(useLocale()).toLowerCase().startsWith("ko")');
     // the helper carries both branches: valueFirst (ko) renders the select before the label
     // text, the default (en and any other locale) renders label text before the select
     expect(squash(PICKER)).toContain("{valueFirst ? children : label} {valueFirst ? label : children}");

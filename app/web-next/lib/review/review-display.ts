@@ -3,7 +3,7 @@
 // may be pulled into the bundle. The review-item-keys catalog is pure
 // constants, so importing it stays client-safe.
 import { REVIEW_ITEM_KEYS, isReviewItemKey, type ReviewItemKey } from "./review-item-keys.ts";
-import { defaultLocale, isLocale } from "../../i18n/config.ts";
+import { defaultLocale, isLocale, localeEntries } from "../../i18n/config.ts";
 import { catalogText } from "../localization/prose.ts";
 //
 // Boundary: this file only re-words AI 1st's deterministic English templates
@@ -20,18 +20,20 @@ function rd(locale: Loc, suffix: string, params: Record<string, string | number>
 
 export type BucketKey = "verified" | "could_not_verify" | "needs_judgement";
 
-/** Korean bucket titles are fixed by the dissent condition (item 5); English is tooltip-only. */
-export const BUCKET_TITLE: Record<BucketKey, { ko: string; en: string }> = {
-  verified: { ko: catalogText("ko", "review.buckets.verified"), en: catalogText("en", "review.buckets.verified") },
-  could_not_verify: {
-    ko: catalogText("ko", "review.buckets.couldNotVerify"),
-    en: catalogText("en", "review.buckets.couldNotVerify"),
-  },
-  needs_judgement: {
-    ko: catalogText("ko", "review.buckets.needsJudgement"),
-    en: catalogText("en", "review.buckets.needsJudgement"),
-  },
+/** Korean bucket titles are fixed by the dissent condition (item 5); English is tooltip-only.
+ * The locale keys come from the registry; `en` stays available for the audit tooltip. */
+const BUCKET_TITLE_KEYS: Record<BucketKey, string> = {
+  verified: "review.buckets.verified",
+  could_not_verify: "review.buckets.couldNotVerify",
+  needs_judgement: "review.buckets.needsJudgement",
 };
+const BUCKET_TITLE_LOCALES = localeEntries.filter((e) => e.status !== "retired").map((e) => e.code);
+export const BUCKET_TITLE = Object.fromEntries(
+  (Object.keys(BUCKET_TITLE_KEYS) as BucketKey[]).map((bucket) => [
+    bucket,
+    Object.fromEntries(BUCKET_TITLE_LOCALES.map((code) => [code, catalogText(code, BUCKET_TITLE_KEYS[bucket])])),
+  ]),
+) as Record<BucketKey, Record<string, string> & { ko: string; en: string }>;
 
 const GATE_IDS = [
   "screening",

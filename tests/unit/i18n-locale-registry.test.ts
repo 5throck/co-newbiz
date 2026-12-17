@@ -8,6 +8,7 @@ import { join } from "node:path";
 import {
   LOCALE_COOKIE,
   activeLocaleEntries,
+  createLocaleConfig,
   defaultLocale,
   defaultLocaleConfig,
   getLocaleEntry,
@@ -17,9 +18,11 @@ import {
   localeEntries,
   locales,
   masterLocale,
+  pickLocalizedValue,
 } from "../../app/web-next/i18n/config.ts";
+import { cronstrueLocale } from "../../app/web-next/lib/schedule/cron-locale.ts";
 import registryJson from "../../app/web-next/i18n/locales.json";
-import type { LocaleRegistry } from "../../app/web-next/i18n/config.ts";
+import type { LocaleEntry, LocaleRegistry } from "../../app/web-next/i18n/config.ts";
 
 describe("i18n/locales.json registry SSOT", () => {
   const registry = registryJson as LocaleRegistry;
@@ -78,6 +81,37 @@ describe("i18n/locales.json registry SSOT", () => {
     expect(isLocale(undefined)).toBe(false);
     expect(isLocale(42)).toBe(false);
     expect(defaultLocaleConfig.masterLocale).toBe("ko");
+  });
+
+  test("pickLocalizedValue follows the registry fallback chain and default", () => {
+    const pair = { ko: "한국어", en: "English" };
+    expect(pickLocalizedValue("ko", pair)).toBe("한국어");
+    expect(pickLocalizedValue("en", pair)).toBe("English");
+    expect(pickLocalizedValue("xx", pair)).toBe("한국어");
+    expect(pickLocalizedValue(null, pair)).toBe("한국어");
+    expect(pickLocalizedValue("en-GB", pair)).toBe("English");
+    const jaEntry: LocaleEntry = {
+      ...(registry.locales[1] as LocaleEntry),
+      code: "ja",
+      status: "preview",
+      intlTag: "ja-JP",
+      endonym: "日本語",
+      englishName: "Japanese",
+      llmLanguageName: "Japanese",
+      fallback: ["en", "ko"],
+      eagerLocalization: false,
+    };
+    const injected = createLocaleConfig({ ...registry, locales: [...registry.locales, jaEntry] });
+    // ja has no value in the pair map, so it follows its registry fallback to en.
+    expect(pickLocalizedValue("ja", pair, injected)).toBe("English");
+    expect(pickLocalizedValue("ja", { ...pair, ja: "日本語" }, injected)).toBe("日本語");
+  });
+
+  test("cronstrueLocale maps UI locales through the registry (ko/en unchanged, unknown → default)", () => {
+    expect(cronstrueLocale("ko")).toBe("ko");
+    expect(cronstrueLocale("en")).toBe("en");
+    expect(cronstrueLocale("en-GB")).toBe("en");
+    expect(cronstrueLocale("xx")).toBe("ko");
   });
 
   test("registry file is referenced by the switcher through config, not a closed union", () => {

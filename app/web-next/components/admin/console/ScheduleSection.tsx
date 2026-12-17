@@ -12,6 +12,7 @@ import type { AdminConsoleState } from "./useAdminActions.ts";
 import type { ScheduleJobRow } from "../../../lib/api.ts";
 import { ColGroup } from "../../ui.tsx";
 import { formatDateTime } from "../../../lib/format.ts";
+import { cronstrueLocale } from "../../../lib/schedule/cron-locale.ts";
 import { ScheduleCreateDialog } from "./ScheduleCreateDialog.tsx";
 import { ScheduleJobEditDialog, type JobEditState } from "./ScheduleJobEditDialog.tsx";
 import {
@@ -82,7 +83,7 @@ function ScheduleScreen({ ctx }: { ctx: AdminConsoleState }) {
   // the raw expression kept visible in mono underneath.
   const cronPreview = (expr: string) => {
     try {
-      return cronstrue.toString(expr, { locale: locale === "en" ? "en" : "ko" });
+      return cronstrue.toString(expr, { locale: cronstrueLocale(locale) });
     } catch {
       return null; // structurally parseable but not humanizable — show the raw expr only
     }

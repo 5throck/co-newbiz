@@ -76,10 +76,9 @@ export function dryRunLocaleOptions(): Locale[] {
   return localeEntries.filter((e) => e.status !== "retired").map((e) => e.code);
 }
 
-/** Default locale compare pair: ko vs en when both are resolvable, else registry order. */
+/** Default locale compare pair: the first two resolvable locales in registry
+ * order (ko vs en today), else the default locale repeated. */
 export function defaultCompareLocales(): [Locale, Locale] {
-  const preferred = ["ko", "en"].filter((code) => isLocale(code));
-  if (preferred.length >= 2) return [preferred[0], preferred[1]];
   const supported = dryRunLocaleOptions();
   const first = supported[0] ?? defaultLocale;
   const second = supported[1] ?? first;

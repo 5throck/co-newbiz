@@ -58,10 +58,9 @@ export function dryRunLocaleOptions(): DryRunLocaleOption[] {
     .map((entry) => ({ code: entry.code, label: `${entry.endonym} (${entry.code})` }));
 }
 
-/** Default compare pair: ko vs en when resolvable, else the first two registry locales. */
+/** Default compare pair: the first two resolvable locales in registry order
+ * (ko vs en today), else the default locale repeated. */
 export function defaultComparePair(): [Locale, Locale] {
-  const preferred = ["ko", "en"].filter((code) => isLocale(code));
-  if (preferred.length >= 2) return [preferred[0], preferred[1]];
   const supported = dryRunLocaleOptions().map((o) => o.code);
   const first = supported[0] ?? defaultLocale;
   const second = supported[1] ?? first;

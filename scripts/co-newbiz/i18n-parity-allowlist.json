@@ -1,0 +1,281 @@
+{
+  "$comment": "Allowlist for tests/unit/i18n-parity.test.ts guard checks (batch E). Every entry carries a reason; shrink this list as batch F fixes catalog quality. Do not add new entries without a migration note.",
+  "hangulNonMaster": [
+    {
+      "key": "common.locale.ko",
+      "reason": "Endonym — Korean language name in its own script (한국어) in every locale"
+    },
+    {
+      "key": "pages.library.langKo",
+      "reason": "Endonym — Korean document-language filter label (한국어) in every locale"
+    }
+  ],
+  "identicalValues": [
+    {
+      "key": "admin.connectedApps.colClientId",
+      "reason": "Technical column identifier client_id shown verbatim in both locales"
+    },
+    {
+      "key": "common.locale.en",
+      "reason": "Endonym — the language name in its own script in every locale"
+    },
+    {
+      "key": "components.stageFrame.railAria",
+      "reason": "Known legacy English-only catalog value deferred to batch F catalog quality (shrink-only allowlist)"
+    },
+    {
+      "key": "components.reviewDisplay.gate.screening",
+      "reason": "Stage gate proper name shown verbatim in both locales"
+    },
+    {
+      "key": "components.reviewDisplay.gate.pre_fs",
+      "reason": "Stage gate proper name shown verbatim in both locales"
+    },
+    {
+      "key": "components.reviewDisplay.gate.target_screening",
+      "reason": "Stage gate proper name shown verbatim in both locales"
+    },
+    {
+      "key": "components.reviewDisplay.tidy.missingEn",
+      "reason": "Known legacy English-only catalog value deferred to batch F catalog quality (shrink-only allowlist)"
+    },
+    {
+      "key": "components.dryRun.markdown.sectionTemplate",
+      "reason": "Known legacy English-only catalog value deferred to batch F catalog quality (shrink-only allowlist)"
+    },
+    {
+      "key": "components.s5ConnectStatus.next.in_effect",
+      "reason": "Known legacy English-only catalog value deferred to batch F catalog quality (shrink-only allowlist)"
+    },
+    {
+      "key": "stages.s1.industryTable.p1",
+      "reason": "Technical status-chip token template; chip shape is identical in both locales"
+    },
+    {
+      "key": "stages.s1.searchAssist.urlPlaceholder",
+      "reason": "URL format example (https://...) is language-neutral"
+    },
+    {
+      "key": "stages.s67.directionCard.growthKind.topdown_cagr",
+      "reason": "Taxonomy growth-kind label top-down shown verbatim"
+    },
+    {
+      "key": "stages.s8.valuationMethodology.p1P2",
+      "reason": "Known legacy English-only catalog value deferred to batch F catalog quality (shrink-only allowlist)"
+    },
+    {
+      "key": "stages.s9.stage.waived",
+      "reason": "Known legacy English-only catalog value deferred to batch F catalog quality (shrink-only allowlist)"
+    },
+    {
+      "key": "pages.projects.milestones.colDday",
+      "reason": "Milestone D-day label shown verbatim"
+    },
+    {
+      "key": "pages.library.viewInEnglish",
+      "reason": "Library document pair action label (library documents are ko/en pairs by schema)"
+    },
+    {
+      "key": "pages.library.langEn",
+      "reason": "Endonym — the language name in its own script in every locale"
+    },
+    {
+      "key": "payload.s1.confidence_basis.no_chain",
+      "reason": "Known legacy English-only catalog value deferred to batch F catalog quality (shrink-only allowlist)"
+    },
+    {
+      "key": "payload.s1.confidence_basis.direct_data",
+      "reason": "Known legacy English-only catalog value deferred to batch F catalog quality (shrink-only allowlist)"
+    },
+    {
+      "key": "payload.s1.confidence_basis.engineering_only",
+      "reason": "Known legacy English-only catalog value deferred to batch F catalog quality (shrink-only allowlist)"
+    },
+    {
+      "key": "payload.s1.confidence_basis.statistical",
+      "reason": "Known legacy English-only catalog value deferred to batch F catalog quality (shrink-only allowlist)"
+    },
+    {
+      "key": "payload.s1.confidence_basis.synthesized_suffix",
+      "reason": "Known legacy English-only catalog value deferred to batch F catalog quality (shrink-only allowlist)"
+    },
+    {
+      "key": "payload.s1.warning.cagr_single_year_period",
+      "reason": "Known legacy English-only catalog value deferred to batch F catalog quality (shrink-only allowlist)"
+    },
+    {
+      "key": "payload.s1.warning.forecast_source_mismatch",
+      "reason": "Known legacy English-only catalog value deferred to batch F catalog quality (shrink-only allowlist)"
+    },
+    {
+      "key": "payload.s1.warning.horizon_mismatch",
+      "reason": "Known legacy English-only catalog value deferred to batch F catalog quality (shrink-only allowlist)"
+    },
+    {
+      "key": "payload.s1.warning.fallback_forecast_incoherent",
+      "reason": "Known legacy English-only catalog value deferred to batch F catalog quality (shrink-only allowlist)"
+    },
+    {
+      "key": "payload.s1.warning.cagr_range_sourced",
+      "reason": "Known legacy English-only catalog value deferred to batch F catalog quality (shrink-only allowlist)"
+    },
+    {
+      "key": "payload.s1.warning.scope_unrecorded_competitive",
+      "reason": "Known legacy English-only catalog value deferred to batch F catalog quality (shrink-only allowlist)"
+    },
+    {
+      "key": "payload.s1.warning.korea_presence_unverified",
+      "reason": "Known legacy English-only catalog value deferred to batch F catalog quality (shrink-only allowlist)"
+    },
+    {
+      "key": "payload.s1.warning.global_competitor_unverified",
+      "reason": "Known legacy English-only catalog value deferred to batch F catalog quality (shrink-only allowlist)"
+    },
+    {
+      "key": "payload.s1.warning.regulatory_global_note_out_of_scope",
+      "reason": "Known legacy English-only catalog value deferred to batch F catalog quality (shrink-only allowlist)"
+    },
+    {
+      "key": "payload.s1.finalize.detail.basis_line",
+      "reason": "Known legacy English-only catalog value deferred to batch F catalog quality (shrink-only allowlist)"
+    },
+    {
+      "key": "payload.committee.minutes.chair_part",
+      "reason": "Known legacy English-only catalog value deferred to batch F catalog quality (shrink-only allowlist)"
+    },
+    {
+      "key": "payload.committee.minutes.decision_support",
+      "reason": "Known legacy English-only catalog value deferred to batch F catalog quality (shrink-only allowlist)"
+    },
+    {
+      "key": "payload.committee.minutes.ai_drafted",
+      "reason": "Known legacy English-only catalog value deferred to batch F catalog quality (shrink-only allowlist)"
+    },
+    {
+      "key": "payload.s8.bc.s5.model_ref",
+      "reason": "Known legacy English-only catalog value deferred to batch F catalog quality (shrink-only allowlist)"
+    },
+    {
+      "key": "payload.s8.bc.s5.model_ref_short",
+      "reason": "Known legacy English-only catalog value deferred to batch F catalog quality (shrink-only allowlist)"
+    },
+    {
+      "key": "payload.s8.bc.summary.valuation.run_suffix",
+      "reason": "Known legacy English-only catalog value deferred to batch F catalog quality (shrink-only allowlist)"
+    },
+    {
+      "key": "payload.report.sections.summary",
+      "reason": "Known legacy English-only catalog value deferred to batch F catalog quality (shrink-only allowlist)"
+    },
+    {
+      "key": "payload.gate_brief.prior.awaiting",
+      "reason": "Known legacy English-only catalog value deferred to batch F catalog quality (shrink-only allowlist)"
+    },
+    {
+      "key": "payload.gate_brief.context.section_s8",
+      "reason": "Known legacy English-only catalog value deferred to batch F catalog quality (shrink-only allowlist)"
+    },
+    {
+      "key": "payload.gate_brief.pre_fs.advisory_signal",
+      "reason": "Known legacy English-only catalog value deferred to batch F catalog quality (shrink-only allowlist)"
+    },
+    {
+      "key": "payload.stage_defs.S6.artifact_1",
+      "reason": "Known legacy English-only catalog value deferred to batch F catalog quality (shrink-only allowlist)"
+    },
+    {
+      "key": "payload.stage_defs.S7.artifact_0",
+      "reason": "Known legacy English-only catalog value deferred to batch F catalog quality (shrink-only allowlist)"
+    },
+    {
+      "key": "payload.stage_defs.S7.artifact_1",
+      "reason": "Known legacy English-only catalog value deferred to batch F catalog quality (shrink-only allowlist)"
+    },
+    {
+      "key": "payload.stage_defs.S7.artifact_2",
+      "reason": "Known legacy English-only catalog value deferred to batch F catalog quality (shrink-only allowlist)"
+    },
+    {
+      "key": "payload.stage_defs.S7.artifact_3",
+      "reason": "Known legacy English-only catalog value deferred to batch F catalog quality (shrink-only allowlist)"
+    },
+    {
+      "key": "payload.stage_handoff.S7.input_2",
+      "reason": "Known legacy English-only catalog value deferred to batch F catalog quality (shrink-only allowlist)"
+    },
+    {
+      "key": "processBlockerLabels.s8_wacc_hurdle_confirmed",
+      "reason": "Known legacy English-only catalog value deferred to batch F catalog quality (shrink-only allowlist)"
+    },
+    {
+      "key": "notifications.email.subject",
+      "reason": "Known legacy English-only catalog value deferred to batch F catalog quality (shrink-only allowlist)"
+    },
+    {
+      "key": "promptPurposes.purpose_committee_agenda",
+      "reason": "Known legacy English-only catalog value deferred to batch F catalog quality (shrink-only allowlist)"
+    },
+    {
+      "key": "promptPurposes.purpose_committee_minutes",
+      "reason": "Known legacy English-only catalog value deferred to batch F catalog quality (shrink-only allowlist)"
+    },
+    {
+      "key": "promptPurposes.purpose_committee_turn",
+      "reason": "Known legacy English-only catalog value deferred to batch F catalog quality (shrink-only allowlist)"
+    },
+    {
+      "key": "promptPurposes.purpose_committee_consensus",
+      "reason": "Known legacy English-only catalog value deferred to batch F catalog quality (shrink-only allowlist)"
+    },
+    {
+      "key": "promptPurposes.purpose_committee_minutes_turns",
+      "reason": "Known legacy English-only catalog value deferred to batch F catalog quality (shrink-only allowlist)"
+    },
+    {
+      "key": "promptPurposes.purpose_agent_chain_opportunity_factors",
+      "reason": "Known legacy English-only catalog value deferred to batch F catalog quality (shrink-only allowlist)"
+    },
+    {
+      "key": "promptPurposes.purpose_agent_chain_attractiveness_view",
+      "reason": "Known legacy English-only catalog value deferred to batch F catalog quality (shrink-only allowlist)"
+    },
+    {
+      "key": "promptPurposes.purpose_agent_chain_fit_view",
+      "reason": "Known legacy English-only catalog value deferred to batch F catalog quality (shrink-only allowlist)"
+    },
+    {
+      "key": "promptPurposes.purpose_agent_chain_synthesis",
+      "reason": "Known legacy English-only catalog value deferred to batch F catalog quality (shrink-only allowlist)"
+    }
+  ],
+  "icuShape": [
+    {
+      "key": "common.committee.turns.history.dissentCount",
+      "reason": "ko uses a plain {count} placeholder while en uses ICU plural; grammar-preserving legacy shape (batch F catalog quality)"
+    },
+    {
+      "key": "components.gateIntegrity.gapAiDraftReview",
+      "reason": "ko uses a plain {count} placeholder while en uses ICU plural; legacy shape (batch F catalog quality)"
+    },
+    {
+      "key": "components.inboxList.ageDays",
+      "reason": "ko uses a plain {days} placeholder while en uses ICU plural; legacy shape (batch F catalog quality)"
+    },
+    {
+      "key": "pages.flows.dryRunSession.ledgerLine",
+      "reason": "ko uses plain {p1}/{p2} placeholders while en uses ICU plural; legacy shape (batch F catalog quality)"
+    },
+    {
+      "key": "pages.flows.graph.markers.detailsSummary",
+      "reason": "ko uses a plain {p1} placeholder while en uses ICU plural; legacy shape (batch F catalog quality)"
+    },
+    {
+      "key": "payload.agent_chain.step.summary_factors",
+      "reason": "ko uses plain placeholders while en uses ICU plural; legacy shape (batch F catalog quality)"
+    },
+    {
+      "key": "payload.agent_chain.step.summary_factors_existing",
+      "reason": "ko uses plain placeholders while en uses ICU plural; legacy shape (batch F catalog quality)"
+    }
+  ]
+}

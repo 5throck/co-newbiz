@@ -1,6 +1,7 @@
 import { getRequestConfig } from "next-intl/server";
 import { cookies, headers } from "next/headers";
 import { LOCALE_COOKIE, masterLocale } from "./config.ts";
+import { createI18nErrorLogger } from "./diagnostics.ts";
 import { negotiateLocale } from "./negotiate.ts";
 
 type Messages = Record<string, unknown>;
@@ -39,7 +40,8 @@ export default getRequestConfig(async () => {
     messages: deepMerge(masterMessages, activeMessages),
     // The deep merge pre-fills every ko key, so MISSING_MESSAGE only fires
     // for keys absent from both catalogs — a bug, but never a render breaker.
-    onError() {},
+    // Log one structured warning per key instead of swallowing it silently.
+    onError: createI18nErrorLogger(locale),
     getMessageFallback({ namespace, key }: { namespace?: string; key: string }) {
       return [namespace, key].filter(Boolean).join(".");
     },
