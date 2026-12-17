@@ -10736,7 +10736,6 @@
         "profitTaxDisabled": "Off (pre-tax)",
         "profitTaxEnabled": "Ordinary Korean domestic corporation (2026 rates)",
         "profitTaxProxy": "Uses positive annual operating profit as a proxy. Depreciation, loss carryforwards, credits and relief are excluded.",
-        "contractRowsExample": "base, 1, 60.5, 1",
         "contractSchedule": "Contract rows for financial analysis (scenario, count, unit price in KRW million, acceptance year, optional delivery cost %, optional cash year, optional working-capital exclusion 0 or 1). Use downside, base or upside. One row per line. Clear contract rows and annual adjustments to restore market analysis.",
         "contractAnnualAdjustments": "Annual contract adjustments (optional JSON, KRW million)",
         "contractWorkingCapital": "Working capital as a share of revenue (%)",

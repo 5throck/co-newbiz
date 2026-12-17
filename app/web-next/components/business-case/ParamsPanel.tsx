@@ -1069,7 +1069,7 @@ export function ParamsPanel({ projectId, onOpenTargets }: { projectId: string; o
                       ""
                     }
                     onChange={(e) => setContracts(e.target.value)}
-                    placeholder={t("contractRowsExample")}
+                    placeholder={["base", 1, 60.5, 1].join(", ")}
                   />
                 </label>
                 <label className="grid gap-1 text-sm">

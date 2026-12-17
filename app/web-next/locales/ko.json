@@ -10736,7 +10736,6 @@
         "profitTaxDisabled": "미반영 (세전)",
         "profitTaxEnabled": "한국 일반 내국법인 (2026년 세율)",
         "profitTaxProxy": "연간 양의 영업이익 근사치에 적용. 감가상각, 결손금 이월, 공제·감면 별도 미반영.",
-        "contractRowsExample": "base, 1, 60.5, 1",
         "contractSchedule": "재무분석 계약 일정 (시나리오, 계약 수, 단가 백만원, 검수 연차, 선택 입력 계약 수행비 %, 수금 연차, 운전자본 제외 0 또는 1). 시나리오는 downside, base, upside 중 하나를 입력하고 한 줄에 한 건씩 작성하세요. 계약 행과 연도별 조정을 모두 지우면 시장 기준으로 돌아갑니다.",
         "contractAnnualAdjustments": "계약 연도별 조정 (선택 JSON, 백만원)",
         "contractWorkingCapital": "매출 대비 운전자본 비율 (%)",
