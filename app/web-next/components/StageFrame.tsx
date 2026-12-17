@@ -80,7 +80,7 @@ export interface StageLink {
     S8~S12 the promoted project id (looked up from the opportunity) and are
     disabled with a reason while the deal is not promoted. */
 function useStageLinks(track?: TrackId | null): (id: StageMetaId) => StageLink {
-  const tr = useTranslations("components.stageFrame");
+  const tr = useTranslations();
   const params = useParams<{ id?: string }>();
   const routeId = params?.id;
   const underProjects = (usePathname() ?? "").startsWith("/projects/");
@@ -94,9 +94,9 @@ function useStageLinks(track?: TrackId | null): (id: StageMetaId) => StageLink {
     if (!projectStage)
       return { href: STAGE_HREF[id](underProjects ? (sourceOppId ?? undefined) : routeId), reason: null };
     if (underProjects) return { href: STAGE_HREF[id](undefined, routeId), reason: null };
-    if (!routeId) return { href: null, reason: tr("reason.projectsOnly") };
-    if (deal.state === "loading") return { href: null, reason: tr("reason.loadingPromotion") };
-    if (!deal.ctx) return { href: null, reason: tr("reason.dealUnavailable") };
+    if (!routeId) return { href: null, reason: tr("components.stageFrame.reason.projectsOnly") };
+    if (deal.state === "loading") return { href: null, reason: tr("components.stageFrame.reason.loadingPromotion") };
+    if (!deal.ctx) return { href: null, reason: tr("components.stageFrame.reason.dealUnavailable") };
     const pid = deal.ctx.projectId;
     return pid
       ? { href: STAGE_HREF[id](routeId, pid), reason: null }
