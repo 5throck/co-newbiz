@@ -3338,8 +3338,8 @@
       "name": "investment-feasibility-modeling",
       "scope": "root",
       "capability": "investment-feasibility-modeling",
-      "content_hash": "b39ad254904c9125",
-      "version": "1.4.0",
+      "content_hash": "98c78431f070dc6f",
+      "version": "1.5.0",
       "mirrors": [
         "skills/investment-feasibility-modeling/SKILL.md",
         ".claude/skills/investment-feasibility-modeling/SKILL.md",

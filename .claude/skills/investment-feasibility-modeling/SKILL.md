@@ -10,7 +10,7 @@ description: >
 
   Use when: "investment feasibility model", "NPV IRR calculation",
   "feasibility financial model".
-version: 1.4.0
+version: 1.5.0
 last_reviewed: 2026-12-17
 status: active
 owner: valuation-agent
@@ -98,6 +98,15 @@ These commands are decision support; they never record adoption or a gate verdic
 - `bun scripts/co-newbiz/wacc-tax-check.ts --project <id>` — checks WACC/hurdle confirmation, CAPM component re-derivation differences, Korean statutory tax-bracket agreement with the S8 model bands and the WACC tax-shield rate component.
 - `bun scripts/co-newbiz/staleness-report.ts --project <id>` — reports S2 entry-market chain hash/mirror consistency, S5 pin staleness and S8 persisted-scenario reconciliation.
 - `bun scripts/co-newbiz/execution-brief.ts --project <id>` — renders an explicitly-marked execution-brief draft from database facts; a person reviews and records any decision.
+
+### Modeling discipline carried from comparable feasibility reviews
+
+- **Units**: confirm every benchmark's unit before converting (area vs volume, monthly vs annual, gross vs net, currency). A volume-based quote read as an area-based one silently distorts CAPEX several-fold; never mix currency bases.
+- **Periods**: the analysis or hold period is not the depreciation life or loan tenor. Use realistic depreciation, amortization and loan periods; where the case has an exit, add exit value at the end of the hold period and deduct outstanding debt in equity cash flow. Fully amortizing inside a short hold fabricates losses.
+- **IRR and magnitude**: a cash-flow series with no sign change has no IRR — report `n/a`, never 0% or a fabricated number. Check CAPEX/revenue multiples, implied yield and leverage against the asset class; ratio-type risk formulas use relative change from the deal-time baseline, not an absolute ratio between differently scaled benchmarks.
+- **Single source of truth**: model results, sensitivity/break-even output and report figures come from one exported snapshot/JSON. Keep the recompute command next to the deliverable and re-run `s8-compare.ts --reconcile` after any input change.
+- **Materiality evidence**: a "not material" or "not applicable" risk verdict needs the same source-backed search as a material finding, written in this case's own terms; state what was checked. Never carry a prior engagement's findings, examples or vocabulary over as evidence, and treat national averages as context rather than a substitute for location/asset-specific evidence.
+- **Alternatives**: compare at least two realistic variants, sites or targets when a meaningful alternative exists. If only one track is modelled, state why the alternative is not decision-relevant.
 
 ## Output Format
 
