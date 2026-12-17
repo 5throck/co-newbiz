@@ -158,7 +158,7 @@ const GEO_SNIPPET = `(() => {
   const h1 = main ? main.querySelector("h1") : null;
   const obj = main ? main.querySelector(".stage-head + p") : null;
   const strip = main ? main.querySelector("details.handoff-panel") : null;
-  const rail = main ? main.querySelector('nav[aria-label="Stages"]') : null;
+  const rail = main ? main.querySelector('nav[aria-label="단계"]') : null;
   const tabsBar = main ? main.querySelector(".stage-tabs-bar") : null;
   const cta = head ? head.querySelector("a.btn-primary") : null;
   // TrackGate not-applicable notice (deal paths only): the working screen is replaced

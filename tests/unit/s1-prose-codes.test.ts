@@ -321,7 +321,6 @@ describe("server-side rendering and stored column encoding", () => {
 
   test("deterministic prose fields moved to catalogs do not contain Hangul in English catalog values", () => {
     const koFlat = JSON.stringify((ko as any).payload.s1);
-    const enFlat = JSON.stringify((en as any).payload.s1);
     expect(koFlat).toContain("같은 출처");
     // English catalog values for moved deterministic prose are Hangul-free
     // except for the verbatim legend label test fixture intentionally using Korean data.
