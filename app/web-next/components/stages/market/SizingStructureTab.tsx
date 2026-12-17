@@ -10,7 +10,9 @@ import { SegmentAxisBasis } from "./SegmentAxisBasis.tsx";
 import { StepSensitivityChart } from "./SizingCharts.tsx";
 import type { SizingReportState } from "./useSizingReport.ts";
 import { useTranslations } from "next-intl";
-import { proseT, renderProseValue } from "../../../lib/localization/prose.ts";
+import { proseT } from "../../../lib/localization/prose.ts";
+import { renderProseMarkers } from "../../../lib/localization/prose-ui.ts";
+import { renderMarkers } from "../../../lib/markers.ts";
 
 export function SizingStructureTab({ ctx }: { ctx: SizingReportState }) {
   const tr = useTranslations();
@@ -97,7 +99,7 @@ export function SizingStructureTab({ ctx }: { ctx: SizingReportState }) {
                   {t("chainGrade")} {matrix.chainGrade.grade}
                 </span>
                 <p className="mt-2 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-                  {renderProseValue(matrix.chainGrade.note, proseT(tr))}
+                  {renderProseMarkers(matrix.chainGrade.note, proseT(tr), tr)}
                 </p>
                 <p className="mt-1 text-[length:var(--fs-caption)]">
                   {t("statisticalHops")} {matrix.chainGrade.statisticalHops}
@@ -130,7 +132,7 @@ export function SizingStructureTab({ ctx }: { ctx: SizingReportState }) {
                       <td className="font-semibold">{chainRelationLabel(r.relation, tr)}</td>
                       <td data-i18n-exempt="user-data">{r.name}</td>
                       <td className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-                        {r.note ? renderProseValue(r.note, proseT(tr)) : "—"}
+                        {r.note ? renderProseMarkers(r.note, proseT(tr), tr) : "—"}
                       </td>
                     </tr>
                   ))}
@@ -138,7 +140,7 @@ export function SizingStructureTab({ ctx }: { ctx: SizingReportState }) {
               </table>
             </div>
             <p className="sizing-note-list mt-2 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-              {renderProseValue(matrix.chainDirection.note, proseT(tr))}
+              {renderProseMarkers(matrix.chainDirection.note, proseT(tr), tr)}
             </p>
 
             {/* 가치사슬 연계 — 링크 + 승인 대기 제안 + 등급 (S1 산출물, ADR-0126) */}
@@ -342,7 +344,7 @@ export function SizingStructureTab({ ctx }: { ctx: SizingReportState }) {
                 <span className="status-chip status-green mr-1">
                   {t("chainGrade2")} {view.chain.grade.reliability_grade}
                 </span>
-                <span>{view.chain.grade.grade_rationale}</span>
+                <span>{renderMarkers(view.chain.grade.grade_rationale, tr)}</span>
               </p>
             )}
 

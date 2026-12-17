@@ -170,7 +170,8 @@ describe("POST /api/projects/[id]/deal-structure-recommendation", () => {
     const { data } = await res.json();
     expect(data.source).toBe("synthesis");
     expect(data.recommendation.vehicle).toBeNull();
-    expect(data.recommendation.four_axis.tax_structure_note).toContain("[[needs_verification]]");
+    expect(data.recommendation.four_axis.tax_structure_note).toContain("검증 필요");
+    expect(data.recommendation.four_axis.tax_structure_note).not.toContain("[[needs_verification]]");
     expect(data.manifest).toContain("S8 채택 BC 요약");
   });
 

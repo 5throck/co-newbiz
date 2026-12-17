@@ -17,7 +17,10 @@ import { staleTargetDenied } from "../../../../../lib/s8-stale-target.ts";
 import type { Locale } from "../../../../../i18n/config.ts";
 
 const VEHICLES = ["direct", "spc", "holdco", "spinoff", "jv"] as const;
-const FALLBACK_FOUR_AXIS_NOTE = "[[needs_verification]]";
+
+function fallbackFourAxisNote(outputLocale: Locale): string {
+  return stageText(outputLocale, "s10", "deal_structure.fallback.four_axis_unavailable");
+}
 
 interface RecoPayload {
   vehicle: string | null;
@@ -34,7 +37,7 @@ interface RecoPayload {
   cautions: string[];
 }
 
-function normalize(raw: Record<string, unknown>): RecoPayload {
+function normalize(raw: Record<string, unknown>, outputLocale: Locale): RecoPayload {
   const vehicle = String(raw.vehicle ?? "")
     .trim()
     .toLowerCase();
@@ -43,6 +46,7 @@ function normalize(raw: Record<string, unknown>): RecoPayload {
     String(axis[k] ?? "")
       .trim()
       .slice(0, 400);
+  const fallback = fallbackFourAxisNote(outputLocale);
   return {
     vehicle: (VEHICLES as readonly string[]).includes(vehicle) ? vehicle : null,
     stake_type:
@@ -54,10 +58,10 @@ function normalize(raw: Record<string, unknown>): RecoPayload {
         .trim()
         .slice(0, 200) || null,
     four_axis: {
-      tax_structure_note: note("tax_structure_note") || FALLBACK_FOUR_AXIS_NOTE,
-      liability_isolation_note: note("liability_isolation_note") || FALLBACK_FOUR_AXIS_NOTE,
-      financing_leverage_note: note("financing_leverage_note") || FALLBACK_FOUR_AXIS_NOTE,
-      exit_structure_note: note("exit_structure_note") || FALLBACK_FOUR_AXIS_NOTE,
+      tax_structure_note: note("tax_structure_note") || fallback,
+      liability_isolation_note: note("liability_isolation_note") || fallback,
+      financing_leverage_note: note("financing_leverage_note") || fallback,
+      exit_structure_note: note("exit_structure_note") || fallback,
     },
     rationale_draft: String(raw.rationale_draft ?? "")
       .trim()
@@ -173,7 +177,7 @@ export const POST = route(async (request: Request, { params }: { params: Promise
         }
       }
       if (raw) {
-        payload = normalize(raw as Record<string, unknown>);
+        payload = normalize(raw as Record<string, unknown>, outputLocale);
         source = "llm";
         provider = res.provider;
         note = stageText(outputLocale, "s10", "deal_structure.note.llm");
@@ -200,15 +204,16 @@ export const POST = route(async (request: Request, { params }: { params: Promise
 });
 
 function synthesisFallback(hasAdoption: boolean, outputLocale: Locale): RecoPayload {
+  const fallback = fallbackFourAxisNote(outputLocale);
   return {
     vehicle: null,
     stake_type: null,
     instrument_mix: null,
     four_axis: {
-      tax_structure_note: stageText(outputLocale, "s10", "deal_structure.fallback.four_axis_unavailable"),
-      liability_isolation_note: FALLBACK_FOUR_AXIS_NOTE,
-      financing_leverage_note: FALLBACK_FOUR_AXIS_NOTE,
-      exit_structure_note: FALLBACK_FOUR_AXIS_NOTE,
+      tax_structure_note: fallback,
+      liability_isolation_note: fallback,
+      financing_leverage_note: fallback,
+      exit_structure_note: fallback,
     },
     rationale_draft: hasAdoption
       ? stageText(outputLocale, "s10", "deal_structure.fallback.rationale_with_adoption")

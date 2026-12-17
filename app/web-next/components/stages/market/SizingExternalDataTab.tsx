@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { SizingMatrix } from "../../../lib/market-sizing.ts";
 import type { SizingReportState } from "./useSizingReport.ts";
 import { GeographicEvidenceTable } from "./SizingGeographicEvidence.tsx";
+import { renderMarkers } from "../../../lib/markers.ts";
 
 type SourceFilter = "all" | "adopted" | "comparison" | "excluded";
 type ObservationFilter = "all" | "conflict" | "reported" | "calculated";
@@ -66,6 +67,7 @@ function buildSourceEntries(matrix: SizingMatrix): ExternalSourceEntry[] {
 
 export function SizingExternalDataTab({ ctx }: { ctx: SizingReportState }) {
   const t = useTranslations("stages.s1.sizingMarketTabs");
+  const tr = useTranslations();
   const { tab, matrix } = ctx;
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>("all");
   const [observationFilter, setObservationFilter] = useState<ObservationFilter>("all");
@@ -166,12 +168,14 @@ export function SizingExternalDataTab({ ctx }: { ctx: SizingReportState }) {
                 <p className="mt-1 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
                   {entry.scope && (
                     <span className="block">
-                      <strong className="font-semibold">{t("externalDataSourceScope")}</strong> {entry.scope}
+                      <strong className="font-semibold">{t("externalDataSourceScope")}</strong>{" "}
+                      {renderMarkers(entry.scope, tr)}
                     </span>
                   )}
                   {entry.reason && (
                     <span className="block">
-                      <strong className="font-semibold">{t("externalDataSourceReason")}</strong> {entry.reason}
+                      <strong className="font-semibold">{t("externalDataSourceReason")}</strong>{" "}
+                      {renderMarkers(entry.reason, tr)}
                     </span>
                   )}
                 </p>

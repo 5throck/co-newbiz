@@ -12,6 +12,8 @@ import type {
 } from "../../../lib/market-sizing.ts";
 import { useTranslations } from "next-intl";
 import { proseT, renderProseValue } from "../../../lib/localization/prose.ts";
+import { renderProseMarkers, renderProsePlain } from "../../../lib/localization/prose-ui.ts";
+import { renderMarkers } from "../../../lib/markers.ts";
 
 const pct = (v: number): string => `${(v * 100).toFixed(1)}%`;
 const num = (v: number): string => (Number.isFinite(v) ? String(Math.round(v * 100) / 100) : "—");
@@ -104,7 +106,7 @@ export function PinningStatusBadge({
           className="text-[length:var(--fs-caption)] text-[color:var(--amber-fg)]"
           data-testid="pinning-degradation-label"
         >
-          {degradation}
+          {renderMarkers(degradation, tp)}
         </span>
       )}
       {(waiver || pinning.waived) && (
@@ -144,6 +146,7 @@ function primaryOf(matrix: SizingMatrix, pinning: SourcePinningPayload | null): 
 
 export function PinningSummaryCard({ matrix, now }: { matrix: SizingMatrix; now?: number }) {
   const ts = useTranslations("market.sizing");
+  const tp = useTranslations();
   const pinning = matrix.sourcePinning ?? null;
   const primary = primaryOf(matrix, pinning);
   if (!pinning && !primary) {
@@ -267,7 +270,7 @@ export function PinningSummaryCard({ matrix, now }: { matrix: SizingMatrix; now?
           )}
           {status === "not_applicable" && coherence.reason && (
             <p className="mb-1 text-[color:var(--muted-fg)]">
-              {ts("pinning.notApplicableReason")}: {coherence.reason}
+              {ts("pinning.notApplicableReason")}: {renderMarkers(coherence.reason, tp)}
             </p>
           )}
         </div>
@@ -366,7 +369,7 @@ export function ForecastConsistencyWarning({ warnings }: { warnings?: readonly C
           key={`${w.code}-${i}`}
           className="m-0 text-[length:var(--fs-caption)] text-[color:var(--amber-fg)]"
           data-testid={`forecast-warning-${w.code}`}
-          title={renderProseValue(w.detail, proseT(tp))}
+          title={renderProsePlain(w.detail, proseT(tp), tp)}
         >
           <span className="status-chip status-amber mr-1">{ts("sectionScope.warningLabel")}</span>
           <strong>
@@ -382,7 +385,7 @@ export function ForecastConsistencyWarning({ warnings }: { warnings?: readonly C
               <summary className="cursor-pointer text-[color:var(--accent)]">
                 {ts("growth.forecastWarningDetails")}
               </summary>
-              <span className="block text-[color:var(--muted-fg)]">{renderProseValue(w.detail, proseT(tp))}</span>
+              <span className="block text-[color:var(--muted-fg)]">{renderProseMarkers(w.detail, proseT(tp), tp)}</span>
             </details>
           )}
         </p>
@@ -436,7 +439,7 @@ export function SectionScopeBadge({
           // biome-ignore lint/suspicious/noArrayIndexKey: warning list is static per render
           key={`${w.code}-${i}`}
           className="status-chip status-amber"
-          title={renderProseValue(w.detail, proseT(tp))}
+          title={renderProsePlain(w.detail, proseT(tp), tp)}
           data-testid={`section-scope-warning-${w.code}`}
         >
           {ts("sectionScope.warningLabel")}: {codeLabel(w.code)}

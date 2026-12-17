@@ -150,12 +150,13 @@ describe("agent-chains prompts live in the registry", () => {
 });
 
 describe("deterministic agent-chain catalogs", () => {
-  test("fallback keys render in ko and en and marker tokens remain tokens", () => {
-    expect(translateProseValue(prose("payload.agent_chain.fallback.insufficient_evidence"), "ko")).toBe(
-      "[[insufficient_evidence]] — 분석가 확인 필요",
-    );
+  test("fallback keys render in ko and en with localized marker labels (never raw tokens)", () => {
+    const ko = translateProseValue(prose("payload.agent_chain.fallback.insufficient_evidence"), "ko");
+    expect(ko).toBe("근거 부족 — 분석가 확인 필요");
+    expect(ko).not.toContain("[[insufficient_evidence]]");
     const en = translateProseValue(prose("payload.agent_chain.fallback.insufficient_evidence"), "en");
-    expect(en).toBe("[[insufficient_evidence]] — analyst confirmation required");
+    expect(en).toBe("Insufficient evidence — analyst confirmation required");
+    expect(en).not.toContain("[[insufficient_evidence]]");
     expect(hasMarker(en, "insufficient_evidence")).toBe(true);
     expect(
       translateProseValue(prose("payload.agent_chain.step.summary_factors", { opportunity: 2, risk: 1 }), "en"),
@@ -223,9 +224,8 @@ describe("runOpportunityEvaluationChain", () => {
       expect(calls).toHaveLength(4);
       if (locale === "en") {
         expect(calls[0]!.system).toContain("Write every narrative value in English.");
-        expect(calls[1]!.user).toContain(
-          "Opportunity factors: [[insufficient_evidence]] — analyst confirmation required",
-        );
+        expect(calls[1]!.user).toContain("Opportunity factors: Insufficient evidence — analyst confirmation required");
+        expect(calls[1]!.user).not.toContain("[[insufficient_evidence]]");
         expect(calls[1]!.user).toContain("Recorded attractiveness score: 72");
         expect(result.steps.map((s) => s.purpose)).toEqual([
           "Opportunity and risk factors",
@@ -245,7 +245,8 @@ describe("runOpportunityEvaluationChain", () => {
         expect(JSON.stringify(result)).not.toMatch(HANGUL_RE);
       } else {
         expect(calls[0]!.system).toContain("Write every narrative value in Korean.");
-        expect(calls[1]!.user).toContain("Opportunity factors: [[insufficient_evidence]] — 분석가 확인 필요");
+        expect(calls[1]!.user).toContain("Opportunity factors: 근거 부족 — 분석가 확인 필요");
+        expect(calls[1]!.user).not.toContain("[[insufficient_evidence]]");
         expect(result.steps.map((s) => s.purpose)).toEqual(["기회/위험 요인", "매력도 관점", "적합성 관점", "종합"]);
         expect(result.steps[0]!.summary).toBe("기회 1건 · 위험 1건");
         expect(result.steps[1]!.summary).toBe("결정론 폴백 — 매력도 관점 분석 미생성. 분석가 확인 필요.");

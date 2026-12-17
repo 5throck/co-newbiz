@@ -8,6 +8,7 @@ import { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { renderMarkers } from "../../../lib/markers.ts";
 import { api } from "../../../lib/api.ts";
 import { useAuth } from "../../../lib/auth-client.tsx";
 import { canWriteBusiness } from "../../../lib/project-write-access.ts";
@@ -106,6 +107,7 @@ export function OpportunityDetail() {
   const t = useTranslations("pages.opportunityDetail");
   const tt = useTranslations("pages.titles");
   const tc = useTranslations("common");
+  const trRoot = useTranslations();
   const { id } = useParams<{ id: string }>();
   const searchParams = useSearchParams();
   const { me } = useAuth();
@@ -439,7 +441,9 @@ export function OpportunityDetail() {
           )}
         </div>
         {opp.rationale && (
-          <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2">{opp.rationale}</p>
+          <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2">
+            {renderMarkers(opp.rationale, trRoot)}
+          </p>
         )}
         {/* 매력도 평가·재평가 컨트롤 — S2 퍼널 행과 공용 (AttractivenessReEvaluate) */}
         <AttractivenessReEvaluate
@@ -479,7 +483,7 @@ export function OpportunityDetail() {
                   {opp.synergy_score_confirmed_at ? t("confirmedSuffix") : t("recommendedSuffix")}
                 </span>
                 {" — "}
-                {opp.synergy_rationale ?? t("rationaleMissing")}
+                {opp.synergy_rationale ? renderMarkers(opp.synergy_rationale, trRoot) : t("rationaleMissing")}
               </span>
             )}
             <div className="mt-2">
@@ -550,7 +554,7 @@ export function OpportunityDetail() {
                 {(factors?.opportunity ?? []).map((f, i) => (
                   // biome-ignore lint/suspicious/noArrayIndexKey: factors are free-text strings that may repeat; removal is index-addressed (removeFactor) and the list is never reordered
                   <li key={i}>
-                    {f}
+                    {renderMarkers(f, trRoot)}
                     {canAct && (
                       <button
                         type="button"
@@ -575,7 +579,7 @@ export function OpportunityDetail() {
                 {(factors?.risk ?? []).map((f, i) => (
                   // biome-ignore lint/suspicious/noArrayIndexKey: factors are free-text strings that may repeat; removal is index-addressed (removeFactor) and the list is never reordered
                   <li key={i}>
-                    {f}
+                    {renderMarkers(f, trRoot)}
                     {canAct && (
                       <button
                         type="button"

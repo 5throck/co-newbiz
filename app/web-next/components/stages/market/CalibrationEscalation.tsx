@@ -14,11 +14,13 @@
 import type { CalibrationEscalationRow } from "./types.ts";
 // Percentages follow the project display standard (lib/format.ts PCT_DECIMALS).
 import { formatPct } from "../../../lib/format.ts";
+import { renderMarkers } from "../../../lib/markers.ts";
 import { useTranslations } from "next-intl";
 
 export function EscalationSection({ escalation }: { escalation: CalibrationEscalationRow | null }) {
   const t = useTranslations("stages.s1.calibrationPanel");
   const tc = useTranslations("common");
+  const tr = useTranslations();
   if (!escalation) return null;
   return (
     // biome-ignore lint/a11y/useAriaPropsSupportedByRole: label-only card (pre-existing) — adding a role would change what AT announces on the escalation card (behavior change, not this batch)
@@ -32,7 +34,8 @@ export function EscalationSection({ escalation }: { escalation: CalibrationEscal
         {t("n085RemainingGap")} {formatPct(escalation.residual_gap_pct, { unit: "percent", suffix: "" })})
       </p>
       <p className="mb-0 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-        {tc("evidenceColon")} {escalation.rationale} — {escalation.decided_by} · {escalation.created_at.slice(0, 10)}
+        {tc("evidenceColon")} {renderMarkers(escalation.rationale, tr)} — {escalation.decided_by} ·{" "}
+        {escalation.created_at.slice(0, 10)}
       </p>
     </div>
   );
