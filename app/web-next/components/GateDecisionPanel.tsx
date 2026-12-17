@@ -19,6 +19,7 @@ import { useModalFocus } from "../lib/use-modal-focus.ts";
 import { currentTurn, gateSequenceBlocker, gateState } from "../lib/gate-sequence-view.ts";
 import { createPortal } from "react-dom";
 import { useTranslations } from "next-intl";
+import { renderMarkers } from "../lib/markers.ts";
 import { ConditionsEditor, GateCountersign, KillOverridePanel } from "./GateIntegrity.tsx";
 import {
   KNOWN_HARD_BLOCKS,
@@ -267,24 +268,27 @@ export function GateBriefBody({
       </p>
       <WaccStatusBadge status={briefData.wacc_status} projectId={projectId} className="mb-1" />
       {briefData.note && (
-        <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-1">{briefData.note}</p>
+        <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-1">
+          {renderMarkers(briefData.note, tr)}
+        </p>
       )}
       {briefData.brief.rationale_draft && (
         <p className="text-[length:var(--fs-caption)] mb-1">
-          <span className="font-semibold">{t("evidenceDraft")}</span> {briefData.brief.rationale_draft}
+          <span className="font-semibold">{t("evidenceDraft")}</span>{" "}
+          {renderMarkers(briefData.brief.rationale_draft, tr)}
         </p>
       )}
       {briefData.brief.key_evidence.length > 0 && (
         <ul className="sizing-note-list mb-1">
           {briefData.brief.key_evidence.map((e, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: evidence strings have no id and the list is static per brief
-            <li key={i}>{e}</li>
+            <li key={i}>{renderMarkers(e, tr)}</li>
           ))}
         </ul>
       )}
       {briefData.brief.cautions.length > 0 && (
         <p className="text-[length:var(--fs-caption)] text-[color:var(--amber-fg, var(--accent))] mb-1">
-          ⚠ {briefData.brief.cautions.join(" / ")}
+          ⚠ {renderMarkers(briefData.brief.cautions.join(" / "), tr)}
         </p>
       )}
       <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-1">
@@ -1027,7 +1031,9 @@ export function GateDecisionPanel({
                 </span>
               )}
               {d?.rationale && (
-                <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">— {d.rationale}</span>
+                <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
+                  — {renderMarkers(d.rationale, tr)}
+                </span>
               )}
             </p>
           );
@@ -1072,7 +1078,7 @@ export function GateDecisionPanel({
                       )}
                     </td>
                     <td className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-                      {d?.rationale ?? "—"}
+                      {d?.rationale ? renderMarkers(d.rationale, tr) : "—"}
                     </td>
                   </tr>
                 );
@@ -1183,7 +1189,7 @@ export function GateDecisionPanel({
             </span>
           </p>
           <p className="text-[length:var(--fs-caption)] mb-1">
-            {tc("evidenceColon")} {recorded.rationale}
+            {tc("evidenceColon")} {renderMarkers(recorded.rationale, tr)}
           </p>
           {recorded.gap && (
             <p className="text-[length:var(--fs-caption)] mb-1">
@@ -1206,7 +1212,7 @@ export function GateDecisionPanel({
             </span>
           </p>
           <p className="text-[length:var(--fs-caption)] mb-1">
-            {tc("evidenceColon")} {recorded.rationale}
+            {tc("evidenceColon")} {renderMarkers(recorded.rationale, tr)}
           </p>
           {recorded.gap && (
             <p className="text-[length:var(--fs-caption)] mb-1">
@@ -1503,11 +1509,11 @@ export function GateDecisionPanel({
                               </span>
                             </td>
                             <td className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-                              {h.rationale}
+                              {renderMarkers(h.rationale, tr)}
                               {h.gap_override && (
                                 <span className="block">
-                                  {tc("missingArtifactExceptionColon")} {h.gap_override.rationale} {t("missing")}{" "}
-                                  {h.gap_override.items.join("; ")})
+                                  {tc("missingArtifactExceptionColon")} {renderMarkers(h.gap_override.rationale, tr)}{" "}
+                                  {t("missing")} {h.gap_override.items.join("; ")})
                                 </span>
                               )}
                               {!!h.judgement_confirmations?.length && (
@@ -1568,11 +1574,11 @@ export function GateDecisionPanel({
                       </span>
                     </td>
                     <td className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-                      {h.rationale}
+                      {renderMarkers(h.rationale, tr)}
                       {h.gap_override && (
                         <span className="block">
-                          {tc("missingArtifactExceptionColon")} {h.gap_override.rationale} {t("missing2")}{" "}
-                          {h.gap_override.items.join("; ")})
+                          {tc("missingArtifactExceptionColon")} {renderMarkers(h.gap_override.rationale, tr)}{" "}
+                          {t("missing2")} {h.gap_override.items.join("; ")})
                         </span>
                       )}
                       {!!h.judgement_confirmations?.length && (
