@@ -114,7 +114,7 @@ describe("tranche reconciliation verdict (exact match, never a pass on a differe
     const v = reconciliationVerdict(rec({ matches: false, difference: 5 }));
     expect(v.cls).toBe("status-amber");
     expect(ko(v.chip)).toContain("불일치");
-    expect(v.chip.params.p1).toBe(fmtMoney(5)); // the amount is a param of the chip key
+    expect(v.chip.params.difference).toBe(fmtMoney(5)); // the amount is a param of the chip key
     expect(ko(v.text)).toContain("자동으로 통과되지 않습니다");
   });
   test("unknown difference is not comparable, not a pass", () => {
@@ -228,7 +228,7 @@ describe("entry forms mirror the server limits", () => {
 describe("confirmation form and messages", () => {
   test("rationale is required and limited to 2000 characters", () => {
     expect(ko(validateRationale("   ")!)).toContain("입력");
-    expect(validateRationale("가".repeat(2001))!.params.p1).toBe("2000");
+    expect(validateRationale("가".repeat(2001))!.params.max).toBe("2000");
     expect(validateRationale("근거")).toBeNull();
     expect(canConfirm(false, "근거").allowed).toBe(false);
     expect(canConfirm(true, "").allowed).toBe(false);

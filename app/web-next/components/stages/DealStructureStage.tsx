@@ -328,7 +328,7 @@ export function DealStructureStage({ projectId, embedded }: { projectId: string;
   function completeFourAxis(h: HypothesisRow) {
     const ref = (artifactRef[h.id] ?? "").trim();
     if (!ref) {
-      setError(t("theP1ArtifactReferenceIs", { p1: tr(RECORD_KEY_MAP.deal_structure_review) }));
+      setError(t("theP1ArtifactReferenceIs", { review: tr(RECORD_KEY_MAP.deal_structure_review) }));
       return;
     }
     confirm(
@@ -484,7 +484,7 @@ export function DealStructureStage({ projectId, embedded }: { projectId: string;
                     className={`status-chip ${reco.source === "llm" ? "status-in-progress" : "status-not-started"}`}
                   >
                     {reco.source === "llm"
-                      ? t("aiRecommendationP1", { p1: reco.provider ? ` · ${reco.provider}` : "" })
+                      ? t("aiRecommendationP1", { provider: reco.provider ? ` · ${reco.provider}` : "" })
                       : tc("deterministicFallback")}
                   </span>
                   {reco.recommendation.vehicle && (
@@ -600,7 +600,9 @@ export function DealStructureStage({ projectId, embedded }: { projectId: string;
                     <span
                       className="status-chip status-green"
                       title={
-                        h.four_axis_artifact_ref ? t("evidenceArtifactP1", { p1: h.four_axis_artifact_ref }) : undefined
+                        h.four_axis_artifact_ref
+                          ? t("evidenceArtifactP1", { artifact: h.four_axis_artifact_ref })
+                          : undefined
                       }
                     >
                       {t("reviewComplete")}
@@ -664,7 +666,7 @@ export function DealStructureStage({ projectId, embedded }: { projectId: string;
                           className="sizing-new-input text-[length:var(--fs-caption)]"
                           style={{ minWidth: "18rem" }}
                           placeholder={t("p1ArtifactReferenceRequired", {
-                            p1: tr(RECORD_KEY_MAP.deal_structure_review),
+                            review: tr(RECORD_KEY_MAP.deal_structure_review),
                           })}
                           value={artifactRef[h.id] ?? ""}
                           onChange={(e) => setArtifactRef({ ...artifactRef, [h.id]: e.target.value })}

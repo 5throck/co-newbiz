@@ -15,8 +15,8 @@ export function useS10Subtitle(isGf: boolean, isBu: boolean): string {
   const tc = useTranslations("common");
   return isGf
     ? t("s10P1P2ReviewFunding", {
-        p1: tr(GF_HEADING_KEY.s10Stage),
-        p2: isBu ? tc("newDivisionForm") : tc("establishedEntityForm"),
+        heading: tr(GF_HEADING_KEY.s10Stage),
+        form: isBu ? tc("newDivisionForm") : tc("establishedEntityForm"),
       })
     : t("s10InvestmentStructureDesignInvesting");
 }

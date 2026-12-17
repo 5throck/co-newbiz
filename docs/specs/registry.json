@@ -2798,7 +2798,7 @@
       "source": "manual",
       "created": "2026-12-17",
       "last_updated": "2026-12-18",
-      "review_notes": "ADR-0230; locale batches G1 (admin/ops 88 keys/109 occurrences) + G2 (pages 111 keys/131 occurrences) + G3 (components 114 keys/161 occurrences) + G4 (stages.s1-s5 143 keys/187 occurrences) + G5a (stages.s67-s8 111 keys/176 occurrences) — 567 keys/764 occurrences migrated per catalog, codemod scripts/co-newbiz/migrate-positional-placeholders.ts v1.2.0 + maps admin-ops.json/pages.json/components.json/stages-s1-s5.json/stages-s6-s8.json, tests i18n-positional-placeholders 7 tests; remaining 114 keys/144 occurrences per catalog (stages.s9-s12 99/127, s1Reference/market/common 15/17); payload percentile keys excluded"
+      "review_notes": "ADR-0230; locale batches G1 (admin/ops 88 keys/109 occurrences) + G2 (pages 111 keys/131 occurrences) + G3 (components 114 keys/161 occurrences) + G4 (stages.s1-s5 143 keys/187 occurrences) + G5a (stages.s67-s8 111 keys/176 occurrences) + G5b (stages.s9-s12 99 keys/127 occurrences) — 666 keys/891 occurrences migrated per catalog, codemod scripts/co-newbiz/migrate-positional-placeholders.ts v1.2.0 + maps admin-ops.json/pages.json/components.json/stages-s1-s5.json/stages-s6-s8.json/stages-s9-s12.json, tests i18n-positional-placeholders 7 tests; remaining 15 keys/17 occurrences per catalog (s1Reference/market/common); payload percentile keys excluded"
     },
     {
       "id": "2026-12-17-mcp-contract-improvements-design",

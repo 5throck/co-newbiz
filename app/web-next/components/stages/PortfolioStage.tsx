@@ -268,13 +268,13 @@ export function PortfolioStage({ projectId }: { projectId: string }) {
             >
               {rollup.financial.length + rollup.strategic.length > 0
                 ? t("latestCycleP1P2", {
-                    p1: rollup.review_cycle,
-                    p2:
+                    cycle: rollup.review_cycle,
+                    source:
                       rollup.resolved_from === "latest"
                         ? t("automaticInterpretationOfTheLatest")
                         : t("explicitlySpecified"),
                   })
-                : t("noScorecardRecordedP1", { p1: rollup.review_cycle })}
+                : t("noScorecardRecordedP1", { cycle: rollup.review_cycle })}
             </span>
           )}
         </p>
@@ -389,7 +389,7 @@ export function PortfolioStage({ projectId }: { projectId: string }) {
                 // biome-ignore lint/a11y/noNoninteractiveTabindex: a horizontally scrollable region must be keyboard-focusable
                 // biome-ignore lint/a11y/useSemanticElements: the div is the styled keyboard-scroll container every table-scroll region uses (ADR-0088)
                 <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
-                  <table className="data-table" aria-label={t("p1MeasurementDetails", { p1: section })}>
+                  <table className="data-table" aria-label={t("p1MeasurementDetails", { section: section })}>
                     <caption className="sr-only">
                       {section} {t("sectionMeasurementDetails")}
                     </caption>
@@ -479,7 +479,7 @@ export function PortfolioStage({ projectId }: { projectId: string }) {
                     className={`status-chip ${reco.source === "llm" ? "status-in-progress" : "status-not-started"}`}
                   >
                     {reco.source === "llm"
-                      ? t("llmDraftP1", { p1: reco.provider ? ` · ${reco.provider}` : "" })
+                      ? t("llmDraftP1", { provider: reco.provider ? ` · ${reco.provider}` : "" })
                       : tc("deterministicFallback")}
                   </span>
                   {reco.brief.transition_suggestion && (
