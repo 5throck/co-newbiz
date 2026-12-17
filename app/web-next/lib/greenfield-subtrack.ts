@@ -25,6 +25,11 @@ import { ROUTING_VAR_KEYS, SUB_TRACK_NONE, resolveRoutingVars } from "../../../d
 import { assertWithSinglePersonConfirmation } from "../../../db/repositories/dimension-input.repository.ts";
 import { DD_WORKSPACE_CHECKLISTS, getChecklistItems, getWorkspaceOverlay, type ChecklistItemDef } from "./library.ts";
 import { GF_SUBTRACK_PREDICATE_DATE, GF_WORKSPACE_SCOPE_DATE } from "./wave-f-date.ts";
+import { catalogText } from "./localization/prose.ts";
+
+function gs(locale: string, suffix: string, params: Record<string, string | number> = {}): string {
+  return catalogText(locale, `components.greenfieldSubtrack.${suffix}`, params);
+}
 
 export const GREENFIELD_SUB_TRACKS = ["existing_business_rbd", "intra_venture"] as const;
 export type GreenfieldSubTrack = (typeof GREENFIELD_SUB_TRACKS)[number];
@@ -256,16 +261,18 @@ function siteScope(projectId: string, cls: GreenfieldSelection["sub_track_class"
 }
 
 /** Greenfield S9 selection for one project; null for brownfield / no route. */
-export function greenfieldSelection(projectId: string, db: Database = getDb()): GreenfieldSelection | null {
+export function greenfieldSelection(
+  projectId: string,
+  db: Database = getDb(),
+  locale = "ko",
+): GreenfieldSelection | null {
   const route = currentRoute(projectId, db);
   if (route?.track !== "greenfield") return null;
   const warnings: string[] = [];
   const cls: GreenfieldSelection["sub_track_class"] =
     route.sub_track === null ? "none" : isGreenfieldSubTrack(route.sub_track) ? route.sub_track : "unknown";
   if (cls === "unknown") {
-    warnings.push(
-      `greenfield 경로의 세부 트랙 '${route.sub_track}'은(는) 알 수 없는 값입니다 — 신규 부지 기본 선택(세부 트랙 없음)을 적용합니다. 경로 결정을 확인하세요.`,
-    );
+    warnings.push(gs(locale, "warning.unknownSubTrack", { subTrack: route.sub_track ?? "" }));
   }
   const optedIn = hasSubTrackOptIn(projectId, db);
   const active = subTrackSelectionActive(projectId, db);
@@ -287,9 +294,7 @@ export function greenfieldSelection(projectId: string, db: Database = getDb()): 
     };
   }
   if ((cls === "existing_business_rbd" || cls === "intra_venture") && site.basis === "unconfirmed") {
-    warnings.push(
-      "기존사업 R&BD·사내벤처 세부 트랙은 부지 필요 여부의 기본값이 없습니다 — 사람이 확인하기 전까지 부지 단계가 적용됩니다.",
-    );
+    warnings.push(gs(locale, "warning.siteDefaultMissing"));
   }
   const extra = extraChecklistsForMode(cls, projectEstablishmentMode(projectId, db));
   const excluded = [
@@ -360,19 +365,19 @@ function latestRunId(projectId: string, db: Database): string | null {
 export function confirmSiteRequired(
   input: { projectId: string; value: unknown; rationale: unknown; actor: string; now?: string },
   db: Database = getDb(),
+  locale = "ko",
 ): ScopeResult<{ assertion_id: string }> {
-  if (typeof input.value !== "boolean") return err("invalid_request", "site_required는 true 또는 false여야 합니다.");
+  if (typeof input.value !== "boolean") return err("invalid_request", gs(locale, "error.siteRequiredBool"));
   const rationale = typeof input.rationale === "string" ? input.rationale.trim() : "";
-  if (!rationale) return err("invalid_request", "부지 필요 여부 확인에는 rationale이 필요합니다.");
+  if (!rationale) return err("invalid_request", gs(locale, "error.rationaleRequired"));
   const route = currentRoute(input.projectId, db);
-  if (route?.track !== "greenfield")
-    return err("not_greenfield", "부지 필요 여부는 greenfield 경로 프로젝트에만 기록합니다.");
+  if (route?.track !== "greenfield") return err("not_greenfield", gs(locale, "error.notGreenfieldSite"));
   // Plain greenfield (no sub-track): site_required defaults to true and has no UI control; only true may be confirmed.
   if ((route.sub_track === null || route.sub_track === "none") && input.value === false) {
-    return err("invalid_request", "세부 트랙이 없는 신규 사업은 부지 불필요로 확인할 수 없습니다");
+    return err("invalid_request", gs(locale, "error.plainGreenfieldCannotFalse"));
   }
   const runId = latestRunId(input.projectId, db);
-  if (!runId) return err("no_run", "이 프로젝트에 분석 run이 없습니다 — 단언은 run 범위로만 기록됩니다.");
+  if (!runId) return err("no_run", gs(locale, "error.noRun"));
   try {
     // Single-person confirmation (user decision 2026-10-12): effective immediately, no evidence_ref.
     const row = assertWithSinglePersonConfirmation(
@@ -402,16 +407,15 @@ export function confirmSiteRequired(
 export function optInSubTrackSelection(
   input: { projectId: string; migrationNote: unknown; actor: string; now?: string },
   db: Database = getDb(),
+  locale = "ko",
 ): ScopeResult<{ pin_id: string }> {
   const note = typeof input.migrationNote === "string" ? input.migrationNote.trim() : "";
-  if (!note) return err("invalid_request", "migration_note가 필요합니다.");
+  if (!note) return err("invalid_request", gs(locale, "error.migrationNoteRequired"));
   if (note.length > MAX_MIGRATION_NOTE_LEN)
-    return err("invalid_request", `migration_note는 ${MAX_MIGRATION_NOTE_LEN}자 이하여야 합니다.`);
+    return err("invalid_request", gs(locale, "error.migrationNoteTooLong", { max: MAX_MIGRATION_NOTE_LEN }));
   const route = currentRoute(input.projectId, db);
-  if (route?.track !== "greenfield")
-    return err("not_greenfield", "세부 트랙 선택 전환은 greenfield 경로 프로젝트에만 적용합니다.");
-  if (hasSubTrackOptIn(input.projectId, db))
-    return err("already_opted_in", "이미 세부 트랙 선택으로 전환된 프로젝트입니다.");
+  if (route?.track !== "greenfield") return err("not_greenfield", gs(locale, "error.notGreenfieldSwitch"));
+  if (hasSubTrackOptIn(input.projectId, db)) return err("already_opted_in", gs(locale, "error.alreadyOptedIn"));
   const now = input.now ?? new Date().toISOString();
   const id = ulid();
   db.transaction(() => {
@@ -866,6 +870,7 @@ export interface StepTag {
 function stepInScope(
   applies: string | undefined,
   sel: GreenfieldSelection,
+  locale = "ko",
 ): { in_scope: boolean; reason: string | null } {
   switch (applies) {
     case "yes":
@@ -873,11 +878,11 @@ function stepInScope(
     case "if_site_required":
       return sel.site.site_steps_apply
         ? { in_scope: true, reason: null }
-        : { in_scope: false, reason: "부지가 필요하지 않습니다 (site_required = false 확인됨, ADR-0160 부지 규칙)." };
+        : { in_scope: false, reason: gs(locale, "reason.siteNotRequired") };
     case "replaced_by_step_6":
-      return { in_scope: false, reason: "이 세부 트랙에서는 6단계(핵심 팀 준비 상태)로 대체됩니다." };
+      return { in_scope: false, reason: gs(locale, "reason.replacedByStep6") };
     case "no":
-      return { in_scope: false, reason: "이 세부 트랙의 절차에 포함되지 않습니다." };
+      return { in_scope: false, reason: gs(locale, "reason.notInProcedure") };
     default:
       // Unknown or missing value: fail-closed — the step applies.
       return { in_scope: true, reason: null };
@@ -885,13 +890,17 @@ function stepInScope(
 }
 
 /** Per-tab step tags from the overlay `steps` key (design §6A.3). */
-export function stepTabMap(sel: GreenfieldSelection, states: Map<string, StateLite>): Record<string, StepTag[]> {
+export function stepTabMap(
+  sel: GreenfieldSelection,
+  states: Map<string, StateLite>,
+  locale = "ko",
+): Record<string, StepTag[]> {
   const ov = workspaceOverlay();
   const out: Record<string, StepTag[]> = {};
   if (!ov) return out;
   const key = workspaceScopeKey(sel);
   for (const s of ov.steps) {
-    const scope = stepInScope(s.applies[key], sel);
+    const scope = stepInScope(s.applies[key], sel, locale);
     const pointers = s.pointers.flatMap((p) =>
       p.ids.map((id) => {
         const st = states.get(`${p.checklist}:${id}`);
@@ -929,13 +938,14 @@ export function planReadinessRows(
   projectId: string,
   sel: GreenfieldSelection,
   db: Database = getDb(),
+  locale = "ko",
 ): PlanReadinessRow[] {
   const ov = workspaceOverlay();
   if (!ov) return [];
   const key = workspaceScopeKey(sel);
   const rows: PlanReadinessRow[] = [];
   for (const s of ov.steps.filter((x) => x.tabs.includes("plan_readiness"))) {
-    const scope = stepInScope(s.applies[key], sel);
+    const scope = stepInScope(s.applies[key], sel, locale);
     let status: PlanReadinessRow["status"] = "not_tracked";
     let detail: string | null = null;
     if (s.step === 4) {
@@ -947,7 +957,7 @@ export function planReadinessRows(
           .get(projectId) as { c: number }
       ).c;
       status = n > 0 ? "recorded" : "not_recorded";
-      detail = `value_impact / assumption_key에 연결된 발견사항 ${n}건`;
+      detail = gs(locale, "detail.findingsLinked", { n });
     } else if (s.step === 5) {
       const g = db
         .query(
@@ -955,7 +965,7 @@ export function planReadinessRows(
         )
         .get(projectId) as { decision: string; decided_at: string } | undefined;
       status = g ? "recorded" : "not_recorded";
-      detail = g ? `DD 게이트 결정: ${g.decision} (${g.decided_at})` : null;
+      detail = g ? gs(locale, "detail.ddDecision", { decision: g.decision, decidedAt: g.decided_at }) : null;
     } else if (s.step === 6) {
       // Core-team readiness is judged on the hr tab: hdd-01 (key-people map) of the gate scope.
       const st = db
@@ -965,17 +975,17 @@ export function planReadinessRows(
         .get(projectId, DD_WORKSPACE_CHECKLISTS.hr) as { status: string } | undefined;
       if (st?.status === "pass") {
         status = "recorded";
-        detail = "hdd-01(핵심 인력 지도) 판정 통과로 확인되었습니다.";
+        detail = gs(locale, "detail.hdd01Passed");
       } else {
         status = "not_recorded";
         detail = !st
-          ? "hdd-01(핵심 인력 지도)을 아직 판정하지 않았습니다. 인력/조직 계획 탭에서 판정하세요."
+          ? gs(locale, "detail.hdd01NotJudged")
           : st.status === "pending"
-            ? "hdd-01(핵심 인력 지도) 판정이 보류 중입니다."
-            : `hdd-01(핵심 인력 지도) 판정 결과가 '${st.status}'이므로 확인되지 않았습니다.`;
+            ? gs(locale, "detail.hdd01Pending")
+            : gs(locale, "detail.hdd01Status", { status: st.status });
       }
     } else {
-      detail = "시스템에 이 산출물의 기록이 없습니다. 직접 확인하세요.";
+      detail = gs(locale, "detail.noSystemRecord");
     }
     rows.push({ step: s.step, purpose: s.purpose, ...scope, artefact: s.artefact, status, detail });
   }
@@ -1083,15 +1093,16 @@ function previewSelection(projectId: string, sel: GreenfieldSelection, db: Datab
 export function optInWorkspaceScope(
   input: { projectId: string; migrationNote: unknown; actor: string; now?: string },
   db: Database = getDb(),
+  locale = "ko",
 ): ScopeResult<{ pin_id: string; subtrack_pin_id: string | null }> {
   const note = typeof input.migrationNote === "string" ? input.migrationNote.trim() : "";
-  if (!note) return err("invalid_request", "migration_note가 필요합니다.");
+  if (!note) return err("invalid_request", gs(locale, "error.migrationNoteRequired"));
   if (note.length > MAX_MIGRATION_NOTE_LEN)
-    return err("invalid_request", `migration_note는 ${MAX_MIGRATION_NOTE_LEN}자 이하여야 합니다.`);
+    return err("invalid_request", gs(locale, "error.migrationNoteTooLong", { max: MAX_MIGRATION_NOTE_LEN }));
   const ov = workspaceOverlay();
-  if (!ov) return err("overlay_unavailable", "작업 범위 오버레이를 읽을 수 없습니다 — 기존 화면을 유지합니다.");
-  const sel = greenfieldSelection(input.projectId, db);
-  if (!sel) return err("not_greenfield", "작업 범위 전환은 greenfield 경로 프로젝트에만 적용합니다.");
+  if (!ov) return err("overlay_unavailable", gs(locale, "error.overlayUnavailable"));
+  const sel = greenfieldSelection(input.projectId, db, locale);
+  if (!sel) return err("not_greenfield", gs(locale, "error.notGreenfieldScope"));
   const now = input.now ?? new Date().toISOString();
   const id = ulid();
   // One IMMEDIATE transaction: the already_opted_in check, the optional
@@ -1101,12 +1112,13 @@ export function optInWorkspaceScope(
     return db
       .transaction((): ScopeResult<{ pin_id: string; subtrack_pin_id: string | null }> => {
         if (workspaceScopeActive(input.projectId, sel, db))
-          throw new OptInAbort(err("already_opted_in", "이미 새 작업 범위가 적용된 프로젝트입니다."));
+          throw new OptInAbort(err("already_opted_in", gs(locale, "error.alreadyScopeApplied")));
         let subtrackPinId: string | null = null;
         if (isGreenfieldSubTrack(sel.sub_track_class) && !sel.selection_active) {
           const r = optInSubTrackSelection(
             { projectId: input.projectId, migrationNote: note, actor: input.actor, now },
             db,
+            locale,
           );
           if (!r.ok) throw new OptInAbort(r);
           subtrackPinId = r.pin_id;

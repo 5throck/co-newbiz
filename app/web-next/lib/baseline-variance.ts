@@ -12,6 +12,11 @@
 import type { getDb } from "../../../db/client.ts";
 import { latestConfirmedBaseline, trancheReconciliation, type BaselineEntries } from "./greenfield-execution.ts";
 import { resolveTrack } from "./project-track.ts";
+import { catalogText } from "./localization/prose.ts";
+
+function bv(locale: string, suffix: string, params: Record<string, string | number> = {}): string {
+  return catalogText(locale, `components.baselineVariance.${suffix}`, params);
+}
 
 type Db = ReturnType<typeof getDb>;
 
@@ -88,6 +93,7 @@ export function buildBaselineVariance(
   entries: BaselineEntries,
   cycle: string,
   scorecard: ScorecardRow[],
+  locale = "ko",
 ): BaselineVarianceRow[] {
   const end = quarterEnd(cycle);
   const sc = (key: string) => scorecard.find((r) => r.measure_key === key);
@@ -103,11 +109,16 @@ export function buildBaselineVariance(
       row({
         area: "capex",
         key: "capex_deployed_vs_tranche",
-        label: "설비투자 집행 (트랜치 대비)",
+        label: bv(locale, "row.capexLabel"),
         baseline: released,
         actual: deployed ? num(deployed.actual_value) : null,
         comparison: "tranche_release_progress",
-        note: `트랜치 ${rec.tranches.length}개 · 계획 합계 ${rec.tranche_total} · 릴리스 ${released}${deployed ? "" : " — 스코어카드에 집행 실적 행 없음"}`,
+        note: bv(locale, "note.capex", {
+          tranches: rec.tranches.length,
+          planned: rec.tranche_total,
+          released,
+          missing: deployed ? "" : bv(locale, "note.capexNoRow"),
+        }),
       }),
     );
   }
@@ -120,11 +131,11 @@ export function buildBaselineVariance(
       row({
         area: "hiring",
         key: "headcount_vs_plan",
-        label: "채용 (계획 대비 인원)",
+        label: bv(locale, "row.hiringLabel"),
         baseline: due,
         actual: hc ? num(hc.actual_value) : null,
         comparison: "count_due_by_cycle",
-        note: hc ? null : "스코어카드에 headcount_vs_plan 행 없음",
+        note: hc ? null : bv(locale, "note.hiringNoRow"),
       }),
     );
   }
@@ -137,19 +148,22 @@ export function buildBaselineVariance(
       row({
         area: "kpi",
         key: k.metric_key,
-        label: `가동 KPI — ${k.metric_key}${k.unit ? ` (${k.unit})` : ""}`,
+        label: bv(locale, "row.kpiLabel", {
+          metric: k.metric_key,
+          unit: k.unit ? ` (${k.unit})` : "",
+        }),
         baseline: k.target_value,
         actual: r ? num(r.actual_value) : null,
         comparison: "higher_is_better_assumed",
-        note: r ? `기한 ${k.due}` : `기한 ${k.due} — 스코어카드에 실적 행 없음`,
+        note: r ? bv(locale, "note.kpiDue", { due: k.due }) : bv(locale, "note.kpiNoActual", { due: k.due }),
       }),
     );
   }
 
   // Permit / certification milestones — count due by the cycle vs *_milestones_met actual.
-  for (const [area, list, key, label] of [
-    ["permits", entries.permit_milestones, "permit_milestones_met", "인허가 마일스톤 달성"],
-    ["certifications", entries.certification_milestones, "certification_milestones_met", "인증 마일스톤 달성"],
+  for (const [area, list, key, labelSuffix] of [
+    ["permits", entries.permit_milestones, "permit_milestones_met", "row.permitsLabel"],
+    ["certifications", entries.certification_milestones, "certification_milestones_met", "row.certificationsLabel"],
   ] as const) {
     if (list.length === 0) continue;
     const due = list.filter((m) => !end || m.target_date <= end).length;
@@ -158,11 +172,15 @@ export function buildBaselineVariance(
       row({
         area,
         key,
-        label,
+        label: bv(locale, labelSuffix),
         baseline: due,
         actual: met ? num(met.actual_value) : null,
         comparison: "count_due_by_cycle",
-        note: `기한 도래 ${due}/${list.length}${met ? "" : " — 스코어카드에 달성 건수 행 없음"}`,
+        note: bv(locale, "note.milestonesDue", {
+          due,
+          total: list.length,
+          missing: met ? "" : bv(locale, "note.milestonesNoRow"),
+        }),
       }),
     );
   }
@@ -174,19 +192,27 @@ export function buildBaselineVariance(
       row({
         area: "incentives",
         key: "incentive_obligations_due",
-        label: "인센티브 의무 (기한 도래)",
+        label: bv(locale, "row.incentivesLabel"),
         baseline: dueObligations.length,
         actual: null,
         comparison: "reference_only",
         status: "insufficient_evidence",
-        note: `기한 도래 ${dueObligations.length}/${entries.incentive_obligations.length} — 이행 여부는 인센티브 화면·증적으로 확인`,
+        note: bv(locale, "note.incentivesDue", {
+          due: dueObligations.length,
+          total: entries.incentive_obligations.length,
+        }),
       }),
     );
   }
   return rows;
 }
 
-export function baselineVariance(db: Db, projectId: string, reviewCycle?: string | null): BaselineVarianceView {
+export function baselineVariance(
+  db: Db,
+  projectId: string,
+  reviewCycle?: string | null,
+  locale = "ko",
+): BaselineVarianceView {
   const empty: Record<VarianceStatus, number> = { on_plan: 0, behind: 0, ahead: 0, insufficient_evidence: 0 };
   const base = {
     review_cycle: null,
@@ -216,7 +242,7 @@ export function baselineVariance(db: Db, projectId: string, reviewCycle?: string
       "SELECT section, measure_key, target_value, actual_value, status FROM venture_scorecard WHERE project_id = ? AND review_cycle = ?",
     )
     .all(projectId, cycle) as ScorecardRow[];
-  const rows = buildBaselineVariance(db, projectId, baseline.entries, cycle, scorecard);
+  const rows = buildBaselineVariance(db, projectId, baseline.entries, cycle, scorecard, locale);
   const summary = { ...empty };
   for (const r of rows) summary[r.status] += 1;
   return {

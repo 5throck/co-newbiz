@@ -9,6 +9,7 @@ import { canonicalCompanyName } from "./company-name.ts";
 import { listOrSeedCriteria } from "./brownfield-eval-criteria.ts";
 import { normalizeVerdict } from "./brownfield-precheck.ts";
 import { resolveS1Reference } from "./s1-reference.ts";
+import { catalogText } from "./localization/prose.ts";
 
 // Library registry id for the S7 screening checklist (checklists/target-screening-checklist.yaml).
 // NOTE: the registry id is "chk-target-screening-checklist" — a previous
@@ -183,6 +184,7 @@ export interface CreateTargetOptions {
   discoverySource?: "manual" | "master_proposal" | "web_proposal";
   proposalAcceptedAt?: string;
   actorUserId: string;
+  locale?: string;
 }
 
 /** Long List 후보 등록 — 등록 즉시 회사 마스터(md_company)를 확보하고 이
@@ -204,6 +206,7 @@ export function createTarget(
   // md_company.name_ko hold the canonical form; the raw glossed string stays
   // on the proposal card / evidence trail only.
   const canonical = canonicalCompanyName(companyName);
+  const locale = opts.locale ?? "ko";
   // Design D-4/D-10: a brownfield target snapshots the opportunity's canonical
   // S1 pin at creation (never an implicit latest fallback).
   const s1VersionId = resolveS1Reference(db, opportunityId, { purpose: "industry_market" }).version_id ?? null;
@@ -232,7 +235,12 @@ export function createTarget(
     insertTargetEvidence(db, {
       targetId: id,
       kind: "discovery",
-      title: `후보 등록 — ${opts.discoverySource === "web_proposal" ? "웹검색 제안 수용" : opts.discoverySource === "master_proposal" ? "시장·기업 마스터 제안 수용" : "직접 등록"}`,
+      title: catalogText(locale, "components.brownfieldTargets.discoveryTitle", {
+        source: catalogText(
+          locale,
+          `components.brownfieldTargets.discoverySource.${opts.discoverySource === "web_proposal" ? "webProposal" : opts.discoverySource === "master_proposal" ? "masterProposal" : "manual"}`,
+        ),
+      }),
       detail: universeNote,
       sourceKind: opts.discoverySource ?? "manual",
       createdBy: opts.actorUserId,

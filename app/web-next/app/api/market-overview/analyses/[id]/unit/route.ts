@@ -12,6 +12,8 @@ import { badRequest, notFound, ok } from "../../../../../../lib/envelope.ts";
 import { appendAudit } from "../../../../../../../../db/lib/access-control.ts";
 import { UNIT_BASIS_PATTERN } from "../../../../../../lib/target-scope.ts";
 import { classifyStoredVersionGrounding } from "../../../../../../lib/s1-grounding.ts";
+import { catalogText } from "../../../../../../lib/localization/prose.ts";
+import { resolveRequestLocale } from "../../../../../../lib/request-locale.ts";
 
 const CONVENTION_UNIT = "usd_b_year";
 
@@ -27,6 +29,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
   }
   const { id } = await params;
   const db = getDb();
+  const locale = await resolveRequestLocale(request, ctx, { db });
   const row = db.query("SELECT id, unit_basis FROM market_sizing_analysis WHERE id = ?").get(id) as
     | { id: string; unit_basis: string | null }
     | undefined;
@@ -70,7 +73,11 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
       patchScope(root);
       if (typeof root.matrix === "object" && root.matrix !== null && !Array.isArray(root.matrix))
         patchScope(root.matrix as Record<string, unknown>);
-      const note = `단위 선언 변경 → ${declared} (${ctx.userId}, ${now.slice(0, 10)}) — 선언만 갱신, 추정 데이터 불변`;
+      const note = catalogText(locale, "components.routeTexts.unitDeclarationNote", {
+        unit: declared,
+        userId: ctx.userId,
+        date: now.slice(0, 10),
+      });
       const changelog = latest.changelog ? `${latest.changelog}; ${note}` : note;
       db.run("UPDATE market_sizing_version SET payload = ?, changelog = ? WHERE id = ?", [
         JSON.stringify(root),

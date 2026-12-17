@@ -31,6 +31,7 @@ import { renderFragment, renderPrompt } from "../../../../../../lib/prompts.ts";
 import { resolveRequestLocale } from "../../../../../../lib/request-locale.ts";
 import { defaultLocale, type Locale } from "../../../../../../i18n/config.ts";
 import { stageText } from "../../../../../../lib/stage-prose.ts";
+import { catalogText } from "../../../../../../lib/localization/prose.ts";
 import { anchorPromptBlock, storedAnchorEvidenceLabel } from "../../../../../../lib/anchor-source-evidence.ts";
 import {
   compareReachedScope,
@@ -294,6 +295,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
           unresolvedRegions: resolvedScope.unresolvedRegions,
         },
         comparisonScope,
+        outputLocale,
       );
       (draftState as { comparisonScope: TargetScope | null }).comparisonScope = comparisonScope;
       source = "llm";
@@ -369,6 +371,7 @@ export function deriveGrowthProposal(
     unresolvedRegions?: readonly string[];
   },
   scope: { regions?: readonly string[]; countries?: readonly string[]; segments: readonly string[] } | null,
+  locale = "ko",
 ): {
   growth_rate: number;
   basis: string;
@@ -429,7 +432,7 @@ export function deriveGrowthProposal(
       if (cagr != null) {
         const base = {
           growth_rate: cagr,
-          basis: `S1 매트릭스 cagrBase (${segCode}) — 사람 확정 필요`,
+          basis: catalogText(locale, "components.routeTexts.entryMarketDerivationBasis", { segCode }),
           source_level: "region" as const,
           region,
           segment: segCode,

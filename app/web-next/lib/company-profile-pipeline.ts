@@ -683,7 +683,8 @@ export async function runCompanyProfilePipeline(
   }
   // 분석가 제공 근거(URL·메모) — 외부 검색이 막히거나 틀릴 때의 보강. 본문은 저장·로그하지 않는다.
   const givenUrls = (options.sourceUrls ?? []).slice(0, MAX_USER_URLS);
-  const fetchedSources = givenUrls.length > 0 ? await fetchUserSources(givenUrls, options.deps?.fetch) : [];
+  const fetchedSources =
+    givenUrls.length > 0 ? await fetchUserSources(givenUrls, options.deps?.fetch, outputLocale) : [];
   // Hand-entered excerpts (출처 추가) persist with the profile until removed; they join regeneration as [Un] evidence.
   const priorProfile = loadLatestProfile(db, subject);
   const manualSources: FetchedUserSource[] = activeUserSources(priorProfile)

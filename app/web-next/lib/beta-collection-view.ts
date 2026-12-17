@@ -4,6 +4,8 @@
 // Pure view helpers for the WACC beta panel's collection-status block.
 // Mirrors the `collection` object returned by GET /api/projects/[id]/wacc/beta-series.
 
+import { catalogText } from "./localization/prose.ts";
+
 export type BetaCollectionStatus = "ready" | "insufficient" | "no_index" | "no_stock" | "none";
 
 export interface BetaSeriesStat {
@@ -58,7 +60,10 @@ export function statusTone(status: BetaCollectionStatus): "ok" | "warn" | "dange
   return "danger";
 }
 
-const INDEX_NAME_KO: Record<BetaIndexMarket, string> = { KOSPI: "코스피", KOSDAQ: "코스닥" }; // INTERIM-WORDING
+const INDEX_NAME_KO: Record<BetaIndexMarket, string> = {
+  KOSPI: catalogText("ko", "components.betaCollectionView.index.KOSPI"),
+  KOSDAQ: catalogText("ko", "components.betaCollectionView.index.KOSDAQ"),
+};
 
 /** Select-option label; the listing market's index carries "(상장시장 기준)". */
 export function indexOptionLabel(market: BetaIndexMarket, listing: BetaListingMarket | undefined): string {

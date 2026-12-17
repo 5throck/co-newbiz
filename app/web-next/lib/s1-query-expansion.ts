@@ -3,6 +3,7 @@
 // Pure module: no IO, no DB, no LLM imports. Domain registry data is injected structurally so the
 // Phase 2 registry module (WP3) can pass its SourceDomainRegistry without a circular dependency.
 import { stripDisplayTags } from "./industry-name-en.ts";
+import { catalogText } from "./localization/prose.ts";
 import { renderPrompt } from "./prompts.ts";
 import { defaultLocale } from "../i18n/config.ts";
 import {
@@ -141,14 +142,14 @@ function selectAliases(ctx: SearchMarketContext, lang: "ko" | "en", limit = 2): 
 }
 
 const STEP_LABEL_KO: Record<QueryStep, string> = {
-  anchor: "시장 규모",
-  allocation: "지역별 시장 비중",
-  growth: "시장 성장률",
-  forecast: "시장 규모 전망",
-  consensus: "시장 전망 컨센서스",
-  qualitative: "산업 동향",
-  pipeline: "공급망",
-  regulatory: "규제 정책",
+  anchor: catalogText("ko", "components.s1QueryExpansion.family.anchor"),
+  allocation: catalogText("ko", "components.s1QueryExpansion.family.allocation"),
+  growth: catalogText("ko", "components.s1QueryExpansion.family.growth"),
+  forecast: catalogText("ko", "components.s1QueryExpansion.family.forecast"),
+  consensus: catalogText("ko", "components.s1QueryExpansion.family.consensus"),
+  qualitative: catalogText("ko", "components.s1QueryExpansion.family.qualitative"),
+  pipeline: catalogText("ko", "components.s1QueryExpansion.family.pipeline"),
+  regulatory: catalogText("ko", "components.s1QueryExpansion.family.regulatory"),
 };
 
 const STEP_LABEL_EN: Record<QueryStep, string> = {

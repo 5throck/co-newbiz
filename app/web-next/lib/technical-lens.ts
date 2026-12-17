@@ -8,27 +8,44 @@
 // caps a grade and never blocks a gate.
 import type { CapabilityGapRow } from "./capability-gap.ts";
 import { isStale } from "./capability-linkage.ts";
-import { ROLLUP_LABEL, type ConstituentRollup } from "./technical-item-constituents.ts"; // round 5c: roll-up only
+import { type ConstituentRollup, rollupLabel } from "./technical-item-constituents.ts"; // round 5c: roll-up only
+import { catalogText } from "./localization/prose.ts";
+
+function tl(locale: string, suffix: string, params: Record<string, string | number> = {}): string {
+  return catalogText(locale, `components.technicalLens.${suffix}`, params);
+}
 
 export const TECH_ITEM_KEYS = ["T1", "T2", "T3", "T4", "T5"] as const;
 export type TechItemKey = (typeof TECH_ITEM_KEYS)[number];
 
 /** UI labels of the six displayed items (T6 = how far the S9 DD judgements are reflected into T2-T5). */
 export const TECH_ITEM_LABELS: Record<TechItemKey | "T6", string> = {
-  T1: "역량 달성 가능성",
-  T2: "기술 성숙도(TRL)",
-  T3: "핵심 인력·설비·시설",
-  T4: "지식재산·라이선스",
-  T5: "인허가·인증 확보 가능성",
-  T6: "S9 실사 반영 현황",
+  T1: tl("ko", "item.T1"),
+  T2: tl("ko", "item.T2"),
+  T3: tl("ko", "item.T3"),
+  T4: tl("ko", "item.T4"),
+  T5: tl("ko", "item.T5"),
+  T6: tl("ko", "item.T6"),
 };
 /** 2026-10-20 decider: "짝 검증" read oddly — both tracks now share the same label; kept for callers/tests. */
-export const TECH_ITEM_LABEL_T6_BROWNFIELD = "S9 실사 반영 현황";
+export const TECH_ITEM_LABEL_T6_BROWNFIELD = tl("ko", "item.T6");
+
+export function techItemLabel(key: TechItemKey | "T6", locale = "ko"): string {
+  return tl(locale, `item.${key}`);
+}
 
 export type LensItemStatus = "met" | "caution" | null;
 /** Status shown on the lens chips and the summary strip. */
 export type LensStatus = "met" | "caution" | "undetermined";
-export const LENS_STATUS_LABEL: Record<LensStatus, string> = { met: "충족", caution: "주의", undetermined: "미판정" };
+export const LENS_STATUS_LABEL: Record<LensStatus, string> = {
+  met: tl("ko", "status.met"),
+  caution: tl("ko", "status.caution"),
+  undetermined: tl("ko", "status.undetermined"),
+};
+
+export function lensStatusLabel(status: LensStatus, locale = "ko"): string {
+  return tl(locale, `status.${status}`);
+}
 
 export type DraftedBy = "human" | "ai" | null;
 
@@ -240,27 +257,29 @@ export interface TechnicalLensSummary {
 }
 
 /** T1 from the S3 register rows: 충족 if all rows are human-confirmed and none low; 주의 if any low; else 미판정. */
-export function deriveT1(rows: CapabilityGapRow[]): { status: LensStatus; judged: boolean; note: string } {
-  if (rows.length === 0)
-    return { status: "undetermined", judged: false, note: "S3 필요 역량 레지스터가 비어 있습니다." };
+export function deriveT1(
+  rows: CapabilityGapRow[],
+  locale = "ko",
+): { status: LensStatus; judged: boolean; note: string } {
+  if (rows.length === 0) return { status: "undetermined", judged: false, note: tl(locale, "note.t1Empty") };
   // ADR-0170: a row whose S3 content changed after the judgement counts as unjudged.
   const stale = rows.filter((r) => isStale(r)).length;
   const fresh = rows.filter((r) => !isStale(r));
-  const staleNote = stale > 0 ? ` (재판정 필요 ${stale}건)` : "";
+  const staleNote = stale > 0 ? tl(locale, "note.stale", { n: stale }) : "";
   const low = fresh.filter((r) => r.attainability?.grade === "low").length;
   if (low > 0)
     return {
       status: "caution",
       judged: stale === 0 && fresh.every((r) => !!r.attainability?.confirmedAt),
-      note: `달성 가능성 '낮음' ${low}건${staleNote}`,
+      note: tl(locale, "note.t1Low", { low, staleNote }),
     };
   const confirmed = fresh.filter((r) => r.attainability?.grade && r.attainability.confirmedAt).length;
   if (stale === 0 && confirmed === rows.length)
-    return { status: "met", judged: true, note: `${rows.length}건 모두 사람이 확정` };
+    return { status: "met", judged: true, note: tl(locale, "note.t1AllConfirmed", { total: rows.length }) };
   return {
     status: "undetermined",
     judged: false,
-    note: `사람이 확정한 판정 ${confirmed}/${rows.length}건${staleNote}`,
+    note: tl(locale, "note.t1Confirmed", { confirmed, total: rows.length, staleNote }),
   };
 }
 
@@ -293,24 +312,40 @@ export function summarizeTechnicalLens(
     s9Capability?: S9CapabilityCoverage | null;
     /** round 5c: constituent S9 checklist roll-ups per item — the ONLY source of T2-T5 (no separate verdict). */
     s9Rollups?: Partial<Record<"T2" | "T3" | "T4" | "T5", ConstituentRollup>>;
+    locale?: string;
   } = {},
 ): TechnicalLensSummary {
+  const locale = opts.locale ?? "ko";
   const subject = lens?.subjects[opts.subject ?? PROJECT_SUBJECT];
-  const t1 = deriveT1(rows);
+  const t1 = deriveT1(rows, locale);
+  const failedNote = (failed: number) => (failed > 0 ? tl(locale, "note.rollupFailedSuffix", { failed }) : "");
   const cap = opts.s9Capability;
   const t1Item: LensItemView =
     cap && cap.judged > 0
       ? {
           key: "T1",
-          label: TECH_ITEM_LABELS.T1,
+          label: techItemLabel("T1", locale),
           // S9 verdicts cover the register: met when every capability is resolved, caution when
           // any is partial/unresolved; incomplete coverage stays undetermined (warning-only lens).
           status: cap.judged < cap.total ? "undetermined" : cap.partial + cap.unresolved > 0 ? "caution" : "met",
           derived: true,
           judged: cap.judged >= cap.total && cap.total > 0,
-          note: `S9 필요 역량 검증 ${cap.judged}/${cap.total} · 해소 ${cap.resolved} · 부분 해소 ${cap.partial} · 미해소 ${cap.unresolved}`,
+          note: tl(locale, "note.t1S9", {
+            judged: cap.judged,
+            total: cap.total,
+            resolved: cap.resolved,
+            partial: cap.partial,
+            unresolved: cap.unresolved,
+          }),
         }
-      : { key: "T1", label: TECH_ITEM_LABELS.T1, status: t1.status, derived: true, judged: t1.judged, note: t1.note };
+      : {
+          key: "T1",
+          label: techItemLabel("T1", locale),
+          status: t1.status,
+          derived: true,
+          judged: t1.judged,
+          note: t1.note,
+        };
   const items: LensItemView[] = [t1Item];
   for (const k of ["T2", "T3", "T4", "T5"] as const) {
     // 2026-10-20 decider round 5c: T2-T5 are DERIVED from the S9 DD structure as it is — each
@@ -322,33 +357,41 @@ export function summarizeTechnicalLens(
     if (rollup && rollup.judged === rollup.total) {
       items.push({
         key: k,
-        label: TECH_ITEM_LABELS[k],
+        label: techItemLabel(k, locale),
         status: rollup.status === "pass" ? "met" : rollup.status === "na" ? "undetermined" : "caution",
         derived: true,
         judged: rollup.status !== "na",
-        note: `S9 체크리스트 롤업 (${ROLLUP_LABEL[rollup.status]}) — 구성 항목 ${rollup.total}건${rollup.failed > 0 ? ` · 미충족 ${rollup.failed}건` : ""}`,
+        note: tl(locale, "note.rollupComplete", {
+          status: rollupLabel(rollup.status, locale),
+          total: rollup.total,
+          failedNote: failedNote(rollup.failed),
+        }),
       });
       continue;
     }
     if (rollup) {
       items.push({
         key: k,
-        label: TECH_ITEM_LABELS[k],
+        label: techItemLabel(k, locale),
         status: rollup.failed > 0 ? "caution" : "undetermined",
         derived: true,
         judged: false,
-        note: `구성 항목 ${rollup.judged}/${rollup.total} 판정${rollup.failed > 0 ? ` · 미충족 ${rollup.failed}건` : ""} — 나머지는 S9 해당 실사 탭에서 판정하세요.`,
+        note: tl(locale, "note.rollupPartial", {
+          judged: rollup.judged,
+          total: rollup.total,
+          failedNote: failedNote(rollup.failed),
+        }),
       });
       continue;
     }
     const s = storedStatus(subject?.items[k]);
     items.push({
       key: k,
-      label: TECH_ITEM_LABELS[k],
+      label: techItemLabel(k, locale),
       status: s.status,
       derived: false,
       judged: s.judged,
-      note: s.judged ? "" : "S9 실사·검증의 체크리스트 항목으로 판정됩니다 — 이 트랙에는 구성 항목이 없습니다.",
+      note: s.judged ? "" : tl(locale, "note.noConstituents"),
     });
   }
   // T6 — how far the S9 DD judgements are reflected into T2-T5: complete when every roll-up is
@@ -356,14 +399,11 @@ export function summarizeTechnicalLens(
   const s9Judged = items.filter((i) => (["T2", "T3", "T4", "T5"] as string[]).includes(i.key) && i.judged).length;
   items.push({
     key: "T6",
-    label: opts.brownfield ? TECH_ITEM_LABEL_T6_BROWNFIELD : TECH_ITEM_LABELS.T6,
+    label: opts.brownfield ? tl(locale, "item.T6") : techItemLabel("T6", locale),
     status: s9Judged === 4 ? "met" : "undetermined",
     derived: true,
     judged: s9Judged === 4,
-    note:
-      s9Judged === 4
-        ? "T2~T5 모두 S9 실사 판정이 반영되었습니다."
-        : `S9 실사 반영 ${s9Judged}/4 — 나머지 항목의 구성 체크리스트를 S9에서 판정하세요.`,
+    note: s9Judged === 4 ? tl(locale, "note.t6Complete") : tl(locale, "note.t6Progress", { judged: s9Judged }),
   });
   const judged = items.filter((i) => i.judged).length;
   const cautions = items.filter((i) => i.status === "caution");

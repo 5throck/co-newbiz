@@ -2,6 +2,8 @@
 // (entity investment committee -> group investment committee). Client-safe. Only the
 // presentation sequence is modelled here; the server gate rules are unchanged.
 
+import { catalogText } from "./localization/prose.ts";
+
 export const IC_SEQUENCE = ["entity_ic", "group_ic"] as const;
 export type IcGate = (typeof IC_SEQUENCE)[number];
 
@@ -9,8 +11,8 @@ export type IcGate = (typeof IC_SEQUENCE)[number];
 // the gate-decisions write-route 409 message (data protocol); UI surfaces resolve the
 // same wording through common.gate.* catalog keys instead.
 export const IC_STEP_LABEL: Record<IcGate, string> = {
-  entity_ic: "법인 투자심의위원회",
-  group_ic: "그룹 투자심의위원회",
+  entity_ic: catalogText("ko", "components.gateSequenceView.icStep.entity_ic"),
+  group_ic: catalogText("ko", "components.gateSequenceView.icStep.group_ic"),
 };
 
 export type GateState = "pending" | "go" | "hold" | "kill";

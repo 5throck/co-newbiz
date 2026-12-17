@@ -3,43 +3,48 @@
 // and sync error/success guidance. No React, no Date parsing of as_of.
 
 import { formatPct } from "./format.ts";
+import { catalogText } from "./localization/prose.ts";
 
 export interface SyncGuidance {
   title: string;
   hint: string;
 }
 
-const BY_CODE: Record<string, SyncGuidance> = {
-  dart_not_configured: { title: "DART 연동이 설정되지 않았습니다", hint: "관리자에게 DART API 키 설정을 요청하세요." },
-  corp_code_unresolved: {
-    title: "DART 고유번호(corp code)를 찾지 못했습니다",
-    hint: "회사명·법인 정보를 확인하거나 관리자에게 고유번호 등록을 요청하세요.",
-  },
-  dart_retrieval_failed: { title: "DART에서 재무정보를 가져오지 못했습니다", hint: "잠시 후 다시 시도하세요." },
-  company_not_found: { title: "회사를 찾을 수 없습니다", hint: "회사 목록에서 다시 선택하세요." },
-  forbidden: { title: "동기화 권한이 없습니다", hint: "업무 쓰기 권한이 있는 담당자에게 요청하세요." },
-  unauthorized: { title: "로그인이 필요합니다", hint: "다시 로그인한 뒤 시도하세요." },
+function cp(locale: string, suffix: string, params: Record<string, string | number> = {}): string {
+  return catalogText(locale, `components.companyPageFormat.${suffix}`, params);
+}
+
+function guidance(locale: string, key: string): SyncGuidance {
+  return { title: cp(locale, `error.${key}.title`), hint: cp(locale, `error.${key}.hint`) };
+}
+
+const BY_CODE_KEYS: Record<string, string> = {
+  dart_not_configured: "dartNotConfigured",
+  corp_code_unresolved: "corpCodeUnresolved",
+  dart_retrieval_failed: "dartRetrievalFailed",
+  company_not_found: "companyNotFound",
+  forbidden: "forbidden",
+  unauthorized: "unauthorized",
 };
 
 /** Map by envelope code first, then by message substring; append the server message. */
-export function mapSyncError(status: number | null, code: string | null, message: string): string {
-  let g: SyncGuidance | undefined = code ? BY_CODE[code] : undefined;
-  if (!g && /DART_HTML_BLOCKED/.test(message))
-    g = { title: "DART가 일시적으로 접속을 차단했습니다", hint: "잠시 후 다시 시도하세요." };
-  if (!g && /DART_RATE_LIMITED/.test(message))
-    g = { title: "DART 요청 한도를 초과했습니다", hint: "시간을 두고 나중에 다시 시도하세요." };
-  if (!g && (status === 403 || status === 401)) g = BY_CODE[status === 403 ? "forbidden" : "unauthorized"];
-  if (!g && status === 404) g = BY_CODE.company_not_found;
-  const detail = message ? ` (서버 메시지: ${message})` : "";
-  return g ? `${g.title} — ${g.hint}${detail}` : `동기화에 실패했습니다${detail}`;
+export function mapSyncError(status: number | null, code: string | null, message: string, locale = "ko"): string {
+  const key = code ? BY_CODE_KEYS[code] : undefined;
+  let g: SyncGuidance | undefined = key ? guidance(locale, key) : undefined;
+  if (!g && /DART_HTML_BLOCKED/.test(message)) g = guidance(locale, "htmlBlocked");
+  if (!g && /DART_RATE_LIMITED/.test(message)) g = guidance(locale, "rateLimited");
+  if (!g && (status === 403 || status === 401)) g = guidance(locale, status === 403 ? "forbidden" : "unauthorized");
+  if (!g && status === 404) g = guidance(locale, "companyNotFound");
+  const detail = message ? cp(locale, "error.serverMessage", { message }) : "";
+  return g ? `${g.title} — ${g.hint}${detail}` : cp(locale, "error.syncFailed", { detail });
 }
 
-export function syncSuccessMessage(s: { inserted: number; unchanged: number; years: number[] }): string {
-  const yrs = s.years.length ? ` (${s.years.join(", ")}년)` : "";
+export function syncSuccessMessage(s: { inserted: number; unchanged: number; years: number[] }, locale = "ko"): string {
+  const yrs = s.years.length ? cp(locale, "success.years", { years: s.years.join(", ") }) : "";
   if (s.inserted === 0) {
-    return `동기화 완료 — 신규 0건 · 변경 없음 ${s.unchanged}건${yrs}. DART 값이 저장된 값과 동일하여 마지막 동기화 날짜는 바뀌지 않습니다.`;
+    return cp(locale, "success.unchanged", { unchanged: s.unchanged, years: yrs });
   }
-  return `동기화 완료 — 신규 ${s.inserted}건 · 변경 없음 ${s.unchanged}건${yrs}`;
+  return cp(locale, "success.inserted", { inserted: s.inserted, unchanged: s.unchanged, years: yrs });
 }
 
 /** ratio -> "2.85%"; multiple -> "0.85x"; null -> "N/A" (never 0). */
@@ -49,10 +54,10 @@ export function formatWaccValue(value: number | null, unit: "ratio" | "multiple"
 }
 
 /** "2026-09" / "2026-09-30" -> "2026년 9월 기준"; "2025" -> "2025 회계연도 기준"; else raw. */
-export function formatAsOfLabel(asOf: string | null): string | null {
+export function formatAsOfLabel(asOf: string | null, locale = "ko"): string | null {
   if (!asOf) return null;
   const m = /^(\d{4})-(\d{2})(?:-\d{2})?/.exec(asOf);
-  if (m) return `${m[1]}년 ${Number(m[2])}월 기준`;
-  if (/^\d{4}$/.test(asOf)) return `${asOf} 회계연도 기준`;
-  return `${asOf} 기준`;
+  if (m) return cp(locale, "asOf.yearMonth", { year: m[1], month: Number(m[2]) });
+  if (/^\d{4}$/.test(asOf)) return cp(locale, "asOf.fiscalYear", { year: asOf });
+  return cp(locale, "asOf.generic", { asOf });
 }

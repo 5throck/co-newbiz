@@ -6,6 +6,7 @@ import { DECISION_LABEL_KEY, GATE_LABEL_KEY } from "./label-keys.ts";
 import { displayOrNotRecorded, localizeRequirement } from "./labels.ts";
 import { trackKeysText } from "./label-keys.ts";
 import { STAGE_META, type StageMetaId } from "./stage-meta.ts";
+import { catalogText } from "./localization/prose.ts";
 
 export interface OverviewOpportunity {
   /** Opportunity name (GET /api/opportunities/{id} returns it via SELECT *). */
@@ -123,10 +124,10 @@ export const FACT_PENDING_NOTE = "단계 진행 후 결정";
 export const FACT_NONE_NOTE = "결정 없음";
 export const PROJECT_FACT_FALLBACK = "추진 프로젝트";
 export const OPPORTUNITY_STATUS_LABEL: Record<string, string> = {
-  identified: "발굴", // INTERIM-WORDING
-  assessed: "평가", // INTERIM-WORDING
-  selected: "선정", // INTERIM-WORDING
-  dropped: "제외", // INTERIM-WORDING
+  identified: catalogText("ko", "components.dealOverview.statusLabel.identified"),
+  assessed: catalogText("ko", "components.dealOverview.statusLabel.assessed"),
+  selected: catalogText("ko", "components.dealOverview.statusLabel.selected"),
+  dropped: catalogText("ko", "components.dealOverview.statusLabel.dropped"),
 };
 
 const stageName = (id: string | null | undefined): string | null => STAGE_META.find((s) => s.id === id)?.name ?? null;

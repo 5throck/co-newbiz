@@ -5,6 +5,7 @@
 
 import { fmtNpvEok } from "./npv-format.ts";
 import { formatNumber, formatPct, type Locale } from "./format.ts";
+import { catalogText } from "./localization/prose.ts";
 
 export type TargetDirection = "gte" | "lte"; // gte = 이상, lte = 이하
 
@@ -21,13 +22,25 @@ export interface MetricPreset {
 
 /** Curated presets — stored as metric_key rows so operators can add rows without
  * a migration; anything outside this list must use metric_key='custom' + label. */
-export const METRIC_PRESETS: MetricPreset[] = [
-  { key: "revenue", label: "연매출 (최종 연도)", direction: "gte", unit: "krw_m", computable: true },
-  { key: "operating_margin", label: "영업이익률 (최종 연도)", direction: "gte", unit: "pct", computable: true },
-  { key: "period", label: "사업계획 기간", direction: "lte", unit: "years", computable: true },
-  { key: "npv", label: "NPV (채택 시나리오 p50)", direction: "gte", unit: "krw_m", computable: true },
-  { key: "irr", label: "IRR (채택 시나리오 p50)", direction: "gte", unit: "pct", computable: true },
-];
+export const METRIC_PRESETS: MetricPreset[] = (
+  [
+    ["revenue", "gte", "krw_m"],
+    ["operating_margin", "gte", "pct"],
+    ["period", "lte", "years"],
+    ["npv", "gte", "krw_m"],
+    ["irr", "gte", "pct"],
+  ] as const
+).map(([key, direction, unit]) => ({
+  key,
+  label: catalogText("ko", `components.businessTargetsFormat.metric.${key}`),
+  direction,
+  unit,
+  computable: true,
+}));
+
+export function metricPresetLabel(metricKey: string, locale = "ko"): string {
+  return catalogText(locale, `components.businessTargetsFormat.metric.${metricKey}`);
+}
 
 export const CUSTOM_METRIC_KEY = "custom";
 
@@ -55,10 +68,12 @@ export interface UnitSpec {
   factor: number;
 }
 
-export function unitSpec(unit: TargetUnit): UnitSpec {
-  if (unit === "krw_m") return { inputLabel: "억원", factor: 100 };
+export function unitSpec(unit: TargetUnit, locale = "ko"): UnitSpec {
+  if (unit === "krw_m")
+    return { inputLabel: catalogText(locale, "components.businessTargetsFormat.unit.krw_m"), factor: 100 };
   if (unit === "pct") return { inputLabel: "%", factor: 0.01 };
-  if (unit === "years") return { inputLabel: "년", factor: 1 };
+  if (unit === "years")
+    return { inputLabel: catalogText(locale, "components.businessTargetsFormat.unit.years"), factor: 1 };
   return { inputLabel: "", factor: 1 };
 }
 
@@ -70,11 +85,13 @@ export function formatTargetValue(value: number, unit: TargetUnit, locale: Local
   // the helper's default `unit: "ratio"` applies — not `unit: "percent"`.
   if (unit === "pct") return formatPct(value);
   if (unit === "none") return formatNumber(value, locale, { maximumFractionDigits: 2 });
-  return `${formatNumber(value, locale, { maximumFractionDigits: 1 })}년`;
+  return catalogText(locale, "components.businessTargetsFormat.format.years", {
+    value: formatNumber(value, locale, { maximumFractionDigits: 1 }),
+  });
 }
 
-export function formatDirectionLabel(direction: TargetDirection): string {
-  return direction === "gte" ? "이상" : "이하";
+export function formatDirectionLabel(direction: TargetDirection, locale = "ko"): string {
+  return catalogText(locale, `components.businessTargetsFormat.direction.${direction}`);
 }
 
 export function formatDirectionSymbol(direction: TargetDirection): string {
