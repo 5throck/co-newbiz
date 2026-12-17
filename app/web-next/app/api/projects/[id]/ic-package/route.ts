@@ -328,7 +328,7 @@ export const GET = route(async (request: Request, { params }: { params: Promise<
         return { applies: pmiKickoffApplies(p?.track ?? null, sub), sub_track: sub, record: latestPmiKickoff(db, id) };
       })(),
       // ADR-0167 (D8): standing risk lines tied to the establishment mode; informational, never a gate.
-      standing_risks: icStandingRisks(establishmentProgress(id).mode),
+      standing_risks: icStandingRisks(establishmentProgress(id).mode, outputLocale),
       // ADR-0196 Phase C (M6) — committee session refs with minutes link +
       // confirmation state. No minutes content is copied (dissent is never
       // duplicated); the link is exposed only for opportunity-scoped sessions.

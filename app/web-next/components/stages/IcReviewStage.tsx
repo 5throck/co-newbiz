@@ -42,7 +42,7 @@ import { canWriteProject } from "../../lib/project-write-access.ts";
 import { ExecutionBaselinePanel } from "./ExecutionBaselinePanel.tsx";
 import { IcReviewStepsPanel } from "./IcReviewStepsPanel.tsx";
 import { fmtNpvKrwM } from "../../lib/npv-format.ts";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { GateConditionsPanel, type ConditionView } from "../GateIntegrity.tsx";
 
 // S11 투자심사·실행 — 투자심의 자료 열람 + 법인·그룹 투자심의위원회 진행 기록 + 설립 실행
@@ -212,6 +212,7 @@ export function IcReviewStage({ projectId }: { projectId: string }) {
   const tr = useTranslations();
   const t = useTranslations("stages.s11.stage");
   const tc = useTranslations("common");
+  const locale = useLocale();
   const { me } = useAuth();
   const canAct = canWriteProject(me?.role);
   const { confirm, confirmDialog } = useConfirm();
@@ -353,7 +354,7 @@ export function IcReviewStage({ projectId }: { projectId: string }) {
           {estApplies && (
             <span className={`status-chip ${estMode ? "status-not-started" : "status-amber"} ml-1`}>
               {estMode ? "" : "○ "}
-              {modeBadgeText(estMode)}
+              {modeBadgeText(estMode, locale)}
             </span>
           )}
         </p>

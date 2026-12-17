@@ -37,6 +37,11 @@ import { resolveS8Staleness } from "./business-case.ts";
 import { listCapexTranches, type CapexTrancheRow } from "./capex-tranches.ts";
 import { NON_PMI_SUB_TRACKS } from "./pmi-kickoff.ts";
 import { conditionsEnforced, s11OpenConditions } from "./gate-conditions.ts";
+import { catalogText } from "./localization/prose.ts";
+
+function gx(locale: string | null | undefined, suffix: string, params: Record<string, string | number> = {}): string {
+  return catalogText(locale ?? "ko", `components.greenfieldExecution.${suffix}`, params);
+}
 
 export const EXECUTION_BASELINE_STAGE = "s11_execution_baseline";
 /** ADR-0161 date: S11 completions evidenced before it are "already completed" (recommended, not blocking). */
@@ -47,7 +52,8 @@ export const POLICY_MIGRATION_FROM_SPEC = "2.7.0";
 export const POLICY_MIGRATION_TO_SPEC = "2.8.0";
 export const MAX_RATIONALE_LEN = 2000;
 export const MAX_MIGRATION_NOTE_LEN = 2000;
-export const RECOMMENDED_LABEL = "권장 (ADR-0161 — 이 단계 종료 후 추가됨, 차단하지 않음)";
+export const RECOMMENDED_LABEL = gx("ko", "recommendedLabel");
+export const recommendedLabel = (locale = "ko"): string => gx(locale, "recommendedLabel");
 
 // ── Track resolution (Q5, fail-closed) ───────────────────────────────────
 
@@ -72,8 +78,8 @@ export function executionBaselineScope(projectId: string, db: Database = getDb()
       permit_step_applies: false,
       reason:
         route.basis === "conflict"
-          ? `트랙 분류가 서로 다릅니다 (case_type=${route.case_type}, route=${route.route_track}) — 사람이 분류를 정리해야 합니다.`
-          : "트랙(case_type/track)이 확인되지 않았습니다 — 사람의 분류가 필요합니다 (어느 트랙으로도 기본 적용하지 않음).",
+          ? gx("ko", "scope.trackConflict", { caseType: route.case_type ?? "", routeTrack: route.route_track ?? "" })
+          : gx("ko", "scope.unclassified"),
     };
   }
   if (route.track !== "greenfield") {
@@ -81,7 +87,7 @@ export function executionBaselineScope(projectId: string, db: Database = getDb()
       state: "not_applicable",
       route,
       permit_step_applies: false,
-      reason: "실행 기준선은 greenfield 프로젝트에만 적용됩니다.",
+      reason: gx("ko", "scope.greenfieldOnly"),
     };
   }
   return {
@@ -208,20 +214,23 @@ export function trancheReconciliation(projectId: string, db: Database = getDb())
   if (!s10)
     findings.push({
       code: "s10_structure_missing",
-      message: "S10 투자구조 기록이 없습니다 — 트랜치 집행 조건의 근거를 확인할 수 없습니다.",
+      message: gx("ko", "finding.s10StructureMissing"),
     });
   if (counted.length === 0)
     findings.push({
       code: "no_tranches",
-      message: "합계에 들어가는 capex 트랜치(planned·released)가 없습니다 (S10 투자구조 단계에서 기록).",
+      message: gx("ko", "finding.noTranches"),
     });
   for (const t of rows) {
     if (!t.release_condition.trim())
-      findings.push({ code: "tranche_condition_missing", message: `트랜치 ${t.tranche_no}번에 집행 조건이 없습니다.` });
+      findings.push({
+        code: "tranche_condition_missing",
+        message: gx("ko", "finding.trancheConditionMissing", { no: t.tranche_no }),
+      });
     if (t.source_stage !== "S10")
       findings.push({
         code: "tranche_not_from_s10",
-        message: `트랜치 ${t.tranche_no}번은 S10 조건이 아닌 ${t.source_stage}에서 기록되었습니다 — 확인이 필요합니다.`,
+        message: gx("ko", "finding.trancheNotFromS10", { no: t.tranche_no, sourceStage: t.source_stage }),
       });
   }
   const adopted = adoptedCaseCapex(projectId, db);
@@ -236,23 +245,22 @@ export function trancheReconciliation(projectId: string, db: Database = getDb())
   } else if (!modelId) {
     findings.push({
       code: "no_adopted_case",
-      message: "S8 채택 Business Case가 없습니다 — capex 대조를 할 수 없습니다.",
+      message: gx("ko", "finding.noAdoptedCase"),
     });
   } else if (lines === 0)
     findings.push({
       code: "case_capex_missing",
-      message: "S8 채택 케이스에 capex 행이 없습니다 — 트랜치 합계와 대조할 수 없습니다.",
+      message: gx("ko", "finding.caseCapexMissing"),
     });
   else if (unitIssue)
     findings.push({
       code: "case_unit_not_comparable",
-      message:
-        "S8 채택 케이스 capex 행 단위가 KRW_M(백만 원)으로 명시되어 있지 않습니다 (미기재 포함) — 단위 변환·추정 없이 대조하지 않습니다.",
+      message: gx("ko", "finding.caseUnitNotComparable"),
     });
   if (currencies.length > 1 || (currencies.length === 1 && currencies[0] !== "KRW")) {
     findings.push({
       code: "tranche_currency_not_comparable",
-      message: `트랜치 통화(${currencies.join(", ")})가 S8 케이스 통화(KRW)와 다릅니다 — 환산하지 않습니다.`,
+      message: gx("ko", "finding.trancheCurrencyNotComparable", { currencies: currencies.join(", ") }),
     });
   }
   let difference: number | null = null;
@@ -263,7 +271,7 @@ export function trancheReconciliation(projectId: string, db: Database = getDb())
     if (!matches) {
       findings.push({
         code: "tranche_total_differs",
-        message: `트랜치 합계 ${trancheTotal} 백만 KRW가 S8 채택 케이스 capex ${caseTotal} 백만 KRW와 다릅니다 (차이 ${difference}) — 허용 오차 없이 사람이 판단합니다.`,
+        message: gx("ko", "finding.trancheTotalDiffers", { trancheTotal, caseTotal, difference }),
       });
     }
   }
@@ -331,26 +339,28 @@ type Parse<T> = { ok: true; value: T } | { ok: false; message: string };
 const s = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 const opt = (v: unknown, max: number, field: string): Parse<string | null> => {
   if (v === undefined || v === null || v === "") return { ok: true, value: null };
-  if (typeof v !== "string") return { ok: false, message: `${field}는 문자열이어야 합니다.` };
+  if (typeof v !== "string") return { ok: false, message: `${field} must be a string.` };
   const t = v.trim();
   return t.length > max
-    ? { ok: false, message: `${field}는 ${max}자 이하여야 합니다.` }
+    ? { ok: false, message: `${field} must be at most ${max} characters.` }
     : { ok: true, value: t || null };
 };
 const req = (v: unknown, max: number, field: string): Parse<string> => {
   const t = s(v);
-  if (!t) return { ok: false, message: `${field}가 필요합니다.` };
-  return t.length > max ? { ok: false, message: `${field}는 ${max}자 이하여야 합니다.` } : { ok: true, value: t };
+  if (!t) return { ok: false, message: `${field} is required.` };
+  return t.length > max
+    ? { ok: false, message: `${field} must be at most ${max} characters.` }
+    : { ok: true, value: t };
 };
 const isDate = (v: string) => DATE_RE.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`));
 
 function list(raw: unknown, field: string): Parse<Record<string, unknown>[]> {
   if (raw === undefined || raw === null) return { ok: true, value: [] };
-  if (!Array.isArray(raw)) return { ok: false, message: `${field}는 배열이어야 합니다.` };
+  if (!Array.isArray(raw)) return { ok: false, message: `${field} must be an array.` };
   if (raw.length > ENTRY_LIMITS.list)
-    return { ok: false, message: `${field}는 ${ENTRY_LIMITS.list}개 이하여야 합니다.` };
+    return { ok: false, message: `${field} must have at most ${ENTRY_LIMITS.list} items.` };
   if (!raw.every((r) => r && typeof r === "object" && !Array.isArray(r)))
-    return { ok: false, message: `${field}의 각 항목은 객체여야 합니다.` };
+    return { ok: false, message: `Each ${field} item must be an object.` };
   return { ok: true, value: raw as Record<string, unknown>[] };
 }
 
@@ -365,7 +375,7 @@ function milestones(raw: unknown, field: string, idKey: string): Parse<Milestone
     const issuer = req(r.issuer, ENTRY_LIMITS.short, `${at}.issuer`);
     if (!issuer.ok) return issuer;
     const date = s(r.target_date);
-    if (!isDate(date)) return { ok: false, message: `${at}.target_date는 YYYY-MM-DD 날짜여야 합니다.` };
+    if (!isDate(date)) return { ok: false, message: `${at}.target_date must be a YYYY-MM-DD date.` };
     const gates = opt(r.gates_ref, ENTRY_LIMITS.short, `${at}.gates_ref`);
     if (!gates.ok) return gates;
     // Request entries name the link `${idKey}`; stored (parsed) entries carry it as `source_id` - accept both so a
@@ -386,7 +396,7 @@ function milestones(raw: unknown, field: string, idKey: string): Parse<Milestone
 /** Validate the baseline entries; unknown top-level keys are rejected (aggregate-only hiring plan, no personal rows). */
 export function parseBaselineEntries(raw: unknown): Parse<BaselineEntries> {
   if (!raw || typeof raw !== "object" || Array.isArray(raw))
-    return { ok: false, message: "entries는 객체여야 합니다." };
+    return { ok: false, message: "entries must be an object." };
   const o = raw as Record<string, unknown>;
   const allowed = [
     "permit_milestones",
@@ -396,7 +406,7 @@ export function parseBaselineEntries(raw: unknown): Parse<BaselineEntries> {
     "incentive_obligations",
   ];
   const unknown = Object.keys(o).filter((k) => !allowed.includes(k));
-  if (unknown.length) return { ok: false, message: `알 수 없는 entries 키: ${unknown.join(", ")}` };
+  if (unknown.length) return { ok: false, message: `Unknown entries key: ${unknown.join(", ")}` };
   const permits = milestones(o.permit_milestones, "permit_milestones", "permit_id");
   if (!permits.ok) return permits;
   const certs = milestones(o.certification_milestones, "certification_milestones", "certification_id");
@@ -410,15 +420,15 @@ export function parseBaselineEntries(raw: unknown): Parse<BaselineEntries> {
     if (extra.length)
       return {
         ok: false,
-        message: `${at}는 role_family·quarter·headcount만 허용합니다 (개인 단위 행 금지): ${extra.join(", ")}`,
+        message: `${at} allows only role_family, quarter and headcount (no per-person rows): ${extra.join(", ")}`,
       };
     const rf = req(r.role_family, 100, `${at}.role_family`);
     if (!rf.ok) return rf;
     const q = s(r.quarter);
-    if (!QUARTER_RE.test(q)) return { ok: false, message: `${at}.quarter는 YYYY-Qn 형식이어야 합니다.` };
+    if (!QUARTER_RE.test(q)) return { ok: false, message: `${at}.quarter must be in YYYY-Qn format.` };
     const n = Number(r.headcount);
     if (typeof r.headcount === "boolean" || !Number.isInteger(n) || n < 0 || n > 100000)
-      return { ok: false, message: `${at}.headcount는 0~100000 정수여야 합니다.` };
+      return { ok: false, message: `${at}.headcount must be an integer 0~100000.` };
     hiring.push({ role_family: rf.value, quarter: q, headcount: n });
   }
   const k = list(o.kpi_targets, "kpi_targets");
@@ -428,14 +438,17 @@ export function parseBaselineEntries(raw: unknown): Parse<BaselineEntries> {
     const at = `kpi_targets[${i}]`;
     const key = s(r.metric_key);
     if (!METRIC_RE.test(key))
-      return { ok: false, message: `${at}.metric_key는 소문자·숫자·_.- (선택 접두 goal:) 1~80자여야 합니다.` };
+      return {
+        ok: false,
+        message: `${at}.metric_key must be 1~80 characters of lowercase letters, digits, _.- (optional goal: prefix).`,
+      };
     if (typeof r.target_value !== "number" || !Number.isFinite(r.target_value))
-      return { ok: false, message: `${at}.target_value는 유한한 숫자여야 합니다.` };
+      return { ok: false, message: `${at}.target_value must be a finite number.` };
     const unit = opt(r.unit, 20, `${at}.unit`);
     if (!unit.ok) return unit;
     const due = s(r.due);
     if (!QUARTER_RE.test(due) && !isDate(due))
-      return { ok: false, message: `${at}.due는 YYYY-Qn 또는 YYYY-MM-DD여야 합니다.` };
+      return { ok: false, message: `${at}.due must be YYYY-Qn or YYYY-MM-DD.` };
     kpis.push({ metric_key: key, target_value: r.target_value, unit: unit.value, due });
   }
   const inc = list(o.incentive_obligations, "incentive_obligations");
@@ -446,7 +459,7 @@ export function parseBaselineEntries(raw: unknown): Parse<BaselineEntries> {
     const ob = req(r.obligation, ENTRY_LIMITS.text, `${at}.obligation`);
     if (!ob.ok) return ob;
     const dl = s(r.deadline);
-    if (dl && !isDate(dl)) return { ok: false, message: `${at}.deadline은 YYYY-MM-DD 날짜여야 합니다.` };
+    if (dl && !isDate(dl)) return { ok: false, message: `${at}.deadline must be a YYYY-MM-DD date.` };
     const dep = opt(r.depends_on, ENTRY_LIMITS.short, `${at}.depends_on`);
     if (!dep.ok) return dep;
     const iid = opt(r.incentive_id, 64, `${at}.incentive_id`);
@@ -581,7 +594,7 @@ function writeGuard(
   db: Database,
 ): { ok: false; code: BaselineErrorCode; message: string } | null {
   if (AGENT_KEYS.has(actor))
-    return bfail("agent_forbidden", "실행 기준선 기록·확인은 사람만 할 수 있습니다 (boundary #2).");
+    return bfail("agent_forbidden", "Only a person can record or confirm the execution baseline (boundary #2).");
   const scope = executionBaselineScope(projectId, db);
   if (scope.state === "needs_classification") return bfail("needs_classification", scope.reason);
   if (scope.state === "not_applicable") return bfail("not_applicable_track", scope.reason);
@@ -678,30 +691,36 @@ export function confirmExecutionBaseline(
   const g = writeGuard(input.projectId, input.actor, db);
   if (g) return g;
   if (!isProjectLead(input.projectId, input.actor, db)) {
-    return bfail("lead_required", "실행 기준선 확인은 프로젝트 lead(법인 투자심의위원회 책임자)만 할 수 있습니다.");
+    return bfail(
+      "lead_required",
+      "Only the project lead (entity investment committee owner) can confirm the execution baseline.",
+    );
   }
   const rationale = s(input.rationale);
-  if (!rationale) return bfail("invalid_request", "실행 기준선 확인에는 rationale(근거)이 필요합니다.");
+  if (!rationale) return bfail("invalid_request", "Confirming the execution baseline requires a rationale.");
   if (rationale.length > MAX_RATIONALE_LEN)
-    return bfail("invalid_request", `rationale은 ${MAX_RATIONALE_LEN}자 이하여야 합니다.`);
+    return bfail("invalid_request", `rationale must be at most ${MAX_RATIONALE_LEN} characters.`);
   let acks: AcknowledgedFinding[] = [];
   if (input.acknowledgedFindings !== undefined && input.acknowledgedFindings !== null) {
     if (!Array.isArray(input.acknowledgedFindings) || input.acknowledgedFindings.length > 50) {
-      return bfail("invalid_request", "acknowledged_findings는 {code, rationale} 배열(최대 50개)이어야 합니다.");
+      return bfail(
+        "invalid_request",
+        "acknowledged_findings must be an array of {code, rationale} objects (at most 50).",
+      );
     }
     for (const [i, a] of input.acknowledgedFindings.entries()) {
       const o = (a && typeof a === "object" ? a : {}) as Record<string, unknown>;
       const code = s(o.code);
       const r = s(o.rationale);
       if (!/^[a-z0-9_]{1,64}$/.test(code))
-        return bfail("invalid_request", `acknowledged_findings[${i}].code가 올바르지 않습니다.`);
+        return bfail("invalid_request", `acknowledged_findings[${i}].code is invalid.`);
       if (!r || r.length > MAX_ACK_RATIONALE_LEN)
         return bfail(
           "invalid_request",
-          `acknowledged_findings[${i}].rationale은 1~${MAX_ACK_RATIONALE_LEN}자여야 합니다.`,
+          `acknowledged_findings[${i}].rationale must be 1~${MAX_ACK_RATIONALE_LEN} characters.`,
         );
       if (acks.some((x) => x.code === code))
-        return bfail("invalid_request", `acknowledged_findings[${i}].code '${code}'가 중복되었습니다.`);
+        return bfail("invalid_request", `acknowledged_findings[${i}].code '${code}' is duplicated.`);
       acks.push({ code, rationale: r });
     }
   }
@@ -725,7 +744,7 @@ export function confirmExecutionBaseline(
       const entries = before?.entries ?? EMPTY_ENTRIES;
       const missing = missingBaselineSections(entries, scope.permit_step_applies);
       if (missing.length)
-        return bfail("baseline_empty", `필수 기준선 항목이 비어 있습니다: ${missing.join(", ")}`, {
+        return bfail("baseline_empty", `Required baseline sections are empty: ${missing.join(", ")}`, {
           missing_sections: missing,
         });
       const openCodes = [...new Set(rec.findings.map((f) => f.code))];
@@ -733,7 +752,7 @@ export function confirmExecutionBaseline(
       if (uncovered.length) {
         return bfail(
           "findings_open",
-          `열린 대조 결과(finding)를 모두 acknowledged_findings로 확인해야 합니다: ${uncovered.join(", ")}`,
+          `All open reconciliation findings must be acknowledged in acknowledged_findings: ${uncovered.join(", ")}`,
           { open_findings: rec.findings },
         );
       }
@@ -889,7 +908,10 @@ export function executionBaselineS11Check(
         blocks: !migrated,
         blocker: migrated
           ? null
-          : `트랙 분류 충돌을 사람이 정리해야 합니다 (case_type=${scope.route.case_type}, route=${scope.route.route_track}) — 실행 기준선 적용 여부를 정할 수 없습니다`,
+          : gx("ko", "blocker.trackConflict", {
+              caseType: scope.route.case_type ?? "",
+              routeTrack: scope.route.route_track ?? "",
+            }),
         warning: null,
       };
     }
@@ -905,7 +927,7 @@ export function executionBaselineS11Check(
       return { requirement: "satisfied", blocks: false, blocker: null, warning: null };
     // R4: once S11 is complete with a confirmed baseline, newer entries / tranche drift never re-block it.
     const blocks = !opts.otherCriteriaMet;
-    const msg = "확인 이후 실행 기준선 항목 또는 capex 트랜치가 바뀌었습니다 — 재확인이 필요합니다";
+    const msg = gx("ko", "blocker.reconfirmRequired");
     return { requirement: "reconfirm_required", blocks, blocker: blocks ? msg : null, warning: blocks ? null : msg };
   }
   if (migrated && opts.otherCriteriaMet)
@@ -913,8 +935,7 @@ export function executionBaselineS11Check(
   return {
     requirement: "blocking",
     blocks: true,
-    blocker:
-      "Greenfield 실행 기준선 사람 확인이 필요합니다 (트랜치·인허가/인증·채용·KPI·인센티브 의무 — S11 IC 승인 후 프로젝트 lead가 확인)",
+    blocker: gx("ko", "blocker.humanConfirmationRequired"),
     warning: null,
   };
 }
@@ -954,15 +975,14 @@ export function executionBaselineStatus(projectId: string, db: Database = getDb(
   if (confirmed?.confirmation && confirmed.confirmation.tranche_hash !== trancheSnapshotHash(rec)) {
     findings.push({
       code: "tranches_changed_since_confirmation",
-      message: "확인 이후 capex 트랜치가 바뀌었습니다 — 기준선 재확인이 필요합니다.",
+      message: gx("ko", "finding.tranchesChanged"),
     });
   }
   const entries = record?.entries ?? EMPTY_ENTRIES;
   if (!scope.permit_step_applies && (entries.permit_milestones.length || entries.certification_milestones.length)) {
     findings.push({
       code: "permit_step_not_applicable",
-      message:
-        "사내벤처(intra_venture)에는 인허가·인증 단계(2)가 기본 적용되지 않습니다 — 기록된 항목은 참고로만 표시합니다.",
+      message: gx("ko", "finding.permitStepNotApplicable"),
     });
   }
   // ADR-0187 D4 (migration 0182): stage_captured marks pre-IC captures (S5/S8) the baseline adopts by id
@@ -1056,7 +1076,7 @@ export function recordGreenfieldScorecardCycle(
 ) {
   const route = resolveTrack(input.projectId, db);
   const def = defaultVentureClass(route.track, route.sub_track);
-  if (!def) throw new Error("greenfield_only: 기본 venture_class는 greenfield 프로젝트에만 적용됩니다.");
+  if (!def) throw new Error("greenfield_only: the default venture_class applies only to greenfield projects.");
   const rows = input.rows.map((r) => ({ ...r, venture_class: r.venture_class ?? def }));
   const overrides = [...new Set(rows.filter((r) => r.venture_class !== def).map((r) => r.venture_class))];
   const { note, ...repoInput } = input;
@@ -1229,24 +1249,24 @@ export function greenfieldMeasureSection(key: string): "financial" | "strategic"
 
 /** R6: YYYY-Qn (n 1..4), not later than the current quarter + 1. Null when valid. */
 export function reviewCycleIssue(cycle: string, nowIso: string): string | null {
-  if (!REVIEW_CYCLE.test(cycle)) return "review_cycle은 YYYY-Q[1-4] 형식이어야 합니다 (예: 2026-Q4).";
+  if (!REVIEW_CYCLE.test(cycle)) return "review_cycle must be in YYYY-Q[1-4] format (e.g. 2026-Q4).";
   const now = new Date(nowIso);
   const curIdx = now.getUTCFullYear() * 4 + Math.floor(now.getUTCMonth() / 3);
   const [y, q] = cycle.split("-Q").map(Number);
-  if (y * 4 + (q - 1) > curIdx + 1) return "review_cycle은 현재 분기 + 1분기보다 미래일 수 없습니다.";
+  if (y * 4 + (q - 1) > curIdx + 1) return "review_cycle cannot be later than the current quarter + 1.";
   return null;
 }
 
 /** R6: strict YYYY-MM-DD or full ISO datetime, parseable, not more than one day in the future. Null when valid. */
 export function observedAtIssue(v: unknown, nowIso: string): string | null {
-  if (typeof v !== "string" || v.length > 40) return "은 YYYY-MM-DD 또는 ISO 8601 일시여야 합니다.";
+  if (typeof v !== "string" || v.length > 40) return "must be a YYYY-MM-DD date or ISO 8601 datetime.";
   const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(v);
   const dateTime = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})$/.test(v);
-  if (!dateOnly && !dateTime) return "은 YYYY-MM-DD 또는 ISO 8601 일시여야 합니다.";
+  if (!dateOnly && !dateTime) return "must be a YYYY-MM-DD date or ISO 8601 datetime.";
   const t = Date.parse(dateOnly ? `${v}T00:00:00Z` : v);
-  if (Number.isNaN(t)) return "을 날짜로 해석할 수 없습니다.";
-  if (dateOnly && new Date(t).toISOString().slice(0, 10) !== v) return "은 실제 존재하는 날짜여야 합니다.";
-  if (t > Date.parse(nowIso) + 24 * 3600 * 1000) return "은 미래(하루 초과)일 수 없습니다.";
+  if (Number.isNaN(t)) return "cannot be parsed as a date.";
+  if (dateOnly && new Date(t).toISOString().slice(0, 10) !== v) return "must be a real calendar date.";
+  if (t > Date.parse(nowIso) + 24 * 3600 * 1000) return "cannot be in the future (more than one day ahead).";
   return null;
 }
 
@@ -1265,7 +1285,7 @@ const sfail = (code: ScorecardErrorCode, message: string) => ({ ok: false as con
 function finiteOrNull(v: unknown, field: string): { ok: true; value: number | null } | { ok: false; message: string } {
   if (v === null || v === undefined) return { ok: true, value: null };
   if (typeof v !== "number" || !Number.isFinite(v))
-    return { ok: false, message: `${field}은 유한한 숫자(또는 null)여야 합니다.` };
+    return { ok: false, message: `${field} must be a finite number (or null).` };
   return { ok: true, value: v };
 }
 
@@ -1286,14 +1306,17 @@ export function recordGreenfieldScorecardFromRequest(
   db: Database = getDb(),
 ): ScorecardResult {
   if (AGENT_KEYS.has(input.actor))
-    return sfail("agent_forbidden", "S12 스코어카드 기록은 사람만 할 수 있습니다 (boundary #2).");
+    return sfail("agent_forbidden", "Only a person can record the S12 scorecard (boundary #2).");
   const route = resolveTrack(input.projectId, db);
   if (route.track === null)
-    return sfail("needs_classification", "트랙(case_type/track)이 확인되지 않았습니다 — 사람의 분류가 필요합니다.");
+    return sfail(
+      "needs_classification",
+      "Track (case_type/track) is not confirmed — human classification is required.",
+    );
   if (route.track !== "greenfield")
     return sfail(
       "not_applicable_track",
-      "이 기록은 greenfield 프로젝트에만 적용됩니다 (brownfield는 integration-monitoring / partnership-monitoring).",
+      "This record applies only to greenfield projects (brownfield uses integration-monitoring / partnership-monitoring).",
     );
   const def = defaultVentureClass(route.track, route.sub_track);
   if (!def) throw new Error(`greenfield route has no default venture class (${route.track}/${route.sub_track})`);
@@ -1305,20 +1328,20 @@ export function recordGreenfieldScorecardFromRequest(
   let vc: ScorecardVentureClass = def;
   if (b.venture_class !== undefined && b.venture_class !== null) {
     if (!(GREENFIELD_VENTURE_CLASSES as readonly unknown[]).includes(b.venture_class))
-      return sfail("invalid_request", "venture_class는 driving | enabling | emergent 중 하나입니다.");
+      return sfail("invalid_request", "venture_class must be driving | enabling | emergent.");
     vc = b.venture_class as ScorecardVentureClass;
   }
   if (b.note !== undefined && b.note !== null && typeof b.note !== "string")
-    return sfail("invalid_request", "note는 문자열이어야 합니다.");
+    return sfail("invalid_request", "note must be a string.");
   const note = typeof b.note === "string" ? b.note.trim() : "";
   if (note.length > MAX_OVERRIDE_NOTE_LEN)
-    return sfail("invalid_request", `note는 ${MAX_OVERRIDE_NOTE_LEN}자 이하여야 합니다.`);
+    return sfail("invalid_request", `note must be at most ${MAX_OVERRIDE_NOTE_LEN} characters.`);
   if (vc !== def && !note)
-    return sfail("invalid_request", `venture_class를 기본값(${def})과 다르게 기록하려면 note(사유)가 필요합니다.`);
+    return sfail("invalid_request", `Recording a venture_class different from the default (${def}) requires a note.`);
   if (!Array.isArray(b.measures) || b.measures.length === 0)
-    return sfail("invalid_request", "measures는 비어 있지 않은 배열이어야 합니다.");
+    return sfail("invalid_request", "measures must be a non-empty array.");
   if (b.measures.length > SCORECARD_LIMITS.measures * 2)
-    return sfail("invalid_request", `measures는 최대 ${SCORECARD_LIMITS.measures * 2}개입니다.`);
+    return sfail("invalid_request", `measures must have at most ${SCORECARD_LIMITS.measures * 2} items.`);
   const rows: Array<
     Omit<RecordVentureScorecardInput["rows"][number], "venture_class"> & { venture_class: ScorecardVentureClass }
   > = [];
@@ -1327,31 +1350,34 @@ export function recordGreenfieldScorecardFromRequest(
     const at = `measures[${i}]`;
     const key = typeof m.measure_key === "string" ? m.measure_key.trim() : "";
     if (!key || key.length > SCORECARD_LIMITS.measure_key)
-      return sfail("invalid_request", `${at}.measure_key가 필요합니다 (최대 ${SCORECARD_LIMITS.measure_key}자).`);
+      return sfail(
+        "invalid_request",
+        `${at}.measure_key is required (at most ${SCORECARD_LIMITS.measure_key} characters).`,
+      );
     const section = greenfieldMeasureSection(key);
     if (!section)
       return sfail(
         "invalid_request",
-        `${at}.measure_key '${key}'는 문서화된 greenfield 측정 키가 아닙니다 (portfolio-venture-monitoring v1.2.0).`,
+        `${at}.measure_key '${key}' is not a documented greenfield measure key (portfolio-venture-monitoring v1.2.0).`,
       );
     const value = finiteOrNull(m.value, `${at}.value`);
     if (!value.ok) return sfail("invalid_request", value.message);
     const target = finiteOrNull(m.target_value, `${at}.target_value`);
     if (!target.ok) return sfail("invalid_request", target.message);
     if (!(SCORECARD_STATUSES as readonly unknown[]).includes(m.status))
-      return sfail("invalid_request", `${at}.status는 on_target | deviation | insufficient_evidence 중 하나입니다.`);
+      return sfail("invalid_request", `${at}.status must be on_target | deviation | insufficient_evidence.`);
     const status = m.status as (typeof SCORECARD_STATUSES)[number];
     if (status !== "insufficient_evidence" && (value.value === null || target.value === null)) {
       return sfail(
         "invalid_request",
-        `${at}: value와 target_value가 없으면 status는 insufficient_evidence여야 합니다.`,
+        `${at}: status must be insufficient_evidence when value and target_value are missing.`,
       );
     }
     const ev = typeof m.evidence_ref === "string" ? m.evidence_ref.trim() : "";
     if (!ev || ev.length > SCORECARD_LIMITS.evidence_ref || !isValidEvidenceRef(ev)) {
       return sfail(
         "invalid_request",
-        `${at}.evidence_ref는 doc:<id> / src:<code> / https://<url> 형식이어야 합니다 (최대 ${SCORECARD_LIMITS.evidence_ref}자).`,
+        `${at}.evidence_ref must be doc:<id> / src:<code> / https://<url> (at most ${SCORECARD_LIMITS.evidence_ref} characters).`,
       );
     }
     let observed = now;
@@ -1361,7 +1387,7 @@ export function recordGreenfieldScorecardFromRequest(
       observed = m.observed_at as string;
     }
     if (rows.some((r) => r.measure_key === key))
-      return sfail("invalid_request", `${at}.measure_key '${key}'가 중복되었습니다.`);
+      return sfail("invalid_request", `${at}.measure_key '${key}' is duplicated.`);
     rows.push({
       venture_class: vc,
       section,
@@ -1375,7 +1401,7 @@ export function recordGreenfieldScorecardFromRequest(
   }
   for (const sec of ["financial", "strategic"] as const) {
     if (rows.filter((r) => r.section === sec).length > SCORECARD_LIMITS.measures)
-      return sfail("invalid_request", `${sec} 측정은 최대 ${SCORECARD_LIMITS.measures}개입니다.`);
+      return sfail("invalid_request", `${sec} measures must have at most ${SCORECARD_LIMITS.measures} items.`);
   }
   const prior = db
     .query(
@@ -1383,7 +1409,10 @@ export function recordGreenfieldScorecardFromRequest(
     )
     .get(input.projectId, cycle) as { n: number };
   if (prior.n > 0)
-    return sfail("cycle_exists", `${cycle} 주기는 이미 기록되었습니다 — 주기는 변경할 수 없는 단위입니다 (ADR-0005).`);
+    return sfail(
+      "cycle_exists",
+      `Review cycle ${cycle} is already recorded — a cycle is an immutable unit (ADR-0005).`,
+    );
   // venture_scorecard is UNIQUE (run_id, source_procedure, review_cycle,
   // section, measure_key) since migration 0139 (ADR-0164) — review_cycle is
   // part of the key, so consecutive quarters all land on the SAME latest run
@@ -1398,7 +1427,7 @@ export function recordGreenfieldScorecardFromRequest(
   if (!run) {
     return sfail(
       "run_required",
-      "이 프로젝트에 분석 실행(run)이 없습니다 — 스코어카드 행은 run 단위로 저장됩니다 (migration 0024).",
+      "This project has no analysis run — scorecard rows are stored per run (migration 0024).",
     );
   }
   const out = db.transaction(() => {
@@ -1530,24 +1559,28 @@ export function recordPolicyMigration(
   db: Database = getDb(),
 ): MigrationResult<{ audit_id: string; applies: ReturnType<typeof adr0161Applicability> }> {
   if (AGENT_KEYS.has(input.actor))
-    return { ok: false, code: "agent_forbidden", message: "정책 이행 기록은 사람만 남길 수 있습니다." };
+    return { ok: false, code: "agent_forbidden", message: "Only a person can record the policy migration." };
   if (!isProjectLead(input.projectId, input.actor, db)) {
     return {
       ok: false,
       code: "lead_required",
-      message: "정책 이행 기록은 프로세스 책임자(프로젝트 lead)만 남길 수 있습니다.",
+      message: "Only the process owner (project lead) can record the policy migration.",
     };
   }
   const note = s(input.migrationNote);
-  if (!note) return { ok: false, code: "invalid_request", message: "migration_note가 필요합니다." };
+  if (!note) return { ok: false, code: "invalid_request", message: "migration_note is required." };
   if (note.length > MAX_MIGRATION_NOTE_LEN)
     return {
       ok: false,
       code: "invalid_request",
-      message: `migration_note는 ${MAX_MIGRATION_NOTE_LEN}자 이하여야 합니다.`,
+      message: `migration_note must be at most ${MAX_MIGRATION_NOTE_LEN} characters.`,
     };
   if (policyMigrationEntry(input.projectId, db))
-    return { ok: false, code: "already_migrated", message: "이 프로젝트의 ADR-0161 정책 이행 기록이 이미 있습니다." };
+    return {
+      ok: false,
+      code: "already_migrated",
+      message: "This project already has an ADR-0161 policy migration record.",
+    };
   const applies = adr0161Applicability(input.projectId, db);
   const now = input.now ?? new Date().toISOString();
   const detail = {
@@ -1571,7 +1604,11 @@ export function recordPolicyMigration(
     });
   }).immediate();
   if (!auditId)
-    return { ok: false, code: "already_migrated", message: "이 프로젝트의 ADR-0161 정책 이행 기록이 이미 있습니다." };
+    return {
+      ok: false,
+      code: "already_migrated",
+      message: "This project already has an ADR-0161 policy migration record.",
+    };
   return { ok: true, audit_id: auditId, applies };
 }
 

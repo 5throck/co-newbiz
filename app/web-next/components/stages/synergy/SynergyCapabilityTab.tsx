@@ -17,9 +17,9 @@ import { gapCautions, gapSourceLabel, summarizeGap } from "../../../lib/capabili
 import { countDraftFields, countMissingRequirement, missingRequirementCells } from "../../../lib/capability-gap-necessity-draft.ts";
 import type { SynergyResultState } from "./useSynergyResult.ts";
 import type { GapHeldStatus, GapNecessity } from "../../../lib/capability-gap.ts";
-import { HELD_STATUS_CHIP, HELD_STATUS_LABEL, NECESSITY_LABEL, NECESSITY_UNSET_LABEL, NECESSITY_NOTE_CAP } from "../../../lib/capability-gap.ts";
+import { HELD_STATUS_CHIP, NECESSITY_NOTE_CAP, heldStatusLabel, necessityLabel } from "../../../lib/capability-gap.ts";
 import type { SynergyPayload } from "./types.ts";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 
 function MissingMark() {const t = useTranslations("stages.s3.synergyCapabilityTab");
   return <span className="status-chip status-amber mt-1" data-testid="missing-mark"><span aria-hidden="true">!</span> {t("missing")}</span>;
@@ -36,7 +36,7 @@ function DraftChip({ basis, sources }: { basis?: string; sources?: Array<{ title
   );
 }
 
-export function SynergyCapabilityTab({ ctx, p: _p }: { ctx: SynergyResultState; p: SynergyPayload }) {const t = useTranslations("stages.s3.synergyCapabilityTab"); const tc = useTranslations("common");
+export function SynergyCapabilityTab({ ctx, p: _p }: { ctx: SynergyResultState; p: SynergyPayload }) {const t = useTranslations("stages.s3.synergyCapabilityTab"); const tc = useTranslations("common"); const locale = useLocale();
   const { tab, canCurate, opportunityId, gapRows, gapBusy, discardDrafts, dismissGapNote, draftGap, saveGap, gapNote, gapDrafts, gapDirty, holdBusy, checkHolding, includeGroup, setIncludeGroup, holdReasons, gapError, updateGapHeld, updateGapRow, setGapRows, newGapCap, setNewGapCap, addGapRow } = ctx;
   const proposePrimary = !gapDirty && gapRows.length === 0;
   const missing = countMissingRequirement(gapRows);
@@ -122,14 +122,14 @@ export function SynergyCapabilityTab({ ctx, p: _p }: { ctx: SynergyResultState; 
                         <tbody>
                           {gapRows.map((r, idx) => {
                             const mark = gapDrafts[r.id];
-                            const cautions = gapCautions(r).filter((c) => c.key !== "unevaluated");
+                            const cautions = gapCautions(r, locale).filter((c) => c.key !== "unevaluated");
                             const miss = missingRequirementCells(r);
                             return (
                             <tr key={r.id}>
                               <td className="cell-primary align-top">
                                 <span className="font-semibold text-[length:var(--fs-caption)]">{r.capability}</span>
                                 <span className="block text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-                                  {gapSourceLabel(r.source, true)}
+                                  {gapSourceLabel(r.source, true, locale)}
                                 </span>
                                 {r.requiredNote && <ClampedText text={r.requiredNote} className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]" />}
                                 {(cautions.length > 0 || r.held.reassessHint) && (
@@ -147,9 +147,9 @@ export function SynergyCapabilityTab({ ctx, p: _p }: { ctx: SynergyResultState; 
                                 <select aria-label={t("p1Necessity", { p1: r.capability })} value={r.necessity} disabled={!canCurate}
                                   onChange={(e) => updateGapRow(idx, { necessity: e.target.value as GapNecessity, ...(e.target.value === "partial_essential" ? {} : { necessityScopeNote: "" }) })}
                                   className="sizing-new-input sizing-new-input-sm w-auto max-w-full">
-                                  <option value="">{NECESSITY_UNSET_LABEL}</option>
-                                  {(Object.keys(NECESSITY_LABEL) as Array<Exclude<GapNecessity, "">>).map((k) => (
-                                    <option key={k} value={k}>{NECESSITY_LABEL[k]}</option>
+                                  <option value="">{necessityLabel("", locale)}</option>
+                                  {(["essential", "partial_essential", "optional"] as Array<Exclude<GapNecessity, "">>).map((k) => (
+                                    <option key={k} value={k}>{necessityLabel(k, locale)}</option>
                                   ))}
                                 </select>
                                 {r.necessity === "partial_essential" && (
@@ -168,8 +168,8 @@ export function SynergyCapabilityTab({ ctx, p: _p }: { ctx: SynergyResultState; 
                                 <select aria-label={t("p1HeldJudgement", { p1: r.capability })} aria-describedby={r.held.status === "unevaluated" && holdReasons[r.id] ? `hold-reason-${r.id}` : undefined} title={r.held.status === "unevaluated" && holdReasons[r.id] ? t("reasonNotJudgedP1", { p1: holdReasons[r.id] }) : undefined} value={r.held.status} disabled={!canCurate}
                                   onChange={(e) => updateGapHeld(idx, { status: e.target.value as GapHeldStatus, legacyStatus: undefined, reassessHint: undefined })}
                                   className={`sizing-new-input sizing-new-input-sm w-auto max-w-full ${HELD_STATUS_CHIP[r.held.status]}`}>
-                                  {(Object.keys(HELD_STATUS_LABEL) as GapHeldStatus[]).map((s) => (
-                                    <option key={s} value={s}>{HELD_STATUS_LABEL[s]}</option>
+                                  {(Object.keys(HELD_STATUS_CHIP) as GapHeldStatus[]).map((s) => (
+                                    <option key={s} value={s}>{heldStatusLabel(s, locale)}</option>
                                   ))}
                                 </select>
                                 {mark?.fields.includes("heldStatus") && <DraftChip basis={mark.basis.held} sources={mark.sources} />}

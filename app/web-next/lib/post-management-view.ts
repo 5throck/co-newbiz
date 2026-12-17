@@ -11,6 +11,10 @@ import { PCT_EMPTY, formatBp, formatPct } from "./format.ts";
 import { kt, rt, type I18nText } from "./execution-baseline-view.ts";
 import { catalogText } from "./localization/prose.ts";
 
+function pmv(locale: string | null | undefined, suffix: string, params: Record<string, string | number> = {}): string {
+  return catalogText(locale ?? "ko", `components.postManagementView.${suffix}`, params);
+}
+
 export type { BaselineVarianceView };
 
 export interface PostManagementApplicability {
@@ -165,9 +169,13 @@ export const goalJudgementMeta = (judgement: string): { icon: string; cls: strin
   return { icon: "○", cls: "status-not-started" };
 };
 
-export const GOAL_DIRECTION_LABEL: Record<string, string> = { gte: "이상", lte: "이하" }; // INTERIM-WORDING
+export const GOAL_DIRECTION_LABEL: Record<string, string> = {
+  gte: pmv("ko", "goalDirection.gte"),
+  lte: pmv("ko", "goalDirection.lte"),
+}; // INTERIM-WORDING
 
-export const goalDirectionText = (d: string) => GOAL_DIRECTION_LABEL[d] ?? d;
+export const goalDirectionText = (d: string, locale = "ko"): string =>
+  d === "gte" || d === "lte" ? pmv(locale, `goalDirection.${d}`) : d;
 
 /** run_rate_bp (basis points) as a percentage string — the ONE basis-point display. */
 export const bpToPercent = (bp: number) => formatBp(bp);
@@ -181,8 +189,8 @@ export function pmiErrorI18n(code: string | undefined, message: string | undefin
   return rt(message || fallback);
 }
 
-export const PMI_HIDDEN_NOTE =
-  "이 프로젝트는 신규 사업(greenfield) 또는 PMI 비대상 세부 트랙이므로 PMI 화면은 조회만 가능하고 기록할 수 없습니다. 신규 사업의 사후 관리는 S12 포트폴리오 화면에서 확인합니다."; // INTERIM-WORDING
+export const PMI_HIDDEN_NOTE = pmv("ko", "pmiHiddenNote"); // INTERIM-WORDING
+export const pmiHiddenNote = (locale = "ko"): string => pmv(locale, "pmiHiddenNote");
 
 // ── Policy migration (ADR-0161 retroactive application) ──────────────────
 
@@ -247,10 +255,10 @@ export function migrationPreview(a: PolicyMigrationApplies, completedStages: str
   ];
 }
 
-export function validateMigrationNote(raw: string, max = 2000): string | null {
+export function validateMigrationNote(raw: string, max = 2000, locale = "ko"): string | null {
   const t = raw.trim();
-  if (!t) return "이행 메모(migration_note)를 입력하세요.";
-  if (t.length > max) return `이행 메모는 ${max}자 이하여야 합니다.`;
+  if (!t) return pmv(locale, "migration.noteRequired");
+  if (t.length > max) return pmv(locale, "migration.noteMax", { max });
   return null;
 }
 
@@ -270,7 +278,8 @@ export const SCORECARD_FORM_LIMITS = { measures: 20, note: 2000, evidence_ref: 5
 export const VENTURE_CLASS_VALUES = ["driving", "enabling", "emergent"] as const;
 export const MEASURE_STATUS_VALUES = ["on_target", "deviation", "insufficient_evidence"] as const;
 export const CUSTOM_GOAL_OPTION = "__custom_goal__";
-export const EVIDENCE_REF_HINT = "doc:<id> · src:<code> · https://… 형식 (공백 불가)"; // INTERIM-WORDING
+export const EVIDENCE_REF_HINT = pmv("ko", "evidenceRefHint"); // INTERIM-WORDING
+export const evidenceRefHint = (locale = "ko"): string => pmv(locale, "evidenceRefHint");
 
 const CYCLE_RE = /^\d{4}-Q[1-4]$/;
 const GOAL_KEY_RE = /^goal:[a-z0-9_]{1,100}$/;
@@ -339,39 +348,42 @@ export interface ScorecardPayload {
 export function buildScorecardPayload(
   f: ScorecardFormState,
   def: string | null,
+  locale = "ko",
 ): { ok: true; payload: ScorecardPayload } | { ok: false; errors: string[] } {
   const errors: string[] = [];
   const cycle = f.review_cycle.trim();
-  if (!CYCLE_RE.test(cycle)) errors.push("리뷰 주기는 YYYY-Q1~Q4 형식이어야 합니다 (예: 2026-Q4)."); // INTERIM-WORDING
+  if (!CYCLE_RE.test(cycle)) errors.push(pmv(locale, "scorecard.cycleFormat")); // INTERIM-WORDING
   const override = isVentureOverride(f.venture_class, def);
   const note = f.note.trim();
-  if (override && !note) errors.push("벤처 클래스를 기본값과 다르게 기록하려면 사유(note)가 필요합니다."); // INTERIM-WORDING
-  if (note.length > SCORECARD_FORM_LIMITS.note) errors.push(`사유는 ${SCORECARD_FORM_LIMITS.note}자 이하여야 합니다.`);
-  if (f.measures.length === 0) errors.push("측정 지표를 한 개 이상 추가하세요.");
+  if (override && !note) errors.push(pmv(locale, "scorecard.noteRequired")); // INTERIM-WORDING
+  if (note.length > SCORECARD_FORM_LIMITS.note)
+    errors.push(pmv(locale, "scorecard.noteMax", { max: SCORECARD_FORM_LIMITS.note }));
+  if (f.measures.length === 0) errors.push(pmv(locale, "scorecard.atLeastOneMeasure"));
   if (f.measures.length > SCORECARD_FORM_LIMITS.measures * 2)
-    errors.push(`측정 지표는 최대 ${SCORECARD_FORM_LIMITS.measures * 2}개입니다.`);
+    errors.push(pmv(locale, "scorecard.tooManyMeasures", { max: SCORECARD_FORM_LIMITS.measures * 2 }));
   const seen = new Set<string>();
   const measures: ScorecardPayload["measures"] = [];
   f.measures.forEach((m, i) => {
-    const at = `${i + 1}번째 지표`;
+    const at = pmv(locale, "scorecard.itemLabel", { index: i + 1 });
     const key = resolvedMeasureKey(m);
-    if (!m.measure_key) errors.push(`${at}: 지표 키를 선택하세요.`);
+    if (!m.measure_key) errors.push(pmv(locale, "scorecard.selectMeasureKey", { at }));
     else if (m.measure_key === CUSTOM_GOAL_OPTION && !GOAL_KEY_RE.test(key))
-      errors.push(`${at}: 사업 목표 키는 goal:소문자_숫자_밑줄 형식이어야 합니다.`);
-    else if (seen.has(key)) errors.push(`${at}: 지표 키 '${key}'가 중복되었습니다.`);
+      errors.push(pmv(locale, "scorecard.goalKeyFormat", { at }));
+    else if (seen.has(key)) errors.push(pmv(locale, "scorecard.duplicateKey", { at, key }));
     if (key) seen.add(key);
     const value = parseNum(m.value);
     const target = parseNum(m.target_value);
-    if (Number.isNaN(value)) errors.push(`${at}: 실적은 숫자여야 합니다.`);
-    if (Number.isNaN(target)) errors.push(`${at}: 목표는 숫자여야 합니다.`);
-    if (!(MEASURE_STATUS_VALUES as readonly string[]).includes(m.status)) errors.push(`${at}: 상태를 선택하세요.`);
+    if (Number.isNaN(value)) errors.push(pmv(locale, "scorecard.valueNumber", { at }));
+    if (Number.isNaN(target)) errors.push(pmv(locale, "scorecard.targetNumber", { at }));
+    if (!(MEASURE_STATUS_VALUES as readonly string[]).includes(m.status))
+      errors.push(pmv(locale, "scorecard.selectStatus", { at }));
     else if (m.status !== "insufficient_evidence" && (value === null || target === null))
-      errors.push(`${at}: 실적·목표가 없으면 상태는 '근거 부족'이어야 합니다.`);
+      errors.push(pmv(locale, "scorecard.insufficientStatus", { at }));
     const ev = m.evidence_ref.trim();
     if (!ev || ev.length > SCORECARD_FORM_LIMITS.evidence_ref || !isValidEvidenceRefText(ev))
-      errors.push(`${at}: 증적 참조는 ${EVIDENCE_REF_HINT}이어야 합니다.`);
+      errors.push(pmv(locale, "scorecard.evidenceRefFormat", { at, hint: evidenceRefHint(locale) }));
     const obs = m.observed_at.trim();
-    if (obs && !/^\d{4}-\d{2}-\d{2}$/.test(obs)) errors.push(`${at}: 관측일은 YYYY-MM-DD 형식이어야 합니다.`);
+    if (obs && !/^\d{4}-\d{2}-\d{2}$/.test(obs)) errors.push(pmv(locale, "scorecard.observedAtFormat", { at }));
     measures.push({
       measure_key: key,
       value: Number.isNaN(value) ? null : value,

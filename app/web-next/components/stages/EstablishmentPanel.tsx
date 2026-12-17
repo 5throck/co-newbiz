@@ -10,12 +10,12 @@ import { api, ApiError } from "../../lib/api.ts";
 import { ColGroup, useToast } from "../ui.tsx";
 import { RowMenu, useConfirm } from "../crud.tsx";
 import { estStepColPct } from "./constants.ts";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import {
   isModeValue,
-  MODE_NOT_CHOSEN_NOTICE,
   modeLabel,
-  S11_INTRO,
+  modeNotChosenNotice,
+  s11Intro,
   s11Title,
   titleFor,
   visibleHistorySteps,
@@ -24,19 +24,19 @@ import {
 import {
   assigneeView,
   buildStatusBody,
-  CASCADE_CONFIRM_TITLE,
+  cascadeConfirmTitle,
   CHANGEABLE_STATUSES,
   defaultFormStatus,
   establishmentApplies,
+  establishmentCaption,
   establishmentErrorText,
-  ESTABLISHMENT_CAPTION,
   eventSummary,
   evidenceRequired,
   notApplicableNote,
   reopenWarning,
   reopenWarningText,
   safeEvidenceHref,
-  STATUS_LABEL,
+  statusLabel,
   validateReopenReason,
   validateStatusForm,
   type EventView,
@@ -64,7 +64,8 @@ const STEP_STATUS_META: Record<string, { icon: string; cls: string }> = {
   escalated: { icon: "▲", cls: "status-amber" },
 };
 const metaOf = (status: string | undefined) => STEP_STATUS_META[status ?? "pending"] ?? STEP_STATUS_META.pending;
-const labelOf = (status: string | undefined) => STATUS_LABEL[status ?? "pending"] ?? status ?? "unknown";
+const labelOf = (status: string | undefined, locale = "ko") =>
+  statusLabel(status ?? "pending", locale) || status || "unknown";
 
 export interface EstablishmentData {
   project: { origin: string | null };
@@ -101,6 +102,7 @@ export function EstablishmentPanel({
   const tr = useTranslations();
   const t = useTranslations("stages.s11.establishment");
   const tc = useTranslations("common");
+  const locale = useLocale();
   const { confirm, confirmDialog } = useConfirm();
   const { toast } = useToast();
   const [open, setOpen] = useState<OpenForm>(null);
@@ -147,7 +149,11 @@ export function EstablishmentPanel({
       setOpen(null);
     } catch (e) {
       setError(
-        e instanceof ApiError ? establishmentErrorText(e.code, e.message) : e instanceof Error ? e.message : failText,
+        e instanceof ApiError
+          ? establishmentErrorText(e.code, e.message, locale)
+          : e instanceof Error
+            ? e.message
+            : failText,
       );
     } finally {
       setBusy(false);
@@ -155,7 +161,7 @@ export function EstablishmentPanel({
   }
 
   function saveStatus(n: number) {
-    const problem = validateStatusForm(form);
+    const problem = validateStatusForm(form, locale);
     if (problem) {
       setError(problem);
       return;
@@ -210,7 +216,7 @@ export function EstablishmentPanel({
   }
 
   function saveReopen(n: number) {
-    const problem = validateReopenReason(reason);
+    const problem = validateReopenReason(reason, locale);
     if (problem) {
       setError(problem);
       return;
@@ -225,7 +231,7 @@ export function EstablishmentPanel({
             if (e instanceof ApiError && e.code === "dependent_step_done") {
               // Second, explicit confirmation before cascading into step 5.
               confirm(
-                CASCADE_CONFIRM_TITLE,
+                cascadeConfirmTitle(locale),
                 () => {
                   void run(() => postReopen(n, true), t("resumeFailed"));
                 },
@@ -259,7 +265,7 @@ export function EstablishmentPanel({
           {t("establishmentExecutionFiveSteps")}
         </h3>
         <p role="note" className="status-chip status-amber" style={{ whiteSpace: "normal" }}>
-          ⓘ {MODE_NOT_CHOSEN_NOTICE}
+          ⓘ {modeNotChosenNotice(locale)}
         </p>
         <p className="text-[length:var(--fs-caption)] mt-2">
           <Link href={`/projects/${encodeURIComponent(projectId)}/deal-structure`} className="underline">
@@ -281,7 +287,7 @@ export function EstablishmentPanel({
           {t("establishmentExecutionFiveSteps2")}
         </h3>
         <p role="note" className="status-chip status-not-started" style={{ whiteSpace: "normal" }}>
-          ⓘ {notApplicableNote(origin)}
+          ⓘ {notApplicableNote(origin, locale)}
         </p>
       </section>
     );
@@ -293,15 +299,17 @@ export function EstablishmentPanel({
         <span className="sizing-step-badge" aria-hidden="true">
           🏗
         </span>{" "}
-        {s11Title(mode)}
+        {s11Title(mode, locale)}
       </h3>
       <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-1">
-        {S11_INTRO[mode ?? "new_entity"]}
+        {s11Intro(mode ?? "new_entity", locale)}
       </p>
-      <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2">{ESTABLISHMENT_CAPTION}</p>
+      <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2">
+        {establishmentCaption(locale)}
+      </p>
       {warning && (
         <p role="alert" className="text-[length:var(--fs-caption)] text-[color:var(--amber-fg,var(--accent))] mb-2">
-          ⚠ {reopenWarningText(warning)}
+          ⚠ {reopenWarningText(warning, locale)}
         </p>
       )}
       {error && (
@@ -330,7 +338,7 @@ export function EstablishmentPanel({
               const row = rowOf(n);
               const meta = metaOf(row?.status);
               const isDone = row?.status === "done";
-              const who = assigneeView(row);
+              const who = assigneeView(row, locale);
               const href = safeEvidenceHref(row?.evidence_url);
               const events = history.filter((h) => h.step_no === n);
               const menu = [
@@ -355,7 +363,7 @@ export function EstablishmentPanel({
                             {events.map((e) => (
                               <li key={e.id} className="text-[length:var(--fs-caption)]">
                                 <span className="tabular-nums">{e.created_at.slice(0, 16).replace("T", " ")}</span> ·{" "}
-                                {e.actor_name ?? e.actor_user_id} · {eventSummary(e)}
+                                {e.actor_name ?? e.actor_user_id} · {eventSummary(e, locale)}
                                 {e.reason && (
                                   <span className="block text-[color:var(--muted-fg)]">
                                     {tc("reasonColon")} {e.reason}
@@ -576,6 +584,7 @@ function HistoryBlock({
 }) {
   const t = useTranslations("stages.s11.establishment");
   const tc = useTranslations("common");
+  const locale = useLocale();
   if (steps.length === 0) return null;
   return (
     <details className="mt-3">
@@ -590,8 +599,9 @@ function HistoryBlock({
       <ul className="sizing-note-list" aria-label={t("stepRecordsFromThePrevious2")}>
         {steps.map((r) => (
           <li key={r.id} className="text-[length:var(--fs-caption)]">
-            <strong>{modeLabel(r.mode)}</strong> · {r.step_no}
-            {tc("stage")} {titleFor(titles, r.mode, r.step_no)} · {metaOf(r.status).icon} {labelOf(r.status)}
+            <strong>{modeLabel(r.mode, locale)}</strong> · {r.step_no}
+            {tc("stage")} {titleFor(titles, r.mode, r.step_no, locale)} · {metaOf(r.status).icon}{" "}
+            {labelOf(r.status, locale)}
             <span className="tabular-nums"> · {r.updated_at.slice(0, 10)}</span>
             {r.last_recorded_by && <> · {r.last_recorded_by}</>}
             {r.evidence_url && (

@@ -17,7 +17,7 @@ import {
   validateMigrationNote,
   type WsDomainLike,
 } from "../../lib/greenfield-dd-view.ts";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { resolveLabelTokens } from "../../lib/label-keys.ts";
 import {
   bfCanOfferOptIn,
@@ -191,6 +191,7 @@ function BrownfieldOptInDialog({
   const [touched, setTouched] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const locale = useLocale();
   const problem = validateMigrationNote(note);
   async function submit() {
     setTouched(true);
