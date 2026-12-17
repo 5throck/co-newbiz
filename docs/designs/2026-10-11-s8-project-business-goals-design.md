@@ -123,6 +123,8 @@ Starter metrics for greenfield (all from `METRIC_PRESETS`, nothing new): NPV p50
 
 Each scenario card gains a goal-attainment section with one row per applicable goal: met / missed / indeterminate / not set / manual check, each as icon plus text (never colour alone). Evaluated with `evaluateTargetsForCase` per case.
 
+
+For Greenfield market-forward scenarios with an active contract schedule, the comparison uses the same deterministic contract cash-flow IRR as the break-even screen. The API returns the basis with each result. Other scenarios use their own p50 IRR. The approval and adoption checks retain their existing basis.
 - "Indeterminate" means the goal is computable but the case lacks the figure (for example no simulation run, so NPV/IRR p50 is null, or no revenue lines). It is not a miss.
 - "Not set" appears only in the no-goals state as a single line per card.
 - No goals at all: the comparison still renders; a callout with text meaning "Compare against goals: set goals first" and a secondary link to the Goals tab. It never blocks.

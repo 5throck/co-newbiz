@@ -253,6 +253,7 @@ export interface TargetCheckEntry {
   as_of: string; // standard's updated_at ?? created_at
   actual: number | null;
   actual_basis: string;
+  actual_basis_code?: "contract_cash_flow_irr";
   status: TargetCheckStatus;
 }
 
@@ -330,6 +331,7 @@ const SHADOW_LABEL: Record<StandardSource, string> = {
 interface EvalContext {
   /** Prefix for the NPV/IRR basis text, e.g. "채택 Case". */
   simBasis: string;
+  contractIrr?: { value: number | null };
   caseCase: BusinessCaseView | null;
   sim: { npv_krw_m: number | null; irr: number | null; missing?: boolean };
 }
@@ -384,10 +386,12 @@ function evaluateResolved(
       status =
         actual == null ? "indeterminate" : directionMet(row.direction, actual, row.target_value) ? "met" : "missed";
     } else if (row.metric_key === "irr") {
-      actual = sim.irr;
-      actual_basis = sim.missing
-        ? "판정 대상 시나리오의 p50 시뮬레이션 없음 — 다른 시나리오로 대체하지 않음"
-        : `${ctx.simBasis} p50 IRR (${adoptedCase.scenario ?? "시나리오 미지정"})`;
+      actual = ctx.contractIrr ? ctx.contractIrr.value : sim.irr;
+      actual_basis = ctx.contractIrr
+        ? catalogText("ko", "stages.s8.goalAttainment.contractCashFlowIrr")
+        : sim.missing
+          ? "판정 대상 시나리오의 p50 시뮬레이션 없음 — 다른 시나리오로 대체하지 않음"
+          : `${ctx.simBasis} p50 IRR (${adoptedCase.scenario ?? "시나리오 미지정"})`;
       status =
         actual == null ? "indeterminate" : directionMet(row.direction, actual, row.target_value) ? "met" : "missed";
     } else {
@@ -412,6 +416,7 @@ function evaluateResolved(
       as_of,
       actual,
       actual_basis,
+      ...(row.metric_key === "irr" && ctx.contractIrr ? { actual_basis_code: "contract_cash_flow_irr" as const } : {}),
       status,
     };
   });
@@ -449,9 +454,10 @@ export function evaluateTargetsForCase(
   resolved: ResolvedTarget[],
   caseView: BusinessCaseView,
   scenario: string | null = caseView.scenario,
+  contractIrr?: { value: number | null },
 ): TargetCheckEntry[] {
   const sim = baseCaseSim(caseView, scenario);
-  return evaluateResolved(resolved, null, { simBasis: "해당 Case", caseCase: caseView, sim });
+  return evaluateResolved(resolved, null, { simBasis: "해당 Case", caseCase: caseView, sim, contractIrr });
 }
 
 // ── group-scoped CRUD (soft delete per the 0081 tombstone convention) ──────────────

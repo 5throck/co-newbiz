@@ -49,6 +49,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     }
   }
 
+  const schedule = project.track === "greenfield" ? inputs.bcParams?.contractSchedule : undefined;
   const scenarios = ["base", "downside", "upside"] as const;
   return ok(
     {
@@ -59,7 +60,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
         ? { evRevenue: inputs.acquisition.evRevenue, source: inputs.acquisition.source }
         : null,
       subject,
-      scenarios: Object.fromEntries(scenarios.map((s) => [s, deterministicCaseYearTable(inputs, s)])),
+      contractScheduleActive: !!schedule,
+      scenarios: Object.fromEntries(
+        scenarios.map((s) => [s, deterministicCaseYearTable(inputs, s, "market_forward", schedule)]),
+      ),
     },
     200,
   );

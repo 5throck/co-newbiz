@@ -79,11 +79,12 @@ export function GoalAttainmentTable({
           <tbody>
             {rowsSource.map((row) => {
               const key = `${row.metric_key}\u0000${row.label}`;
+              const title = row.actual_basis_code === "contract_cash_flow_irr" ? t("contractCashFlowIrr") : row.label;
               const src = SOURCE_VIEW[row.source];
               return (
                 <tr key={key}>
                   <th scope="row">
-                    {row.label}{" "}
+                    {title}{" "}
                     <span className="section-meta">
                       <span aria-hidden="true">{formatDirectionSymbol(row.direction)}</span>{" "}
                       {formatTargetValue(row.target_value, row.unit)} · <span aria-hidden="true">{src.icon}</span>{" "}
@@ -96,7 +97,15 @@ export function GoalAttainmentTable({
                       <td key={c.id}>
                         <AttainmentStatus status={e?.status ?? null} />
                         {e && e.status !== "manual" && e.actual != null && (
-                          <span className="section-meta" style={{ display: "block" }}>
+                          <span
+                            className="section-meta"
+                            style={{ display: "block" }}
+                            title={
+                              e.actual_basis_code === "contract_cash_flow_irr"
+                                ? t("contractCashFlowIrr")
+                                : e.actual_basis
+                            }
+                          >
                             {formatTargetValue(e.actual, e.unit)}
                           </span>
                         )}

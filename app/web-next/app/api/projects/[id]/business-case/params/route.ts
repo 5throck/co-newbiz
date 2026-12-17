@@ -1,3 +1,4 @@
+import { contractScheduleSchema } from "../../../../../../lib/s8-contract-schedule.ts";
 // Business-case parameter session (design 2026-09-18-s8-business-case-
 // evaluation REQ-W6-1..3) — GET resolves the live bc.* parameter set with
 // provenance; POST records a user batch on a fresh run (analyst+, rationale
@@ -132,6 +133,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       }
     }
   }
+  if (raw.contract_schedule !== undefined) {
+    const project = getDb().query("SELECT track FROM md_project WHERE id = ?").get(id) as {
+      track: string | null;
+    } | null;
+    if (project?.track !== "greenfield") {
+      return badRequest("invalid_request", "The contract schedule is available only for Green Field projects.");
+    }
+  }
   const num = (key: string): number | undefined => {
     const v = raw[key];
     if (v === undefined || v === null || v === "") return undefined;
@@ -142,6 +151,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   let parsed: Parameters<typeof recordBusinessCaseParams>[1]["params"];
   try {
     parsed = {
+      contract_schedule:
+        raw.contract_schedule === undefined ? undefined : contractScheduleSchema.parse(raw.contract_schedule),
       capture_rate: num("capture_rate"),
       opex_ratio: num("opex_ratio"),
       capex_ratio: num("capex_ratio"),
