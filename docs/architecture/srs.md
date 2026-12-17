@@ -159,6 +159,7 @@ Per user decision (2026-08-20): R&BD (Research & Business Development — techno
 | FR-SYS-03 | Every numeric figure in the UI carries a source tooltip (assumption key, as_of, source, anchor_ref) | Should | Design §4-10 |
 | FR-SYS-04 | Glossary tooltip, report-appendix auto-generation, `glossary:lint`, and MCP `lookup_term` all wired from day one — no glossary addition ships without a consuming surface | Must | ADR-0022 |
 | FR-SYS-05 | Color-blind-safe RAG display (icon + label, never color alone) | Should | Design §4-2 |
+| FR-SYS-06 | MCP tool contracts are explicit: typed `body` schemas for body-bearing tools (REST validation remains authoritative), `structuredContent` with `isError: true` on REST/MCP errors, MCP annotations, scope-aware OAuth `tools/list`, and owner-scoped async jobs (`start_job`/`get_job`/`cancel_job`) that preserve per-tool scope and human-only refusals; no direct DB access is added | Must (implemented 2026-12-17) | ADR-0234, `docs/designs/2026-12-17-mcp-contract-improvements-design.md` |
 
 ## 13. Deployment, Operations, Security
 
