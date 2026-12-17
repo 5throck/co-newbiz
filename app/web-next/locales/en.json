@@ -14479,7 +14479,7 @@
       "detailAria": "Details of {name}",
       "closeAria": "Close the details panel",
       "secDefinition": "Definition",
-        "koreanOnlyNotice": "English definition is not available — showing Korean.",
+      "koreanOnlyNotice": "English definition is not available — showing Korean.",
       "secWhy": "Why it matters",
       "secAliases": "Aliases",
       "secRelated": "Related terms",
@@ -15424,7 +15424,8 @@
           "legacy_long_run": "Cancelled because a prerequisite analysis ran long — select it again after the prerequisite industry analysis completes.",
           "prereq_failed": "Cancelled at start because the prerequisite analysis failed — select it again after the prerequisite industry analysis completes.",
           "startup_failed": "Pipeline failed to start",
-          "stale_failed": "Long-running analysis (over 30 minutes) — marked failed by the watch:run recovery pass"
+          "stale_failed": "Long-running analysis (over 30 minutes) — marked failed by the watch:run recovery pass",
+          "rerun_failed": "Cancelled because the root re-analysis failed — select it again after re-running the analysis."
         },
         "exclusion": {
           "quality_warning": "Reference quality warning: the base reference was acquired by the pipeline ({capturedFrom}) — it was not recorded by a person, so review the reference itself before deciding on exclusion."

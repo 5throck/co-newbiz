@@ -175,6 +175,11 @@ These are required alongside the core default workflow:
 5. **Retention**: snapshot/excerpt retention period and provider terms for expanded publisher adapters.
 6. **Existing thin analyses**: mark them `legacy_unknown` / `limited` on read without rewriting; whether to offer automated dry-run batch queue in P4 (recommended: yes, human-triggered only).
 
+### Implementation update 2026-12-17 (post-live-check)
+
+- LLM provider transport timeout default raised from 60 s to 120 s per attempt (`CO_NEWBIZ_LLM_TIMEOUT_MS` override, 1,000–600,000 ms); timeout failures now report the budget (`LLM request timed out after N ms`) instead of the generic transport message. This follows a live drone re-analysis failure at step 2 (`anchor_sources` timed out twice at 60 s; prior version preserved).
+- Protected rerun failure now cancels pending dependents added while that rerun was in flight (`queue.rerun_failed`), and `claimNextPendingDependent` refuses a root that is `completed` but carries an `error_message` (failed protected rerun) — preventing recovery from starting linked analyses against a failed rerun.
+
 ## 13. Relationships to existing decisions
 
 - ADR-0217 / ADR-0219 / ADR-0221: one primary source, external-grounding requirement, period/geography rules stay unchanged; this design adds default supporting/publisher evidence around them.
