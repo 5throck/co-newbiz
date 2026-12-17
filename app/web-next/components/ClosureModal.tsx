@@ -18,12 +18,7 @@ import { useModalFocus } from "../lib/use-modal-focus.ts";
 
 export type ClosureEntity = "project" | "opportunity";
 type ClosureType =
-  | "killed_at_gate"
-  | "withdrawn"
-  | "graduated_to_core"
-  | "divested"
-  | "killed_with_learning"
-  | "dropped";
+  "killed_at_gate" | "withdrawn" | "graduated_to_core" | "divested" | "killed_with_learning" | "dropped";
 
 interface MissingRecord {
   record: string;
@@ -37,7 +32,7 @@ interface TypePreconditions {
 }
 
 // i18n (T3-6): the type name resolves through common.closureType.* and the hint through
-// common.closureType.hint* at render; hints that quote a transition term take it as {p1}.
+// common.closureType.hint* at render; hints that quote a transition term take it as {transition}.
 const TYPE_HINT_KEY: Record<ClosureType, string> = {
   killed_at_gate: "common.closureType.hintKilledAtGate",
   withdrawn: "common.closureType.hintWithdrawn",
@@ -221,7 +216,7 @@ export function ClosureModal({
                       <div id={descId} className="ml-6 text-[color:var(--muted-fg)]">
                         <span>
                           {tr(TYPE_HINT_KEY[t], {
-                            p1: tr(
+                            transition: tr(
                               TRANSITION_DECISION_KEY[
                                 t === "graduated_to_core"
                                   ? "graduate_to_core"

@@ -653,8 +653,8 @@ export function GateDecisionPanel({
     ? t("recording")
     : gateBlocker
       ? tr("common.gate.lockedReason", {
-          p1: tr(GATE_LABEL_KEY[gateBlocker] ?? gateBlocker),
-          p2: tr(GATE_LABEL_KEY[form.gate] ?? form.gate),
+          blockerGate: tr(GATE_LABEL_KEY[gateBlocker] ?? gateBlocker),
+          gate: tr(GATE_LABEL_KEY[form.gate] ?? form.gate),
         })
       : goStaleBlocked && form.decision === "go"
         ? tr(goStaleReasonKey) // INTERIM-WORDING (goBlockedAdoptionSuperseded added by REQ-W10-5)
@@ -667,8 +667,8 @@ export function GateDecisionPanel({
               : null;
   const lockedReason = gateBlocker
     ? tr("common.gate.lockedReason", {
-        p1: tr(GATE_LABEL_KEY[gateBlocker] ?? gateBlocker),
-        p2: tr(GATE_LABEL_KEY[form.gate] ?? form.gate),
+        blockerGate: tr(GATE_LABEL_KEY[gateBlocker] ?? gateBlocker),
+        gate: tr(GATE_LABEL_KEY[form.gate] ?? form.gate),
       })
     : null;
   const icGo = entityType === "project" && form.decision === "go" && IC_GATES.includes(form.gate);

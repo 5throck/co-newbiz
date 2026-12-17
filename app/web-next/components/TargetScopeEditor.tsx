@@ -493,7 +493,7 @@ export function TargetScopeEditor({
                         onChange={() => toggleCountry(opt.iso_code)}
                       />{" "}
                       <span>
-                        {ts("countryData.optionLabel", { p1: name, p2: opt.iso_code })}
+                        {ts("countryData.optionLabel", { name: name, code: opt.iso_code })}
                         <span className="block text-[color:var(--muted-fg)]">{valueSummary}</span>
                       </span>
                     </label>

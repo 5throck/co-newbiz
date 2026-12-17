@@ -326,7 +326,7 @@ export function GrowthGapSplit({ matrix }: { matrix: SizingMatrix }) {
         <p className="m-0 text-[length:var(--fs-caption)]" data-testid="growth-gap-line">
           <strong>{ts("growth.growthGap")}:</strong>{" "}
           {ts("growth.growthGapText", {
-            p1: `${(ext.cagrGapPct as number) > 0 ? "+" : ""}${(ext.cagrGapPct as number).toFixed(1)}`,
+            gap: `${(ext.cagrGapPct as number) > 0 ? "+" : ""}${(ext.cagrGapPct as number).toFixed(1)}`,
           })}
         </p>
       )}
@@ -337,7 +337,7 @@ export function GrowthGapSplit({ matrix }: { matrix: SizingMatrix }) {
         >
           <strong>{ts("growth.baseMismatch")}:</strong>{" "}
           {ts("growth.baseMismatchText", {
-            p1: `${(ext.gapPct as number) > 0 ? "+" : ""}${(ext.gapPct as number).toFixed(1)}`,
+            difference: `${(ext.gapPct as number) > 0 ? "+" : ""}${(ext.gapPct as number).toFixed(1)}`,
           })}
         </p>
       )}

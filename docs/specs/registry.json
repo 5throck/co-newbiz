@@ -2777,8 +2777,8 @@
       "status": "implemented",
       "source": "manual",
       "created": "2026-12-17",
-      "last_updated": "2026-12-17",
-      "review_notes": "ADR-0230; locale batch F implemented — catalog (s) removal/ICU plural quality (115→0 (s), 208 plural keys), parity allowlist shrink (59→7 identical, icuShape 7→0), primaryCagr Korean fix, locale-union baseline 5/3→1/1, shifted positional pN rename to follow-up batch G (681 keys/908 occurrences); tests i18n-plural-quality + updated plural/render expectations."
+      "last_updated": "2026-12-18",
+      "review_notes": "ADR-0230; locale batch F implemented — catalog (s) removal/ICU plural quality (115→0 (s), 208 plural keys), parity allowlist shrink (59→7 identical, icuShape 7→0), primaryCagr Korean fix, locale-union baseline 5/3→1/1, shifted positional pN rename to follow-up batch G (681 keys/908 occurrences); batch G follow-up resolved across G1–G6 (681 keys/908 occurrences migrated, 0 remaining, 4 payload percentile keys stay excluded); tests i18n-plural-quality + updated plural/render expectations."
     },
     {
       "id": "2026-12-17-locale-formatting-batch-c-design",
@@ -2798,7 +2798,7 @@
       "source": "manual",
       "created": "2026-12-17",
       "last_updated": "2026-12-18",
-      "review_notes": "ADR-0230; locale batches G1 (admin/ops 88 keys/109 occurrences) + G2 (pages 111 keys/131 occurrences) + G3 (components 114 keys/161 occurrences) + G4 (stages.s1-s5 143 keys/187 occurrences) + G5a (stages.s67-s8 111 keys/176 occurrences) + G5b (stages.s9-s12 99 keys/127 occurrences) — 666 keys/891 occurrences migrated per catalog, codemod scripts/co-newbiz/migrate-positional-placeholders.ts v1.2.0 + maps admin-ops.json/pages.json/components.json/stages-s1-s5.json/stages-s6-s8.json/stages-s9-s12.json, tests i18n-positional-placeholders 7 tests; remaining 15 keys/17 occurrences per catalog (s1Reference/market/common); payload percentile keys excluded"
+      "review_notes": "ADR-0230; locale batches G1 (admin/ops 88 keys/109 occurrences) + G2 (pages 111 keys/131 occurrences) + G3 (components 114 keys/161 occurrences) + G4 (stages.s1-s5 143 keys/187 occurrences) + G5a (stages.s67-s8 111 keys/176 occurrences) + G5b (stages.s9-s12 99 keys/127 occurrences) + G6 (small namespaces s1Reference/market.sizing/common 15 keys/17 occurrences) — 681 keys/908 occurrences migrated per catalog across 7 batches, batch G complete with 0 remaining positional placeholders (4 payload percentile-name keys stay excluded), codemod scripts/co-newbiz/migrate-positional-placeholders.ts v1.2.0 + maps admin-ops.json/pages.json/components.json/stages-s1-s5.json/stages-s6-s8.json/stages-s9-s12.json/small-namespaces.json, tests i18n-positional-placeholders 7 tests"
     },
     {
       "id": "2026-12-17-mcp-contract-improvements-design",

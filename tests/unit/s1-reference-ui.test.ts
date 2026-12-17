@@ -465,8 +465,8 @@ describe("s1Reference i18n catalog (ko/en)", () => {
         expect(String(v).length).toBeGreaterThan(0);
       }
     }
-    expect(lookup(ko, "s1Reference.baseLabel")).toBe("S1 v{p1} 기준");
-    expect(lookup(en, "s1Reference.baseLabel")).toBe("Based on S1 v{p1}");
+    expect(lookup(ko, "s1Reference.baseLabel")).toBe("S1 v{version} 기준");
+    expect(lookup(en, "s1Reference.baseLabel")).toBe("Based on S1 v{version}");
     expect(lookup(ko, "s1Reference.legacyLabel")).toBe("S1 기준선 미기록(레거시)");
     expect(lookup(en, "s1Reference.legacyLabel")).toBe("S1 baseline not recorded (legacy)");
     expect(lookup(ko, "s1Reference.derivationStaleTitle")).toBe("진입시장 도출 재확인 필요");
