@@ -325,7 +325,7 @@ describe("replaced-item wording and custom proposer (DdStage)", () => {
   test("draft-AI chips are trimmed from checklist rows — the item id carries the full tooltip (2026-10-17 round 2)", () => {
     // 2026-11-17: pin updated for biome-formatted multi-line ternary in DdStage — logic unchanged.
     expect(src).toContain('reviewBadge(item).status === "draft-AI"');
-    expect(src).toContain('? t("reviewStatusP1", { p1: DRAFT_AI_MARKER })');
+    expect(src).toContain('? t("reviewStatusP1", { marker: DRAFT_AI_MARKER })');
     expect(src).toContain('reviewBadge(item).status !== "draft-AI" && <ReviewBadgeChip item={item} />');
     expect(src).toContain(
       'import { DRAFT_AI_MARKER, reviewBadge, type ReviewStatus } from "../../lib/checklist-review-status.ts"',

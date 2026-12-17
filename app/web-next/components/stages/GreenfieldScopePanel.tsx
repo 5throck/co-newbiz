@@ -228,7 +228,7 @@ export function GreenfieldScopePanel({
               className={`status-chip ${site.kind === "confirmed" ? "status-green" : site.kind === "unconfirmed" ? "status-info" : "status-not-started"}`}
             >
               <span aria-hidden="true">{site.icon} </span>
-              {site.kind === "confirmed" || site.kind === "default" ? t("siteP1", { p1: site.text }) : site.text}
+              {site.kind === "confirmed" || site.kind === "default" ? t("siteP1", { site: site.text }) : site.text}
             </span>
           </p>
           {site.kind === "unconfirmed" && notes.length > 0 && (
@@ -323,7 +323,7 @@ export function GreenfieldScopePanel({
                 >
                   {t("onlyAPersonCanConfirm")} {/* INTERIM-WORDING */}
                   {siteMissing.length > 0
-                    ? t("enterTheseBeforeUsingThe", { p1: siteMissing.join(", ") })
+                    ? t("enterTheseBeforeUsingThe", { missing: siteMissing.join(", ") })
                     : t("inputCompletePressTheConfirm")}{" "}
                   {/* INTERIM-WORDING */}
                 </p>
@@ -342,7 +342,7 @@ export function GreenfieldScopePanel({
       {outSteps.length > 0 && (
         <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mt-2" data-testid="gf-out-of-scope">
           <strong>{t("steps")}</strong> {/* INTERIM-WORDING */}
-          {outSteps.map((s) => t("stepP1P2", { p1: s.step, p2: resolveLabelTokens(s.label, tr) })).join(", ")}{" "}
+          {outSteps.map((s) => t("stepP1P2", { step: s.step, title: resolveLabelTokens(s.label, tr) })).join(", ")}{" "}
           {t("theReasonIsVisibleIn")}
         </p>
       )}

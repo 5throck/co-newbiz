@@ -99,8 +99,8 @@ export function EstablishmentModePanel({
             await api.put(url, buildModeBody(current, next, reason));
             toast(
               t("theEstablishmentTypeWasP1", {
-                p1: modeLabel(next, locale),
-                p2: current ? t("change") : tc("confirmed"),
+                mode: modeLabel(next, locale),
+                result: current ? t("change") : tc("confirmed"),
               }),
             );
             setChanging(false);
@@ -123,11 +123,11 @@ export function EstablishmentModePanel({
       {
         body: current
           ? t("p1P2P3ThisChange", {
-              p1: modeLabel(current, locale),
-              p2: modeLabel(next, locale),
-              p3: modeChangeWarning(locale),
+              from: modeLabel(current, locale),
+              to: modeLabel(next, locale),
+              warning: modeChangeWarning(locale),
             })
-          : t("confirmsAsP1TheEstablishment", { p1: modeLabel(next, locale) }),
+          : t("confirmsAsP1TheEstablishment", { mode: modeLabel(next, locale) }),
         confirmLabel: current ? t("change2") : tc("confirmed"),
         tone: "neutral",
       },
@@ -193,7 +193,7 @@ export function EstablishmentModePanel({
           <fieldset className="mb-2" disabled={!canAct || busy}>
             <legend className="text-[length:var(--fs-caption)] mb-1">
               {current
-                ? t("currentP1ChooseTheMode", { p1: modeLabel(current, locale) })
+                ? t("currentP1ChooseTheMode", { mode: modeLabel(current, locale) })
                 : t("chooseTheEstablishmentTypeNo")}
             </legend>
             <div className="flex flex-wrap gap-2">

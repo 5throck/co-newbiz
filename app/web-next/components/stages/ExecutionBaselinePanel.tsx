@@ -120,11 +120,11 @@ function EntrySection({
       if (!field) throw new Error(`unknown entry field: ${key}`);
       return tx(field.label);
     };
-    if (err.kind === "required") return t("errRequired", { p1: fieldLabel(err.field) });
+    if (err.kind === "required") return t("errRequired", { field: fieldLabel(err.field) });
     if (err.kind === "maxLength")
       return t("errMaxLength", {
-        p1: fieldLabel(err.field),
-        p2: String(err.max),
+        field: fieldLabel(err.field),
+        max: String(err.max),
       });
     return t(FORMAT_ERR_KEY[err.code]);
   };
@@ -209,7 +209,7 @@ function EntrySection({
                           type="button"
                           className="btn-ghost btn-sm"
                           disabled={busy}
-                          aria-label={t("p1ModificationP2", { p1: tx(spec.title), p2: i + 1 })}
+                          aria-label={t("p1ModificationP2", { title: tx(spec.title), index: i + 1 })}
                           onClick={() => {
                             setEditing(i);
                             setValues(valuesOf(kind, row));
@@ -222,7 +222,7 @@ function EntrySection({
                           type="button"
                           className="btn-ghost btn-sm"
                           disabled={busy}
-                          aria-label={t("p1DeletionP2", { p1: tx(spec.title), p2: i + 1 })}
+                          aria-label={t("p1DeletionP2", { title: tx(spec.title), index: i + 1 })}
                           onClick={() => onRemove(kind, i)}
                         >
                           {tc("delete")}
@@ -242,7 +242,7 @@ function EntrySection({
           ref={formRef}
           className="sizing-new-form mt-2"
           aria-label={
-            editing === null ? tx(spec.addLabel) : t("p1ModificationP22", { p1: tx(spec.title), p2: editing + 1 })
+            editing === null ? tx(spec.addLabel) : t("p1ModificationP22", { title: tx(spec.title), index: editing + 1 })
           }
           onSubmit={(e) => {
             e.preventDefault();
@@ -507,7 +507,7 @@ export function ExecutionBaselinePanel({ projectId, canAct }: { projectId: strin
         baselineErrorText((e as { code?: string } | null)?.code, e instanceof Error ? e.message : undefined),
       );
       setError(msg);
-      setAnnounce(t("failedToRecordP1", { p1: msg })); // INTERIM-WORDING
+      setAnnounce(t("failedToRecordP1", { error: msg })); // INTERIM-WORDING
       return false;
     } finally {
       setBusy(false);
@@ -517,15 +517,15 @@ export function ExecutionBaselinePanel({ projectId, canAct }: { projectId: strin
   function removeEntry(kind: EntryKind, index: number) {
     const label = tx(ENTRY_SPECS[kind].title);
     confirm(
-      t("deleteP1Item", { p1: label }),
+      t("deleteP1Item", { title: label }),
       () => {
         void saveEntries(withEntry(entries, kind, index, null));
       },
       {
         body: t("removesItemP2OfP1", {
-          p1: label,
-          p2: index + 1,
-          p3: entriesClearConfirmation(record) ? t("thePreviousConfirmationIsCleared") : "",
+          title: label,
+          index: index + 1,
+          note: entriesClearConfirmation(record) ? t("thePreviousConfirmationIsCleared") : "",
         }), // INTERIM-WORDING
         confirmLabel: tc("delete"),
       },
@@ -560,7 +560,7 @@ export function ExecutionBaselinePanel({ projectId, canAct }: { projectId: strin
       setRationale("");
       await load();
       const open = r.data?.open_findings?.length ?? 0;
-      setAnnounce(open > 0 ? t("confirmedP1ItemSNeeding", { p1: open }) : t("confirmed")); // INTERIM-WORDING
+      setAnnounce(open > 0 ? t("confirmedP1ItemSNeeding", { count: open }) : t("confirmed")); // INTERIM-WORDING
     } catch (e) {
       const code = (e as { code?: string } | null)?.code;
       const meta = e instanceof ApiError ? e.meta : {};
@@ -574,7 +574,7 @@ export function ExecutionBaselinePanel({ projectId, canAct }: { projectId: strin
         // The server's open list wins: reopen the dialog with exactly those findings.
         const open = acknowledgeableFindings((meta.open_findings as Finding[] | undefined) ?? []);
         setAckFindings(open.length > 0 ? open : null);
-        msg = t("p1P2ItemS", { p1: msg, p2: open.length });
+        msg = t("p1P2ItemS", { message: msg, count: open.length });
       } else {
         setAckFindings(null);
       }
@@ -582,15 +582,15 @@ export function ExecutionBaselinePanel({ projectId, canAct }: { projectId: strin
         const missing = (meta.missing_sections as string[] | undefined) ?? [];
         setServerMissing(missing);
         msg = t("p1EmptyItemsP2", {
-          p1: msg,
-          p2: missingSectionViews(missing)
+          message: msg,
+          sections: missingSectionViews(missing)
             .map((m) => tx(m.label))
             .join(", "),
         });
       }
       if (code === "lead_required") await load();
       setError(msg);
-      setAnnounce(t("failedToConfirmP1", { p1: msg })); // INTERIM-WORDING
+      setAnnounce(t("failedToConfirmP1", { error: msg })); // INTERIM-WORDING
     } finally {
       setBusy(false);
     }
@@ -625,7 +625,7 @@ export function ExecutionBaselinePanel({ projectId, canAct }: { projectId: strin
         {conf.detail && (
           <span className="text-[color:var(--muted-fg)]">
             {t("confirmedByAndDate")} {conf.detail}
-            {conf.recordedBy ? t("itemRecordedByP1", { p1: conf.recordedBy }) : ""}
+            {conf.recordedBy ? t("itemRecordedByP1", { user: conf.recordedBy }) : ""}
           </span>
         )}
       </p>
@@ -644,7 +644,7 @@ export function ExecutionBaselinePanel({ projectId, canAct }: { projectId: strin
           {t("confirmationEvidence")} {confirmedRecord.confirmation.rationale}
           {confirmedRecord.confirmation.acknowledged_findings &&
             confirmedRecord.confirmation.acknowledged_findings.length > 0 &&
-            t("evidenceLeftForP1Item", { p1: confirmedRecord.confirmation.acknowledged_findings.length })}
+            t("evidenceLeftForP1Item", { count: confirmedRecord.confirmation.acknowledged_findings.length })}
         </p>
       )}
       {error && (

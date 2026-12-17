@@ -347,8 +347,8 @@ export function IcReviewStage({ projectId }: { projectId: string }) {
           {estApplies && (
             <span className={`status-chip ${estComplete ? "status-green" : "status-amber"} ml-1`}>
               {estComplete
-                ? t("establishmentExecutionCompleteP1", { p1: pkg?.establishment.progress ?? "—" })
-                : t("establishmentExecutionP1", { p1: pkg?.establishment.progress ?? "—" })}
+                ? t("establishmentExecutionCompleteP1", { progress: pkg?.establishment.progress ?? "—" })
+                : t("establishmentExecutionP1", { progress: pkg?.establishment.progress ?? "—" })}
             </span>
           )}
           {estApplies && (
@@ -412,7 +412,7 @@ export function IcReviewStage({ projectId }: { projectId: string }) {
                 {pkg.business_case.adopted.archived_at && (
                   <span
                     className="status-chip status-not-started ml-1"
-                    title={t("archivedP1", { p1: pkg.business_case.adopted.archived_at.slice(0, 10) })}
+                    title={t("archivedP1", { date: pkg.business_case.adopted.archived_at.slice(0, 10) })}
                   >
                     {t("archived")}
                   </span>
@@ -532,10 +532,10 @@ export function IcReviewStage({ projectId }: { projectId: string }) {
             >
               {pkg && pkg.dd.completion.total > 0
                 ? t("p1JudgementSPendingP2", {
-                    p1: pkg.dd.completion.total,
-                    p2: pkg.dd.completion.pending,
-                    p3: pkg.dd.completion.unassessed,
-                    p4: pkg.dd.completion.mandatoryUnmet,
+                    total: pkg.dd.completion.total,
+                    pending: pkg.dd.completion.pending,
+                    unjudged: pkg.dd.completion.unassessed,
+                    unmet: pkg.dd.completion.mandatoryUnmet,
                   })
                 : t("noJudgementRecord")}
             </span>
@@ -603,7 +603,9 @@ export function IcReviewStage({ projectId }: { projectId: string }) {
               <span className="block text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mt-1">
                 {pkg?.rag.missing_dimensions?.length
                   ? t("anOverallGradeCannotBe", {
-                      p1: [...new Set(pkg.rag.missing_dimensions)].map((k) => tr(RAG_DIMENSION_KEY[k] ?? k)).join(", "),
+                      dimensions: [...new Set(pkg.rag.missing_dimensions)]
+                        .map((k) => tr(RAG_DIMENSION_KEY[k] ?? k))
+                        .join(", "),
                     })
                   : t("noOverallGradeEvaluationRecord")}
               </span>

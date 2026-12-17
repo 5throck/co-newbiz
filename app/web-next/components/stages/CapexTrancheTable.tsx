@@ -95,7 +95,7 @@ export function CapexTrancheTable({
         locale,
       );
       setError(msg);
-      setAnnounce(t("failedToRecordP1", { p1: msg })); // INTERIM-WORDING
+      setAnnounce(t("failedToRecordP1", { error: msg })); // INTERIM-WORDING
       return false;
     } finally {
       setBusy(false);
@@ -234,7 +234,7 @@ export function CapexTrancheTable({
                 {canAct && (
                   <td data-label={tc("actions")}>
                     {menuItems(rec).length > 0 ? (
-                      <RowMenu label={t("workOnExecutionStageP1", { p1: rec.tranche_no })} items={menuItems(rec)} />
+                      <RowMenu label={t("workOnExecutionStageP1", { stage: rec.tranche_no })} items={menuItems(rec)} />
                     ) : trancheEditable(rec.status) ? (
                       <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
                         {t("awaitingApproval")}
@@ -383,12 +383,12 @@ function TrancheDialog({
   const [problem, setProblem] = useState<string | null>(null);
   const edit = dlg.kind === "edit";
   const title = edit
-    ? t("editExecutionStageP1", { p1: dlg.t.tranche_no })
+    ? t("editExecutionStageP1", { stage: dlg.t.tranche_no })
     : dlg.kind === "retire"
-      ? t("discardExecutionStageP1", { p1: dlg.t.tranche_no })
+      ? t("discardExecutionStageP1", { stage: dlg.t.tranche_no })
       : t("executionStageP1P2", {
-          p1: dlg.t.tranche_no,
-          p2:
+          stage: dlg.t.tranche_no,
+          action:
             dlg.next === "released"
               ? dlg.t.pending_release
                 ? t("executionApproval")
