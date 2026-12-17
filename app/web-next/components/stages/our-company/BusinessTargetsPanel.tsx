@@ -161,7 +161,7 @@ export function BusinessTargetsPanel({ ctx }: { ctx: OurCompanyStageState }) {
 
   function removeTarget(row: TargetRow) {
     confirm(
-      t("deleteConfirmTitle", { p1: metricDisplayName(row) }),
+      t("deleteConfirmTitle", { metric: metricDisplayName(row) }),
       async () => {
         setError(null);
         try {

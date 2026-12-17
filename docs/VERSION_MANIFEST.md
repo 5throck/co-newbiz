@@ -335,7 +335,7 @@
 | mcp-coverage.ts | 1.0.0 | scripts/co-newbiz/mcp-coverage.ts | fs, js-yaml, path, url |
 | md-to-ooxml.ts | 1.2.0 | scripts/md-to-ooxml.ts | fs, path |
 | merge-gate.ts | 1.8.1 | scripts/merge-gate.ts | child_process, fs, path |
-| migrate-positional-placeholders.ts | 1.1.0 | scripts/co-newbiz/migrate-positional-placeholders.ts | fs, path |
+| migrate-positional-placeholders.ts | 1.2.0 | scripts/co-newbiz/migrate-positional-placeholders.ts | fs, path |
 | migrate-quality-gates.ts | 1.1.3 | scripts/migrate-quality-gates.ts | fs, js-yaml, path |
 | migrate-sidebar-drawer.ts | 1.0.0 | scripts/handbook/migrate-sidebar-drawer.ts | fs, path |
 | model.ts | 1.0.0 | scripts/co-newbiz/model.ts | N/A |

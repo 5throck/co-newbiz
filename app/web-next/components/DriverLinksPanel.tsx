@@ -97,7 +97,7 @@ export function DriverLinksPanel({
                   type="button"
                   className="btn-danger btn-sm ml-1"
                   disabled={busy}
-                  aria-label={t("removeAria", { p1: l.driver })}
+                  aria-label={t("removeAria", { driver: l.driver })}
                   onClick={() => onRemove(l.driver_row_id)}
                 >
                   {t("removeButton")}
@@ -112,7 +112,7 @@ export function DriverLinksPanel({
       {canAct && onAttach && (
         <div className="flex flex-wrap items-center gap-1 mt-2">
           <select
-            aria-label={t("attachSelectAria", { p1: opportunityName })}
+            aria-label={t("attachSelectAria", { opportunity: opportunityName })}
             value={selected}
             disabled={disabledReason !== null || busy}
             onChange={(e) => setSelected(e.target.value)}

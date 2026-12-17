@@ -23,7 +23,7 @@ export function ProfileFinancialsTab({ ctx, profile }: { ctx: OurCompanyStageSta
           <h3 className="sizing-step-title text-[length:var(--fs-body)]">
             {t("financialPosition")}{" "}
             {profile.dartFinancials?.available
-              ? t("dartP1", { p1: profile.dartFinancials.year ?? "" })
+              ? t("dartP1", { year: profile.dartFinancials.year ?? "" })
               : t("dartUnavailable")}
           </h3>
           {profile.dartFinancials?.available && profile.dartFinancials.items ? (
@@ -53,7 +53,10 @@ export function ProfileFinancialsTab({ ctx, profile }: { ctx: OurCompanyStageSta
                 },
                 yAxis: {
                   type: "value" as const,
-                  axisLabel: { color: ct.muted, formatter: (v: number) => t("p1HundredMillions", { p1: fmtEok(v) }) },
+                  axisLabel: {
+                    color: ct.muted,
+                    formatter: (v: number) => t("p1HundredMillions", { value: fmtEok(v) }),
+                  },
                   splitLine: { lineStyle: { color: ct.split } },
                 },
                 series: years.map((y, i) => ({
@@ -96,7 +99,7 @@ export function ProfileFinancialsTab({ ctx, profile }: { ctx: OurCompanyStageSta
                               const v = byKey.get(`${y}|${a}`);
                               return (
                                 <td key={y} className="col-num tabular-nums">
-                                  {v !== undefined ? t("p1HundredMillionKrw", { p1: fmtEok(v) }) : "—"}
+                                  {v !== undefined ? t("p1HundredMillionKrw", { value: fmtEok(v) }) : "—"}
                                 </td>
                               );
                             })}
@@ -155,7 +158,7 @@ export function ProfileFinancialsTab({ ctx, profile }: { ctx: OurCompanyStageSta
                       },
                       yAxis: {
                         type: "value" as const,
-                        axisLabel: { color: ct.muted, formatter: (v: number) => t("p1HundredMillions2", { p1: v }) },
+                        axisLabel: { color: ct.muted, formatter: (v: number) => t("p1HundredMillions2", { value: v }) },
                         splitLine: { lineStyle: { color: ct.split } },
                       },
                       series: profile.financialAnalysis.series.map((s, i) => ({

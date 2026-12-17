@@ -152,7 +152,7 @@ export function CapabilityAttainabilityPanel({
           <>
             {t("summaryDefinitionsLiveInS3")}
             {view.selected_target
-              ? t("selectedTargetP1", { p1: view.selected_target.company_name })
+              ? t("selectedTargetP1", { target: view.selected_target.company_name })
               : t("noSelectedTargetYetSo")}
             .
             {editHref && (

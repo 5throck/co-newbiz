@@ -68,7 +68,7 @@ export function TargetFinancialsTab({ ctx }: { ctx: TargetDetailViewState }) {
               return (
                 <div className="card mb-3">
                   <h4 className="text-[length:var(--fs-body)] mb-2">
-                    {t("dartFinancialsHeading", { p1: String(dartFinancials.year) })}
+                    {t("dartFinancialsHeading", { year: String(dartFinancials.year) })}
                   </h4>
                   <EChart option={chartOption} height={300} ariaLabel={t("dartChartAria")} />
                   <p className="mt-1 mb-2 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
@@ -234,14 +234,14 @@ export function TargetSourcesTab({ ctx }: { ctx: TargetDetailViewState }) {
               <p className="mb-2 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
                 DART{" "}
                 {companyProfile.profile.dataSources?.dart
-                  ? t("dartSourceObtained", { p1: companyProfile.profile.dataSources.dartYear ?? "—" })
+                  ? t("dartSourceObtained", { year: companyProfile.profile.dataSources.dartYear ?? "—" })
                   : t("dartSourceMissing")}{" "}
-                · {t("webResearchCount", { p1: companyProfile.profile.dataSources?.webResearchCount ?? 0 })}
+                · {t("webResearchCount", { count: companyProfile.profile.dataSources?.webResearchCount ?? 0 })}
               </p>
               {companyProfile.profile.dartFinancials?.available && (
                 <p className="mb-2 text-[length:var(--fs-body)]">
                   <span className="status-chip status-green mr-1">DART</span>
-                  {t("dartReportLabel", { p1: String(companyProfile.profile.dartFinancials.year) })}
+                  {t("dartReportLabel", { year: String(companyProfile.profile.dartFinancials.year) })}
                   {companyProfile.profile.dartFinancials.reportUrl && (
                     <>
                       {" "}

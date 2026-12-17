@@ -73,7 +73,7 @@ export function CompetitorRegistryBlock({
     <div className="market-section mt-2">
       <div className="flex flex-wrap items-center gap-2 mb-2">
         <h4 className="text-[length:var(--fs-body)] font-semibold m-0">{t("confirmedHeading")}</h4>
-        <span className="status-chip status-green">{t("countChip", { p1: confirmed.length })}</span>
+        <span className="status-chip status-green">{t("countChip", { count: confirmed.length })}</span>
         <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("sourceNote")}</span>
         <DevRef refs="ADR-0142" />
       </div>
@@ -139,7 +139,7 @@ export function CompetitorRegistryBlock({
       {excluded.length > 0 && (
         <details className="mb-2">
           <summary className="cursor-pointer text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-            {t("excludedSummary", { p1: excluded.length })}
+            {t("excludedSummary", { count: excluded.length })}
           </summary>
           <ul className="sizing-note-list">
             {excluded.map((c) => (
@@ -168,7 +168,7 @@ export function CompetitorRegistryBlock({
       {openProposals.length > 0 && (
         <div className="mb-2">
           <p className="text-[length:var(--fs-caption)] font-semibold mb-1">
-            {t("openProposals", { p1: openProposals.length })}
+            {t("openProposals", { count: openProposals.length })}
           </p>
           <ul className="sizing-note-list mb-0">
             {openProposals.map((p) => (

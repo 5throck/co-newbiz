@@ -143,7 +143,10 @@ export function CapabilityJudgementDialog({
       const p = res.drafts[row.id];
       if (!p) {
         setAiMsg(
-          t("couldNotProposeP1P2", { p1: res.unfilled[row.id] ? ` — ${res.unfilled[row.id]}` : "", p2: res.note }),
+          t("couldNotProposeP1P2", {
+            unfilled: res.unfilled[row.id] ? ` — ${res.unfilled[row.id]}` : "",
+            note: res.note,
+          }),
         );
         return;
       }
@@ -160,10 +163,10 @@ export function CapabilityJudgementDialog({
       const empties = res.unfilled[row.id];
       setAiMsg(
         filled.length === 0
-          ? t("noEmptyCellsToFill", { p1: empties ? ` — ${empties}` : "" })
+          ? t("noEmptyCellsToFill", { detail: empties ? ` — ${empties}` : "" })
           : t("aiDraftedTheP1CellsP2ReviewEditThenApply", {
-              p1: filled.map((f) => judgementFieldLabel(f, locale)).join(", "),
-              p2: empties ? t("emptyCellsP1", { p1: empties }) : "",
+              count: filled.map((f) => judgementFieldLabel(f, locale)).join(", "),
+              emptyCells: empties ? t("emptyCellsP1", { cells: empties }) : "",
             }),
       );
     } catch (e) {
@@ -173,7 +176,7 @@ export function CapabilityJudgementDialog({
     }
   }
   const resolution = (d.resolution || null) as GapResolution | null;
-  const title = t("p1Judgement", { p1: row.capability });
+  const title = t("p1Judgement", { capability: row.capability });
   const needsExpected = !!resolution && d.expectedLevel.trim() === "";
   const needsRationale = (d.grade === "high" || d.grade === "low") && d.rationale.trim() === "";
   const spendMonths = d.months.trim() === "" ? null : Number(d.months);
@@ -278,7 +281,7 @@ export function CapabilityJudgementDialog({
               <button
                 type="button"
                 className="btn-ghost btn-sm mt-1"
-                aria-label={t("p1WithThePreviousJudgement", { p1: row.capability })}
+                aria-label={t("p1WithThePreviousJudgement", { capability: row.capability })}
                 onClick={onRejudge}
               >
                 {t("withThePreviousJudgement")}
@@ -293,7 +296,10 @@ export function CapabilityJudgementDialog({
               {t("previousJudgement2")}{" "}
               {row.prior.grade ? attainabilityGradeLabel(row.prior.grade, locale) : tc("unjudged")}
               {row.prior.confirmedBy
-                ? t("confirmedP1P2", { p1: row.prior.confirmedBy, p2: (row.prior.confirmedAt ?? "").slice(0, 10) })
+                ? t("confirmedP1P2", {
+                    confirmedBy: row.prior.confirmedBy,
+                    confirmedAt: (row.prior.confirmedAt ?? "").slice(0, 10),
+                  })
                 : ""}{" "}
               · {row.prior.invalidatedAt.slice(0, 10)} {t("invalidatedByS3Change")}
             </p>
@@ -521,7 +527,7 @@ export function CapabilityJudgementDialog({
                     {t("krwMillions")}
                     {d.period === "lumpsum"
                       ? t("lumpSum")
-                      : t("p1PerCycleWindowP2", { p1: Number(d.cost), p2: windowYears })}
+                      : t("p1PerCycleWindowP2", { cost: Number(d.cost), window: windowYears })}
                     )
                   </p>
                 );
@@ -534,9 +540,11 @@ export function CapabilityJudgementDialog({
               data-testid="ai-basis-estimate"
             >
               {t("aiEstimate")}
-              {aiBasis?.estimate ? t("assumptionP1", { p1: aiBasis.estimate }) : ""}
-              {aiFields.includes("cost") && aiBasis?.cost ? t("costEvidenceP1", { p1: aiBasis.cost }) : ""}
-              {aiFields.includes("months") && aiBasis?.months ? t("durationEvidenceP1", { p1: aiBasis.months }) : ""}
+              {aiBasis?.estimate ? t("assumptionP1", { estimate: aiBasis.estimate }) : ""}
+              {aiFields.includes("cost") && aiBasis?.cost ? t("costEvidenceP1", { cost: aiBasis.cost }) : ""}
+              {aiFields.includes("months") && aiBasis?.months
+                ? t("durationEvidenceP1", { months: aiBasis.months })
+                : ""}
             </p>
           )}
           <div>

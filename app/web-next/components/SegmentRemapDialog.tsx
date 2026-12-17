@@ -143,8 +143,8 @@ export function SegmentRemapDialog({
       setPreview(res.data);
       setNotice(
         t("appliedP1P2", {
-          p1: res.data.applied?.rows ?? res.data.rows.length,
-          p2: res.data.applied?.affected_opportunities ?? res.data.affected.length,
+          references: res.data.applied?.rows ?? res.data.rows.length,
+          opportunities: res.data.applied?.affected_opportunities ?? res.data.affected.length,
         }),
       );
       await onApplied();
@@ -161,8 +161,8 @@ export function SegmentRemapDialog({
     const code = (err as { code?: string }).code;
     const details = (err as { details?: Record<string, unknown> }).details;
     const reason = typeof details?.reason === "string" ? details.reason : null;
-    if (reason) return t("failedWithReasonP1", { p1: reason });
-    if (code) return t("failedWithCode", { p1: code });
+    if (reason) return t("failedWithReasonP1", { reason: reason });
+    if (code) return t("failedWithCode", { code: code });
     return null;
   }
 
@@ -218,7 +218,7 @@ export function SegmentRemapDialog({
                 <code className="mono-num">{code}</code>
                 <span aria-hidden="true">→</span>
                 <select
-                  aria-label={t("mapTo", { p1: code })}
+                  aria-label={t("mapTo", { code: code })}
                   className="sizing-new-input sizing-new-input-sm"
                   value={mapping[code] ?? ""}
                   onChange={(e) => {
@@ -291,10 +291,10 @@ export function SegmentRemapDialog({
         <div data-testid="segment-remap-preview">
           <p className="text-[length:var(--fs-caption)] mb-1" data-testid="segment-remap-summary">
             {t("summaryP1P2P3P4", {
-              p1: preview.rows.length,
-              p2: preview.affected.length,
-              p3: preview.unchanged,
-              p4: preview.from.version_no,
+              references: preview.rows.length,
+              opportunities: preview.affected.length,
+              unchanged: preview.unchanged,
+              fromVersion: preview.from.version_no,
             })}
           </p>
           {preview.rows.length > 0 && (
@@ -336,7 +336,7 @@ export function SegmentRemapDialog({
               className="text-[color:var(--amber-fg)] text-[length:var(--fs-caption)] mb-1"
               data-testid="segment-remap-unmapped"
             >
-              {t("unmappedP1", { p1: preview.unmapped_codes.join(", ") })}
+              {t("unmappedP1", { codes: preview.unmapped_codes.join(", ") })}
             </p>
           )}
           {preview.legacy.length > 0 && (
@@ -344,7 +344,7 @@ export function SegmentRemapDialog({
               className="text-[color:var(--amber-fg)] text-[length:var(--fs-caption)] mb-1"
               data-testid="segment-remap-legacy"
             >
-              {t("legacyP1", { p1: preview.legacy.map((l) => l.code).join(", ") })}
+              {t("legacyP1", { codes: preview.legacy.map((l) => l.code).join(", ") })}
             </p>
           )}
           {preview.unused_from.length > 0 && (
@@ -352,7 +352,7 @@ export function SegmentRemapDialog({
               className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-1"
               data-testid="segment-remap-unused"
             >
-              {t("unusedP1", { p1: preview.unused_from.join(", ") })}
+              {t("unusedP1", { codes: preview.unused_from.join(", ") })}
             </p>
           )}
           {preview.violations.length > 0 && (
@@ -360,7 +360,7 @@ export function SegmentRemapDialog({
               className="text-[color:var(--red-fg)] text-[length:var(--fs-caption)] mb-1"
               data-testid="segment-remap-violations"
             >
-              {t("violationsP1", { p1: preview.violations.map((v) => v.code).join(", ") })}
+              {t("violationsP1", { codes: preview.violations.map((v) => v.code).join(", ") })}
             </p>
           )}
         </div>

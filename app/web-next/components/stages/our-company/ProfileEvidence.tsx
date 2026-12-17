@@ -429,7 +429,7 @@ export function ProfileFieldEditor({
             if (await saveFieldOverrides(memberId, body)) setOpen(false);
           }}
         >
-          {editBusy ? tc("saving") : t("saveAsNewVersionP1", { p1: changed.length })}
+          {editBusy ? tc("saving") : t("saveAsNewVersionP1", { count: changed.length })}
         </button>
         <button type="button" className="btn-ghost" onClick={() => setOpen(false)}>
           {tc("cancel")}

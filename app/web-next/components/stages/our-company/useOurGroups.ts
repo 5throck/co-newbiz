@@ -150,7 +150,7 @@ export function useOurGroups(prev: ReturnType<typeof useOurCompanyBase> & Return
           loadGroup(selectedGroup.group.id);
         } else if (r.data.status === "failed") {
           // 파이프라인이 죽으면 version이 생기지 않는다 — 실패를 보고하지 않으면 "분석 중..."에 영구 머문다.
-          setError(t("analysisFailedP1Run", { p1: r.data.error ?? t("unknownError") }));
+          setError(t("analysisFailedP1Run", { error: r.data.error ?? t("unknownError") }));
           setProfiles((prev) => {
             const n = { ...prev };
             delete n[openMember];
@@ -230,7 +230,7 @@ export function useOurGroups(prev: ReturnType<typeof useOurCompanyBase> & Return
     if (!selectedGroup || !memberForm.company_name.trim() || busy) return;
     // DART 미입력 경고 — 상장·외감 계열사는 DART 고유번호 확인 권장, 비상장은 확인 후 등록
     if (!memberForm.dart_corp_code.trim()) {
-      confirm(t("p1IsMissingItsDart", { p1: memberForm.company_name.trim() }), () => void doAddMember(), {
+      confirm(t("p1IsMissingItsDart", { company: memberForm.company_name.trim() }), () => void doAddMember(), {
         body: t("findTheDartIdWith"),
         confirmLabel: tc("register"),
       });
@@ -263,7 +263,7 @@ export function useOurGroups(prev: ReturnType<typeof useOurCompanyBase> & Return
     if (!selectedGroup) return;
     const m = selectedGroup.members.find((x) => x.id === memberId);
     confirm(
-      t("deleteP1", { p1: m?.company_name ?? tc("affiliate") }),
+      t("deleteP1", { company: m?.company_name ?? tc("affiliate") }),
       async () => {
         try {
           await api.delete(`/api/our-company/groups/${selectedGroup.group.id}/members`, { member_id: memberId });
@@ -279,7 +279,7 @@ export function useOurGroups(prev: ReturnType<typeof useOurCompanyBase> & Return
 
   function removeGroup(groupId: string, name: string) {
     confirm(
-      t("deleteP12", { p1: name }),
+      t("deleteP12", { group: name }),
       async () => {
         try {
           await api.delete(`/api/our-company/groups/${groupId}`);
