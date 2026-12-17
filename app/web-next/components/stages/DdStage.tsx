@@ -1440,7 +1440,7 @@ export function DdStage({ projectId }: { projectId: string }) {
                               className="block text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]"
                               data-testid="dd-self-approval-hint"
                             >
-                              {t(SELF_APPROVAL_HINT_KEY)}
+                              {tr(SELF_APPROVAL_HINT_KEY)}
                             </span>
                           )}
                           {canAct && !c.is_proposer && (
