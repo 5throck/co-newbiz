@@ -345,7 +345,9 @@ const ACCEPTED_DRIVERS_PROMPT_CAP = 20;
 const QUEUE_CLAIM_SQL = `
   UPDATE market_sizing_analysis SET status = 'in_progress', started_at = ?
   WHERE status = 'pending' AND after_analysis_id = ?
-    AND (SELECT status FROM market_sizing_analysis WHERE id = ?) = 'completed'
+    AND (SELECT COUNT(1) FROM market_sizing_analysis
+         WHERE id = ? AND status = 'completed' AND rerun_in_progress = 0
+           AND COALESCE(error_message, '') = '') = 1
     AND NOT EXISTS (
       SELECT 1 FROM market_sizing_analysis
       WHERE after_analysis_id = ? AND status = 'in_progress'
@@ -3397,11 +3399,18 @@ async function runSizingPipelineBody(db: Database, analysisId: string, deps?: So
     recordFailure(err);
     // Serial-queue bookkeeping: a failed ROOT cancels its whole pending group;
     // a failed DEPENDENT just lets the next one start (queue continues). A
-    // protected-rerun failure leaves the completed row alone (its pending group
-    // was already cancelled by the rerun route at start).
-    if (!startedProtectedRerun) {
-      if (analysis.after_analysis_id) releaseQueueNext(db, analysis.id);
-      else cancelPendingDependents(db, analysis.id, s1ErrorText("queue.prereq_failed", outputLocale));
+    // protected-rerun failure leaves the completed row/prior version alone, but
+    // any pending dependents added while that rerun was in flight must still be
+    // cancelled — otherwise a later recovery pass sees status='completed' and
+    // starts them against a failed rerun.
+    if (analysis.after_analysis_id) {
+      releaseQueueNext(db, analysis.id);
+    } else {
+      cancelPendingDependents(
+        db,
+        analysis.id,
+        s1ErrorText(startedProtectedRerun ? "queue.rerun_failed" : "queue.prereq_failed", outputLocale),
+      );
     }
     throw err;
   }

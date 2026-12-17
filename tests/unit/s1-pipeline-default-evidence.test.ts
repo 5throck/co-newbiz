@@ -238,6 +238,21 @@ describe("default standard evidence pipeline", () => {
     const versionsBefore = db
       .query("SELECT version_no FROM market_sizing_version WHERE analysis_id = ?")
       .all(analysisId);
+    // A pending dependent added while the protected rerun is in flight must be
+    // cancelled on failure, not left for queue recovery to claim later.
+    const childIndustryId = ulid();
+    const childAnalysisId = ulid();
+    db.run("INSERT INTO md_industry (id, ksic_code, name_ko, name_en, created_at) VALUES (?,?,?,?,?)", [
+      childIndustryId,
+      "99805",
+      "보호 재분석 대기 산업",
+      "protected rerun pending child",
+      NOW,
+    ]);
+    db.run(
+      "INSERT INTO market_sizing_analysis (id, industry_id, status, created_by, created_at, market_geography, after_analysis_id, evidence_mode) VALUES (?,?,?,?,?,?,?,?)",
+      [childAnalysisId, childIndustryId, "pending", "test", NOW, "global", analysisId, "standard"],
+    );
     failProviderQuota = true;
     try {
       await expect(pipeline.runSizingPipeline(db, analysisId)).rejects.toThrow(/429|credits/i);
@@ -259,5 +274,42 @@ describe("default standard evidence pipeline", () => {
       )
       .get(`${analysisId}:%`) as { action?: string } | null;
     expect(audit?.action).toBe("s1_evidence_acquisition.provider_quota_exhausted");
+    const child = db
+      .query("SELECT status, error_message FROM market_sizing_analysis WHERE id = ?")
+      .get(childAnalysisId) as { status: string; error_message: string | null };
+    expect(child.status).toBe("failed");
+    expect(child.error_message ?? "").toMatch(/재분석 실패|re-analysis failed/i);
+  });
+
+  test("queue claim refuses a pending dependent when its completed root carries a rerun failure", () => {
+    const rootIndustry = ulid();
+    const childIndustry = ulid();
+    const rootId = ulid();
+    const childId = ulid();
+    db.run("INSERT INTO md_industry (id, ksic_code, name_ko, name_en, created_at) VALUES (?,?,?,?,?)", [
+      rootIndustry,
+      "99806",
+      "큐 루트 산업",
+      "queue root industry",
+      NOW,
+    ]);
+    db.run("INSERT INTO md_industry (id, ksic_code, name_ko, name_en, created_at) VALUES (?,?,?,?,?)", [
+      childIndustry,
+      "99807",
+      "큐 대기 산업",
+      "queue child industry",
+      NOW,
+    ]);
+    db.run(
+      "INSERT INTO market_sizing_analysis (id, industry_id, status, created_by, created_at, market_geography, error_message, evidence_mode) VALUES (?,?,?,?,?,?,?,?)",
+      [rootId, rootIndustry, "completed", "test", NOW, "global", "보호 재분석 실패", "standard"],
+    );
+    db.run(
+      "INSERT INTO market_sizing_analysis (id, industry_id, status, created_by, created_at, market_geography, after_analysis_id, evidence_mode) VALUES (?,?,?,?,?,?,?,?)",
+      [childId, childIndustry, "pending", "test", NOW, "global", rootId, "standard"],
+    );
+    expect(pipeline.claimNextPendingDependent(db, rootId)).toBeNull();
+    db.run("UPDATE market_sizing_analysis SET error_message = NULL WHERE id = ?", [rootId]);
+    expect(pipeline.claimNextPendingDependent(db, rootId)).toBe(childId);
   });
 });
