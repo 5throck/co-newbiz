@@ -819,7 +819,7 @@ export function decideCalibrationDriver(
     | undefined;
   if (!row) return null;
   if (action === "accept" && row.proposed_by === EXCLUSION_PROPOSAL_BY) {
-    throw new Error("exclusion proposals are dismiss-only — accepting one is a contract violation (경계 #2)");
+    throw new Error("exclusion proposals are dismiss-only — accepting one is a contract violation (boundary #2)");
   }
   const now = new Date().toISOString();
   db.run("UPDATE industry_driver_calibration SET status = ?, decided_by = ?, decided_at = ? WHERE id = ?", [

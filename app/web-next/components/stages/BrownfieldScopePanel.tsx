@@ -12,7 +12,7 @@ import { useEffect, useState } from "react";
 import { api } from "../../lib/api.ts";
 import { useModalFocus } from "../../lib/use-modal-focus.ts";
 import {
-  REPLACED_JUDGED_HELP,
+  replacedJudgedHelp,
   optInPreviewLines,
   validateMigrationNote,
   type WsDomainLike,
@@ -51,6 +51,7 @@ export function BrownfieldScopePanel({
   const tr = useTranslations();
   const t = useTranslations("stages.s9.brownfieldScope");
   const tc = useTranslations("common");
+  const locale = useLocale();
   const active = bfScopeBlock(block);
   const [preview, setPreview] = useState<BfOptInPreview | null>(null);
   const [optOpen, setOptOpen] = useState(false);
@@ -80,7 +81,7 @@ export function BrownfieldScopePanel({
   const offer = bfCanOfferOptIn(block, preview);
   if (!active && !offer && !notice) return null; // exactly today's screen
 
-  const line = bfJudgedLine(active, domains);
+  const line = bfJudgedLine(active, domains, locale);
 
   return (
     <section
@@ -116,14 +117,14 @@ export function BrownfieldScopePanel({
               {tc("countUnit")}
             </span>{" "}
             {/* INTERIM-WORDING */}
-            <span className="sr-only">{bfCountAnnouncement(line)}</span>
+            <span className="sr-only">{bfCountAnnouncement(line, locale)}</span>
           </span>
           {line.replacedCount > 0 && (
             <span
               className="block text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]"
               data-testid="bf-replaced-help"
             >
-              {REPLACED_JUDGED_HELP}
+              {replacedJudgedHelp(locale)}
             </span>
           )}
           {(line.extra || line.extrasExcluded > 0) && (
@@ -192,7 +193,7 @@ function BrownfieldOptInDialog({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const locale = useLocale();
-  const problem = validateMigrationNote(note);
+  const problem = validateMigrationNote(note, locale);
   async function submit() {
     setTouched(true);
     if (problem || saving) return;
@@ -207,6 +208,7 @@ function BrownfieldOptInDialog({
           (e as { code?: string } | null)?.code,
           (e as { status?: number } | null)?.status,
           e instanceof Error ? e.message : "",
+          locale,
         ),
       );
     } finally {
@@ -234,7 +236,7 @@ function BrownfieldOptInDialog({
           {t("theFollowingIsAPreview")}
         </p>
         <ul className="sizing-note-list mb-3" data-testid="bf-optin-preview">
-          {[...optInPreviewLines(preview), ...bfOptInExtrasLines(preview)].map((l) => (
+          {[...optInPreviewLines(preview, locale), ...bfOptInExtrasLines(preview, locale)].map((l) => (
             <li key={l}>{l}</li>
           ))}
         </ul>

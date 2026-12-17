@@ -124,7 +124,7 @@ export const POST = route(async (request: Request, { params }: { params: Promise
       (r) => `- ${r.shape}: ${r.viable ? "viable" : "not viable"} (${r.intent || "-"}) — ${r.rationale.slice(0, 160)}`,
     ),
   ];
-  const capability = opp.capability_gap_json ? s3CapabilityLines(opp.capability_gap_json).lines : [];
+  const capability = opp.capability_gap_json ? s3CapabilityLines(opp.capability_gap_json, outputLocale).lines : [];
   if (opp.target_universe_json) manifest.push("S6 target universe definition");
   if (capability.length > 0) manifest.push("S3 required capabilities");
   if (recorded.length > 0) manifest.push(`Recorded deal-shape verdicts: ${recorded.length}`);

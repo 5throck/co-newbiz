@@ -1,1 +1,12 @@
-[]
+[
+  {
+    "locale": "ko",
+    "path": "components.brownfieldUniverse.stageFinancials.gapLine",
+    "reason": "Legacy deterministic S6 manifest prose preserved verbatim by contract tests; references the upstream analysis procedure name and ADR."
+  },
+  {
+    "locale": "en",
+    "path": "components.brownfieldUniverse.stageFinancials.gapLine",
+    "reason": "English counterpart of the legacy S6 manifest gap line preserved verbatim."
+  }
+]

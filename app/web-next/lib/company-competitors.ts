@@ -126,13 +126,13 @@ export function registerCompetitor(
   actorUserId: string,
 ): { id: string } {
   const name = input.name.trim();
-  if (!name) throw Object.assign(new Error("경쟁사명은 필수입니다."), { code: "name_required" });
+  if (!name) throw Object.assign(new Error("Competitor name is required."), { code: "name_required" });
   const { column, id } = subjectEq(subject);
   const dup = db
     .query(`SELECT id FROM company_competitor WHERE ${column} = ? AND name = ? AND status != 'excluded'`)
     .get(id, name) as { id: string } | undefined;
   if (dup)
-    throw Object.assign(new Error(`'${name}'은(는) 이미 확정 경쟁사로 등록되어 있습니다.`), {
+    throw Object.assign(new Error(`'${name}' is already registered as a confirmed competitor.`), {
       code: "duplicate_competitor",
     });
 
@@ -212,7 +212,7 @@ export function excludeCompetitor(
 ): CompetitorRow | null {
   const row = findCompetitor(db, subject, competitorId);
   if (!row) return null;
-  if (!reason.trim()) throw Object.assign(new Error("제외 사유는 필수입니다."), { code: "reason_required" });
+  if (!reason.trim()) throw Object.assign(new Error("Exclusion reason is required."), { code: "reason_required" });
   const now = new Date().toISOString();
   db.run("UPDATE company_competitor SET status = 'excluded', exclusion_reason = ?, updated_at = ? WHERE id = ?", [
     reason.trim(),

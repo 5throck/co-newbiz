@@ -713,6 +713,7 @@ async function financialDraft(
           it.data_ref as Parameters<typeof draftFinancialVerdict>[0],
           analysis,
           it.rubric_json,
+          deps.outputLocale ?? defaultLocale,
         );
         return {
           criterion_id: it.id,
