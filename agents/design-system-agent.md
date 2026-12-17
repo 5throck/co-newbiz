@@ -9,10 +9,9 @@ description: >
 formal_name: Design System Agent
 status: active
 domain: technical
-version: "1.1.1"
-last_updated: "2026-10-26"
+version: "1.2.0"
+last_updated: 2026-12-17
 tier: medium
-model: inherit
 role: Onyx 3.0 design system governance — token, component, and accessibility consistency enforcement via design-lint
 color: teal
 examples:
@@ -25,11 +24,11 @@ examples:
 phases: []
 handoff_to: [frontend-engineer]
 handoff_from: [platform-lead, frontend-engineer]
-required_skills: []
+required_skills: [token-usage-lint, accessibility-audit]
 lifecycle:
   phase: production
   created: "2026-09-17"
-  last_updated: "2026-10-26"
+  last_updated: "2026-12-17"
   governance: docs/lifecycle/agents/design-system-agent.md
 ---
 

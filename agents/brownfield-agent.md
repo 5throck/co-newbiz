@@ -12,9 +12,8 @@ formal_name: Brownfield Agent
 status: active
 domain: functional
 version: "1.2.0"
-last_updated: "2026-10-26"
+last_updated: 2026-12-17
 tier: high
-model: inherit
 role: M&A review lead — deal-shape evaluation, target identification and screening, capability DD, deal-structure hypothesis, and entity-IC assembly for external-combination routes
 color: purple
 examples:

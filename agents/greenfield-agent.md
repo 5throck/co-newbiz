@@ -10,9 +10,8 @@ formal_name: Greenfield Agent
 status: active
 domain: functional
 version: "1.2.0"
-last_updated: "2026-10-26"
+last_updated: 2026-12-17
 tier: high
-model: inherit
 role: New-establishment review lead — business-model sketching (S2), capability-gap resolution into Build/Partner/Hire/Invest (S5), and execution-baseline drafting (S11)
 color: teal
 examples:

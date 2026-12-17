@@ -1,4 +1,6 @@
 ---
+lang: ko
+lang_reason: proper-noun
 name: talent-pipeline-planning
 scope: co-newbiz
 description: >
@@ -9,7 +11,7 @@ description: >
 
   Use when: "talent pipeline", "labor market assessment", "hiring ramp-up
   plan", "workforce availability".
-version: 1.1.2
+version: 1.1.3
 last_reviewed: 2026-12-17
 status: active
 owner: hr-integration-agent
@@ -21,6 +23,11 @@ metadata:
     - labor market assessment
     - hiring ramp-up plan
     - workforce availability
+    - 인력 계획
+    - 인력 파이프라인
+    - 노동시장
+    - 급여 벤치마크
+    - 채용 계획
 
   procedure_keys:
     - greenfield-dd

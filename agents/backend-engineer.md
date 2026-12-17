@@ -11,9 +11,8 @@ formal_name: Backend Engineer
 status: active
 domain: technical
 version: "1.1.1"
-last_updated: "2026-10-26"
+last_updated: 2026-12-17
 tier: medium
-model: inherit
 role: Next.js Route Handler API, authentication, the MCP server (REST-client-only), the analysis-engine CLI, and the monitoring/alerting pipeline
 color: green
 examples:

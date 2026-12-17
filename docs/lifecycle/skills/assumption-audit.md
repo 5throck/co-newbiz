@@ -7,17 +7,17 @@
 - **Skill**: assumption-audit
 - **Status**: experimental
 - **Owner**: risk-officer
-- **Created**: unrecorded
+- **Created**: 2026-12-17
 
 ## Description
 
-Implements the synergy-red-team activity (S3): audits the assumption register behind a synergy score for optimism bias and reference-class (base-rate) deviation. Does not draft the assumptions and does not set the score. Use when: "assumption audit", "assumption review", "assumption register check", "optimism bias check".
+Implements the synergy-red-team activity (S3): audits the assumption register behind a synergy score for optimism bias and reference-class (base-rate) deviation. Does not draft the assumptions and does not set the score. Use when: "assumption audit", "assumption review", "assumption register check", "optimism bias check", "risk materiality", "`위험 물질성 검증`", "`가정 점검`".
 
 ## Phase History
 
 | Date | From | To | Reason | Approver |
 |------|------|----|--------|----------|
-| unrecorded | - | experimental | Initial record derived from SKILL.md frontmatter | risk-officer |
+| 2026-12-17 | - | experimental | Initial record derived from SKILL.md frontmatter | risk-officer |
 
 ## Acceptance Criteria
 

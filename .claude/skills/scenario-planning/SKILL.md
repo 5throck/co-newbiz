@@ -1,4 +1,6 @@
 ---
+lang: ko
+lang_reason: proper-noun
 name: scenario-planning
 scope: co-newbiz
 description: >
@@ -9,7 +11,7 @@ description: >
 
   Use when: "scenario analysis", "downside case", "upside case", "rate
   shock scenario", "structural scenario planning".
-version: 1.2.0
+version: 1.2.1
 last_reviewed: 2026-12-17
 status: active
 owner: risk-officer
@@ -28,6 +30,11 @@ metadata:
     - upside case
     - rate shock scenario
     - structural scenario planning
+    - 시나리오 분석
+    - 하방 시나리오
+    - 상방 시나리오
+    - 민감도 분석
+    - 손익분기
 relates_to:
   - skill: financial-statement-analysis
     type: follows

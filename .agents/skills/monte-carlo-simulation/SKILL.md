@@ -1,4 +1,6 @@
 ---
+lang: ko
+lang_reason: proper-noun
 name: monte-carlo-simulation
 scope: co-newbiz
 description: >
@@ -11,7 +13,7 @@ description: >
 
   Use when: "Monte Carlo simulation", "seeded simulation", "P50 P95 NPV",
   "contingent liability integration".
-version: 1.2.0
+version: 1.2.1
 last_reviewed: 2026-12-17
 status: active
 owner: risk-officer
@@ -27,6 +29,10 @@ metadata:
     - seeded simulation
     - P50 P95 NPV
     - contingent liability integration
+    - 몬테카를로
+    - 시드 시뮬레이션
+    - NPV 분포
+    - 확률분포
 relates_to:
   - skill: investment-vehicle-structuring
     type: follows

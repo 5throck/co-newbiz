@@ -13,9 +13,8 @@ formal_name: Quant Methodologist
 status: active
 domain: functional
 version: "1.1.2"
-last_updated: 2026-11-29
+last_updated: 2026-12-17
 tier: high
-model: inherit
 role: Quantitative-method owner — unit conversion, proxy-chain calibration, error propagation, WACC input sessions, and simulation method integrity
 color: green
 examples:

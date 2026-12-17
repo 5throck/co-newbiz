@@ -10,9 +10,8 @@ formal_name: Glossary Curator
 status: active
 domain: functional
 version: "1.1.1"
-last_updated: "2026-10-26"
+last_updated: 2026-12-17
 tier: medium
-model: inherit
 role: Terminology authority — glossary registration, review, duplicate merging, and the four tooling integrations that keep definitions consistent
 color: cyan
 examples:

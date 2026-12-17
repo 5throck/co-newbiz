@@ -1,4 +1,6 @@
 ---
+lang: ko
+lang_reason: proper-noun
 name: stage-gate-governance
 scope: co-newbiz
 description: >
@@ -13,7 +15,7 @@ description: >
 
   Use when: "stage gate", "kill criteria", "gate sequence", "halt the
   project", "does this trigger a kill criterion".
-version: 1.5.0
+version: 1.5.1
 last_reviewed: 2026-12-17
 status: active
 owner: process-governance-manager
@@ -47,6 +49,10 @@ metadata:
     - gate sequence
     - halt the project
     - does this trigger a kill criterion
+    - 단계 게이트
+    - 투자심사
+    - 게이트 판정
+    - 중단 기준
 
   procedure_keys:
     - brownfield-dd

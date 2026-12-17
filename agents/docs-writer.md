@@ -9,9 +9,8 @@ formal_name: Docs Writer Agent
 status: active
 domain: _shared
 version: "1.1.1"
-last_updated: "2026-10-26"
+last_updated: 2026-12-17
 tier: medium
-model: inherit
 role: Shared documentation specialist — formatting, language-policy enforcement, index hygiene, and record-format contracts across all four domains
 color: cyan
 examples:

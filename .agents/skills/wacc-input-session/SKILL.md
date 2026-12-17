@@ -1,4 +1,6 @@
 ---
+lang: ko
+lang_reason: proper-noun
 name: wacc-input-session
 scope: co-newbiz
 description: >
@@ -15,7 +17,7 @@ description: >
 
   Use when: "WACC input", "hurdle IRR confirmation", "CAPM components",
   "discount rate session", "beta estimation".
-version: 1.3.5
+version: 1.3.6
 last_reviewed: 2026-12-17
 status: active
 owner: valuation-agent
@@ -28,6 +30,10 @@ metadata:
     - CAPM components
     - discount rate session
     - beta estimation
+    - WACC 입력
+    - 요구수익률
+    - 할인율 확정
+    - CAPM
 
   procedure_keys:
     - brownfield-pre-fs
