@@ -40,6 +40,7 @@ import { canonicalUrlKey, domainHintsForMarket, S1_SEARCH_BUDGET } from "./s1-qu
 import {
   inspectPublisherSeries,
   supportsPublisherSeriesUrl,
+  supportsPublisherSeriesUrlForGeography,
   type PublisherSeriesEvidence,
 } from "./s1-publisher-series.ts";
 import { localeForMarket, type MarketGeography, type SearchLocaleProfile } from "./s1-search-locale.ts";
@@ -214,7 +215,8 @@ export function validateSearchAssistBody(body: unknown): SearchAssistBodyValidat
         ok: false,
         status: 422,
         code: "unsupported_publisher_series",
-        message: "This pilot accepts the public MarketsandMarkets TC8139 report and its geography pages.",
+        message:
+          "Supported public publisher report families and their same-edition linked pages are accepted for this analysis geography.",
       };
     }
     return { ok: true, request: { mode: rec.mode, url: checked.url } };
@@ -1217,6 +1219,19 @@ export async function runSearchAssist(
   }
 
   const request = validated.request;
+  if (request.mode === "publisher_series") {
+    const supported = supportsPublisherSeriesUrlForGeography(request.url, ctx.marketGeography);
+    if (!supported.ok) {
+      return {
+        status: 422,
+        code: supported.reason,
+        message:
+          supported.reason === "geography_mismatch"
+            ? "This publisher adapter serves a different market geography than the analysis."
+            : "Unsupported public publisher report URL.",
+      };
+    }
+  }
   const summary = summarizeSearchAssistForAudit(request);
   appendAudit(db, {
     actor: input.userId,

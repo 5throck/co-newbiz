@@ -4166,7 +4166,7 @@ paths:
   /api/market-overview/analyses/{id}/search-assist/publisher-series:
     get:
       operationId: listMarketPublisherEvidence
-      summary: List evidence snapshots or retrieve an individual run and its drafts.
+      summary: List evidence snapshots or retrieve an individual run, its drafts and the pending evidence_review summary.
       tags: [Analysis]
       parameters:
         - name: id
@@ -4185,7 +4185,12 @@ paths:
           description: Analysis, industry, or evidence was not found.
     post:
       operationId: inspectMarketPublisherSeries
-      summary: Discover and persist version-scoped evidence from a public publisher report URL.
+      summary: Discover and persist version-scoped evidence from a supported public publisher report URL.
+      description: >-
+        Supported adapter families (TC8139 pilot, a second global publisher adapter and a Korean
+        domestic public-source adapter) must match the analysis market geography; otherwise 422
+        `geography_mismatch`. Discovery remains bounded/read-only apart from the version-scoped
+        evidence snapshot (unsupported URL → 422 `unsupported_publisher_series`).
       tags: [Analysis]
       parameters:
         - name: id
@@ -4444,8 +4449,13 @@ paths:
         (`in_progress`). A row that looks active (`in_progress` or protected `rerun_in_progress=1`)
         but is absent from this process's active-run registry after a 5 s grace is recovered as an
         abandoned run (audit `market_sizing_analysis.queue_recover`) before starting the rerun.
-        Response data carries `market_geography` (the effective geography for linked-industry queue
-        payloads) and `status`.
+        Optional `evidence_mode` (default `standard`) / `evidence_mode_reason`: standard refresh/reuses
+        prior publisher evidence and pauses at human evidence review; lightweight requires a reason and
+        labels the new version limited (invalid mode → 400 `invalid_evidence_mode`; missing lightweight
+        reason → 400 `lightweight_reason_required`). A pending human evidence review returns 200
+        `reused: true, awaiting_evidence_review: true` instead of resetting the checkpoint. Response data
+        carries `market_geography` (the effective geography for linked-industry queue payloads),
+        `evidence_mode` and `status`.
       tags:
         - Analysis
       parameters:
@@ -4488,6 +4498,15 @@ paths:
                     type: string
                     maxLength: 120
                   description: 'Optional user keywords for the next run (ADR-0223 Phase 3; migration 0221). Control/zero-width characters are stripped, duplicates removed; `[]` clears a stored list; invalid shape → 400 `invalid_extra_queries`. Raw keywords are never logged; audit records count + short hash only.'
+                evidence_mode:
+                  type: string
+                  enum: [standard, lightweight]
+                  default: standard
+                  description: 'Default standard evidence acquisition (ADR-0235): reuses/refreshes prior publisher evidence and pauses at human evidence review; never silently downgrades a grounded publisher model to legacy_default. `lightweight` is an explicit limited opt-in and requires `evidence_mode_reason`.'
+                evidence_mode_reason:
+                  type: string
+                  maxLength: 500
+                  description: Required non-empty reason when `evidence_mode` is `lightweight` (400 `lightweight_reason_required` otherwise); recorded on the analysis and reflected in the limited version label.
                 locale:
                   type: string
                   description: Optional explicit output locale; updates market_sizing_analysis.output_locale on rerun (ADR-0230 §4.2).

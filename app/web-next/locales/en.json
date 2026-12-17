@@ -6690,6 +6690,11 @@
       "release_pending": "A tranche with a pending release request cannot be modified — withhold it first to clear the request.",
       "invalid_cost": "The cost or duration is invalid.",
       "stale_requires_rejudge": "Rows whose S3 content changed can be confirmed only after re-judging (saving).",
+      "base_matrix_unavailable": "The pending first-version review has no base matrix to build from; re-run the analysis.",
+      "invalid_evidence_mode": "evidence_mode must be standard or lightweight.",
+      "invalid_evidence_mode_reason": "evidence_mode_reason must be 500 characters or fewer and contain no control characters.",
+      "lightweight_reason_required": "A lightweight re-run requires a non-empty evidence_mode_reason.",
+      "geography_mismatch": "This publisher adapter does not serve the analysis market geography.",
       "goal_exists": "An active goal for the same metric already exists — supersede it with a new version.",
       "goal_not_active": "This goal is already superseded or retired.",
       "dynamic_prompt": "This prompt is a dynamic-agent prompt and cannot be dry-run.",
@@ -7033,7 +7038,9 @@
         "propagationNeededTitle": "A value-chain-linked industry was corrected or re-analysed, so the evidence this industry reads has moved. Check the origin industry and the before/after values in the report's propagation panel, then re-analyse to reflect them.",
         "propagationNeededTitleNumbers": "{origin} corrected (depth {depth}) — anchor {anchorFrom} → {anchorTo}B, CAGR {cagrFrom} → {cagrTo}%",
         "propagationReference": "Linked industry changed — reference",
-        "propagationReferenceTitle": "Supplier-direction link — no value flows into this industry's numbers, so this is informational only."
+        "propagationReferenceTitle": "Supplier-direction link — no value flows into this industry's numbers, so this is informational only.",
+        "evidenceReviewRequiredChip": "Evidence review required",
+        "evidenceReviewRequiredChipTitle": "Acquired evidence is awaiting human review. Open the report to review the draft."
       },
       "linkCandidatesModal": {
         "aiRecommendationHypothesisNotYet": "AI first-pass recommendation — hypothesis not yet verified.",
@@ -7073,7 +7080,17 @@
         "substituteThreatCandidates": "Substitute threat candidates",
         "substituteThreatsReviewNeededLinkage": "Substitute threats (review needed) — six-axis linkage analysis areas",
         "unregistered": "Unregistered — auto-register",
-        "upTo5ItemsCan": " Up to 5 items can be selected in the waiting queue."
+        "upTo5ItemsCan": " Up to 5 items can be selected in the waiting queue.",
+        "evidenceMode": {
+          "legend": "Evidence acquisition mode",
+          "standard": "Standard evidence (default)",
+          "standardHint": "Reuses and refreshes prior publisher evidence and model, then pauses for human evidence review.",
+          "lightweight": "Lightweight re-run (labelled limited)",
+          "lightweightHint": "Skips publisher evidence refresh. Requires a reason; the new version is labelled limited.",
+          "reasonLabel": "Lightweight reason",
+          "reasonPlaceholder": "Explain why standard evidence acquisition is skipped.",
+          "reasonRequired": "A reason is required for a lightweight re-run."
+        }
       },
       "linkToDealModal": {
         "eGDescribeInOne": "e.g. describe in one line how this S1 market analysis's demand connects to a review deal",
@@ -7655,7 +7672,8 @@
         "p1MoAgo": "{p1}mo ago",
         "p1YrAgo": "{p1}yr ago",
         "scopeChangeReasonRequired": "A reason is required to change the market geography.",
-        "today": "Today"
+        "today": "Today",
+        "evidenceModeReasonRequired": "A reason is required for a lightweight re-run."
       },
       "useMarketList": {
         "deleteIndustryP1": "Delete industry \"{p1}\"",
@@ -7722,7 +7740,7 @@
       },
       "publisherSeries": {
         "title": "Publisher evidence pilot",
-        "pilot": "Inspect public pages in the MarketsandMarkets TC8139 family. This preview does not set a reference or publish a sizing version.",
+        "pilot": "Inspect supported public publisher report families (including generalized publisher adapters) and same-edition linked pages. This preview does not set a reference or publish a sizing version.",
         "url": "Report or geography page URL",
         "inspect": "Inspect report series",
         "running": "Inspecting report series…",
@@ -7766,10 +7784,102 @@
         "level": {
           "world": "World",
           "region": "Region",
-          "country": "Country"
+          "country": "Country",
+          "domestic": "Domestic"
         },
         "reconciliationTitle": "Reconciliation",
-        "reconciliationSummary": "World {year} forecast {worldForecast} USD B · base {worldBase} · regional sum {regionForecast} · segment sum {segmentForecast}"
+        "reconciliationSummary": "World {year} forecast {worldForecast} USD B · base {worldBase} · regional sum {regionForecast} · segment sum {segmentForecast}",
+        "tier": {
+          "standard": "Standard evidence",
+          "limited": "Limited evidence",
+          "manual_curated": "Manual curated",
+          "legacy_unknown": "Legacy / evidence tier unknown"
+        },
+        "evidence": {
+          "legacyNotice": "This version was stored before evidence-tier metadata existed. Stored values are unchanged and it can be re-run with standard evidence.",
+          "limitedNotice": "This version does not meet the standard evidence bar. Review the missing actions.",
+          "standardRerun": "Re-run with standard evidence",
+          "pendingReview": "Human consolidated evidence review is pending. Approve or reject the exact draft digest.",
+          "missingActionsTitle": "Missing actions",
+          "reasonsTitle": "Evidence limits and reasons",
+          "coverageTitle": "Publisher evidence coverage",
+          "coverageSummary": "{publisher} · {edition} · {pages} pages · {conflicts} conflict review items",
+          "comparabilityTitle": "External forecast comparability",
+          "comparabilityStatus": {
+            "comparable": "Comparable",
+            "partially_comparable": "Partially comparable — some checks need confirmation",
+            "not_comparable": "Not comparable — confirm scope, unit and period first",
+            "unavailable": "No recorded external forecast"
+          },
+          "sizeGap": "Size gap {gap}%",
+          "cagrGap": "CAGR gap {gap}%p",
+          "comparabilityCheck": {
+            "geography": "Market geography",
+            "scope": "Market scope",
+            "unit": "Unit",
+            "period": "Base and target years"
+          },
+          "comparabilityCheckState": {
+            "yes": "matches",
+            "no": "does not match",
+            "unknown": "unconfirmed"
+          },
+          "conflict": {
+            "external_forecast_size_gap": "External forecast size gap {gap}% — review scope and period before comparing.",
+            "external_forecast_cagr_gap": "External forecast CAGR gap {gap}%p — review scope and period before comparing."
+          },
+          "candidatesTitle": "Supporting-source candidates (not recorded before approval)",
+          "acceptCandidate": "Record as supporting source",
+          "acceptedCandidate": "Recorded as supporting source",
+          "candidateOrigin": {
+            "publisher_evidence": "Publisher evidence",
+            "external_reference": "External reference"
+          }
+        },
+        "missingActions": {
+          "acquire_publisher_series": "Acquire same-edition publisher-series evidence.",
+          "refresh_publisher_evidence": "Refresh publisher pages that were restricted or hit a budget.",
+          "resolve_evidence_conflicts": "Review and resolve conflicting publisher figures.",
+          "build_sourced_model": "Create a sourced regional model draft.",
+          "accept_or_review_supporting_source": "Review and record a supporting-source candidate, or record an exhausted candidate review.",
+          "record_comparability_review": "Record the external forecast comparability review.",
+          "complete_human_evidence_review": "A person must approve or reject the exact draft digest.",
+          "restore_provider_quota": "Restore the LLM provider credit or quota and re-run."
+        },
+        "reasons": {
+          "lightweight_requested": "A lightweight re-run was explicitly requested.",
+          "no_publisher_series": "No same-edition publisher report series was found.",
+          "publisher_series_geography_mismatch": "The publisher adapter does not serve this analysis market geography.",
+          "publisher_pages_restricted": "Some publisher pages were restricted.",
+          "publisher_evidence_unavailable": "Some publisher pages were unavailable.",
+          "publisher_pages_limited": "Some publisher pages had no public values or could not be confirmed as the same edition.",
+          "budget_exhausted": "The page or time budget was exhausted.",
+          "no_publisher_observations": "No observations were found in the publisher evidence.",
+          "no_sourced_model_input": "Not enough comparable observations to build a sourced regional model draft.",
+          "sourced_model_missing": "The sourced regional model is missing.",
+          "supporting_sources_none": "No independent supporting source has been recorded.",
+          "comparability_missing": "The external forecast comparability review is not recorded.",
+          "evidence_review_required": "Conflicting evidence figures need review.",
+          "provider_quota_exhausted": "The LLM provider credit or quota is exhausted. The prior version is preserved.",
+          "provider_rate_limited": "The LLM provider rate limit was reached.",
+          "provider_config_error": "The LLM provider is not configured or is misconfigured.",
+          "publisher_restricted": "The publisher page is restricted.",
+          "extraction_parse_failure": "Publisher evidence could not be parsed.",
+          "schema_conflict_rejected": "Evidence schema or conflict validation failed.",
+          "unsupported_geography_scope": "This path is not supported for this market geography.",
+          "human_rejected": "A person rejected the evidence draft.",
+          "legacy_version_without_evidence_metadata": "This version predates evidence-tier metadata.",
+          "initial_base_requires_seed": "The first version must be published from a base matrix.",
+          "no_external_forecast": "No external forecast is recorded.",
+          "geography_missing": "The external forecast geography is not recorded.",
+          "geography_mismatch": "The analysis market geography and external forecast geography differ.",
+          "scope_unconfirmed": "The market scope is unconfirmed.",
+          "scope_differs_or_unconfirmed": "The market scope differs or is unconfirmed.",
+          "unit_mismatch": "The units differ.",
+          "target_year_missing": "The target year is not recorded.",
+          "target_year_mismatch": "The target years differ.",
+          "base_year_mismatch": "The base years differ."
+        }
       },
       "searchAssist": {
         "title": "Find sources · assisted search",
@@ -14369,7 +14479,7 @@
       "detailAria": "Details of {name}",
       "closeAria": "Close the details panel",
       "secDefinition": "Definition",
-        "koreanOnlyNotice": "English definition is not available — showing Korean.",
+      "koreanOnlyNotice": "English definition is not available — showing Korean.",
       "secWhy": "Why it matters",
       "secAliases": "Aliases",
       "secRelated": "Related terms",
@@ -15314,7 +15424,8 @@
           "legacy_long_run": "Cancelled because a prerequisite analysis ran long — select it again after the prerequisite industry analysis completes.",
           "prereq_failed": "Cancelled at start because the prerequisite analysis failed — select it again after the prerequisite industry analysis completes.",
           "startup_failed": "Pipeline failed to start",
-          "stale_failed": "Long-running analysis (over 30 minutes) — marked failed by the watch:run recovery pass"
+          "stale_failed": "Long-running analysis (over 30 minutes) — marked failed by the watch:run recovery pass",
+          "rerun_failed": "Cancelled because the root re-analysis failed — select it again after re-running the analysis."
         },
         "exclusion": {
           "quality_warning": "Reference quality warning: the base reference was acquired by the pipeline ({capturedFrom}) — it was not recorded by a person, so review the reference itself before deciding on exclusion."

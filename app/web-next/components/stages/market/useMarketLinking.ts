@@ -13,6 +13,7 @@ import {
   canToggleQueueSelection,
   buildLinkedQueuePayloads,
   initialLinkModalStep,
+  resolveRerunEvidenceModeRequest,
   resolveRerunGeographyRequest,
   type MarketGeographyValue,
 } from "../../../lib/link-analysis-queue.ts";
@@ -226,6 +227,7 @@ export function useMarketLinking(prev: ReturnType<typeof useMarketData>) {
   async function runWithSelections() {
     if (linkModal.running) return;
     let rerunRequest: ReturnType<typeof resolveRerunGeographyRequest> | null = null;
+    let evidenceRequest: ReturnType<typeof resolveRerunEvidenceModeRequest> | null = null;
     if (linkModal.rerunAnalysisId) {
       rerunRequest = resolveRerunGeographyRequest({
         chosen: linkModal.marketGeography,
@@ -234,6 +236,14 @@ export function useMarketLinking(prev: ReturnType<typeof useMarketData>) {
       });
       if (!rerunRequest.ok) {
         setError(rerunRequest.reason === "reason_required" ? t("scopeChangeReasonRequired") : ts("geography.required"));
+        return;
+      }
+      evidenceRequest = resolveRerunEvidenceModeRequest({
+        mode: linkModal.evidenceMode,
+        reason: linkModal.evidenceModeReason,
+      });
+      if (!evidenceRequest.ok) {
+        setError(t("evidenceModeReasonRequired"));
         return;
       }
     }
@@ -257,6 +267,7 @@ export function useMarketLinking(prev: ReturnType<typeof useMarketData>) {
           market_geography?: string | null;
         }>(`/api/market-overview/analyses/${encodeURIComponent(linkModal.rerunAnalysisId)}/rerun`, {
           ...rerunRequest.payload,
+          ...(evidenceRequest?.ok ? evidenceRequest.payload : {}),
           ...(linkModal.propagationItemId ? { propagation_item_id: linkModal.propagationItemId } : {}),
           ...(linkModal.extraQueries && linkModal.extraQueries.length > 0
             ? { extra_queries: linkModal.extraQueries }

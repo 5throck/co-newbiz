@@ -2,6 +2,8 @@
 import type { SizingMatrix, UniformFallbackFinding } from "../../../lib/market-sizing.ts";
 import type { SearchDiagnosticsView, SearchDiagnosticsCandidate } from "../../../lib/s1-search-diagnostics.ts";
 import type { ProseValue } from "../../../lib/localization/prose.ts";
+import type { EvidenceAcquisitionMetadata } from "../../../lib/s1-evidence-acquisition.ts";
+import type { EvidenceReviewView } from "../../../lib/s1-evidence-review-store.ts";
 
 /** POST /api/market-overview/analyses/[id]/search-assist response (design §5.3, no DB write). */
 export interface SearchAssistReferencePrefill {
@@ -146,7 +148,7 @@ export interface AnalysisDataState {
 
 export interface AnalysisInfo {
   id: string;
-  status: "in_progress" | "completed" | "failed" | "pending" | "data_source_required";
+  status: "in_progress" | "completed" | "failed" | "pending" | "data_source_required" | "evidence_review_required";
   current_step: number;
   latest_version: number | null;
   created_at: string;
@@ -168,6 +170,9 @@ export interface AnalysisInfo {
   // 집계. needs_action = 원점이 이 산업의 고객 방향(재분석 권고), reference =
   // 공급자 방향(회색 안내). 없으면 null.
   propagation?: PropagationCounts | null;
+  evidence_mode?: "standard" | "lightweight" | null;
+  evidence_mode_reason?: string | null;
+  evidence_review_state?: "pending" | "approved" | "rejected" | "published" | "cancelled" | null;
 }
 export interface IndustryRow {
   id: string;
@@ -286,7 +291,7 @@ export interface IndustryDetail {
 }
 export interface AnalysisDetail {
   id: string;
-  status: "in_progress" | "completed" | "failed" | "pending" | "data_source_required";
+  status: "in_progress" | "completed" | "failed" | "pending" | "data_source_required" | "evidence_review_required";
   current_step: number;
   name_ko: string;
   market_geography?: "domestic" | "global" | null;
@@ -295,6 +300,12 @@ export interface AnalysisDetail {
   data_state?: AnalysisDataState | null;
   /** D-9/D-10 additive search diagnostics view (latest data_source_required failure); null when none. */
   search_diagnostics?: SearchDiagnosticsView | null;
+  evidence_mode?: "standard" | "lightweight" | null;
+  evidence_mode_reason?: string | null;
+  evidence_review_state?: "pending" | "approved" | "rejected" | "published" | "cancelled" | null;
+  evidence_review?: EvidenceReviewView | null;
+  awaiting_evidence_review?: boolean;
+  evidence_acquisition?: EvidenceAcquisitionMetadata | null;
   versions: Array<{
     id?: string;
     version_no: number;
@@ -320,6 +331,7 @@ export interface AnalysisDetail {
     /** 균등 폴백 산출물 표시 (Amendment 2026-12-14 §11) — 서버가 읽기 시점에 계산한
      *  서명. 있으면 이 버전의 권역 구조는 모델 추정이 아니다(배너가 말한다). */
     uniformFallback?: UniformFallbackFinding | null;
+    evidenceAcquisition?: EvidenceAcquisitionMetadata;
   }>;
   // 가치사슬 전파 항목 (design §6.3 ②) — 리포트 패널이 그대로 렌더한다.
   propagation?: PropagationItem[];

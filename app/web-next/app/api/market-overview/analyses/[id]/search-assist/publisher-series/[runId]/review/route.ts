@@ -19,6 +19,11 @@ import {
   latestPublisherBaseVersion,
   recordPublisherEvidenceDraft,
 } from "../../../../../../../../../lib/s1-publisher-evidence-store.ts";
+import {
+  attachReviewDraft,
+  getEvidenceReviewBaseMatrix,
+  getEvidenceReviewRecord,
+} from "../../../../../../../../../lib/s1-evidence-review-store.ts";
 import { canonicalUrlKey } from "../../../../../../../../../lib/s1-query-expansion.ts";
 
 type Context = { params: Promise<{ id: string; runId: string }> };
@@ -62,15 +67,25 @@ export async function POST(request: Request, { params }: Context) {
       "The anchor must have public evidence in the linked publisher run.",
     );
 
-  const row = db
-    .query("SELECT payload FROM market_sizing_version WHERE analysis_id = ? AND version_no = ?")
-    .get(id, run.base_version_no) as { payload: string } | null;
-  if (!row) return notFound("Source analysis version not found.");
-  let base: unknown;
-  try {
-    base = (JSON.parse(row.payload) as { matrix?: unknown }).matrix;
-  } catch {
-    return badRequest("invalid_base_version", "The existing analysis version could not be read.");
+  let base: unknown = null;
+  if (run.base_version_no === 0) {
+    base = getEvidenceReviewBaseMatrix(db, id) ?? null;
+    if (!base) {
+      return badRequest(
+        "base_matrix_unavailable",
+        "The pending first-version review does not carry a base matrix to build the sourced model from.",
+      );
+    }
+  } else {
+    const row = db
+      .query("SELECT payload FROM market_sizing_version WHERE analysis_id = ? AND version_no = ?")
+      .get(id, run.base_version_no) as { payload: string } | null;
+    if (!row) return notFound("Source analysis version not found.");
+    try {
+      base = (JSON.parse(row.payload) as { matrix?: unknown }).matrix;
+    } catch {
+      return badRequest("invalid_base_version", "The existing analysis version could not be read.");
+    }
   }
   if (!isCompleteSizingMatrix(base) || base.marketGeography !== "global") {
     return badRequest(
@@ -102,6 +117,8 @@ export async function POST(request: Request, { params }: Context) {
       ),
     };
   });
+  const reviewRecord = getEvidenceReviewRecord(db, id);
+  const matchingReview = reviewRecord && reviewRecord.run_id === runId ? reviewRecord : null;
   const preview = {
     industry: matrix.industryLabel,
     baseline_usd_b: matrix.anchor.total,
@@ -110,8 +127,19 @@ export async function POST(request: Request, { params }: Context) {
     regions,
     reconciliation: matrix.sourcedRegionalReconciliation ?? null,
     limitations: matrix.limitations,
+    ...(matchingReview
+      ? {
+          coverage_summary: matchingReview.payload.coverage_summary,
+          comparability: matchingReview.payload.comparability,
+          supporting_candidates: matchingReview.payload.supporting_candidates,
+          missing_actions: matchingReview.payload.missing_actions,
+          reasons: matchingReview.payload.reasons,
+        }
+      : {}),
   };
-  return ok({ draft: recordPublisherEvidenceDraft(db, runId, model, preview, auth.auth.userId) });
+  const draft = recordPublisherEvidenceDraft(db, runId, model, preview, auth.auth.userId);
+  attachReviewDraft(db, { analysisId: id, runId, draftId: draft.id, modelDigest: draft.model_digest });
+  return ok({ draft });
 }
 
 export async function PATCH(request: Request, { params }: Context) {

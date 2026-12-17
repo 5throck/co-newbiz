@@ -162,8 +162,16 @@ export function MarketReport({
         <PublisherSeriesReview
           key={analysisId}
           analysisId={analysisId}
+          industryId={detail.industry.id}
           canReview={canCurate}
           reviewedRunId={matrix?.publisherEvidenceReview?.run_id}
+          evidenceReview={currentAnalysis.evidence_review ?? null}
+          evidenceAcquisition={currentAnalysis.evidence_acquisition ?? latestVersion?.evidenceAcquisition ?? null}
+          evidenceTier={currentAnalysis.evidence_acquisition?.tier ?? latestVersion?.evidenceAcquisition?.tier}
+          onRequestRerun={onRequestRerun && analysisId ? () => onRequestRerun(analysisId) : undefined}
+          onPublished={() => {
+            if (typeof window !== "undefined") window.location.reload();
+          }}
         />
       )}
       {/* 가치사슬 전파 (design §6.3 ②) — 원점 산업의 변경·앞뒤 값·관계·깊이와 두

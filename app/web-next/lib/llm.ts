@@ -100,6 +100,41 @@ export function getLlmCaps(): LlmCaps {
   return { structured: set.has("structured"), cache: set.has("cache"), stream: set.has("stream") };
 }
 
+/**
+ * Per-attempt provider transport timeout. Default raised from 60 s to 120 s
+ * after S1 anchor_sources repeatedly exceeded 60 s on slow reasoning-model
+ * responses; two attempts still bound a failed call to at most 2 x timeout.
+ * Override with CO_NEWBIZ_LLM_TIMEOUT_MS (1,000-600,000 ms).
+ */
+export const DEFAULT_LLM_TIMEOUT_MS = 120_000;
+export const MIN_LLM_TIMEOUT_MS = 1_000;
+export const MAX_LLM_TIMEOUT_MS = 600_000;
+
+export function resolveLlmTimeoutMs(env: Record<string, string | undefined> = process.env): number {
+  const raw = (env.CO_NEWBIZ_LLM_TIMEOUT_MS ?? "").trim();
+  if (!/^\d+$/.test(raw)) return DEFAULT_LLM_TIMEOUT_MS;
+  const value = Number(raw);
+  if (!Number.isFinite(value)) return DEFAULT_LLM_TIMEOUT_MS;
+  if (value < MIN_LLM_TIMEOUT_MS) return MIN_LLM_TIMEOUT_MS;
+  if (value > MAX_LLM_TIMEOUT_MS) return MAX_LLM_TIMEOUT_MS;
+  return value;
+}
+
+class LlmRequestTimeoutError extends Error {
+  constructor(timeoutMs: number) {
+    super(`LLM request timed out after ${timeoutMs} ms (two attempts: ${timeoutMs * 2} ms)`);
+    this.name = "LlmRequestTimeoutError";
+  }
+}
+
+function isTimeoutLikeError(err: unknown): boolean {
+  if (err instanceof Error) {
+    if (err.name === "TimeoutError" || err.name === "AbortError") return true;
+    if (/timed out|timeout|aborted/i.test(err.message)) return true;
+  }
+  return false;
+}
+
 interface CallSpec {
   messages: LlmMessage[];
   /** Sampling temperature — carried on anthropic/gemini bodies; silently ignored on openai-compatible/custom (omitted, user decision 2026-11-13). */
@@ -109,8 +144,10 @@ interface CallSpec {
   structured?: { name: string; jsonSchema: Record<string, unknown> };
   cacheSystem?: boolean;
   stream?: boolean;
-  /** Per-call abort deadline shared across retry attempts; absent keeps the existing 60 s transport timeout. */
+  /** Per-call abort deadline shared across retry attempts; absent uses resolveLlmTimeoutMs(). */
   signal?: AbortSignal;
+  /** Explicit per-attempt timeout override (ms); absent uses CO_NEWBIZ_LLM_TIMEOUT_MS / default. */
+  timeoutMs?: number;
 }
 
 interface ProviderReply {
@@ -241,6 +278,10 @@ async function runProvider(cfg: ProviderConfig, spec: CallSpec): Promise<Provide
   // undefined keeps the spec as-is (original budget); set only after an empty response.
   let retryBudget: number | undefined;
   let usage: LlmUsage | null = null;
+  const timeoutMs =
+    typeof spec.timeoutMs === "number" && Number.isFinite(spec.timeoutMs) && spec.timeoutMs > 0
+      ? spec.timeoutMs
+      : resolveLlmTimeoutMs();
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       const attemptSpec = retryBudget === undefined ? spec : { ...spec, maxTokens: retryBudget };
@@ -248,7 +289,7 @@ async function runProvider(cfg: ProviderConfig, spec: CallSpec): Promise<Provide
         method: "POST",
         headers: buildHeaders(cfg),
         body: JSON.stringify(buildRequest(cfg, attemptSpec)),
-        signal: spec.signal ?? AbortSignal.timeout(60_000),
+        signal: spec.signal ?? AbortSignal.timeout(timeoutMs),
       });
       if (!res.ok) {
         const bodyText = await res.text();
@@ -270,7 +311,14 @@ async function runProvider(cfg: ProviderConfig, spec: CallSpec): Promise<Provide
       }
       return { text, toolInput, usage, finishReason: extractFinishReason(json) };
     } catch (err) {
-      lastError = err;
+      // A transport timeout (or aborted request) is surfaced with its actual
+      // per-attempt budget instead of the generic "The operation timed out."
+      // message; retryBudget remains unset so the second attempt keeps the
+      // original request shape/budget.
+      lastError =
+        !(err instanceof Error && /^LLM HTTP /.test(err.message)) && isTimeoutLikeError(err)
+          ? new LlmRequestTimeoutError(timeoutMs)
+          : err;
       // The x4 exists to give reasoning models a bigger ceiling after they burned
       // the first one on reasoning with no text — a parameter-format 400 is a
       // request-construction error and resends at the original budget instead.
@@ -298,6 +346,7 @@ export async function completeDetailed(
     agent: AgentCallMeta;
     dryRun?: DryRunContext;
     signal?: AbortSignal;
+    timeoutMs?: number;
   },
 ): Promise<CompleteDetailed> {
   requireAgentMeta(opts.agent);
@@ -311,6 +360,7 @@ export async function completeDetailed(
       temperature: opts.temperature,
       maxTokens: opts.maxTokens,
       signal: opts.signal,
+      timeoutMs: opts.timeoutMs,
     });
     const usage =
       reply.usage ?? estimatedUsage(cfg.provider, model, messages.map((m) => m.content).join("\n"), reply.text);
@@ -350,6 +400,7 @@ export async function complete(
     agent: AgentCallMeta;
     dryRun?: DryRunContext;
     signal?: AbortSignal;
+    timeoutMs?: number;
   },
 ): Promise<string> {
   return (await completeDetailed(messages, opts)).text;
@@ -562,7 +613,7 @@ export async function* stream(opts: {
           stream: true,
         }),
       ),
-      signal: opts.signal ?? AbortSignal.timeout(120_000),
+      signal: opts.signal ?? AbortSignal.timeout(resolveLlmTimeoutMs()),
     });
     if (!res.ok || !res.body) {
       const bodyText = await res.text().catch(() => "");
@@ -1090,7 +1141,13 @@ function logAgentCall(
 export async function completeOrFallback(
   messages: LlmMessage[],
   fallback: () => string,
-  opts: { temperature?: number; maxTokens?: number; agent: AgentCallMeta; dryRun?: DryRunContext },
+  opts: {
+    temperature?: number;
+    maxTokens?: number;
+    agent: AgentCallMeta;
+    dryRun?: DryRunContext;
+    timeoutMs?: number;
+  },
 ): Promise<LlmOrFallback> {
   requireAgentMeta(opts.agent);
   // §6.6 D5 — 오버라이드는 세션 스코프 값(dry_run_session)의 전달일 뿐이며,
@@ -1120,6 +1177,7 @@ export async function completeOrFallback(
       maxTokens: opts.maxTokens,
       agent,
       dryRun: dry,
+      ...(opts.timeoutMs !== undefined ? { timeoutMs: opts.timeoutMs } : {}),
     });
     return { source: "llm", provider: cfg.provider, text };
   } catch (err) {

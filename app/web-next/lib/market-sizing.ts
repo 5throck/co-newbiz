@@ -17,6 +17,7 @@ import type {
   SourcedRegionalReconciliation,
 } from "./market-sourced-regional-model.ts";
 import type { CorrectionScope } from "./sizing-correction.ts";
+import type { EvidenceAcquisitionMetadata } from "./s1-evidence-acquisition.ts";
 import { catalogText, prose, type ProseValue } from "./localization/prose.ts";
 
 function ms(locale: string | null | undefined, suffix: string, params: Record<string, string | number> = {}): string {
@@ -688,6 +689,8 @@ export interface SizingMatrix {
   };
 
   sourcedRegionalModel?: SourcedRegionalModel;
+  /** Server-derived evidence acquisition tier/review metadata (ADR-0235). */
+  evidenceAcquisition?: EvidenceAcquisitionMetadata;
   /** Additive provenance and margin reconciliation emitted by the sourced-model builder. */
   sourcedRegionalReconciliation?: SourcedRegionalReconciliation;
   publisherEvidenceReview?: {

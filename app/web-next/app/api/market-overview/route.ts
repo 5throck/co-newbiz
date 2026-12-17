@@ -144,7 +144,8 @@ export async function GET(request: Request) {
   // Per-industry latest sizing analysis — status drives the "분석 중" UI state.
   const analysisRows = db
     .query(
-      `SELECT a.id, a.industry_id, a.status, a.current_step, a.created_at, a.completed_at, a.error_message, a.after_analysis_id, a.linked_relation, a.rerun_in_progress
+      `SELECT a.id, a.industry_id, a.status, a.current_step, a.created_at, a.completed_at, a.error_message, a.after_analysis_id, a.linked_relation, a.rerun_in_progress,
+              a.evidence_mode, a.evidence_review_state
        FROM market_sizing_analysis a
        JOIN (SELECT industry_id, MAX(created_at) AS max_created FROM market_sizing_analysis GROUP BY industry_id) m
          ON m.industry_id = a.industry_id AND m.max_created = a.created_at`,
@@ -160,6 +161,8 @@ export async function GET(request: Request) {
     after_analysis_id: string | null;
     linked_relation: string | null;
     rerun_in_progress: number;
+    evidence_mode: string | null;
+    evidence_review_state: string | null;
   }>;
   const analyses = analysisRows.map((row) => {
     const inv = inspectAnalysisQuarantine(db, row.id);

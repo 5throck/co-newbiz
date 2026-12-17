@@ -82,9 +82,10 @@ export function IndustryTable({ ctx, rows }: { ctx: MarketAnalysisStageState; ro
               {shown.map(({ ind, relation, childCount, expanded, onToggle }) => {
                 const a = ind.analysis;
                 const inProgress = a?.status === "in_progress";
+                const evidenceReviewRequired = a?.status === "evidence_review_required";
                 // 보호 모드 재분석 중엔 status가 여전히 'completed'라 inProgress로는
                 // 안 잡힌다 — 재분석/수정/삭제를 막으려면 이 플래그도 함께 봐야 한다.
-                const busy = inProgress || !!a?.rerun_in_progress;
+                const busy = inProgress || evidenceReviewRequired || !!a?.rerun_in_progress;
                 // 큐 위치 표기(UX-4) — 같은 앵커의 대기열에서 몇 번째인지 칩 본문에 노출.
                 const queueLabel = (() => {
                   if (a?.status !== "pending") return t("linkagePending");
@@ -260,6 +261,14 @@ export function IndustryTable({ ctx, rows }: { ctx: MarketAnalysisStageState; ro
                           title={t("startsAutomaticallyOnceThePrerequisite")}
                         >
                           {queueLabel}
+                        </span>
+                      ) : evidenceReviewRequired ? (
+                        <span
+                          className="status-chip status-amber"
+                          data-testid={`evidence-review-required-${a?.id}`}
+                          title={t("evidenceReviewRequiredChipTitle")}
+                        >
+                          {t("evidenceReviewRequiredChip")}
                         </span>
                       ) : inProgress ? (
                         <span className="status-chip status-amber">

@@ -103,7 +103,7 @@ export function useMarketList(
       return {
         ...a,
         bucket:
-          a.status === "in_progress"
+          a.status === "in_progress" || a.status === "evidence_review_required"
             ? "in_progress"
             : a.status === "pending"
               ? "pending"
