@@ -6,5 +6,5 @@
   "source": "manual",
   "created": "2026-12-17",
   "last_updated": "2026-12-17",
-  "review_notes": "ADR-0230; locale batch G1 (admin/ops) implemented — 88 keys / 109 placeholder occurrences per catalog (ko+en), 111 call-site bindings across 18 files, 28 test expectation edits + 1 plural tuple; deterministic codemod scripts/co-newbiz/migrate-positional-placeholders.ts + map scripts/co-newbiz/placeholder-renames/admin-ops.json; remaining 593 keys / 799 occurrences per catalog (pages, components, stages S1-S12, small namespaces); tests i18n-positional-placeholders + updated admin/schedule/cron expectations"
+  "review_notes": "ADR-0230; locale batch G1 (admin/ops 88 keys/109 occurrences) + G2 (pages 111 keys/131 occurrences) — 199 keys/240 occurrences migrated per catalog, codemod scripts/co-newbiz/migrate-positional-placeholders.ts v1.1.0 + maps admin-ops.json/pages.json, tests i18n-positional-placeholders 7 tests; remaining 482 keys/668 occurrences per catalog (components, stages S1-S12, s1Reference/market/common); payload percentile keys excluded"
 }

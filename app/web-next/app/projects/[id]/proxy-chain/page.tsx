@@ -723,7 +723,9 @@ export default function ProxyChainPage() {
                       </td>
                       <td className="col-num mono-num">{fmt(l.elasticity)}</td>
                       <td className="col-num mono-num">
-                        {l.r2 != null ? t("r2WithCorrelation", { p1: fmt(l.r2), p2: fmt(l.correlation) }) : "—"}
+                        {l.r2 != null
+                          ? t("r2WithCorrelation", { r2: fmt(l.r2), correlation: fmt(l.correlation) })
+                          : "—"}
                       </td>
                       <td>
                         {l.switching_cost_grade

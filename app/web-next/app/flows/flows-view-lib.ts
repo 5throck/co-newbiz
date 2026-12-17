@@ -596,14 +596,14 @@ export function expiryChip(
       key: "pages.flows.chips.expired",
       cls: "status-chip status-rejected",
       titleKey: "pages.flows.chips.expiredTitle",
-      titleParams: { p1: fmtDateTime(expiresAt) },
+      titleParams: { expiresAt: fmtDateTime(expiresAt) },
     };
   }
   return {
     key: "pages.flows.chips.expiringSoon",
     cls: "status-chip status-amber",
     titleKey: "pages.flows.chips.expiringSoonTitle",
-    titleParams: { p1: fmtDateTime(expiresAt) },
+    titleParams: { expiresAt: fmtDateTime(expiresAt) },
   };
 }
 
@@ -625,14 +625,14 @@ export function estimateFromLedger(ledger: DryRunLedger): SessionCostEstimate {
       basis: "measured",
       costUsd: perCall,
       noteKey: "pages.flows.chips.costMeasuredNote",
-      noteParams: { p1: fmtUsd(ledger.costUsd), p2: fmtInt(ledger.llmCalls), p3: fmtUsd(perCall) },
+      noteParams: { cost: fmtUsd(ledger.costUsd), calls: fmtInt(ledger.llmCalls), perCall: fmtUsd(perCall) },
     };
   }
   return {
     basis: "unknown",
     costUsd: null,
     noteKey: "pages.flows.chips.costUnknownNote",
-    noteParams: { p1: fmtInt(DRY_RUN_MAX_TOKENS_UI) },
+    noteParams: { tokenCap: fmtInt(DRY_RUN_MAX_TOKENS_UI) },
   };
 }
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-// @version 1.0.0
+// @version 1.1.0
 /**
  * migrate-positional-placeholders — deterministic batch-G codemod for the
  * positional `{pN}` placeholder rename (ADR-0230 / design
@@ -14,8 +14,14 @@
  *      `{ pN: ... }` parameter property of a mapped key is renamed (including
  *      multi-line objects and `as never` wrappers);
  *   3. test expectations in `tests/**` — source-reading regex/string snippets
- *      that embed `t("leaf", { pN: ... })` bindings and literal catalog
- *      expectations (exact values or unique substrings of the old ko/en value).
+ *      that embed `t("leaf", { pN: ... })` (and translator aliases tg/tr/tp/
+ *      tc/tk) bindings and literal catalog expectations (exact values or
+ *      unique substrings of the old ko/en value).
+ *
+ * v1.1.0 (2026-12-17, batch G2 pages): resolves full dotted key literals
+ * (`t("pages.deals.loadMore", …)`) even from root-scoped `useTranslations()`
+ * bindings, resolves embedded full catalog keys, and recognizes translator
+ * aliases in embedded test snippets.
  *
  * Usage:
  *   bun scripts/co-newbiz/migrate-positional-placeholders.ts --map <map.json>            # dry run
@@ -231,33 +237,38 @@ interface LeafResolution {
   mapping?: Record<string, string>;
 }
 
-function resolveLeafMap(leaf: string, ctx: LiteralContext): LeafResolution {
-  const cached = ctx.leafMaps.get(leaf);
+function resolveLeafMap(token: string, ctx: LiteralContext): LeafResolution {
+  // Embedded full catalog keys (e.g. `t("pages.deals.loadMore", …)`) resolve
+  // directly; short leaf names resolve only when unambiguous across the map.
+  const fullKey = ctx.map.keys[token];
+  if (fullKey) return { status: "ok", mapping: fullKey };
+  const cached = ctx.leafMaps.get(token);
   if (cached !== undefined) return cached;
+  const leaf = token.slice(token.lastIndexOf(".") + 1);
   const candidates = Object.entries(ctx.map.keys).filter(([key]) => leafOf(key) === leaf);
   if (candidates.length === 0) {
     const result: LeafResolution = { status: "none" };
-    ctx.leafMaps.set(leaf, result);
+    ctx.leafMaps.set(token, result);
     return result;
   }
   if (candidates.length === 1) {
     const result: LeafResolution = { status: "ok", mapping: candidates[0][1] };
-    ctx.leafMaps.set(leaf, result);
+    ctx.leafMaps.set(token, result);
     return result;
   }
   const serialized = new Set(candidates.map(([, m]) => JSON.stringify(m)));
   if (serialized.size === 1) {
     const result: LeafResolution = { status: "ok", mapping: candidates[0][1] };
-    ctx.leafMaps.set(leaf, result);
+    ctx.leafMaps.set(token, result);
     return result;
   }
   const result: LeafResolution = { status: "ambiguous" };
-  ctx.leafMaps.set(leaf, result);
+  ctx.leafMaps.set(token, result);
   return result;
 }
 
 function rewriteEmbeddedBindings(text: string, ctx: LiteralContext, unresolved: string[]): string {
-  const matches = [...text.matchAll(/t\\?\("([A-Za-z0-9_]+)"/g)];
+  const matches = [...text.matchAll(/(?<![A-Za-z0-9_$])(?:tg|tr|tp|tc|tk|t)\\?\("([A-Za-z0-9_.]+)"/g)];
   if (matches.length === 0) return text;
   let out = "";
   let cursor = 0;
@@ -411,32 +422,39 @@ function rewriteFile(file: string, map: RenameMapFile, ctx: LiteralContext, unre
       }
     }
 
-    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {
-      const ns = lookupNamespace(node.expression.text);
-      if (ns && map.namespaces.includes(ns)) {
-        const first = node.arguments[0];
-        const leaf = first ? stringLikeText(first) : null;
-        if (leaf) {
-          const full = `${ns}.${leaf}`;
-          const mapping = map.keys[full];
-          if (mapping) addPropertyRenames(node.arguments[1], mapping, full);
-        } else if (node.arguments[1]) {
-          const second = unwrapExpr(node.arguments[1]);
-          const hasPositional =
-            ts.isObjectLiteralExpression(second) &&
-            second.properties.some((prop) => {
-              const name =
-                ts.isPropertyAssignment(prop) || ts.isShorthandPropertyAssignment(prop)
-                  ? ts.isIdentifier(prop.name) || ts.isStringLiteral(prop.name)
-                    ? prop.name.text
-                    : null
-                  : null;
-              return name !== null && /^p[1-8]$/.test(name);
-            });
-          if (hasPositional) {
-            const dynamic = dynamicSites.find((site) => site.namespace === ns);
-            if (dynamic) addPropertyRenames(node.arguments[1], dynamic.map, `${ns}.<dynamic>`);
-            else unresolved.push(`${rel}: dynamic key call under ${ns} with positional bindings`);
+    if (ts.isCallExpression(node)) {
+      const first = node.arguments[0];
+      const literal = first ? stringLikeText(first) : null;
+      // Full dotted catalog key literal (`t("pages.deals.loadMore", …)` from a
+      // root-scoped `useTranslations()` translator) resolves directly, without
+      // needing a namespace binding.
+      if (literal && map.keys[literal]) {
+        addPropertyRenames(node.arguments[1], map.keys[literal], literal);
+      } else if (ts.isIdentifier(node.expression)) {
+        const ns = lookupNamespace(node.expression.text);
+        if (ns && map.namespaces.includes(ns)) {
+          if (literal) {
+            const full = `${ns}.${literal}`;
+            const mapping = map.keys[full];
+            if (mapping) addPropertyRenames(node.arguments[1], mapping, full);
+          } else if (node.arguments[1]) {
+            const second = unwrapExpr(node.arguments[1]);
+            const hasPositional =
+              ts.isObjectLiteralExpression(second) &&
+              second.properties.some((prop) => {
+                const name =
+                  ts.isPropertyAssignment(prop) || ts.isShorthandPropertyAssignment(prop)
+                    ? ts.isIdentifier(prop.name) || ts.isStringLiteral(prop.name)
+                      ? prop.name.text
+                      : null
+                    : null;
+                return name !== null && /^p[1-8]$/.test(name);
+              });
+            if (hasPositional) {
+              const dynamic = dynamicSites.find((site) => site.namespace === ns);
+              if (dynamic) addPropertyRenames(node.arguments[1], dynamic.map, `${ns}.<dynamic>`);
+              else unresolved.push(`${rel}: dynamic key call under ${ns} with positional bindings`);
+            }
           }
         }
       }

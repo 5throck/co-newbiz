@@ -66,9 +66,7 @@ interface ProcessView {
 const stageNameOf = (id: string): string | null => STAGE_META.find((s) => s.id === id)?.name ?? null;
 
 type OppState =
-  | { status: "loading" }
-  | { status: "error"; message: string }
-  | { status: "ok"; data: OverviewOpportunity };
+  { status: "loading" } | { status: "error"; message: string } | { status: "ok"; data: OverviewOpportunity };
 
 function Value({ f }: { f: FactView }) {
   if (f.state === "pending") {
@@ -436,7 +434,7 @@ function DealOverview() {
                 ) : (
                   <>
                     <p className="m-0 mb-2 text-[color:var(--muted-fg)]">
-                      {tr("completionProgress", { p1: ov.completionCounts.total, p2: ov.completionCounts.done })}
+                      {tr("completionProgress", { total: ov.completionCounts.total, done: ov.completionCounts.done })}
                     </p>
                     <ul className="list-none p-0 m-0 grid gap-2">
                       {ov.completion.map((c) => (
@@ -572,7 +570,7 @@ function FlowRow({ label, entry }: { label: string; entry: Overview["flow"]["pre
           <details className="deal-overview-flow-details">
             <summary>
               {name}{" "}
-              <span className="text-[color:var(--muted-fg)]">{t("artifactsCount", { p1: artifacts.length })}</span>
+              <span className="text-[color:var(--muted-fg)]">{t("artifactsCount", { count: artifacts.length })}</span>
             </summary>
             <ul className="m-0 mt-1 pl-4 text-[color:var(--muted-fg)]">
               {artifacts.map((a) => (

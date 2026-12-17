@@ -72,13 +72,13 @@ function TrackGate({
         <h2>{stageLabel}</h2>
         <p>
           {only === "brownfield" ? t("notApplicableGreenfield") : t("notApplicableBrownfield")}{" "}
-          {t("trackIsSuffix", { p1: thisName })}
+          {t("trackIsSuffix", { track: thisName })}
         </p>
         <p>
           <Link className="btn-primary" href={`/deals/${encodeURIComponent(routeId)}/${otherStage}`}>
             {t("goToTrackStage", {
-              p1: STAGE_META.find((m) => m.id === (otherStage === "s5" ? "S5" : "S6"))?.name ?? "",
-              p2: track === "greenfield" ? "Green Field" : "Brown Field",
+              stage: STAGE_META.find((m) => m.id === (otherStage === "s5" ? "S5" : "S6"))?.name ?? "",
+              track: track === "greenfield" ? "Green Field" : "Brown Field",
             })}
           </Link>
         </p>
@@ -286,7 +286,7 @@ function StageTab() {
               <TrackGate
                 routeId={params.id}
                 track={track}
-                stageLabel={t("s67StageLabel", { p1: stageId })}
+                stageLabel={t("s67StageLabel", { stage: stageId })}
                 only="brownfield"
                 otherStage="s5"
               >
@@ -449,7 +449,7 @@ function StageGuidanceTab({ carrierId, stageId }: { carrierId: string; stageId: 
   return (
     <main>
       <DealBreadcrumb dealId={carrierId} stageId={stageId as "S1"} />
-      <h1>{t("stageHeading", { p1: stageId })}</h1>
+      <h1>{t("stageHeading", { stage: stageId })}</h1>
       <p className="objective">{t("guidanceIntro")}</p>
 
       {error && <PageState state="error" errorText={error} onRetry={() => window.location.reload()} />}
@@ -459,8 +459,8 @@ function StageGuidanceTab({ carrierId, stageId }: { carrierId: string; stageId: 
         <PageState
           state="empty"
           emptyText={t("notApplicableForTrack", {
-            p1: stageId,
-            p2: resolveLabelTokens(trackKeysText(proc.track), trRoot),
+            stage: stageId,
+            track: resolveLabelTokens(trackKeysText(proc.track), trRoot),
           })}
         />
       )}

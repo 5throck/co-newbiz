@@ -288,7 +288,10 @@ function DealsBoard() {
           tone: "gray",
           hold,
           track: null,
-          meta: t("pages.deals.metaScores", { p1: o.attractiveness_score ?? "—", p2: o.synergy_score ?? "—" }),
+          meta: t("pages.deals.metaScores", {
+            attractiveness: o.attractiveness_score ?? "—",
+            synergy: o.synergy_score ?? "—",
+          }),
           createdAt: o.created_at ?? null,
           dateText: boardDateText(o.created_at),
           lastActivityAt: o.last_activity_at ?? null,
@@ -427,7 +430,7 @@ function DealsBoard() {
                 results that was — focus stays in the search input (design §6). */}
             {searching && (
               <span role="status" aria-live="polite" className="section-meta">
-                {t("pages.deals.searchResults", { p1: visible.length })}
+                {t("pages.deals.searchResults", { count: visible.length })}
               </span>
             )}
             {/* The "recent activity" sort reorders cards INSIDE a period group and
@@ -538,7 +541,7 @@ function DealsBoard() {
               <DealFunnel cards={only.items.slice(0, rendered)} paused={paused} />
               {rendered < only.items.length && (
                 <button type="button" className="btn-ghost btn-sm" onClick={() => showMore(only.id)}>
-                  {t("pages.deals.loadMore", { p1: only.items.length - rendered })}
+                  {t("pages.deals.loadMore", { remaining: only.items.length - rendered })}
                 </button>
               )}
             </div>
@@ -570,7 +573,7 @@ function DealsBoard() {
           <h3 className="sizing-step-title text-[length:var(--fs-body)] mb-1">{t("pages.deals.agingHeading")}</h3>
           <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2">
             {t("pages.deals.agingNote", {
-              p1: Object.values(GATE_LABEL_KEY)
+              gates: Object.values(GATE_LABEL_KEY)
                 .map((k) => t(k))
                 .join("·"),
             })}
@@ -631,7 +634,7 @@ function DealsBoard() {
                         </td>
                         <td className="text-[length:var(--fs-caption)] tabular-nums">{r.decidedAt.slice(0, 10)}</td>
                         <td className="col-num tabular-nums text-[length:var(--fs-caption)]">
-                          {t("pages.deals.ageDays", { p1: r.ageDays })}
+                          {t("pages.deals.ageDays", { days: r.ageDays })}
                         </td>
                       </tr>
                     ))}

@@ -18,15 +18,17 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 
-const PAGE = readFileSync(
-  "app/web-next/app/settings/connected-apps/page.tsx",
-  "utf8",
-);
+const PAGE = readFileSync("app/web-next/app/settings/connected-apps/page.tsx", "utf8");
 
 // ko is the master catalog (design D2) — literal contracts pin the ko value.
 const koCatalog = await import("../../app/web-next/locales/ko.json");
 const ko = (key: string): string =>
-  key.split(".").reduce<unknown>((acc, k) => (acc !== null && typeof acc === "object" ? (acc as Record<string, unknown>)[k] : undefined), koCatalog) as string;
+  key
+    .split(".")
+    .reduce<unknown>(
+      (acc, k) => (acc !== null && typeof acc === "object" ? (acc as Record<string, unknown>)[k] : undefined),
+      koCatalog,
+    ) as string;
 
 describe("connected-apps personal API tokens UI", () => {
   test("list identifier uses display_id, not the raw token id", () => {
@@ -153,7 +155,9 @@ describe("connected-apps personal API tokens UI", () => {
     expect(PAGE).toMatch(/aria-hidden="true">\{s\.icon\}/);
     // secondary caption line is text (never colour-only): scope label · masked identifier in mono
     expect(PAGE).toMatch(/text-\[length:var\(--fs-caption\)\] text-\[color:var\(--muted-fg\)\]"/);
-    expect(PAGE).toMatch(/\{tok\.scopes\.split\(","\)\.includes\("write"\) \? t\("scopeReadWrite"\) : t\("scopeRead"\)\}/);
+    expect(PAGE).toMatch(
+      /\{tok\.scopes\.split\(","\)\.includes\("write"\) \? t\("scopeReadWrite"\) : t\("scopeRead"\)\}/,
+    );
     expect(PAGE).toMatch(/<code>\{maskedId\(tok\.display_id\)\}<\/code>/);
     // the identifier/scope/status columns are gone from the header row
     const head = PAGE.slice(PAGE.indexOf('id="pat-token-table"'), PAGE.indexOf("<tbody>"));
@@ -167,9 +171,13 @@ describe("connected-apps personal API tokens UI", () => {
 
   test("§2.4 C8: row actions live in the RowMenu; the row itself stays neutral", () => {
     // the established overflow menu (components/crud.tsx) with the §2.4 trigger label
-    expect(PAGE).toMatch(/import \{ RowMenu, useConfirm, type RowMenuItem \} from "\.\.\/\.\.\/\.\.\/components\/crud\.tsx"/);
-    expect(ko("pages.connectedApps.rowMenuAria")).toBe("{p1} 작업 메뉴");
-    expect(PAGE).toMatch(/<RowMenu label=\{t\("rowMenuAria", \{ p1: tok\.label \}\)\} items=\{menuItems\(tok\)\} \/>/);
+    expect(PAGE).toMatch(
+      /import \{ RowMenu, useConfirm, type RowMenuItem \} from "\.\.\/\.\.\/\.\.\/components\/crud\.tsx"/,
+    );
+    expect(ko("pages.connectedApps.rowMenuAria")).toBe("{label} 작업 메뉴");
+    expect(PAGE).toMatch(
+      /<RowMenu label=\{t\("rowMenuAria", \{ label: tok\.label \}\)\} items=\{menuItems\(tok\)\} \/>/,
+    );
     // revoked/expired rows render an em dash instead of a menu
     expect(PAGE).toMatch(/\) : \(\n                                "—"\n                              \)\}/);
     // the 해지 item is danger-flagged; identifier copy rides in the same menu
@@ -223,7 +231,7 @@ describe("connected-apps personal API tokens UI", () => {
     expect(PAGE).toContain("expiryLabel(tok.status");
     expect(PAGE).toContain("isExpiringSoon(tok.status");
     expect(PAGE).toMatch(/aria-hidden="true">⚠<\/span> \{t\("expiringSoon"\)\}/);
-    expect(ko("pages.connectedApps.expiryDaysLeft")).toBe("D-{p1}");
+    expect(ko("pages.connectedApps.expiryDaysLeft")).toBe("D-{days}");
     expect(ko("pages.connectedApps.expiryExpiredBadge")).toBe("만료됨");
   });
 

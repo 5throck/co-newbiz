@@ -101,7 +101,7 @@ export function PeriodGroupSection({
         {children}
         {remaining > 0 && (
           <button type="button" className="btn-ghost btn-sm" onClick={() => onMore(group.id)}>
-            {t("loadMore", { p1: remaining })}
+            {t("loadMore", { remaining: remaining })}
           </button>
         )}
       </div>

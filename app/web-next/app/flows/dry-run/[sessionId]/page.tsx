@@ -282,7 +282,7 @@ export function DryRunSessionView() {
       setSession(r.data.session);
       setPrefChoice(r.data.session.preference ?? "");
       setPrefNote(r.data.session.preference_note ?? "");
-      toast(t("prefRecordedToast", { p1: prefLabel(r.data.session.preference) }));
+      toast(t("prefRecordedToast", { preference: prefLabel(r.data.session.preference) }));
     } catch (err) {
       toast(err instanceof Error ? err.message : t("prefFailedToast"), "alert");
     } finally {
@@ -356,9 +356,9 @@ export function DryRunSessionView() {
   const grade = gradeFromPreference(session.preference);
   const editing = session.status === "active";
   const compareModeActive = session.compare_locale !== null;
-  const baseLegTitle = compareModeActive ? t("compareLegTitle", { p1: session.output_locale }) : t("legBaseTitle");
+  const baseLegTitle = compareModeActive ? t("compareLegTitle", { locale: session.output_locale }) : t("legBaseTitle");
   const overrideLegTitle = compareModeActive
-    ? t("compareLegTitle", { p1: session.compare_locale ?? "" })
+    ? t("compareLegTitle", { locale: session.compare_locale ?? "" })
     : t("legOverrideTitle");
   const statusChip = (() => {
     const c = sessionStatusChip(session.status);
@@ -489,7 +489,7 @@ export function DryRunSessionView() {
           </MetaRow>
           <MetaRow label={t("labelCreated")}>
             <span className="tabular-nums">
-              {t("createdValue", { p1: fmtDateTime(session.created_at), p2: session.created_by })}
+              {t("createdValue", { createdAt: fmtDateTime(session.created_at), createdBy: session.created_by })}
             </span>
           </MetaRow>
           <MetaRow label={t("labelExpiry")}>
@@ -497,8 +497,10 @@ export function DryRunSessionView() {
           </MetaRow>
           <MetaRow label={t("costTotal")}>
             <span className="tabular-nums">
-              {fmtUsd(session.ledger.costUsd)} · {t("ledgerLine", { p1: session.ledger.llmCalls, p2: runCount })}
-              {session.ledger.lastRunAt ? " " + t("lastRunSuffix", { p1: fmtDateTime(session.ledger.lastRunAt) }) : ""}
+              {fmtUsd(session.ledger.costUsd)} · {t("ledgerLine", { calls: session.ledger.llmCalls, runs: runCount })}
+              {session.ledger.lastRunAt
+                ? " " + t("lastRunSuffix", { lastRunAt: fmtDateTime(session.ledger.lastRunAt) })
+                : ""}
             </span>
           </MetaRow>
         </dl>
@@ -542,11 +544,11 @@ export function DryRunSessionView() {
               {diff.added + diff.removed > 0 ? (
                 <>
                   {diff.added > 0 && (
-                    <span className="status-chip status-approved">{t("diffAdded", { p1: fmtInt(diff.added) })}</span>
+                    <span className="status-chip status-approved">{t("diffAdded", { count: fmtInt(diff.added) })}</span>
                   )}
                   {diff.removed > 0 && (
                     <span className="status-chip status-rejected">
-                      {t("diffRemoved", { p1: fmtInt(diff.removed) })}
+                      {t("diffRemoved", { count: fmtInt(diff.removed) })}
                     </span>
                   )}
                 </>
@@ -599,7 +601,7 @@ export function DryRunSessionView() {
             agents={roster}
             value={bufferAgentKey}
             onChange={setBufferAgentKey}
-            unchangedLabel={t("unchangedAgent", { p1: session.base_agent_key })}
+            unchangedLabel={t("unchangedAgent", { agent: session.base_agent_key })}
             disabled={roster.length === 0}
           />
         </div>
@@ -608,7 +610,7 @@ export function DryRunSessionView() {
           selectedKey={bufferAgentKey}
           onPick={(key) => {
             setBufferAgentKey(key);
-            toast(t("agentAppliedToast", { p1: key }));
+            toast(t("agentAppliedToast", { agent: key }));
           }}
         />
         <p className="mt-1 mb-2 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("reassignContext")}</p>
@@ -679,7 +681,7 @@ export function DryRunSessionView() {
               }}
             >
               {sampleUser.trim()
-                ? t("sampleInputLinePreview", { p1: preview(sampleUser) })
+                ? t("sampleInputLinePreview", { sampleInput: preview(sampleUser) })
                 : t("sampleInputLineDefault")}
             </span>
             <button
@@ -734,7 +736,7 @@ export function DryRunSessionView() {
       <section aria-label={t("abSection")} className="market-section" style={{ minWidth: 0 }}>
         <SectionToolbar
           title={t("abTitle")}
-          filters={<span className={grade.cls}>{t("gradeLabel", { p1: tr(grade.key) })}</span>}
+          filters={<span className={grade.cls}>{t("gradeLabel", { grade: tr(grade.key) })}</span>}
           summary={
             <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("abScopeNote")}</span>
           }
@@ -767,8 +769,8 @@ export function DryRunSessionView() {
               snapshot={
                 latestRun
                   ? t("snapshotLabel", {
-                      p1: latestRun.baseAgentKey ?? session.base_agent_key,
-                      p2: shortHash(latestRun.basePromptHash),
+                      agent: latestRun.baseAgentKey ?? session.base_agent_key,
+                      hash: shortHash(latestRun.basePromptHash),
                     })
                   : undefined
               }
@@ -781,8 +783,8 @@ export function DryRunSessionView() {
               snapshot={
                 latestRun
                   ? t("snapshotLabel", {
-                      p1: latestRun.overrideAgentKey ?? session.base_agent_key,
-                      p2: shortHash(latestRun.overridePromptHash),
+                      agent: latestRun.overrideAgentKey ?? session.base_agent_key,
+                      hash: shortHash(latestRun.overridePromptHash),
                     })
                   : undefined
               }
@@ -833,8 +835,8 @@ export function DryRunSessionView() {
         {session.preference && (
           <p className="mt-1 mb-0 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
             {t("prefRecordedLine", {
-              p1: prefLabel(session.preference),
-              p2: session.preference_note ? ` — ${session.preference_note}` : "",
+              preference: prefLabel(session.preference),
+              note: session.preference_note ? ` — ${session.preference_note}` : "",
             })}
           </p>
         )}
@@ -842,7 +844,7 @@ export function DryRunSessionView() {
 
       {/* 4) Run history — collapsed. Snapshot per run; "current" marks the run equal to the saved override. */}
       <details className="dry-run-info market-section">
-        <summary>{t("runHistorySummary", { p1: runCount })}</summary>
+        <summary>{t("runHistorySummary", { count: runCount })}</summary>
         {session.runs.length === 0 ? (
           <p className="mt-2 mb-0 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("emptyHistory")}</p>
         ) : (
@@ -850,7 +852,7 @@ export function DryRunSessionView() {
           // biome-ignore lint/a11y/useSemanticElements: the div is the styled keyboard-scroll container every table-scroll region uses (ADR-0088)
           <div className="table-scroll mt-2" role="region" aria-label={t("tableScrollRegion")} tabIndex={0}>
             <table className="data-table tmin-40" aria-label={t("historyTableAria")}>
-              <caption className="sr-only">{t("historyTableCaption", { p1: session.id })}</caption>
+              <caption className="sr-only">{t("historyTableCaption", { sessionId: session.id })}</caption>
               <thead>
                 <tr>
                   <th scope="col" className="col-num">

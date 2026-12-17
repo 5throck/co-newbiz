@@ -158,11 +158,13 @@ export function SuggestionResult({
                 <p className="mt-2 mb-1 flex flex-wrap items-center gap-1 text-[length:var(--fs-caption)] font-semibold">
                   {t("diffHeading")}
                   {summary.added > 0 && (
-                    <span className="status-chip status-approved">{t("diffAdded", { p1: fmtInt(summary.added) })}</span>
+                    <span className="status-chip status-approved">
+                      {t("diffAdded", { count: fmtInt(summary.added) })}
+                    </span>
                   )}
                   {summary.removed > 0 && (
                     <span className="status-chip status-rejected">
-                      {t("diffRemoved", { p1: fmtInt(summary.removed) })}
+                      {t("diffRemoved", { count: fmtInt(summary.removed) })}
                     </span>
                   )}
                   {summary.added + summary.removed === 0 && (
@@ -210,7 +212,7 @@ export function SuggestionResult({
 
             <details className="mt-2">
               <summary className="cursor-pointer text-[length:var(--fs-caption)] text-[color:var(--accent)]">
-                {t("evidenceSummary", { p1: suggestion.evidence.recentFailures, p2: "" })}
+                {t("evidenceSummary", { count: suggestion.evidence.recentFailures, suffix: "" })}
               </summary>
               {suggestion.evidence.recentFailures === 0 ? (
                 <p className="mb-0 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
@@ -257,10 +259,10 @@ export function CandidateChips({
     <div
       className="mt-1 mb-2"
       role="group"
-      aria-label={t("candidatesHeading", { p1: proposal.candidateAgents.length })}
+      aria-label={t("candidatesHeading", { count: proposal.candidateAgents.length })}
     >
       <p className="mb-1 mt-0 text-[length:var(--fs-caption)] font-semibold">
-        {t("candidatesHeading", { p1: proposal.candidateAgents.length })}
+        {t("candidatesHeading", { count: proposal.candidateAgents.length })}
       </p>
       <ul className="m-0 p-0 list-none">
         {proposal.candidateAgents.map((c) => (
