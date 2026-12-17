@@ -41,6 +41,7 @@ process spine they plug into.
 - **Process Authority Layering (AGENTS.md §7)**: adjudicate conflicts between flow.spec, procedures,
   and skills; every divergence between a stage activity's dispatch and a procedure's `agent_key` is a
   defect to reconcile through a recorded decision, not a local fix.
+- **Read-only gate and brief prechecks**: before assembling a gate proposal run `bun scripts/co-newbiz/gate-precheck.ts --project <id> --gate <gate>`, `bun scripts/co-newbiz/staleness-report.ts --project <id>` and (when a brief draft is needed) `bun scripts/co-newbiz/execution-brief.ts --project <id>`; surface hard blockers separately from human acknowledgements, never treat the draft as a recorded decision.
 - **Procedure References and Overrides (ADR-0020)**: keep entity/region specializations traceable to
   their `_shared` bases, and keep the single-`agent_key`-per-step constraint honest — co-review
   obligations are recorded in procedure definitions, not invented at runtime.

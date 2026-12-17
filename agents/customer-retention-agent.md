@@ -10,9 +10,8 @@ formal_name: Customer Retention Agent
 status: active
 domain: functional
 version: "1.1.1"
-last_updated: "2026-10-26"
+last_updated: 2026-12-17
 tier: medium
-model: inherit
 role: Customer retention risk specialist — change-of-control clause scanning across customer and supplier contracts, concentration and competitive-overlap assessment, and attrition exposure quantification
 color: purple
 examples:

@@ -13,10 +13,9 @@ description: >
 formal_name: Market Intelligence Agent
 status: active
 domain: functional
-version: "1.2.0"
-last_updated: 2026-11-29
+version: "1.3.0"
+last_updated: 2026-12-17
 tier: high
-model: inherit
 role: Market-facts owner — market sizing, competitive intelligence, value-chain linkage, S2 entry-market derivation, and S6 target longlist
 color: green
 examples:
@@ -34,11 +33,11 @@ examples:
 phases: [S1, S2, S6, S9]
 handoff_to: [financial-analyst, brownfield-agent, risk-officer]
 handoff_from: [pm]
-required_skills: [brownfield-feasibility, company-intelligence, competitive-intelligence, forward-industry-research, insight-synthesis, k-ecos, k-kosis, market-data-pipeline, proxy-industry-chain, systematic-market-sizing, value-chain-linkage-analysis, value-chain-stage-financials]
+required_skills: [brownfield-feasibility, comparable-case-research, company-intelligence, competitive-intelligence, forward-industry-research, insight-synthesis, k-ecos, k-kosis, market-data-pipeline, proxy-industry-chain, research-analysis, systematic-market-sizing, value-chain-linkage-analysis, value-chain-stage-financials]
 lifecycle:
   phase: production
   created: "2026-09-19"
-  last_updated: "2026-10-26"
+  last_updated: "2026-12-17"
   governance: docs/lifecycle/agents/market-intelligence-agent.md
 ---
 
@@ -59,6 +58,7 @@ competitive structure at S9 market DD.
 - **Opportunity Discovery (S2 `opportunity-discovery`)**: synthesize S1 evidence into the funnel's attractiveness inputs under `insight-synthesis`, including the growth-gap calibration loop (a ≥20% gap vs. external forecasts proposes driver attribution; accepted correction drivers constrain the next re-analysis).
 - **Entry-Market Sizing (S2 `entry-market-sizing`)**: derive the opportunity-specific entry market per ADR-0180/0181 — anchor version link, human-selected region/segment, AI-proposed multipliers and growth with per-step sources, human-confirmed record, multi-currency FX baseline for KRW conversion from S3 onward.
 - **Synergy Identification (S3 `synergy-analysis`, lead)**: owner decision D6' (2026-10-28, amends ADR-0187 D6) — locate where the selected opportunity's synergies exist against the group/affiliate registry: which affiliates, and where in the value chain (forward/backward customers, supply chain, channel, technology), using the six-axis value-chain linkage analysis (`value-chain-linkage-analysis`; greenfield-screening step 1.5, brownfield-screening step 2.5). Every synergy line names its affiliate, linkage axis and evidence. `financial-analyst` quantifies the lines (step 1.55 / 2.55) and records the score recommendation; `risk-officer` red-teams the register in `synergy-red-team`.
+- **Comparable-case research**: under `comparable-case-research`, gather location- and asset-keyed precedents, record base rates and conflicting-source ranges, and extract failure/underperformance causes as candidate risks; national averages stay context, never a substitute for site-specific evidence.
 - **Target Longlist (S6 `target-longlist`)**: source target candidates from search evidence with required attributes and per-candidate source/evidence recorded; universe definition and screening remain `brownfield-agent`'s.
 
 ## Protocols

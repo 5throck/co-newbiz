@@ -482,7 +482,7 @@ S1 시장분석 → S2 기회 발굴 → S3 시너지·전략적 적합성 → S
 - 진입시장 산정 (S2 확정 — ADR-0181; 시장 앵커·성장률·환율 개산과 몬테카를로 환 리스크의 기준)
 
 **Activities**
-- business-case-modeling · agent: `financial-analyst` · skills: `growth-projection-modeling`, `investment-feasibility-modeling`, `target-costing-analysis`, `financial-statement-analysis`, `antitrust-screening`, `peer-benchmarking`, `quality-of-earnings`, `scenario-planning`, `value-chain-stage-financials`, `historical-financial-analysis`, `site-infrastructure-assessment` · procedure: `greenfield-fs`, `brownfield-fs`
+- business-case-modeling · agent: `financial-analyst` · skills: `growth-projection-modeling`, `investment-feasibility-modeling`, `comparable-case-research`, `target-costing-analysis`, `financial-statement-analysis`, `antitrust-screening`, `peer-benchmarking`, `quality-of-earnings`, `scenario-planning`, `value-chain-stage-financials`, `historical-financial-analysis`, `site-infrastructure-assessment` · procedure: `greenfield-fs`, `brownfield-fs`
 - valuation · agent: `valuation-agent` · skills: `dd-to-valuation-bridge`, `monte-carlo-simulation`, `investment-vehicle-structuring` · procedure: `greenfield-fs`, `brownfield-fs`
 - quant-methods · agent: `quant-methodologist` · skills: `wacc-input-session`, `monte-carlo-simulation`, `proxy-industry-chain`, `unit-conversion-calibration`, `value-chain-driver-identification` · procedure: `greenfield-fs`, `brownfield-fs`
 - target-comparison · agent: `financial-analyst` · skills: `investment-feasibility-modeling` · procedure: `brownfield-fs-comparative`

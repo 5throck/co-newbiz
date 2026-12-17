@@ -7,7 +7,7 @@
 - **Skill**: compensation-harmonization-analysis
 - **Status**: active
 - **Owner**: hr-integration-agent
-- **Created**: 2026-08-20
+- **Created**: 2026-12-13
 
 ## Description
 
@@ -17,7 +17,7 @@ Never modeled as a savings line. Use when: "compensation harmonization", "comp b
 
 | Date | From | To | Reason | Approver |
 |------|------|----|--------|----------|
-| 2026-08-20 | - | production | Initial record derived from SKILL.md frontmatter | hr-integration-agent |
+| 2026-12-13 | - | production | Initial record derived from SKILL.md frontmatter | hr-integration-agent |
 
 ## Acceptance Criteria
 

@@ -150,6 +150,22 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       fade_horizon_years: num("fade_horizon_years"),
       growth_terminal: num("growth_terminal"),
       growth_override: num("growth_override"),
+      profit_tax_mode: (() => {
+        const v = raw.profit_tax_mode;
+        if (v === undefined) return undefined;
+        if (v !== 0 && v !== 1 && v !== 2) throw new Error("profit_tax_mode must be 0, 1 or 2");
+        return v;
+      })(),
+      corporate_profit_tax_pct: num("corporate_profit_tax_pct"),
+      local_corporate_profit_tax_pct: num("local_corporate_profit_tax_pct"),
+      working_capital_outflow_krw_m: (() => {
+        const v = raw.working_capital_outflow_krw_m;
+        if (v === undefined) return undefined;
+        if (!Array.isArray(v) || v.length > 50 || !v.every((x) => typeof x === "number" && Number.isFinite(x))) {
+          throw new Error("working_capital_outflow_krw_m must contain at most 50 finite numbers");
+        }
+        return v;
+      })(),
       sigma_override: num("sigma_override"),
       // ADR-0174: 투자비 기준 — numeric code 0/1/2 (team-lead spec) or the
       // string name; stored as a numeric code in the bc.* assumption value
@@ -190,6 +206,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       irr_caution_threshold: num("irr_caution_threshold"),
       ramp_up: Array.isArray(raw.ramp_up)
         ? (raw.ramp_up as unknown[]).map((v) => {
+            if (v === null) return null;
             const n = Number(v);
             if (!Number.isFinite(n) || n < 0) throw new Error("ramp_up 항목은 0 이상의 숫자여야 합니다.");
             return n;

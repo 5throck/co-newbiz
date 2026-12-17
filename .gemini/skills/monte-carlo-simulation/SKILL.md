@@ -1,4 +1,6 @@
 ---
+lang: ko
+lang_reason: proper-noun
 name: monte-carlo-simulation
 scope: co-newbiz
 description: >
@@ -11,8 +13,8 @@ description: >
 
   Use when: "Monte Carlo simulation", "seeded simulation", "P50 P95 NPV",
   "contingent liability integration".
-version: 1.1.0
-last_reviewed: 2026-08-23
+version: 1.2.1
+last_reviewed: 2026-12-17
 status: active
 owner: risk-officer
 prerequisites:
@@ -27,6 +29,10 @@ metadata:
     - seeded simulation
     - P50 P95 NPV
     - contingent liability integration
+    - 몬테카를로
+    - 시드 시뮬레이션
+    - NPV 분포
+    - 확률분포
 relates_to:
   - skill: investment-vehicle-structuring
     type: follows
@@ -82,6 +88,16 @@ seeded numpy Generator is used exclusively.
 5. **Re-run with the identical seed** to verify reproducibility whenever
    inputs are unchanged but a result needs re-confirming — a mismatch is a
    defect to investigate immediately, not something to average away
+
+## S8 Seeded Simulation Automation
+
+For the project's S8 in-process seeded simulation, use `bun scripts/co-newbiz/s8-compare.ts` with `--sensitivity`, `--breakeven`, `--reconcile` and `--iterations <N>`:
+
+- The seed and draw stream come from the project id and scenario; identical inputs and iterations must reproduce identical p05/p50/p95 values.
+- Report p05 together with seed, iterations and the input override applied. A p05 difference between two runs is only attributable to an input when the seed and iterations are identical (common random numbers).
+- Re-run at a lower and a higher iteration count to check that a sensitivity ranking is stable rather than sample noise.
+- `--reconcile` compares persisted p05/p50/p95 rows with a current-input recomputation and reports deltas; it never rewrites stored results.
+- A negative p05 is a finding to report, not a reason to pick a point estimate or silently change a scenario; scenario adoption and gate verdicts remain human decisions.
 
 ## Output Format
 

@@ -7,7 +7,7 @@
 - **Skill**: stage-gate-governance
 - **Status**: active
 - **Owner**: process-governance-manager
-- **Created**: 2026-10-27
+- **Created**: 2026-12-17
 
 ## Description
 
@@ -17,7 +17,7 @@ A Kill Criteria hit halts the project outright; only Group IC can override, and 
 
 | Date | From | To | Reason | Approver |
 |------|------|----|--------|----------|
-| 2026-10-27 | - | production | Initial record derived from SKILL.md frontmatter | process-governance-manager |
+| 2026-12-17 | - | production | Initial record derived from SKILL.md frontmatter | process-governance-manager |
 
 ## Acceptance Criteria
 

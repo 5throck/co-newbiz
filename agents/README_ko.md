@@ -25,13 +25,13 @@ co-newbiz 신사업 심사 팀의 에이전트 정의 파일. 정본 로스터(�
 8. **Deliverable Standards**
 9. **Special Instructions**
 
-프론트매터 계약: 신원 키(`name`, `formal_name`, `status`, `domain`, 4개 플랫폼 `tier`, `model`, `lifecycle` 블록)에 리라이트 추가분 — `role`(한 줄), `color`, "Use when:" 디스패치 트리거로 보강된 `description`, `examples`, `phases`, `handoff_to` / `handoff_from`(비-지원종료 에이전트 이름만; `procedures/_human-roles.yaml`의 인간 역할은 금지된 대상), `required_skills`. 분량 밴드: 도메인 리드 170–200줄, 스페셜리스트 140–170줄.
+프론트매터 계약: 신원 키(`name`, `formal_name`, `status`, `domain`, 4개 플랫폼 `tier`, `lifecycle` 블록; 플랫폼 중립 SSOT는 `tier`만 두며 `model` 필드는 두지 않는다)에 리라이트 추가분 — `role`(한 줄), `color`, "Use when:" 디스패치 트리거로 보강된 `description`, `examples`, `phases`, `handoff_to` / `handoff_from`(비-지원종료 에이전트 이름만; `procedures/_human-roles.yaml`의 인간 역할은 금지된 대상), `required_skills`. 분량 밴드: 도메인 리드 170–200줄, 스페셜리스트 140–170줄.
 
 각 에이전트는 `AGENTS.md`에 등록하고 `bun run agent:verify`로 검증한다.
 
 ## 에이전트 클래스 (준비성 감사 2026-08-23; 2026-09-04 확장)
 
-41개 에이전트 — 4개 클래스와 그 밖의 2개(`pm` 조정자 자신, 공유 `i18n-specialist`)로 구성 — 개별 이름이 아니라 클래스가 안정적 계약이다:
+45개 에이전트 — 4개 클래스와 그 밖의 6개(`pm` 조정자와 `_shared` 5개: `i18n-specialist`, `automation-engineer`, `contract-gate-engineer`, `design-system-lead`, `public-data-analyst`)로 구성 — 개별 이름이 아니라 클래스가 안정적 계약이다:
 
 | 클래스 | 수 | 디스패치 동작 |
 |---|---|---|
@@ -48,6 +48,10 @@ co-newbiz 신사업 심사 팀의 에이전트 정의 파일. 정본 로스터(�
 `execution-baseline-confirmer`.
 이들을 위한 에이전트 파일을 만들지 않는다; 스킬-그래프 테스트가 4개 인간
 권한 스텝을 고정한다.
+
+## 설계상 스킬이 없는 역할
+
+다음 좌석은 `required_skills` 엣지를 의도적으로 두지 않는다: 저장소 표준과 스크립트로 작업하는 빌드/런 좌석(`backend-engineer`, `data-architect`, `dba`, `release-engineer`, `sre`, `infra-automation-engineer`)과 자문·프로필 기반 리드/협의 좌석(`platform-lead`, `industry-lead`, `region-lead`, `ir-agent`, `glossary-curator`)이다. 스킬 엣지를 억지로 붙이지 말고, 에이전트가 실제로 스킬을 실행할 때만 연결한다.
 
 ## 디스패치 모델
 

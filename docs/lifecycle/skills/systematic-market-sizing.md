@@ -7,17 +7,17 @@
 - **Skill**: systematic-market-sizing
 - **Status**: active
 - **Owner**: market-intelligence-agent
-- **Created**: 2026-09-03
+- **Created**: 2026-12-16
 
 ## Description
 
-Eight-step systematic market sizing and validation method, distilled from the hydraulic-breaker region×segment×scenario engagement (2026-08) and applied to every new market sizing task. Covers axis definition, anchor triangulation, region×segment allocation, scenario bands, bottom-up vs top-down consistency checking, first-party (company filing) cross-validation, a limitations register, and formal registration into the assumption registry. Use when: "market sizing", "TAM/SAM/SOM", "market matrix", "region×segment demand estimate", "market cross-validation against filings", "scenario bands for market size".
+Eight-step systematic market sizing and validation method, distilled from the hydraulic-breaker region×segment×scenario engagement (2026-08) and applied to every new market sizing task. Covers axis definition, anchor triangulation, region×segment allocation, scenario bands, bottom-up vs top-down consistency checking, first-party (company filing) cross-validation, a limitations register, and formal registration into the assumption registry. Since v1.7.0 it also covers the correction write path (inputs only, server re-derivation, gate before save, change record), the value-chain propagation of a correction (an item for a person, never a silent rewrite), CAGR legs (trend first, an accepted break only when the data earns it), and the size-weighted forward-demand growth rate. Use when: "market sizing", "TAM/SAM/SOM", "market matrix", "region×segment demand estimate", "market cross-validation against filings", "scenario bands for market size".
 
 ## Phase History
 
 | Date | From | To | Reason | Approver |
 |------|------|----|--------|----------|
-| 2026-09-03 | - | production | Initial record derived from SKILL.md frontmatter | market-intelligence-agent |
+| 2026-12-16 | - | production | Initial record derived from SKILL.md frontmatter | market-intelligence-agent |
 
 ## Acceptance Criteria
 

@@ -1,4 +1,6 @@
 ---
+lang: ko
+lang_reason: proper-noun
 name: scenario-planning
 scope: co-newbiz
 description: >
@@ -9,8 +11,8 @@ description: >
 
   Use when: "scenario analysis", "downside case", "upside case", "rate
   shock scenario", "structural scenario planning".
-version: 1.1.0
-last_reviewed: 2026-08-23
+version: 1.2.1
+last_reviewed: 2026-12-17
 status: active
 owner: risk-officer
 prerequisites:
@@ -28,6 +30,11 @@ metadata:
     - upside case
     - rate shock scenario
     - structural scenario planning
+    - 시나리오 분석
+    - 하방 시나리오
+    - 상방 시나리오
+    - 민감도 분석
+    - 손익분기
 relates_to:
   - skill: financial-statement-analysis
     type: follows
@@ -82,6 +89,19 @@ needed on the same deal — one is not a lighter-weight version of the other.
    where `partner-sourcing-strategy` flagged a hard dependency)
 6. **Report all scenarios side by side** — a downside/base/upside table,
    never just the base case with scenarios mentioned as a footnote
+
+## S8 Downside Decomposition and NPV p05 Break-Even
+
+For S8 seeded scenarios, run the read-only automation instead of ad-hoc calculations:
+
+```bash
+bun scripts/co-newbiz/s8-compare.ts --project <id> --growth 0.094,0.128,0.179 --sensitivity --breakeven --reconcile --iterations 2000
+```
+
+- `sensitivity` uses the same seed and draws across base, fixed growth dispersion (`sigmaOverride: 0`) and fixed FX volatility; report which risk source drives p05 and by how much (KRW million).
+- `break_even` bisects the same seeded simulation for the lever value where p05 reaches zero. Levers unsupported by the case (no S5 plan, revenue-anchored capture rate) report `not_applicable`; a lever still negative at the bound reports `not_reached_within_bound`.
+- Re-run with a higher `--iterations` (for example 100,000) to separate sampling noise from a real effect, and keep S5 costs, WACC and utilization fixed in the sensitivity statement — say so explicitly.
+- Record the seed, iterations, growth inputs and which levers are held fixed. Break-even thresholds are conditional sensitivity results, never a forecast or evidence of secured orders; scenario adoption and gate verdicts remain human decisions.
 
 ## Output Format
 

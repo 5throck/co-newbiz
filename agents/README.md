@@ -20,7 +20,7 @@ in order:
 8. **Deliverable Standards**
 9. **Special Instructions**
 
-Frontmatter contract: the identity keys (`name`, `formal_name`, `status`, `domain`, `tier` across the four platforms, `model`, the `lifecycle` block) plus the rewrite additions — `role` (one line), `color`, `description` enriched with "Use when:" dispatch triggers, `examples`, `phases`, `handoff_to` / `handoff_from` (existing non-deprecated agent names only; the human roles of `procedures/_human-roles.yaml` are forbidden targets), and `required_skills`. Length bands: domain leads 170–200 lines, specialists 140–170 lines.
+Frontmatter contract: the identity keys (`name`, `formal_name`, `status`, `domain`, `tier` across the four platforms, the `lifecycle` block; the platform-neutral SSOT carries `tier` only — no `model` field) plus the rewrite additions — `role` (one line), `color`, `description` enriched with "Use when:" dispatch triggers, `examples`, `phases`, `handoff_to` / `handoff_from` (existing non-deprecated agent names only; the human roles of `procedures/_human-roles.yaml` are forbidden targets), and `required_skills`. Length bands: domain leads 170–200 lines, specialists 140–170 lines.
 
 Register every agent in `AGENTS.md` and verify with `bun run agent:verify`.
 
@@ -42,6 +42,10 @@ Human authorities are registered in [`procedures/_human-roles.yaml`](../procedur
 — currently `entity-ic-reviewer`, `bau-exit-certifier`, `venture-portfolio-ic`,
 `execution-baseline-confirmer`. Do not create
 agent files for them; the skill-graph test pins the four human-authority steps.
+
+## Skill-less by design
+
+The following seats intentionally carry no `required_skills` edge: build/run seats (`backend-engineer`, `data-architect`, `dba`, `release-engineer`, `sre`, `infra-automation-engineer`) whose work is governed by repository standards and scripts, and lead/consultation seats (`platform-lead`, `industry-lead`, `region-lead`, `ir-agent`, `glossary-curator`) whose output is advisory or profile-driven. Do not force a skill edge onto them; add one only when the agent actually executes a skill.
 
 ## Dispatch model
 

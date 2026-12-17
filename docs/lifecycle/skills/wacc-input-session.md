@@ -7,7 +7,7 @@
 - **Skill**: wacc-input-session
 - **Status**: active
 - **Owner**: valuation-agent
-- **Created**: 2026-10-27
+- **Created**: 2026-12-17
 
 ## Description
 
@@ -17,7 +17,7 @@ Confirms WACC and hurdle IRR as `kind='user'` (explicitly confirmed, not `kind='
 
 | Date | From | To | Reason | Approver |
 |------|------|----|--------|----------|
-| 2026-10-27 | - | production | Initial record derived from SKILL.md frontmatter | valuation-agent |
+| 2026-12-17 | - | production | Initial record derived from SKILL.md frontmatter | valuation-agent |
 
 ## Acceptance Criteria
 

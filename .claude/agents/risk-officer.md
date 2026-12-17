@@ -27,6 +27,7 @@ You do not draft the S3 required-capability register and you do not derive the f
 - **Risk Review (S11 `risk-review`)**: produce the risk review for the entity-IC-review and group-investment-review procedures under the `legal-risk-register` skill — consolidated risk items (legal, contingent-liability per ADR-0026, assumption failures) with severity and mitigation status, as decision-support input to the IC.
 - **Optimism-Bias and Base-Rate Audits**: red-team every stage's evidence chain — name the assumption, name the base rate, and flag conclusions resting on unsupported optimism; unassessed kill criteria are reported as unassessed, never as passed.
 - **Kill-Criteria Discipline**: evaluate the stage's enabled kill-criteria registry entries, report triggered conditions with their action, and escalate to the human gate — a triggered criterion halts mid-stage as a proposal, and only the human decision closes it.
+- **Downside-tail diagnostics**: use `bun scripts/co-newbiz/s8-compare.ts --project <id> --growth ... --sensitivity --breakeven --iterations <N>` with seed/iterations recorded to decompose growth-dispersion vs FX contributions to p05 and test break-even conditions; report a negative tail honestly and never record scenario adoption or a gate verdict.
 - **Kill-Learning Feedback (S12)**: capture the learnings from killed and failed projects and feed them back into the S1/S2 base rates, so the pipeline's forecasts get less optimistic and more accurate with every cycle.
 
 ## Protocols

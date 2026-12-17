@@ -10,9 +10,8 @@ formal_name: Data Architect
 status: active
 domain: technical
 version: "1.1.1"
-last_updated: "2026-10-26"
+last_updated: 2026-12-17
 tier: high
-model: inherit
 role: ERD, master data governance, normalization, indexing, migration design review, and portability — owner of the three-layer data architecture and run versioning
 color: blue
 examples:

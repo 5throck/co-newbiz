@@ -119,6 +119,21 @@ bun scripts/co-newbiz/cleanup-demo-data.ts [--db-path <path>] [--apply] [--backu
 - **Live cleanup record.** The live cleanup was executed on 2026-12-15 with the sqlite backup `db/backups/co-newbiz.sqlite.2026-12-15T10-07-27-977Z.bak`. The `[시연] 발전소 OT 보안` industry was intentionally kept. For recovery from the backup, follow the backup and restore runbook (`docs/runbooks/backup-restore.md`).
 - **Seed CLI guard.** Since v1.17.3 the CLI of `scripts/co-newbiz/seed-s1-s12-demo.ts` refuses to seed the default live database unless `--db-path <path>` or `--allow-live` is passed; the library functions are unchanged.
 
+### 3.6 Read-only S8 review automation
+
+The S8 review toolkit is read-only decision support for operators and reviewers. Each command opens the SQLite database read-only (where it reads the DB) and never writes assumptions, adoptions, gate verdicts or settlements. Run from the repository root:
+
+| Command | What it reports |
+|---|---|
+| `bun scripts/co-newbiz/s8-compare.ts --project <id> --growth 0.094,0.128,0.179` | Deterministic NPV/IRR/discounted payback, tax and working-capital rows. `--sensitivity` decomposes p05 (growth dispersion vs FX), `--breakeven` reports p05=0 thresholds, `--reconcile` compares persisted scenario rows with current inputs, `--iterations N` re-checks the same seed at another sample size. |
+| `bun scripts/co-newbiz/s5-staffing-check.ts --project <id>` (or `--opportunity <id>`) | Staffing-plan audit: missing salary/on-cost/source, unpriced headcount, headcount dips, duplicate labels, manual-labor overlap. |
+| `bun scripts/co-newbiz/gate-precheck.ts --project <id> --gate <gate>` | Hard blockers, required human acknowledgements, unassessed kill criteria, missing validators, open non-waivable items and WACC state. Selects an active project member when `--actor` is omitted. |
+| `bun scripts/co-newbiz/wacc-tax-check.ts --project <id>` | WACC/hurdle confirmation, CAPM component re-derivation differences, Korean statutory tax-bracket agreement and the WACC tax-shield rate. |
+| `bun scripts/co-newbiz/staleness-report.ts --project <id>` | S2 entry-market chain hash/mirror consistency, S5 pin staleness and S8 scenario reconciliation. |
+| `bun scripts/co-newbiz/execution-brief.ts --project <id>` | An explicitly marked execution-brief draft from a read-only project snapshot. |
+
+Commands exit non-zero when the audit finds a problem; the output is a report, not an automatic correction. A human records any gate decision, adoption or assumption change. Identical inputs and seed reproduce identical percentiles — record the seed and iteration count when quoting a result.
+
 ## 4. Access Control (Operator-Facing)
 
 The CLI, run by a human operator, still resolves to a real `project_member` context (operator account or an audited `--as-user` flag) — **there is no trusted-operator exemption from need-to-know** (meeting M7-1 D-M7-1... / M7 D-M7-1). Do not treat local CLI access as a bypass.

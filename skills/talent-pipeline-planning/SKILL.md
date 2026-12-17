@@ -1,4 +1,6 @@
 ---
+lang: ko
+lang_reason: proper-noun
 name: talent-pipeline-planning
 scope: co-newbiz
 description: >
@@ -9,8 +11,8 @@ description: >
 
   Use when: "talent pipeline", "labor market assessment", "hiring ramp-up
   plan", "workforce availability".
-version: 1.1.0
-last_reviewed: 2026-08-23
+version: 1.1.3
+last_reviewed: 2026-12-17
 status: active
 owner: hr-integration-agent
 prerequisites: none
@@ -21,6 +23,11 @@ metadata:
     - labor market assessment
     - hiring ramp-up plan
     - workforce availability
+    - 인력 계획
+    - 인력 파이프라인
+    - 노동시장
+    - 급여 벤치마크
+    - 채용 계획
 
   procedure_keys:
     - greenfield-dd
@@ -68,6 +75,40 @@ site is genuinely feasible, not after ground has broken.
    in practice if competition for the same skill category is intense
 5. **Produce a ramp-up timeline with confidence bands**, not a single
    optimistic date — feeds the financial model's opex timing
+
+### Role-level salary and outsourced security operations
+
+Build one row per role and year. Record FTE, start month, gross cash pay,
+employer contributions and benefits, source URL or document ID, observation
+date, geography, seniority, compensation basis and confidence. Normalize
+monthly and annual figures to the same unit. Pair public or industry wage
+statistics with comparable postings or an approved internal band when
+available. Mark unsupported salaries as planning assumptions. Reconcile
+prorated FTE times fully loaded annual cost to the staffing schedule and
+record any rounding applied by the application.
+
+For outsourced SOC coverage, map monitoring, triage, escalation, incident
+ownership and engineering to the role or vendor responsible. Record coverage
+hours, event volumes, response targets and the retained team's on-call and
+escalation capacity. Show vendor recurring fees, onboarding and volume
+overages separately from internal payroll. Compare required hours and peak
+demand with retained FTE capacity and contracted vendor coverage by year.
+Record unallocated duties or any work counted in both the staffing plan and
+vendor scope before passing costs to S5 or S8.
+
+Run the read-only staffing audit before handing the plan to S5/S8:
+
+```bash
+bun scripts/co-newbiz/s5-staffing-check.ts --project <id>
+# or --opportunity <id>
+```
+
+The audit reports error findings for planned headcount whose salary or on-cost
+rate is missing (cost silently excluded) and warning findings for a missing
+salary source, headcount dips, duplicate role labels and manual labor lines
+that overlap the staffing plan. Treat errors as cost omissions to fix; treat
+warnings as review items with a cited source or rationale. Never invent a
+salary, a headcount or a source to clear a finding.
 
 ## Output Format
 

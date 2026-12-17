@@ -18,6 +18,8 @@ DCF/NPV/IRR/Payback/DSCR modeling, WACC assembly from live and user-supplied inp
 - **2026-08-19**: Initial release. Created during Stage 0.2 (agent roster build-out) per design v1.0 section 5.
 - **2026-10-25**: Definition rewritten from stub to the canonical 9-section standard (design 2026-10-25-agent-and-context-ssot-upgrade, v1.0.0 → v1.1.0): Legal Basis / Role / Responsibilities / Protocols / Constraints / Meeting Participation / Engagement Context / Deliverable Standards / Special Instructions; frontmatter gains role, color, examples, phases, handoff wiring, required_skills.
 
+- **2026-12-17**: v1.3.0 — read-only S8 diagnostics (s8-compare sensitivity/breakeven/reconcile, wacc-tax-check); ADR-0178 special instructions updated for opt-in profit taxes, working capital and utilization default.
+
 ## Acceptance Criteria
 
 - [x] Defined in `agents/valuation-agent.md`

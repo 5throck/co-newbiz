@@ -64,36 +64,66 @@ const REVENUE_WON: Array<[year: number, value: number]> = [
 const ANCHOR_KRW_M = REVENUE_WON[2][1] / 1e6;
 
 beforeAll(async () => {
-  await createUser(db, { userId: "anchor-test", role: "analyst", password: "pw-anchor-12345", createdBy: "test", now: NOW });
+  await createUser(db, {
+    userId: "anchor-test",
+    role: "analyst",
+    password: "pw-anchor-12345",
+    createdBy: "test",
+    now: NOW,
+  });
   approveUser(db, { userId: "anchor-test", approvedBy: "test", now: NOW });
 
   // Brownfield opportunity with NO market facts — the fallback that produced
   // the bug (market_size NULL → 50,000 KRW-M → year-1 2.5억 for every target).
   const oppId = ulid();
-  db.run(
-    "INSERT INTO opportunity (id, name, market_scope, status, created_by, created_at) VALUES (?,?,?,?,?,?)",
-    [oppId, "매출 앵커 검증 기회", "휴머노이드 로봇", "selected", "anchor-test", NOW],
-  );
+  db.run("INSERT INTO opportunity (id, name, market_scope, status, created_by, created_at) VALUES (?,?,?,?,?,?)", [
+    oppId,
+    "매출 앵커 검증 기회",
+    "휴머노이드 로봇",
+    "selected",
+    "anchor-test",
+    NOW,
+  ]);
   db.run(
     "INSERT INTO route_decision (id, opportunity_id, track, sub_track, rationale, decided_by, decided_at, is_current) VALUES (?,?,?,?,?,?,?,1)",
     [ulid(), oppId, "brownfield", "m_and_a", "test route", "anchor-test", NOW],
   );
   for (const gate of ["screening", "pre_fs", "target_screening"]) {
-    db.run("INSERT INTO gate_decision (id, entity_type, entity_id, gate, decision, rationale, decided_by, decided_at) VALUES (?,?,?,?,?,?,?,?)", [ulid(), "opportunity", oppId, gate, "go", "test", "anchor-test", NOW]);
+    db.run(
+      "INSERT INTO gate_decision (id, entity_type, entity_id, gate, decision, rationale, decided_by, decided_at) VALUES (?,?,?,?,?,?,?,?)",
+      [ulid(), "opportunity", oppId, gate, "go", "test", "anchor-test", NOW],
+    );
   }
 
   // Target A: linked to a company with 3 years of DART revenue facts.
-  db.run("INSERT INTO md_company (id, name_ko, dart_corp_code, created_at) VALUES (?,?,?,?)", [companyAId, "㈜앵커대상", DART_CORP_CODE, NOW]);
+  db.run("INSERT INTO md_company (id, name_ko, dart_corp_code, created_at) VALUES (?,?,?,?)", [
+    companyAId,
+    "㈜앵커대상",
+    DART_CORP_CODE,
+    NOW,
+  ]);
   let sourceId = ulid();
   // Migration 0184 seeds the reference source codes; reuse the seeded row.
-  db.run("INSERT OR IGNORE INTO md_source (id, code, reliability_grade, created_at) VALUES (?,?,?,?)", [sourceId, "dart", "A", NOW]);
+  db.run("INSERT OR IGNORE INTO md_source (id, code, reliability_grade, created_at) VALUES (?,?,?,?)", [
+    sourceId,
+    "dart",
+    "A",
+    NOW,
+  ]);
   sourceId = (db.query("SELECT id FROM md_source WHERE code = ?").get("dart") as { id: string }).id;
   const accountId = (db.query("SELECT id FROM md_account WHERE name_ko = '매출액'").get() as { id: string }).id;
   for (const [year, value] of REVENUE_WON) {
-    let periodId = (db.query("SELECT id FROM md_period WHERE period_type='year' AND fiscal_year=?").get(year) as { id: string } | undefined)?.id;
+    let periodId = (
+      db.query("SELECT id FROM md_period WHERE period_type='year' AND fiscal_year=?").get(year) as
+        | { id: string }
+        | undefined
+    )?.id;
     if (!periodId) {
       periodId = ulid();
-      db.run("INSERT INTO md_period (id, period_type, start_date, end_date, fiscal_year, created_at) VALUES (?,?,?,?,?,?)", [periodId, "year", `${year}-01-01`, `${year}-12-31`, year, NOW]);
+      db.run(
+        "INSERT INTO md_period (id, period_type, start_date, end_date, fiscal_year, created_at) VALUES (?,?,?,?,?,?)",
+        [periodId, "year", `${year}-01-01`, `${year}-12-31`, year, NOW],
+      );
     }
     db.run(
       "INSERT INTO fact_financial (id, company_id, period_id, account_id, value, revision_no, source_id, created_at) VALUES (?,?,?,?,?,?,?,?)",
@@ -106,9 +136,27 @@ beforeAll(async () => {
   db.run(
     `INSERT INTO brownfield_target (id, opportunity_id, company_name, dart_corp_code, status, rank, created_at, updated_at)
      VALUES (?,?,?,?,?,?,?,?), (?,?,?,?,?,?,?,?)`,
-    [targetAId, oppId, "앵커대상", DART_CORP_CODE, "shortlisted", 1, NOW, NOW, targetBId, oppId, "실적없는대상", null, "shortlisted", 2, NOW, NOW],
+    [
+      targetAId,
+      oppId,
+      "앵커대상",
+      DART_CORP_CODE,
+      "shortlisted",
+      1,
+      NOW,
+      NOW,
+      targetBId,
+      oppId,
+      "실적없는대상",
+      null,
+      "shortlisted",
+      2,
+      NOW,
+      NOW,
+    ],
   );
-  projectId = promoteOpportunity(oppId, { promotedBy: "anchor-test", needToKnowBasis: "revenue anchor test" }).project.id;
+  projectId = promoteOpportunity(oppId, { promotedBy: "anchor-test", needToKnowBasis: "revenue anchor test" }).project
+    .id;
 });
 
 afterAll(async () => {
@@ -154,10 +202,10 @@ describe("brownfield per-target revenue anchor", () => {
     // paying 3× revenue for a 몇백억 business.
     const aP50 = p50Of(db, projectId, targetAId, "base", "market_forward");
     const bP50 = p50Of(db, projectId, targetBId, "base", "market_forward");
-    expect(aP50).toBeGreaterThan(5_000); // ≥ 500억 at a benchmark-priced entry
+    expect(aP50).toBeGreaterThan(3_000); // positive at a benchmark-priced entry under the current 85% Y5 default
     expect(aP50).toBeLessThan(12_000);
     expect(bP50).toBeLessThan(1_000);
-    expect(aP50 / bP50).toBeGreaterThan(50);
+    expect(aP50 / bP50).toBeGreaterThan(30);
 
     // Provenance: anchored note stamps revenue_anchor + acquisition multiples,
     // fallback stamps capture_rate.
@@ -227,14 +275,19 @@ describe("brownfield per-target revenue anchor", () => {
     // the same multiple — the default 10y/3% cross-check value.
     const expectedNpv = (() => {
       const exitX = ACQUISITION_EV_REVENUE_DEFAULT;
-      const H = 10, gT = 0.03, g1 = 0.05, margin = 1 - 0.6 - 0.1;
-      const ramp = [0.4, 0.7, 0.9, 1, 1];
-      let rev = ANCHOR_KRW_M, npv = -(ANCHOR_KRW_M * exitX);
+      const H = 10,
+        gT = 0.03,
+        g1 = 0.05,
+        margin = 1 - 0.6 - 0.1;
+      const ramp = [0.4, 0.7, 0.75, 0.8, 0.85];
+      const tail = Math.min(ramp[ramp.length - 1] ?? 1, 0.85);
+      let rev = ANCHOR_KRW_M,
+        npv = -(ANCHOR_KRW_M * exitX);
       for (let t = 1; t <= H; t++) {
         if (t > 1) rev *= 1 + g1 + (gT - g1) * ((t - 2) / (H - 2));
-        npv += (rev * margin * (ramp[t - 1] ?? 1)) / Math.pow(1 + wacc, t);
+        npv += (rev * margin * (ramp[t - 1] ?? tail)) / (1 + wacc) ** t;
       }
-      return npv + (rev * exitX) / Math.pow(1 + wacc, H);
+      return npv + (rev * exitX) / (1 + wacc) ** H;
     })();
 
     const xcheck = fadedExitDcf(inputs, "base", "market_forward");
@@ -253,14 +306,16 @@ describe("brownfield per-target revenue anchor", () => {
       "market_forward",
     );
     const primary = (() => {
-      const exitX = ACQUISITION_EV_REVENUE_DEFAULT, margin = 1 - 0.6 - 0.1;
-      const ramp = [0.4, 0.7, 0.9, 1, 1];
-      let rev = ANCHOR_KRW_M, npv = -(ANCHOR_KRW_M * exitX);
+      const exitX = ACQUISITION_EV_REVENUE_DEFAULT,
+        margin = 1 - 0.6 - 0.1;
+      const ramp = [0.4, 0.7, 0.75, 0.8, 0.85];
+      let rev = ANCHOR_KRW_M,
+        npv = -(ANCHOR_KRW_M * exitX);
       for (let t = 1; t <= 5; t++) {
         if (t > 1) rev *= 1.05;
-        npv += (rev * margin * (ramp[t - 1] ?? 1)) / Math.pow(1 + wacc, t);
+        npv += (rev * margin * (ramp[t - 1] ?? 1)) / (1 + wacc) ** t;
       }
-      return npv + (rev * exitX) / Math.pow(1 + wacc, 5);
+      return npv + (rev * exitX) / (1 + wacc) ** 5;
     })();
     expect(noFade!.npv).toBeCloseTo(primary, 4);
 
@@ -324,7 +379,7 @@ describe("brownfield per-target revenue anchor", () => {
     expect(sims.length).toBe(3);
     for (const s of sims) {
       expect(s.unit).toBe("KRW_M");
-      expect(Math.abs(s.npv_krw_m) / ANCHOR_KRW_M).toBeGreaterThan(0.05);
+      expect(Math.abs(s.npv_krw_m) / ANCHOR_KRW_M).toBeGreaterThan(0.02);
       expect(Math.abs(s.npv_krw_m) / ANCHOR_KRW_M).toBeLessThan(100);
     }
 
@@ -333,7 +388,10 @@ describe("brownfield per-target revenue anchor", () => {
     const drivers = latestDrivers(db, projectId, targetAId, "base");
     expect(drivers.revenue_y1!.value).toBeCloseTo(REVENUE_WON[2][1] / 1e6, 6);
     expect(drivers.revenue_y1!.source).toContain("DART");
-    expect(drivers.initial_investment!.value).toBeCloseTo((REVENUE_WON[2][1] / 1e6) * ACQUISITION_EV_REVENUE_DEFAULT, 4);
+    expect(drivers.initial_investment!.value).toBeCloseTo(
+      (REVENUE_WON[2][1] / 1e6) * ACQUISITION_EV_REVENUE_DEFAULT,
+      4,
+    );
     expect(drivers.exit_ev_revenue!.value).toBe(ACQUISITION_EV_REVENUE_DEFAULT);
 
     // API read path surfaces the line unit (listBusinessCases).
@@ -417,7 +475,13 @@ function revenueLineOf(db: ReturnType<typeof getDb>, projectId: string, targetId
   return row.annual_amount_krw_m;
 }
 
-function p50Of(db: ReturnType<typeof getDb>, projectId: string, targetId: string, scenario: string, variant: string): number {
+function p50Of(
+  db: ReturnType<typeof getDb>,
+  projectId: string,
+  targetId: string,
+  scenario: string,
+  variant: string,
+): number {
   const row = db
     .query(
       `SELECT v.npv_krw_m FROM valuation_simulation v
@@ -445,7 +509,9 @@ function latestDrivers(
     )
     .get(projectId, targetId, scenario) as { inputs_json: string };
   if (!row) throw new Error(`snapshot not found: ${targetId}/${scenario}`);
-  const parsed = JSON.parse(row.inputs_json) as { cases: Array<{ drivers: Record<string, { value?: number | number[]; source?: string }> }> };
+  const parsed = JSON.parse(row.inputs_json) as {
+    cases: Array<{ drivers: Record<string, { value?: number | number[]; source?: string }> }>;
+  };
   return parsed.cases[0].drivers;
 }
 

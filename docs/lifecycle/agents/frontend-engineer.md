@@ -19,6 +19,8 @@ Next.js (App Router) UI, Recharts visualizations, the RAG dashboard, the admin c
 - **2026-08-28**: Role/scope text updated from React/Vite + ECharts to Next.js (App Router) + Recharts, reflecting the ADR-0069/0070 web-stack migration (accepted 2026-08-26) that this agent record had not yet caught up with.
 - **2026-10-25**: Definition rewritten from stub to the canonical 9-section standard (design 2026-10-25-agent-and-context-ssot-upgrade, v1.0.0 → v1.1.0): Legal Basis / Role / Responsibilities / Protocols / Constraints / Meeting Participation / Engagement Context / Deliverable Standards / Special Instructions; frontmatter gains role, color, examples, phases, handoff wiring, required_skills.
 
+- **2026-12-17**: v1.2.0 — accessibility-audit mapped; model frontmatter field removed.
+
 ## Acceptance Criteria
 
 - [x] Defined in `agents/frontend-engineer.md`
