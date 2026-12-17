@@ -3,11 +3,13 @@
 // Split from components/stages/MarketAnalysisStage.tsx (Wave U-3 decomposition); behavior unchanged.
 import { useChartTheme } from "../../../lib/echarts-theme.ts";
 import type { ChainGraphNode, ChainGraphEdge } from "./types.ts";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { compareLocalizedText } from "../../../lib/format.ts";
 
 export function IndustryChainGraph({ nodes, edges }: { nodes: ChainGraphNode[]; edges: ChainGraphEdge[] }) {
   const t = useTranslations("stages.s1.industryChainGraph");
   const tc = useTranslations("common");
+  const locale = useLocale();
   const ct = useChartTheme();
   if (nodes.length === 0) return null;
 
@@ -26,7 +28,7 @@ export function IndustryChainGraph({ nodes, edges }: { nodes: ChainGraphNode[]; 
     }
     bucket.push(n);
   }
-  for (const list of byLayer.values()) list.sort((a, b) => a.name_ko.localeCompare(b.name_ko));
+  for (const list of byLayer.values()) list.sort((a, b) => compareLocalizedText(a.name_ko, b.name_ko, locale));
 
   const pos = new Map<string, { x: number; y: number }>();
   const layerKeys = [...byLayer.keys()].sort((a, b) => a - b);

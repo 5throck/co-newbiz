@@ -30,7 +30,7 @@ import {
   tabMarker,
   type GfTabKey,
 } from "../../lib/greenfield-tabs.ts";
-import { formatPct } from "../../lib/format.ts";
+import { formatNumber, formatPct, type Locale } from "../../lib/format.ts";
 import { ReviewBuckets } from "../ReviewBuckets.tsx";
 import { CapabilityJudgementEditor } from "./CapabilityJudgementEditor.tsx";
 import type { JudgementDraft } from "./CapabilityJudgementTable.tsx";
@@ -195,8 +195,6 @@ const CATEGORY_LABEL = (tr: TranslatorFn): Record<BcCategory, string> => ({
   revenue: tr("stages.s5.stage.returns"),
   gov_rnd: tr("stages.s5.stage.governmentRD"),
 });
-/** 백만원 number format shared by the 투자비 요약 tiles and tables. */
-const fmtM = (n: number): string => n.toLocaleString("ko-KR", { maximumFractionDigits: 2 });
 /** ADR-0176 slice 1: band labels (최저/기준/최고). */
 const BAND_LABEL = (tr: TranslatorFn): Record<"low" | "mode" | "high", string> => ({
   low: tr("stages.s5.stage.lowest"),
@@ -313,6 +311,8 @@ export function GreenfieldStage({ opportunityId, onSaved }: { opportunityId: str
   const tabsT = useTranslations("stages.s5.tabs");
   const tc = useTranslations("common");
   const locale = useLocale();
+  /** 백만원 number format shared by the 투자비 요약 tiles and tables. */
+  const fmtM = (n: number): string => formatNumber(n, locale, { maximumFractionDigits: 2 });
   const { me } = useAuth();
   const canAct = canWriteBusiness(me?.role);
   const [selected, setSelected] = useState<OppDetail | null>(null);
@@ -968,7 +968,7 @@ export function GreenfieldStage({ opportunityId, onSaved }: { opportunityId: str
       });
       const savedCount = body.business_case_lines.length;
       await loadDetail(selected.opportunity.id, "cost");
-      setLinesNote(t("p1ItemSSavedTotal", { p1: savedCount, p2: formatKrwM(invTotals.grandKrwM) }));
+      setLinesNote(t("p1ItemSSavedTotal", { p1: savedCount, p2: formatKrwM(invTotals.grandKrwM, locale) }));
       onSaved?.();
     } catch (err) {
       if (err instanceof ApiError && err.code === "amount_mismatch") {
@@ -1969,7 +1969,7 @@ export function GreenfieldStage({ opportunityId, onSaved }: { opportunityId: str
                                     : ["fx_m", "fx_eok"]) as AmountUnit[]
                                 ).map((u) => (
                                   <option key={u} value={u}>
-                                    {amountUnitLabel(u, l.currency ?? "KRW")}
+                                    {amountUnitLabel(u, l.currency ?? "KRW", locale)}
                                   </option>
                                 ))}
                               </select>

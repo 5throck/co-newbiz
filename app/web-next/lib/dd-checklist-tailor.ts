@@ -77,6 +77,11 @@ import { insertLocalizedSourceRows } from "./localization/source-writes.ts";
 import { enqueueEagerLocalizationJobs } from "./localization/enqueue.ts";
 import { overlayLocalized, type LocalizationMetadata } from "./localization/read.ts";
 import { defaultLocale, type Locale } from "../i18n/config.ts";
+import { catalogText } from "./localization/prose.ts";
+
+function dc(locale: string, suffix: string, params: Record<string, string | number> = {}): string {
+  return catalogText(locale, `components.ddChecklistTailor.${suffix}`, params);
+}
 
 // ADR-0148 — DD workspace is 7 domains (financial/hr/market/financing added
 // alongside commercial/technical/legal).
@@ -1297,7 +1302,7 @@ function newlyCountedChecklists(projectId: string, hyp: WorkspaceScopeContext, a
 }
 
 /** Read-only opt-in preview (design §9.3): how X / Y changes; nothing is written. */
-export function workspaceOptInPreview(projectId: string): WorkspaceOptInPreview | null {
+export function workspaceOptInPreview(projectId: string, locale = "ko"): WorkspaceOptInPreview | null {
   const db = getDb();
   const sel = greenfieldSelection(projectId, db);
   if (!sel) return null;
@@ -1316,7 +1321,7 @@ export function workspaceOptInPreview(projectId: string): WorkspaceOptInPreview 
     return {
       project_id: projectId,
       eligible: false,
-      reason: "작업 범위 오버레이를 읽을 수 없습니다.",
+      reason: dc(locale, "reason.overlayUnreadable"),
       overlay_version: null,
       before,
       after: { ...before, workspace_judgeable: 0, excluded: 0 },
@@ -1330,7 +1335,7 @@ export function workspaceOptInPreview(projectId: string): WorkspaceOptInPreview 
   return {
     project_id: projectId,
     eligible: !active,
-    reason: active ? "이미 새 작업 범위가 적용된 프로젝트입니다." : null,
+    reason: active ? dc(locale, "reason.alreadyApplied") : null,
     overlay_version: hyp.overlay_version,
     before,
     after: {
@@ -1409,7 +1414,7 @@ export function brownfieldWorkspaceScopeView(projectId: string): BrownfieldWorks
  * the judgements that would move to "Judged under previous scope". null when
  * the project is not on the brownfield route. Nothing is written.
  */
-export function brownfieldOptInPreview(projectId: string): WorkspaceOptInPreview | null {
+export function brownfieldOptInPreview(projectId: string, locale = "ko"): WorkspaceOptInPreview | null {
   const db = getDb();
   const info = brownfieldRouteInfo(projectId, db);
   if (!info) return null;
@@ -1429,8 +1434,8 @@ export function brownfieldOptInPreview(projectId: string): WorkspaceOptInPreview
       project_id: projectId,
       eligible: false,
       reason: info.scope_key
-        ? "작업 범위 오버레이를 읽을 수 없습니다."
-        : "이 세부 유형(인수합병 기준 열 또는 세부 유형 없음)은 작업 범위가 바뀌지 않습니다.",
+        ? dc(locale, "reason.overlayUnreadable")
+        : dc(locale, "reason.brownfieldSubtrackUnchanged"),
       overlay_version: null,
       before,
       after: { ...before, workspace_judgeable: 0, excluded: 0 },
@@ -1444,7 +1449,7 @@ export function brownfieldOptInPreview(projectId: string): WorkspaceOptInPreview
   return {
     project_id: projectId,
     eligible: !active,
-    reason: active ? "이미 새 작업 범위가 적용된 프로젝트입니다." : null,
+    reason: active ? dc(locale, "reason.alreadyApplied") : null,
     overlay_version: hyp.overlay_version,
     before,
     after: {
@@ -1676,20 +1681,16 @@ export function listDdWorkspace(
   });
 
   // Wave F-8 (audit B1): sub-track-specific checklists appended as extra tabs.
-  // INTERIM-WORDING: Korean tab titles (no glossary term exists for pre-signing).
-  const SUB_TRACK_TITLES: Record<string, string> = {
-    "chk-brownfield-feasibility-checklist": "M&A 6대 검증 체크리스트", // same wording as lib/brownfield-dd-view.ts
-    "chk-ma-special-topics-checklist": "M&A 특수 주제",
-    "chk-partnership-checklist": "전략 제휴 점검", // glossary Partnership.ko
-    "chk-deal-shape-presigning-checklist": "체결 전 딜 구조 점검", // INTERIM-WORDING
-    "chk-rbd-technology-checklist": "R&BD 기술",
-    "chk-entity-formation-checklist": "법인 설립 준비 (계획 검증)",
-    "chk-business-unit-formation-checklist": "사업부 신설 준비 (계획 검증)", // INTERIM-WORDING
+  const locale = opts.locale ?? "ko";
+  const subTrackTitle = (checklistId: string) => {
+    const key = `subTrack.${checklistId}`;
+    const t = dc(locale, key);
+    return t === `components.ddChecklistTailor.${key}` ? checklistId : t;
   };
   const extra = subTrackChecklistIds(projectId).map((checklistId) => ({
     domain: checklistId,
     checklistId,
-    title: SUB_TRACK_TITLES[checklistId] ?? checklistId,
+    title: subTrackTitle(checklistId),
     // Brownfield in scope: every item listed with its scope (excluded sections carry N + reason).
     items: bfView
       ? (getChecklistItems(checklistId) ?? []).map((i) => {

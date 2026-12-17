@@ -1,0 +1,10 @@
+{
+  "id": "2026-12-17-locale-formatting-batch-c-design",
+  "title": "locale formatting batch c design",
+  "file": "docs/designs/2026-12-17-locale-formatting-batch-c-design.md",
+  "status": "implemented",
+  "source": "manual",
+  "created": "2026-12-17",
+  "last_updated": "2026-12-17",
+  "review_notes": "ADR-0230; locale formatting batch C implemented — tests/unit/locale-format-batch-c.test.ts and tests/unit/locale-format-lint.test.ts; full unit suite 798 files / 10,615 tests passed"
+}

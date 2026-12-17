@@ -2,18 +2,19 @@
 
 // Split from components/stages/OurCompanyStage.tsx (Wave U-3 decomposition); behavior unchanged.
 import { EChartsCore } from "./constants.ts";
-import { formatPct } from "../../../lib/format.ts";
+import { formatNumber, formatPct } from "../../../lib/format.ts";
 import { ColGroup } from "../../ui.tsx";
 
 // 재무 비율 (연도별) 6열 — 연도 + 수치 지표 5열, 균등 배분.
 const RATIOS_COL_PCT = [20, 16, 16, 16, 16, 16] as const;
 import type { OurCompanyStageState } from "./useOurGroups.ts";
 import type { Profile } from "./types.ts";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 
 export function ProfileFinancialsTab({ ctx, profile }: { ctx: OurCompanyStageState; profile: Profile }) {
   const t = useTranslations("components.ourCompany.profileFinancialsTab");
   const tc = useTranslations("common");
+  const locale = useLocale();
   const { profileTab, ct } = ctx;
   return (
     <>
@@ -40,7 +41,7 @@ export function ProfileFinancialsTab({ ctx, profile }: { ctx: OurCompanyStageSta
                 const d = fsDivByYear.get(y);
                 return d === "BFS" ? `${y} (${t("separate")})` : d === "CFS" ? `${y} (${t("consolidated")})` : y;
               };
-              const fmtEok = (v: number) => (v / 1e8).toLocaleString("ko-KR", { maximumFractionDigits: 0 });
+              const fmtEok = (v: number) => formatNumber(v / 1e8, locale, { maximumFractionDigits: 0 });
               const chartOption = {
                 tooltip: { trigger: "axis" as const },
                 legend: { top: 0, textStyle: { color: ct.muted, fontSize: 11 } },

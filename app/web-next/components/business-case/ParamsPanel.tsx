@@ -17,7 +17,7 @@ import { canWriteProject } from "../../lib/project-write-access.ts";
 import { s5ParamLinkage, type S5ParamKey } from "../../lib/s5-linkage-labels.ts";
 import type { AnchorScopeFlag } from "../../lib/anchor-scope.ts";
 import { captureSourceLabel, isShareUnsourced, shareUnsourcedLabel } from "../../lib/share-guard.ts";
-import { formatPct } from "../../lib/format.ts";
+import { formatInteger, formatPct } from "../../lib/format.ts";
 import { useLocale, useTranslations } from "next-intl";
 
 // Mirrors EV_BAND_OPTIMISM_FLAG_FACTOR / EV_BAND_MAX_SANE / EV_BAND_SPREAD_FLAG_RATIO / ACQUISITION_EV_REVENUE_BAND in
@@ -442,7 +442,7 @@ function CurrentParamsTable({
         {
           key: "iterations",
           label: tc("iterations"),
-          value: resolved.iterations.toLocaleString(),
+          value: formatInteger(resolved.iterations, locale),
           numeric: true,
           unit: tc("timesUnit"),
           source: <SourceChip source={resolved.iterationsSource} />,
@@ -592,6 +592,7 @@ export function ParamsPanel({ projectId, onOpenTargets }: { projectId: string; o
   const tr = useTranslations();
   const t = useTranslations("stages.s8.paramsPanel");
   const tc = useTranslations("common");
+  const locale = useLocale();
   const [resolved, setResolved] = useState<ResolvedParams | null>(null);
   const [s5Run, setS5Run] = useState<{ id: string; drawCount: number } | null>(null);
   const [s5Pin, setS5Pin] = useState<S5PinStatusView | null>(null);
@@ -1285,7 +1286,11 @@ export function ParamsPanel({ projectId, onOpenTargets }: { projectId: string; o
               caption={t("simulationRunConditions")}
               labelHeader={t("conditions")}
               rows={[
-                { label: tc("iterations"), value: (snapshot.iterations ?? 0).toLocaleString(), unit: tc("timesUnit") },
+                {
+                  label: tc("iterations"),
+                  value: formatInteger(snapshot.iterations ?? 0, locale),
+                  unit: tc("timesUnit"),
+                },
                 { label: t("paybackPeriod2"), value: String(snapshot.horizon_years), unit: tc("year") },
                 {
                   label: t("discountRate"),

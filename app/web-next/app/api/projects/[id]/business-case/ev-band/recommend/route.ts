@@ -12,6 +12,7 @@
 // proposal, never auto-applied). The model is invoked ONLY on this
 // person-initiated call; failure degrades to draft: null with an honest note.
 import { getDb } from "../../../../../../../../../db/client.ts";
+import { formatNumber } from "../../../../../../../lib/format.ts";
 import { authenticate, requireBusinessActor } from "../../../../../../../lib/auth.ts";
 import { fail, notFound, ok } from "../../../../../../../lib/envelope.ts";
 import { completeDetailed, isLlmConfigured } from "../../../../../../../lib/llm.ts";
@@ -120,7 +121,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     let lastFailure: string | null = null;
     const revenueLine =
       revenueKrwM !== null
-        ? `${Math.round(revenueKrwM).toLocaleString("en-US")} million KRW (${revenueSource})`
+        ? `${formatNumber(Math.round(revenueKrwM), "en")} million KRW (${revenueSource})`
         : "unavailable";
     const confirmedLine = confirmed
       ? `${confirmed.min}–${confirmed.max}×${confirmed.default ? ` (default ${confirmed.default}×)` : ""}`

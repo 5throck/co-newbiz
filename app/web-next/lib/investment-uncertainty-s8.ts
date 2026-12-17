@@ -9,21 +9,20 @@ import { s5SimStatusForProject, type S5SimStaleReason, type S5SimState } from ".
 import type { SimulationResults, TornadoKey } from "./investment-simulation.ts";
 import { formatInteger, formatPct, type Locale } from "./format.ts";
 import { defaultLocale, isLocale } from "../i18n/config.ts";
-import { prose } from "./localization/prose.ts";
+import { catalogText, prose } from "./localization/prose.ts";
 import { translateProseRef } from "./localization/server-prose.ts";
 
-export const INVEST_UNCERTAINTY_LABEL = "시뮬레이션 산출물(제안) - 게이트·등급·채택에 영향 없음";
-export const INVEST_UNCERTAINTY_NONE_LINE =
-  "투자 불확실성: 확정된 S5 투자 시뮬레이션이 없습니다 - 참고 정보이며 차단하지 않습니다";
+export const INVEST_UNCERTAINTY_LABEL = catalogText("ko", "components.investmentUncertaintyS8.label");
+export const INVEST_UNCERTAINTY_NONE_LINE = catalogText("ko", "components.investmentUncertaintyS8.noneLine");
 
 export const INVEST_TORNADO_LABEL: Record<TornadoKey, string> = {
-  salary: "급여",
-  salaryIncrease: "급여 인상률",
-  onCost: "가산율",
-  ramp: "투입 시점",
-  capability: "역량 비용",
-  manualLines: "일반 항목",
-  fx: "환율 (미적용)",
+  salary: catalogText("ko", "components.investmentUncertaintyS8.tornadoLabel.salary"),
+  salaryIncrease: catalogText("ko", "components.investmentUncertaintyS8.tornadoLabel.salaryIncrease"),
+  onCost: catalogText("ko", "components.investmentUncertaintyS8.tornadoLabel.onCost"),
+  ramp: catalogText("ko", "components.investmentUncertaintyS8.tornadoLabel.ramp"),
+  capability: catalogText("ko", "components.investmentUncertaintyS8.tornadoLabel.capability"),
+  manualLines: catalogText("ko", "components.investmentUncertaintyS8.tornadoLabel.manualLines"),
+  fx: catalogText("ko", "components.investmentUncertaintyS8.tornadoLabel.fx"),
 };
 
 export interface InvestUncertaintyRun {

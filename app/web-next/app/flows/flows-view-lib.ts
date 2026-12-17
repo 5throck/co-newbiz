@@ -2,6 +2,8 @@
 // Row 3 API 계약(app/api/flows, app/api/flows/runs)의 응답 형태를 그대로 타이핑한다.
 // 로직 없음 — 훅도 JSX도 없는 순수 모듈이라 단위 테스트에서 직접 import 된다.
 
+import { formatInteger } from "../../lib/format.ts";
+
 // ── GET /api/flows 블루프린트 ────────────────────────────────────────────
 export interface BlueprintPrompt {
   key: string;
@@ -279,9 +281,9 @@ export function stageDisplayName(stage: Pick<BlueprintStage, "id" | "name">): st
 }
 
 // ── 포맷터 (ADR-0088 숫자 우측·tabular, keep-all 셀 규약) ────────────────
-export function fmtInt(n: number | null | undefined): string {
+export function fmtInt(n: number | null | undefined, locale = "ko"): string {
   if (n === null || n === undefined) return "—";
-  return n.toLocaleString("ko-KR");
+  return formatInteger(n, locale);
 }
 
 export function fmtUsd(n: number | null | undefined): string {

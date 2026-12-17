@@ -14,6 +14,7 @@ import { ColGroup, ParamTable } from "../ui.tsx";
 import { TRANSITION_DECISION_KEY, TRANSITION_HELP_KEY } from "../../lib/label-keys.ts";
 import { baselineErrorText } from "../../lib/execution-baseline-view.ts";
 import { useLocale, useTranslations } from "next-intl";
+import { formatInteger } from "../../lib/format.ts";
 import { resolveI18n } from "../../lib/execution-baseline-view.ts";
 import {
   applicableItems,
@@ -210,7 +211,7 @@ export function PostManagementPanel({ projectId }: { projectId: string }) {
                         <td className="tabular-nums">goal:{g.metric_key}</td>
                         <td>{g.label ?? g.metric_key}</td>
                         <td className="tabular-nums">
-                          {g.target_value.toLocaleString("ko-KR")} {goalDirectionText(g.direction, locale)}
+                          {formatInteger(g.target_value, locale)} {goalDirectionText(g.direction, locale)}
                         </td>
                         <td>
                           <span className={`status-chip ${m.cls}`}>
@@ -391,7 +392,7 @@ export function PostManagementPanel({ projectId }: { projectId: string }) {
             rows={[
               {
                 label: t("synergyCertificationCount"),
-                value: integ.synergy.certifications.toLocaleString("ko-KR"),
+                value: formatInteger(integ.synergy.certifications, locale),
                 unit: tc("countUnit"),
               },
               {
@@ -408,17 +409,17 @@ export function PostManagementPanel({ projectId }: { projectId: string }) {
               },
               {
                 label: t("keyTalentEmployment"),
-                value: integ.key_talent.active.toLocaleString("ko-KR"),
+                value: formatInteger(integ.key_talent.active, locale),
                 unit: tc("peopleUnit"),
               },
               {
                 label: t("regrettedAttrition"),
-                value: integ.key_talent.departed_regretted.toLocaleString("ko-KR"),
+                value: formatInteger(integ.key_talent.departed_regretted, locale),
                 unit: tc("peopleUnit"),
               },
               {
                 label: t("plannedRetirementsAndMoves"),
-                value: integ.key_talent.departed_planned.toLocaleString("ko-KR"),
+                value: formatInteger(integ.key_talent.departed_planned, locale),
                 unit: tc("peopleUnit"),
               },
               { label: t("keyTalentRetentionRate"), value: retentionText(integ.key_talent.retention_pct) },
@@ -431,7 +432,7 @@ export function PostManagementPanel({ projectId }: { projectId: string }) {
         <div className="mt-3" data-testid="pm-partnership">
           <h4 className="text-[length:var(--fs-body)] mb-1">{t("strategicAllianceMonitoringJvAnd")}</h4>
           <p className="text-[length:var(--fs-caption)] mb-1">
-            {t("recordedJvConditions")} {partner.jv_terms.toLocaleString("ko-KR")}
+            {t("recordedJvConditions")} {formatInteger(partner.jv_terms, locale)}
             {tc("countUnit")}
             {partner.review_cycle && (
               <span className="status-chip status-not-started ml-2">

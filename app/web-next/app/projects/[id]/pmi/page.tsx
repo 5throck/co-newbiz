@@ -6,7 +6,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { StageTabs } from "../../../../components/StageTabs.tsx";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { formatInteger } from "../../../../lib/format.ts";
 import { useConfirm } from "../../../../components/crud.tsx";
 import { api } from "../../../../lib/api.ts";
 import { bpToPercent } from "../../../../lib/post-management-view.ts";
@@ -50,6 +51,7 @@ export default function PmiPage() {
   const tr = useTranslations();
   const t = useTranslations("pages.projects.pmi");
   const tc = useTranslations("common");
+  const locale = useLocale();
   const params = useParams<{ id: string }>();
   const projectId = params.id;
   const { me } = useAuth();
@@ -310,7 +312,7 @@ export default function PmiPage() {
               {(certs ?? []).map((c) => (
                 <tr key={c.id}>
                   <td>
-                    {bpToPercent(c.run_rate_bp)} ({c.run_rate_bp.toLocaleString("ko-KR")}bp)
+                    {bpToPercent(c.run_rate_bp)} ({formatInteger(c.run_rate_bp, locale)}bp)
                   </td>
                   <td>{t("quartersCell", { n: c.sustained_quarters })}</td>
                   <td>{c.certified_by}</td>

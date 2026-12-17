@@ -6,6 +6,8 @@
  */
 import master from "./ksic-master.json";
 import { searchKsic, type KsicEntry } from "./ksic.ts";
+import { formatNumber, type Locale } from "./format.ts";
+import { intlTag } from "../i18n/config.ts";
 
 export const MD_TABS = ["ksic", "md_currency", "md_country", "md_source", "md_unit", "md_company"] as const;
 export type MdTab = (typeof MD_TABS)[number];
@@ -59,7 +61,7 @@ export interface SiMagnitudeNames {
  */
 export function formatSiFactor(value: number, locale: string, names?: SiMagnitudeNames): string {
   if (!Number.isFinite(value)) return "—";
-  const ko = locale.startsWith("ko");
+  const ko = intlTag(locale).toLowerCase().startsWith("ko");
   if (ko && names && Math.abs(value) >= 1e4) {
     const steps: Array<[number, string]> = [
       [1e12, names.jo],
@@ -67,8 +69,8 @@ export function formatSiFactor(value: number, locale: string, names?: SiMagnitud
       [1e4, names.man],
     ];
     for (const [size, name] of steps) {
-      if (Math.abs(value) >= size) return `${Number((value / size).toPrecision(6)).toLocaleString("ko-KR")}${name}`;
+      if (Math.abs(value) >= size) return `${formatNumber(Number((value / size).toPrecision(6)), "ko")}${name}`;
     }
   }
-  return Number(value.toPrecision(10)).toLocaleString(ko ? "ko-KR" : "en-US", { maximumFractionDigits: 10 });
+  return formatNumber(Number(value.toPrecision(10)), locale as Locale, { maximumFractionDigits: 10 });
 }

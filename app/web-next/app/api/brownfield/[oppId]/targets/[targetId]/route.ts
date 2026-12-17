@@ -10,6 +10,8 @@ import {
   updateTargetFields,
   type TargetRow,
 } from "../../../../../../lib/brownfield-targets.ts";
+import { catalogText } from "../../../../../../lib/localization/prose.ts";
+import { resolveRequestLocale } from "../../../../../../lib/request-locale.ts";
 
 const now = () => new Date().toISOString();
 
@@ -59,6 +61,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ opp
   });
   if (denied) return denied;
   const { oppId, targetId } = await params;
+  const locale = await resolveRequestLocale(request, auth.auth, { db: getDb() });
   const body = (await request.json().catch(() => null)) as {
     states?: Record<string, string>;
     gate_evaluation_id?: string;
@@ -124,7 +127,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ opp
   insertTargetEvidence(db, {
     targetId,
     kind: "screening",
-    title: `사전 검토 판정 확정 — ${Object.keys(states).length}건`,
+    title: catalogText(locale, "components.routeTexts.screeningConfirmed", { count: Object.keys(states).length }),
     detail:
       Object.entries(states)
         .map(([itemId, v]) => `${itemId} ${v}`)

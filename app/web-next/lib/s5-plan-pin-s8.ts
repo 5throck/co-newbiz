@@ -15,6 +15,7 @@ import type { effectiveAssumptions } from "./investment-vectors.ts";
 import { parsePinSnapshot, s5PinFragmentOfNote, s5PlanHashOf } from "./s5-plan-pin.ts";
 import type { InvestmentVectorsInput } from "./investment-vectors.ts";
 import type { Database, SQLQueryBindings } from "bun:sqlite";
+import { catalogText } from "./localization/prose.ts";
 
 /** Structural subset of bun:sqlite Database (resolveBusinessCaseParams takes the loose form). */
 export type LooseDb = {
@@ -178,7 +179,11 @@ export interface S5PinStatus {
   label: string;
 }
 
-const LABEL: Record<S5PinState, string> = { not_applicable: "", in_effect: "S5 고정 참조 최신", stale: "재평가 필요" };
+const LABEL: Record<S5PinState, string> = {
+  not_applicable: "",
+  in_effect: catalogText("ko", "components.s5PlanPinS8.stateLabel.in_effect"),
+  stale: catalogText("ko", "components.s5PlanPinS8.stateLabel.stale"),
+};
 
 /**
  * Stale state of a project's pin. Reads only: the live S5 source (hash), the confirmed S5 runs and

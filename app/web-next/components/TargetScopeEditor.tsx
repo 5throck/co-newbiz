@@ -25,6 +25,7 @@ import { getRegionTaxonomyEntry } from "../lib/region-taxonomy.ts";
 import type { extractSizingVersionScope } from "../lib/anchor-scope.ts";
 import { checkSegmentReferences } from "../lib/market-sizing.ts";
 import { useLocale, useTranslations } from "next-intl";
+import { formatNumber } from "../lib/format.ts";
 
 /** Reference row of the LINKED S1 analysis/version. */
 export interface LinkedSizingReference {
@@ -325,7 +326,7 @@ export function TargetScopeEditor({
             ({SCOPE_UNIT_BASIS_CAPTION})
           </span>
           {linked.anchor_value_krw_m != null &&
-            t("anchorValueP1KrwM", { p1: linked.anchor_value_krw_m.toLocaleString() })}
+            t("anchorValueP1KrwM", { p1: formatNumber(linked.anchor_value_krw_m, locale) })}
           {linked.confidence_grade && t("confidenceP1", { p1: linked.confidence_grade })}
         </div>
       ) : (

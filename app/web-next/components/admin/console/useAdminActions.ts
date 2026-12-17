@@ -2,7 +2,8 @@
 
 // Split from components/admin/AdminConsole.tsx (Wave U-3 decomposition); behavior unchanged.
 import { useModalFocus } from "../../../lib/use-modal-focus.ts";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { formatInteger } from "../../../lib/format.ts";
 import { useState, type FormEvent } from "react";
 import { api, ApiError, type ScheduleJobCreate, type ScheduleJobRow } from "../../../lib/api.ts";
 import { useToast } from "../../ui.tsx";
@@ -17,6 +18,7 @@ export interface ScheduleJobUpdate {
 
 export function useAdminActions(prev: ReturnType<typeof useAdminData>) {
   const t = useTranslations("admin.actions");
+  const locale = useLocale();
   const { toast } = useToast();
   const {
     setNotice,
@@ -268,7 +270,7 @@ export function useAdminActions(prev: ReturnType<typeof useAdminData>) {
     const handling = dbOverview?.tables.find((x) => x.table === tableKey.trim())?.handling;
     if (handling === "archive_then_delete" || handling === "delete_only") {
       // Irreversible once the scheduled job runs — state the count and require confirmation.
-      const count = preview.state === "ready" && preview.count !== null ? preview.count.toLocaleString() : "?";
+      const count = preview.state === "ready" && preview.count !== null ? formatInteger(preview.count, locale) : "?";
       confirm(
         t("retentionDeleteConfirmTitle", { p1: tableKey.trim() }),
         () => {

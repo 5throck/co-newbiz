@@ -10,6 +10,8 @@ import { badRequest, notFound, ok } from "../../../../../lib/envelope.ts";
 import { visibleProject } from "../../../../../lib/project-visibility.ts";
 import { listEligibleStatementFacts } from "../../../../../lib/financial-statement-facts.ts";
 import { deriveStatementFinancialAnalysis } from "../../../../../lib/company-financials.ts";
+import { catalogText } from "../../../../../lib/localization/prose.ts";
+import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
 import {
   computeMissingStatementAccounts,
   currencyConsistency,
@@ -23,6 +25,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const project = visibleProject(auth.auth, id, { includeClosed: true, includeDeleted: true });
   if (!project) return notFound();
   const db = getDb();
+  const locale = await resolveRequestLocale(request, auth.auth, { db });
   const p = db.query("SELECT company_id, track, subject_company_rationale FROM md_project WHERE id = ?").get(id) as
     | { company_id: string | null; track: string | null; subject_company_rationale: string | null }
     | undefined;
@@ -142,7 +145,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       available: provenance.length > 0,
       status: provenance.length > 0 ? "available" : "not_available",
       reason_code: provenance.length > 0 ? null : (linkFailure?.last_failure_code ?? null),
-      reason: provenance.length > 0 ? null : (linkFailure?.last_failure_detail ?? "재무 공시 미확보"),
+      reason:
+        provenance.length > 0
+          ? null
+          : (linkFailure?.last_failure_detail ?? catalogText(locale, "errors.codes.financial_disclosure_missing")),
       facts: provenance,
       missing,
       metrics: {

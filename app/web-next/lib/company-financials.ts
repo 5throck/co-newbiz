@@ -8,6 +8,11 @@
 import type { DartFinancials } from "./dart-client.ts";
 import { isRatioEligible, listEligibleStatementFacts, type StatementFactInput } from "./financial-statement-facts.ts";
 import type { FinancialSourceReasonCode } from "./financial-source-reason-codes.ts";
+import { catalogText } from "./localization/prose.ts";
+
+function cf(locale: string, suffix: string, params: Record<string, string | number> = {}): string {
+  return catalogText(locale, `components.companyFinancials.${suffix}`, params);
+}
 
 export interface FinancialSeriesPoint {
   year: string;
@@ -39,25 +44,23 @@ export interface FinancialAnalysis {
 }
 
 /** Korean DART account names → canonical series keys (first match wins). */
-const ALIASES: Array<{ key: FinancialSeries["key"]; label: string; names: string[] }> = [
+const ALIASES: Array<{ key: FinancialSeries["key"]; names: string[] }> = [
   {
     key: "revenue",
-    label: "매출액",
     names: ["매출액", "영업수익", "수익(매출액)", "매출채권 및 미수금 제외 영업수익"],
   },
-  { key: "operatingProfit", label: "영업이익", names: ["영업이익", "영업이익(손실)"] },
+  { key: "operatingProfit", names: ["영업이익", "영업이익(손실)"] },
   {
     key: "netIncome",
-    label: "당기순이익",
     names: ["당기순이익", "당기순이익(손실)", "반기순이익", "분기순이익", "지배기업 소유주지분 순이익"],
   },
-  { key: "totalEquity", label: "자본총계", names: ["자본총계", "지배기업 소유주지분 자본"] },
-  { key: "totalDebt", label: "부채총계", names: ["부채총계"] },
+  { key: "totalEquity", names: ["자본총계", "지배기업 소유주지분 자본"] },
+  { key: "totalDebt", names: ["부채총계"] },
 ];
 
 const r4 = (v: number): number => Math.round(v * 10000) / 10000;
 
-export function deriveFinancialAnalysis(dart: DartFinancials): FinancialAnalysis {
+export function deriveFinancialAnalysis(dart: DartFinancials, locale = "ko"): FinancialAnalysis {
   const out: FinancialAnalysis = {
     available: false,
     years: [],
@@ -67,7 +70,9 @@ export function deriveFinancialAnalysis(dart: DartFinancials): FinancialAnalysis
     notes: [],
   };
   if (!dart.found || !dart.items?.length) {
-    out.notes.push(dart.error ? `DART 미입수 — ${dart.error}` : "DART 데이터 없음");
+    out.notes.push(
+      dart.error ? cf(locale, "note.dartFetchFailed", { error: dart.error }) : cf(locale, "note.dartNoData"),
+    );
     return out;
   }
   const items = dart.items as Array<{ name: string; value: number; unit?: string; year?: string }>;
@@ -81,12 +86,12 @@ export function deriveFinancialAnalysis(dart: DartFinancials): FinancialAnalysis
     if (u.includes("백만")) return v / 100; // 백만원 → 억원
     return v; // 억원 (기본)
   };
-  if (units.length > 1) out.notes.push(`단위 혼합 감지(${units.join(", ")}) — 억원 기준으로 정규화했습니다.`);
-  else if (units[0]?.toUpperCase() === "KRW") out.notes.push("DART 원 단위(KRW)를 억원으로 환산해 표시합니다.");
+  if (units.length > 1) out.notes.push(cf(locale, "note.mixedUnits", { units: units.join(", ") }));
+  else if (units[0]?.toUpperCase() === "KRW") out.notes.push(cf(locale, "note.krwConverted"));
 
   const years = [...new Set(items.map((i) => i.year ?? "").filter(Boolean))].sort();
   if (years.length === 0) {
-    out.notes.push("연도 태그가 없는 단일 연도 데이터 — 추세 분석 불가, 당해 연도 값만 표시");
+    out.notes.push(cf(locale, "note.noYearTag"));
     return out;
   }
   out.years = years;
@@ -94,8 +99,9 @@ export function deriveFinancialAnalysis(dart: DartFinancials): FinancialAnalysis
 
   for (const alias of ALIASES) {
     const matched = items.filter((i) => alias.names.includes(i.name));
+    const label = cf(locale, `series.${alias.key}`);
     if (matched.length === 0) {
-      out.missingAccounts.push(alias.label);
+      out.missingAccounts.push(label);
       continue;
     }
     // Dedup: keep the first item per account+year. Since dart-client v1.3.0 one
@@ -109,7 +115,7 @@ export function deriveFinancialAnalysis(dart: DartFinancials): FinancialAnalysis
     }
     out.series.push({
       key: alias.key,
-      label: alias.label,
+      label,
       points: years.map((y) => ({ year: y, value: byYear.get(y) ?? null })),
     });
   }
@@ -144,10 +150,10 @@ export function deriveFinancialAnalysis(dart: DartFinancials): FinancialAnalysis
     row.roe = eqY !== undefined && niY !== undefined ? r4(niY / eqY) : null;
     out.ratios.push(row);
   }
-  if (dart.fsDiv === "BFS") out.notes.push("연결재무제표 미제출 — 개별(BFS) 기준");
-  if (dart.fsDiv === "mixed")
-    out.notes.push("연결·개별 재무제표가 혼합되어 있습니다 — 연도별 작성 기준이 다릅니다 (연도별 표기 참조)");
-  if (dart.integrity === "warning") out.notes.push(`합산 검증 경고: ${(dart.integrityNotes ?? []).join("; ")}`);
+  if (dart.fsDiv === "BFS") out.notes.push(cf(locale, "note.bfsOnly"));
+  if (dart.fsDiv === "mixed") out.notes.push(cf(locale, "note.mixedFsDiv"));
+  if (dart.integrity === "warning")
+    out.notes.push(cf(locale, "note.integrityWarning", { notes: (dart.integrityNotes ?? []).join("; ") }));
   return out;
 }
 

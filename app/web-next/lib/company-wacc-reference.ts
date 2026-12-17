@@ -2,6 +2,7 @@
 // payload (design 2026-10-11-company-financials-wacc-reference-fix).
 // Pure: no DB access, no writes.
 import type { WaccReference, ReferenceEntry } from "../../../db/lib/wacc-reference.ts";
+import { catalogText } from "./localization/prose.ts";
 
 /** ECOS 721Y001 DATA_VALUE is stored as percent points (2.85 = 2.85%);
  *  the adapter parses it with Number() and declares unitCode "percent". */
@@ -73,7 +74,7 @@ export function toCompanyWaccReferencePayload(
   if (!mapped.has("beta_levered")) {
     mapped.set("beta_levered", {
       key: "beta_levered",
-      label: "베타 (레버드)",
+      label: catalogText("ko", "components.companyWaccReference.betaLabel"),
       value: null,
       unit: "multiple",
       as_of: null,

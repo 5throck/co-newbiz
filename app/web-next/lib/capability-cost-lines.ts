@@ -25,7 +25,7 @@ import {
   type StaffingDuplicateWarning,
   type StaffingPlanView,
 } from "./staffing-plan.ts";
-import { formatNumber, type Locale } from "./format.ts";
+import { formatFixed, formatNumber, type Locale } from "./format.ts";
 import { catalogText } from "./localization/prose.ts";
 
 function ccl(locale: string | null | undefined, suffix: string, params: Record<string, string | number> = {}): string {
@@ -451,7 +451,10 @@ export const capabilityEndYearOf = (startYear: number, monthsToAttain: number | 
 export const eokOf = (krwM: number): number => Math.round((krwM / 100) * 100) / 100;
 /** Stored line amount (억, exact): 1 억 = 100 백만원. */
 export const exactEokOf = (krwM: number): number => krwM / 100;
-export const formatEok = (krwM: number): string => `${eokOf(krwM).toFixed(2)}억`;
+export const formatEok = (krwM: number, locale: Locale | string = "ko"): string =>
+  catalogText(locale ?? "ko", "format.krwEokValue", {
+    value: formatFixed(eokOf(krwM), 2, locale, { useGrouping: false }),
+  });
 
 // ADR-0173 amendment 2026-10-15 (decider): the S5 investment section shows and stores 백만원 (KRW million) everywhere.
 /** Every line written from now on carries this marker; a line without it is legacy (amount in 억). */
@@ -465,7 +468,9 @@ export const lineAmountKrwM = (l: { amount?: unknown; amountUnit?: unknown }): n
 };
 /** "1,250백만원" (up to 2 decimals, thousands separators). */
 export const formatKrwM = (krwM: number, locale: Locale | string = "ko"): string =>
-  `${formatNumber(Math.round(krwM * 100) / 100, locale, { maximumFractionDigits: 2 })}백만원`;
+  catalogText(locale ?? "ko", "format.krwMValue", {
+    value: formatNumber(Math.round(krwM * 100) / 100, locale, { maximumFractionDigits: 2 }),
+  });
 
 // ── Manual line units (amountUnitConfirmed model, decider 2026-10-15) ────────
 // A stored/posted manual line is CONFIRMED only when a human explicitly picked its unit in the UI
@@ -483,10 +488,14 @@ const KRW_UNIT_TO_KRW_M: Record<KrwAmountUnit, number> = { krw: 1e-6, krw_k: 1e-
 const isKrwUnit = (u: unknown): u is KrwAmountUnit => typeof u === "string" && u in KRW_UNIT_TO_KRW_M;
 export const isFxUnit = (u: unknown): u is FxAmountUnit => u === "fx_m" || u === "fx_eok";
 export const isKnownAmountUnit = (u: unknown): u is AmountUnit => isKrwUnit(u) || isFxUnit(u);
-/** UI label of a unit; the fx labels need the line currency (e.g. "백만 USD"). */
-export const amountUnitLabel = (u: AmountUnit, currency = "USD"): string => {
-  if (isKrwUnit(u)) return { krw: "원", krw_k: "천원", krw_m: "백만원", krw_eok: "억원" }[u];
-  return u === "fx_m" ? `백만 ${currency}` : `억 ${currency}`;
+/** UI label of a unit in the viewer's locale; the fx labels need the line currency (e.g. "백만 USD"). */
+export const amountUnitLabel = (u: AmountUnit, currency = "USD", locale: Locale | string = "ko"): string => {
+  const key = isKrwUnit(u)
+    ? ({ krw: "krw", krw_k: "krwK", krw_m: "krwM", krw_eok: "krwEok" } as const)[u]
+    : u === "fx_m"
+      ? "fxM"
+      : "fxEok";
+  return catalogText(locale ?? "ko", `format.amountUnit.${key}`, { currency });
 };
 
 /** Manual line shape as the UI holds it and the route stores it. Optional = unset, shown as "선택". */

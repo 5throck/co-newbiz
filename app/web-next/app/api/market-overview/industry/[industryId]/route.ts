@@ -8,6 +8,8 @@ import { fail, notFound, ok, badRequest } from "../../../../../lib/envelope.ts";
 import { matchChainCandidates, relationForIndustry } from "../../../../../lib/value-chain-proposals.ts";
 import { parseKsicInput } from "../../../../../lib/ksic.ts";
 import { weightedMeanCagrOfCells } from "../../../../../lib/market-sizing.ts";
+import { catalogText } from "../../../../../lib/localization/prose.ts";
+import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
 import { classifyStoredVersionGrounding } from "../../../../../lib/s1-grounding.ts";
 import { latestCompletedS1 } from "../../../../../lib/s1-reference.ts";
 import { isAutoManagedNameEn, validateExplicitNameEn } from "../../../../../lib/industry-name-en.ts";
@@ -66,6 +68,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ indu
   if (denied) return denied;
   const { industryId } = await params;
   const db = getDb();
+  const locale = await resolveRequestLocale(request, auth.auth, { db });
 
   const industry = db
     .query("SELECT id, name_ko, name_en, ksic_code, naics_code FROM md_industry WHERE id = ?")
@@ -134,7 +137,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ indu
         const matrix = (JSON.parse(relatedLatestPayload) as { matrix?: SizingMatrixShape }).matrix;
         driverSensitivities.push({
           driver_id: `demand-${relatedIndustry.id}`,
-          driver_label: `수요산업: ${relatedIndustry.name_ko}`,
+          driver_label: catalogText(locale, "components.routeTexts.industryDemandDriver", {
+            name: relatedIndustry.name_ko,
+          }),
           sensitivity: sensitivityOf(matrix),
           lag_months: 0,
           region_code: null,
@@ -158,19 +163,24 @@ export async function GET(request: Request, { params }: { params: Promise<{ indu
           // 없으면 sensitivity는 null(미측정)이다 — 0으로 채우면 "성장률 0%"라는 거짓 주장이 된다.
           // 레거시 매트릭스(segments 없음)의 축 기본값은 종전과 같은 3세그먼트를 유지한다.
           const segs = matrix?.segments ?? [
-            { code: "construction", label: "건설" },
-            { code: "mining", label: "광산" },
-            { code: "other", label: "기타" },
+            {
+              code: "construction",
+              label: catalogText(locale, "components.routeTexts.industryLegacySegment.construction"),
+            },
+            { code: "mining", label: catalogText(locale, "components.routeTexts.industryLegacySegment.mining") },
+            { code: "other", label: catalogText(locale, "components.routeTexts.industryLegacySegment.other") },
           ];
           for (const seg of segs) {
             driverSensitivities.push({
               driver_id: `derived-${seg.code}`,
-              driver_label: `수요 규모 (${seg.label})`,
+              driver_label: catalogText(locale, "components.routeTexts.industryDemandDerived", {
+                label: seg.label,
+              }),
               sensitivity: sensitivityOf(cellsOfSegment(matrix, seg.code)),
               lag_months: 0,
               region_code: null,
               segment_code: seg.code,
-              evidence_ref: "market-sizing-pipeline — 세그먼트 통합 CAGR 기반 파생 민감도 (권역 가중 평균)",
+              evidence_ref: catalogText(locale, "components.routeTexts.industryDemandEvidence"),
             });
           }
         } catch {
@@ -576,6 +586,7 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
   const ctx = auth.auth;
   const { industryId } = await params;
   const db = getDb();
+  const locale = await resolveRequestLocale(request, auth.auth, { db });
 
   const industry = db.query("SELECT id, name_ko FROM md_industry WHERE id = ?").get(industryId) as {
     id: string;

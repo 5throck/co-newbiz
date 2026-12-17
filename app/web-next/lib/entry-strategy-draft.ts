@@ -22,6 +22,7 @@ import { FAILURE_LABEL, runJsonBatches, type FailureCategory, type LlmCall } fro
 import { renderPrompt } from "./prompts.ts";
 import { defaultLocale, isLocale, type Locale } from "../i18n/config.ts";
 import { stageText } from "./stage-prose.ts";
+import ENTRY_ALIASES from "./entry-strategy-aliases.json";
 
 export const ENTRY_BASIS_CAP = 300;
 export const ENTRY_REASON_CAP = 200;
@@ -64,14 +65,14 @@ function parseMode(v: unknown): EntryMode | null {
     .replace(/[\s_\-*]+/g, "");
   if ((ENTRY_MODES as string[]).includes(t)) return t as EntryMode;
   for (const k of ENTRY_MODES) if (ENTRY_MODE_LABEL[k].replace(/\s/g, "") === t) return k;
-  return t === "영입" ? "hire" : null;
+  return t === ENTRY_ALIASES.hire ? "hire" : null;
 }
 
 /** Normalizes one raw item: valid unique modes only, exactly one main, caps, PII scrub, a mode without a reason is dropped. */
 export function normalizeEntryProposal(raw: unknown): EntryStrategyProposal | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const r = raw as Record<string, unknown>;
-  const rawModes = pick(r, "modes", "진출방식");
+  const rawModes = pick(r, "modes", ENTRY_ALIASES.modes);
   const seen = new Set<EntryMode>();
   const modes: EntryStrategyProposal["modes"] = [];
   let mainAsked: EntryMode | null = null;
@@ -79,7 +80,7 @@ export function normalizeEntryProposal(raw: unknown): EntryStrategyProposal | nu
     const o = (typeof it === "string" ? { mode: it } : it) as Record<string, unknown> | null;
     if (!o || typeof o !== "object") continue;
     const mode = parseMode(o.mode ?? o.key ?? o.name);
-    const reason = text(o.reason ?? o.사유 ?? o.basis, ENTRY_REASON_CAP);
+    const reason = text(o.reason ?? o[ENTRY_ALIASES.reason] ?? o.basis, ENTRY_REASON_CAP);
     if (!mode || seen.has(mode) || !reason) continue; // a mode without a reason is never fabricated into a proposal
     seen.add(mode);
     modes.push({ mode, main: false, reason });
@@ -94,10 +95,10 @@ export function normalizeEntryProposal(raw: unknown): EntryStrategyProposal | nu
     if (!found) throw new Error(`normalized mode '${mode}' is missing from the proposal`);
     return { ...found, main: mode === norm.main };
   });
-  const b = pick(r, "basis", "근거출처");
+  const b = pick(r, "basis", ENTRY_ALIASES.basis);
   const bo = (b && typeof b === "object" && !Array.isArray(b) ? b : {}) as Record<string, unknown>;
   const bs = typeof b === "string" ? text(b, ENTRY_BASIS_CAP) : "";
-  const cautionsRaw = pick(r, "cautions", "주의");
+  const cautionsRaw = pick(r, "cautions", ENTRY_ALIASES.cautions);
   const cautions = (Array.isArray(cautionsRaw) ? cautionsRaw : [])
     .map((c) => text(c, 200))
     .filter(Boolean)
@@ -105,13 +106,13 @@ export function normalizeEntryProposal(raw: unknown): EntryStrategyProposal | nu
   const conf = String(r.confidence ?? "").toLowerCase();
   const proposal: EntryStrategyProposal = {
     modes: finalModes,
-    rationale: multiline(pick(r, "rationale", "선택 근거", "근거"), ENTRY_RATIONALE_CAP),
-    alternatives: multiline(pick(r, "alternatives", "대안", "검토 대안"), ENTRY_ALTERNATIVES_CAP),
+    rationale: multiline(pick(r, "rationale", ...ENTRY_ALIASES.rationale), ENTRY_RATIONALE_CAP),
+    alternatives: multiline(pick(r, "alternatives", ...ENTRY_ALIASES.alternatives), ENTRY_ALTERNATIVES_CAP),
     basis: {
       modes: text(bo.modes, ENTRY_BASIS_CAP) || (finalModes.length > 0 ? bs : "") || undefined,
       rationale: text(bo.rationale, ENTRY_BASIS_CAP) || undefined,
       alternatives: text(bo.alternatives, ENTRY_BASIS_CAP) || undefined,
-      assumption: text(bo.assumption ?? bo.estimate ?? bo.가정, ENTRY_BASIS_CAP) || undefined,
+      assumption: text(bo.assumption ?? bo.estimate ?? bo[ENTRY_ALIASES.assumption], ENTRY_BASIS_CAP) || undefined,
     },
     cautions,
     ...(conf === "low" || conf === "medium" || conf === "high"

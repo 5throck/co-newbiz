@@ -21,6 +21,7 @@
 // Everything with a key but fewer than 2 members is simply not a group;
 // members with NO key surface in the na bucket, never force-grouped.
 
+import { compareLocalizedText } from "./format.ts";
 import { opportunityStatusHref } from "./deal-links.ts";
 
 export type OverlapTier = "exact" | "name_prefix";
@@ -116,6 +117,8 @@ export interface OverlapInput {
   industries: Map<string, OverlapIndustry>;
   /** Route-computed count of promoted live opportunities whose project is not visible to the caller. Default 0. */
   hiddenPromotedOpportunities?: number;
+  /** Viewer/request locale for display-name ordering (default "ko"). */
+  locale?: string;
 }
 
 /**
@@ -243,7 +246,7 @@ export function buildPortfolioOverlap(input: OverlapInput): PortfolioOverlapResu
     if (a.tier !== b.tier) return a.tier === "exact" ? -1 : 1;
     const al = a.tier === "exact" ? (a.industry?.name_ko ?? "") : (a.key_label ?? "");
     const bl = b.tier === "exact" ? (b.industry?.name_ko ?? "") : (b.key_label ?? "");
-    return al.localeCompare(bl, "ko");
+    return compareLocalizedText(al, bl, input.locale ?? "ko");
   });
 
   // Deterministic na ordering (prefix leftovers append after empty-scope

@@ -9,12 +9,12 @@ import type { TranslatorFn } from "../i18n/config.ts";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../lib/api.ts";
-import { formatPct } from "../lib/format.ts";
+import { formatDate, formatNumber, formatPct } from "../lib/format.ts";
 import TargetSelector, { type AnalysisTarget } from "./TargetSelector.tsx";
 import { resolveTargetScope } from "../lib/target-default.ts";
 import { useAuth } from "../lib/auth-client.tsx";
 import { canWriteProject } from "../lib/project-write-access.ts";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { StatementProvenancePanel } from "./StatementProvenancePanel.tsx";
 import type { ProvenanceFactViewInput, MissingStatementAccountViewInput } from "../lib/statement-provenance-view.ts";
 
@@ -55,12 +55,13 @@ interface CompanyRow {
 // Financial ratios arrive as fractions (0.218 = 21.8%); the shared helper owns
 // the precision and renders a missing ratio as an em dash (number-format.md).
 const pct = (v: number | null): string => formatPct(v);
-const eok = (v: number | null, t: TranslatorFn): string =>
-  v === null ? "N/A" : t("p1HundredMillions", { p1: (v / 1e8).toLocaleString("ko-KR", { maximumFractionDigits: 0 }) });
+const eok = (v: number | null, t: TranslatorFn, locale: string): string =>
+  v === null ? "N/A" : t("p1HundredMillions", { p1: formatNumber(v / 1e8, locale, { maximumFractionDigits: 0 }) });
 
 export function FinancialAnalysisPanel({ projectId }: { projectId: string }) {
   const t = useTranslations("components.financialAnalysis.panel");
   const tc = useTranslations("common");
+  const locale = useLocale();
   const { me } = useAuth();
   const canAct = canWriteProject(me?.role);
   const [view, setView] = useState<View | null>(null);
@@ -192,7 +193,7 @@ export function FinancialAnalysisPanel({ projectId }: { projectId: string }) {
                   }
                 >
                   {company.latest_sync_at
-                    ? t("syncedP1", { p1: new Date(company.latest_sync_at).toLocaleDateString("ko-KR") })
+                    ? t("syncedP1", { p1: formatDate(company.latest_sync_at, locale) })
                     : t("notSyncedSyncOnThe")}
                 </span>
               </div>
@@ -202,7 +203,7 @@ export function FinancialAnalysisPanel({ projectId }: { projectId: string }) {
                     {t("revenueLatestYear")}
                   </div>
                   <div className="font-extrabold text-[1.1rem] tabular-nums">
-                    {eok(company.metrics.revenue_latest, t)}
+                    {eok(company.metrics.revenue_latest, t, locale)}
                   </div>
                   <div className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
                     {t("priorYear")}{" "}

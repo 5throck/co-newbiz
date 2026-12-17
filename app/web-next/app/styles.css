@@ -605,6 +605,11 @@
     color: var(--muted-fg);
     font-size: var(--fs-body);
   }
+  .glossary-fallback-note {
+    color: var(--muted-fg);
+    font-size: var(--fs-body);
+    font-style: italic;
+  }
 
   /* --- source tooltip (FR-SYS-03) --- */
   .source-figure-wrap {

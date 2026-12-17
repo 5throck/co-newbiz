@@ -88,13 +88,6 @@ export interface S5SimStatus {
   label: string;
 }
 
-const LABEL: Record<S5SimState, string> = {
-  not_applicable: "",
-  none: "투자 불확실성 미반영 (S5 시뮬레이션 없음)",
-  in_effect: "S5 투자 시뮬레이션 반영",
-  stale: "재평가 필요",
-};
-
 /**
  * Staleness of the latest S8 s5_plan case against the S5 simulation. Reads the project's most recent
  * s5_plan valuation_simulation note; never recomputes anything. `not_applicable` when no s5_plan case

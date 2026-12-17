@@ -15,6 +15,7 @@
 // validator below.
 import { LEGACY_TARGET_SCOPE_CODES, resolveCountryRegion, resolveLegacyScopeCode } from "./geo-bridge.ts";
 import { isKnownCountryIso2 } from "./country-taxonomy.ts";
+import { catalogText } from "./localization/prose.ts";
 
 export const TARGET_SCOPE_REGIONS = ["kr", "we", "ee", "ru", "na", "cn", "sea", "sa", "af", "me", "worldwide"] as const;
 export type TargetScopeRegion = (typeof TARGET_SCOPE_REGIONS)[number];
@@ -26,9 +27,9 @@ export const TARGET_SCOPE_UNIT_BASES = ["krw_m_year", "units_year", "usd_m_year"
 export type TargetScopeUnitBasis = (typeof TARGET_SCOPE_UNIT_BASES)[number];
 
 export const TARGET_SCOPE_UNIT_BASIS_LABEL: Record<TargetScopeUnitBasis, string> = {
-  krw_m_year: "연매출 (백만원/년)",
-  units_year: "판매대수 (대/년)",
-  usd_m_year: "연매출 (백만 USD/년)",
+  krw_m_year: catalogText("ko", "components.targetScope.unitBasis.krw_m_year"),
+  units_year: catalogText("ko", "components.targetScope.unitBasis.units_year"),
+  usd_m_year: catalogText("ko", "components.targetScope.unitBasis.usd_m_year"),
 };
 
 /** ADR-0181 amendment (2026-10-18, decider feedback): the anchor unit may
@@ -44,15 +45,16 @@ export function isKnownUnitBasis(v: string): boolean {
 
 /** Label for any declared unit basis, including the multi-currency/scale
  *  patterns (fallback = the raw declaration). */
-export function unitBasisLabel(v: string | null | undefined): string {
-  if (!v) return "미선언";
-  const known = (TARGET_SCOPE_UNIT_BASIS_LABEL as Record<string, string>)[v];
-  if (known) return known;
+export function unitBasisLabel(v: string | null | undefined, locale = "ko"): string {
+  if (!v) return catalogText(locale, "components.targetScope.unitUndeclared");
+  if ((TARGET_SCOPE_UNIT_BASES as readonly string[]).includes(v)) {
+    return catalogText(locale, `components.targetScope.unitBasis.${v}`);
+  }
   const m = v.match(/^([a-z]{3})_([mb])_year$/);
   if (m) {
     const ccy = m[1].toUpperCase();
-    const scale = m[2] === "b" ? "십억" : "백만";
-    return `연매출 (${scale} ${ccy}/년)`;
+    const scale = catalogText(locale, `components.targetScope.${m[2] === "b" ? "unitBasisScaleB" : "unitBasisScaleM"}`);
+    return catalogText(locale, "components.targetScope.unitBasisGeneric", { scale, ccy });
   }
   return v;
 }
@@ -60,7 +62,7 @@ export function unitBasisLabel(v: string | null | undefined): string {
 /** Slice 4 (design §5.2, OD-3): caption shown next to unit_basis once it
  *  renders as DATA inside the linked-S1 reference strip. The strip shows the
  *  value the PUT body carries — it must never read as an absolute input. */
-export const SCOPE_UNIT_BASIS_CAPTION = "앵커의 단위 구분 — 절대값 입력이 아닙니다";
+export const SCOPE_UNIT_BASIS_CAPTION = catalogText("ko", "components.targetScope.scopeCaption");
 
 /** ADR-0181 amendment (2026-10-18): resolve the anchor's DECLARED unit — the
  *  person-saved scope wins, then the LINKED version's declared unit_basis.

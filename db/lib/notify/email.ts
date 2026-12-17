@@ -1,4 +1,8 @@
-// @version 1.0.0
+// @version 1.1.0
+// 1.1.0 (ADR-0230 / design 2026-12-16-llm-output-locale): email templates, severity labels and
+// action/footer text render from the shared locale catalogs (`notifications.email.*`,
+// `notifications.severity.*`) in the recipient's resolved locale (registry-validated, default ko);
+// NotifyView.locale is a validated locale string instead of the closed ko/en union.
 /**
  * Email transport for notification delivery (ADR-0189/0190, scheduled-jobs design section 13.1, phase P3 row 2).
  *
@@ -15,6 +19,7 @@
  */
 import nodemailer from "nodemailer";
 import { scrubSecrets } from "../secret-scrubber.ts";
+import { notifyMessage, notifySeverityLabel, resolveNotifyLocale } from "./locale.ts";
 
 /**
  * The ONLY data shape the email and webhook transports may render (design section 13.1 content rule, ADR-0190
@@ -33,7 +38,8 @@ export type NotifyView = {
   projectCode?: string;
   projectName?: string;
   deepLink?: string;
-  locale?: "ko" | "en";
+  /** Validated against app/web-next/i18n/locales.json; default ko (design Q7). */
+  locale?: string;
 };
 
 export type SmtpTlsMode = "starttls" | "tls" | "none";
@@ -210,14 +216,6 @@ export function maskAddress(addr: string): string {
   return `${local.slice(0, 1)}***@${domain}`;
 }
 
-const SEVERITY_LABEL: Record<NotifyView["severity"], { ko: string; en: string }> = {
-  opportunity: { ko: "기회", en: "Opportunity" },
-  warning: { ko: "주의", en: "Warning" },
-  urgent: { ko: "긴급", en: "Urgent" },
-  info: { ko: "알림", en: "Info" },
-  ops: { ko: "운영", en: "Ops" },
-};
-
 /** Shared by the digest renderer (scripts/co-newbiz/jobs/notify-digest.ts) — every interpolated value must pass through it. */
 export function escapeHtml(s: string): string {
   return s.replace(
@@ -227,61 +225,51 @@ export function escapeHtml(s: string): string {
 }
 
 /**
- * Render the email subject/text/html from a NotifyView. ko/en templates selected by view.locale (default ko);
+ * Render the email subject/text/html from a NotifyView. Every locale-varying string comes from the shared
+ * `notifications.email.*` catalogs in the recipient's resolved locale (registry-validated, default ko);
  * plain text + minimal inline-styled HTML, no external assets. Only NotifyView fields may be interpolated —
  * the content rule (MNPI) forbids figures, valuations and document excerpts in email bodies.
  */
 export function renderEmailBody(view: NotifyView): { subject: string; text: string; html: string } {
-  const locale = view.locale === "en" ? "en" : "ko";
-  const sev = SEVERITY_LABEL[view.severity]?.[locale] ?? view.severity;
+  const locale = resolveNotifyLocale(view.locale);
+  const sev = notifySeverityLabel(view.severity, locale);
   const project = [view.projectCode, view.projectName].filter(Boolean).join(" · ");
   const link = view.deepLink;
+  const msg = (key: string, params: Record<string, string | number> = {}): string =>
+    notifyMessage(locale, `notifications.email.${key}`, params);
+  const severityPrefix = msg("severityPrefix");
+  const triggerPrefix = msg("triggerPrefix");
+  const projectPrefix = msg("projectPrefix");
 
-  if (locale === "en") {
-    const subject = `[co-newbiz] ${sev}: ${view.title}`;
-    const lines = [
-      view.title,
-      `Severity: ${sev} | Trigger: ${view.triggerType}`,
-      project ? `Project: ${project}` : null,
-      link ? `Open: ${link}` : null,
-      "",
-      "This notification carries no figures or document content. The full payload is visible in the app only.",
-    ].filter((l): l is string => l !== null);
-    const text = lines.join("\n");
-    const html = [
-      `<div style="font-family:sans-serif;font-size:14px;color:#1a1a1a">`,
-      `<p style="margin:0 0 4px"><strong>${escapeHtml(view.title)}</strong></p>`,
-      `<p style="margin:0 0 4px;color:#555">Severity: ${escapeHtml(sev)} &nbsp;|&nbsp; Trigger: ${escapeHtml(view.triggerType)}</p>`,
-      project ? `<p style="margin:0 0 4px">Project: ${escapeHtml(project)}</p>` : null,
-      link ? `<p style="margin:0 0 8px"><a href="${escapeHtml(link)}">Open in co-newbiz</a></p>` : null,
-      `<p style="margin:0;color:#888;font-size:12px">No figures or document content are included. The full payload is visible in the app only.</p>`,
-      `</div>`,
-    ]
-      .filter((l): l is string => l !== null)
-      .join("\n");
-    return { subject, text, html };
-  }
-
-  const subject = `[co-newbiz] ${sev}: ${view.title}`;
+  const subject = msg("subject", { severity: sev, title: view.title });
   const lines = [
     view.title,
-    `심각도: ${sev} | 트리거: ${view.triggerType}`,
-    project ? `프로젝트: ${project}` : null,
-    link ? `바로가기: ${link}` : null,
+    `${severityPrefix}: ${sev} | ${triggerPrefix}: ${view.triggerType}`,
+    project ? `${projectPrefix}: ${project}` : null,
+    link ? msg("linkLine", { link }) : null,
     "",
-    "본 알림에는 수치나 문서 내용이 포함되지 않습니다. 전체 내용은 앱에서만 확인할 수 있습니다.",
+    msg("disclaimer"),
   ].filter((l): l is string => l !== null);
   const text = lines.join("\n");
   const html = [
     `<div style="font-family:sans-serif;font-size:14px;color:#1a1a1a">`,
     `<p style="margin:0 0 4px"><strong>${escapeHtml(view.title)}</strong></p>`,
-    `<p style="margin:0 0 4px;color:#555">심각도: ${escapeHtml(sev)} &nbsp;|&nbsp; 트리거: ${escapeHtml(view.triggerType)}</p>`,
-    project ? `<p style="margin:0 0 4px">프로젝트: ${escapeHtml(project)}</p>` : null,
-    link ? `<p style="margin:0 0 8px"><a href="${escapeHtml(link)}">co-newbiz에서 열기</a></p>` : null,
-    `<p style="margin:0;color:#888;font-size:12px">수치·문서 내용은 포함되지 않습니다. 전체 내용은 앱에서만 확인할 수 있습니다.</p>`,
+    `<p style="margin:0 0 4px;color:#555">${escapeHtml(severityPrefix)}: ${escapeHtml(sev)} &nbsp;|&nbsp; ${escapeHtml(triggerPrefix)}: ${escapeHtml(view.triggerType)}</p>`,
+    project ? `<p style="margin:0 0 4px">${escapeHtml(projectPrefix)}: ${escapeHtml(project)}</p>` : null,
+    link ? `<p style="margin:0 0 8px"><a href="${escapeHtml(link)}">${escapeHtml(msg("openHtml"))}</a></p>` : null,
+    `<p style="margin:0;color:#888;font-size:12px">${escapeHtml(msg("disclaimerHtml"))}</p>`,
     `</div>`,
   ]
     .filter((l): l is string => l !== null)
     .join("\n");
   return { subject, text, html };
 }
+
+/** Re-exported for the notify job handlers (recipient locale resolution, default ko). */
+export {
+  defaultNotifyLocale,
+  notifyMessage,
+  notifySeverityLabel,
+  resolveNotifyLocale,
+  resolveRecipientLocale,
+} from "./locale.ts";
