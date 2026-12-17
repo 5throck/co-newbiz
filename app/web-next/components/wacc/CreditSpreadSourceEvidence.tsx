@@ -7,7 +7,7 @@
 //     latest price-implied yield) as REFERENCE evidence. It is fetched on a button press, is never applied, is not part of
 //     apply-all and has no apply button; it carries the 공공누리 source notice (type 2 and type 4). Status is carried by text,
 //     never by color alone (FR-SYS-05), and long names wrap so the block stays readable on a phone-width viewport.
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useState } from "react";
 import { ApiError, api } from "../../lib/api.ts";
 import {
@@ -18,7 +18,7 @@ import {
   formatCreditAnchorPct,
   kofiaCreditView,
 } from "../../lib/wacc-reference-items.ts";
-import { formatPct } from "../../lib/format.ts";
+import { formatInteger, formatPct } from "../../lib/format.ts";
 
 export function KofiaYieldEvidence({ suggestion }: { suggestion: ReferenceSuggestion }) {
   const t = useTranslations("stages.s8.wacc.waccPanel");
@@ -67,6 +67,7 @@ type Lookup =
 
 export function BondEvidenceBlock({ projectId, targetId }: { projectId: string; targetId?: string | null }) {
   const t = useTranslations("stages.s8.wacc.waccPanel");
+  const locale = useLocale();
   const [lookup, setLookup] = useState<Lookup>({ phase: "idle" });
   const run = useCallback(async () => {
     setLookup({ phase: "loading" });
@@ -151,7 +152,7 @@ export function BondEvidenceBlock({ projectId, targetId }: { projectId: string; 
                     // decimals is the project display rule (docs/guidelines/number-format.md).
                     coupon: b.couponPct === null ? "-" : formatPct(b.couponPct, { unit: "percent", suffix: "" }),
                     maturity: b.matursOn ?? "-",
-                    balance: b.balanceKrwMillion === null ? "-" : b.balanceKrwMillion.toLocaleString("en-US"),
+                    balance: b.balanceKrwMillion === null ? "-" : formatInteger(b.balanceKrwMillion, locale),
                   })}
                   {" · "}
                   {b.priceStatus === "traded" && b.yieldPct !== null && b.yieldAsOf

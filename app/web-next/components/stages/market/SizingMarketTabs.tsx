@@ -14,7 +14,8 @@ import { SizingCorrectionPanel } from "./SizingCorrectionPanel.tsx";
 import type { SizingReportState } from "./useSizingReport.ts";
 import { useState, useEffect } from "react";
 import { formatUsdBOrNa, isSyntheticSizing, SYNTHETIC_BADGE_TEXT } from "../../../lib/synthetic-value.ts";
-import { useTranslations } from "next-intl";
+import { formatInteger } from "../../../lib/format.ts";
+import { useLocale, useTranslations } from "next-intl";
 import { proseT, renderProseList, renderProseValue } from "../../../lib/localization/prose.ts";
 import { StoredCagrValue } from "./StoredCagrValue.tsx";
 import { SectionScopeBadge } from "./PinningViews.tsx";
@@ -170,6 +171,7 @@ export function SizingCompetitiveTab({ ctx }: { ctx: SizingReportState }) {
   const t = useTranslations("stages.s1.sizingMarketTabs");
   const tc = useTranslations("common");
   const tp = useTranslations();
+  const locale = useLocale();
   const { tab, matrix, canCurate, analysisId } = ctx;
   // design 2026-10-11 Amendment 2026-12-11 — notes cells use the cell-reason-toggle
   // reveal (LonglistTable convention: one expanded cell at a time, keyed by player name).
@@ -290,7 +292,7 @@ export function SizingCompetitiveTab({ ctx }: { ctx: SizingReportState }) {
                               {hasTechType && <td className="col-type">{pl.techType ?? "—"}</td>}
                               {hasCapacity && (
                                 <td className="col-num tabular-nums">
-                                  {pl.capacityMWe !== undefined ? pl.capacityMWe.toLocaleString() : "—"}
+                                  {pl.capacityMWe !== undefined ? formatInteger(pl.capacityMWe, locale) : "—"}
                                 </td>
                               )}
                               {hasProjectStatus && (

@@ -10,7 +10,7 @@
 
 - **Agents**: 45
 - **Skills**: 110
-- **Scripts**: 249 *(top-level CLI scripts; library/helper modules under `scripts/lib/`, `scripts/helpers/`, `scripts/hooks/`, and `scripts/validators/` plus experiment files under `scripts/experiments/` are excluded here — `scripts/SCRIPTS.md` is the full registry)*
+- **Scripts**: 250 *(top-level CLI scripts; library/helper modules under `scripts/lib/`, `scripts/helpers/`, `scripts/hooks/`, and `scripts/validators/` plus experiment files under `scripts/experiments/` are excluded here — `scripts/SCRIPTS.md` is the full registry)*
 - **Commands**: 7
 
 ---
@@ -327,6 +327,7 @@
 | loader.ts | 1.0.0 | scripts/eval/loader.ts | fs, js-yaml, path, zod |
 | locale-coverage.ts | 1.0.0 | scripts/co-newbiz/locale-coverage.ts | bun:sqlite |
 | locale-debt-census.ts | 1.0.0 | scripts/co-newbiz/locale-debt-census.ts | fs, path |
+| locale-format-lint.ts | 1.0.0 | scripts/co-newbiz/locale-format-lint.ts | fs, path |
 | locale-jargon-lint.ts | 1.0.0 | scripts/co-newbiz/locale-jargon-lint.ts | fs, path |
 | locale-union-lint.ts | 1.0.0 | scripts/co-newbiz/locale-union-lint.ts | fs, path |
 | localize-backfill.ts | 1.0.0 | scripts/co-newbiz/localize-backfill.ts | bun:sqlite, path |

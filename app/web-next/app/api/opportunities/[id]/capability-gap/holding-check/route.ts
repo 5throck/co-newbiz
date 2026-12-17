@@ -137,7 +137,7 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   // Optional: the other members of the same group (default off). The judgement stays the scoped company's/group's;
   // evidence from these companies is labelled with their name (profileEvidenceLines) and the note names them.
   const includeGroup = body.includeGroupMembers === true;
-  const extraCandidates = includeGroup ? selectGroupExtraMembers(allMembers, scoped) : [];
+  const extraCandidates = includeGroup ? selectGroupExtraMembers(allMembers, scoped, undefined, outputLocale) : [];
   const extraNames: string[] = [];
   for (const m of extraCandidates) if (addMember(m)) extraNames.push(m.company_name);
   const groupScope = includeGroup

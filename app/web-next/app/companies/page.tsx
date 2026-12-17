@@ -6,7 +6,8 @@
 // from deal flow contexts (bridge tab, target lists).
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { formatDate } from "../../lib/format.ts";
 import { api } from "../../lib/api.ts";
 
 interface CompanyRow {
@@ -20,6 +21,7 @@ interface CompanyRow {
 export default function CompaniesPage() {
   const t = useTranslations("pages.companies");
   const tc = useTranslations("common");
+  const locale = useLocale();
   const [q, setQ] = useState("");
   const [rows, setRows] = useState<CompanyRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -105,7 +107,7 @@ export default function CompaniesPage() {
                   <td className="font-mono text-[length:var(--fs-caption)]">{c.dart_corp_code ?? "—"}</td>
                   <td>{c.fact_years > 0 ? t("factYears", { count: c.fact_years }) : t("noFactData")}</td>
                   <td className="text-[color:var(--muted-fg)] text-[length:var(--fs-caption)]">
-                    {c.latest_sync_at ? new Date(c.latest_sync_at).toLocaleDateString("ko-KR") : "—"}
+                    {c.latest_sync_at ? formatDate(c.latest_sync_at, locale) : "—"}
                   </td>
                   <td>
                     <Link

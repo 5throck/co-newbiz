@@ -40,6 +40,54 @@ export function formatInteger(value: number, locale: Locale | string = "ko"): st
   return new Intl.NumberFormat(intlTag(asLocale(locale)), { maximumFractionDigits: 0 }).format(value);
 }
 
+/** Fixed-decimal number in the viewer's locale (e.g. formatFixed(1.5, 2, "ko") → "1.50"). */
+export function formatFixed(
+  value: number,
+  decimals: number,
+  locale: Locale | string = "ko",
+  opts: Intl.NumberFormatOptions = {},
+): string {
+  return new Intl.NumberFormat(intlTag(asLocale(locale)), {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+    ...opts,
+  }).format(value);
+}
+
+/** Locale currency amount via Intl currency style (never the browser default locale). */
+export function formatCurrency(
+  value: number,
+  currency: string,
+  locale: Locale | string = "ko",
+  opts: Intl.NumberFormatOptions = {},
+): string {
+  return new Intl.NumberFormat(intlTag(asLocale(locale)), { style: "currency", currency, ...opts }).format(value);
+}
+
+/** Per-locale display-name collator (Intl.Collator on the registry's BCP 47 tag).
+ * Cached per locale + options; id/key/date sorts stay on plain comparison. */
+const COLLATOR_CACHE = new Map<string, Intl.Collator>();
+export function localeCollator(locale: Locale | string = "ko", opts: Intl.CollatorOptions = {}): Intl.Collator {
+  const tag = intlTag(asLocale(locale));
+  const key = `${tag}|${JSON.stringify(opts)}`;
+  let collator = COLLATOR_CACHE.get(key);
+  if (!collator) {
+    collator = new Intl.Collator(tag, opts);
+    COLLATOR_CACHE.set(key, collator);
+  }
+  return collator;
+}
+
+/** Compare two user-visible strings with the viewer's locale collator. */
+export function compareLocalizedText(
+  a: string | null | undefined,
+  b: string | null | undefined,
+  locale: Locale | string = "ko",
+  opts: Intl.CollatorOptions = {},
+): number {
+  return localeCollator(locale, opts).compare(a ?? "", b ?? "");
+}
+
 /**
  * Ratio (0.07) → percent string ("7%") via Intl percent style; the format
  * options apply to the scaled value, matching the old `(v * 100).toLocaleString(…) + "%"` sites.
@@ -84,6 +132,8 @@ export interface PctFormatOptions {
   signed?: boolean;
   /** Suffix: "%" (default for a rate or share), "%p" for percentage points, "" when the catalog owns the unit. */
   suffix?: "%" | "%p" | "";
+  /** Viewer/request locale (default "ko"); decimal separator and digits use that locale's Intl number format. */
+  locale?: Locale | string;
 }
 
 /**
@@ -101,15 +151,22 @@ export interface PctFormatOptions {
  * `pctPoints`), "" when a catalog sentence already carries the unit.
  */
 export function formatPct(value: number | null | undefined, opts: PctFormatOptions = {}): string {
-  const { unit = "ratio", signed = false, suffix = "%" } = opts;
+  const { unit = "ratio", signed = false, suffix = "%", locale = "ko" } = opts;
   if (value === null || value === undefined || !Number.isFinite(value)) return PCT_EMPTY;
   const scaled = unit === "ratio" ? value * 100 : value;
-  // toFixed owns the rounding, so a raw binary float (5.839999999999999) never
-  // reaches the string. A value that rounds to zero is normalised away from
-  // "-0.00" — a negative sign on a zero measurement reads as a real negative.
-  const fixed = scaled.toFixed(PCT_DECIMALS);
-  const body = fixed === `-${(0).toFixed(PCT_DECIMALS)}` ? (0).toFixed(PCT_DECIMALS) : fixed;
-  return `${signed && Number(body) > 0 ? "+" : ""}${body}${suffix}`;
+  // Intl owns the rounding and the locale's decimal separator, so a raw binary
+  // float (5.839999999999999) never reaches the string. A value that rounds to
+  // zero is normalised away from "-0.00" — a negative sign on a zero measurement
+  // reads as a real negative. Grouping stays off: percentages are short and the
+  // pre-locale toFixed rendering had no thousands separator.
+  const halfUnit = 0.5 * 10 ** -PCT_DECIMALS;
+  const normalized = Math.abs(scaled) < halfUnit ? 0 : scaled;
+  const body = new Intl.NumberFormat(intlTag(asLocale(locale)), {
+    minimumFractionDigits: PCT_DECIMALS,
+    maximumFractionDigits: PCT_DECIMALS,
+    useGrouping: false,
+  }).format(normalized);
+  return `${signed && normalized > 0 ? "+" : ""}${body}${suffix}`;
 }
 
 /**
@@ -182,9 +239,9 @@ export function formatKrwMillions(value: number | null | undefined, locale: Loca
   if (asLocale(locale) === "ko") {
     if (value === 0) return "0 백만원";
     const abs = Math.abs(value);
-    if (abs >= 10_000) return `${(value / 10_000).toLocaleString("ko-KR")}조`;
-    if (abs >= 100) return `${(value / 100).toLocaleString("ko-KR")}억`;
-    return `${value.toLocaleString("ko-KR")}백만`;
+    if (abs >= 10_000) return `${formatNumber(value / 10_000, "ko")}조`;
+    if (abs >= 100) return `${formatNumber(value / 100, "ko")}억`;
+    return `${formatNumber(value, "ko")}백만`;
   }
   if (value === 0) return "KRW 0M";
   // Compact magnitude of the underlying KRW amount; two significant digits,
@@ -201,9 +258,9 @@ export function formatKrwMillions(value: number | null | undefined, locale: Loca
  * Basis points are hundredths of a percent, so the value is a percent already
  * scaled — `unit: "percent"` after the /100, never `ratio`.
  */
-export function formatBp(value: number | null | undefined): string {
+export function formatBp(value: number | null | undefined, locale: Locale | string = "ko"): string {
   if (value === null || value === undefined) return PCT_EMPTY;
-  return formatPct(value / 100, { unit: "percent" });
+  return formatPct(value / 100, { unit: "percent", locale });
 }
 
 /** Full-precision KRW-millions number for table cells whose header carries KRW_MILLIONS_UNIT. */

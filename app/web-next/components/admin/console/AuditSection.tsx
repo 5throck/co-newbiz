@@ -6,7 +6,7 @@ import { SectionToolbar } from "../../layout.tsx";
 import { api } from "../../../lib/api.ts";
 import { EChartsCore } from "./constants.ts";
 import type { AdminConsoleState } from "./useAdminActions.ts";
-import { formatDateTime } from "../../../lib/format.ts";
+import { formatDateTime, formatInteger } from "../../../lib/format.ts";
 import { Pager, useAdminLabel, usePaged } from "./admin-ui.tsx";
 
 const AUDIT_PAGE_SIZE = 20;
@@ -44,7 +44,7 @@ export function AuditPanel({ ctx }: { ctx: AdminConsoleState }) {
             <>
               <div className="summary-cards mb-4">
                 <div className="summary-card glass">
-                  <span className="summary-value mono-num">{auditStats.total.toLocaleString()}</span>
+                  <span className="summary-value mono-num">{formatInteger(auditStats.total, locale)}</span>
                   <span className="text-label">{t("totalRecords")}</span>
                 </div>
                 <div className="summary-card glass">

@@ -5,6 +5,7 @@
  * lines the LLM may cite as `profile` / `dart`; the opportunity's own S1/S2/S3 context is passed separately and is
  * NEVER evidence that the group holds a capability.
  */
+import { compareLocalizedText } from "./format.ts";
 import { hasUsableAnalystEvidence } from "./profile-analyst-sources.ts";
 import type { CompanyProfilePayload } from "./company-profile-pipeline.ts";
 import { formatInteger, type Locale } from "./format.ts";
@@ -228,12 +229,13 @@ export function selectGroupExtraMembers<M extends { id: string; company_name: st
   all: M[],
   scoped: M[],
   max = GROUP_EXTRA_MEMBER_CAP,
+  locale = "ko",
 ): M[] {
   const groups = new Set(scoped.map((m) => m.group_id).filter(Boolean));
   const inScope = new Set(scoped.map((m) => m.id));
   return all
     .filter((m) => groups.has(m.group_id) && !inScope.has(m.id))
-    .sort((a, b) => a.company_name.localeCompare(b.company_name, "ko"))
+    .sort((a, b) => compareLocalizedText(a.company_name, b.company_name, locale))
     .slice(0, max);
 }
 

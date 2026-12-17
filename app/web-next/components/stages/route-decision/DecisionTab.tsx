@@ -5,15 +5,16 @@ import { ParamTable } from "../../ui.tsx";
 import { OVERRIDDEN_SUBS } from "./constants.ts";
 import { DecisionHistory } from "./DecisionHistory.tsx";
 import { resolveLabelTokens, SUB_TRACK_KEY, subTrackLabelKey } from "../../../lib/label-keys.ts";
-import { formatPct } from "../../../lib/format.ts";
+import { formatNumber, formatPct } from "../../../lib/format.ts";
 import type { RouteDecisionStageState } from "./useRouteDecision.ts";
 import type { OpportunityRow } from "./types.ts";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 
 export function DecisionTab({ ctx, selected }: { ctx: RouteDecisionStageState; selected: OpportunityRow }) {
   const tr = useTranslations();
   const t = useTranslations("stages.s4.decisionTab");
   const tc = useTranslations("common");
+  const locale = useLocale();
   const {
     tab,
     decisions,
@@ -60,7 +61,7 @@ export function DecisionTab({ ctx, selected }: { ctx: RouteDecisionStageState; s
             rows={[
               {
                 label: t("market"),
-                value: `${selected.market_scope ?? "—"}${selected.market_size_krw_m ? t("sizeP1KrwMillions", { p1: selected.market_size_krw_m.toLocaleString() }) : ""}${selected.growth_rate !== null ? ` · CAGR ${formatPct(selected.growth_rate)}` : ""}`,
+                value: `${selected.market_scope ?? "—"}${selected.market_size_krw_m ? t("sizeP1KrwMillions", { p1: formatNumber(selected.market_size_krw_m, locale) }) : ""}${selected.growth_rate !== null ? ` · CAGR ${formatPct(selected.growth_rate, { locale })}` : ""}`,
               },
               { label: t("discoveryEvidence"), value: selected.rationale ?? "—" },
             ]}

@@ -1,12 +1,11 @@
 "use client";
 
 import { useChartTheme } from "../../lib/echarts-theme.ts";
-import { formatPct } from "../../lib/format.ts";
+import { formatNumber, formatPct } from "../../lib/format.ts";
 import { buildInvestmentChartData, type InvestmentSummary } from "../../lib/capability-cost-lines.ts";
 import { EChart } from "../EChart.tsx";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 
-const fmt = (n: number) => n.toLocaleString("ko-KR", { maximumFractionDigits: 2 });
 const UNIT_KEY = "common.krwMillionUnit";
 const CAT_ICON = { labor: "●", opex: "▲", capex: "■" } as const;
 
@@ -17,6 +16,8 @@ export function InvestmentSummaryCharts({ summary }: { summary: InvestmentSummar
   const tr = useTranslations();
   const t = useTranslations("stages.s5.investmentSummaryCharts");
   const tc = useTranslations("common");
+  const locale = useLocale();
+  const fmt = (n: number) => formatNumber(n, locale, { maximumFractionDigits: 2 });
   const ct = useChartTheme();
   const d = buildInvestmentChartData(summary);
   if (!d.hasData) {

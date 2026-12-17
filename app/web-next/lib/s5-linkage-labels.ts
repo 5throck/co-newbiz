@@ -6,7 +6,7 @@
 // basis and the S5-run volatility arrive with ADR-0178 slices 2 and 3. Slice 2 (2026-10-16): the
 // `s5_pnl` basis now exists (Green Field + pinned path, person-set) - only the S5-run volatility
 // (slice 3) is still pending.
-import { formatPct } from "./format.ts";
+import { formatNumber, formatPct } from "./format.ts";
 import { catalogText } from "./localization/prose.ts";
 
 export type InvestmentBasisKey = "ratio" | "s5_plan" | "s5_plan_full" | "s5_pnl";
@@ -160,9 +160,9 @@ export function s5ParamLinkage(key: S5ParamKey, ctx: S5LinkageContext): S5Linkag
       if (n == null || n <= 0) return assumedCell("확정된 S5 시뮬레이션 실행 없음");
       const m = ctx.s8Iterations;
       const q = m / n;
-      const reuse = Number.isInteger(q) ? String(q) : `약 ${(Math.round(q * 10) / 10).toLocaleString("ko-KR")}`;
+      const reuse = Number.isInteger(q) ? String(q) : `약 ${formatNumber(Math.round(q * 10) / 10, "ko")}`;
       return assumedCell(
-        `S5 실행 ${n.toLocaleString("ko-KR")}회 / S8 ${m.toLocaleString("ko-KR")}회 — 한 표본 ${reuse}회 재사용`,
+        `S5 실행 ${formatNumber(n, "ko")}회 / S8 ${formatNumber(m, "ko")}회 — 한 표본 ${reuse}회 재사용`,
         "",
       );
     }

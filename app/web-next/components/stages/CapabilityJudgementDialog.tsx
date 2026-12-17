@@ -28,6 +28,7 @@ import {
   type JudgementProposal,
 } from "../../lib/capability-judgement-ai-merge.ts";
 import { useLocale, useTranslations } from "next-intl";
+import { formatInteger } from "../../lib/format.ts";
 
 export type DialogNav = "close" | "next" | "prev";
 
@@ -516,7 +517,7 @@ export function CapabilityJudgementDialog({
                     aria-live="polite"
                     data-testid="judge-total-krw"
                   >
-                    {t("totalOverTheExecutionPeriod")} {total.toLocaleString("ko-KR")}
+                    {t("totalOverTheExecutionPeriod")} {formatInteger(total, locale)}
                     {t("krwMillions")}
                     {d.period === "lumpsum"
                       ? t("lumpSum")

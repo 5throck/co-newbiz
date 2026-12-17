@@ -1,4 +1,5 @@
 import { type TranslatorFn, resolveLabels } from "../../../i18n/config.ts";
+import { formatFixed, formatNumber, type Locale } from "../../../lib/format.ts";
 import { CHAIN_RELATION } from "../../../lib/sizing-propagation.ts";
 // Split from components/stages/MarketAnalysisStage.tsx (Wave U-3 decomposition); behavior unchanged.
 //
@@ -34,6 +35,8 @@ export function chainRelationLabel(relation: string | null | undefined, tr: Tran
 }
 
 /** Anchor totals below $10B keep two decimals — Math.round turned $0.9B into "$1B" (user-manual D-13). */
-export function fmtBillions(n: number): string {
-  return Math.abs(n) >= 10 ? Math.round(n).toLocaleString() : n.toFixed(2);
+export function fmtBillions(n: number, locale: Locale | string = "ko"): string {
+  return Math.abs(n) >= 10
+    ? formatNumber(Math.round(n), locale, { maximumFractionDigits: 0 })
+    : formatFixed(n, 2, locale, { useGrouping: false });
 }

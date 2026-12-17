@@ -24,7 +24,7 @@ import type {
   ProvenanceFactViewInput,
   MissingStatementAccountViewInput,
 } from "../../../lib/statement-provenance-view.ts";
-import { formatPct } from "../../../lib/format.ts";
+import { formatDate, formatDateTime, formatNumber, formatPct } from "../../../lib/format.ts";
 
 interface SummaryCard {
   key: string;
@@ -90,7 +90,7 @@ const WACC_LABEL_KEYS = ["risk_free", "credit_spread", "observed_de", "beta_leve
 
 // DART 계정명(저장 데이터의 account_name 매칭 키) — UI 문자열이 아니므로 카탈로그로 옮기지 않는다.
 const ACCOUNT_ORDER = ["매출액", "영업이익", "당기순이익", "자산총계", "부채총계", "자본총계"];
-const toEok = (v: number): string => (v / 1e8).toLocaleString("ko-KR", { maximumFractionDigits: 1 });
+const toEok = (v: number, locale: string): string => formatNumber(v / 1e8, locale, { maximumFractionDigits: 1 });
 const fmtCard = (c: SummaryCard): string => (c.value === null ? "N/A" : formatPct(c.value));
 
 export default function CompanyFinancialsPage() {
@@ -191,7 +191,7 @@ export default function CompanyFinancialsPage() {
               <span className="text-[color:var(--muted-fg)] font-normal text-[length:var(--fs-caption)]">
                 —{" "}
                 {view.latest_sync_at
-                  ? t("lastDartSync", { date: new Date(view.latest_sync_at).toLocaleDateString("ko-KR") })
+                  ? t("lastDartSync", { date: formatDate(view.latest_sync_at, locale) })
                   : t("notSyncedYet")}{" "}
                 {t("sourceDart")}
               </span>
@@ -279,7 +279,7 @@ export default function CompanyFinancialsPage() {
                           const v = byAccountYear.get(a)?.get(y);
                           return (
                             <td key={y} className="col-num tabular-nums">
-                              {v !== undefined ? toEok(v) : "—"}
+                              {v !== undefined ? toEok(v, locale) : "—"}
                             </td>
                           );
                         })}
@@ -390,7 +390,7 @@ export default function CompanyFinancialsPage() {
                 )}
                 <span className="text-[color:var(--muted-fg)] text-[length:var(--fs-caption)]">
                   {t("lastSyncLabel", {
-                    date: view.latest_sync_at ? new Date(view.latest_sync_at).toLocaleString("ko-KR") : "—",
+                    date: view.latest_sync_at ? formatDateTime(view.latest_sync_at, locale) : "—",
                   })}
                 </span>
                 {syncError && (
