@@ -26,6 +26,7 @@ export interface CaseAttainmentEntry {
   status: AttainmentStatus;
   actual: number | null;
   actual_basis: string;
+  actual_basis_code?: "contract_cash_flow_irr";
 }
 
 // ── S8 tab model ─────────────────────────────────────────────────────────

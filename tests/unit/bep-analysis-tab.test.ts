@@ -271,3 +271,98 @@ describe("S8 tab restructure: 재무분석 → 대상회사 + 신규 재무분�
     expect(route).toContain("scenarios: Object.fromEntries");
   });
 });
+
+test("contract acceptance chooses scenario revenue and separates working capital from pinned costs", () => {
+  const inputs = inputsFor("s5_pnl");
+  const basis = inputs.bcParams!;
+  basis.exitEvRevenue = 5;
+  basis.workingCapitalOutflowKrwM = [120, 120, 120, 120, 120];
+  basis.rampUp = [0.05, 0.2, 0.45, 0.75, 0.85];
+  const schedule = {
+    workingCapitalRatio: 0.316,
+    rows: [
+      { scenario: "base" as const, count: 1, unitPriceKrwM: 60.5, acceptanceYear: 1 },
+      { scenario: "base" as const, count: 2, unitPriceKrwM: 150, acceptanceYear: 3 },
+      { scenario: "base" as const, count: 1, unitPriceKrwM: 40, acceptanceYear: 3 },
+      { scenario: "base" as const, count: 1, unitPriceKrwM: 300, acceptanceYear: 5 },
+      { scenario: "upside" as const, count: 2, unitPriceKrwM: 200, acceptanceYear: 2 },
+    ],
+  };
+  const base = deterministicCaseYearTable(inputs, "base", "market_forward", schedule);
+  expect(base.rows.map((row) => row.revenue)).toEqual([0, 60.5, 0, 340, 0, 300]);
+  expect(base.rows[1].workingCapitalOutflow).toBeCloseTo(19.118);
+  expect(base.rows[2].workingCapitalOutflow).toBeCloseTo(-19.118);
+  expect(base.rows[5].workingCapitalOutflow).toBeCloseTo(94.8);
+  expect(base.rows[1].opex).toBe(6360);
+  expect(base.rows[1].utilization).toBe(1);
+  expect(base.exitValue).toBe(0);
+  expect(base.irrValue).toBeNull();
+  expect(base.bepYear).toBeNull();
+  expect(deterministicCaseYearTable(inputs, "upside", "market_forward", schedule).rows[2].revenue).toBe(400);
+  expect(deterministicCaseYearTable(inputs, "base").rows[1].utilization).toBe(0.05);
+  const view = readFileSync("app/web-next/components/stages/BepAnalysisPanel.tsx", "utf8");
+  expect(view).toContain('data-testid="contract-scenario-comparison"');
+  expect(view).toContain('irrValue == null ? "—"');
+  expect(view).toContain('bepYear == null ? "—"');
+});
+
+test("delivery cost reduces taxable profit and cash flow in its own acceptance year", () => {
+  const inputs = inputsFor("s5_pnl");
+  inputs.bcParams!.profitTaxMode = 1;
+  const row = { scenario: "base" as const, count: 1, unitPriceKrwM: 10_000, acceptanceYear: 2 };
+  const noCost = deterministicCaseYearTable(inputs, "base", "market_forward", {
+    rows: [row],
+    workingCapitalRatio: 0.316,
+  });
+  const withCost = deterministicCaseYearTable(inputs, "base", "market_forward", {
+    rows: [{ ...row, deliveryCostRatio: 0.15 }],
+    workingCapitalRatio: 0.316,
+  });
+  const before = noCost.rows[2];
+  const after = withCost.rows[2];
+  expect(after.contractDeliveryCost).toBe(1500);
+  expect(after.revenue).toBe(before.revenue);
+  expect(after.opex).toBe(before.opex);
+  expect(after.workingCapitalOutflow).toBe(before.workingCapitalOutflow);
+  expect(before.nationalProfitTax! - after.nationalProfitTax!).toBeCloseTo(300);
+  expect(before.localProfitTax! - after.localProfitTax!).toBeCloseTo(30);
+  expect(after.fcf - before.fcf).toBeCloseTo(-1170);
+  expect(withCost.rows[3].contractDeliveryCost).toBeUndefined();
+  expect(
+    deterministicCaseYearTable(inputs, "downside", "market_forward", {
+      rows: [{ ...row, deliveryCostRatio: 0.15 }],
+      workingCapitalRatio: 0.316,
+    }).rows[2].contractDeliveryCost,
+  ).toBeUndefined();
+});
+
+test("contract lifecycle separates recognition, prepaid cash, accrued cost, cash cost and working capital", () => {
+  const inputs = inputsFor("s5_pnl");
+  inputs.bcParams!.profitTaxMode = 1;
+  const table = deterministicCaseYearTable(inputs, "base", "market_forward", {
+    rows: [],
+    workingCapitalRatio: 0.316,
+    annualAdjustments: [
+      {
+        scenario: "base",
+        year: 4,
+        recognizedRevenueKrwM: 10_000,
+        cashReceiptsKrwM: 30_000,
+        workingCapitalEligibleRevenueKrwM: 2500,
+        operatingCostKrwM: 1000,
+        cashOperatingCostKrwM: 3000,
+        capexKrwM: 50,
+      },
+    ],
+  });
+  const row = table.rows[4];
+  expect(row.revenue).toBe(10_000);
+  expect(row.contractCashReceipts).toBe(30_000);
+  expect(row.opex).toBe(7360);
+  expect(row.contractCashOperatingCost).toBe(9360);
+  expect(row.contractWorkingCapitalBasis).toBe(2500);
+  expect(row.workingCapitalOutflow).toBe(790);
+  expect(row.nationalProfitTax).toBeCloseTo(508);
+  expect(row.localProfitTax).toBeCloseTo(50.8);
+  expect(row.fcf).toBeCloseTo(30_000 - 9360 - 50 - 790 - 508 - 50.8);
+});

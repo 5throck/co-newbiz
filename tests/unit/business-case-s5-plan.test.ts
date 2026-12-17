@@ -184,7 +184,6 @@ describe("s5_plan cash flows", () => {
   });
 
   test("beyond the plan the capex is 0 — the plan replaces, never supplements (spec)", () => {
-    const bc = resolveBusinessCaseParamsDefaults();
     // Plan covers years 1..5. Widen the horizon to 7 to expose the uncovered years.
     const wide = inputsFor("s5_plan", true, { bcParams: { ...baseParams("s5_plan"), horizonYears: 7 } });
     // Ratio path with capexRatio forced to 0 == uncovered-year flows exactly.
@@ -398,6 +397,55 @@ describe("bc.investment_basis persistence", () => {
       nationalPct: 18,
       localPct: 0,
       rationale: "Documented non-Korean forecast rates",
+    });
+  });
+
+  test("contract schedules replace the complete prior batch and support an explicit clear", async () => {
+    const rows = [
+      { scenario: "upside" as const, count: 2, unitPriceKrwM: 60.5, acceptanceYear: 3, deliveryCostRatio: 0.15 },
+    ];
+    const save = (day: number, scheduleRows: typeof rows) =>
+      recordBusinessCaseParams(paramsDb, {
+        projectId: PARAMS_PROJECT_ID,
+        params: { contract_schedule: { workingCapitalRatio: 0.316, rows: scheduleRows } },
+        rationale: "Estimated acceptance schedule",
+        actor: ACTOR,
+        now: `2026-12-${day}T10:00:00.000Z`,
+      });
+    await save(19, rows);
+    expect(resolveBusinessCaseParams(paramsDb, PARAMS_PROJECT_ID).contractSchedule).toEqual({
+      workingCapitalRatio: 0.316,
+      rows,
+    });
+    await expect(save(20, [{ ...rows[0], acceptanceYear: 6 }])).rejects.toThrow();
+    expect(resolveBusinessCaseParams(paramsDb, PARAMS_PROJECT_ID).contractSchedule?.rows).toEqual(rows);
+    await save(21, []);
+    expect(resolveBusinessCaseParams(paramsDb, PARAMS_PROJECT_ID).contractSchedule).toBeUndefined();
+  });
+
+  test("an annual-only contract lifecycle preserves signed cash costs and explicit zeroes", async () => {
+    const annualAdjustments = [
+      {
+        scenario: "base" as const,
+        year: 4,
+        recognizedRevenueKrwM: 500,
+        cashReceiptsKrwM: 1500,
+        workingCapitalEligibleRevenueKrwM: 0,
+        operatingCostKrwM: -100,
+        cashOperatingCostKrwM: 150,
+      },
+    ];
+    await recordBusinessCaseParams(paramsDb, {
+      projectId: PARAMS_PROJECT_ID,
+      params: { contract_schedule: { rows: [], workingCapitalRatio: 0.316, annualAdjustments } },
+      rationale: "Contract lifecycle and cash payment terms",
+      actor: ACTOR,
+      now: "2026-12-22T10:00:00.000Z",
+    });
+    expect(resolveBusinessCaseParams(paramsDb, PARAMS_PROJECT_ID).contractSchedule).toEqual({
+      rows: [],
+      workingCapitalRatio: 0.316,
+      annualAdjustments,
     });
   });
 

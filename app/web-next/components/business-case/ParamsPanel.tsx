@@ -1,5 +1,7 @@
 "use client";
 
+import { contractScheduleSchema, type ContractSchedule } from "../../lib/s8-contract-schedule.ts";
+
 // ParamsPanel — S8 시뮬레이션 파라미터 + 실행 스냅샷 (design
 // 2026-09-18-s8-business-case-evaluation REQ-W5-2/3, REQ-W6-3).
 // Resolution chain user > derived > default is shown with its provenance;
@@ -83,6 +85,7 @@ function SourceChip({ source, kind, label }: { source: string; kind?: SourceKind
 }
 
 interface ResolvedParams {
+  contractSchedule?: ContractSchedule;
   workingCapitalOutflowKrwM?: number[];
   profitTaxMode?: 0 | 1 | 2;
   customProfitTaxRates?: { nationalPct: number; localPct: number; rationale: string };
@@ -678,6 +681,9 @@ export function ParamsPanel({ projectId, onOpenTargets }: { projectId: string; o
     }
   }
 
+  const [annualContractAdjustments, setAnnualContractAdjustments] = useState<string | null>(null);
+  const [contracts, setContracts] = useState<string | null>(null);
+  const [contractRatio, setContractRatio] = useState<string | null>(null);
   const [workingCapital, setWorkingCapital] = useState("");
   // biome-ignore lint/correctness/useExhaustiveDependencies: load is keyed on projectId; t only feeds the error text — adding the translator would recreate load and refetch on translator identity churn
   const load = useCallback(async () => {
@@ -757,6 +763,47 @@ export function ParamsPanel({ projectId, onOpenTargets }: { projectId: string; o
       }
       params.working_capital_outflow_krw_m = values.map(Number);
     }
+    if (contracts !== null || contractRatio !== null || annualContractAdjustments !== null) {
+      const rows =
+        contracts === null
+          ? (resolved?.contractSchedule?.rows ?? [])
+          : contracts
+              .split("\n")
+              .filter((line) => line.trim())
+              .map((line) => {
+                const [scenario, count, unitPrice, year, deliveryCostPct, cashYear, exclude, ...extra] = line
+                  .split(",")
+                  .map((part) => part.trim());
+                return {
+                  scenario,
+                  count: count && extra.length === 0 ? Number(count) : NaN,
+                  unitPriceKrwM: unitPrice ? Number(unitPrice) : NaN,
+                  acceptanceYear: year ? Number(year) : NaN,
+                  deliveryCostRatio: deliveryCostPct ? Number(deliveryCostPct) / 100 : undefined,
+                  cashYear: cashYear ? Number(cashYear) : undefined,
+                  excludeFromWorkingCapital: exclude === "1" ? true : exclude === "0" ? false : exclude || undefined,
+                };
+              });
+      const rate = contractRatio ?? String((resolved?.contractSchedule?.workingCapitalRatio ?? 0) * 100);
+      let annualAdjustments: unknown = resolved?.contractSchedule?.annualAdjustments;
+      try {
+        if (annualContractAdjustments !== null)
+          annualAdjustments = JSON.parse(annualContractAdjustments.trim() || "[]");
+      } catch {
+        setError(t("contractScheduleInvalid"));
+        return;
+      }
+      const parsed = contractScheduleSchema.safeParse({
+        rows,
+        annualAdjustments,
+        workingCapitalRatio: rate.trim() ? Number(rate) / 100 : NaN,
+      });
+      if (!parsed.success) {
+        setError(t("contractScheduleInvalid"));
+        return;
+      }
+      params.contract_schedule = parsed.data;
+    }
     if (Object.keys(params).length === 0) {
       setError(t("enterAtLeastOneValue"));
       return;
@@ -769,6 +816,9 @@ export function ParamsPanel({ projectId, onOpenTargets }: { projectId: string; o
       setMessage(t("savedP1KeysRunP2", { keys: res.data.written.length, run: res.data.run_id }));
       setForm({});
       setWorkingCapital("");
+      setContracts(null);
+      setAnnualContractAdjustments(null);
+      setContractRatio(null);
       setRamp(["", "", "", "", ""]);
       setRationale("");
       load();
@@ -990,6 +1040,68 @@ export function ParamsPanel({ projectId, onOpenTargets }: { projectId: string; o
                     step="any"
                     value={localProfitTaxPct}
                     onChange={(e) => setForm({ ...form, local_corporate_profit_tax_pct: e.target.value })}
+                  />
+                </label>
+              </>
+            )}
+            {track === "greenfield" && (
+              <>
+                <label className="grid gap-1 text-sm">
+                  {t("contractSchedule")}
+                  <textarea
+                    className="form-input"
+                    rows={5}
+                    value={
+                      contracts ??
+                      resolved?.contractSchedule?.rows
+                        .map((row) =>
+                          [
+                            row.scenario,
+                            row.count,
+                            row.unitPriceKrwM,
+                            row.acceptanceYear,
+                            row.deliveryCostRatio === undefined
+                              ? ""
+                              : Number((row.deliveryCostRatio * 100).toPrecision(15)),
+                            row.cashYear ?? "",
+                            row.excludeFromWorkingCapital === undefined ? "" : Number(row.excludeFromWorkingCapital),
+                          ].join(", "),
+                        )
+                        .join("\n") ??
+                      ""
+                    }
+                    onChange={(e) => setContracts(e.target.value)}
+                    placeholder={["base", 1, 60.5, 1].join(", ")}
+                  />
+                </label>
+                <label className="grid gap-1 text-sm">
+                  {t("contractAnnualAdjustments")}
+                  <textarea
+                    className="form-input"
+                    rows={5}
+                    value={
+                      annualContractAdjustments ??
+                      (resolved?.contractSchedule?.annualAdjustments
+                        ? JSON.stringify(resolved.contractSchedule.annualAdjustments, null, 2)
+                        : "")
+                    }
+                    onChange={(e) => setAnnualContractAdjustments(e.target.value)}
+                    placeholder="[]"
+                  />
+                </label>
+                <label className="grid gap-1 text-sm">
+                  {t("contractWorkingCapital")}
+                  <input
+                    className="form-input"
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="any"
+                    value={
+                      contractRatio ??
+                      (resolved?.contractSchedule ? resolved.contractSchedule.workingCapitalRatio * 100 : "")
+                    }
+                    onChange={(e) => setContractRatio(e.target.value)}
                   />
                 </label>
               </>

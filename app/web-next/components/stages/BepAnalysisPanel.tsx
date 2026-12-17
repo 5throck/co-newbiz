@@ -13,6 +13,10 @@ import { api } from "../../lib/api.ts";
 import { useChartTheme } from "../../lib/echarts-theme.ts";
 import { formatNumber, formatPct } from "../../lib/format.ts";
 import { EChart } from "../EChart.tsx";
+import { ColGroup } from "../ui.tsx";
+
+// 계약 일정 시나리오 비교 표 4열 — ColGroup 고정 % (R10 table-sizing).
+const CONTRACT_SCENARIO_COL_PCT = [40, 20, 20, 20] as const;
 
 interface YearRow {
   year: number;
@@ -24,6 +28,10 @@ interface YearRow {
   labor: number;
   capex: number;
   workingCapitalOutflow?: number;
+  contractDeliveryCost?: number;
+  contractCashReceipts?: number;
+  contractCashOperatingCost?: number;
+  contractWorkingCapitalBasis?: number;
   nationalProfitTax?: number;
   localProfitTax?: number;
   fcf: number;
@@ -50,6 +58,7 @@ interface BepPayload {
   /** Brownfield analysis subject (selected company or rank-1 shortlist target). */
   subject: { id: string; name: string } | null;
   scenarios: Record<ScenarioKey, ScenarioTable>;
+  contractScheduleActive?: boolean;
 }
 const SCENARIO_LABEL = (tr: TranslatorFn): Record<ScenarioKey, string> =>
   resolveLabels(tr, {
@@ -71,6 +80,7 @@ export function BepAnalysisPanel({ projectId }: { projectId: string }) {
   const locale = useLocale();
   const fmt = (n: number) => formatNumber(n, locale, { maximumFractionDigits: 1 });
   const ct = useChartTheme();
+  const [contractScheduleActive, setContractScheduleActive] = useState(false);
   const [data, setData] = useState<Record<ScenarioKey, ScenarioTable> | null>(null);
   const [acquisition, setAcquisition] = useState<{ evRevenue: number; source: string } | null>(null);
   const [subject, setSubject] = useState<{ id: string; name: string } | null>(null);
@@ -85,6 +95,7 @@ export function BepAnalysisPanel({ projectId }: { projectId: string }) {
       .then((r) => {
         if (!alive) return;
         setData(r.data?.scenarios ?? null);
+        setContractScheduleActive(r.data?.contractScheduleActive ?? false);
         setAcquisition(r.data?.acquisition ?? null);
         setSubject(r.data?.subject ?? null);
       })
@@ -217,6 +228,46 @@ export function BepAnalysisPanel({ projectId }: { projectId: string }) {
 
   return (
     <div className="text-[length:var(--fs-body)]" data-testid="bep-analysis">
+      {contractScheduleActive && data && (
+        <div className="mb-3" data-testid="contract-scenario-comparison">
+          <p>{t("contractScheduleActive")}</p>
+          {/* biome-ignore lint/a11y/useSemanticElements lint/a11y/noNoninteractiveTabindex: design-system scroll region (WCAG 2.1.1) — a focusable labelled region so keyboard users can scroll a wide table; <section> is not phrasing-neutral here (house table-scroll pattern) */}
+          <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
+            <table className="data-table table-fixed-pct tmin-40" aria-label={t("contractScheduleActive")}>
+              <caption className="sr-only">{t("contractScheduleActive")}</caption>
+              <ColGroup widths={CONTRACT_SCENARIO_COL_PCT} />
+              <thead>
+                <tr>
+                  <th scope="col">{t("scenarioSelection")}</th>
+                  <th scope="col" className="col-num">
+                    NPV
+                  </th>
+                  <th scope="col" className="col-num">
+                    IRR
+                  </th>
+                  <th scope="col" className="col-num">
+                    BEP
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {(["downside", "base", "upside"] as const).map((key) => (
+                  <tr key={key}>
+                    <th scope="row">{SCENARIO_LABEL(tr)[key]}</th>
+                    <td className="col-num mono-num">{fmt(data[key].npv)}</td>
+                    <td className="col-num mono-num">
+                      {data[key].irrValue == null ? "—" : formatPct(data[key].irrValue)}
+                    </td>
+                    <td className="col-num mono-num">
+                      {data[key].bepYear == null ? "—" : t("yearP1", { year: data[key].bepYear.toFixed(2) })}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
       <fieldset className="flex flex-wrap items-center gap-2 mb-2 m-0 p-0 border-0 min-w-0">
         <legend className="sr-only">{t("scenarioSelection")}</legend>
         {(Object.keys(SCENARIO_LABEL(tr)) as ScenarioKey[]).map((k) => (
@@ -326,6 +377,13 @@ export function BepAnalysisPanel({ projectId }: { projectId: string }) {
             {(
               [
                 [tc("revenue"), (r: YearRow) => r.revenue],
+                ...(contractScheduleActive
+                  ? ([
+                      [t("contractCashReceipts"), (r: YearRow) => r.contractCashReceipts ?? 0],
+                      [t("contractCashOperatingCost"), (r: YearRow) => r.contractCashOperatingCost ?? r.opex],
+                      [t("contractWorkingCapitalBasis"), (r: YearRow) => r.contractWorkingCapitalBasis ?? 0],
+                    ] as Array<[string, (r: YearRow) => number]>)
+                  : []),
                 // 인건비 only where the case separates it (S5 plan); a ratio case folds labor into 운영비.
                 ...(table.rows.some((r) => r.labor > 0)
                   ? [[tc("laborCost"), (r: YearRow) => r.labor] as [string, (r: YearRow) => number]]
@@ -340,6 +398,14 @@ export function BepAnalysisPanel({ projectId }: { projectId: string }) {
                       [tc("capexOperating"), (r: YearRow) => (r.year === 0 ? 0 : r.capex)],
                     ] as Array<[string, (r: YearRow) => number]>)
                   : ([[tc("capex"), (r: YearRow) => r.capex]] as Array<[string, (r: YearRow) => number]>)),
+                ...(table.rows.some((r) => r.contractDeliveryCost)
+                  ? [
+                      [t("contractDeliveryCost"), (r: YearRow) => r.contractDeliveryCost ?? 0] as [
+                        string,
+                        (r: YearRow) => number,
+                      ],
+                    ]
+                  : []),
                 ...(table.rows.some((r) => r.workingCapitalOutflow)
                   ? [
                       [t("workingCapitalOutflow"), (r: YearRow) => r.workingCapitalOutflow ?? 0] as [

@@ -40,3 +40,19 @@ Default to 40, 70, 75, 80 and 85 percent in Y1 through Y5. Cap the carried-forwa
 ### Custom rates for non-Korean projects
 
 A custom tax mode accepts two separate flat percentages from 0 to 100. A zero rate is explicit. Save both rates with the project rationale in one assumption run. Validate the complete pair before writing the run, then publish the mode after both rate assumptions exist. Resolve custom rates from that same run. Apply each rate independently to the positive annual operating-profit proxy. Display both tax amounts and preserve the rates and rationale in newly generated snapshots. Do not infer a jurisdiction or a statutory rate.
+
+## Contract acceptance analysis
+
+The Green Field project can record an optional contract schedule in S8 Parameters. Each row records its scenario, contract count, KRW million unit price and acceptance year from Y1 through Y5. The parameter run records each value and the rationale as user assumptions. Saving an empty schedule restores the market basis on the Financial Analysis tab.
+
+Financial Analysis multiplies count by unit price and sums accepted contract rows for each year and scenario. The explicit revenue bypasses market growth, market capture, FX conversion and utilization. It uses the existing project discount rate, applicable tax configuration and investment cost basis. Working capital cash flow equals the change in recognized revenue times the supplied working-capital ratio. No terminal value or automatic working capital recovery is applied. The comparison displays unavailable IRR and payback as dashes. The annual breakdown and scenario comparison use the same cash flows.
+
+This analysis leaves the market-based case generation path and historical run snapshots available for comparison.
+
+Each contract row also accepts an optional delivery cost ratio from zero to one. The parameter UI accepts a percentage in the fifth column. Legacy rows without a ratio use zero cost. Recognize delivery cost in the acceptance year as the row's recognized revenue times its ratio. Charge it once against operating profit, the positive tax base and free cash flow. The annual analysis shows this cost separately from S5 operating expense. Working capital remains linked to revenue.
+
+## Contract lifecycle and prepayments
+
+Contract rows can specify a cash year and exclude their recognized revenue from the working-capital base. The cash year defaults to the acceptance year. The schedule also accepts up to one annual adjustment per scenario and forecast year. An annual adjustment can set explicit recognized revenue, cash receipts and working-capital eligible revenue in KRW million. When it sets recognized revenue, that amount is the default for the other two fields. This lets the forecast show the full prepayment received for a multiyear license whose recognition extends beyond the forecast horizon.
+
+Annual adjustments can also add signed operating cost, cash operating cost and capital spending amounts to the resolved cost basis. Cash operating cost defaults to accrued operating cost. Estimate profit taxes from recognized revenue and accrued operating expenses. Estimate cash flow from receipts, cash operating cost, explicit delivery costs, capital spending, cash taxes and the change in working capital. No automatic terminal proceeds or working-capital recovery are included.

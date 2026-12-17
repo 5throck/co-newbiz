@@ -1,3 +1,10 @@
+import {
+  contractAnnualKeys,
+  contractCashflows,
+  contractScenarios,
+  contractScheduleSchema,
+  type ContractSchedule,
+} from "./s8-contract-schedule.ts";
 // @version 1.1.0 (2026-10-28: uncertainty_scope in the job-spec snapshot, D7; irr parity note, D6)
 // business-case-generator — S8 automatic multi-business-case generation
 // (ADR-0098 §2). For each FS scenario (base / upside / downside) a sequential
@@ -1158,6 +1165,7 @@ export interface BusinessCaseParams {
   growthTerminalSource: string;
   /** Cash outflow by plan year, in KRW millions. Negative entries are explicit releases. */
   workingCapitalOutflowKrwM?: number[];
+  contractSchedule?: ContractSchedule;
   profitTaxMode?: 0 | 1 | 2;
   customProfitTaxRates?: CustomProfitTaxRates;
   growthOverride: number | null;
@@ -1244,6 +1252,50 @@ export function resolveBusinessCaseParams(
     { length: Math.min(50, Math.max(0, Math.trunc(workingCapitalByKey.get("bc.working_capital_outflow_count") ?? 0))) },
     (_, i) => workingCapitalByKey.get(`bc.working_capital_outflow_krw_m.y${i + 1}`) ?? 0,
   );
+  const contractRows = db
+    .query(
+      `SELECT assumption_key, value FROM assumption
+       WHERE kind = 'user' AND run_id = (
+         SELECT a.run_id FROM assumption a JOIN run r ON r.id = a.run_id
+         WHERE r.project_id = ? AND a.assumption_key = 'bc.contract_schedule_count' AND a.kind = 'user'
+         ORDER BY a.as_of DESC, r.created_at DESC, a.id DESC LIMIT 1
+       ) AND assumption_key LIKE 'bc.contract_schedule_%'`,
+    )
+    .all(projectId) as Array<{ assumption_key: string; value: number }>;
+  const contractByKey = new Map(contractRows.map(({ assumption_key, value }) => [assumption_key, value]));
+  const contractCount = Math.min(150, contractByKey.get("bc.contract_schedule_count") ?? 0);
+  const annualCount = Math.min(15, contractByKey.get("bc.contract_schedule_annual_count") ?? 0);
+  const contractSchedule =
+    contractCount > 0 || annualCount > 0
+      ? contractScheduleSchema.safeParse({
+          ...(annualCount > 0
+            ? {
+                annualAdjustments: Array.from({ length: annualCount }, (_, i) => ({
+                  scenario: contractScenarios[contractByKey.get(`bc.contract_schedule_annual_${i}.scenario`) ?? -1],
+                  year: contractByKey.get(`bc.contract_schedule_annual_${i}.year`),
+                  ...Object.fromEntries(
+                    contractAnnualKeys.map((key) => [
+                      key,
+                      contractByKey.get(`bc.contract_schedule_annual_${i}.${key}`),
+                    ]),
+                  ),
+                })),
+              }
+            : {}),
+          workingCapitalRatio: contractByKey.get("bc.contract_schedule_ratio"),
+          rows: Array.from({ length: contractCount }, (_, i) => ({
+            scenario: contractScenarios[contractByKey.get(`bc.contract_schedule_${i}.scenario`) ?? -1],
+            count: contractByKey.get(`bc.contract_schedule_${i}.count`),
+            unitPriceKrwM: contractByKey.get(`bc.contract_schedule_${i}.price`),
+            deliveryCostRatio: contractByKey.get(`bc.contract_schedule_${i}.delivery_cost_ratio`),
+            cashYear: contractByKey.get(`bc.contract_schedule_${i}.cash_year`),
+            excludeFromWorkingCapital: contractByKey.has(`bc.contract_schedule_${i}.exclude_from_wc`)
+              ? contractByKey.get(`bc.contract_schedule_${i}.exclude_from_wc`) === 1
+              : undefined,
+            acceptanceYear: contractByKey.get(`bc.contract_schedule_${i}.year`),
+          })),
+        }).data
+      : undefined;
   const taxModeRow = db
     .query(
       `SELECT a.value, a.run_id, a.rationale FROM assumption a JOIN run r ON r.id = a.run_id
@@ -1350,6 +1402,7 @@ export function resolveBusinessCaseParams(
         ? bcText(locale, "params.user_confirmed", { key: "bc.growth_terminal" })
         : bcText(locale, "params.default"),
     workingCapitalOutflowKrwM,
+    contractSchedule,
     profitTaxMode: customProfitTaxRates ? 2 : taxModeRow?.value === 1 ? 1 : 0,
     ...(customProfitTaxRates ? { customProfitTaxRates } : {}),
     growthOverride: growthOv,
@@ -1398,6 +1451,7 @@ export async function recordBusinessCaseParams(
     params: {
       capture_rate?: number;
       ramp_up?: Array<number | null>;
+      contract_schedule?: ContractSchedule;
       working_capital_outflow_krw_m?: number[];
       profit_tax_mode?: 0 | 1 | 2;
       corporate_profit_tax_pct?: number;
@@ -1455,6 +1509,10 @@ export async function recordBusinessCaseParams(
   if ((profitTaxMode === 2 || nationalPct !== undefined || localPct !== undefined) && !customRates) {
     throw new Error("Custom profit tax requires both rates, each between 0 and 100 percent");
   }
+  const contract =
+    opts.params.contract_schedule === undefined
+      ? undefined
+      : contractScheduleSchema.parse(opts.params.contract_schedule);
   const workingCapital = opts.params.working_capital_outflow_krw_m;
   if (workingCapital !== undefined && (workingCapital.length > 50 || !workingCapital.every(Number.isFinite))) {
     throw new Error("working_capital_outflow_krw_m must contain at most 50 finite numbers");
@@ -1521,6 +1579,30 @@ export async function recordBusinessCaseParams(
   const p = opts.params;
   if (Object.keys(p as Record<string, unknown>).some((k) => k.startsWith("acquisition_ev_revenue_band"))) {
     throw new Error("use the human-only ev-band route");
+  }
+  if (contract) {
+    contract.rows.forEach((row, i) => {
+      put(`bc.contract_schedule_${i}.scenario`, contractScenarios.indexOf(row.scenario));
+      put(`bc.contract_schedule_${i}.count`, row.count);
+      put(`bc.contract_schedule_${i}.price`, row.unitPriceKrwM);
+      put(`bc.contract_schedule_${i}.year`, row.acceptanceYear);
+      if (row.cashYear !== undefined) put(`bc.contract_schedule_${i}.cash_year`, row.cashYear);
+      if (row.excludeFromWorkingCapital !== undefined) {
+        put(`bc.contract_schedule_${i}.exclude_from_wc`, row.excludeFromWorkingCapital ? 1 : 0);
+      }
+      if (row.deliveryCostRatio !== undefined)
+        put(`bc.contract_schedule_${i}.delivery_cost_ratio`, row.deliveryCostRatio);
+    });
+    contract.annualAdjustments?.forEach((row, i) => {
+      put(`bc.contract_schedule_annual_${i}.scenario`, contractScenarios.indexOf(row.scenario));
+      put(`bc.contract_schedule_annual_${i}.year`, row.year);
+      for (const key of contractAnnualKeys) {
+        if (row[key] !== undefined) put(`bc.contract_schedule_annual_${i}.${key}`, row[key]);
+      }
+    });
+    if (contract.annualAdjustments?.length) put("bc.contract_schedule_annual_count", contract.annualAdjustments.length);
+    put("bc.contract_schedule_ratio", contract.workingCapitalRatio);
+    put("bc.contract_schedule_count", contract.rows.length);
   }
   if (workingCapital !== undefined) {
     workingCapital.forEach((v, i) => {
@@ -2473,6 +2555,10 @@ export interface CaseYearRow {
   labor: number;
   capex: number;
   workingCapitalOutflow?: number;
+  contractDeliveryCost?: number;
+  contractCashReceipts?: number;
+  contractCashOperatingCost?: number;
+  contractWorkingCapitalBasis?: number;
   nationalProfitTax?: number;
   localProfitTax?: number;
   fcf: number;
@@ -2497,11 +2583,13 @@ export function deterministicCaseYearTable(
   inputs: CaseInputs,
   scenario: Scenario,
   variant: CaseVariant = "market_forward",
+  schedule?: ContractSchedule,
 ): CaseYearTable {
+  const contract = schedule ? contractCashflows(schedule, scenario) : null;
   const delta = SCENARIO_DELTA[scenario];
   const eff = effGrowthDisp(inputs, scenario, variant);
-  const year1Revenue = year1RevenueOf(inputs, delta.growth).value;
-  const exitMult = exitEvRevenueOf(inputs);
+  const year1Revenue = contract?.revenue[0] ?? year1RevenueOf(inputs, delta.growth).value;
+  const exitMult = contract ? 0 : exitEvRevenueOf(inputs);
   const s5 = s5PlanOf(inputs);
   const opexRatioD = opexRatioOf(inputs, scenario);
   const capexRatioD = capexRatioOf(inputs);
@@ -2531,9 +2619,10 @@ export function deterministicCaseYearTable(
   // deterministicCashflows / the seeded sim / the design ("최종년 매출로 처분").
   // The pre-loop Y1-revenue computation was a defect the exit-split test exposed.
   let exitValue = 0;
-  for (let year = 1; year <= horizonOf(inputs); year++) {
-    if (year > 1) revenue *= 1 + eff.growth;
-    const utilization = ramp[year - 1] ?? ramp[ramp.length - 1] ?? 1;
+  for (let year = 1; year <= (contract?.revenue.length ?? horizonOf(inputs)); year++) {
+    if (contract) revenue = contract.revenue[year - 1];
+    else if (year > 1) revenue *= 1 + eff.growth;
+    const utilization = contract ? 1 : (ramp[year - 1] ?? ramp[ramp.length - 1] ?? 1);
     let opex: number;
     let labor = 0;
     let capex: number;
@@ -2566,11 +2655,30 @@ export function deterministicCaseYearTable(
     // the margin ((rev − opex)·u = capex → rev = opex + capex/u).
     const opexFixed =
       (s5?.pnl ?? false) || (!!s5 && !s5.pnl && s5.full === true && s5.plan.opexCovered[year - 1] === true);
+    const annual = contract?.annualAdjustments.get(year);
+    const operatingAdjustment = annual?.operatingCostKrwM ?? 0;
+    const capexAdjustment = annual?.capexKrwM ?? 0;
+    opex += operatingAdjustment;
+    capex += capexAdjustment;
+    fcf -= operatingAdjustment + capexAdjustment;
+    const contractDeliveryCost = contract?.deliveryCosts[year - 1] ?? 0;
+    const deliveryMargin = revenue > 0 ? 1 - contractDeliveryCost / revenue : 1;
     const breakEvenRevenue =
-      opexFixed && utilization > 0 ? (s5?.pnl ? (opex + capex) / utilization : opex + capex / utilization) : null;
+      opexFixed && utilization > 0 && deliveryMargin > 0
+        ? (s5?.pnl ? (opex + capex) / utilization : opex + capex / utilization) / deliveryMargin
+        : null;
+    fcf -= contractDeliveryCost;
     const taxes = profitTaxes(inputs.bcParams, fcf + capex * (s5 ? 1 : utilization));
     if (taxes) fcf -= taxes.national + taxes.local;
-    const workingCapitalOutflow = inputs.bcParams?.workingCapitalOutflowKrwM?.[year - 1] ?? 0;
+    const contractCashReceipts = contract?.cashReceipts[year - 1];
+    const contractCashOperatingCost =
+      annual?.cashOperatingCostKrwM === undefined
+        ? undefined
+        : opex - operatingAdjustment + annual.cashOperatingCostKrwM;
+    if (contractCashReceipts !== undefined) fcf += contractCashReceipts - revenue;
+    if (contractCashOperatingCost !== undefined) fcf += opex - contractCashOperatingCost;
+    const workingCapitalOutflow =
+      contract?.workingCapital[year - 1] ?? inputs.bcParams?.workingCapitalOutflowKrwM?.[year - 1] ?? 0;
     fcf -= workingCapitalOutflow;
     rows.push({
       year,
@@ -2579,6 +2687,14 @@ export function deterministicCaseYearTable(
       opex,
       labor,
       capex,
+      ...(contractCashReceipts === undefined
+        ? {}
+        : {
+            contractCashReceipts,
+            contractCashOperatingCost,
+            contractWorkingCapitalBasis: contract?.workingCapitalBasis[year - 1],
+          }),
+      ...(contractDeliveryCost === 0 ? {} : { contractDeliveryCost }),
       ...(workingCapitalOutflow === 0 ? {} : { workingCapitalOutflow }),
       ...(taxes ? { nationalProfitTax: taxes.national, localProfitTax: taxes.local } : {}),
       fcf,
@@ -2902,10 +3018,7 @@ function variantLabel(variant: CaseVariant, locale?: string | null): string {
  * persistence contract stays here in the chain activities.
  */
 export type BusinessCaseStep =
-  | "growth_projection"
-  | "valuation_model"
-  | "distributional_valuation"
-  | "scenario_risk_assessment";
+  "growth_projection" | "valuation_model" | "distributional_valuation" | "scenario_risk_assessment";
 export type BusinessCaseStepExecutor = (step: BusinessCaseStep, ctx: StepContext) => Promise<string>;
 
 type ExecutorFactory = () => BusinessCaseStepExecutor;

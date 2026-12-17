@@ -14,7 +14,12 @@ import { authenticate } from "../../../../../lib/auth.ts";
 import { visibleProject } from "../../../../../lib/project-visibility.ts";
 import { listLegacyModels } from "../../../../../lib/business-case-cleanup.ts";
 import { listBusinessCases } from "../../../../../lib/business-case.ts";
-import { resolveProjectTargets, type evaluateTargetsForCase } from "../../../../../lib/business-targets.ts";
+import {
+  caseInputsForProject,
+  deterministicCaseYearTable,
+  type Scenario,
+} from "../../../../../lib/business-case-generator.ts";
+import { resolveProjectTargets, evaluateTargetsForCase } from "../../../../../lib/business-targets.ts";
 import { pinnedPlanCapexTotal } from "../../../../../lib/s5-plan-capex.ts";
 import { loadInvestmentVectorsInput } from "../../../../../lib/investment-simulation-input.ts";
 import { planS5Import } from "../../../../../../../db/repositories/s5-cost-import.ts";
@@ -77,6 +82,24 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const trackRow = db.query("SELECT track, source_opportunity_id FROM md_project WHERE id = ?").get(id) as
     | { track: string | null; source_opportunity_id: string | null }
     | undefined;
+  if (goalsResolved.length > 0) {
+    const contractIrrs = new Map<Scenario, { value: number | null }>();
+    if (trackRow?.track === "greenfield" && goalsResolved.some(({ row }) => row.metric_key === "irr")) {
+      const inputs = caseInputsForProject(id);
+      const schedule = inputs.bcParams?.contractSchedule;
+      if (schedule) {
+        for (const scenario of ["base", "downside", "upside"] as const) {
+          const table = deterministicCaseYearTable(inputs, scenario, "market_forward", schedule);
+          contractIrrs.set(scenario, { value: table.irrValue });
+        }
+      }
+    }
+    for (const businessCase of cases) {
+      const { scenario, variant } = businessCase;
+      const contractIrr = variant === "market_forward" && scenario ? contractIrrs.get(scenario) : undefined;
+      goalAttainment[businessCase.id] = evaluateTargetsForCase(goalsResolved, businessCase, scenario, contractIrr);
+    }
+  }
   const s5PlanCapexZero = trackRow?.track === "greenfield" && pinnedPlanCapexTotal(getDb(), id) === 0;
   // ADR-0179 slice 2: anchor scope-compatibility flag — additive display
   // field (live truth; the generator note records what a run used). Never
