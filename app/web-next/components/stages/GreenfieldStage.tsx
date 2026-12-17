@@ -574,7 +574,7 @@ export function GreenfieldStage({ opportunityId, onSaved }: { opportunityId: str
             orphans: [],
             totals: { capabilityKrwM: 0, reflectedKrwM: 0, reflectedCount: 0, needsRejudgeCount: 0 },
           }),
-    [attRows, storedCapEntries, selected],
+    [attRows, storedCapEntries, selected, locale],
   );
   const capLines = useMemo(() => applySelection(costView, capSel), [costView, capSel]);
   // Spend-year overrides overlay the derived startYear (override ?? judgement-derived default).
