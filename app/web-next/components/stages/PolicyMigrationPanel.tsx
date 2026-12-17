@@ -99,7 +99,7 @@ export function PolicyMigrationPanel({ projectId, canAct }: { projectId: string;
               baselineErrorText((e as { code?: string } | null)?.code, e instanceof Error ? e.message : undefined),
             );
             setError(msg);
-            setAnnounce(t("failedToRecordP1", { p1: msg })); // INTERIM-WORDING
+            setAnnounce(t("failedToRecordP1", { error: msg })); // INTERIM-WORDING
           } finally {
             setBusy(false);
           }

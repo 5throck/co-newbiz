@@ -133,9 +133,9 @@ export function BrownfieldScopePanel({
               data-testid="bf-extra-line"
             >
               {line.extra
-                ? t("additionalChecklistJudgedP1P2", { p1: line.extra.judged, p2: line.extra.judgeable })
+                ? t("additionalChecklistJudgedP1P2", { judged: line.extra.judged, judgeable: line.extra.judgeable })
                 : t("additionalChecklist")}
-              {line.extrasExcluded > 0 ? t("excludedByTrackRulesP1", { p1: line.extrasExcluded }) : ""}{" "}
+              {line.extrasExcluded > 0 ? t("excludedByTrackRulesP1", { excluded: line.extrasExcluded }) : ""}{" "}
               {t("countedSeparatelyFromTheRow")} {/* INTERIM-WORDING */}
             </span>
           )}

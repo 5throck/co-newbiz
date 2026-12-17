@@ -167,11 +167,11 @@ export function EstablishmentPanel({
       return;
     }
     confirm(
-      t("changeEstablishmentExecutionStepP1", { p1: n }),
+      t("changeEstablishmentExecutionStepP1", { step: n }),
       () => {
         void run(async () => {
           await api.put(base, buildStatusBody(n, form, origin ?? "internal"));
-          toast(t("recordedEstablishmentExecutionStepP1", { p1: n, p2: labelOf(form.status) }));
+          toast(t("recordedEstablishmentExecutionStepP1", { step: n, status: labelOf(form.status) }));
         }, t("failedToRecordEstablishmentExecution"));
       },
       {
@@ -185,7 +185,7 @@ export function EstablishmentPanel({
   function saveAssignee(n: number) {
     const target = members.find((m) => m.user_id === assignee);
     confirm(
-      t("assignOwnerToEstablishmentExecution", { p1: n }),
+      t("assignOwnerToEstablishmentExecution", { step: n }),
       () => {
         void run(async () => {
           await api.put(`${base}/assignee`, {
@@ -194,12 +194,14 @@ export function EstablishmentPanel({
             origin: origin ?? undefined,
           });
           toast(
-            target ? t("assignedStepP1OwnerTo", { p1: n, p2: target.name }) : t("unassignedTheStepP1Owner", { p1: n }),
+            target
+              ? t("assignedStepP1OwnerTo", { step: n, owner: target.name })
+              : t("unassignedTheStepP1Owner", { step: n }),
           );
         }, t("failedToAssignTheOwner"));
       },
       {
-        body: target ? t("assignsP1AsThisStep", { p1: target.name }) : t("revertsThisStepSOwner"),
+        body: target ? t("assignsP1AsThisStep", { owner: target.name }) : t("revertsThisStepSOwner"),
         confirmLabel: t("assigned"),
         tone: "neutral",
       },
@@ -212,7 +214,7 @@ export function EstablishmentPanel({
       reason: reason.trim(),
       ...(cascade ? { cascade_step5: true } : {}),
     });
-    toast(t("resumedEstablishmentExecutionStepP1", { p1: n, p2: cascade ? t("includingTheFiveSteps") : "" }));
+    toast(t("resumedEstablishmentExecutionStepP1", { step: n, suffix: cascade ? t("includingTheFiveSteps") : "" }));
   }
 
   function saveReopen(n: number) {
@@ -222,7 +224,7 @@ export function EstablishmentPanel({
       return;
     }
     confirm(
-      t("undoEstablishmentExecutionStepP1", { p1: n }),
+      t("undoEstablishmentExecutionStepP1", { step: n }),
       () => {
         void run(async () => {
           try {
@@ -248,7 +250,7 @@ export function EstablishmentPanel({
         }, t("resumeFailed2"));
       },
       {
-        body: t("reasonP1ResumingReturnsThe", { p1: reason.trim() }),
+        body: t("reasonP1ResumingReturnsThe", { reason: reason.trim() }),
         confirmLabel: t("resume"),
         tone: "danger",
       },
@@ -359,7 +361,7 @@ export function EstablishmentPanel({
                             {events.length}
                             {tc("countSuffixParen")}
                           </summary>
-                          <ul className="sizing-note-list" aria-label={t("stepP1History", { p1: n })}>
+                          <ul className="sizing-note-list" aria-label={t("stepP1History", { step: n })}>
                             {events.map((e) => (
                               <li key={e.id} className="text-[length:var(--fs-caption)]">
                                 <span className="tabular-nums">{e.created_at.slice(0, 16).replace("T", " ")}</span> ·{" "}
@@ -440,7 +442,7 @@ export function EstablishmentPanel({
                               {open?.step === n && open.kind === "status" ? tc("close") : t("changeStatus")}
                             </button>
                           )}
-                          <RowMenu label={t("stepP1MoreAssignOwner", { p1: n })} items={menu} />
+                          <RowMenu label={t("stepP1MoreAssignOwner", { step: n })} items={menu} />
                         </div>
                       </td>
                     )}
@@ -451,7 +453,7 @@ export function EstablishmentPanel({
                         {open.kind === "status" && (
                           <form
                             className="sizing-new-form"
-                            aria-label={t("changeEstablishmentExecutionStepP12", { p1: n })}
+                            aria-label={t("changeEstablishmentExecutionStepP12", { step: n })}
                             onSubmit={(e) => {
                               e.preventDefault();
                               saveStatus(n);
@@ -499,7 +501,7 @@ export function EstablishmentPanel({
                         {open.kind === "assign" && (
                           <form
                             className="sizing-new-form"
-                            aria-label={t("assignOwnerToEstablishmentExecution2", { p1: n })}
+                            aria-label={t("assignOwnerToEstablishmentExecution2", { step: n })}
                             onSubmit={(e) => {
                               e.preventDefault();
                               saveAssignee(n);
@@ -530,7 +532,7 @@ export function EstablishmentPanel({
                         {open.kind === "reopen" && (
                           <form
                             className="sizing-new-form"
-                            aria-label={t("undoEstablishmentExecutionStepP12", { p1: n })}
+                            aria-label={t("undoEstablishmentExecutionStepP12", { step: n })}
                             onSubmit={(e) => {
                               e.preventDefault();
                               saveReopen(n);
