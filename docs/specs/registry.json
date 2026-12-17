@@ -2797,8 +2797,8 @@
       "status": "implemented",
       "source": "manual",
       "created": "2026-12-17",
-      "last_updated": "2026-12-17",
-      "review_notes": "ADR-0230; locale batches G1 (admin/ops 88 keys/109 occurrences) + G2 (pages 111 keys/131 occurrences) + G3 (components 114 keys/161 occurrences) — 313 keys/401 occurrences migrated per catalog, codemod scripts/co-newbiz/migrate-positional-placeholders.ts v1.2.0 + maps admin-ops.json/pages.json/components.json, tests i18n-positional-placeholders 7 tests; remaining 368 keys/507 occurrences per catalog (stages.s1-s5 143/187, stages.s6-s12 210/303, s1Reference/market/common 15/17); payload percentile keys excluded"
+      "last_updated": "2026-12-18",
+      "review_notes": "ADR-0230; locale batches G1 (admin/ops 88 keys/109 occurrences) + G2 (pages 111 keys/131 occurrences) + G3 (components 114 keys/161 occurrences) + G4 (stages.s1-s5 143 keys/187 occurrences) — 456 keys/588 occurrences migrated per catalog, codemod scripts/co-newbiz/migrate-positional-placeholders.ts v1.2.0 + maps admin-ops.json/pages.json/components.json/stages-s1-s5.json, tests i18n-positional-placeholders 7 tests; remaining 225 keys/320 occurrences per catalog (stages.s6-s12 210/303, s1Reference/market/common 15/17); payload percentile keys excluded"
     },
     {
       "id": "2026-12-17-mcp-contract-improvements-design",

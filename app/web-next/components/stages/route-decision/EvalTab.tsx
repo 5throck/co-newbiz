@@ -92,7 +92,7 @@ export function EvalTab({ ctx, selected }: { ctx: RouteDecisionStageState; selec
                       <details className="mt-2">
                         <summary className="cursor-pointer text-[length:var(--fs-caption)] text-[color:var(--accent)]">
                           {t("requiredCapabilityLevelDetails")}{advisory.capabilityGap.rows.length}{tc("countUnit")}
-                          {advisory.capabilityGap.coveragePct !== null ? t("holdingRateP1", { p1: advisory.capabilityGap.coveragePct }) : ""}{t("view")}
+                          {advisory.capabilityGap.coveragePct !== null ? t("holdingRateP1", { rate: advisory.capabilityGap.coveragePct }) : ""}{t("view")}
                         </summary>
                         <div className="table-scroll mt-2">
                           <table className="data-table mb-0 table-fixed-pct tmin-56" aria-label={t("requiredCapabilityLevelRegisterS3")}>
@@ -194,14 +194,14 @@ export function EvalTab({ ctx, selected }: { ctx: RouteDecisionStageState; selec
                       {["capability_criticality", "integration_capacity", "speed_to_capability"].includes(c.key) && advisory?.capabilityGap && (
                         <span className="block text-[length:var(--fs-caption)] mt-0.5" style={{ color: "var(--accent)" }}>
                           {t("capabilityReference")} {advisory.capabilityGap.total}{t("itemSWithLeadingAnd")} {advisory.capabilityGap.leading + advisory.capabilityGap.average}{t("item")} {advisory.capabilityGap.partial}{t("notHeld3")} {advisory.capabilityGap.none}
-                          {advisory.capabilityGap.coveragePct !== null ? t("holdingRateP12", { p1: advisory.capabilityGap.coveragePct }) : ""}
-                          {advisory.capabilityGap.unmetRows.length > 0 ? t("notHeldP1P2", { p1: advisory.capabilityGap.unmetRows.slice(0, 2).map((r) => r.capability).join(", "), p2: advisory.capabilityGap.unmetRows.length > 2 ? t("others") : "" }) : ""}
+                          {advisory.capabilityGap.coveragePct !== null ? t("holdingRateP12", { rate: advisory.capabilityGap.coveragePct }) : ""}
+                          {advisory.capabilityGap.unmetRows.length > 0 ? t("notHeldP1P2", { capabilities: advisory.capabilityGap.unmetRows.slice(0, 2).map((r) => r.capability).join(", "), others: advisory.capabilityGap.unmetRows.length > 2 ? t("others") : "" }) : ""}
                         </span>
                       )}
                     </td>
                     <td>
                       {/* biome-ignore lint/a11y/useSemanticElements: a fieldset would drag in UA form styling that changes the score-chip layout; role=group + aria-label is the deliberate a11y shape */}
-                      <div role="group" aria-label={t("p1Score", { p1: tr(c.label) })} className="flex gap-1">
+                      <div role="group" aria-label={t("p1Score", { criterion: tr(c.label) })} className="flex gap-1">
                         {[1, 2, 3].map((v) => (
                           <button
                             key={v}
@@ -222,7 +222,7 @@ export function EvalTab({ ctx, selected }: { ctx: RouteDecisionStageState; selec
                         disabled={!canAct}
                         onChange={(e) => setScore(c.key, { note: e.target.value })}
                         placeholder={t("scoreEvidenceCitingS1And")}
-                        aria-label={t("p1Evidence", { p1: c.label })}
+                        aria-label={t("p1Evidence", { criterion: c.label })}
                         className="sizing-new-input sizing-new-input-sm"
                         style={{ width: "100%" }}
                       />
@@ -239,8 +239,8 @@ export function EvalTab({ ctx, selected }: { ctx: RouteDecisionStageState; selec
               </button>
             )}
             <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-              {draftSavedAt && t("draftSavedP1", { p1: draftSavedAt.slice(0, 16).replace("T", " ") })}
-              {totalScore !== null ? t("totalP130", { p1: totalScore }) : ""}{t("sharedScoringForBothTracks")}
+              {draftSavedAt && t("draftSavedP1", { savedAt: draftSavedAt.slice(0, 16).replace("T", " ") })}
+              {totalScore !== null ? t("totalP130", { score: totalScore }) : ""}{t("sharedScoringForBothTracks")}
             </span>
             <button type="button" className="btn-ghost btn-sm ml-auto" onClick={() => setTab("decision")}>{t("toTheDecisionTab")}</button>
           </div>

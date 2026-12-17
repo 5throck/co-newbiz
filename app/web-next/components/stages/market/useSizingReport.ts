@@ -122,9 +122,9 @@ export function useSizingReport({
         relation: p.relation,
         industry_id: p.industry_id,
         evidence_ref: t("approvedS1MarketStructureDefinition", {
-          p1: p.relation,
-          p2: p.name,
-          p3: p.note ? ` (${p.note})` : "",
+          relation: p.relation,
+          name: p.name,
+          note: p.note ? ` (${p.note})` : "",
         }),
         approved_proposal: true,
         analysisId,

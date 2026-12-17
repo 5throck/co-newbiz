@@ -181,7 +181,7 @@ export function CalibrationPanel({
           <span
             className="status-chip status-red"
             title={t("cagrRelativeGapDriverAttribution", {
-              p1: formatPct(cal?.gapPct, { unit: "percent", suffix: "" }),
+              gap: formatPct(cal?.gapPct, { unit: "percent", suffix: "" }),
             })}
           >
             {t("calibrationNeeded")}
@@ -201,9 +201,9 @@ export function CalibrationPanel({
       {cal?.overshoot?.overshoot === true && (
         <p role="status" className="mb-2 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
           {t("acceptedDriverSumExceedsPlausibilityCap", {
-            p1: formatPct(cal.overshoot.acceptedImpactSumPct, { unit: "percent", suffix: "" }),
-            p2: formatPct(cal.overshoot.neededUpliftPct, { unit: "percent", suffix: "" }),
-            p3: formatPct(cal.overshoot.plausibleCapPct, { unit: "percent", suffix: "" }),
+            accepted: formatPct(cal.overshoot.acceptedImpactSumPct, { unit: "percent", suffix: "" }),
+            uplift: formatPct(cal.overshoot.neededUpliftPct, { unit: "percent", suffix: "" }),
+            cap: formatPct(cal.overshoot.plausibleCapPct, { unit: "percent", suffix: "" }),
           })}
         </p>
       )}
@@ -390,8 +390,8 @@ export function CalibrationPanel({
               key={d.id}
               className="status-chip status-green mr-1"
               title={t("p1CagrP2ReflectedIn", {
-                p1: d.direction,
-                p2: formatPct(d.impact_pct, { unit: "percent", suffix: "" }),
+                direction: d.direction,
+                impact: formatPct(d.impact_pct, { unit: "percent", suffix: "" }),
               })}
             >
               {d.driver}

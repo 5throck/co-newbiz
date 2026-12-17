@@ -197,7 +197,7 @@ export function useSynergyList({
           out.push({
             kind: "group",
             id: g.id,
-            label: t("wholeGroupP1", { p1: g.name }),
+            label: t("wholeGroupP1", { group: g.name }),
             groupName: g.name,
             hasProfile: detail.data.members.some((m) => m.latest_version !== null),
           });
@@ -248,7 +248,7 @@ export function useSynergyList({
 
   function removeAnalysis(a: SynergyAnalysis) {
     confirm(
-      t("deleteP1SynergyAnalysis", { p1: a.company_name }),
+      t("deleteP1SynergyAnalysis", { company: a.company_name }),
       async () => {
         setError(null);
         try {

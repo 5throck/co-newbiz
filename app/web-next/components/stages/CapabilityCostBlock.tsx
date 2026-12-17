@@ -142,7 +142,7 @@ export function CapabilityCostBlock({
                       type="checkbox"
                       checked={l.reflected}
                       disabled={disabled}
-                      aria-label={t("reflectP1IntoInvestment", { p1: l.name })}
+                      aria-label={t("reflectP1IntoInvestment", { item: l.name })}
                       aria-describedby={l.disabledReason && !l.reflected ? hintId : undefined}
                       onChange={(e) => onToggle(l.capabilityKey, e.target.checked)}
                     />
@@ -154,7 +154,7 @@ export function CapabilityCostBlock({
                   </span>
                   <span className="font-semibold">{formatKrwM(l.costKrwM, locale)}</span>
                   <select
-                    aria-label={t("p1ClassificationLaborOpexCapex", { p1: l.name })}
+                    aria-label={t("p1ClassificationLaborOpexCapex", { item: l.name })}
                     title={t("planCategoriesReflectedNotJust")}
                     value={l.category}
                     disabled={!canAct}
@@ -169,7 +169,7 @@ export function CapabilityCostBlock({
                   </select>
                   <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
                     {t("timeToAttain")}{" "}
-                    {l.monthsToAttain !== null ? t("p1Mo", { p1: l.monthsToAttain }) : tc("notEntered")}
+                    {l.monthsToAttain !== null ? t("p1Mo", { months: l.monthsToAttain }) : tc("notEntered")}
                   </span>
                   <span className={`status-chip ${l.state === "reflectable" ? "status-green" : "status-not-started"}`}>
                     {l.stateLabel}
@@ -222,7 +222,7 @@ export function CapabilityCostBlock({
           {" · "}
           {t("reflectedTotal")} <b>{formatKrwM(totals.reflectedKrwM, locale)}</b> ({totals.reflectedCount}
           {tc("countUnit")}
-          {totals.needsRejudgeCount > 0 ? t("includedNeededP1", { p1: totals.needsRejudgeCount }) : ""})
+          {totals.needsRejudgeCount > 0 ? t("includedNeededP1", { count: totals.needsRejudgeCount }) : ""})
           {r?.dirty && (
             <span className="text-[color:var(--muted-fg)]" data-testid="reflect-totals-note">
               {" "}
@@ -236,9 +236,9 @@ export function CapabilityCostBlock({
           {formatKrwM(totals.manualLumpsumKrwM, locale)} {t("iterationsReviewPeriod")}{" "}
           {formatKrwM(totals.manualRecurringKrwM, locale)}
           {t("excludingRevenueAndGovernmentR")}
-          {totals.manualExcludedNonKrw > 0 ? t("excludingP1ItemS", { p1: totals.manualExcludedNonKrw }) : ""}
+          {totals.manualExcludedNonKrw > 0 ? t("excludingP1ItemS", { count: totals.manualExcludedNonKrw }) : ""}
           {totals.manualExcludedNeedsConfirm > 0
-            ? t("excludingP1ItemSNeeding", { p1: totals.manualExcludedNeedsConfirm })
+            ? t("excludingP1ItemSNeeding", { count: totals.manualExcludedNeedsConfirm })
             : ""}
           ){" · "}
           {t("investmentReviewTotal")} <b>{formatKrwM(totals.grandKrwM, locale)}</b>

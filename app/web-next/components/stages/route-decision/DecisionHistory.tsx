@@ -224,7 +224,7 @@ export function DecisionHistory({ ctx, opportunityId }: { ctx: HistoryCtx; oppor
                                 <div>
                                   <dt className="font-semibold">
                                     {t("scoringEvidence")}
-                                    {detail.totalScore !== null ? t("totalP1302", { p1: detail.totalScore }) : ""}
+                                    {detail.totalScore !== null ? t("totalP1302", { score: detail.totalScore }) : ""}
                                   </dt>
                                   <dd className="m-0">
                                     <ul className="m-0 pl-4 list-disc">

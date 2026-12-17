@@ -97,7 +97,7 @@ export function IndustryTable({ ctx, rows }: { ctx: MarketAnalysisStageState; ro
                     )
                     .sort((x, y) => x.created_at.localeCompare(y.created_at));
                   const idx = sibs.findIndex((x) => x.id === a.id);
-                  return idx >= 0 ? t("linkagePendingP1", { p1: idx + 1 }) : t("linkagePending2");
+                  return idx >= 0 ? t("linkagePendingP1", { index: idx + 1 }) : t("linkagePending2");
                 })();
                 const analysisDate = a ? (a.completed_at ?? a.created_at).slice(0, 10) : null;
                 const stale =
@@ -125,8 +125,8 @@ export function IndustryTable({ ctx, rows }: { ctx: MarketAnalysisStageState; ro
                 const legacyInlineText =
                   legacyParsed.label && legacyParsed.missingFields.length > 0
                     ? tl("legacyReferenceInlineAlert", {
-                        p1: legacyParsed.label,
-                        p2: joinLegacyMissingFields(legacyParsed.missingFields, tl),
+                        reference: legacyParsed.label,
+                        missing: joinLegacyMissingFields(legacyParsed.missingFields, tl),
                       })
                     : (a?.error_message ?? "");
                 return (
@@ -180,7 +180,7 @@ export function IndustryTable({ ctx, rows }: { ctx: MarketAnalysisStageState; ro
                               }
                               title={ind.pinned ? t("unpinTheHomeIndustry") : t("pinAsHomeIndustryShown")}
                               aria-label={
-                                ind.pinned ? t("unpinP1", { p1: ind.name_ko }) : t("pinP1", { p1: ind.name_ko })
+                                ind.pinned ? t("unpinP1", { name: ind.name_ko }) : t("pinP1", { name: ind.name_ko })
                               }
                               aria-pressed={Boolean(ind.pinned)}
                               onClick={() => void togglePin(ind)}
@@ -297,16 +297,16 @@ export function IndustryTable({ ctx, rows }: { ctx: MarketAnalysisStageState; ro
                         <span
                           className="status-chip status-amber"
                           data-testid={`data-source-required-${a?.id}`}
-                          title={t("dataSourceRequiredRetainedChipTitle", { p1: a?.latest_version ?? 1 })}
+                          title={t("dataSourceRequiredRetainedChipTitle", { version: a?.latest_version ?? 1 })}
                         >
-                          {t("dataSourceRequiredRetainedChip", { p1: a?.latest_version ?? 1 })}
+                          {t("dataSourceRequiredRetainedChip", { version: a?.latest_version ?? 1 })}
                         </span>
                       ) : a?.status === "completed" && a.error_message ? (
                         // 보호 모드 재분석이 LLM 장애로 실패한 직후 — status/completed_at은 그대로,
                         // error_message만 이번 시도 실패 사유로 남는다(날짜·버전 변경 없음).
                         <span
                           className="status-chip status-red"
-                          title={t("p1TheDisplayedVersionIs", { p1: a.error_message })}
+                          title={t("p1TheDisplayedVersionIs", { error: a.error_message })}
                         >
                           {t("failedV")}
                           {a.latest_version ?? 1} {tc("keptSuffix")}
@@ -343,7 +343,7 @@ export function IndustryTable({ ctx, rows }: { ctx: MarketAnalysisStageState; ro
                           a.error_message.startsWith(KO_DATA.analysisErrorPrereqLong)) ? (
                         <span
                           className="status-chip status-not-started"
-                          title={t("p1AfterCompletesPickAgain", { p1: a.error_message })}
+                          title={t("p1AfterCompletesPickAgain", { error: a.error_message })}
                         >
                           {t("cancelStart")}
                         </span>
@@ -396,7 +396,7 @@ export function IndustryTable({ ctx, rows }: { ctx: MarketAnalysisStageState; ro
                         >
                           <span>
                             {dataSourceRetained
-                              ? t("dataSourceRequiredRetainedInline", { p1: a.latest_version ?? 1 })
+                              ? t("dataSourceRequiredRetainedInline", { version: a.latest_version ?? 1 })
                               : t("dataSourceRequiredInline")}
                           </span>
                           <button type="button" className="btn-ghost btn-sm" onClick={() => loadDetail(ind.id)}>

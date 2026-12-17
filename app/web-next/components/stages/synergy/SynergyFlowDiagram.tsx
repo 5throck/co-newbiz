@@ -38,13 +38,13 @@ export function SynergyFlowDiagram({
     {
       key: "linkage",
       title: t("linkedSynergy"),
-      value: t("p1CandidateS", { p1: data.linkageCount }),
+      value: t("p1CandidateS", { count: data.linkageCount }),
       tone: activeTab === "linkage" ? "diagram-node-active" : "",
     },
     {
       key: "shortlist",
       title: t("prioritySynergy"),
-      value: t("p1Selected", { p1: data.shortlistCount }),
+      value: t("p1Selected", { count: data.shortlistCount }),
       tone: activeTab === "shortlist" ? "diagram-node-active" : "",
     },
     {
@@ -53,8 +53,8 @@ export function SynergyFlowDiagram({
       value:
         data.capabilityRows > 0
           ? t("p1HoldingRateP2", {
-              p1: data.capabilityRows,
-              p2:
+              rows: data.capabilityRows,
+              rate:
                 data.capabilityCoveragePct != null
                   ? formatPct(data.capabilityCoveragePct, { unit: "percent" })
                   : tc("unjudged"),
@@ -67,7 +67,10 @@ export function SynergyFlowDiagram({
       title: t("synergyScore"),
       value:
         data.synergyScore != null
-          ? t("p1PtP2", { p1: data.synergyScore, p2: data.scoreConfirmed ? tc("confirmed") : tc("recommendation") })
+          ? t("p1PtP2", {
+              score: data.synergyScore,
+              status: data.scoreConfirmed ? tc("confirmed") : tc("recommendation"),
+            })
           : t("notComputed"),
       tone: activeTab === "decision" ? "diagram-node-active" : "",
     },

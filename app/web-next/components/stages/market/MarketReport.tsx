@@ -426,7 +426,7 @@ export function StepSection({
 }) {
   const t = useTranslations("stages.s1.marketReport");
   return (
-    <section id={id} aria-label={t("stepP1P2", { p1: n, p2: title })} className="market-section sizing-step">
+    <section id={id} aria-label={t("stepP1P2", { step: n, title: title })} className="market-section sizing-step">
       <h3 className="sizing-step-title text-[length:var(--fs-body)]">
         <span className="sizing-step-badge">{n}</span> {title}
       </h3>

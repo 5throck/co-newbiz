@@ -195,9 +195,9 @@ describe("static contract — overshoot line wiring", () => {
     ] as const) {
       const v = cp.acceptedDriverSumExceedsPlausibilityCap;
       expect(typeof v === "string" && v.length > 0).toBe(true);
-      expect(v).toContain("{p1}");
-      expect(v).toContain("{p2}");
-      expect(v).toContain("{p3}");
+      expect(v).toContain("{accepted}");
+      expect(v).toContain("{uplift}");
+      expect(v).toContain("{cap}");
       expect(v).toContain(locale === "ko" ? "중복 제안 기각" : "dismissing duplicate proposals");
     }
   });

@@ -112,7 +112,7 @@ export function SynergyLinkageTab({ ctx, p }: { ctx: SynergyResultState; p: Syne
                   return (
                     <li key={m.industry}>
                       {m.industry} (CAGR {formatRange(m.cagrMin, m.cagrMax) ?? "?"}%
-                      {gap !== null ? t("gapP1P2", { p1: "", p2: gap }) : ""})
+                      {gap !== null ? t("gapP1P2", { sign: "", gap: gap }) : ""})
                       {m.gapOutlier && (
                         <span className="status-chip status-warn ml-1" title={t("gapOutlierNote")}>
                           <span aria-hidden="true">⚠</span> {t("gapOutlier")}

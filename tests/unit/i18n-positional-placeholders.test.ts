@@ -1,7 +1,7 @@
 // Locale batch G (design 2026-12-17-locale-g-positional-placeholders-design):
 // positional `{pN}` placeholder rename. Proves the frozen key→semantic-name
 // maps cover every mapped catalog key in ko/en, the migrated admin/ops (G1),
-// pages (G2) and components (G3) namespaces carry zero positional placeholders
+// pages (G2), components (G3) and stages.s1-s5 (G4) namespaces carry zero positional placeholders
 // (the four percentile-name keys stay untouched and unmigrated namespaces keep
 // their positional placeholders), call-site bindings carry semantic names, and
 // representative messages render identically in both locales through
@@ -72,13 +72,19 @@ describe("batch G — positional placeholder rename maps", () => {
         map.batch,
         {
           keys: Object.keys(map.keys).length,
-          occurrences: Object.values(map.keys).reduce((sum, mapping) => sum + Object.keys(mapping).length, 0),
+          // Count every placeholder token in the migrated catalog (a repeated
+          // semantic placeholder counts twice, e.g. regionPriorConflictHead's {prior}).
+          occurrences: Object.keys(map.keys).reduce(
+            (sum, key) => sum + (KO[key]?.match(/\{\s*[A-Za-z_][A-Za-z0-9_]*\s*[,}]/g)?.length ?? 0),
+            0,
+          ),
         },
       ]),
     );
     expect(counts["admin-ops"]).toEqual({ keys: 88, occurrences: 109 });
     expect(counts.pages).toEqual({ keys: 111, occurrences: 131 });
     expect(counts.components).toEqual({ keys: 114, occurrences: 161 });
+    expect(counts["stages-s1-s5"]).toEqual({ keys: 143, occurrences: 187 });
     const pagesMap = MAPS.find((map) => map.batch === "pages");
     expect(pagesMap).toBeDefined();
     expect(pagesMap!.namespaces.every((ns) => ns.startsWith("pages."))).toBe(true);
@@ -89,9 +95,14 @@ describe("batch G — positional placeholder rename maps", () => {
     expect(componentsMap).toBeDefined();
     expect(componentsMap!.namespaces.every((ns) => ns.startsWith("components."))).toBe(true);
     expect(Object.keys(componentsMap!.keys).every((key) => key.startsWith("components."))).toBe(true);
+    const stagesMap = MAPS.find((map) => map.batch === "stages-s1-s5");
+    expect(stagesMap).toBeDefined();
+    expect(stagesMap!.namespaces).toHaveLength(30);
+    expect(stagesMap!.namespaces.every((ns) => /^stages\.s[1-5]\./.test(ns))).toBe(true);
+    expect(Object.keys(stagesMap!.keys).every((key) => /^stages\.s[1-5]\./.test(key))).toBe(true);
   });
 
-  test("migrated admin/ops, pages and components namespaces carry zero positional placeholders; percentile names stay untouched", () => {
+  test("migrated admin/ops, pages, components and stages.s1-s5 namespaces carry zero positional placeholders; percentile names stay untouched", () => {
     for (const map of MAPS) {
       for (const ns of map.namespaces) {
         const offending = [...Object.entries(KO), ...Object.entries(EN)].filter(
@@ -123,20 +134,26 @@ describe("batch G — positional placeholder rename maps", () => {
         !mappedNamespaces.some((ns) => key.startsWith(`${ns}.`)) &&
         POSITIONAL.test(KO[key] ?? ""),
     );
-    expect(unmigratedKeys).toHaveLength(368);
+    expect(unmigratedKeys).toHaveLength(225);
     const unmigratedOccurrences = unmigratedKeys.reduce(
       (sum, key) => sum + (KO[key].match(/\{\s*p[1-8]\s*[,}]/g)?.length ?? 0),
       0,
     );
-    expect(unmigratedOccurrences).toBe(507);
+    expect(unmigratedOccurrences).toBe(320);
     for (const prefix of ["stages.", "s1Reference.", "market.sizing.", "common."]) {
       expect(unmigratedKeys.filter((key) => key.startsWith(prefix)).length, prefix).toBeGreaterThan(0);
     }
     expect(unmigratedKeys.some((key) => key.startsWith("components."))).toBe(false);
     expect(unmigratedKeys.some((key) => key.startsWith("payload."))).toBe(false);
     const earlyStages = unmigratedKeys.filter((key) => /^stages\.s[1-5]\./.test(key));
-    expect(earlyStages).toHaveLength(143);
-    expect(KO["stages.s5.stage.p1ItemSSavedTotal"]).toContain("{p1");
+    expect(earlyStages).toHaveLength(0);
+    expect(unmigratedKeys.filter((key) => key.startsWith("stages."))).toHaveLength(210);
+    expect(unmigratedKeys.filter((key) => key.startsWith("s1Reference."))).toHaveLength(6);
+    expect(unmigratedKeys.filter((key) => key.startsWith("market.sizing."))).toHaveLength(5);
+    expect(unmigratedKeys.filter((key) => key.startsWith("common."))).toHaveLength(4);
+    expect(KO["stages.s5.stage.p1ItemSSavedTotal"]).toContain("{count");
+    expect(KO["stages.s5.stage.p1ItemSSavedTotal"]).not.toMatch(POSITIONAL);
+    expect(KO["stages.s8.stage.p1Adopt"]).toContain("{p1}");
     expect(KO["s1Reference.baseLabel"]).toContain("{p1}");
     expect(KO["common.gate.lockedReason"]).toContain("{p1}");
     expect(KO["market.sizing.growth.growthGapText"]).toContain("{p1}");
@@ -185,9 +202,27 @@ describe("batch G — positional placeholder rename maps", () => {
     expect(KO["components.segmentRemapDialog.appliedP1P2"]).toBe(
       "저장된 참조 {references, plural, other {#건}}을 옮겼습니다 — 기회 {opportunities, plural, other {#건}}.",
     );
+    expect(KO["stages.s5.stage.p1ItemSSavedTotal"]).toBe("{count, plural, other {#건}} 저장 · 합계 {total}");
+    expect(EN["stages.s5.stage.p1ItemSSavedTotal"]).toBe(
+      "{count, plural, one {# item} other {# items}} saved · total {total}",
+    );
+    expect(KO["stages.s3.synergyFlowDiagram.p1CandidateS"]).toBe("후보 {count, plural, other {#건}}");
+    expect(EN["stages.s3.synergyFlowDiagram.p1CandidateS"]).toBe(
+      "{count, plural, one {# candidate} other {# candidates}}",
+    );
+    expect(KO["stages.s5.capabilityCost.excludingP1ItemS"]).toBe(", 외화 {count, plural, other {#건}} 제외");
+    expect(EN["stages.s5.capabilityCost.excludingP1ItemS"]).toBe(
+      ", excluding {count, plural, one {# foreign-currency item} other {# foreign-currency items}}",
+    );
+    expect(KO["stages.s1.sizingCharts.regionPriorConflictHead"]).toBe(
+      "복수 근거 불일치 — {prior}와 {conflict}가 권역에서 {gap}%p 어긋남. {prior}를 채택했고 사람 판정 대기",
+    );
+    expect(EN["stages.s1.sizingCharts.regionPriorConflictHead"]).toBe(
+      "Sources in conflict — {prior} and {conflict} differ by {gap}pp on a region; {prior} used, pending human adjudication",
+    );
   });
 
-  test("admin, pages and components production sources/tests carry no positional { pN: bindings", () => {
+  test("admin, pages, components and stages.s1-s5 production sources/tests carry no positional { pN: bindings", () => {
     const roots = [
       "app/web-next/components/admin",
       "app/web-next/app/admin",
@@ -260,6 +295,54 @@ describe("batch G — positional placeholder rename maps", () => {
       "tests/unit/s7-eval-save-and-gate-hint.test.ts",
       "tests/unit/s5-connect.test.ts",
       "tests/unit/s8-s5-pnl.test.ts",
+      // Batch G4 — stages.s1-s5 production sources and updated expectations.
+      "app/web-next/components/stages/CapabilityCostBlock.tsx",
+      "app/web-next/components/stages/EntryStrategySection.tsx",
+      "app/web-next/components/stages/GreenfieldStage.tsx",
+      "app/web-next/components/stages/InvestmentSummaryCharts.tsx",
+      "app/web-next/components/stages/OpportunityFunnelStage.tsx",
+      "app/web-next/components/stages/StaffingPlanSection.tsx",
+      "app/web-next/components/stages/market/CalibrationPanel.tsx",
+      "app/web-next/components/stages/market/CalibrationProposals.tsx",
+      "app/web-next/components/stages/market/DataSourceRequiredNotice.tsx",
+      "app/web-next/components/stages/market/IndustryTable.tsx",
+      "app/web-next/components/stages/market/LegacyReferenceAlertDialog.tsx",
+      "app/web-next/components/stages/market/LinkCandidatesModal.tsx",
+      "app/web-next/components/stages/market/MarketReport.tsx",
+      "app/web-next/components/stages/market/PropagationPanel.tsx",
+      "app/web-next/components/stages/market/SearchAssistSection.tsx",
+      "app/web-next/components/stages/market/SearchDiagnosticsPanel.tsx",
+      "app/web-next/components/stages/market/SizingCharts.growth.tsx",
+      "app/web-next/components/stages/market/SizingCharts.tsx",
+      "app/web-next/components/stages/market/SizingScenarioCharts.tsx",
+      "app/web-next/components/stages/market/SupersedeReferenceButton.tsx",
+      "app/web-next/components/stages/market/useMarketLinking.ts",
+      "app/web-next/components/stages/market/useMarketList.ts",
+      "app/web-next/components/stages/market/useSizingReport.ts",
+      "app/web-next/components/stages/route-decision/DecisionHistory.tsx",
+      "app/web-next/components/stages/route-decision/DecisionTab.tsx",
+      "app/web-next/components/stages/route-decision/EvalTab.tsx",
+      "app/web-next/components/stages/route-decision/FactGrid.tsx",
+      "app/web-next/components/stages/synergy/NewSynergyForm.tsx",
+      "app/web-next/components/stages/synergy/SynergyCapabilityTab.tsx",
+      "app/web-next/components/stages/synergy/SynergyFlowDiagram.tsx",
+      "app/web-next/components/stages/synergy/SynergyLinkageTab.tsx",
+      "app/web-next/components/stages/synergy/SynergyListSection.tsx",
+      "app/web-next/components/stages/synergy/SynergyResult.tsx",
+      "app/web-next/components/stages/synergy/SynergyScoreEvidence.tsx",
+      "app/web-next/components/stages/synergy/SynergyTabs.tsx",
+      "app/web-next/components/stages/synergy/useSynergyList.ts",
+      "tests/unit/capability-linkage.test.ts",
+      "tests/unit/greenfield-investment-save.test.ts",
+      "tests/unit/holding-assessment.test.ts",
+      "tests/unit/investment-units.test.ts",
+      "tests/unit/s1-data-source-required-ui.test.ts",
+      "tests/unit/s1-region-prior.test.ts",
+      "tests/unit/s1-legacy-reference-retirement-ui.test.ts",
+      "tests/unit/calibration-panel-render.test.ts",
+      "tests/unit/sizing-propagation-render.test.ts",
+      "tests/unit/i18n-paired-tag-tripwire.test.ts",
+      "tests/unit/i18n-plural-quality.test.ts",
     ]) {
       files.push(join(ROOT, rel));
     }
@@ -545,5 +628,73 @@ describe("batch G — positional placeholder rename maps", () => {
     ).toBe("저장된 참조 2건을 옮겼습니다 — 기회 1건.");
     expect(EN["components.capabilityAttainability.panel.selectedTargetP1"]).toBe(" (selected target: {target})");
     expect(KO["components.capabilityAttainability.panel.selectedTargetP1"]).toBe(" (선정 대상: {target})");
+
+    expect(EN["stages.s5.stage.p1ItemSSavedTotal"] as string).toContain("{count, plural");
+    expect(renderIcuMessage(EN["stages.s5.stage.p1ItemSSavedTotal"] as string, "en", { count: 1, total: "10" })).toBe(
+      "1 item saved · total 10",
+    );
+    expect(renderIcuMessage(EN["stages.s5.stage.p1ItemSSavedTotal"] as string, "en", { count: 2, total: "10" })).toBe(
+      "2 items saved · total 10",
+    );
+    expect(renderIcuMessage(KO["stages.s5.stage.p1ItemSSavedTotal"] as string, "ko", { count: 2, total: "10" })).toBe(
+      "2건 저장 · 합계 10",
+    );
+    expect(
+      renderIcuMessage(EN["stages.s1.sizingCharts.regionPriorConflictHead"] as string, "en", {
+        prior: "Source A",
+        conflict: "Source B",
+        gap: "3.0",
+      }),
+    ).toBe(
+      "Sources in conflict — Source A and Source B differ by 3.0pp on a region; Source A used, pending human adjudication",
+    );
+    expect(
+      renderIcuMessage(KO["stages.s1.sizingCharts.regionPriorConflictHead"] as string, "ko", {
+        prior: "출처 A",
+        conflict: "출처 B",
+        gap: "3.0",
+      }),
+    ).toBe("복수 근거 불일치 — 출처 A와 출처 B가 권역에서 3.0%p 어긋남. 출처 A를 채택했고 사람 판정 대기");
+    expect(
+      renderIcuMessage(EN["stages.s3.synergyScoreEvidence.computedFromTheDartRatios"] as string, "en", {
+        base: "50",
+        debtFloor: "200%",
+        debtSlope: "0.5",
+        debtMax: "20",
+        roeSlope: "4",
+        roeContribution: "10%",
+        marginSlope: "2",
+        marginContribution: "20%",
+      }),
+    ).toBe(
+      "Computed from the latest-year DART ratios — starts from a base of 50 points, deducts ×200% per point of debt ratio above 0.5 (capped at −20), adds ROE ×4 weighted 10% and operating margin ×2 weighted 20%, clamped to 0–100.",
+    );
+    expect(
+      renderIcuMessage(KO["stages.s3.synergyScoreEvidence.computedFromTheDartRatios"] as string, "ko", {
+        base: "50",
+        debtFloor: "200%",
+        debtSlope: "0.5",
+        debtMax: "20",
+        roeSlope: "4",
+        roeContribution: "10%",
+        marginSlope: "2",
+        marginContribution: "20%",
+      }),
+    ).toBe(
+      "최신 연도 DART 비율로 계산 — 기본 50점에서 시작해 부채비율 200% 초과분에 ×0.5 감점(최대 −20), ROE ×4의 10%과 영업이익률 ×2의 20%을 가산, 0-100으로 잘라냅니다.",
+    );
+    expect(
+      renderIcuMessage(EN["stages.s2.stage.p1OpportunityIesDiscoveredP2"] as string, "en", {
+        count: 2,
+        source: "AI",
+        detail: ": A, B",
+      }),
+    ).toBe("2 opportunity(ies) discovered (AI: A, B). Opportunity and risk factors were derived too.");
+    expect(renderIcuMessage(EN["stages.s4.decisionTab.totalP130"] as string, "en", { score: 2.5 })).toBe(
+      "Total 2.5 / 3.0 · ",
+    );
+    expect(
+      renderIcuMessage(KO["stages.s4.evalTab.draftSavedP1"] as string, "ko", { savedAt: "2026-12-17 10:00" }),
+    ).toBe("초안 저장됨 · 2026-12-17 10:00 · ");
   });
 });

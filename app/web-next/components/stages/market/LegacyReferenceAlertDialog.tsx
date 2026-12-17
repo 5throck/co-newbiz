@@ -74,7 +74,7 @@ export function LegacyReferenceAlertDialog({
           {t("legacyReferenceAlertTitle")}
         </h2>
         <p id={descriptionId} className="text-[length:var(--fs-body)] text-[color:var(--fg)] mb-2">
-          {t("legacyReferenceAlertBody", { p1: referenceLabel, p2: missingLabel })}
+          {t("legacyReferenceAlertBody", { reference: referenceLabel, missing: missingLabel })}
         </p>
         {error && (
           <p role="alert" className="text-[length:var(--fs-caption)] text-[color:var(--red-fg)] mb-2">

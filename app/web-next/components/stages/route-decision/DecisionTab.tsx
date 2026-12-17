@@ -61,7 +61,7 @@ export function DecisionTab({ ctx, selected }: { ctx: RouteDecisionStageState; s
             rows={[
               {
                 label: t("market"),
-                value: `${selected.market_scope ?? "—"}${selected.market_size_krw_m ? t("sizeP1KrwMillions", { p1: formatNumber(selected.market_size_krw_m, locale) }) : ""}${selected.growth_rate !== null ? ` · CAGR ${formatPct(selected.growth_rate, { locale })}` : ""}`,
+                value: `${selected.market_scope ?? "—"}${selected.market_size_krw_m ? t("sizeP1KrwMillions", { size: formatNumber(selected.market_size_krw_m, locale) }) : ""}${selected.growth_rate !== null ? ` · CAGR ${formatPct(selected.growth_rate, { locale })}` : ""}`,
               },
               { label: t("discoveryEvidence"), value: selected.rationale ?? "—" },
             ]}
@@ -202,8 +202,8 @@ export function DecisionTab({ ctx, selected }: { ctx: RouteDecisionStageState; s
                   </button>
                 )}
                 <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-                  {draftSavedAt && t("draftSavedP1", { p1: draftSavedAt.slice(0, 16).replace("T", " ") })}
-                  {totalScore !== null ? t("totalP130", { p1: totalScore }) : ""}
+                  {draftSavedAt && t("draftSavedP1", { savedAt: draftSavedAt.slice(0, 16).replace("T", " ") })}
+                  {totalScore !== null ? t("totalP130", { score: totalScore }) : ""}
                   {t("sharedScoringForBothTracks")}
                   {canAct && !allScored && (
                     <>

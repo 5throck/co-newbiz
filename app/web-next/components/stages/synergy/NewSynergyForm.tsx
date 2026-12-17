@@ -53,7 +53,7 @@ export function NewSynergyForm({ ctx }: { ctx: SynergyStageState }) {
                     disabled={!tgt.hasProfile}
                     title={
                       tgt.hasProfile
-                        ? t("p1GroupProfileAvailable", { p1: tgt.groupName })
+                        ? t("p1GroupProfileAvailable", { group: tgt.groupName })
                         : t("targetWithoutAProfileRun")
                     }
                     className={`sizing-industry-chip ${targetSel?.kind === tgt.kind && targetSel?.id === tgt.id ? "sizing-industry-chip-active" : ""} ${!tgt.hasProfile ? "opacity-40" : ""}`}

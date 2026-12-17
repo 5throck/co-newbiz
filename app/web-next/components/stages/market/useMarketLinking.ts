@@ -312,13 +312,13 @@ export function useMarketLinking(prev: ReturnType<typeof useMarketData>) {
           await refreshOverview();
           resetLinkModal();
           if (extraCount > 0) {
-            setLinkNotice(t("p1LinkedIndustryIesQueued", { p1: extraCount, p2: linkModal.primaryName }));
+            setLinkNotice(t("p1LinkedIndustryIesQueued", { count: extraCount, primary: linkModal.primaryName }));
           }
           setError(
             t("linkedQueuePartialFailure", {
-              p1: extraCount,
-              p2: payload.name_ko,
-              p3: err instanceof Error ? err.message : tc("analysisStartFailed"),
+              count: extraCount,
+              industry: payload.name_ko,
+              error: err instanceof Error ? err.message : tc("analysisStartFailed"),
             }),
           );
           return;
@@ -327,7 +327,7 @@ export function useMarketLinking(prev: ReturnType<typeof useMarketData>) {
       await refreshOverview();
       resetLinkModal();
       if (extraCount > 0) {
-        setLinkNotice(t("p1LinkedIndustryIesQueued", { p1: extraCount, p2: linkModal.primaryName }));
+        setLinkNotice(t("p1LinkedIndustryIesQueued", { count: extraCount, primary: linkModal.primaryName }));
       }
     } catch (err) {
       // 409 reference_legacy_incomplete (D-7) — 같은 폐기 경고 경로로 수렴시킨다.
@@ -378,7 +378,7 @@ export function useMarketLinking(prev: ReturnType<typeof useMarketData>) {
       } else if (active?.source_label) {
         label = active.source_label;
       }
-      setLinkNotice(t("legacyReferenceRetiredNotice", { p1: label }));
+      setLinkNotice(t("legacyReferenceRetiredNotice", { reference: label }));
       await refreshOverview();
     } catch (err) {
       legacyRetireBusyRef.current = false;
@@ -387,7 +387,7 @@ export function useMarketLinking(prev: ReturnType<typeof useMarketData>) {
         phase: "error",
         busy: false,
         error: t("legacyReferenceRetireFailed", {
-          p1: err instanceof Error ? err.message : tc("analysisStartFailed"),
+          error: err instanceof Error ? err.message : tc("analysisStartFailed"),
         }),
       }));
       return;
@@ -447,9 +447,9 @@ export function useMarketLinking(prev: ReturnType<typeof useMarketData>) {
     if (!d) return null;
     const days = Math.floor((Date.now() - new Date(d).getTime()) / 86400000);
     if (days <= 0) return t("today");
-    if (days < 30) return t("p1DAgo", { p1: days });
-    if (days < 365) return t("p1MoAgo", { p1: Math.floor(days / 30) });
-    return t("p1YrAgo", { p1: Math.floor(days / 365) });
+    if (days < 30) return t("p1DAgo", { days: days });
+    if (days < 365) return t("p1MoAgo", { months: Math.floor(days / 30) });
+    return t("p1YrAgo", { years: Math.floor(days / 365) });
   };
   async function rerunAnalysis(analysisId: string, industryName: string) {
     // 재분석도 연관 산업 선택 모달을 거친다 — 저장 범위 보유/레거시 분기는 openLinkModal이 판정한다.

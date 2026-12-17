@@ -42,39 +42,41 @@ const F = FINANCIAL_CAPACITY_PARAMS;
 const FACTOR_RULES = (t: TranslatorFn): Array<{ key: string; label: string; rule: string }> => [
   {
     key: "market_attractiveness",
-    label: t("marketAttractivenessWeightP1", { p1: pct(SYNERGY_FACTOR_WEIGHTS.market_attractiveness) }),
+    label: t("marketAttractivenessWeightP1", { weight: pct(SYNERGY_FACTOR_WEIGHTS.market_attractiveness) }),
     rule: t("convertsTheLinkedMarketCagr", {
-      p1: pct(CURVE.cagrMidpoint),
-      p2: pct(CURVE.cagrMidpoint + CURVE.cagrUpperSpan),
+      midpoint: pct(CURVE.cagrMidpoint),
+      upper: pct(CURVE.cagrMidpoint + CURVE.cagrUpperSpan),
     }),
   },
   {
     key: "industry_match",
-    label: t("intersectionWeightP1", { p1: pct(SYNERGY_FACTOR_WEIGHTS.industry_match) }),
+    label: t("intersectionWeightP1", { weight: pct(SYNERGY_FACTOR_WEIGHTS.industry_match) }),
     rule: t("industriesInTheS1List"),
   },
   {
     key: "financial_capacity",
-    label: t("financialHeadroomWeightP1", { p1: pct(SYNERGY_FACTOR_WEIGHTS.financial_capacity) }),
+    label: t("financialHeadroomWeightP1", { weight: pct(SYNERGY_FACTOR_WEIGHTS.financial_capacity) }),
     rule: t("computedFromTheDartRatios", {
-      p1: F.base,
-      p2: pct(F.debtFloor),
-      p3: F.debtPenaltySlope,
-      p4: F.debtPenaltyMax,
-      p5: F.roeSlope,
-      p6: pct(F.roeContribution),
-      p7: F.marginSlope,
-      p8: pct(F.marginContribution),
+      base: F.base,
+      debtFloor: pct(F.debtFloor),
+      debtSlope: F.debtPenaltySlope,
+      debtMax: F.debtPenaltyMax,
+      roeSlope: F.roeSlope,
+      roeContribution: pct(F.roeContribution),
+      marginSlope: F.marginSlope,
+      marginContribution: pct(F.marginContribution),
     }),
   },
   {
     key: "scope_match",
-    label: t("fitWeightP1", { p1: pct(SYNERGY_FACTOR_WEIGHTS.scope_match) }),
+    label: t("fitWeightP1", { weight: pct(SYNERGY_FACTOR_WEIGHTS.scope_match) }),
     rule: t("scores100WhenTheOpportunity"),
   },
   {
     key: "capability_coverage",
-    label: t("requiredCapabilityFulfillmentWeightP1", { p1: pct(SYNERGY_FACTOR_WEIGHTS.capability_coverage) }),
+    label: t("requiredCapabilityFulfillmentWeightP1", {
+      weight: pct(SYNERGY_FACTOR_WEIGHTS.capability_coverage),
+    }),
     rule: t("holdingRate05Fulfillment"),
   },
 ];
