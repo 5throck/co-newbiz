@@ -50,7 +50,7 @@ describe("project rail source-opportunity wiring (T-20261022-019)", () => {
   });
 
   test("the not-promoted rail reason derives from the carrier track, not a hardcoded stage (T-20261022-041)", () => {
-    expect(frame).toContain("notPromotedReason(track)");
+    expect(frame).toMatch(/notPromotedReason\(track(?:Now)?, tr\)/);
     expect(frame).not.toContain("NOT_PROMOTED_REASON");
     // StageRail/StageFrame both feed the resolved carrier track into the links.
     expect(frame).toContain("useStageLinks(track ?? carrierTrack ?? undefined)");

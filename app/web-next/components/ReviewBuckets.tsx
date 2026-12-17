@@ -16,6 +16,7 @@
 // language (stored English stays the audit record).
 import { useCallback, useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
+import { formatInteger } from "../lib/format.ts";
 import { AlertTriangle, ChevronDown, ChevronRight, Clock } from "lucide-react";
 import { api } from "../lib/api.ts";
 import { useAuth } from "../lib/auth-client.tsx";
@@ -82,6 +83,8 @@ export function stripGateStateOf(
 export interface ReviewArtifactTab {
   key: string;
   label: string;
+  /** Catalog key for locale rendering (components.stageArtifactLabels.*). */
+  labelKey?: string;
 }
 
 interface ReviewItem {
@@ -140,8 +143,8 @@ const BUCKETS: Array<{ key: BucketKey; titleKey: string; hintKey: string }> = [
  * catalog does not know yet — falls back to the regex translation, which
  * keeps the stored English text when it cannot translate.
  */
-function localizedItemText(tr: ReturnType<typeof useTranslations>, it: ReviewItem): LocalizedItem {
-  const fallback = localizeItem(it);
+function localizedItemText(tr: ReturnType<typeof useTranslations>, it: ReviewItem, locale: string): LocalizedItem {
+  const fallback = localizeItem(it, locale);
   const resolved = resolveKeyedItem(it);
   if (!resolved || !tr.has(resolved.messageId)) return fallback;
   const params: Record<string, string | number> = Object.fromEntries(
@@ -149,10 +152,10 @@ function localizedItemText(tr: ReturnType<typeof useTranslations>, it: ReviewIte
   );
   // Raw ids and canonical-English params get their display form before interpolation.
   if (resolved.messageId === REVIEW_ITEM_KEYS.ai1GateVerdict && params.gate !== undefined) {
-    params.gate = gateDisplayName(String(params.gate));
+    params.gate = gateDisplayName(String(params.gate), locale);
   }
   if (resolved.messageId === REVIEW_ITEM_KEYS.ai2NotPerformed && typeof params.reason === "string") {
-    params.reason = localizeNotPerformedReason(params.reason);
+    params.reason = localizeNotPerformedReason(params.reason, locale);
   }
   const claim = tr(resolved.messageId, params);
   const reasonKey = `${resolved.messageId}Reason`;
@@ -209,7 +212,7 @@ export function CountStrip({
         {warn && <span> · {tr("review.counts.confirmNeeded")}</span>}
       </span>
       {notReached > 0 && (
-        <span className="review-count" title="Not reached yet">
+        <span className="review-count" title={tr("review.titles.notReached")}>
           <Clock size={14} aria-hidden="true" />
           {tr("review.counts.notReached", { count: notReached })}
         </span>
@@ -320,15 +323,18 @@ export function ReviewBuckets({
     () => [
       ...reviewGates.map((g) => ({
         key: `gate:${g}`,
-        label: gateLabelKey(g) ? tr(gateLabelKey(g)) : gateDisplayName(g),
+        label: gateLabelKey(g) ? tr(gateLabelKey(g)) : gateDisplayName(g, locale),
         id: tabId(`gate:${g}`),
         panelId: `${uid}-review-artifacts-panel`,
       })),
       ...(artifacts ?? [])
         .filter((a) => /^stage:(S[1-9]|S1[0-2]):[1-9][0-9]*$/.test(a.key))
-        .map((a) => ({ ...a, id: tabId(a.key), panelId: `${uid}-review-artifacts-panel` })),
+        .map((a) => {
+          const label = a.labelKey && tr.has(a.labelKey) ? tr(a.labelKey) : a.label;
+          return { ...a, label, id: tabId(a.key), panelId: `${uid}-review-artifacts-panel` };
+        }),
     ],
-    [reviewGates, artifacts, tr, uid, tabId],
+    [reviewGates, artifacts, tr, uid, tabId, locale],
   );
   const [active, setActive] = useState<string>(tabs[0]?.key ?? "");
   const [views, setViews] = useState<Record<string, ReviewView>>({});
@@ -468,7 +474,7 @@ export function ReviewBuckets({
       // answers in the user's language; the stored English stays canonical.
       const r = await api.post<ReviewView>(`${base}/ai-2nd`, { ...activeParam, locale });
       setViews((v) => ({ ...v, [active]: r.data }));
-      setStatus(ai2ndStatusMessage(r.data.ai_2nd));
+      setStatus(ai2ndStatusMessage(r.data.ai_2nd, locale));
       setError(null);
     } catch (e) {
       setStatus("");
@@ -529,7 +535,7 @@ export function ReviewBuckets({
   const stripGateLabel = stripGate
     ? gateLabelKey(stripGate.gate)
       ? tr(gateLabelKey(stripGate.gate))
-      : gateDisplayName(stripGate.gate)
+      : gateDisplayName(stripGate.gate, locale)
     : undefined;
   const panelId = `${uid}-panel`;
   const summaryMode = variant === "summary";
@@ -619,12 +625,12 @@ export function ReviewBuckets({
               >
                 {stages.map((s) => (
                   <li key={s.id}>
-                    <span className="font-semibold">{reviewOriginText(s)}</span>
+                    <span className="font-semibold">{reviewOriginText(s, locale)}</span>
                     {s.author_domain ? tr("review.items.authorDomain", { domain: s.author_domain }) : ""}
                     {!s.performed && s.not_performed_reason && (
                       <span title={tr("review.items.notPerformedTitle")}>
                         {" "}
-                        — {localizeNotPerformedReason(s.not_performed_reason)}
+                        — {localizeNotPerformedReason(s.not_performed_reason, locale)}
                       </span>
                     )}
                     {!s.current && <span>{tr("review.items.stale")}</span>}
@@ -632,7 +638,7 @@ export function ReviewBuckets({
                 ))}
                 {!view.ai_2nd && (
                   <li>
-                    <span title="Not performed">{tr("review.items.ai2ndNotRequested")}</span>
+                    <span title={tr("review.items.notPerformedTitle")}>{tr("review.items.ai2ndNotRequested")}</span>
                   </li>
                 )}
               </ul>
@@ -676,7 +682,7 @@ export function ReviewBuckets({
                       )}
                       <ul className="review-items text-[length:var(--fs-caption)]">
                         {openItems.map(({ it, s }) => {
-                          const l = localizedItemText(tr, it);
+                          const l = localizedItemText(tr, it, locale);
                           const claimKey = `${s.id}-${it.claim}`;
                           const confirmed = confirmedJudgements?.has(it.claim) ?? false;
                           // 확인하다 못함(could_not_verify)도 같은 ack 흐름으로 종결할 수 있다 (2026-10-21 decider).
@@ -695,7 +701,7 @@ export function ReviewBuckets({
                               </span>
                               <span className="block text-[color:var(--muted-fg)]">
                                 {tr("review.items.source", {
-                                  source: citationLabel(s.origin, s.reviewer_domain, it.evidence_ref),
+                                  source: citationLabel(s.origin, s.reviewer_domain, it.evidence_ref, locale),
                                 })}
                               </span>
                               {confirmed && (
@@ -737,14 +743,14 @@ export function ReviewBuckets({
                         <details className="review-dev" data-testid="review-not-reached">
                           <summary>
                             <Clock size={14} aria-hidden="true" className="inline mr-1" />
-                            <span title="Not reached yet">
+                            <span title={tr("review.titles.notReached")}>
                               {tr("review.items.notReachedSummary", { count: notReachedItems.length })}
                             </span>
                           </summary>
                           <p className="review-dev-note">{tr("review.items.notReachedNote")}</p>
                           <ul className="review-items text-[length:var(--fs-caption)]">
                             {notReachedItems.map(({ it, s }) => {
-                              const l = localizedItemText(tr, it);
+                              const l = localizedItemText(tr, it, locale);
                               return (
                                 <li key={`${s.id}-nr-${it.claim}`}>
                                   <span className="font-semibold" title={l.localized ? it.claim : undefined}>
@@ -758,7 +764,7 @@ export function ReviewBuckets({
                                   </span>
                                   <span className="block text-[color:var(--muted-fg)]">
                                     {tr("review.items.source", {
-                                      source: citationLabel(s.origin, s.reviewer_domain, it.evidence_ref),
+                                      source: citationLabel(s.origin, s.reviewer_domain, it.evidence_ref, locale),
                                     })}
                                   </span>
                                 </li>
@@ -840,8 +846,8 @@ export function ReviewBuckets({
                 )}
                 <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
                   {tr("review.tokenCap", {
-                    used: view.token_cap.used.toLocaleString(),
-                    cap: view.token_cap.cap.toLocaleString(),
+                    used: formatInteger(view.token_cap.used, locale),
+                    cap: formatInteger(view.token_cap.cap, locale),
                   })}
                 </span>
               </div>

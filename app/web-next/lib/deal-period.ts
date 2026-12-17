@@ -12,6 +12,9 @@
 // Everything here is pure and locale-parameterised so the grouping rules are
 // unit-testable without a DOM (the repo has no jsdom/happy-dom).
 
+import { localeCollator } from "./format.ts";
+import { defaultLocale, intlTag } from "../i18n/config.ts";
+
 /** Display time zone every period bucket is computed in (design §5, time zone). */
 export const BOARD_TIME_ZONE = "Asia/Seoul";
 
@@ -110,7 +113,7 @@ function createdAtMs(iso: string | null | undefined): number | null {
 }
 
 function collatorFor(locale: string): Intl.Collator {
-  return new Intl.Collator(locale, { sensitivity: "base", numeric: true });
+  return localeCollator(locale, { sensitivity: "base", numeric: true });
 }
 
 /**
@@ -124,7 +127,7 @@ export function groupByMonth<T extends PeriodDated>(
   opts: { sort?: BoardSort; locale?: string } = {},
 ): PeriodGroup<T>[] {
   const sort = opts.sort ?? "newest";
-  const collator = collatorFor(opts.locale ?? "ko");
+  const collator = collatorFor(opts.locale ?? defaultLocale);
   const buckets = new Map<string, PeriodGroup<T>>();
   const unknown: PeriodGroup<T> = { id: UNKNOWN_GROUP_ID, year: null, month: null, items: [] };
   for (const item of items) {
@@ -330,7 +333,7 @@ export function periodSelectorMode(monthCount: number): PeriodSelectorMode {
  */
 export function periodLabel(group: { year: number | null; month: number | null }, locale: string): string | null {
   if (group.year === null || group.month === null) return null;
-  return new Intl.DateTimeFormat(locale === "en" ? "en-US" : "ko-KR", {
+  return new Intl.DateTimeFormat(intlTag(locale), {
     timeZone: "UTC",
     year: "numeric",
     month: "long",
@@ -339,7 +342,7 @@ export function periodLabel(group: { year: number | null; month: number | null }
 
 /** "2026" / "2026년" — the year chip and the select option label. */
 export function yearLabel(year: number, locale: string): string {
-  return new Intl.DateTimeFormat(locale === "en" ? "en-US" : "ko-KR", {
+  return new Intl.DateTimeFormat(intlTag(locale), {
     timeZone: "UTC",
     year: "numeric",
   }).format(new Date(Date.UTC(year, 0, 1)));

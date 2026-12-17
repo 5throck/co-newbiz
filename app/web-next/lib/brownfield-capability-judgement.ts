@@ -17,6 +17,7 @@
 // is a proposal only; no grade cap and no gate block; nothing is ever deleted by reconcile or
 // by invalidation. Audit rows carry the calling user, surface=S7 and target_id.
 import type { Database } from "bun:sqlite";
+import { catalogText } from "./localization/prose.ts";
 import { appendAudit } from "../../../db/lib/access-control.ts";
 import { ulid } from "../../../db/lib/ulid.ts";
 import {
@@ -112,16 +113,21 @@ export type ScopeResult =
   | { ok: false; code: "not_found" | "target_not_in_scope"; message: string };
 
 /** Judgements exist only for shortlisted targets (the selected target is always one of them). */
-export function targetScope(db: Database, targetId: string): ScopeResult {
+export function targetScope(db: Database, targetId: string, locale = "ko"): ScopeResult {
   const t = db
     .query("SELECT id, opportunity_id, status, company_name FROM brownfield_target WHERE id = ?")
     .get(targetId) as TargetScope | null;
-  if (!t) return { ok: false, code: "not_found", message: "후보를 찾을 수 없습니다." };
+  if (!t)
+    return {
+      ok: false,
+      code: "not_found",
+      message: catalogText(locale, "components.brownfieldCapabilityJudgement.targetNotFound"),
+    };
   if (t.status !== "shortlisted") {
     return {
       ok: false,
       code: "target_not_in_scope",
-      message: "필요 역량 점검은 최종 후보(숏리스트)로 선정된 대상에만 합니다 — 숏리스트 후 점검하세요.",
+      message: catalogText(locale, "components.brownfieldCapabilityJudgement.notShortlisted"),
     };
   }
   return { ok: true, target: t };
@@ -427,8 +433,7 @@ export function saveTargetJudgements(
             ok: false as const,
             error: {
               code: "criteria_not_reconciled" as const,
-              message:
-                "S3에 추가된 역량이 아직 S7 평가 기준에 반영되지 않았습니다 — 먼저 기준을 맞춘(reconcile) 뒤 판정하세요.",
+              message: catalogText("ko", "components.brownfieldCapabilityJudgement.criteriaNotReconciled"),
             },
           };
         }
@@ -619,15 +624,23 @@ export function capabilityReadiness(db: Database, opportunityId: string): Capabi
   const parts: string[] = [];
   if (open.length > 0) {
     parts.push(
-      `필요 역량 점검이 끝나지 않은 최종 후보 ${open.length}/${targets.length}건 (확정 전 ${open.reduce((a, t) => a + t.unconfirmed, 0)}, 재판정 필요 ${open.reduce((a, t) => a + t.stale, 0)}, 미판정 ${open.reduce((a, t) => a + t.unjudged, 0)})`,
+      catalogText("ko", "components.brownfieldCapabilityJudgement.readiness.open", {
+        open: open.length,
+        total: targets.length,
+        unconfirmed: open.reduce((a, t) => a + t.unconfirmed, 0),
+        stale: open.reduce((a, t) => a + t.stale, 0),
+        unjudged: open.reduce((a, t) => a + t.unjudged, 0),
+      }),
     );
   }
-  if (!reconcile.inSync) parts.push("S3 필요 역량과 S7 평가 기준이 맞지 않음(기준 맞추기 필요)");
+  if (!reconcile.inSync) parts.push(catalogText("ko", "components.brownfieldCapabilityJudgement.readiness.notInSync"));
   return {
     opportunity_id: opportunityId,
     targets,
     reconcile,
     warning:
-      parts.length === 0 ? null : `${parts.join(" · ")} — 참고용 경고이며 대상 선정 게이트나 등급을 막지 않습니다.`,
+      parts.length === 0
+        ? null
+        : `${parts.join(" · ")}${catalogText("ko", "components.brownfieldCapabilityJudgement.readiness.warningSuffix")}`,
   };
 }

@@ -190,13 +190,16 @@ export async function rescoreLatestVersion(
   const capabilityCoverage = liveCoverage.value;
   const capabilityCoverageNote = liveCoverage.note;
 
-  const rule = computeSynergyScore({
-    opportunity: { market_scope: oppRow.market_scope, value_chain_node: null, name: oppRow.name },
-    profile,
-    markets,
-    capabilityCoverage,
-    capabilityCoverageNote,
-  });
+  const rule = computeSynergyScore(
+    {
+      opportunity: { market_scope: oppRow.market_scope, value_chain_node: null, name: oppRow.name },
+      profile,
+      markets,
+      capabilityCoverage,
+      capabilityCoverageNote,
+    },
+    outputLocale,
+  );
   let score = rule.score;
   let method: "rule-based" | "hybrid" = "rule-based";
   const considered = rule.factors.filter((f) => f.value !== null).map((f) => f.key);

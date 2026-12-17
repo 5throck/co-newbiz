@@ -5,6 +5,7 @@
 import {
   JUDGEMENT_CATEGORIES,
   RESOLUTION_LABEL,
+  resolutionLabel as resolutionLabelOf,
   type CapabilityGapRow,
   type GapResolution,
   type JudgementCategory,
@@ -24,7 +25,12 @@ import {
   type StaffingDuplicateWarning,
   type StaffingPlanView,
 } from "./staffing-plan.ts";
-import { formatNumber, type Locale } from "./format.ts";
+import { formatFixed, formatNumber, type Locale } from "./format.ts";
+import { catalogText } from "./localization/prose.ts";
+
+function ccl(locale: string | null | undefined, suffix: string, params: Record<string, string | number> = {}): string {
+  return catalogText(locale ?? "ko", `components.capabilityCostLines.${suffix}`, params);
+}
 export {
   findStaffingDuplicateWarnings,
   isStaffingPlanEntry,
@@ -38,10 +44,19 @@ export type CostCategory = JudgementCategory;
 /** Categories a capability line may carry (cost side of the S8 vocabulary). */
 export const CAPABILITY_COST_CATEGORIES: readonly CostCategory[] = JUDGEMENT_CATEGORIES;
 /** UI label of a 분류 (labor/opex/capex). */
-export const CATEGORY_LABEL: Record<CostCategory, string> = { labor: "인건비", opex: "운영비", capex: "설비투자" };
-export const CAPABILITY_BLOCK_TITLE = "역량 해소 비용 (S5 판정에서 연동)";
-export const MILESTONE_BLOCK_TITLE = "마일스톤 후보 (사후관리 연동 예정)";
-export const MILESTONE_START_NOTE = "착수일은 S11 기준선을 확정할 때 정해집니다.";
+export const CATEGORY_LABEL: Record<CostCategory, string> = {
+  labor: ccl("ko", "category.labor"),
+  opex: ccl("ko", "category.opex"),
+  capex: ccl("ko", "category.capex"),
+};
+/** Localized category label for the S8 cost category. */
+export const categoryLabel = (category: CostCategory, locale = "ko"): string => ccl(locale, `category.${category}`);
+export const CAPABILITY_BLOCK_TITLE = ccl("ko", "title.capabilityBlock");
+export const MILESTONE_BLOCK_TITLE = ccl("ko", "title.milestoneBlock");
+export const MILESTONE_START_NOTE = ccl("ko", "milestoneStartNote");
+export const capabilityBlockTitle = (locale = "ko"): string => ccl(locale, "title.capabilityBlock");
+export const milestoneBlockTitle = (locale = "ko"): string => ccl(locale, "title.milestoneBlock");
+export const milestoneStartNote = (locale = "ko"): string => ccl(locale, "milestoneStartNote");
 
 // ── Account sub-categories (ADR-0177 slice 1, design §2) ────────────────────
 // Single source of the 세부 과목 vocabulary: 22 keys (capex 9, opex 10, labor 3; none under
@@ -85,55 +100,78 @@ export interface SubCategoryDef {
   hint?: string;
 }
 
-const DEV_INTANGIBLE = "개발·무형";
+const DEV_INTANGIBLE = ccl("ko", "group.developmentIntangible");
 export const SUB_CATEGORIES: readonly SubCategoryDef[] = [
-  { key: "land_building", label: "토지·건물", parent: "capex", defaultPeriod: "lumpsum" },
-  { key: "machinery", label: "기계·설비", parent: "capex", defaultPeriod: "lumpsum" },
+  { key: "land_building", label: ccl("ko", "sub.land_building"), parent: "capex", defaultPeriod: "lumpsum" },
+  { key: "machinery", label: ccl("ko", "sub.machinery"), parent: "capex", defaultPeriod: "lumpsum" },
   {
     key: "it_software",
-    label: "정보시스템·소프트웨어",
+    label: ccl("ko", "sub.it_software"),
     parent: "capex",
     defaultPeriod: "lumpsum",
-    hint: "SaaS 구독은 운영비 외주·용역",
+    hint: ccl("ko", "subHint.it_software"),
   },
-  { key: "rnd_development", label: "연구개발비", parent: "capex", defaultPeriod: "yearly", group: DEV_INTANGIBLE },
+  {
+    key: "rnd_development",
+    label: ccl("ko", "sub.rnd_development"),
+    parent: "capex",
+    defaultPeriod: "yearly",
+    group: DEV_INTANGIBLE,
+  },
   {
     key: "tech_license",
-    label: "라이선스·기술 도입",
+    label: ccl("ko", "sub.tech_license"),
     parent: "capex",
     defaultPeriod: "lumpsum",
     group: DEV_INTANGIBLE,
-    hint: "경상 로열티는 운영비 외주·용역",
+    hint: ccl("ko", "subHint.tech_license"),
   },
-  { key: "patent_filing", label: "특허 출원·등록", parent: "capex", defaultPeriod: "lumpsum", group: DEV_INTANGIBLE },
-  { key: "fto_search", label: "FTO·선행기술 조사", parent: "capex", defaultPeriod: "lumpsum", group: DEV_INTANGIBLE },
+  {
+    key: "patent_filing",
+    label: ccl("ko", "sub.patent_filing"),
+    parent: "capex",
+    defaultPeriod: "lumpsum",
+    group: DEV_INTANGIBLE,
+  },
+  {
+    key: "fto_search",
+    label: ccl("ko", "sub.fto_search"),
+    parent: "capex",
+    defaultPeriod: "lumpsum",
+    group: DEV_INTANGIBLE,
+  },
   {
     key: "trademark_design",
-    label: "상표·디자인 등록",
+    label: ccl("ko", "sub.trademark_design"),
     parent: "capex",
     defaultPeriod: "lumpsum",
     group: DEV_INTANGIBLE,
   },
-  { key: "cert_equipment", label: "인증·인허가 설비", parent: "capex", defaultPeriod: "lumpsum" },
-  { key: "rent_utility", label: "임차·유틸리티", parent: "opex", defaultPeriod: "monthly" },
-  { key: "materials", label: "재료·소모품", parent: "opex", defaultPeriod: "yearly" },
-  { key: "outsourcing", label: "외주·용역", parent: "opex", defaultPeriod: "yearly" },
-  { key: "marketing_sales", label: "마케팅·영업", parent: "opex", defaultPeriod: "yearly" },
-  { key: "insurance_tax_legal", label: "보험·세무·법무", parent: "opex", defaultPeriod: "yearly" },
-  { key: "product_cert", label: "제품 인증 (CE/KC/ISO 등)", parent: "opex", defaultPeriod: "lumpsum" },
-  { key: "business_permit", label: "사업 인허가", parent: "opex", defaultPeriod: "lumpsum" },
-  { key: "cert_maintenance", label: "인증 유지·갱신·감사", parent: "opex", defaultPeriod: "yearly" },
-  { key: "patent_maintenance", label: "특허 유지·연차료", parent: "opex", defaultPeriod: "yearly" },
+  { key: "cert_equipment", label: ccl("ko", "sub.cert_equipment"), parent: "capex", defaultPeriod: "lumpsum" },
+  { key: "rent_utility", label: ccl("ko", "sub.rent_utility"), parent: "opex", defaultPeriod: "monthly" },
+  { key: "materials", label: ccl("ko", "sub.materials"), parent: "opex", defaultPeriod: "yearly" },
+  { key: "outsourcing", label: ccl("ko", "sub.outsourcing"), parent: "opex", defaultPeriod: "yearly" },
+  { key: "marketing_sales", label: ccl("ko", "sub.marketing_sales"), parent: "opex", defaultPeriod: "yearly" },
+  { key: "insurance_tax_legal", label: ccl("ko", "sub.insurance_tax_legal"), parent: "opex", defaultPeriod: "yearly" },
+  { key: "product_cert", label: ccl("ko", "sub.product_cert"), parent: "opex", defaultPeriod: "lumpsum" },
+  { key: "business_permit", label: ccl("ko", "sub.business_permit"), parent: "opex", defaultPeriod: "lumpsum" },
+  { key: "cert_maintenance", label: ccl("ko", "sub.cert_maintenance"), parent: "opex", defaultPeriod: "yearly" },
+  { key: "patent_maintenance", label: ccl("ko", "sub.patent_maintenance"), parent: "opex", defaultPeriod: "yearly" },
   {
     key: "opening_working_capital",
-    label: "초기 운전자본",
+    label: ccl("ko", "sub.opening_working_capital"),
     parent: "opex",
     defaultPeriod: "lumpsum",
-    hint: "운전자본 — S8에서 비용 처리됨, 회수 미반영",
+    hint: ccl("ko", "subHint.opening_working_capital"),
   },
-  { key: "direct_labor", label: "직접 인건비", parent: "labor", defaultPeriod: "yearly" },
-  { key: "recruiting_training", label: "채용·교육비", parent: "labor", defaultPeriod: "lumpsum" },
-  { key: "management_labor", label: "임원·관리 인건비", parent: "labor", defaultPeriod: "yearly" },
+  { key: "direct_labor", label: ccl("ko", "sub.direct_labor"), parent: "labor", defaultPeriod: "yearly" },
+  {
+    key: "recruiting_training",
+    label: ccl("ko", "sub.recruiting_training"),
+    parent: "labor",
+    defaultPeriod: "lumpsum",
+  },
+  { key: "management_labor", label: ccl("ko", "sub.management_labor"), parent: "labor", defaultPeriod: "yearly" },
 ];
 
 const SUB_BY_KEY: ReadonlyMap<string, SubCategoryDef> = new Map(SUB_CATEGORIES.map((d) => [d.key, d]));
@@ -146,7 +184,16 @@ export const SUB_CATEGORY_PARENT = Object.fromEntries(SUB_CATEGORIES.map((d) => 
   CostCategory
 >;
 /** Label of the per-category row for lines without a sub-category. */
-export const UNASSIGNED_SUB_LABEL = "미지정";
+export const UNASSIGNED_SUB_LABEL = ccl("ko", "unassignedSub");
+/** Localized label of a sub-category key. */
+export const subCategoryLabel = (key: SubCategoryKey, locale = "ko"): string => ccl(locale, `sub.${key}`);
+/** Localized hint of a sub-category key (empty when none). */
+export const subCategoryHint = (key: SubCategoryKey, locale = "ko"): string => {
+  const d = SUB_BY_KEY.get(key);
+  if (!d?.hint) return "";
+  return catalogText(locale, `components.capabilityCostLines.subHint.${key}`) || d.hint;
+};
+export const unassignedSubLabel = (locale = "ko"): string => ccl(locale, "unassignedSub");
 /** Opex one-off sub-categories that the S8 `s5_plan` basis leaves out of the NPV (design §2.1). */
 export const S5_PLAN_EXCLUDED_ONE_OFF: ReadonlySet<SubCategoryKey> = new Set<SubCategoryKey>([
   "product_cert",
@@ -154,8 +201,8 @@ export const S5_PLAN_EXCLUDED_ONE_OFF: ReadonlySet<SubCategoryKey> = new Set<Sub
   "opening_working_capital",
 ]);
 /** Design §2.1 rule shown under the summary. */
-export const SUB_CATEGORY_S8_NOTE =
-  "세부 과목은 S8 계산 경로를 바꾸지 않습니다 — s5_plan 기준에서는 설비투자(capex) 하위 과목만 투자로 집계되고, 운영비 하위 과목(인증·인허가·특허 유지 포함)은 s5_plan_full에서만 반영됩니다.";
+export const SUB_CATEGORY_S8_NOTE = ccl("ko", "subCategoryS8Note");
+export const subCategoryS8Note = (locale = "ko"): string => ccl(locale, "subCategoryS8Note");
 
 export const isSubCategoryKey = (v: unknown): v is SubCategoryKey => typeof v === "string" && SUB_BY_KEY.has(v);
 export const subCategoryDef = (key: unknown): SubCategoryDef | undefined =>
@@ -200,9 +247,9 @@ export type LinkedSpendPeriod = "monthly" | "quarterly" | "yearly" | "lumpsum";
 
 /** Korean labels for the recurring periods (promotion notes); lumpsum is labelled 일시불 separately. */
 const PERIOD_LABEL_KO: Record<Exclude<LinkedSpendPeriod, "lumpsum">, string> = {
-  monthly: "월간",
-  quarterly: "분기",
-  yearly: "연간",
+  monthly: ccl("ko", "period.monthly"),
+  quarterly: ccl("ko", "period.quarterly"),
+  yearly: ccl("ko", "period.yearly"),
 };
 
 export interface CostSourceRow {
@@ -286,12 +333,12 @@ const isSimOverridesShape = (x: unknown): x is Record<string, unknown> =>
 /** Client/route validation: every present key must be a finite number >= 0 (no upper clamp — permissive by design). */
 export function validateSimOverrides(x: unknown): string | null {
   if (x === undefined || x === null) return null;
-  if (!isSimOverridesShape(x)) return "시뮬레이션 가정 범위 형식이 올바르지 않습니다 (알 수 없는 항목).";
+  if (!isSimOverridesShape(x)) return "Invalid simulation override shape (unknown key).";
   for (const k of SIM_OVERRIDE_KEYS) {
     const v = x[k];
     if (v === undefined) continue;
     if (typeof v !== "number" || !Number.isFinite(v) || v < 0)
-      return `시뮬레이션 가정 범위(${k})는 0 이상의 숫자여야 합니다.`;
+      return `Simulation override (${k}) must be a number >= 0.`;
   }
   return null;
 }
@@ -335,12 +382,13 @@ export const isValidYearValue = (v: unknown): v is number => Number.isInteger(v)
  * end year is eligible (OD-2); every other line keeps the Y1.. rule and a 0 is rejected, never dropped.
  */
 export const PRE_LAUNCH_START_YEAR = 0;
-export const PRE_LAUNCH_LABEL = "시작 전";
+export const PRE_LAUNCH_LABEL = ccl("ko", "preLaunch");
+export const preLaunchLabel = (locale = "ko"): string => ccl(locale, "preLaunch");
 export const isPreLaunchLine = (l: { startYear?: unknown }): boolean => l.startYear === PRE_LAUNCH_START_YEAR;
 export const preLaunchEligible = (l: { category?: unknown; period?: unknown }): boolean =>
   l.category === "capex" && isLumpsum(l.period);
 export const PRE_LAUNCH_INELIGIBLE_MESSAGE =
-  "시작 전 투자(0년차)는 설비투자(capex) 분류의 일시불 항목에만 지정할 수 있습니다 — 분류·주기를 확인하거나 시작 연차를 1 이상으로 바꾸세요.";
+  "Pre-launch investment (year 0) is allowed only for capex lump-sum lines — check the category and period or set the start year to 1 or later.";
 /** Integer >= 0: the values a stored/posted manual startYear may carry through normalisation (0 is checked by validateLineYears). */
 export const isStartYearValue = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0;
 /** 1 <= startYear <= endYear <= horizon (message names the rule for the 400); startYear 0 only for eligible pre-launch lines. */
@@ -351,16 +399,16 @@ export function validateLineYears(
   if (l.startYear === undefined && l.endYear === undefined) return null;
   if (l.startYear === PRE_LAUNCH_START_YEAR) {
     if (!preLaunchEligible(l)) return PRE_LAUNCH_INELIGIBLE_MESSAGE;
-    if (l.endYear !== undefined && l.endYear !== null) return "시작 전 투자 항목에는 종료 연차를 둘 수 없습니다.";
+    if (l.endYear !== undefined && l.endYear !== null) return "Pre-launch investment lines cannot have an end year.";
     return null;
   }
-  if (l.startYear !== undefined && !isValidYearValue(l.startYear)) return "시작 연차는 1 이상의 정수여야 합니다.";
-  if (l.endYear !== undefined && !isValidYearValue(l.endYear)) return "종료 연차는 1 이상의 정수여야 합니다.";
+  if (l.startYear !== undefined && !isValidYearValue(l.startYear)) return "Start year must be an integer >= 1.";
+  if (l.endYear !== undefined && !isValidYearValue(l.endYear)) return "End year must be an integer >= 1.";
   const s = (l.startYear as number | undefined) ?? 1;
   const e = (l.endYear as number | undefined) ?? s;
-  if (e < s) return "종료 연차는 시작 연차보다 작을 수 없습니다.";
-  if (s > horizon) return `시작 연차는 검토 기간(${horizon}년) 안이어야 합니다.`;
-  if (e > horizon) return `종료 연차는 검토 기간(${horizon}년) 안이어야 합니다.`;
+  if (e < s) return "End year cannot be earlier than the start year.";
+  if (s > horizon) return `Start year must be within the review horizon (${horizon} years).`;
+  if (e > horizon) return `End year must be within the review horizon (${horizon} years).`;
   return null;
 }
 /** Number of years a recurring line is active inside the horizon (design 3: max(0, min(end,N) − start + 1)). */
@@ -403,7 +451,10 @@ export const capabilityEndYearOf = (startYear: number, monthsToAttain: number | 
 export const eokOf = (krwM: number): number => Math.round((krwM / 100) * 100) / 100;
 /** Stored line amount (억, exact): 1 억 = 100 백만원. */
 export const exactEokOf = (krwM: number): number => krwM / 100;
-export const formatEok = (krwM: number): string => `${eokOf(krwM).toFixed(2)}억`;
+export const formatEok = (krwM: number, locale: Locale | string = "ko"): string =>
+  catalogText(locale ?? "ko", "format.krwEokValue", {
+    value: formatFixed(eokOf(krwM), 2, locale, { useGrouping: false }),
+  });
 
 // ADR-0173 amendment 2026-10-15 (decider): the S5 investment section shows and stores 백만원 (KRW million) everywhere.
 /** Every line written from now on carries this marker; a line without it is legacy (amount in 억). */
@@ -417,7 +468,9 @@ export const lineAmountKrwM = (l: { amount?: unknown; amountUnit?: unknown }): n
 };
 /** "1,250백만원" (up to 2 decimals, thousands separators). */
 export const formatKrwM = (krwM: number, locale: Locale | string = "ko"): string =>
-  `${formatNumber(Math.round(krwM * 100) / 100, locale, { maximumFractionDigits: 2 })}백만원`;
+  catalogText(locale ?? "ko", "format.krwMValue", {
+    value: formatNumber(Math.round(krwM * 100) / 100, locale, { maximumFractionDigits: 2 }),
+  });
 
 // ── Manual line units (amountUnitConfirmed model, decider 2026-10-15) ────────
 // A stored/posted manual line is CONFIRMED only when a human explicitly picked its unit in the UI
@@ -435,10 +488,14 @@ const KRW_UNIT_TO_KRW_M: Record<KrwAmountUnit, number> = { krw: 1e-6, krw_k: 1e-
 const isKrwUnit = (u: unknown): u is KrwAmountUnit => typeof u === "string" && u in KRW_UNIT_TO_KRW_M;
 export const isFxUnit = (u: unknown): u is FxAmountUnit => u === "fx_m" || u === "fx_eok";
 export const isKnownAmountUnit = (u: unknown): u is AmountUnit => isKrwUnit(u) || isFxUnit(u);
-/** UI label of a unit; the fx labels need the line currency (e.g. "백만 USD"). */
-export const amountUnitLabel = (u: AmountUnit, currency = "USD"): string => {
-  if (isKrwUnit(u)) return { krw: "원", krw_k: "천원", krw_m: "백만원", krw_eok: "억원" }[u];
-  return u === "fx_m" ? `백만 ${currency}` : `억 ${currency}`;
+/** UI label of a unit in the viewer's locale; the fx labels need the line currency (e.g. "백만 USD"). */
+export const amountUnitLabel = (u: AmountUnit, currency = "USD", locale: Locale | string = "ko"): string => {
+  const key = isKrwUnit(u)
+    ? ({ krw: "krw", krw_k: "krwK", krw_m: "krwM", krw_eok: "krwEok" } as const)[u]
+    : u === "fx_m"
+      ? "fxM"
+      : "fxEok";
+  return catalogText(locale ?? "ko", `format.amountUnit.${key}`, { currency });
 };
 
 /** Manual line shape as the UI holds it and the route stores it. Optional = unset, shown as "선택". */
@@ -601,11 +658,11 @@ function subCategoryFieldsOf(
 export function checkSubCategory(category: unknown, sub: unknown, label: string): CostLineError | null {
   if (sub === undefined || sub === null || sub === "") return null;
   const d = subCategoryDef(sub);
-  if (!d) return { code: "invalid_sub_category", message: `${label}: 알 수 없는 세부 과목입니다: ${String(sub)}` };
+  if (!d) return { code: "invalid_sub_category", message: `${label}: unknown sub-category: ${String(sub)}` };
   if (category !== undefined && category !== null && category !== "" && d.parent !== category) {
     return {
       code: "subcategory_parent_mismatch",
-      message: `${label}: 세부 과목 '${d.label}'은(는) ${CATEGORY_LABEL[d.parent]} 하위 과목입니다 — 분류와 맞지 않습니다.`,
+      message: `${label}: sub-category '${d.label}' belongs to ${CATEGORY_LABEL[d.parent]} — it does not match the category.`,
     };
   }
   return null;
@@ -726,7 +783,10 @@ export const sanityTotalOversize = (krwM: number): boolean => krwM > SANITY_TOTA
 
 // ── Category mapping (design 4.3, OD-2) ─────────────────────────────────────
 
-export function suggestCategory(resolution: GapResolution | null): {
+export function suggestCategory(
+  resolution: GapResolution | null,
+  locale = "ko",
+): {
   category: CostCategory;
   alternative: CostCategory | null;
   hint: string | null;
@@ -744,7 +804,7 @@ export function suggestCategory(resolution: GapResolution | null): {
       return {
         category: "capex",
         alternative: null,
-        hint: "확인 필요: 해소 방식이 정해지지 않아 설비투자로 제안했습니다.",
+        hint: ccl(locale, "line.categoryHintUnsetRelation"),
       };
   }
 }
@@ -874,7 +934,7 @@ export interface CapabilityCostView {
   };
 }
 
-export function deriveCapabilityCostLines(rows: CostSourceRow[], stored: unknown): CapabilityCostView {
+export function deriveCapabilityCostLines(rows: CostSourceRow[], stored: unknown, locale = "ko"): CapabilityCostView {
   const entries = Array.isArray(stored) ? stored.filter(isCapabilityEntry) : [];
   const byKey = new Map(entries.map((e) => [e.capabilityKey, e]));
   const lines: CapabilityCostLine[] = [];
@@ -902,15 +962,15 @@ export function deriveCapabilityCostLines(rows: CostSourceRow[], stored: unknown
       suggestedSubCategory: suggestSubCategory(r.resolution, category),
       capabilityKey: r.id,
       name: r.capability,
-      line: `${r.capability} 역량 해소`,
+      line: ccl(locale, "line.capabilityClosingName", { capability: r.capability }),
       resolution: r.resolution,
-      resolutionLabel: r.resolution ? RESOLUTION_LABEL[r.resolution] : "미정",
+      resolutionLabel: r.resolution ? resolutionLabelOf(r.resolution, locale) : ccl(locale, "line.resolutionUnset"),
       costKrwM: cost,
       amountEok: eokOf(cost),
       suggestedCategory: sug.category,
       alternativeCategory: sug.alternative,
       /** Judgement owns the category now; the suggestion's hint only applies while it is unset. */
-      categoryHint: judgementCategory ? null : r.resolution ? "분류 미입력 — 해소 방식 추정" : sug.hint,
+      categoryHint: judgementCategory ? null : r.resolution ? ccl(locale, "line.categoryHintUnset") : sug.hint,
       category,
       /** The category the S5 judgement itself carries (ADR-0173 amendment 2026-10-15). */
       judgementCategory,
@@ -923,13 +983,13 @@ export function deriveCapabilityCostLines(rows: CostSourceRow[], stored: unknown
       // 따르고, 없으면 저장 entry(기존 표에서 바꾼 값) → 일시불 순으로 폴백.
       period: r.period ?? e?.period ?? "lumpsum",
       state: reflectable ? "reflectable" : "reference",
-      stateLabel: reflectable ? "반영 가능" : "참고(미반영)",
+      stateLabel: reflectable ? ccl(locale, "line.stateReflectable") : ccl(locale, "line.stateReference"),
       disabledReason:
         reflectable || e?.reflected === true
           ? null
           : r.stale
-            ? "S3 내용이 바뀌어 재판정이 필요합니다 — 재판정·확정 후 반영할 수 있습니다."
-            : "사람이 확정한 판정만 반영할 수 있습니다 — 판정을 확정하세요.",
+            ? ccl(locale, "line.disabledStale")
+            : ccl(locale, "line.disabledUnconfirmed"),
       reflected,
       persisted: !!e,
       stale: r.stale,
@@ -1628,7 +1688,7 @@ export function normalizeBusinessCaseLines(
   | { ok: true; lines: unknown[]; events: Array<{ action: string; target: string }> }
   | { ok: false; error: CostLineError } {
   if (!Array.isArray(incoming))
-    return { ok: false, error: { code: "invalid_request", message: "business_case_lines는 배열이어야 합니다." } };
+    return { ok: false, error: { code: "invalid_request", message: "business_case_lines must be an array." } };
   const byId = new Map(rows.map((r) => [r.id, r]));
   const prev = new Map(
     (Array.isArray(previous) ? previous.filter(isCapabilityEntry) : []).map((e) => [e.capabilityKey, e]),
@@ -1642,7 +1702,7 @@ export function normalizeBusinessCaseLines(
     if (!raw || typeof raw !== "object" || Array.isArray(raw))
       return {
         ok: false,
-        error: { code: "invalid_request", message: "business_case_lines의 각 항목은 객체여야 합니다." },
+        error: { code: "invalid_request", message: "Each business_case_lines item must be an object." },
       };
     if (isPlanMetaEntry(raw)) {
       // ADR-0176: an invalid simOverrides object is a hard 400 — a person typed these values,
@@ -1683,7 +1743,7 @@ export function normalizeBusinessCaseLines(
       } = raw as Record<string, unknown>;
       // ADR-0177: a posted sub-category must be a known key under the line's category (400 otherwise);
       // a line without a category takes the sub-category's parent. legacySubCategory is never stored.
-      const subErr = checkSubCategory(rest.category, rest.subCategory, String(rest.line ?? "") || "항목");
+      const subErr = checkSubCategory(rest.category, rest.subCategory, String(rest.line ?? "") || "Item");
       if (subErr) return { ok: false, error: subErr };
       if (rest.subCategory === null || rest.subCategory === "") delete rest.subCategory;
       if (
@@ -1699,7 +1759,7 @@ export function normalizeBusinessCaseLines(
       if (typeof rest.amountUnit === "string" && !AMOUNT_UNITS.includes(rest.amountUnit as AmountUnit)) {
         return {
           ok: false,
-          error: { code: "invalid_amount_unit", message: `알 수 없는 금액 단위입니다: ${rest.amountUnit}` },
+          error: { code: "invalid_amount_unit", message: `Unknown amount unit: ${rest.amountUnit}` },
         };
       }
       // No silent unit migration: the line keeps the amount and unit the person chose; the server
@@ -1714,13 +1774,19 @@ export function normalizeBusinessCaseLines(
     const key = raw.capabilityKey;
     const row = byId.get(key);
     if (!row || seen.has(key))
-      return { ok: false, error: { code: "unknown_capability", message: `레지스터에 없는 역량 항목입니다: ${key}` } };
+      return {
+        ok: false,
+        error: { code: "unknown_capability", message: `Capability row not found in the register: ${key}` },
+      };
     seen.add(key);
     const cost = row.closing_cost_krw_m;
     if (cost === null || !(cost > 0))
       return {
         ok: false,
-        error: { code: "no_cost", message: `${row.capability}: 해소 비용이 0보다 커야 투자비에 담을 수 있습니다.` },
+        error: {
+          code: "no_cost",
+          message: `${row.capability}: closing cost must be greater than 0 to enter investment cost.`,
+        },
       };
     const category = raw.category ?? row.category ?? suggestCategory(row.resolution).category;
     if (!CAPABILITY_COST_CATEGORIES.includes(category as CostCategory))
@@ -1728,7 +1794,7 @@ export function normalizeBusinessCaseLines(
         ok: false,
         error: {
           code: "invalid_category",
-          message: `${row.capability}: 분류는 인건비·운영비·설비투자 중 하나여야 합니다.`,
+          message: `${row.capability}: category must be labor, opex, or capex.`,
         },
       };
     // The amount is stored and compared in 백만원; a client without the unit marker (legacy) sent 억.
@@ -1745,7 +1811,7 @@ export function normalizeBusinessCaseLines(
         ok: false,
         error: {
           code: "amount_mismatch",
-          message: `${row.capability}: 금액은 판정에서 정해집니다(${formatKrwM(live)}) — 금액을 바꾸려면 판정을 바꾸세요. 화면을 새로 고쳐 최신 판정을 확인하세요.`,
+          message: `${row.capability}: the amount is set by the judgement (${formatKrwM(live)}) — change the judgement to change the amount. Refresh to see the latest judgement.`,
         },
       };
     }
@@ -1757,7 +1823,7 @@ export function normalizeBusinessCaseLines(
         ok: false,
         error: {
           code: "not_reflectable",
-          message: `${row.capability}: 확정되지 않았거나 재판정이 필요한 판정은 투자비에 반영할 수 없습니다.`,
+          message: `${row.capability}: an unconfirmed judgement or one needing re-judging cannot be reflected in investment cost.`,
         },
       };
     }
@@ -1770,7 +1836,7 @@ export function normalizeBusinessCaseLines(
         ok: false,
         error: {
           code: "invalid_request",
-          message: `${row.capability}: 역량 해소 비용은 시작 전 투자(0년차)로 지정할 수 없습니다 — 집행 연차는 1..${horizon}년이어야 합니다.`,
+          message: `${row.capability}: capability closing cost cannot be set as pre-launch investment (year 0) — execution years must be 1..${horizon}.`,
         },
       };
     }
@@ -1785,7 +1851,7 @@ export function normalizeBusinessCaseLines(
     if (startYear !== undefined && (startYear < 1 || startYear > horizon)) {
       return {
         ok: false,
-        error: { code: "invalid_request", message: `${row.capability}: 집행 연차는 1..${horizon}년이어야 합니다.` },
+        error: { code: "invalid_request", message: `${row.capability}: execution year must be 1..${horizon}.` },
       };
     }
     // 2026-10-18 decider ask — the linked line's cadence is person-editable: 일시불(총액) or 연간(총액을 시작~종료 창구에 균분).
@@ -1801,7 +1867,7 @@ export function normalizeBusinessCaseLines(
         ok: false,
         error: {
           code: "invalid_request",
-          message: `${row.capability}: 주기는 월간·분기·연간·일시불 중 하나여야 합니다.`,
+          message: `${row.capability}: period must be monthly, quarterly, yearly, or lumpsum.`,
         },
       };
     }
@@ -1811,7 +1877,7 @@ export function normalizeBusinessCaseLines(
         ok: false,
         error: {
           code: "invalid_request",
-          message: `${row.capability}: 종료 연차는 1..${horizon}년의 정수여야 합니다.`,
+          message: `${row.capability}: end year must be an integer 1..${horizon}.`,
         },
       };
     }
@@ -1823,11 +1889,14 @@ export function normalizeBusinessCaseLines(
     if (isValidYearValue(rawEndYear) && rawStartForEnd !== undefined && (rawEndYear as number) < rawStartForEnd) {
       return {
         ok: false,
-        error: { code: "invalid_request", message: `${row.capability}: 종료 연차는 시작 연차보다 빠를 수 없습니다.` },
+        error: {
+          code: "invalid_request",
+          message: `${row.capability}: end year cannot be earlier than the start year.`,
+        },
       };
     }
     out.push({
-      line: `${row.capability} 역량 해소`,
+      line: ccl("ko", "line.capabilityClosingName", { capability: row.capability }),
       category,
       amount: live,
       amountUnit: AMOUNT_UNIT_KRW_M,
@@ -1835,7 +1904,9 @@ export function normalizeBusinessCaseLines(
       currency: "KRW",
       ...(rawPeriod ? { period: rawPeriod } : { period: "lumpsum" as const }),
       ...(isValidYearValue(rawEndYear) ? { endYear: rawEndYear as number } : {}),
-      note: `S5 역량 해소 비용 연동 (${row.resolution ? RESOLUTION_LABEL[row.resolution] : "해소 방식 미정"})`,
+      note: ccl("ko", "line.capabilityNote", {
+        resolution: row.resolution ? RESOLUTION_LABEL[row.resolution] : ccl("ko", "line.capabilityNoteResolutionUnset"),
+      }),
       ...(startYear !== undefined ? { startYear } : {}),
       ...(subCategory !== undefined ? { subCategory } : {}),
       source: "capability",
@@ -1957,14 +2028,18 @@ export function splitForPromotion(
         l.period === "monthly" || l.period === "quarterly" || l.period === "yearly" ? l.period : null;
       const annual = recurringPeriod ? Math.round(cost * cadenceMultiplier(recurringPeriod) * 100) / 100 : cost;
       const periodFlag = recurringPeriod
-        ? `${PERIOD_LABEL_KO[recurringPeriod]} 주기당 금액 — ${capStart}~${capEnd}연차 반복`
-        : "일시불 총액";
-      const flags = ["역량 해소 비용", `S5 연동 (판정 ${row.id})`, periodFlag];
+        ? ccl("ko", "line.periodFlagRecurring", {
+            period: PERIOD_LABEL_KO[recurringPeriod],
+            start: capStart,
+            end: capEnd,
+          })
+        : ccl("ko", "line.periodFlagLumpsum");
+      const flags = [ccl("ko", "line.flagCapabilityClosing"), ccl("ko", "line.flagS5Link", { id: row.id }), periodFlag];
       if (row.stale || (!!l.basisHash && !basisHashMatches(l.basisHash, row)))
-        flags.push("역량 판정 재판정 필요 — 금액 검증 필요");
+        flags.push(ccl("ko", "line.flagRejudgeNeeded"));
       capability.push({
         category,
-        name: `${row.capability} 역량 해소`,
+        name: ccl("ko", "line.capabilityClosing", { capability: row.capability }),
         krwM: annual,
         note: flags.join(". "),
         startYear: capStart,
@@ -1989,7 +2064,7 @@ export function milestoneCandidateOf(row: CapabilityGapRow): MilestoneCandidate 
   const months = row.attainability?.monthsToAttain ?? null;
   if (months === null || !(months > 0)) return undefined;
   return {
-    name: `${row.capability.trim()} 해소`,
+    name: ccl("ko", "line.milestoneName", { capability: row.capability.trim() }),
     months,
     resolution: row.resolution ?? null,
     rowId: row.id,
@@ -2151,8 +2226,13 @@ export function reflectionBody(
 /** "N건 반영, 반영 합계 X백만원 — 투자비 전체 합계 Y백만원" */
 export function reflectionSummary(
   totals: Pick<InvestmentTotals, "reflectedCount" | "reflectedKrwM" | "grandKrwM">,
+  locale = "ko",
 ): string {
-  return `${totals.reflectedCount}건 반영, 반영 합계 ${formatKrwM(totals.reflectedKrwM)} — 투자비 전체 합계 ${formatKrwM(totals.grandKrwM)}`;
+  return ccl(locale, "line.reflectionSummary", {
+    reflected: totals.reflectedCount,
+    reflectedTotal: formatKrwM(totals.reflectedKrwM),
+    grandTotal: formatKrwM(totals.grandKrwM),
+  });
 }
 
 // ── Unified investment item list (one list: manual lines, then reflected capability lines) ──
@@ -2188,6 +2268,7 @@ export function unifiedInvestmentRows(
   capLines: CapabilityCostLine[],
   capSel: Readonly<Record<string, CostSelection>>,
   states: Readonly<Record<string, LineSaveState>> = {},
+  locale = "ko",
 ): UnifiedRow[] {
   const rows: UnifiedRow[] = manualLines.map((_, i) => ({ kind: "manual" as const, manualIndex: i }));
   for (const l of capLines) {
@@ -2200,12 +2281,18 @@ export function unifiedInvestmentRows(
     rows.push({
       kind: "capability",
       capabilityKey: l.capabilityKey,
-      name: `${l.name} (역량 해소)`,
+      name: ccl(locale, "line.unifiedName", { name: l.name }),
       category: l.category,
       subCategory: l.subCategory,
       suggestedSubCategory: l.suggestedSubCategory,
       krwM: l.costKrwM,
-      note: `S5 판정에서 연동 · 해소 방식 ${l.resolutionLabel} · 기간 ${l.monthsToAttain !== null ? `${l.monthsToAttain}개월` : "미입력"}`,
+      note: ccl(locale, "line.unifiedNote", {
+        resolution: l.resolutionLabel,
+        months:
+          l.monthsToAttain !== null
+            ? ccl(locale, "line.monthsSuffix", { months: l.monthsToAttain })
+            : ccl(locale, "line.monthsNotEntered"),
+      }),
       saveState: states[l.capabilityKey] ?? null,
       period: l.period,
       pendingRemoval,
@@ -2220,10 +2307,11 @@ export function unifiedInvestmentRows(
 export function unifiedFooter(
   rows: UnifiedRow[],
   totals: Pick<InvestmentTotals, "grandKrwM"> & Partial<Pick<InvestmentTotals, "manualExcludedNeedsConfirm">>,
+  locale = "ko",
 ): { count: number; text: string } {
   const count = rows.filter((r) => r.kind === "manual" || !r.pendingRemoval).length;
   const excluded = totals.manualExcludedNeedsConfirm ?? 0;
   // Listed-but-excluded rows are named in the footer so the sum never silently covers fewer rows than shown.
-  const suffix = excluded > 0 ? ` (확인 필요 ${excluded}건은 합계 제외 — 분류·주기·단위를 고르면 반영)` : "";
-  return { count, text: `항목 ${count}건 · 합계 ${formatKrwM(totals.grandKrwM)}${suffix}` };
+  const suffix = excluded > 0 ? ccl(locale, "line.unifiedFooterSuffix", { excluded }) : "";
+  return { count, text: ccl(locale, "line.unifiedFooter", { count, total: formatKrwM(totals.grandKrwM), suffix }) };
 }

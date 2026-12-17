@@ -38,6 +38,14 @@ For project identity and standards start at
   scope-aware `tools/list` and optional `CO_NEWBIZ_MCP_PROFILE`, plus `start_job`/`get_job`/`cancel_job` async jobs and six
   capability wrappers over existing REST routes (`get_financial_analysis`, `get_proxy_chain`, `get_customer_risk`,
   `get_compensation_gap`, `get_projection`, `generate_report`); MCP catalogue **126 tools**.
+- **S1 default evidence acquisition (implemented 2026-12-17)** — design and [ADR-0235](adr/0235-s1-default-evidence-acquisition.md):
+  [`designs/2026-12-17-s1-default-evidence-acquisition-design.md`](designs/2026-12-17-s1-default-evidence-acquisition-design.md)
+  makes the OT Security v20-grade evidence workflow the default for new S1 analyses and reruns (publisher-series acquisition,
+  supporting-source candidates, external-forecast comparability, sourced regional model draft, consolidated human review),
+  records evidence tiers (`standard`/`limited`/`manual_curated`/`legacy_unknown`), preserves prior evidence on rerun without silent
+  legacy-default downgrade, and adds generalized/domestic adapters (TC8139 + second global publisher + Korean domestic path),
+  budgets, failure classification, audit, locale and offline fixture coverage (migration 0229; OT v20 and drone v17 remain immutable).
+
 - **S8 working capital, profit tax and review automation toolkit (2026-12-17)** — designs **implemented (2026-12-17)** —
   [`designs/2026-12-17-s8-working-capital-cash-flows-design.md`](designs/2026-12-17-s8-working-capital-cash-flows-design.md)
   (working-capital schedule `bc.working_capital_outflow_krw_m.yN` up to 50 signed KRW-million values from Y1, no implicit

@@ -8,7 +8,6 @@ import {
   countReplaced,
   isJudgedStatus,
   splitItems,
-  statusText,
   type OptInPreviewLike,
   type WsCode,
   type WsDomainLike,
@@ -16,6 +15,12 @@ import {
   type WsPrevious,
 } from "./greenfield-dd-view.ts";
 import { SUB_TRACK_KEY } from "./label-keys.ts";
+import { catalogText } from "./localization/prose.ts";
+import { statusText } from "./greenfield-dd-view.ts";
+
+function bf(locale: string | null | undefined, suffix: string, params: Record<string, string | number> = {}): string {
+  return catalogText(locale ?? "ko", `components.brownfieldDdView.${suffix}`, params);
+}
 
 /** Sub-tracks that get the scoped view (m_and_a is the byte-identical baseline). */
 export const BF_SCOPED_SUB_TRACKS = [
@@ -89,16 +94,16 @@ export interface BfCodeMeta {
   hint: string;
 }
 
-const BF_CODE_META: Record<WsCode, Omit<BfCodeMeta, "code">> = {
-  A: { icon: "●", label: "A 그대로 적용", hint: "원문 그대로 판정합니다." }, // INTERIM-WORDING
-  R: { icon: "◐", label: "R 이 거래 유형에 맞게 읽기", hint: "거래 유형에 맞게 다시 읽어 판정합니다." }, // INTERIM-WORDING
-  X: { icon: "⇄", label: "X 대체됨", hint: "다른 항목이 대신 판정합니다." }, // INTERIM-WORDING
-  N: { icon: "⊘", label: "N 해당 없음(트랙 규칙)", hint: "이 거래 유형에서는 판정하지 않습니다." }, // INTERIM-WORDING
-};
-
-export function bfCodeMeta(sc: WsItemScope): BfCodeMeta & { ruleText: string | null } {
-  const ruleText = sc.rule === "fail_closed" ? "승인된 범위 행이 없어 그대로 판정합니다" : null; // INTERIM-WORDING
-  return { code: sc.code, ...BF_CODE_META[sc.code], ruleText };
+export function bfCodeMeta(sc: WsItemScope, locale = "ko"): BfCodeMeta & { ruleText: string | null } {
+  const icon = sc.code === "A" ? "●" : sc.code === "R" ? "◐" : sc.code === "X" ? "⇄" : "⊘";
+  const ruleText = sc.rule === "fail_closed" ? bf(locale, "code.failClosedRule") : null;
+  return {
+    code: sc.code,
+    icon,
+    label: bf(locale, `code.${sc.code}.label`),
+    hint: bf(locale, `code.${sc.code}.hint`),
+    ruleText,
+  };
 }
 
 // ── Single judged line (shown once, in the panel) ───────────────────────────────────────────────────
@@ -119,7 +124,11 @@ export interface BfJudgedLine {
 }
 
 /** Y = workspace_judgeable; X is counted from the counted workspace tabs so numerator and denominator cover the same items. */
-export function bfJudgedLine(block: BfScopeBlock | null | undefined, domains: WsDomainLike[]): BfJudgedLine | null {
+export function bfJudgedLine(
+  block: BfScopeBlock | null | undefined,
+  domains: WsDomainLike[],
+  locale = "ko",
+): BfJudgedLine | null {
   const b = bfScopeBlock(block);
   if (!b) return null;
   const c = b.workspace_scope.counts;
@@ -137,14 +146,21 @@ export function bfJudgedLine(block: BfScopeBlock | null | undefined, domains: Ws
     mandatoryUnmet: c.mandatory_unmet,
     extra,
     replacedCount: countReplaced(domains.filter((d) => !extras.has(d.checklistId) && d.counted !== false)),
-    text: `판정 ${judged} / ${c.workspace_judgeable}`, // INTERIM-WORDING
+    text: bf(locale, "line.judged", { judged, judgeable: c.workspace_judgeable }),
   };
 }
 
-export function bfCountAnnouncement(line: BfJudgedLine | null): string {
+export function bfCountAnnouncement(line: BfJudgedLine | null, locale = "ko"): string {
   if (!line) return "";
-  const extras = line.extra ? `, 추가 체크리스트 ${line.extra.judged} / ${line.extra.judgeable}` : "";
-  return `${line.text}, 필수 미충족 ${line.mandatoryUnmet}건, 트랙 규칙 제외 ${line.excluded}건${extras}`; // INTERIM-WORDING
+  const extras = line.extra
+    ? bf(locale, "announce.extras", { judged: line.extra.judged, judgeable: line.extra.judgeable })
+    : "";
+  return bf(locale, "announce.template", {
+    text: line.text,
+    mandatory: line.mandatoryUnmet,
+    excluded: line.excluded,
+    extras,
+  });
 }
 
 // ── Excluded lists ──────────────────────────────────────────────────────────────────────────────────
@@ -156,14 +172,22 @@ export interface BfExcludedGroup<T> {
 }
 
 /** Excluded rows of one tab. Extra checklists group by the item-id prefix (the deal-shape section), the workspace tabs form one group. */
-export function bfExcludedGroups<T extends { id: string }>(excluded: T[], isExtra: boolean): BfExcludedGroup<T>[] {
+export function bfExcludedGroups<T extends { id: string }>(
+  excluded: T[],
+  isExtra: boolean,
+  locale = "ko",
+): BfExcludedGroup<T>[] {
   if (!isExtra) return excluded.length ? [{ key: "all", label: null, items: excluded }] : [];
   const by = new Map<string, T[]>();
   for (const i of excluded) {
     const key = i.id.split("-")[0] ?? i.id;
     by.set(key, [...(by.get(key) ?? []), i]);
   }
-  return [...by.entries()].map(([key, items]) => ({ key, label: `${key} 섹션 (${items.length}건)`, items })); // INTERIM-WORDING
+  return [...by.entries()].map(([key, items]) => ({
+    key,
+    label: bf(locale, "excluded.group", { key, count: items.length }),
+    items,
+  }));
 }
 
 /** Judgements recorded before the scope took effect that now sit on N / X items, for one checklist. */
@@ -171,9 +195,17 @@ export function bfPreviousForTab(block: BfScopeBlock | null | undefined, checkli
   return (bfScopeBlock(block)?.workspace_scope.previous_scope ?? []).filter((p) => p.checklist_id === checklistId);
 }
 
-export function bfPreviousLine(p: WsPrevious): string {
-  const who = p.assessed_by ? ` (${p.assessed_by}${p.assessed_at ? ` · ${p.assessed_at.slice(0, 10)}` : ""})` : "";
-  return `${p.code === "X" ? "X 대체됨" : "N 해당 없음"} · 기록된 판정: ${statusText(p.status)}${who}`; // INTERIM-WORDING
+export function bfPreviousLine(p: WsPrevious, locale = "ko"): string {
+  const who = p.assessed_by
+    ? bf(locale, "previous.whoFormat", {
+        who: `${p.assessed_by}${p.assessed_at ? ` · ${p.assessed_at.slice(0, 10)}` : ""}`,
+      })
+    : "";
+  return bf(locale, "previous.template", {
+    code: bf(locale, p.code === "X" ? "previous.codeX" : "previous.codeN"),
+    status: statusText(p.status, locale),
+    who,
+  });
 }
 
 // ── Opt-in ──────────────────────────────────────────────────────────────────────────────────────────
@@ -191,52 +223,58 @@ export type BfOptInPreview = OptInPreviewLike & {
   extras_attached_by_opt_in?: Array<{ checklist_id: string; judgeable: number; excluded: number }>;
 };
 
-const BF_EXTRA_LABEL: Record<string, string> = {
-  "chk-partnership-checklist": "전략 제휴 체크리스트", // glossary Partnership.ko
-  "chk-deal-shape-presigning-checklist": "딜 형태 사전 점검", // INTERIM-WORDING
-  "chk-rbd-technology-checklist": "R&BD 기술 체크리스트", // INTERIM-WORDING
-  "chk-entity-formation-checklist": "법인 설립 준비 체크리스트", // INTERIM-WORDING
-  "chk-ma-special-topics-checklist": "M&A 특수 주제 체크리스트", // INTERIM-WORDING
-  "chk-brownfield-feasibility-checklist": "M&A 6대 검증 체크리스트", // INTERIM-WORDING
-};
-
 /** Human label for a checklist id; falls back to the raw id so nothing is hidden. */
-export function bfExtraChecklistLabel(checklistId: string): string {
-  return BF_EXTRA_LABEL[checklistId] ?? checklistId;
+export function bfExtraChecklistLabel(checklistId: string, locale = "ko"): string {
+  const known = [
+    "chk-partnership-checklist",
+    "chk-deal-shape-presigning-checklist",
+    "chk-rbd-technology-checklist",
+    "chk-entity-formation-checklist",
+    "chk-ma-special-topics-checklist",
+    "chk-brownfield-feasibility-checklist",
+  ];
+  return known.includes(checklistId) ? bf(locale, `checklist.${checklistId}`) : checklistId;
 }
 
 /** Dialog lines for the extras the opt-in attaches; empty when the field is absent or empty. */
-export function bfOptInExtrasLines(p: BfOptInPreview): string[] {
+export function bfOptInExtrasLines(p: BfOptInPreview, locale = "ko"): string[] {
   const extras = p.extras_attached_by_opt_in ?? [];
   if (extras.length === 0) return [];
   const list = extras
-    .map((e) => `${bfExtraChecklistLabel(e.checklist_id)}(판정 대상 ${e.judgeable}건, 제외 ${e.excluded}건)`)
+    .map((e) =>
+      bf(locale, "optIn.item", {
+        label: bfExtraChecklistLabel(e.checklist_id, locale),
+        judgeable: e.judgeable,
+        excluded: e.excluded,
+      }),
+    )
     .join(", ");
-  return [
-    `전환하면 추가로 붙는 체크리스트: ${list}`, // INTERIM-WORDING
-    "추가 체크리스트의 판정 대상 항목도 화면의 '판정 X / Y'에 함께 셉니다.", // INTERIM-WORDING
-  ];
+  return [bf(locale, "optIn.extrasPrefix", { list }), bf(locale, "optIn.extraNote")];
 }
 
-export function bfScopeErrorText(code: string | undefined, status: number | undefined, message: string): string {
+export function bfScopeErrorText(
+  code: string | undefined,
+  status: number | undefined,
+  message: string,
+  locale = "ko",
+): string {
+  const known = (key: string, params: Record<string, string | number> = {}) => bf(locale, `errors.${key}`, params);
   switch (code) {
     case "human_only":
-      return "작업 범위 전환은 사람 계정으로 로그인한 경우에만 할 수 있습니다."; // INTERIM-WORDING
+      return known("human_only");
     case "role_required":
-      return "이 작업은 analyst 역할 이상이 필요합니다."; // INTERIM-WORDING
+      return known("role_required");
     case "not_brownfield":
-      return "브라운필드 경로 프로젝트에서만 전환할 수 있습니다."; // INTERIM-WORDING
+      return known("not_brownfield");
     case "no_scope_change":
-      return "이 세부 유형은 작업 범위가 바뀌지 않아 전환할 항목이 없습니다."; // INTERIM-WORDING
+      return known("no_scope_change");
     case "already_opted_in":
-      return "이미 새 작업 범위로 전환된 프로젝트입니다. 화면을 새로고침하세요."; // INTERIM-WORDING
+      return known("already_opted_in");
     case "overlay_unavailable":
-      return "작업 범위 정의를 읽을 수 없어 전환할 수 없습니다. 관리자에게 알리세요."; // INTERIM-WORDING
+      return known("overlay_unavailable");
     case "invalid_request":
-      return `입력을 확인하세요 — ${message}`; // INTERIM-WORDING
+      return known("invalid_request", { message });
     default:
-      return status === 401 || status === 403
-        ? "권한이 없거나 로그인이 만료되었습니다."
-        : message || "기록하지 못했습니다."; // INTERIM-WORDING
+      return status === 401 || status === 403 ? known("unauthorized") : message || known("submit_failed");
   }
 }

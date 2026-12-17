@@ -6,6 +6,7 @@
 // staged commitment). KPIs declared here are the pre-commit the S12 venture
 // scorecard evaluates against (C2).
 import type { Database } from "bun:sqlite";
+import { catalogText } from "./localization/prose.ts";
 import { entryStrategyText } from "./greenfield-entry-strategy.ts";
 import {
   HELD_STATUS_LABEL,
@@ -44,8 +45,17 @@ const clamp = (s: string | null | undefined, n = 400): string => (s ?? "").trim(
 
 export function buildProjectCharter(
   db: Database,
-  opts: { opportunityId: string; track: "greenfield" | "brownfield" | null; builtBy: string; now: string },
+  opts: {
+    opportunityId: string;
+    track: "greenfield" | "brownfield" | null;
+    builtBy: string;
+    now: string;
+    locale?: string;
+  },
 ): { name: string; charter: CharterVersion } {
+  const locale = opts.locale ?? "ko";
+  const pc = (suffix: string, params: Record<string, string | number> = {}) =>
+    catalogText(locale, `components.projectCharter.${suffix}`, params);
   const opp = db
     .query("SELECT name, market_scope, value_chain_node FROM opportunity WHERE id = ?")
     .get(opts.opportunityId) as
@@ -69,7 +79,7 @@ export function buildProjectCharter(
         "SELECT entry_strategy FROM greenfield_assessment WHERE opportunity_id = ? ORDER BY updated_at DESC LIMIT 1",
       )
       .get(opts.opportunityId) as { entry_strategy: string | null } | undefined;
-    entryScope = clamp(entryStrategyText(gf?.entry_strategy), 600) || "진출전략 미기록";
+    entryScope = clamp(entryStrategyText(gf?.entry_strategy), 600) || pc("entryScope.noStrategy");
     // Source of truth is the S3/S5 register (opportunity.capability_gap_json, ADR-0136); rows already met are not gaps.
     const reg = db.query("SELECT capability_gap_json FROM opportunity WHERE id = ?").get(opts.opportunityId) as
       | { capability_gap_json: string | null }
@@ -84,11 +94,15 @@ export function buildProjectCharter(
       const necessity = g.necessity ? NECESSITY_LABEL[g.necessity] : NECESSITY_UNSET_LABEL;
       kpis.push({
         key: `gap:${g.capability.slice(0, 24)}`,
-        label: `역량 해소 — ${g.capability} (필요도 ${necessity}, 보유 판정 ${HELD_STATUS_LABEL[g.held.status]})`,
-        target: target || "해소 방안 확인",
+        label: pc("gapLabel", {
+          capability: g.capability,
+          necessity,
+          held: HELD_STATUS_LABEL[g.held.status],
+        }),
+        target: target || pc("gapResolutionTarget"),
       });
     }
-    kpis.push({ key: "entry_revenue", label: "진출 매출 기준선 설정", target: "첫 분기 채널별 매출 기록" });
+    kpis.push({ key: "entry_revenue", label: pc("kpi.entryRevenueLabel"), target: pc("kpi.entryRevenueTarget") });
   } else if (opts.track === "brownfield") {
     const shortlist = db
       .query(
@@ -97,17 +111,19 @@ export function buildProjectCharter(
       )
       .all(opts.opportunityId) as Array<{ company_name: string; rank: number | null }>;
     entryScope = shortlist.length
-      ? `쇼트리스트: ${shortlist.map((s) => `${s.company_name}${s.rank ? ` (#${s.rank})` : ""}`).join(", ")}`
-      : "쇼트리스트 미보유";
-    kpis.push({ key: "deal_structure", label: "투자 구조 확정", target: "대상·지분·단계별 투입 계획 확정" });
-    kpis.push({ key: "dd_closure", label: "데이터룸 DD 완료", target: "보류 항목 0건" });
+      ? pc("entryScope.shortlist", {
+          list: shortlist.map((s) => `${s.company_name}${s.rank ? ` (#${s.rank})` : ""}`).join(", "),
+        })
+      : pc("entryScope.noShortlist");
+    kpis.push({ key: "deal_structure", label: pc("kpi.dealStructureLabel"), target: pc("kpi.dealStructureTarget") });
+    kpis.push({ key: "dd_closure", label: pc("kpi.ddClosureLabel"), target: pc("kpi.ddClosureTarget") });
   } else {
-    entryScope = "트랙 미결정";
+    entryScope = pc("entryScope.trackUndecided");
   }
 
   // Display name stays the opportunity name — the deal shape lives in
   // route_decision.sub_track and charter.subTrack, not in the title.
-  const name = opp?.name ?? "프로젝트";
+  const name = opp?.name ?? pc("projectFallback");
   const charter: CharterVersion = {
     version: 1,
     built_by: opts.builtBy,

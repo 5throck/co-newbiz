@@ -10,6 +10,7 @@
 import type { FinancialAnalysis, FinancialSeries } from "./company-financials.ts";
 import { cagrLegs, type CagrBreakCandidate, type CagrLeg } from "./cagr-legs.ts";
 import { formatNumber, formatPct, pctPoints, type Locale } from "./format.ts";
+import { catalogText } from "./localization/prose.ts";
 
 export type FinancialDataRef = "revenue_5y" | "operating_profit_5y" | "net_income_5y" | "debt_5y";
 
@@ -62,34 +63,29 @@ export interface RubricFieldSpec {
 }
 
 /** 임계값 편집 UI·입력 검증이 공유하는 필드 정의 — 루브릭 모양은 data_ref별로 정해진다. */
-export function rubricFields(ref: FinancialDataRef): RubricFieldSpec[] {
-  // biome-ignore format: keep each spec on one line — i18n-lint counts Korean lines
-  const minYears: RubricFieldSpec = { key: "minYears", label: "최소 데이터 연수", unit: "개년", min: 2, max: 5, step: 1, hint: "이 값 미만이면 자동 초안을 만들지 않습니다" };
+export function rubricFields(ref: FinancialDataRef, locale = "ko"): RubricFieldSpec[] {
+  const field = (key: string, min: number, max: number, step: number): RubricFieldSpec => ({
+    key,
+    label: catalogText(locale, `components.brownfieldFinancialRubric.field.${key}.label`),
+    unit: catalogText(locale, `components.brownfieldFinancialRubric.field.${key}.unit`),
+    min,
+    max,
+    step,
+    hint: catalogText(locale, `components.brownfieldFinancialRubric.field.${key}.hint`),
+  });
+  const minYears = field("minYears", 2, 5, 1);
   switch (ref) {
     case "revenue_5y":
-      return [
-        minYears,
-        // biome-ignore format: keep each spec on one line — i18n-lint counts Korean lines
-        { key: "cagrPass", label: "충족 CAGR", unit: "%", min: -50, max: 100, step: 0.5, hint: "기간 연복리성장률이 이 값 이상 + 최근 연도 감소 없음이면 충족 제안" },
-        // biome-ignore format: keep each spec on one line — i18n-lint counts Korean lines
-        { key: "cagrPartial", label: "부분충족 CAGR", unit: "%", min: -50, max: 100, step: 0.5, hint: "이 값 미만이면 미충족 제안" },
-      ];
+      return [minYears, field("cagrPass", -50, 100, 0.5), field("cagrPartial", -50, 100, 0.5)];
     case "operating_profit_5y":
     case "net_income_5y":
-      return [
-        minYears,
-        // biome-ignore format: keep each spec on one line — i18n-lint counts Korean lines
-        { key: "marginPass", label: "충족 마진(최근 연도)", unit: "%", min: 0, max: 50, step: 0.5, hint: "전 기간 흑자 + 최근 마진이 이 값 이상이어야 충족 제안" },
-      ];
+      return [minYears, field("marginPass", 0, 50, 0.5)];
     case "debt_5y":
       return [
         minYears,
-        // biome-ignore format: keep each spec on one line — i18n-lint counts Korean lines
-        { key: "ratioPass", label: "충족 부채비율 상한", unit: "%", min: 50, max: 500, step: 10, hint: "최근 부채비율이 이 값 이하 + 기간 상승 폭이 허용치 이내면 충족 제안" },
-        // biome-ignore format: keep each spec on one line — i18n-lint counts Korean lines
-        { key: "ratioPartial", label: "부분충족 부채비율 상한", unit: "%", min: 50, max: 800, step: 10, hint: "이 값 초과면 미충족 제안" },
-        // biome-ignore format: keep each spec on one line — i18n-lint comments above each spec
-        { key: "maxRisePp", label: "허용 상승 폭(기간)", unit: "p.p.", min: 0, max: 300, step: 10, hint: "기간 첫해 대비 최근 부채비율 상승 폭 허용치" },
+        field("ratioPass", 50, 500, 10),
+        field("ratioPartial", 50, 800, 10),
+        field("maxRisePp", 0, 300, 10),
       ];
   }
 }
@@ -142,8 +138,6 @@ export interface FinancialDraft {
   note: string;
 }
 
-const VERDICT_KO: Record<"pass" | "partial" | "fail", string> = { pass: "충족", partial: "부분충족", fail: "미충족" };
-
 const fmtEok = (v: number, locale: Locale | string = "ko"): string =>
   formatNumber(v, locale, { maximumFractionDigits: 0 });
 const fmtPct = (ratio: number): string => formatPct(ratio);
@@ -182,12 +176,31 @@ function legBasis(
   candidates: CagrBreakCandidate[],
   yoy: number | null,
   status: "pass" | "partial" | "fail",
+  locale: string,
 ): string {
+  const br = (suffix: string, params: Record<string, string | number> = {}): string =>
+    catalogText(locale, `components.brownfieldFinancialRubric.${suffix}`, params);
   const accepted = candidates.find((c) => c.accepted);
   const yoyText = yoy != null ? fmtSignedPct(yoy) : "—";
-  // The cap is only a cap when it bit: on `fail` the sentence says what actually decided.
-  // biome-ignore format: keep the sentence on one line — i18n-lint counts Korean lines
-  return `${pointCount}개년 추세 — ${breakPeriod}년 변이점: ${legs.map((leg) => `${leg.fromPeriod}→${leg.toPeriod} 연평균 ${leg.cagr != null ? fmtSignedPct(leg.cagr) : "산출 불가"} (${leg.direction === "up" ? "상승" : leg.direction === "down" ? "하강" : "보합"})`).join(", ")}. 전환점 채택(SSE 감소 ${fmtPct(accepted?.sseReduction ?? 0)}). 최근 구간 기준 판정(충족 ≥+${fmtPct(cagrPass / 100)}), ${status === "partial" ? "상한 partial" : "상한 미적용"}. 최근 YoY ${yoyText}`;
+  const legsText = legs
+    .map((leg) =>
+      br("legBasis.leg", {
+        from: leg.fromPeriod,
+        to: leg.toPeriod,
+        cagr: leg.cagr != null ? fmtSignedPct(leg.cagr) : br("legBasis.unavailable"),
+        direction: br(`legBasis.direction.${leg.direction}`),
+      }),
+    )
+    .join(br("legBasis.legSeparator"));
+  return br("legBasis.template", {
+    pointCount,
+    breakPeriod,
+    legs: legsText,
+    sse: fmtPct(accepted?.sseReduction ?? 0),
+    cagrPass: fmtPct(cagrPass / 100),
+    capClause: br(status === "partial" ? "legBasis.capPartial" : "legBasis.capNone"),
+    yoy: yoyText,
+  });
 }
 
 /** 재무 빌트인 항목 1건의 판정 초안 — 결정론적. facts·임계값이 같으면 같은 결과. */
@@ -195,15 +208,20 @@ export function draftFinancialVerdict(
   ref: FinancialDataRef,
   analysis: FinancialAnalysis,
   rubricJson: string | null,
+  locale = "ko",
 ): FinancialDraft {
+  const br = (suffix: string, params: Record<string, string | number> = {}): string =>
+    catalogText(locale, `components.brownfieldFinancialRubric.${suffix}`, params);
   const r = parseRubric(ref, rubricJson);
-  if (!analysis.available) return insufficient(ref, "동기화된 DART 재무 facts가 없습니다 — 재무 탭에서 동기화하세요.");
+  const verdict = (status: "pass" | "partial" | "fail"): string => br(`verdict.${status}`);
+  if (!analysis.available) return insufficient(ref, br("reason.noFacts"));
 
   if (ref === "revenue_5y") {
     const pts = seriesPoints(analysis, "revenue");
-    if (pts.length === 0) return insufficient(ref, "매출액 facts가 없습니다.");
-    // biome-ignore format: keep the message on one line — i18n-lint counts Korean lines
-    if (pts.length < r.minYears) return insufficient(ref, `매출 데이터 ${pts.length}개년 — 최소 ${r.minYears}개년 필요`);
+    if (pts.length === 0) return insufficient(ref, br("reason.revenueNoFacts"));
+    if (pts.length < r.minYears) {
+      return insufficient(ref, br("reason.revenueMinYears", { count: pts.length, min: r.minYears }));
+    }
     const first = pts[0].value;
     const last = pts[pts.length - 1].value;
     const prev = pts.length >= 2 ? pts[pts.length - 2].value : null;
@@ -236,8 +254,14 @@ export function draftFinancialVerdict(
             legs.candidates,
             yoy,
             status,
+            locale,
           )
-        : `${pts.length}개년 CAGR ${fmtSignedPct(armCagr)}(충족 ≥+${fmtPct(r.cagrPass / 100)}), 최근 YoY ${yoy != null ? fmtSignedPct(yoy) : "—"}`;
+        : br("revenue.basis", {
+            count: pts.length,
+            cagr: fmtSignedPct(armCagr),
+            pass: fmtPct(r.cagrPass / 100),
+            yoy: yoy != null ? fmtSignedPct(yoy) : "—",
+          });
     } else if (split) {
       // Q3/§4.2: a split whose LAST leg has no computable CAGR (endpoint ≤ 0) is judged
       // by that leg's level direction — the same fallback the unsplit branch uses.
@@ -250,39 +274,45 @@ export function draftFinancialVerdict(
         legs.candidates,
         yoy,
         status,
+        locale,
       );
     } else {
       status = last > first ? "partial" : "fail";
-      basis = `기점 매출 ≤ 0으로 CAGR 산출 불가 — 추이(${fmtEok(first)}억원 → ${fmtEok(last)}억원)로 판정`;
+      basis = br("revenue.basisNonPositive", { first: fmtEok(first), last: fmtEok(last) });
     }
     return {
       dataRef: ref,
       status,
       reason: null,
       metrics: [
-        { label: `최근 매출(${pts[pts.length - 1].year})`, value: `${fmtEok(last)}억원` },
+        {
+          label: br("revenue.metricRecent", { year: pts[pts.length - 1].year }),
+          value: br("revenue.metricValue", { value: fmtEok(last) }),
+        },
         ...(split
           ? legs.legs.map((leg) => ({
-              label: `${leg.fromPeriod}→${leg.toPeriod} CAGR`,
+              label: br("revenue.metricLeg", { from: leg.fromPeriod, to: leg.toPeriod }),
               // 이 구간의 CAGR을 만들 수 없으면 근거(basis)가 사유를 말한다 — 행은 값을 비우지 않고 "—"로 남긴다.
               value: leg.cagr != null ? fmtSignedPct(leg.cagr) : "—",
             }))
           : cagr != null
-            ? [{ label: `${pts.length}개년 CAGR`, value: fmtSignedPct(cagr) }]
+            ? [{ label: br("revenue.metricCagr", { count: pts.length }), value: fmtSignedPct(cagr) }]
             : []),
-        ...(yoy != null ? [{ label: "최근 YoY", value: fmtSignedPct(yoy) }] : []),
+        ...(yoy != null ? [{ label: br("revenue.metricYoY"), value: fmtSignedPct(yoy) }] : []),
       ],
-      note: `DART 자동초안(수정 가능) — ${basis} → ${VERDICT_KO[status]} 제안`,
+      note: br("note.revenue", { basis, verdict: verdict(status) }),
     };
   }
 
   if (ref === "operating_profit_5y" || ref === "net_income_5y") {
     const isOp = ref === "operating_profit_5y";
-    const label = isOp ? "영업이익" : "당기순이익";
+    const label = br(isOp ? "profitLabel.operating" : "profitLabel.net");
+    const kind = br(isOp ? "profitKind.operating" : "profitKind.net");
     const pts = seriesPoints(analysis, isOp ? "operatingProfit" : "netIncome");
-    if (pts.length === 0) return insufficient(ref, `${label} facts가 없습니다.`);
-    // biome-ignore format: keep the message on one line — i18n-lint counts Korean lines
-    if (pts.length < r.minYears) return insufficient(ref, `${label} 데이터 ${pts.length}개년 — 최소 ${r.minYears}개년 필요`);
+    if (pts.length === 0) return insufficient(ref, br("reason.profitNoFacts", { label }));
+    if (pts.length < r.minYears) {
+      return insufficient(ref, br("reason.profitMinYears", { label, count: pts.length, min: r.minYears }));
+    }
     const last = pts[pts.length - 1].value;
     const blacks = pts.filter((p) => p.value > 0).length;
     const marginArr = ratioPoints(analysis, isOp ? "operatingMargin" : "netMargin");
@@ -300,19 +330,30 @@ export function draftFinancialVerdict(
       status,
       reason: null,
       metrics: [
-        { label: `최근 ${label}(${pts[pts.length - 1].year})`, value: `${fmtEok(last)}억원` },
-        { label: "흑자 연도", value: `${blacks}/${pts.length}개년` },
-        ...(margin != null ? [{ label: `최근 ${isOp ? "영업" : "순"}이익률`, value: fmtPct(margin.value) }] : []),
+        {
+          label: br("profit.metricRecent", { label, year: pts[pts.length - 1].year }),
+          value: br("profit.metricValue", { value: fmtEok(last) }),
+        },
+        { label: br("profit.metricBlacks"), value: br("profit.metricBlacksValue", { blacks, total: pts.length }) },
+        ...(margin != null ? [{ label: br("profit.metricMargin", { kind }), value: fmtPct(margin.value) }] : []),
       ],
-      note: `DART 자동초안(수정 가능) — 흑자 ${blacks}/${pts.length}개년, 최근 ${isOp ? "영업" : "순"}이익률 ${margin != null ? fmtPct(margin.value) : "—"}(충족 ≥${fmtPct(r.marginPass / 100)}) → ${VERDICT_KO[status]} 제안`,
+      note: br("note.profit", {
+        blacks,
+        total: pts.length,
+        kind,
+        margin: margin != null ? fmtPct(margin.value) : "—",
+        pass: fmtPct(r.marginPass / 100),
+        verdict: verdict(status),
+      }),
     };
   }
 
   // debt_5y — 부채비율(부채총계/자본총계) 수준과 기간 상승 폭으로 판정.
   const pts = ratioPoints(analysis, "debtRatio");
-  if (pts.length === 0) return insufficient(ref, "부채비율 산출 불가 — 부채총계·자본총계 facts가 부족합니다.");
-  // biome-ignore format: keep the message on one line — i18n-lint counts Korean lines
-  if (pts.length < r.minYears) return insufficient(ref, `부채비율 데이터 ${pts.length}개년 — 최소 ${r.minYears}개년 필요`);
+  if (pts.length === 0) return insufficient(ref, br("reason.debtNoFacts"));
+  if (pts.length < r.minYears) {
+    return insufficient(ref, br("reason.debtMinYears", { count: pts.length, min: r.minYears }));
+  }
   const latest = pts[pts.length - 1];
   const first = pts[0];
   const latestPct = latest.value * 100;
@@ -320,12 +361,12 @@ export function draftFinancialVerdict(
   // 자본잠식(자본 ≤ 0)이면 부채비율이 음수·무한(0 나눗셈)으로 나온다 —
   // 수치가 낮거나 커 보여도 판정 근거가 될 수 없다.
   const insolvent = !Number.isFinite(latest.value) || latest.value <= 0;
-  const dispLatest = insolvent ? "산출불가(자본 ≤ 0)" : fmtPct(latest.value);
+  const dispLatest = insolvent ? br("debt.unavailable") : fmtPct(latest.value);
   let status: "pass" | "partial" | "fail";
   let extra = "";
   if (insolvent) {
     status = "fail";
-    extra = "자본잠식(자본총계 ≤ 0)";
+    extra = br("debt.insolvent");
   } else if (latestPct > r.ratioPartial) {
     status = "fail";
   } else if (latestPct <= r.ratioPass && risePp <= r.maxRisePp) {
@@ -338,12 +379,24 @@ export function draftFinancialVerdict(
     status,
     reason: null,
     metrics: [
-      { label: `최근 부채비율(${latest.year})`, value: dispLatest },
+      { label: br("debt.metricRecent", { year: latest.year }), value: dispLatest },
       ...(!insolvent
-        ? [{ label: `기간 변화(${first.year}→)`, value: pctPoints(risePp, { unit: "percent", signed: true }) }]
+        ? [
+            {
+              label: br("debt.metricPeriodChange", { first: first.year }),
+              value: pctPoints(risePp, { unit: "percent", signed: true }),
+            },
+          ]
         : []),
     ],
-    note: `DART 자동초안(수정 가능) — 최근 부채비율 ${dispLatest}(충족 ≤${fmtPct(r.ratioPass / 100)}), 기간 상승 ${insolvent ? "—" : pctPoints(risePp, { unit: "percent", signed: true })}(허용 ≤${pctPoints(r.maxRisePp, { unit: "percent" })})${extra ? `, ${extra}` : ""} → ${VERDICT_KO[status]} 제안`,
+    note: br("note.debt", {
+      latest: dispLatest,
+      pass: fmtPct(r.ratioPass / 100),
+      rise: insolvent ? "—" : pctPoints(risePp, { unit: "percent", signed: true }),
+      allowed: pctPoints(r.maxRisePp, { unit: "percent" }),
+      extra: extra ? br("debt.extraFormat", { extra }) : "",
+      verdict: verdict(status),
+    }),
   };
 }
 

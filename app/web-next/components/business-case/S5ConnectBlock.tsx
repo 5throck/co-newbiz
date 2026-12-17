@@ -13,7 +13,8 @@ import { type TranslatorFn, resolveLabels } from "../../i18n/config.ts";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../../lib/api.ts";
 import { useConfirm } from "../crud.tsx";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { formatInteger } from "../../lib/format.ts";
 import {
   BASIS_LABEL,
   s5BasisHintKey,
@@ -98,7 +99,6 @@ const SKIP_REASON = (tr: TranslatorFn): Record<string, string> =>
     invalid_line: "stages.s8.s5ConnectBlock.missingNameOrClassification",
     capability_unreflected_or_unpriced: "stages.s8.s5ConnectBlock.capabilitiesNotReflectedOrWithout",
   });
-const fmt = (n: number): string => Math.round(n).toLocaleString("ko-KR");
 
 export function S5ConnectBlock({
   projectId,
@@ -112,6 +112,8 @@ export function S5ConnectBlock({
   const tr = useTranslations();
   const t = useTranslations("stages.s8.s5ConnectBlock");
   const tc = useTranslations("common");
+  const locale = useLocale();
+  const fmt = (n: number): string => formatInteger(n, locale);
   const [data, setData] = useState<ParamsResponse | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);

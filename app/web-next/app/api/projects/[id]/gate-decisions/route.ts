@@ -274,7 +274,11 @@ export const POST = route(async (request: Request, { params }: { params: Promise
       actor: ctx.userId,
     });
     if (targetDenied) return targetDenied;
-    const gaps = gateGoPrerequisiteGaps({ type: "project", id }, body.gate as GateId);
+    const gaps = gateGoPrerequisiteGaps(
+      { type: "project", id },
+      body.gate as GateId,
+      await resolveRequestLocale(request, ctx, { db }),
+    );
     if (gaps.length > 0) {
       return fail(
         409,

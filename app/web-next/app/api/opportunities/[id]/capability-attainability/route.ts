@@ -11,6 +11,7 @@
 import { getDb } from "../../../../../../../db/client.ts";
 import { authenticate, callPathOf, humanOnlyDenied, requireBusinessActor } from "../../../../../lib/auth.ts";
 import { badRequest, notFound, ok } from "../../../../../lib/envelope.ts";
+import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
 import {
   buildAttainabilityView,
   readRegister,
@@ -25,9 +26,13 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     if (denied) return denied;
   }
   const { id } = await params;
+  const locale = await resolveRequestLocale(request, auth.auth, { db: getDb() });
   const reg = readRegister(getDb(), id);
   if (!reg) return notFound();
-  return ok(buildAttainabilityView(id, reg.rows, reg.json === null ? null : (reg.updatedAt ?? ""), reg.removed), 200);
+  return ok(
+    buildAttainabilityView(id, reg.rows, reg.json === null ? null : (reg.updatedAt ?? ""), reg.removed, locale),
+    200,
+  );
 }
 
 export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -46,6 +51,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
   const db = getDb();
   if (!readRegister(db, id)) return notFound();
   const at = new Date().toISOString();
+  const locale = await resolveRequestLocale(request, ctx, { db });
   // Read-merge-write in one transaction: only judgement-owned fields are merged onto the live register.
   const res = saveAttainability(
     db,
@@ -56,6 +62,6 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
   );
   if (!res.ok) return badRequest(res.error.code, res.error.message);
   if (res.changedIds.length === 0)
-    return ok({ ...buildAttainabilityView(id, res.rows, res.updatedAt, res.removed), changed: 0 }, 200);
-  return ok({ ...buildAttainabilityView(id, res.rows, at, res.removed), changed: res.changedIds.length }, 200);
+    return ok({ ...buildAttainabilityView(id, res.rows, res.updatedAt, res.removed, locale), changed: 0 }, 200);
+  return ok({ ...buildAttainabilityView(id, res.rows, at, res.removed, locale), changed: res.changedIds.length }, 200);
 }

@@ -12,12 +12,22 @@
 export const TECHNICAL_ITEM_KEYS = ["T2", "T3", "T4", "T5"] as const;
 export type TechnicalItemKey = (typeof TECHNICAL_ITEM_KEYS)[number];
 
+import { catalogText } from "./localization/prose.ts";
+
+function tic(locale: string, suffix: string): string {
+  return catalogText(locale, `components.technicalItemConstituents.${suffix}`);
+}
+
 export const TECHNICAL_ITEM_LABELS: Record<TechnicalItemKey, string> = {
-  T2: "기술 성숙도(TRL)",
-  T3: "핵심 인력·설비·시설",
-  T4: "지식재산·라이선스",
-  T5: "인허가·인증 확보 가능성",
+  T2: tic("ko", "item.T2"),
+  T3: tic("ko", "item.T3"),
+  T4: tic("ko", "item.T4"),
+  T5: tic("ko", "item.T5"),
 };
+
+export function technicalItemLabel(key: TechnicalItemKey, locale = "ko"): string {
+  return tic(locale, `item.${key}`);
+}
 
 /** Checklist items that make up each lens item — each judged on ITS OWN S9 tab (기술·인사·법무 실사). */
 export const TECHNICAL_ITEM_CONSTITUENTS: Record<TechnicalItemKey, readonly string[]> = {
@@ -41,16 +51,16 @@ export interface DdItemStatusView {
 }
 
 /** S9 checklist state → chip. `null`/unknown = not judged yet. */
-export function ddItemStatusView(status: string | null | undefined): DdItemStatusView {
+export function ddItemStatusView(status: string | null | undefined, locale = "ko"): DdItemStatusView {
   switch (status) {
     case "pass":
-      return { label: "충족", cls: "status-green", icon: "✓" };
+      return { label: tic(locale, "status.pass"), cls: "status-green", icon: "✓" };
     case "fail":
-      return { label: "미충족", cls: "status-red", icon: "▲" };
+      return { label: tic(locale, "status.fail"), cls: "status-red", icon: "▲" };
     case "na":
-      return { label: "해당 없음", cls: "status-not-started", icon: "·" };
+      return { label: tic(locale, "status.na"), cls: "status-not-started", icon: "·" };
     default:
-      return { label: "판정 대기", cls: "status-amber", icon: "?" };
+      return { label: tic(locale, "status.pending"), cls: "status-amber", icon: "?" };
   }
 }
 
@@ -119,8 +129,12 @@ export function rollupConstituentStatuses(statuses: ReadonlyArray<string | null 
 }
 
 export const ROLLUP_LABEL: Record<ConstituentRollupStatus, string> = {
-  pass: "충족",
-  fail: "미충족",
-  pending: "판정 대기",
-  na: "해당 없음",
+  pass: tic("ko", "rollup.pass"),
+  fail: tic("ko", "rollup.fail"),
+  pending: tic("ko", "rollup.pending"),
+  na: tic("ko", "rollup.na"),
 };
+
+export function rollupLabel(status: ConstituentRollupStatus, locale = "ko"): string {
+  return tic(locale, `rollup.${status}`);
+}

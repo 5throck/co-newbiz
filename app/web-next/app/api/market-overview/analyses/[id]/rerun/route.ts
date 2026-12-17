@@ -57,6 +57,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     reason?: unknown;
     market_geography?: unknown;
     extra_queries?: unknown;
+    evidence_mode?: unknown;
+    evidence_mode_reason?: unknown;
   } | null;
   const propagationItemId = typeof body?.propagation_item_id === "string" ? body.propagation_item_id.trim() : "";
   // Phase 3 (design 2026-12-15-s1-search-source-acquisition D-9/D-10):
@@ -77,6 +79,34 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       return badRequest("invalid_extra_queries", checkedQueries.message);
     }
     extraQueries = checkedQueries.keywords;
+  }
+  // Default evidence acquisition mode (ADR-0235): standard unless the caller
+  // explicitly requests lightweight with a non-empty reason. Unknown values and
+  // un-reasoned lightweight requests are rejected. Existing clients that omit
+  // the field get standard.
+  let evidenceMode: "standard" | "lightweight" = "standard";
+  let evidenceModeReason: string | null = null;
+  if (body && body.evidence_mode !== undefined) {
+    if (body.evidence_mode !== "standard" && body.evidence_mode !== "lightweight") {
+      return badRequest("invalid_evidence_mode", 'evidence_mode must be "standard" or "lightweight".');
+    }
+    evidenceMode = body.evidence_mode;
+    if (evidenceMode === "lightweight") {
+      const rawReason = typeof body.evidence_mode_reason === "string" ? body.evidence_mode_reason.trim() : "";
+      if (!rawReason) {
+        return badRequest(
+          "lightweight_reason_required",
+          "Requesting a lightweight rerun requires a non-empty evidence_mode_reason.",
+        );
+      }
+      // biome-ignore lint/suspicious/noControlCharactersInRegex: reject raw control characters in submitted evidence_mode_reason
+      if (rawReason.length > 500 || /[\u0000-\u001f\u007f]/.test(rawReason)) {
+        return badRequest("invalid_evidence_mode_reason", "evidence_mode_reason must be 500 characters or fewer.");
+      }
+      evidenceModeReason = rawReason;
+    } else if (body.evidence_mode_reason !== undefined) {
+      evidenceModeReason = null;
+    }
   }
   // D-17/R-14 — rerun inherits the analysis geography; an explicit change needs
   // market_geography_change + confirm_scope_change:true + a non-empty reason.
@@ -111,7 +141,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
   const analysis = db
     .query(
-      "SELECT id, status, industry_id, after_analysis_id, rerun_in_progress, market_geography, started_at, created_at FROM market_sizing_analysis WHERE id = ?",
+      "SELECT id, status, industry_id, after_analysis_id, rerun_in_progress, market_geography, started_at, created_at, evidence_mode, evidence_review_state FROM market_sizing_analysis WHERE id = ?",
     )
     .get(id) as {
     id: string;
@@ -122,6 +152,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     market_geography: string | null;
     started_at: string | null;
     created_at: string | null;
+    evidence_mode: string | null;
+    evidence_review_state: string | null;
   } | null;
   if (!analysis) return notFound();
   const hasExtraQueriesColumn = (): boolean => {
@@ -146,7 +178,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const pastGrace = typeof startedAt !== "string" || startedAt < graceCutoff;
   const inProgress = analysis.status === "in_progress";
   const rerunFlag = Boolean(analysis.rerun_in_progress);
-  const staleActiveRun = !isActiveRun(id) && pastGrace && (inProgress || rerunFlag);
+  const awaitingEvidenceReview = analysis.evidence_review_state === "pending";
+  const staleActiveRun =
+    !isActiveRun(id) && pastGrace && (inProgress || rerunFlag) && !(awaitingEvidenceReview && !inProgress);
   if (staleActiveRun) {
     db.transaction(() => {
       if (inProgress) {
@@ -190,6 +224,24 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     analysis.market_geography === "domestic" || analysis.market_geography === "global"
       ? analysis.market_geography
       : null;
+  // A pending human evidence review is a restart-safe checkpoint, not an
+  // abandoned in_progress row. Surface it instead of resetting the analysis to
+  // data_source_required or starting a second pipeline over the same review.
+  if (awaitingEvidenceReview) {
+    if (propagationItem) db.transaction(() => markItemStarted(now))();
+    return ok(
+      {
+        analysis_id: id,
+        status: analysis.status,
+        reused: true,
+        awaiting_evidence_review: true,
+        market_geography: storedGeography,
+        evidence_mode: analysis.evidence_mode ?? "standard",
+      },
+      200,
+      { alreadyAwaitingEvidenceReview: true },
+    );
+  }
   // 항목 전이(`open → rerun_started`) + 감사 — 호출하는 쪽이 트랜잭션을 소유한다.
   const markItemStarted = (when: string) => {
     if (!propagationItem) return;
@@ -321,15 +373,15 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       // 때까지 "8/8"로 보이는 구간이 생김). status/completed_at과 달리
       // current_step은 진행률 표시에만 쓰여 보호할 이유가 없다.
       db.run(
-        "UPDATE market_sizing_analysis SET rerun_in_progress = 1, error_message = NULL, started_at = ?, current_step = 0 WHERE id = ?",
-        [now, id],
+        "UPDATE market_sizing_analysis SET rerun_in_progress = 1, error_message = NULL, started_at = ?, current_step = 0, evidence_mode = ?, evidence_mode_reason = ?, evidence_review_state = NULL WHERE id = ?",
+        [now, evidenceMode, evidenceModeReason, id],
       );
     } else {
       // D-11 — data_source_required (and other non-completed states) start a
       // fresh run with the needs-data error_message cleared.
       db.run(
-        "UPDATE market_sizing_analysis SET status = 'in_progress', current_step = 0, completed_at = NULL, started_at = ?, error_message = NULL WHERE id = ?",
-        [now, id],
+        "UPDATE market_sizing_analysis SET status = 'in_progress', current_step = 0, completed_at = NULL, started_at = ?, error_message = NULL, evidence_mode = ?, evidence_mode_reason = ?, evidence_review_state = NULL WHERE id = ?",
+        [now, evidenceMode, evidenceModeReason, id],
       );
     }
     if (explicitDeclaration) {
@@ -369,6 +421,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       });
     }
     if (propagationItem) markItemStarted(now);
+    appendAudit(db, {
+      actor: ctx.userId,
+      action: "market_sizing_analysis.evidence_mode",
+      target: `${id}#evidence_mode:${evidenceMode}`,
+      now,
+    });
     appendAudit(db, { actor: ctx.userId, action: "market_sizing_analysis.rerun", target: id, now });
   })();
 
@@ -405,6 +463,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       analysis_id: id,
       status: protectPriorVersion ? "completed" : "in_progress",
       market_geography: geographyChange ?? storedGeography,
+      evidence_mode: evidenceMode,
     },
     200,
     {

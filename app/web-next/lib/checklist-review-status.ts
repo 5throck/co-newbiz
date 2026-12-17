@@ -3,6 +3,8 @@
 // `verified_on`; a missing status reads as draft-AI. Pure module: safe to import
 // from both server routes and client components.
 
+import { catalogText } from "./localization/prose.ts";
+
 export const REVIEW_STATUSES = ["draft-AI", "counsel-reviewed", "confirmed"] as const;
 export type ReviewStatus = (typeof REVIEW_STATUSES)[number];
 
@@ -12,8 +14,8 @@ export interface ReviewFields {
   verified_on?: string;
 }
 
-/** Marker shown as tooltip / aria text on the draft-AI badge. */
-export const DRAFT_AI_MARKER = "AI 작성 · 법령 원문 일부 확인 · 변호사 검토 전 — 확정 아님";
+/** Marker shown as tooltip / aria text on the draft-AI badge (ko master). */
+export const DRAFT_AI_MARKER = catalogText("ko", "payload.review_badge.title_draft");
 
 export function reviewStatusOf(item: ReviewFields | null | undefined): ReviewStatus {
   const s = item?.review_status;
@@ -29,16 +31,31 @@ export interface ReviewBadge {
   title: string;
 }
 
-export function reviewBadge(item: ReviewFields | null | undefined): ReviewBadge {
+export function reviewBadge(item: ReviewFields | null | undefined, locale = "ko"): ReviewBadge {
   const status = reviewStatusOf(item);
   const by = [item?.reviewer, item?.verified_on].filter(Boolean).join(", ");
   if (status === "confirmed") {
-    return { status, label: `확정(${by})`, cls: "status-green", title: `확정 — ${by}` };
+    return {
+      status,
+      label: catalogText(locale, "payload.review_badge.label_confirmed", { by }),
+      cls: "status-green",
+      title: catalogText(locale, "payload.review_badge.title_confirmed", { by }),
+    };
   }
   if (status === "counsel-reviewed") {
-    return { status, label: `법무 검토됨(${by})`, cls: "status-green", title: `법무 검토됨 — ${by}. 최종 확정 전` };
+    return {
+      status,
+      label: catalogText(locale, "payload.review_badge.label_counsel", { by }),
+      cls: "status-green",
+      title: catalogText(locale, "payload.review_badge.title_counsel", { by }),
+    };
   }
-  return { status, label: "AI 작성·검토 전", cls: "status-amber", title: DRAFT_AI_MARKER };
+  return {
+    status,
+    label: catalogText(locale, "payload.review_badge.label_draft"),
+    cls: "status-amber",
+    title: catalogText(locale, "payload.review_badge.title_draft"),
+  };
 }
 
 export interface DraftAiSummary {

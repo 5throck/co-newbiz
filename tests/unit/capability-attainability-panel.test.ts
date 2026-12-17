@@ -92,8 +92,8 @@ describe("summary table structure", () => {
     expect(read("ClampedText.tsx")).toContain("line-clamp-1");
   });
   test("necessity and holding judgement are icon + text chips", () => {
-    expect(src).toContain('<span aria-hidden="true">●</span> {NECESSITY_LABEL[r.necessity]}');
-    expect(src).toContain("HELD_STATUS_LABEL[r.held_status]");
+    expect(src).toContain('<span aria-hidden="true">●</span> {necessityLabel(r.necessity, locale)}');
+    expect(src).toContain("heldStatusLabel(r.held_status, locale)");
   });
   test("filter tabs: tablist/aria-selected, counts in labels, friendly empty line, default from counts", () => {
     expect(src).toContain('role="tablist"');
@@ -199,7 +199,7 @@ describe("judgement dialog structure", () => {
     ])
       expect(dlg).toContain(`{ value: "${v}", text: "${k}" }`);
     expect(dlg).toContain("{tc(g.text)}"); // resolved at render
-    expect(dlg).toContain("RESOLUTION_EXPECTED_LEVEL_HINT[resolution]");
+    expect(dlg).toContain("resolutionExpectedLevelHint(resolution, locale)");
     expect(dlg).toContain('data-testid="expected-level-hint"');
     expect(dlg).toContain("note !== undefined"); // 비고 only where the page shows it
     expect(dlg).toContain('tc("aiDraft")');

@@ -54,20 +54,24 @@ export function useAuth(): AuthState {
   return ctx;
 }
 
-export function describeAuthError(err: unknown): string {
+/** User-facing auth error text. Codes resolve through the `errors.codes`
+ * catalog when a translator is provided; the server message passes through
+ * for codes that carry a more specific detail (e.g. locked). */
+export function describeAuthError(err: unknown, translate?: (key: string, fallback: string) => string): string {
+  const tr = (key: string, fallback: string): string => translate?.(key, fallback) ?? fallback;
   if (err instanceof ApiError) {
     switch (err.code) {
       case "invalid_credentials":
-        return "아이디 또는 비밀번호가 올바르지 않습니다.";
+        return tr("invalid_credentials", "Invalid credentials.");
       case "pending_approval":
-        return "관리자 승인 대기 중인 계정입니다.";
+        return tr("pending_approval", "This account is waiting for administrator approval.");
       case "disabled":
-        return "비활성화된 계정입니다.";
+        return tr("disabled", "This account is disabled.");
       case "locked":
         return err.message;
       default:
         return err.message;
     }
   }
-  return "알 수 없는 오류가 발생했습니다.";
+  return tr("unknown_error", "The request could not be processed — retry shortly.");
 }

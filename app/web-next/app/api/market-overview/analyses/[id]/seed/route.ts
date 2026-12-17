@@ -33,10 +33,26 @@ import {
 } from "../../../../../../lib/market-sourced-regional-model.ts";
 import {
   findPublisherEvidenceApproval,
+  getPublisherEvidenceRun,
   latestPublisherBaseVersion,
+  publisherEvidenceReviewInfo,
 } from "../../../../../../lib/s1-publisher-evidence-store.ts";
+import {
+  buildEvidenceAcquisitionMetadata,
+  buildForecastComparability,
+  coverageSummaryFromEvidence,
+  deriveEvidenceTier,
+  type EvidenceAcquisitionMetadata,
+  type ForecastComparabilityRecord,
+} from "../../../../../../lib/s1-evidence-acquisition.ts";
+import {
+  getEvidenceReviewBaseMatrix,
+  getEvidenceReviewRecord,
+  markEvidenceReviewCancelledOnManualSeed,
+  markEvidenceReviewPublished,
+} from "../../../../../../lib/s1-evidence-review-store.ts";
 import { recordRunFailureSafe } from "../../../../../../lib/market-failure.ts";
-import { encodeProseRef, prose } from "../../../../../../lib/localization/prose.ts";
+import { catalogText, encodeProseRef, prose } from "../../../../../../lib/localization/prose.ts";
 import { insertLocalizedSourceRows } from "../../../../../../lib/localization/source-writes.ts";
 import { enqueueEagerLocalizationJobs } from "../../../../../../lib/localization/enqueue.ts";
 import { resolveRequestLocale } from "../../../../../../lib/request-locale.ts";
@@ -134,6 +150,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
   const { id } = await params;
   const db = getDb();
+  const requestLocale = await resolveRequestLocale(request, ctx, { db });
   const analysis = db
     .query("SELECT id, industry_id, market_geography, output_locale FROM market_sizing_analysis WHERE id = ?")
     .get(id) as {
@@ -150,6 +167,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     return badRequest("invalid_json", "Request body must be JSON.");
   }
 
+  let prebuiltEvidenceMetadata: EvidenceAcquisitionMetadata | null = null;
   if (isRecord(body) && Object.hasOwn(body, "sourced_regional_model")) {
     if (Object.keys(body).length !== 1 || analysis.market_geography !== "global") {
       return badRequest("invalid_sourced_model", "Submit the sourced model alone on a global analysis.");
@@ -172,15 +190,25 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (approval && latestPublisherBaseVersion(db, id) !== input.base_version_no) {
       return fail(409, "stale_base_version", "The publisher model is based on an older analysis version.");
     }
-    const baseVersion = db
-      .query("SELECT payload FROM market_sizing_version WHERE analysis_id = ? AND version_no = ?")
-      .get(id, input.base_version_no) as { payload: string } | null;
-    if (!baseVersion) return notFound("Source analysis version not found.");
-    let base: unknown;
-    try {
-      base = (JSON.parse(baseVersion.payload) as { matrix?: unknown }).matrix;
-    } catch {
-      return badRequest("invalid_base_version", "Source analysis version is not a valid S1 payload.");
+    let base: unknown = null;
+    if (input.base_version_no === 0) {
+      base = getEvidenceReviewBaseMatrix(db, id) ?? null;
+      if (!base) {
+        return badRequest(
+          "base_matrix_unavailable",
+          "The pending first-version review does not carry a base matrix to publish from.",
+        );
+      }
+    } else {
+      const baseVersion = db
+        .query("SELECT payload FROM market_sizing_version WHERE analysis_id = ? AND version_no = ?")
+        .get(id, input.base_version_no) as { payload: string } | null;
+      if (!baseVersion) return notFound("Source analysis version not found.");
+      try {
+        base = (JSON.parse(baseVersion.payload) as { matrix?: unknown }).matrix;
+      } catch {
+        return badRequest("invalid_base_version", "Source analysis version is not a valid S1 payload.");
+      }
     }
     const prior = validateMatrix(base);
     if (!prior.ok) return badRequest("invalid_base_version", prior.message);
@@ -196,6 +224,96 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     }
     const result = buildSourcedRegionalMatrix(input, prior.matrix);
     if ("error" in result) return badRequest("invalid_sourced_model", result.error);
+    const runForEvidence = input.publisher_evidence_run_id
+      ? getPublisherEvidenceRun(db, id, input.publisher_evidence_run_id)
+      : null;
+    const reviewRecord = getEvidenceReviewRecord(db, id);
+    const reviewPayload = reviewRecord?.payload ?? null;
+    const coverageSummary = runForEvidence
+      ? coverageSummaryFromEvidence(runForEvidence.evidence)
+      : (reviewPayload?.coverage_summary ?? null);
+    const comparability: ForecastComparabilityRecord =
+      reviewPayload?.comparability ??
+      buildForecastComparability({
+        internalGeography: analysis.market_geography ?? null,
+        internalSizeUsd: result.matrix.anchor.total,
+        internalCagrPct: result.matrix.consistency.bottomUpCagr,
+        internalTargetYear: reviewPayload?.comparability?.internal.target_year ?? 2030,
+        external: null,
+      });
+    const supportingIds = [
+      ...new Set(
+        input.sources
+          .map((source) => source.supporting_source_id)
+          .filter((value): value is string => typeof value === "string" && value.length > 0),
+      ),
+    ];
+    const candidatesLength = reviewPayload?.supporting_candidates?.length ?? 0;
+    const publisherEvidenceFound = Boolean(
+      runForEvidence?.evidence.pages.some((page) => page.status === "evidence_found"),
+    );
+    const tierResult = deriveEvidenceTier({
+      mode: reviewRecord?.mode === "lightweight" ? "lightweight" : "standard",
+      hasPrimary: true,
+      hasPublisherRun: Boolean(runForEvidence),
+      publisherEvidenceFound,
+      hasSourcedModel: true,
+      supportingSourceCount: supportingIds.length,
+      supportingCandidatesReviewed: Boolean(reviewRecord && candidatesLength === 0),
+      comparabilityRecorded: comparability !== null,
+      budgetExhausted: Boolean(coverageSummary?.limits_hit.length),
+      pageRestricted: Boolean(
+        coverageSummary?.missing_actions.includes("refresh_publisher_evidence") &&
+          runForEvidence?.evidence.pages.some((page) => page.status === "unavailable"),
+      ),
+    });
+    const supportingIdsForMetadata =
+      supportingIds.length > 0 ? supportingIds : (reviewPayload?.supporting_source_ids ?? []);
+    prebuiltEvidenceMetadata = buildEvidenceAcquisitionMetadata({
+      mode: reviewRecord?.mode === "lightweight" ? "lightweight" : "standard",
+      tier: tierResult.tier,
+      status: tierResult.tier === "standard" ? "approved" : "limited",
+      publisherEvidenceRunId: input.publisher_evidence_run_id ?? null,
+      evidenceDigest: runForEvidence?.evidence_digest ?? reviewPayload?.evidence_digest ?? null,
+      modelDigest: approval?.model_digest ?? null,
+      supportingSourceIds: supportingIdsForMetadata,
+      coverageSummary,
+      comparability,
+      limits: [...(reviewPayload?.limits ?? []), ...tierResult.reasons],
+      budgetState: reviewPayload?.budget_state
+        ? {
+            page_budget:
+              typeof reviewPayload.budget_state.page_budget === "number"
+                ? reviewPayload.budget_state.page_budget
+                : undefined,
+            pages_fetched:
+              typeof reviewPayload.budget_state.pages_fetched === "number"
+                ? reviewPayload.budget_state.pages_fetched
+                : undefined,
+            limits_hit: Array.isArray(reviewPayload.budget_state.limits_hit)
+              ? reviewPayload.budget_state.limits_hit.filter((v): v is string => typeof v === "string")
+              : [],
+            adapter_id:
+              typeof reviewPayload.budget_state.adapter_id === "string" ? reviewPayload.budget_state.adapter_id : null,
+          }
+        : coverageSummary
+          ? {
+              page_budget: runForEvidence?.evidence.page_budget,
+              pages_fetched: coverageSummary.page_count,
+              limits_hit: coverageSummary.limits_hit,
+              adapter_id: coverageSummary.adapter_id,
+            }
+          : null,
+      review: approval
+        ? publisherEvidenceReviewInfo({
+            base_version_no: approval.base_version_no,
+            decision_by: approval.decision_by,
+            decision_at: approval.decision_at,
+            decision_reason: approval.decision_reason,
+          })
+        : null,
+      reasons: tierResult.reasons,
+    });
     body = approval ? { ...result.matrix, publisherEvidenceReview: approval } : result.matrix;
   } else if (
     isRecord(body) &&
@@ -254,7 +372,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
               state: "degraded" as const,
               degradation: gate.degradation ?? {
                 code: "segment_source_divergence",
-                detail: "세그먼트 출처 성장률과 primary 전망/성장률이 어긋남",
+                detail: catalogText(requestLocale, "payload.s1.degradation.segment_source_divergence"),
               },
             }
           : {}),
@@ -329,20 +447,15 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       asOf: nowFail,
       now: nowFail,
     });
-    return fail(
-      422,
-      "matrix_inconsistent",
-      "매트릭스가 정합하지 않아 등록하지 않았습니다. 아래 위반 항목을 고친 뒤 다시 제출하세요.",
-      {
-        violations,
-        warnings,
-        sections,
-        anchor_total: matrix.anchor.total,
-        cell_total: Math.round(cellTotal * 1e6) / 1e6,
-        tolerances: { weight_sum: tol.weightSum, mix_sum: tol.mixSum, cell_sum: tol.cellSum },
-        remedy: "셀을 앵커 × 가중치 × 믹스로 다시 계산해 제출하세요.",
-      },
-    );
+    return fail(422, "matrix_inconsistent", catalogText(requestLocale, "components.routeTexts.seedInconsistent"), {
+      violations,
+      warnings,
+      sections,
+      anchor_total: matrix.anchor.total,
+      cell_total: Math.round(cellTotal * 1e6) / 1e6,
+      tolerances: { weight_sum: tol.weightSum, mix_sum: tol.mixSum, cell_sum: tol.cellSum },
+      remedy: catalogText(requestLocale, "components.routeTexts.seedRemedy"),
+    });
   }
 
   // ADR-0129 — reconcile against already-curated proxy_link demand-industry
@@ -384,6 +497,27 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   }
 
   const now = new Date().toISOString();
+  // Evidence metadata is derived server-side only; any client-supplied value is
+  // overwritten. A plain seed (no sourced publisher model + human approval) is
+  // recorded as the explicit manual-curated lineage.
+  if (!prebuiltEvidenceMetadata) {
+    const manualCoverage = null;
+    prebuiltEvidenceMetadata = buildEvidenceAcquisitionMetadata({
+      mode: "manual_seed",
+      tier: "manual_curated",
+      status: "manual_curated",
+      coverageSummary: manualCoverage,
+      comparability: buildForecastComparability({
+        internalGeography: analysis.market_geography ?? null,
+        internalSizeUsd: matrix.anchor.total,
+        internalCagrPct: matrix.consistency.bottomUpCagr,
+        internalTargetYear: 2030,
+        external: null,
+      }),
+      reasons: [],
+    });
+  }
+  matrix.evidenceAcquisition = prebuiltEvidenceMetadata;
   const payloadObject = {
     methodology: matrix.sourcedRegionalModel ? "s1-sourced-regional-model v1" : "s1-agent-research v1",
     matrix,
@@ -397,7 +531,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       }
     ).m ?? 0) + 1;
   const versionId = ulid();
-  const locale = await resolveRequestLocale(request, ctx, { db });
+  const locale = requestLocale;
 
   const confidence = deriveDataConfidence(
     db,
@@ -455,6 +589,31 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   }
 
   appendAudit(db, { actor: ctx.userId, action: "market_sizing_analysis.seed", target: `${id}:v${nextVersionNo}`, now });
+  if (prebuiltEvidenceMetadata.publisher_evidence_run_id || prebuiltEvidenceMetadata.mode === "standard") {
+    try {
+      markEvidenceReviewPublished(db, {
+        analysisId: id,
+        versionNo: nextVersionNo,
+        versionId,
+        actor: ctx.userId,
+        now,
+      });
+      appendAudit(db, {
+        actor: ctx.userId,
+        action: "s1_evidence_acquisition.publish",
+        target: `${id}:v${nextVersionNo}:${prebuiltEvidenceMetadata.tier}`,
+        now,
+      });
+    } catch {
+      /* review pointer sync must not undo an already committed version */
+    }
+  } else {
+    try {
+      markEvidenceReviewCancelledOnManualSeed(db, { analysisId: id, now });
+    } catch {
+      /* legacy manual seed without a review table row is fine */
+    }
+  }
 
   // 완료 훅 — 이 분석을 앵커로 대기 중인 연계 분석이 있으면 직렬 큐에서 시작.
   releaseQueueNext(db, id);

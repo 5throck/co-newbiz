@@ -350,7 +350,7 @@ describe("save button wiring: lines-only payload, dirty tracking, success note",
     expect(s).toContain(normSrc("business_case_lines: [metaEntry(), ...body.business_case_lines.map"));
     expect(s).toContain(normSrc("amount_mismatch"));
     expect(s).toContain(
-      normSrc('setLinesNote(t("p1ItemSSavedTotal", { p1: savedCount, p2: formatKrwM(invTotals.grandKrwM) }))'),
+      normSrc('setLinesNote(t("p1ItemSSavedTotal", { p1: savedCount, p2: formatKrwM(invTotals.grandKrwM, locale) }))'),
     );
     expect(koOf("stages.s5.stage.p1ItemSSavedTotal")).toBe("{p1}건 저장 · 합계 {p2}");
     expect(s).toContain(normSrc("investDirty ||"));

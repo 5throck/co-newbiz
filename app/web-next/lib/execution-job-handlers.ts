@@ -88,14 +88,14 @@ registerExecutionJobHandler("market-sizing.rerun", {
   async run(payload, { db }) {
     const { analysisId, expectedLatestVersionNo, propagationItemIds, batchId, outputLocale } = (payload ??
       {}) as MarketSizingRerunPayload;
-    if (!analysisId || typeof analysisId !== "string") throw new Error("payload.analysisId가 필요합니다.");
+    if (!analysisId || typeof analysisId !== "string") throw new Error("payload.analysisId is required.");
 
     const analysis = db
       .query("SELECT id, status, rerun_in_progress, output_locale FROM market_sizing_analysis WHERE id = ?")
       .get(analysisId) as
       | { id: string; status: string; rerun_in_progress: number; output_locale: string | null }
       | undefined;
-    if (!analysis) throw new Error(`market_sizing_analysis ${analysisId} 을(를) 찾을 수 없습니다.`);
+    if (!analysis) throw new Error(`market_sizing_analysis ${analysisId} was not found.`);
 
     const result = (skipped?: MarketSizingRerunResult["skipped"]): MarketSizingRerunResult => ({
       analysisId,

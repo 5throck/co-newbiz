@@ -15,6 +15,7 @@
 // data module for scoring defaults (ADR-0024/0044 profile-first principle).
 import { FINANCIAL_CAPACITY_PARAMS, MARKET_ATTRACTIVENESS_CURVE, SYNERGY_FACTOR_WEIGHTS } from "./scoring-weights.ts";
 import { formatPct } from "./format.ts";
+import { catalogText } from "./localization/prose.ts";
 
 export interface ScoreFactor {
   key: "market_attractiveness" | "industry_match" | "financial_capacity" | "scope_match" | "capability_coverage";
@@ -99,7 +100,11 @@ function pickMarket(inputs: ScoreInputs): { market: MarketSnapshot | null; match
   return { market: inputs.markets[0], matched: false };
 }
 
-export function computeSynergyScore(inputs: ScoreInputs): SynergyScoreResult {
+export function computeSynergyScore(inputs: ScoreInputs, locale = "ko"): SynergyScoreResult {
+  const ss = (suffix: string, params: Record<string, string | number> = {}): string =>
+    catalogText(locale, `components.synergyScore.${suffix}`, params);
+  const factorLabel = (key: ScoreFactor["key"]): string => ss(`factor.${key}`);
+  const inputMissing = (): string => ss("note.input_missing");
   const factors: ScoreFactor[] = [];
   const missing: string[] = [];
   const { market, matched } = pickMarket(inputs);
@@ -118,32 +123,32 @@ export function computeSynergyScore(inputs: ScoreInputs): SynergyScoreResult {
         : clamp(midpointScore + ((c - cagrMidpoint) / cagrUpperSpan) * midpointScore);
     factors.push({
       key: "market_attractiveness",
-      label: "시장 매력도",
+      label: factorLabel("market_attractiveness"),
       baseWeight: SYNERGY_FACTOR_WEIGHTS.market_attractiveness,
       weight: SYNERGY_FACTOR_WEIGHTS.market_attractiveness,
       value,
-      note: `${market.industry} 성장률 ${formatPct(c)} → 정규화 ${value.toFixed(0)}/100`,
+      note: ss("note.market", { industry: market.industry, cagr: formatPct(c), value: value.toFixed(0) }),
     });
   } else if (market) {
     // 시장은 연결됐지만 성장률이 비정상/비양수 — 입력 부재가 아닌 입력 결함으로 제외.
-    missing.push("성장률 비정상/비양수 — 시장 매력도 팩터 미반영");
+    missing.push(ss("note.cagr_invalid"));
     factors.push({
       key: "market_attractiveness",
-      label: "시장 매력도",
+      label: factorLabel("market_attractiveness"),
       baseWeight: SYNERGY_FACTOR_WEIGHTS.market_attractiveness,
       weight: 0,
       value: null,
-      note: "성장률 비정상/비양수 — 시장 매력도 팩터 미반영",
+      note: ss("note.cagr_invalid"),
     });
   } else {
-    missing.push("완료된 S1 시장분석(CAGR) 없음 — 시장 매력도 팩터 미반영");
+    missing.push(ss("missing.market_none"));
     factors.push({
       key: "market_attractiveness",
-      label: "시장 매력도",
+      label: factorLabel("market_attractiveness"),
       baseWeight: SYNERGY_FACTOR_WEIGHTS.market_attractiveness,
       weight: 0,
       value: null,
-      note: "입력 부재로 제외",
+      note: inputMissing(),
     });
   }
 
@@ -155,21 +160,26 @@ export function computeSynergyScore(inputs: ScoreInputs): SynergyScoreResult {
     const value = overlapScore(related, [...exposure, ...strengths]);
     factors.push({
       key: "industry_match",
-      label: "산업·역량 교집합",
+      label: factorLabel("industry_match"),
       baseWeight: SYNERGY_FACTOR_WEIGHTS.industry_match,
       weight: SYNERGY_FACTOR_WEIGHTS.industry_match,
       value,
-      note: `S1 인접 산업 ${related.length}개 중 프로파일 노출/강점과 매칭 ${Math.round((value / 100) * related.length)}건 (노출 ${exposure.length}·강점 ${strengths.length}개 대조)`,
+      note: ss("note.industry", {
+        related: related.length,
+        matched: Math.round((value / 100) * related.length),
+        exposure: exposure.length,
+        strengths: strengths.length,
+      }),
     });
   } else {
-    missing.push("S1 인접 산업 또는 프로파일 산업노출 부재 — 산업 매칭 팩터 미반영");
+    missing.push(ss("missing.industry_none"));
     factors.push({
       key: "industry_match",
-      label: "산업·역량 교집합",
+      label: factorLabel("industry_match"),
       baseWeight: SYNERGY_FACTOR_WEIGHTS.industry_match,
       weight: 0,
       value: null,
-      note: "입력 부재로 제외",
+      note: inputMissing(),
     });
   }
 
@@ -188,21 +198,26 @@ export function computeSynergyScore(inputs: ScoreInputs): SynergyScoreResult {
     const value = clamp(P.base + roePoints * P.roeContribution + marginPoints * P.marginContribution - debtPenalty);
     factors.push({
       key: "financial_capacity",
-      label: "재무 여력",
+      label: factorLabel("financial_capacity"),
       baseWeight: SYNERGY_FACTOR_WEIGHTS.financial_capacity,
       weight: SYNERGY_FACTOR_WEIGHTS.financial_capacity,
       value,
-      note: `${latest.year}년 부채비율 ${debt !== null ? formatPct(debt) : "—"}, ROE ${roe !== null ? formatPct(roe) : "—"}, 영업이익률 ${margin !== null ? formatPct(margin) : "—"}`,
+      note: ss("note.financial", {
+        year: latest.year,
+        debt: debt !== null ? formatPct(debt) : "—",
+        roe: roe !== null ? formatPct(roe) : "—",
+        margin: margin !== null ? formatPct(margin) : "—",
+      }),
     });
   } else {
-    missing.push("DART 재무 비율 없음 — 재무 여력 팩터 미반영");
+    missing.push(ss("missing.financial_none"));
     factors.push({
       key: "financial_capacity",
-      label: "재무 여력",
+      label: factorLabel("financial_capacity"),
       baseWeight: SYNERGY_FACTOR_WEIGHTS.financial_capacity,
       weight: 0,
       value: null,
-      note: "입력 부재로 제외",
+      note: inputMissing(),
     });
   }
 
@@ -213,21 +228,21 @@ export function computeSynergyScore(inputs: ScoreInputs): SynergyScoreResult {
     const value = clamp(inputs.capabilityCoverage);
     factors.push({
       key: "capability_coverage",
-      label: "필요 역량 충족도",
+      label: factorLabel("capability_coverage"),
       baseWeight: SYNERGY_FACTOR_WEIGHTS.capability_coverage,
       weight: SYNERGY_FACTOR_WEIGHTS.capability_coverage,
       value,
-      note: inputs.capabilityCoverageNote ?? `필요 역량 레지스터 보유율 기준 ${value.toFixed(0)}/100`,
+      note: inputs.capabilityCoverageNote ?? ss("note.capability", { value: value.toFixed(0) }),
     });
   } else {
-    missing.push("필요 역량 레지스터 미입력 — 충족도 팩터 미반영");
+    missing.push(ss("missing.capability_none"));
     factors.push({
       key: "capability_coverage",
-      label: "필요 역량 충족도",
+      label: factorLabel("capability_coverage"),
       baseWeight: SYNERGY_FACTOR_WEIGHTS.capability_coverage,
       weight: 0,
       value: null,
-      note: "입력 부재로 제외",
+      note: inputMissing(),
     });
   }
 
@@ -241,23 +256,23 @@ export function computeSynergyScore(inputs: ScoreInputs): SynergyScoreResult {
         );
     factors.push({
       key: "scope_match",
-      label: "기회-시장 일치도",
+      label: factorLabel("scope_match"),
       baseWeight: SYNERGY_FACTOR_WEIGHTS.scope_match,
       weight: SYNERGY_FACTOR_WEIGHTS.scope_match,
       value,
       note: matched
-        ? `기회 범위 '${inputs.opportunity.market_scope}' ↔ S1 산업명 직접 일치`
-        : `직접 일치 없음 — 어휘 겹침 기준 ${value.toFixed(0)}/100`,
+        ? ss("note.scope_match", { scope: inputs.opportunity.market_scope })
+        : ss("note.scope_no_match", { value: value.toFixed(0) }),
     });
   } else {
-    missing.push("기회 market_scope 미기재 — 일치도 팩터 미반영");
+    missing.push(ss("missing.scope_none"));
     factors.push({
       key: "scope_match",
-      label: "기회-시장 일치도",
+      label: factorLabel("scope_match"),
       baseWeight: SYNERGY_FACTOR_WEIGHTS.scope_match,
       weight: 0,
       value: null,
-      note: "입력 부재로 제외",
+      note: inputMissing(),
     });
   }
 
@@ -268,7 +283,7 @@ export function computeSynergyScore(inputs: ScoreInputs): SynergyScoreResult {
       score: null,
       method: "rule-based",
       factors,
-      missing: [...missing, `사용 가능 팩터 ${usable.length}개 — 최소 ${MIN_FACTORS}개 필요`],
+      missing: [...missing, ss("missing.min_factors", { usable: usable.length, min: MIN_FACTORS })],
     };
   }
 

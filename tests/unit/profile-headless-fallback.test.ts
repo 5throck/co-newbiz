@@ -51,6 +51,8 @@ const ps = await import("../../app/web-next/lib/playwright-search.ts");
 const pd = await import("../../app/web-next/lib/profile-degraded.ts");
 const pipe = await import("../../app/web-next/lib/company-profile-pipeline.ts");
 const edit = await import("../../app/web-next/lib/profile-analyst-edit.ts");
+const { translateProseValue } = await import("../../app/web-next/lib/localization/server-prose.ts");
+const koText = (v: unknown) => translateProseValue(v as never, "ko");
 
 const NOW = new Date().toISOString();
 
@@ -353,9 +355,9 @@ describe("case 5: DART found + search fully blocked -> split wording, itemBasis,
       const p = profile(mid);
 
       // AC-3: BOTH the (empty) provider causes and the DART clause; years and account count stated
-      expect(p.degraded).toStartWith("외부 검색 근거 없음");
-      expect(p.degraded).toContain("DART 재무는 정상 입수(2025 / 2024 / 2023 / 2022 / 2021, 35계정)");
-      expect(p.degraded).toContain("정성 항목(강점·약점·SWOT·경쟁)만 AI 추정이며 검증되지 않았습니다");
+      expect(koText(p.degraded)).toStartWith("외부 검색 근거 없음");
+      expect(koText(p.degraded)).toContain("DART 재무는 정상 입수(2025 / 2024 / 2023 / 2022 / 2021, 35계정)");
+      expect(koText(p.degraded)).toContain("정성 항목(강점·약점·SWOT·경쟁)만 AI 추정이며 검증되지 않았습니다");
       expect(p.dataSources.dart).toBe(true);
       expect(p.dataSources.webResearchCount).toBe(0);
       expect(p.dataSources.webResearchPlaywright).toBeUndefined();
@@ -378,14 +380,16 @@ describe("case 5: DART found + search fully blocked -> split wording, itemBasis,
       expect(p.strengths).toEqual(["매출 성장세 지속", "근거 없는 강점"]);
       // note: bun's toMatchObject mutates the received object when an asymmetric matcher is
       // involved — assert status and evidence separately instead.
-      const sLedger = p.verificationLedger?.find((l) => l.item.startsWith("강점: 매출 성장세"));
+      const sLedger = p.verificationLedger?.find((l) => koText(l.item).startsWith("강점: 매출 성장세"));
       expect(sLedger?.status).toBe("needs_judgement");
-      expect(sLedger?.evidence).toContain("재무 기반");
-      expect(sLedger?.evidence).toContain("DART 재무에서 도출(LLM 추론)");
-      expect(p.verificationLedger?.find((l) => l.item.startsWith("강점: 근거 없는"))?.evidence).toBe(
+      expect(koText(sLedger?.evidence)).toContain("재무 기반");
+      expect(koText(sLedger?.evidence)).toContain("DART 재무에서 도출(LLM 추론)");
+      expect(koText(p.verificationLedger?.find((l) => koText(l.item).startsWith("강점: 근거 없는"))?.evidence)).toBe(
         "LLM 추정 — 분석가 확인 필요",
       );
-      expect(p.verificationLedger?.find((l) => l.item.startsWith("약점: 부채"))?.evidence).toContain("재무 기반");
+      expect(koText(p.verificationLedger?.find((l) => koText(l.item).startsWith("약점: 부채"))?.evidence)).toContain(
+        "재무 기반",
+      );
 
       // chip label variants per dataSources.dart
       expect(pd.degradedChip(p.degraded!, true).label).toContain("재무는 공시 기반");
@@ -413,7 +417,7 @@ describe("case 5: DART found + search fully blocked -> split wording, itemBasis,
         deps: { complete: fakeComplete(qualitativeJson) as never },
       });
       const p = profile(mid);
-      expect(p.degraded).toBe("외부 검색 근거 없음 — 정성 항목은 AI 추정이며 검증되지 않았습니다");
+      expect(koText(p.degraded)).toBe("외부 검색 근거 없음 — 정성 항목은 AI 추정이며 검증되지 않았습니다");
       expect(p.dataSources.dart).toBe(false);
       expect(p.itemBasis).toEqual({
         strengths: ["estimate", "estimate"],
@@ -422,10 +426,10 @@ describe("case 5: DART found + search fully blocked -> split wording, itemBasis,
         threats: ["estimate"],
       });
       // the would-be-financial item keeps the PLAIN estimate wording — never a financial-grounding claim
-      expect(p.verificationLedger?.find((l) => l.item.startsWith("강점: 매출 성장세"))?.evidence).toBe(
+      expect(koText(p.verificationLedger?.find((l) => koText(l.item).startsWith("강점: 매출 성장세"))?.evidence)).toBe(
         "LLM 추정 — 분석가 확인 필요",
       );
-      expect(JSON.stringify(p.verificationLedger)).not.toContain("재무 기반");
+      expect(koText(JSON.stringify(p.verificationLedger))).not.toContain("재무 기반");
     } finally {
       wr.setWebResearchOverrideForTests(null);
     }
@@ -444,7 +448,7 @@ describe("case 6: analyst edit resets the edited indexes' basis to estimate", ()
         deps: { complete: fakeComplete(qualitativeJson) as never },
       });
       const before = profile(mid);
-      expect(before.degraded).toStartWith("외부 검색 근거 없음");
+      expect(koText(before.degraded)).toStartWith("외부 검색 근거 없음");
       expect(before.itemBasis?.strengths).toEqual(["financial", "estimate"]);
 
       const res = edit.applyFieldOverrides(db, { kind: "member", id: mid }, "alice", {
@@ -467,7 +471,7 @@ describe("case 6: analyst edit resets the edited indexes' basis to estimate", ()
       const p2 = profile(mid);
       expect(p2.itemBasis?.strengths).toEqual(["estimate"]);
       // degraded stays (no analyst evidence added)
-      expect(p2.degraded).toStartWith("외부 검색 근거 없음");
+      expect(koText(p2.degraded)).toStartWith("외부 검색 근거 없음");
     } finally {
       restoreFetch();
       wr.setWebResearchOverrideForTests(null);

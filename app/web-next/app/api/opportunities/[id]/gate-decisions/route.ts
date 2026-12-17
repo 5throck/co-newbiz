@@ -8,6 +8,7 @@
 import { getDb } from "../../../../../../../db/client.ts";
 import { authenticate, requireBusinessActor } from "../../../../../lib/auth.ts";
 import { gateGoPrerequisiteGaps, latestGateDecisions, type GateId } from "../../../../../lib/process-flow.ts";
+import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
 import { badRequest, fail, notFound, ok, unprocessable } from "../../../../../lib/envelope.ts";
 import { route } from "../../../../../lib/route.ts";
 import { goLadderCheck, goRationaleCheck } from "../../../../../lib/gate-write-checks.ts";
@@ -189,7 +190,11 @@ export const POST = route(async (request: Request, { params }: { params: Promise
     // ADR-0186 D7 (family `ladder`): screening -> pre_fs -> (target_screening) on the track ladder.
     const ladderDenied = goLadderCheck({ entityType: "opportunity", entityId: id, gate: body.gate, actor: ctx.userId });
     if (ladderDenied) return ladderDenied;
-    const gaps = gateGoPrerequisiteGaps({ type: "opportunity", id }, body.gate as GateId);
+    const gaps = gateGoPrerequisiteGaps(
+      { type: "opportunity", id },
+      body.gate as GateId,
+      await resolveRequestLocale(request, ctx, { db }),
+    );
     if (gaps.length > 0) {
       return fail(
         409,

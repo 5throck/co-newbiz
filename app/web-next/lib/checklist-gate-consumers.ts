@@ -37,6 +37,18 @@ import { AGENT_KEYS } from "./agent-registry.generated.ts";
 import { getChecklistItems, type ChecklistItemDef } from "./library.ts";
 import { blocker, type BlockerKey } from "./process-blocker-keys.ts";
 import { SPEC_VERSION } from "./spec-activities.generated.ts";
+import { defaultLocale, isLocale } from "../i18n/config.ts";
+import { prose } from "./localization/prose.ts";
+import { translateProseRef } from "./localization/server-prose.ts";
+
+function cgText(
+  locale: string | null | undefined,
+  suffix: string,
+  params: Record<string, string | number | boolean> = {},
+): string {
+  const loc = isLocale(locale) ? locale : defaultLocale;
+  return translateProseRef(prose(`payload.process_flow.${suffix}`, params), loc);
+}
 
 export const CHECKLIST_CONSUMER_ENV = "CO_NEWBIZ_CHECKLIST_CONSUMERS";
 export type ChecklistConsumerMode = "off" | "shadow" | "enforce";
@@ -295,6 +307,7 @@ export function checklistStageBlockers(
   stage: GateChecklist["stage"],
   track: "greenfield" | "brownfield" | null,
   mode: ChecklistConsumerMode = checklistConsumerMode(),
+  locale?: string | null,
 ): ChecklistBlockers {
   const out: ChecklistBlockers = { blockers: [], missing: [] };
   if (mode === "off" || (opp.created_at ?? "") < CHECKLIST_CONSUMER_PREDICATE_DATE) return out;
@@ -303,14 +316,18 @@ export function checklistStageBlockers(
     const state = checklistGateState(db, opp.id, def.docId);
     if (state.pass) continue;
     const why = state.recorded
-      ? `필수 항목 미충족 ${state.blockedItems.length}건 (${state.blockedItems.slice(0, 5).join(", ")}${state.blockedItems.length > 5 ? " 외" : ""})`
-      : "판정 기록이 없습니다";
-    const text = `${def.docId} 체크리스트 판정이 필요합니다 (${def.gate} 게이트) — ${why}`;
+      ? cgText(locale, "blockers.checklist_unmet_items", {
+          count: state.blockedItems.length,
+          items: state.blockedItems.slice(0, 5).join(", "),
+          more: state.blockedItems.length > 5 ? cgText(locale, "suffix.more") : "",
+        })
+      : cgText(locale, "blockers.checklist_unrecorded");
+    const text = cgText(locale, "blockers.checklist_needed", { docId: def.docId, gate: def.gate, why });
     if (mode === "enforce") {
       out.blockers.push(text);
       out.missing.push(blocker(def.blockerKey));
     } else {
-      out.blockers.push(`[권고·shadow] ${text}`);
+      out.blockers.push(cgText(locale, "blockers.checklist_shadow", { text }));
     }
   }
   return out;

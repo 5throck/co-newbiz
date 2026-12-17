@@ -3,9 +3,9 @@
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { StageTabs } from "../../../../components/StageTabs.tsx";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { api } from "../../../../lib/api.ts";
-import { formatPct } from "../../../../lib/format.ts";
+import { formatNumber, formatPct } from "../../../../lib/format.ts";
 import { ColGroup, PageState, useToast } from "../../../../components/ui.tsx";
 import { useAuth } from "../../../../lib/auth-client.tsx";
 import { canWriteProject } from "../../../../lib/project-write-access.ts";
@@ -60,6 +60,7 @@ const EMPTY_PKG = {
 function CompView() {
   const t = useTranslations("pages.projects.compParity");
   const tc = useTranslations("common");
+  const locale = useLocale();
   const { id } = useParams<{ id: string }>();
   const { toast } = useToast();
   const [data, setData] = useState<{ parity: Parity[]; management_packages: Pkg[] } | null>(null);
@@ -127,7 +128,7 @@ function CompView() {
       await api.post(`/api/projects/${encodeURIComponent(id)}/dd/findings`, {
         // 데이터 프로토콜 값(저장 카테고리·기록 본문) — UI 문자열이 아니므로 카탈로그로 옮기지 않는다.
         category: "경영진 보상",
-        description: `[${r.executive_ref}] ${r.role_title} — 지위 변동(CoC) 트리거 보상${r.coc_payout_estimate != null ? ` 추정 ${Math.round(r.coc_payout_estimate / 1_000_000).toLocaleString("ko-KR")}백만원` : ""}${r.accelerated_vesting ? ", 가속 베스팅" : ""}${r.non_compete_months != null ? `, 경업금지 ${r.non_compete_months}개월` : ""}`,
+        description: `[${r.executive_ref}] ${r.role_title} — 지위 변동(CoC) 트리거 보상${r.coc_payout_estimate != null ? ` 추정 ${formatNumber(Math.round(r.coc_payout_estimate / 1_000_000), locale)}백만원` : ""}${r.accelerated_vesting ? ", 가속 베스팅" : ""}${r.non_compete_months != null ? `, 경업금지 ${r.non_compete_months}개월` : ""}`,
         value_impact: r.coc_payout_estimate != null ? -Math.round(r.coc_payout_estimate / 1_000_000) : null,
         evidence_ref: `management-package:${r.id}`,
       });
@@ -171,7 +172,7 @@ function CompView() {
     }
   }
 
-  const fmt = (v: number | null) => (v == null ? "—" : v.toLocaleString("ko-KR"));
+  const fmt = (v: number | null) => (v == null ? "—" : formatNumber(v, locale));
 
   return (
     <main>

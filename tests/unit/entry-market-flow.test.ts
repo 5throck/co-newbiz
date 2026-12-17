@@ -37,10 +37,7 @@ const COMPONENT_SOURCE = readFileSync(
   new URL("../../app/web-next/components/EntryMarketFlow.tsx", import.meta.url),
   "utf8",
 );
-const LIB_SOURCE = readFileSync(
-  new URL("../../app/web-next/lib/entry-market-flow-state.ts", import.meta.url),
-  "utf8",
-);
+const LIB_SOURCE = readFileSync(new URL("../../app/web-next/lib/entry-market-flow-state.ts", import.meta.url), "utf8");
 const PAGE_SOURCE = readFileSync(
   new URL("../../app/web-next/app/opportunities/[id]/page.tsx", import.meta.url),
   "utf8",
@@ -49,7 +46,12 @@ const PAGE_SOURCE = readFileSync(
 // labels are catalog keys now — pin the key call site plus the ko master value.
 const koCatalog = await import("../../app/web-next/locales/ko.json");
 function koValue(key: string): string {
-  return key.split(".").reduce<unknown>((acc, k) => (acc !== null && typeof acc === "object" ? (acc as Record<string, unknown>)[k] : undefined), koCatalog) as string;
+  return key
+    .split(".")
+    .reduce<unknown>(
+      (acc, k) => (acc !== null && typeof acc === "object" ? (acc as Record<string, unknown>)[k] : undefined),
+      koCatalog,
+    ) as string;
 }
 const SKETCH_SECTION = `aria-label={t("tabSketch")}`;
 const FACTORS_SECTION = `aria-label={t("tabFactors")}`;
@@ -137,7 +139,7 @@ describe("tab control removed - steps render stacked (PR #615 revert)", () => {
     // no tab machinery of any kind on the card
     expect(COMPONENT_SOURCE.includes("TabNav")).toBe(false);
     expect(COMPONENT_SOURCE.includes("activeTab")).toBe(false);
-    expect(COMPONENT_SOURCE.includes("role=\"tabpanel\"")).toBe(false);
+    expect(COMPONENT_SOURCE.includes('role="tabpanel"')).toBe(false);
     expect(COMPONENT_SOURCE.includes("deriveEntryTabs")).toBe(false);
     // the three stacked step sections, always rendered (no conditional wrapper)
     expect(COMPONENT_SOURCE.includes('data-testid="entry-flow-steps"')).toBe(true);
@@ -149,13 +151,13 @@ describe("tab control removed - steps render stacked (PR #615 revert)", () => {
     expect(COMPONENT_SOURCE.includes('data-testid="entry-flow-step-scope"')).toBe(true);
     expect(COMPONENT_SOURCE.includes('data-testid="entry-flow-step-derivation"')).toBe(true);
     // the newer-version hint stays on step 1's header
-    expect(COMPONENT_SOURCE.includes("data-testid=\"entry-flow-newer-hint\"")).toBe(true);
+    expect(COMPONENT_SOURCE.includes('data-testid="entry-flow-newer-hint"')).toBe(true);
   });
 
   test("step labels survive as section headers", () => {
-    expect(COMPONENT_SOURCE.includes("{TAB1_LABEL}")).toBe(true);
-    expect(COMPONENT_SOURCE.includes("{TAB2_LABEL}")).toBe(true);
-    expect(COMPONENT_SOURCE.includes("{TAB3_LABEL}")).toBe(true);
+    expect(COMPONENT_SOURCE.includes('tr("tab1Label")')).toBe(true);
+    expect(COMPONENT_SOURCE.includes('tr("tab2Label")')).toBe(true);
+    expect(COMPONENT_SOURCE.includes('tr("tab3Label")')).toBe(true);
     expect(TAB1_LABEL.length).toBeGreaterThan(0);
     expect(TAB2_LABEL.length).toBeGreaterThan(0);
     expect(TAB3_LABEL.length).toBeGreaterThan(0);
@@ -178,7 +180,12 @@ describe("tab control removed - steps render stacked (PR #615 revert)", () => {
   });
 
   test("disable reason stays available for the gated bodies (they still explain)", () => {
-    const s = deriveEntryFlowStatus({ linkProvenance: "none", newerVersionAvailable: false, scopeSet: false, derivationSet: false });
+    const s = deriveEntryFlowStatus({
+      linkProvenance: "none",
+      newerVersionAvailable: false,
+      scopeSet: false,
+      derivationSet: false,
+    });
     expect(s.disableReason).toBe(DISABLE_REASON);
   });
 });

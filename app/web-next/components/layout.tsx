@@ -6,6 +6,7 @@
 // 컴포넌트 안에서 고정되므로 페이지별 편차가 생기지 않는다.
 
 import type { ReactNode } from "react";
+import { useTranslations } from "next-intl";
 
 export function PageHeader({ title, description }: { title: string; description?: ReactNode }) {
   return (
@@ -33,6 +34,7 @@ export function SectionToolbar({
   summary?: ReactNode;
   actions?: ReactNode;
 }) {
+  const t = useTranslations("components.layout");
   return (
     <div className="section-toolbar">
       <span className="section-title">
@@ -42,7 +44,7 @@ export function SectionToolbar({
             {title}
           </h2>
         )}
-        {count !== undefined && <span className="section-meta">{count}건</span>}
+        {count !== undefined && <span className="section-meta">{t("count", { count: Number(count) })}</span>}
       </span>
       {filters && <span className="toolbar-filters">{filters}</span>}
       {summary && (

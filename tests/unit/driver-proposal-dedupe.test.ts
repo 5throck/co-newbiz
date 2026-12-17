@@ -328,8 +328,8 @@ describe("static contract — pipeline wiring (normSrc pins)", () => {
     has("droppedDuplicateDrivers += dropped.length;");
     has("pendingDriverProposals.push(...survivors.slice(0, 5));");
     // 정직한 요약 — 드롭 건수가 step-5-C 요약에 들어간다(0이면 문구 없음).
-    has('droppedDuplicateDrivers > 0 ? ` (수용 드라이버와 중복 ${droppedDuplicateDrivers}건 제외)` : "";');
-    has("건 생성${dedupeNote}. 수용은 사람(경계 #2).");
+    has('s1Text(outputLocale, "step5c.dedupe_suffix", { count: droppedDuplicateDrivers })');
+    has('s1Text(outputLocale, "step5c.summary", {');
   });
 
   test("D-C — the calibration block carries the overshoot signal", () => {
@@ -343,17 +343,11 @@ describe("static contract — pipeline wiring (normSrc pins)", () => {
     has("(worseningExclusion || overshootExclusion) &&");
     has("const arm = selectExclusionArm({");
     has("if (arm && top && top.improvementPct > 0) {");
-    has("제외 검토 근거 — 수용 집합 과잉:");
-    has(
-      "권고: 수용 집합이 과잉이며 이 드라이버 하나를 빼면 목표선 도달 조합이 다시 생깁니다. 제외는 사람의 결정으로만 적용됩니다.",
-    );
-    // 악화 팔의 문구는 바이트 단위로 보존된다.
-    has(
-      '제외 검토 근거 — 격차 악화: 이전 버전 ${formatPct(previousGapPct, { unit: "percent" })} → 이번 버전 ${formatPct(newGapPct, { unit: "percent" })} (허용 편차 ±${pctPoints(EXCLUSION_NOISE_BAND_PCT, { unit: "percent" })} 초과).',
-    );
-    has(
-      "권고: ${top.driver}을(를) 수용 드라이버에서 제외하면 수렴 가능 조합 비율이 가장 크게 개선됩니다. 제외는 사람의 결정으로만 적용됩니다.",
-    );
+    // Deterministic wording lives in payload.s1.exclusion.* catalogs (ko legacy preserved).
+    has('s1Text(outputLocale, "exclusion.rationale_overshoot", {');
+    has('s1Text(outputLocale, "exclusion.recommendation_overshoot")');
+    has('s1Text(outputLocale, "exclusion.rationale_worsening", {');
+    has('s1Text(outputLocale, "exclusion.recommendation_worsening", { driver: top.driver })');
   });
 });
 

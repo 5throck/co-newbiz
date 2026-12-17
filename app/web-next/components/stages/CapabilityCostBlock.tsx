@@ -1,14 +1,15 @@
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 // S5 investment section, capability part (ADR-0173 slice 1, Proposed): the read-only block
 // "역량 해소 비용 (S5 판정에서 연동)" with a per-line "투자비에 반영" checkbox, the totals, the
 // double-count warnings and the read-only milestone candidate list. Presentational and hook-free:
 // GreenfieldStage owns the state. Amounts follow the judgement; the person only decides whether
 // a line is reflected and which category it carries. Decision support, never a gate.
 import {
-  CAPABILITY_BLOCK_TITLE,
   CATEGORY_LABEL,
-  MILESTONE_BLOCK_TITLE,
-  MILESTONE_START_NOTE,
+  capabilityBlockTitle,
+  categoryLabel,
+  milestoneBlockTitle,
+  milestoneStartNote,
   formatKrwM,
   type CapabilityCostLine,
   type LineSaveState,
@@ -58,6 +59,7 @@ export function CapabilityCostBlock({
 }) {
   const t = useTranslations("stages.s5.capabilityCost");
   const tc = useTranslations("common");
+  const locale = useLocale();
   const r = reflection;
   const reflectDisabledReason = !canAct
     ? t("requiresTheAnalystRole")
@@ -69,8 +71,8 @@ export function CapabilityCostBlock({
   return (
     <>
       {/* biome-ignore lint/a11y/useSemanticElements: read-only summary card group — a fieldset would add form-control semantics and default border/padding */}
-      <div className="sizing-grade-card mb-3" role="group" aria-label={CAPABILITY_BLOCK_TITLE}>
-        <h4 className="text-[length:var(--fs-caption)] mb-1">{CAPABILITY_BLOCK_TITLE}</h4>
+      <div className="sizing-grade-card mb-3" role="group" aria-label={capabilityBlockTitle(locale)}>
+        <h4 className="text-[length:var(--fs-caption)] mb-1">{capabilityBlockTitle(locale)}</h4>
         <p className="mb-2 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("amountsComeFromTheS5")}</p>
         <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2">
           {t("amountUnitKrwMillions")}
@@ -150,7 +152,7 @@ export function CapabilityCostBlock({
                   <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
                     {t("resolutionMethod")} {l.resolutionLabel}
                   </span>
-                  <span className="font-semibold">{formatKrwM(l.costKrwM)}</span>
+                  <span className="font-semibold">{formatKrwM(l.costKrwM, locale)}</span>
                   <select
                     aria-label={t("p1ClassificationLaborOpexCapex", { p1: l.name })}
                     title={t("planCategoriesReflectedNotJust")}
@@ -161,7 +163,7 @@ export function CapabilityCostBlock({
                   >
                     {(Object.keys(CATEGORY_LABEL) as CostCategory[]).map((c) => (
                       <option key={c} value={c}>
-                        {CATEGORY_LABEL[c]}
+                        {categoryLabel(c, locale)}
                       </option>
                     ))}
                   </select>
@@ -186,7 +188,7 @@ export function CapabilityCostBlock({
                   {l.amountChanged && (
                     <span className="status-chip status-amber">
                       {t("amountChangedPrevious")}{" "}
-                      {l.previousAmountKrwM !== null ? formatKrwM(l.previousAmountKrwM) : "-"})
+                      {l.previousAmountKrwM !== null ? formatKrwM(l.previousAmountKrwM, locale) : "-"})
                     </span>
                   )}
                   {l.categoryHint && (
@@ -196,7 +198,7 @@ export function CapabilityCostBlock({
                   )}
                   {l.alternativeCategory && (
                     <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-                      {t("ifMostOfTheCost")} {CATEGORY_LABEL[l.alternativeCategory]}
+                      {t("ifMostOfTheCost")} {categoryLabel(l.alternativeCategory, locale)}
                     </span>
                   )}
                   {l.disabledReason && !l.reflected && (
@@ -216,29 +218,30 @@ export function CapabilityCostBlock({
           </p>
         )}
         <p className="text-[length:var(--fs-caption)] mb-1" role="status">
-          {t("capabilityResolutionCostTotal")} <b>{formatKrwM(totals.capabilityKrwM)}</b>
+          {t("capabilityResolutionCostTotal")} <b>{formatKrwM(totals.capabilityKrwM, locale)}</b>
           {" · "}
-          {t("reflectedTotal")} <b>{formatKrwM(totals.reflectedKrwM)}</b> ({totals.reflectedCount}
+          {t("reflectedTotal")} <b>{formatKrwM(totals.reflectedKrwM, locale)}</b> ({totals.reflectedCount}
           {tc("countUnit")}
           {totals.needsRejudgeCount > 0 ? t("includedNeededP1", { p1: totals.needsRejudgeCount }) : ""})
           {r?.dirty && (
             <span className="text-[color:var(--muted-fg)]" data-testid="reflect-totals-note">
               {" "}
               {t("unsavedChangesSavedReflection")} {r.saved.count}
-              {t("itemS")} {formatKrwM(r.saved.krwM)})
+              {t("itemS")} {formatKrwM(r.saved.krwM, locale)})
             </span>
           )}
         </p>
         <p className="text-[length:var(--fs-caption)] mb-1" role="status">
-          {t("manuallyEnteredTotal")} <b>{formatKrwM(totals.manualKrwM)}</b> {t("krwLumpSum")}{" "}
-          {formatKrwM(totals.manualLumpsumKrwM)} {t("iterationsReviewPeriod")} {formatKrwM(totals.manualRecurringKrwM)}
+          {t("manuallyEnteredTotal")} <b>{formatKrwM(totals.manualKrwM, locale)}</b> {t("krwLumpSum")}{" "}
+          {formatKrwM(totals.manualLumpsumKrwM, locale)} {t("iterationsReviewPeriod")}{" "}
+          {formatKrwM(totals.manualRecurringKrwM, locale)}
           {t("excludingRevenueAndGovernmentR")}
           {totals.manualExcludedNonKrw > 0 ? t("excludingP1ItemS", { p1: totals.manualExcludedNonKrw }) : ""}
           {totals.manualExcludedNeedsConfirm > 0
             ? t("excludingP1ItemSNeeding", { p1: totals.manualExcludedNeedsConfirm })
             : ""}
           ){" · "}
-          {t("investmentReviewTotal")} <b>{formatKrwM(totals.grandKrwM)}</b>
+          {t("investmentReviewTotal")} <b>{formatKrwM(totals.grandKrwM, locale)}</b>
         </p>
         {r &&
           (r.promoted ? (
@@ -253,7 +256,7 @@ export function CapabilityCostBlock({
               data-testid="reflect-downstream"
             >
               {t("s8BusinessCaseInputReflected")} {r.saved.count}
-              {t("itemSTotal")} {formatKrwM(r.saved.krwM)}
+              {t("itemSTotal")} {formatKrwM(r.saved.krwM, locale)}
               {t("isCopiedIntoTheInvestment")}
             </p>
           ) : null)}
@@ -282,8 +285,8 @@ export function CapabilityCostBlock({
       ))}
 
       {/* biome-ignore lint/a11y/useSemanticElements: read-only summary card group — a fieldset would add form-control semantics and default border/padding */}
-      <div className="sizing-grade-card mb-3" role="group" aria-label={MILESTONE_BLOCK_TITLE}>
-        <h4 className="text-[length:var(--fs-caption)] mb-1">{MILESTONE_BLOCK_TITLE}</h4>
+      <div className="sizing-grade-card mb-3" role="group" aria-label={milestoneBlockTitle(locale)}>
+        <h4 className="text-[length:var(--fs-caption)] mb-1">{milestoneBlockTitle(locale)}</h4>
         {candidates.length === 0 ? (
           <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-1">
             {t("noCapabilitiesHaveAEntered")}
@@ -303,7 +306,7 @@ export function CapabilityCostBlock({
           </ul>
         )}
         <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-0">
-          {t("candidate")} {MILESTONE_START_NOTE}
+          {t("candidate")} {milestoneStartNote(locale)}
         </p>
       </div>
     </>

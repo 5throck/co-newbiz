@@ -21,6 +21,7 @@ import { cagrPromptValue } from "./sizing-cagr-display.ts";
 import { latestCompletedS1, resolveS1Reference } from "./s1-reference.ts";
 import { defaultLocale, isLocale, type Locale } from "../i18n/config.ts";
 import { stageProse, stageText } from "./stage-prose.ts";
+import { catalogText } from "./localization/prose.ts";
 import { translateProseValue } from "./localization/server-prose.ts";
 import { encodeProseRef, type ProseValue } from "./localization/prose.ts";
 import { insertLocalizedSourceRows } from "./localization/source-writes.ts";
@@ -260,7 +261,9 @@ export async function runSynergyPipeline(
             corpCode: corpCode ?? "",
             found: false,
             items: [],
-            error: prof.dartFinancials?.error ?? "No financial data in the profile",
+            error: prof.dartFinancials?.error
+              ? translateProseValue(prof.dartFinancials.error, outputLocale)
+              : "No financial data in the profile",
           };
     } else {
       const groupId = row.group_id;
@@ -275,12 +278,17 @@ export async function runSynergyPipeline(
       for (const m of members) {
         const prof = loadLatestProfile(db, { kind: "member", id: m.id });
         if (!prof) continue;
-        for (const x of prof.strengths ?? []) strengths.add(x);
+        for (const x of prof.strengths ?? []) strengths.add(translateProseValue(x, outputLocale));
         for (const x of prof.industryExposure ?? []) exposures.add(x);
         if (!best || (prof.dartFinancials?.items?.length ?? 0) > (best.dartFinancials?.items?.length ?? 0)) best = prof;
       }
       if (!best || !groupId) throw new Error("No group member profile — run the group/affiliate analysis first.");
-      profileRef = { kind: "group", id: groupId, label: grp?.name ?? "그룹", profileVersion: null };
+      profileRef = {
+        kind: "group",
+        id: groupId,
+        label: grp?.name ?? catalogText(outputLocale, "components.synergyPipeline.groupFallback"),
+        profileVersion: null,
+      };
       financialStrengths = [...strengths].slice(0, 5);
       financialWeaknesses = best.weaknesses;
       businessAssessment = stageText(outputLocale, "s3", "synergy.group_rollup", {
@@ -670,23 +678,26 @@ export async function runSynergyPipeline(
   const coverageNoteForScoring = capabilityCoverageNote
     ? translateProseValue(capabilityCoverageNote, outputLocale)
     : null;
-  const rule = computeSynergyScore({
-    opportunity: oppRow ? { market_scope: oppRow.market_scope, value_chain_node: null, name: oppRow.name } : null,
-    profile: reusedProfile
-      ? {
-          industryExposure: reusedProfile.industryExposure ?? [],
-          strengths: strengthsForScoring,
-          ratios: reusedProfile.financialAnalysis?.ratios ?? [],
-        }
-      : null,
-    markets: marketSummaries.map((m) => ({
-      industry: m.industry,
-      cagr: toCagrFraction(m.cagrPct),
-      relatedIndustries: m.relatedIndustries,
-    })),
-    capabilityCoverage,
-    capabilityCoverageNote: coverageNoteForScoring,
-  });
+  const rule = computeSynergyScore(
+    {
+      opportunity: oppRow ? { market_scope: oppRow.market_scope, value_chain_node: null, name: oppRow.name } : null,
+      profile: reusedProfile
+        ? {
+            industryExposure: reusedProfile.industryExposure ?? [],
+            strengths: strengthsForScoring,
+            ratios: reusedProfile.financialAnalysis?.ratios ?? [],
+          }
+        : null,
+      markets: marketSummaries.map((m) => ({
+        industry: m.industry,
+        cagr: toCagrFraction(m.cagrPct),
+        relatedIndustries: m.relatedIndustries,
+      })),
+      capabilityCoverage,
+      capabilityCoverageNote: coverageNoteForScoring,
+    },
+    outputLocale,
+  );
   let synergyScore: number | null = rule.score;
   let adjustmentDelta = 0;
   let adjustmentReason = "";

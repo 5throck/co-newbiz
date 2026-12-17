@@ -3,6 +3,11 @@
 // opportunity.capability_gap_json(마이그레이션 0098)에 저장된다.
 import type { Database } from "bun:sqlite";
 import { formatPct } from "./format.ts";
+import { catalogText } from "./localization/prose.ts";
+
+function cg(locale: string | null | undefined, suffix: string, params: Record<string, string | number> = {}): string {
+  return catalogText(locale ?? "ko", `components.capabilityGap.${suffix}`, params);
+}
 //
 // 보유 판정의 근거는 그룹/계열사 프로필(company_profile_version strengths·
 // industryExposure)뿐이다 — 내부(자사 단독) 역량 평가는 후속 보강 사항이며,
@@ -145,11 +150,16 @@ export const HISTORY_CAP = 5;
 export const REMOVED_CAP = 30;
 
 export const ATTAINABILITY_GRADE_LABEL: Record<AttainabilityGrade, string> = {
-  high: "높음",
-  medium: "중간",
-  low: "낮음",
+  high: cg("ko", "grade.high"),
+  medium: cg("ko", "grade.medium"),
+  low: cg("ko", "grade.low"),
 };
-export const ATTAINABILITY_UNJUDGED_LABEL = "미판정";
+export const ATTAINABILITY_UNJUDGED_LABEL = cg("ko", "grade.unjudged");
+
+/** Localized attainability grade label (null/unknown → unjudged). */
+export function attainabilityGradeLabel(grade: AttainabilityGrade | null | undefined, locale = "ko"): string {
+  return grade ? cg(locale, `grade.${grade}`) : cg(locale, "grade.unjudged");
+}
 const GRADES: AttainabilityGrade[] = ["high", "medium", "low"];
 
 export interface CapabilityGapRegister {
@@ -158,19 +168,29 @@ export interface CapabilityGapRegister {
 }
 
 export const HELD_STATUS_LABEL: Record<GapHeldStatus, string> = {
-  leading: "업계 리딩",
-  average: "업계 평균",
-  partial: "부분 보유",
-  none: "미보유",
-  unevaluated: "미판정",
+  leading: cg("ko", "held.leading"),
+  average: cg("ko", "held.average"),
+  partial: cg("ko", "held.partial"),
+  none: cg("ko", "held.none"),
+  unevaluated: cg("ko", "held.unevaluated"),
 };
 
+/** Localized held-status label (unknown → unevaluated). */
+export function heldStatusLabel(status: GapHeldStatus | null | undefined, locale = "ko"): string {
+  return status && status in HELD_STATUS_LABEL ? cg(locale, `held.${status}`) : cg(locale, "held.unevaluated");
+}
+
 export const NECESSITY_LABEL: Record<Exclude<GapNecessity, "">, string> = {
-  essential: "필수",
-  partial_essential: "부분 필수",
-  optional: "선택",
+  essential: cg("ko", "necessity.essential"),
+  partial_essential: cg("ko", "necessity.partial_essential"),
+  optional: cg("ko", "necessity.optional"),
 };
-export const NECESSITY_UNSET_LABEL = "미정";
+export const NECESSITY_UNSET_LABEL = cg("ko", "necessity.unset");
+
+/** Localized necessity label (empty → not set). */
+export function necessityLabel(necessity: GapNecessity | null | undefined, locale = "ko"): string {
+  return necessity ? cg(locale, `necessity.${necessity}`) : cg(locale, "necessity.unset");
+}
 export const NARRATIVE_CAP = 400;
 export const NECESSITY_NOTE_CAP = 120;
 const NECESSITIES: Array<Exclude<GapNecessity, "">> = ["essential", "partial_essential", "optional"];
@@ -229,11 +249,16 @@ export function mapLegacyHeldStatus(raw: unknown): { status: GapHeldStatus; lega
 // S4 브라운필드 sub_track 라벨(labels.ts BF_SUB.partnership: "전략 제휴")과
 // 표현을 통일한다(ADR-0136) — build/hire/invest는 S4에 대응 개념이 없어 그대로 둔다.
 export const RESOLUTION_LABEL: Record<GapResolution, string> = {
-  build: "직접 구축",
-  partner: "전략 제휴",
-  hire: "영입",
-  invest: "지분 투자",
+  build: cg("ko", "resolution.build"),
+  partner: cg("ko", "resolution.partner"),
+  hire: cg("ko", "resolution.hire"),
+  invest: cg("ko", "resolution.invest"),
 };
+
+/** Localized resolution label; empty when unset. */
+export function resolutionLabel(resolution: GapResolution | null | undefined, locale = "ko"): string {
+  return resolution ? cg(locale, `resolution.${resolution}`) : "";
+}
 
 export const HELD_STATUS_CHIP: Record<GapHeldStatus, string> = {
   leading: "status-green",
@@ -245,24 +270,29 @@ export const HELD_STATUS_CHIP: Record<GapHeldStatus, string> = {
 
 /** Muted suggestion text for 기대 수준 per 해소 방식 (ADR-0172 OD-10). A hint only: never compared, never enforced. */
 export const RESOLUTION_EXPECTED_LEVEL_HINT: Record<GapResolution, string> = {
-  build: "직접 구축을 마친 뒤 우리가 스스로 수행할 수 있는 수준 (인력·설비·절차 확보 기준)",
-  hire: "영입한 인력이 수행할 수 있는 수준과 정착 조건 (핵심 인력 확보 기준)",
-  partner: "제휴사를 통해 접근할 수 있는 수준과 의존 범위 (계약 조건 기준)",
-  invest: "투자 대상이 보유한 수준 중 우리가 확보하는 범위 (지분·권리 기준)",
+  build: cg("ko", "expectedHint.build"),
+  hire: cg("ko", "expectedHint.hire"),
+  partner: cg("ko", "expectedHint.partner"),
+  invest: cg("ko", "expectedHint.invest"),
 };
+
+/** Localized expected-level hint for a resolution. */
+export function resolutionExpectedLevelHint(resolution: GapResolution, locale = "ko"): string {
+  return cg(locale, `expectedHint.${resolution}`);
+}
 
 const RESOLUTIONS: GapResolution[] = ["build", "partner", "hire", "invest"];
 /** Origin line for a register row. Inside the S3 screen the label never names S3 itself. */
-export function gapSourceLabel(source: string, inS3: boolean): string {
+export function gapSourceLabel(source: string, inS3: boolean, locale = "ko"): string {
   switch (source) {
     case "s2_sketch":
-      return "S2 스케치에서 도출";
+      return cg(locale, "source.s2_sketch");
     case "s1_factors":
-      return "S1 요인에서 도출";
+      return cg(locale, "source.s1_factors");
     case "synergy_area":
-      return inS3 ? "시너지 영역에서 도출" : "S3 시너지 영역에서 도출";
+      return cg(locale, inS3 ? "source.synergy_area_in_s3" : "source.synergy_area_out");
     default:
-      return "직접 입력";
+      return cg(locale, "source.manual");
   }
 }
 
@@ -587,6 +617,7 @@ export function summarizeGap(rows: CapabilityGapRow[]): GapSummary {
 export function readLiveCapabilityCoverage(
   db: Database,
   opportunityId: string,
+  locale = "ko",
 ): { value: number | null; note: string | null } {
   const storedGapJson =
     (
@@ -604,10 +635,15 @@ export function readLiveCapabilityCoverage(
         essential !== null && s.coveragePct !== null
           ? Math.round(s.coveragePct * 0.5 + essential * 0.5)
           : s.coveragePct,
-      note: `필요 역량 ${s.total}건 중 판정 ${s.evaluated}건 — 보유율 ${s.coveragePct !== null ? formatPct(s.coveragePct, { unit: "percent" }) : "—"}, 필수 충족율 ${essential !== null ? formatPct(essential, { unit: "percent" }) : "—"}`,
+      note: cg(locale, "coverage.note", {
+        total: s.total,
+        evaluated: s.evaluated,
+        coverage: s.coveragePct !== null ? formatPct(s.coveragePct, { unit: "percent" }) : "—",
+        essential: essential !== null ? formatPct(essential, { unit: "percent" }) : "—",
+      }),
     };
   }
-  return { value: null, note: `필요 역량 ${s.total}건 모두 미판정 — 충족도 팩터 미반영` };
+  return { value: null, note: cg(locale, "coverage.none", { total: s.total }) };
 }
 
 // ── Decision-support cautions (ADR-0172 §6) — never block, never cap a grade ──
@@ -620,19 +656,20 @@ export interface GapCaution {
 }
 
 /** 필요도 x 보유 판정 matrix. Null = no caution. */
-export function necessityFlag(necessity: GapNecessity, status: GapHeldStatus): GapCaution | null {
-  if (status === "unevaluated") return { key: "unevaluated", label: "미판정", tone: "neutral" };
+export function necessityFlag(necessity: GapNecessity, status: GapHeldStatus, locale = "ko"): GapCaution | null {
+  if (status === "unevaluated")
+    return { key: "unevaluated", label: cg(locale, "caution.unevaluated"), tone: "neutral" };
   switch (necessity) {
     case "essential":
       return status === "partial" || status === "none"
-        ? { key: "large_gap", label: "큰 격차 주의", tone: "red" }
+        ? { key: "large_gap", label: cg(locale, "caution.large_gap"), tone: "red" }
         : null;
     case "partial_essential":
-      if (status === "none") return { key: "gap", label: "격차", tone: "amber" };
-      if (status === "partial") return { key: "check", label: "확인 필요", tone: "amber" };
+      if (status === "none") return { key: "gap", label: cg(locale, "caution.gap"), tone: "amber" };
+      if (status === "partial") return { key: "check", label: cg(locale, "caution.check"), tone: "amber" };
       return null;
     case "optional":
-      return { key: "low_impact", label: "영향 낮음", tone: "neutral" };
+      return { key: "low_impact", label: cg(locale, "caution.low_impact"), tone: "neutral" };
     default:
       return null;
   }
@@ -641,15 +678,16 @@ export function necessityFlag(necessity: GapNecessity, status: GapHeldStatus): G
 /** All cautions for a row: the matrix flag plus empty-narrative notes on 필수 rows. */
 export function gapCautions(
   row: Pick<CapabilityGapRow, "necessity" | "requiredLevel" | "currentLevel" | "held">,
+  locale = "ko",
 ): GapCaution[] {
   const out: GapCaution[] = [];
-  const flag = necessityFlag(row.necessity, row.held.status);
+  const flag = necessityFlag(row.necessity, row.held.status, locale);
   if (flag) out.push(flag);
   if (row.necessity === "essential") {
     if (!row.requiredLevel.trim())
-      out.push({ key: "required_level_missing", label: "필요 수준 미기술", tone: "amber" });
+      out.push({ key: "required_level_missing", label: cg(locale, "caution.required_level_missing"), tone: "amber" });
     if (row.held.status !== "unevaluated" && !row.currentLevel.trim())
-      out.push({ key: "current_level_missing", label: "보유 수준 미기술", tone: "amber" });
+      out.push({ key: "current_level_missing", label: cg(locale, "caution.current_level_missing"), tone: "amber" });
   }
   return out;
 }

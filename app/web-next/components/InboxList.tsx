@@ -48,7 +48,7 @@ export function InboxList({
   }
 
   return (
-    <ul className="inbox-list" ref={listRef} onKeyDown={onKeyDown} aria-label="결정 대기 항목">
+    <ul className="inbox-list" ref={listRef} onKeyDown={onKeyDown} aria-label={t("components.inboxList.listAria")}>
       {items.map((it) => (
         <li key={it.id}>
           <button
@@ -67,7 +67,7 @@ export function InboxList({
                 {it.dealName}
                 {it.stage ? ` · ${it.stage}` : ""}
               </span>
-              <span>{it.ageDays}일 경과</span>
+              <span>{t("components.inboxList.ageDays", { days: it.ageDays })}</span>
               <span className={`status-chip ${SEVERITY_CLASS[it.severity]}`}>
                 {SEVERITY_ICON[it.severity]} {SEVERITY_LABEL[it.severity]}
               </span>

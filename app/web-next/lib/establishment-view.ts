@@ -1,6 +1,15 @@
-// establishment-view — pure view helpers for the S11 "설립 실행 — 5단계" table (ADR-0165).
+// establishment-view — pure view helpers for the S11 establishment execution 5-step table (ADR-0165).
 // Client-safe: no server or db imports. The server stays the authority for every rule;
-// these helpers only let the form refuse early and map server error codes to Korean text.
+// these helpers only let the form refuse early and map server error codes to display text.
+//
+// Display strings live in the locale catalog under components.establishmentView.*
+// (ADR-0230 §8); helpers take an optional locale (default ko = Korean master), keeping
+// existing callers and tests on the Korean wording while the UI can render English.
+import { catalogText } from "./localization/prose.ts";
+
+function ev(locale: string | null | undefined, suffix: string, params: Record<string, string | number> = {}): string {
+  return catalogText(locale ?? "ko", `components.establishmentView.${suffix}`, params);
+}
 
 export type StepStatus = "pending" | "in_progress" | "done" | "halted" | "escalated";
 export const CHANGEABLE_STATUSES = ["in_progress", "done", "halted", "escalated"] as const;
@@ -46,39 +55,58 @@ export interface EventView {
   created_at: string;
 }
 
-export const STATUS_LABEL: Record<string, string> = {
-  pending: "대기",
-  in_progress: "진행 중",
-  done: "완료",
-  halted: "중단",
-  escalated: "에스컬레이션",
+const STATUS_CODE: Record<string, string> = {
+  pending: "pending",
+  in_progress: "in_progress",
+  done: "done",
+  halted: "halted",
+  escalated: "escalated",
 };
+
+export const STATUS_LABEL: Record<string, string> = {
+  pending: ev("ko", "status.pending"),
+  in_progress: ev("ko", "status.in_progress"),
+  done: ev("ko", "status.done"),
+  halted: ev("ko", "status.halted"),
+  escalated: ev("ko", "status.escalated"),
+};
+
+/** Localized status label (unknown statuses fall through to the raw value). */
+export function statusLabel(status: string | null | undefined, locale = "ko"): string {
+  const code = STATUS_CODE[status ?? ""];
+  return code ? ev(locale, `status.${code}`) : (status ?? "");
+}
 
 /** Origins to which the 5-step ledger applies (ADR-0047). */
 export function establishmentApplies(origin: string | null | undefined): boolean {
   return origin === "internal" || origin === "joint";
 }
 
-const ORIGIN_LABEL: Record<string, string> = {
-  internal: "내부 추진",
-  joint: "합작",
-  acquisition: "인수",
-  equity_investment: "지분 투자",
+const ORIGIN_CODE: Record<string, string> = {
+  internal: "internal",
+  joint: "joint",
+  acquisition: "acquisition",
+  equity_investment: "equity_investment",
 };
 
-export function originLabel(origin: string | null | undefined): string {
-  return (origin && ORIGIN_LABEL[origin]) || origin || "미분류";
+export function originLabel(origin: string | null | undefined, locale = "ko"): string {
+  const code = origin ? ORIGIN_CODE[origin] : undefined;
+  return code ? ev(locale, `origin.${code}`) : origin || ev(locale, "origin.unclassified");
 }
 
 /** Info note replacing the empty table for brownfield / unclassified projects. */
-export function notApplicableNote(origin: string | null | undefined): string {
-  return `이 프로젝트의 추진 방식(${originLabel(origin)})에는 설립 실행 5단계가 적용되지 않습니다. 인수·지분 투자 프로젝트는 PMI 킥오프에서 통합 계획을 기록합니다.`;
+export function notApplicableNote(origin: string | null | undefined, locale = "ko"): string {
+  return ev(locale, "notApplicableNote", { origin: originLabel(origin, locale) });
 }
 
-export const ESTABLISHMENT_CAPTION =
-  "담당자는 지정된 책임자이며, 최근 기록은 마지막으로 상태를 기록한 사람입니다. 완료와 재개, 담당자 지정은 사람만 기록할 수 있고 에이전트는 진행 중·중단·에스컬레이션만 기록할 수 있습니다.";
+export const ESTABLISHMENT_CAPTION = ev("ko", "caption");
 
-/** Status select default: the current status, or 진행 중 when pending / unknown. */
+/** Localized establishment caption. */
+export function establishmentCaption(locale = "ko"): string {
+  return ev(locale, "caption");
+}
+
+/** Status select default: the current status, or in_progress when pending / unknown. */
 export function defaultFormStatus(current: string | undefined): ChangeableStatus {
   return (CHANGEABLE_STATUSES as readonly string[]).includes(current ?? "")
     ? (current as ChangeableStatus)
@@ -89,11 +117,14 @@ export function evidenceRequired(status: string): boolean {
   return status === "done";
 }
 
-/** Early client check; the server re-validates. Returns a Korean message or null. */
-export function validateStatusForm(f: { status: string; evidence_url: string; note: string }): string | null {
-  if (!(CHANGEABLE_STATUSES as readonly string[]).includes(f.status)) return "상태를 선택하세요.";
+/** Early client check; the server re-validates. Returns a message or null. */
+export function validateStatusForm(
+  f: { status: string; evidence_url: string; note: string },
+  locale = "ko",
+): string | null {
+  if (!(CHANGEABLE_STATUSES as readonly string[]).includes(f.status)) return ev(locale, "validate.selectStatus");
   if (evidenceRequired(f.status) && !f.evidence_url.trim() && !f.note.trim()) {
-    return "완료 처리에는 증적 URL 또는 비고가 필요합니다.";
+    return ev(locale, "validate.evidenceRequired");
   }
   return null;
 }
@@ -113,32 +144,39 @@ export function buildStatusBody(
   };
 }
 
-export function validateReopenReason(reason: string): string | null {
+export function validateReopenReason(reason: string, locale = "ko"): string | null {
   const n = reason.trim().length;
-  if (n < REOPEN_REASON_MIN) return `재개 사유는 ${REOPEN_REASON_MIN}자 이상 입력하세요.`;
-  if (n > REOPEN_REASON_MAX) return `재개 사유는 ${REOPEN_REASON_MAX}자 이하여야 합니다.`;
+  if (n < REOPEN_REASON_MIN) return ev(locale, "validate.reopenMin", { min: REOPEN_REASON_MIN });
+  if (n > REOPEN_REASON_MAX) return ev(locale, "validate.reopenMax", { max: REOPEN_REASON_MAX });
   return null;
 }
 
-const ERROR_TEXT: Record<string, string> = {
-  evidence_required: "완료 처리에는 증적 URL 또는 비고가 필요합니다.",
-  reopen_required: "완료된 단계는 먼저 재개해야 변경할 수 있습니다.",
-  assignee_not_member: "담당자는 이 프로젝트 구성원이어야 합니다.",
-  not_applicable: "이 프로젝트의 추진 방식에는 설립 실행 5단계가 적용되지 않습니다.",
+const ERROR_KEY: Record<string, string> = {
+  evidence_required: "error.evidence_required",
+  reopen_required: "error.reopen_required",
+  assignee_not_member: "error.assignee_not_member",
+  not_applicable: "error.not_applicable",
 };
 
-/** Map a server error code to Korean text; unknown codes keep the (already localized) server message. */
-export function establishmentErrorText(code: string | undefined, fallback: string): string {
-  return (code && ERROR_TEXT[code]) || fallback;
+/** Map a server error code to localized text; unknown codes keep the server message. */
+export function establishmentErrorText(code: string | undefined, fallback: string, locale = "ko"): string {
+  const key = code ? ERROR_KEY[code] : undefined;
+  return key ? ev(locale, key) : fallback;
 }
 
-export const CASCADE_CONFIRM_TITLE = "완료확인(5단계)도 함께 재개됩니다. 계속할까요?";
+export const CASCADE_CONFIRM_TITLE = ev("ko", "cascadeConfirmTitle");
 
-/** The assignee cell: name, or 미지정; a revoked member keeps the name with a text marker. */
+/** Localized cascade-reopen confirmation title. */
+export function cascadeConfirmTitle(locale = "ko"): string {
+  return ev(locale, "cascadeConfirmTitle");
+}
+
+/** The assignee cell: name, or unassigned; a revoked member keeps the name with a text marker. */
 export function assigneeView(
   row: Pick<StepRowView, "assignee_user_id" | "assignee_name" | "assignee_active"> | undefined,
+  locale = "ko",
 ): { name: string; inactive: boolean } {
-  if (!row?.assignee_user_id) return { name: "미지정", inactive: false };
+  if (!row?.assignee_user_id) return { name: ev(locale, "assignee.unassigned"), inactive: false };
   return { name: row.assignee_name?.trim() || row.assignee_user_id, inactive: row.assignee_active === false };
 }
 
@@ -159,21 +197,27 @@ export function toMs(ts: string): number {
   return Date.parse(/(Z|[+-]\d\d:?\d\d)$/.test(t) ? t : `${t}Z`);
 }
 
-export const VIA_LABEL: Record<string, string> = { ui: "화면", api: "API", mcp: "MCP" };
+export const VIA_LABEL: Record<string, string> = {
+  ui: ev("ko", "via.ui"),
+  api: ev("ko", "via.api"),
+  mcp: ev("ko", "via.mcp"),
+};
 
-/** Call-path suffix for the history row; empty for old rows (unknown) so no noise is added. */
-export function viaSuffix(via: string | undefined): string {
-  return via && VIA_LABEL[via] ? ` · ${VIA_LABEL[via]}` : "";
+/** Localized call-path label; empty for old rows (unknown) so no noise is added. */
+export function viaSuffix(via: string | undefined, locale = "ko"): string {
+  return via && VIA_LABEL[via] ? ` · ${ev(locale, `via.${via}`)}` : "";
 }
 
-export function eventSummary(e: EventView): string {
+export function eventSummary(e: EventView, locale = "ko"): string {
   const base =
     e.kind === "reopen"
-      ? "완료 취소(재개)"
+      ? ev(locale, "event.reopen")
       : e.kind === "assign"
-        ? "담당자 지정"
-        : `상태 변경${e.to_status ? ` → ${STATUS_LABEL[e.to_status] ?? e.to_status}` : ""}`;
-  return `${base}${viaSuffix(e.via)}`;
+        ? ev(locale, "event.assign")
+        : e.to_status
+          ? ev(locale, "event.statusChangeTo", { status: statusLabel(e.to_status, locale) })
+          : ev(locale, "event.statusChange");
+  return `${base}${viaSuffix(e.via, locale)}`;
 }
 
 export interface ReopenWarning {
@@ -195,6 +239,6 @@ export function reopenWarning(src: ReopenedAfterGateSrc | null | undefined): Reo
   return { steps: d?.steps ?? [], count: d?.count ?? 0, since: d?.since ?? "" };
 }
 
-export function reopenWarningText(w: ReopenWarning): string {
-  return `투자심의위원회 승인 이후 설립 실행 ${w.steps.join("·")}단계가 재개되었습니다 (${w.count}건). 승인 기록은 자동으로 바뀌지 않으므로, 재개 내용이 승인 전제에 영향을 주는지 확인하고 필요하면 새 결정을 기록하세요.`;
+export function reopenWarningText(w: ReopenWarning, locale = "ko"): string {
+  return ev(locale, "reopenWarning", { steps: w.steps.join("·"), count: w.count });
 }

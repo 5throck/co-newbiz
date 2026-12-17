@@ -3,6 +3,7 @@
 // real link. One component for all deal / stage / opportunity pages so the
 // trail and its labels stay identical.
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 
 export interface Crumb {
   label: string;
@@ -11,8 +12,9 @@ export interface Crumb {
 }
 
 export function Breadcrumb({ items }: { items: Crumb[] }) {
+  const t = useTranslations("components.breadcrumb");
   return (
-    <nav aria-label="현재 위치" className="breadcrumb">
+    <nav aria-label={t("aria")} className="breadcrumb">
       <ol>
         {items.map((c, i) => {
           const last = i === items.length - 1;

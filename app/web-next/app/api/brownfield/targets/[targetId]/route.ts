@@ -23,6 +23,8 @@ import {
   detectCriteriaReconcile,
   targetEvalStates,
 } from "../../../../../lib/brownfield-eval-criteria.ts";
+import { catalogText } from "../../../../../lib/localization/prose.ts";
+import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
 
 export async function GET(request: Request, { params }: { params: Promise<{ targetId: string }> }) {
   const auth = authenticate(request);
@@ -89,6 +91,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ ta
   });
   if (denied) return denied;
   const { targetId } = await params;
+  const locale = await resolveRequestLocale(request, auth.auth, { db: getDb() });
   const body = (await request.json().catch(() => null)) as {
     company_name?: string;
     dart_corp_code?: string | null;
@@ -161,7 +164,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ ta
       insertTargetEvidence(db, {
         targetId,
         kind: "discovery",
-        title: "발굴 출처 보완 — 직접 기록",
+        title: catalogText(locale, "components.routeTexts.discoverySourceNote"),
         detail: sourceNote || null,
         sourceUrl: sourceUrl || null,
         sourceKind: discoverySource ?? existing.discovery_source,

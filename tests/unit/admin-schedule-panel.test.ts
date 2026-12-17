@@ -141,7 +141,8 @@ describe("schedule list columns (§4.3)", () => {
   test("스케줄 column: human cronstrue preview in the active locale + raw expr in mono", () => {
     // NOTE from the backend: the /ko subpath does not resolve — the i18n entry is "cronstrue/i18n".
     expect(PANEL).toContain('import cronstrue from "cronstrue/i18n"');
-    expect(PANEL).toMatch(/cronstrue\.toString\([^)]*\{ locale: locale === "en" \? "en" : "ko" \}/);
+    expect(PANEL).toContain('import { cronstrueLocale } from "../../../lib/schedule/cron-locale.ts"');
+    expect(PANEL).toMatch(/cronstrue\.toString\([^)]*\{ locale: cronstrueLocale\(locale\) \}/);
     expect(PANEL).toMatch(/\{j\.cron_expr\}\s*<\/code>/); // formatted JSX wraps the child onto its own line
     expect(koOf("admin.ops.colCron")).toBe("스케줄");
     expect(has("admin.ops.colCron", en as unknown as Record<string, unknown>)).toBe(true);

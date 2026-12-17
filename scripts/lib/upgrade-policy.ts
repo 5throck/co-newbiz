@@ -2228,11 +2228,7 @@ export function parseDeliveryManifest(raw: string): DeliveryManifest {
 
 /** How a project file relates to its delivered baseline and today's deliverable (design D1). */
 export type ProjectStateClassification =
-  | "UNTOUCHED"
-  | "IN_SYNC"
-  | "PROJECT_EVOLVED"
-  | "NO_BASELINE"
-  | "CONTENT_EQUIVALENT";
+  "UNTOUCHED" | "IN_SYNC" | "PROJECT_EVOLVED" | "NO_BASELINE" | "CONTENT_EQUIVALENT";
 
 export interface ProjectStateVerdict {
   state: ProjectStateClassification;

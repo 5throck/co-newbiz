@@ -39,16 +39,16 @@ export function validateRiskAssessmentInput(input: {
 }): { key: string; likelihood: 1 | 2 | 3; impact: 1 | 2 | 3; mitigation: string | null } {
   const bad = (m: string) => new RiskAssessmentValidationError(m);
   const key = typeof input.key === "string" ? input.key.trim() : "";
-  if (!key || !RISK_ITEM_KEY_PATTERN.test(key)) throw bad("key는 dd:|coc:|inc:|cov: 접두어를 가져야 합니다.");
+  if (!key || !RISK_ITEM_KEY_PATTERN.test(key)) throw bad("key must begin with dd:, coc:, inc:, or cov:.");
   if (input.likelihood !== 1 && input.likelihood !== 2 && input.likelihood !== 3)
-    throw bad("likelihood는 1~3이어야 합니다.");
-  if (input.impact !== 1 && input.impact !== 2 && input.impact !== 3) throw bad("impact는 1~3이어야 합니다.");
+    throw bad("likelihood must be between 1 and 3.");
+  if (input.impact !== 1 && input.impact !== 2 && input.impact !== 3) throw bad("impact must be between 1 and 3.");
   let mitigation: string | null = null;
   if (input.mitigation !== undefined && input.mitigation !== null) {
-    if (typeof input.mitigation !== "string") throw bad("mitigation은 문자열이어야 합니다.");
+    if (typeof input.mitigation !== "string") throw bad("mitigation must be a string.");
     mitigation = input.mitigation.trim() || null;
     if (mitigation && mitigation.length > MITIGATION_MAX_LENGTH)
-      throw bad(`mitigation은 ${MITIGATION_MAX_LENGTH}자 이내여야 합니다.`);
+      throw bad(`mitigation must be at most ${MITIGATION_MAX_LENGTH} characters.`);
   }
   return { key, likelihood: input.likelihood, impact: input.impact, mitigation };
 }

@@ -18,18 +18,12 @@
 // present warns the chain becomes unreachable (GET 409 not_linked) and the
 // anchor falls back to legacy.
 import { useCallback, useEffect, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import { api } from "../lib/api.ts";
 import {
   deriveFlowState,
-  NO_COMPLETED_VERSIONS,
-  VERSION_PLACEHOLDER,
-  REPIN_WARNING,
-  UNLINK_CHAIN_WARNING,
   type LinkProvenance,
   type LegacyAnchor,
-  TAB1_LABEL,
-  TAB2_LABEL,
-  TAB3_LABEL,
   marketBriefExample,
 } from "../lib/entry-market-flow-state.ts";
 import type { TargetScope } from "../lib/target-scope.ts";
@@ -116,6 +110,8 @@ function chipClass(tone: "info" | "warn" | "muted"): string {
 }
 
 export function EntryMarketFlow({ opportunityId, canAct }: { opportunityId: string; canAct: boolean }) {
+  const tr = useTranslations("components.entryMarketFlow");
+  const locale = useLocale();
   // One source of truth - owned here, fed to every tab as props.
   const [linked, setLinked] = useState<LinkedSizingReference | null>(null);
   const [scope, setScope] = useState<TargetScope | null>(null);
@@ -143,11 +139,11 @@ export function EntryMarketFlow({ opportunityId, canAct }: { opportunityId: stri
       setLinked(r.data.linked_sizing ?? null);
       setError(null);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "불러오기 실패");
+      setError(e instanceof Error ? e.message : tr("error.loadFailed"));
     } finally {
       setScopeLoaded(true);
     }
-  }, [opportunityId]);
+  }, [opportunityId, tr]);
 
   const loadFlow = useCallback(async () => {
     try {
@@ -202,10 +198,10 @@ export function EntryMarketFlow({ opportunityId, canAct }: { opportunityId: stri
     try {
       await api.put(`/api/opportunities/${encodeURIComponent(opportunityId)}/sizing-link`, { version_id: versionId });
       setPendingRepin(null);
-      setNotice("S1 시장규모 분석을 연결했습니다.");
+      setNotice(tr("notice.linked"));
       await refetchAll();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "연결 실패");
+      setError(err instanceof Error ? err.message : tr("error.linkFailed"));
     } finally {
       setBusy(false);
     }
@@ -234,10 +230,10 @@ export function EntryMarketFlow({ opportunityId, canAct }: { opportunityId: stri
         version_id: null,
       });
       setPendingUnlink(false);
-      setNotice("연결을 해제했습니다.");
+      setNotice(tr("notice.unlinked"));
       await refetchAll();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "해제 실패");
+      setError(err instanceof Error ? err.message : tr("error.unlinkFailed"));
     } finally {
       setBusy(false);
     }
@@ -287,10 +283,11 @@ export function EntryMarketFlow({ opportunityId, canAct }: { opportunityId: stri
         }));
       for (const r of parsedFx) {
         if (!/^[A-Z]{3}$/.test(r.currency) || r.currency === "KRW")
-          throw new Error(`환율 통화 ${r.currency}는 3자 대문자 코드(KRW 제외)여야 합니다.`);
-        if (!Number.isFinite(r.rate) || r.rate <= 0) throw new Error(`${r.currency} 환율은 0보다 큰 숫자여야 합니다.`);
+          throw new Error(tr("error.currencyCode", { currency: r.currency }));
+        if (!Number.isFinite(r.rate) || r.rate <= 0)
+          throw new Error(tr("error.ratePositive", { currency: r.currency }));
         if (r.volatility != null && (!Number.isFinite(r.volatility) || r.volatility < 0 || r.volatility > 0.5)) {
-          throw new Error(`${r.currency} 변동폭은 0~0.5 비율이어야 합니다 (예: 0.10 = ±10%).`);
+          throw new Error(tr("error.volatilityRange", { currency: r.currency }));
         }
       }
       if (
@@ -300,29 +297,32 @@ export function EntryMarketFlow({ opportunityId, canAct }: { opportunityId: stri
         body.fx = parsedFx;
       }
       if (Object.keys(body).length === 0) {
-        setNotice("변경된 내용이 없습니다.");
+        setNotice(tr("notice.noChanges"));
         return;
       }
       await api.put(`/api/opportunities/${encodeURIComponent(opportunityId)}/entry-market-derivation`, body);
-      setNotice("진입 시장 정보·환율을 저장했습니다.");
+      setNotice(tr("notice.metaSaved"));
       await refetchAll();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "저장 실패");
+      setError(e instanceof Error ? e.message : tr("error.saveFailed"));
     } finally {
       setMetaBusy(false);
     }
   }
 
-  const flowState = deriveFlowState({
-    linkProvenance: provenance,
-    newerVersionAvailable: flow?.newer_version_available ?? false,
-    scopeSet,
-    derivationSet,
-    computed: flow?.computed ?? null,
-    legacyAnchor: flow?.legacy_anchor ?? null,
-    s1: linked ? { version_no: linked.version_no, confidence_grade: linked.confidence_grade } : null,
-    unitBasis: flow?.scope_unit_basis ?? null,
-  });
+  const flowState = deriveFlowState(
+    {
+      linkProvenance: provenance,
+      newerVersionAvailable: flow?.newer_version_available ?? false,
+      scopeSet,
+      derivationSet,
+      computed: flow?.computed ?? null,
+      legacyAnchor: flow?.legacy_anchor ?? null,
+      s1: linked ? { version_no: linked.version_no, confidence_grade: linked.confidence_grade } : null,
+      unitBasis: flow?.scope_unit_basis ?? null,
+    },
+    locale,
+  );
   // 2026-10-17 decider decision: the PR 615 tab control is REVERTED — the
   // three steps render STACKED and always visible; the step labels stay as
   // section headers with their status chips; gating is unchanged.
@@ -331,14 +331,11 @@ export function EntryMarketFlow({ opportunityId, canAct }: { opportunityId: stri
   const currentValue = linked?.version_id ?? "";
 
   return (
-    <section aria-label="진입시장 산정 (entry market, ADR-0179)" className="market-section" data-testid="entry-flow">
+    <section aria-label={tr("section.aria")} className="market-section" data-testid="entry-flow">
       <h3 className="text-[length:var(--fs-body)] font-semibold mb-1">
-        진입시장 산정 <span className="status-chip status-info">ADR-0179</span>
+        {tr("section.title")} <span className="status-chip status-info">ADR-0179</span>
       </h3>
-      <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2">
-        S1 시장규모 분석을 연결하고, 이 딜의 실제 대상 범위를 사람이 기록한 뒤, 배율 인자 사슬로 진입 시장을 도출하는
-        3단계 흐름입니다.
-      </p>
+      <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2">{tr("section.body")}</p>
 
       {/* S1 baseline status (design 2026-12-15-s2-s1-version-linkage-design D-5/D-11):
           Phase 1 read-only chip/stale banner/impact diff. */}
@@ -370,9 +367,9 @@ export function EntryMarketFlow({ opportunityId, canAct }: { opportunityId: stri
           unlinking first shows the confirm-styled inline warnings below
           (proceed = the SAME human-only PUT). */}
       <div data-testid="entry-flow-steps">
-        <section aria-label={TAB1_LABEL} data-testid="entry-flow-step-section-link">
+        <section aria-label={tr("tab1Label")} data-testid="entry-flow-step-section-link">
           <h4 className="text-[length:var(--fs-body)] font-semibold mt-2 mb-1 flex items-center gap-1 flex-wrap">
-            {TAB1_LABEL}
+            {tr("tab1Label")}
             <span className={chipClass(flowState.chips.step1.tone)} data-testid="entry-flow-step-link">
               {flowState.chips.step1.label}
             </span>
@@ -381,7 +378,7 @@ export function EntryMarketFlow({ opportunityId, canAct }: { opportunityId: stri
                 className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]"
                 data-testid="entry-flow-newer-hint"
               >
-                더 최신 S1 버전 있음
+                {tr("newerHint")}
               </span>
             )}
           </h4>
@@ -389,20 +386,20 @@ export function EntryMarketFlow({ opportunityId, canAct }: { opportunityId: stri
             <div className="text-[length:var(--fs-caption)] mb-1">
               {provenance === "auto" && (
                 <span className="status-chip status-info" data-testid="entry-market-link-auto">
-                  자동 연결
+                  {tr("link.auto")}
                 </span>
               )}
-              {provenance === "manual" && <span data-testid="entry-market-link-manual">(수동 연결)</span>}
+              {provenance === "manual" && <span data-testid="entry-market-link-manual">{tr("link.manual")}</span>}
               {provenance === "none" && scopeLoaded && (
                 <span className="text-[color:var(--muted-fg)]" data-testid="entry-market-not-linked">
-                  연결된 S1 시장규모 분석이 없습니다 — 1단계에서 버전을 선택해 연결하세요.
+                  {tr("link.notLinked")}
                 </span>
               )}
             </div>
             {canAct && (
               <div className="flex flex-wrap items-center gap-2" data-testid="target-scope-link-management">
                 <select
-                  aria-label="연결할 S1 시장규모 버전"
+                  aria-label={tr("link.versionAria")}
                   className="sizing-new-input sizing-new-input-sm"
                   style={{ flex: "1 1 16rem" }}
                   disabled={busy}
@@ -411,7 +408,7 @@ export function EntryMarketFlow({ opportunityId, canAct }: { opportunityId: stri
                   data-testid="entry-flow-version-select"
                 >
                   <option value="" disabled>
-                    {VERSION_PLACEHOLDER}
+                    {tr("versionPlaceholder")}
                   </option>
                   {versionOptions.map((v) => (
                     <option key={v.id} value={v.id}>
@@ -421,7 +418,7 @@ export function EntryMarketFlow({ opportunityId, canAct }: { opportunityId: stri
                 </select>
                 {linked && (
                   <button type="button" className="btn-ghost btn-sm" disabled={busy} onClick={unlinkVersion}>
-                    연결 해제
+                    {tr("link.unlink")}
                   </button>
                 )}
               </div>
@@ -433,7 +430,7 @@ export function EntryMarketFlow({ opportunityId, canAct }: { opportunityId: stri
                 data-testid="entry-flow-repin-warning"
                 role="alert"
               >
-                <span className="status-chip status-warn">앵커 재연결</span> {REPIN_WARNING}
+                <span className="status-chip status-warn">{tr("repin.chip")}</span> {tr("repinWarning")}
                 <span className="flex flex-wrap items-center gap-2 mt-1">
                   <button
                     type="button"
@@ -442,7 +439,7 @@ export function EntryMarketFlow({ opportunityId, canAct }: { opportunityId: stri
                     onClick={() => void doPin(pendingRepin)}
                     data-testid="entry-flow-repin-confirm"
                   >
-                    그래도 진행
+                    {tr("confirm.proceed")}
                   </button>
                   <button
                     type="button"
@@ -450,7 +447,7 @@ export function EntryMarketFlow({ opportunityId, canAct }: { opportunityId: stri
                     disabled={busy}
                     onClick={() => setPendingRepin(null)}
                   >
-                    취소
+                    {tr("confirm.cancel")}
                   </button>
                 </span>
               </div>
@@ -461,7 +458,7 @@ export function EntryMarketFlow({ opportunityId, canAct }: { opportunityId: stri
                 data-testid="entry-flow-unlink-warning"
                 role="alert"
               >
-                <span className="status-chip status-warn">연결 해제</span> {UNLINK_CHAIN_WARNING}
+                <span className="status-chip status-warn">{tr("unlink.chip")}</span> {tr("unlinkChainWarning")}
                 <span className="flex flex-wrap items-center gap-2 mt-1">
                   <button
                     type="button"
@@ -470,7 +467,7 @@ export function EntryMarketFlow({ opportunityId, canAct }: { opportunityId: stri
                     onClick={() => void doUnlink()}
                     data-testid="entry-flow-unlink-confirm"
                   >
-                    그래도 진행
+                    {tr("confirm.proceed")}
                   </button>
                   <button
                     type="button"
@@ -478,7 +475,7 @@ export function EntryMarketFlow({ opportunityId, canAct }: { opportunityId: stri
                     disabled={busy}
                     onClick={() => setPendingUnlink(false)}
                   >
-                    취소
+                    {tr("confirm.cancel")}
                   </button>
                 </span>
               </div>
@@ -488,7 +485,7 @@ export function EntryMarketFlow({ opportunityId, canAct }: { opportunityId: stri
                 className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-1"
                 data-testid="entry-flow-no-versions"
               >
-                {NO_COMPLETED_VERSIONS}
+                {tr("noCompletedVersions")}
               </p>
             )}
             {error && (
@@ -512,9 +509,9 @@ export function EntryMarketFlow({ opportunityId, canAct }: { opportunityId: stri
           regions/segments (S1 frozen — read-only), and the integrated flow
           gains the market-brief input and the per-currency FX editor between
           steps 2 and 3. */}
-        <section aria-label={TAB2_LABEL} data-testid="entry-flow-step-section-scope">
+        <section aria-label={tr("tab2Label")} data-testid="entry-flow-step-section-scope">
           <h4 className="text-[length:var(--fs-body)] font-semibold mt-2 mb-1 flex items-center gap-1 flex-wrap">
-            {TAB2_LABEL}
+            {tr("tab2Label")}
             <span className={chipClass(flowState.chips.step2.tone)} data-testid="entry-flow-step-scope">
               {flowState.chips.step2.label}
             </span>
@@ -542,44 +539,51 @@ export function EntryMarketFlow({ opportunityId, canAct }: { opportunityId: stri
           market context for the AI draft) and the PER-CURRENCY reference FX
           rates (개산 + Monte Carlo volatility source). One audited human PUT. */}
         <section
-          aria-label="진입 시장 정보·기준 환율"
+          aria-label={tr("meta.sectionAria")}
           data-testid="entry-flow-step-section-meta"
           className="market-section"
         >
           <h4 className="text-[length:var(--fs-body)] font-semibold mt-2 mb-1 flex items-center gap-1 flex-wrap">
-            진입 시장 정보 · 기준 환율
-            <span className={chipClass(enabled ? "info" : "muted")}>{enabled ? "입력 가능" : "S1 연결 필요"}</span>
+            {tr("meta.heading")}
+            <span className={chipClass(enabled ? "info" : "muted")}>
+              {enabled ? tr("meta.editable") : tr("meta.needsLink")}
+            </span>
           </h4>
           {enabled ? (
             <div className="mb-2">
               <label className="text-[length:var(--fs-caption)] block mb-1">
-                진입하고자 하는 시장에 대한 정보 (AI 배수 추천의 근거로 사용됩니다)
+                {tr("meta.briefLabel")}
                 <textarea
                   className="sizing-new-input sizing-new-input-sm w-full"
                   rows={2}
                   maxLength={2000}
                   value={brief}
                   disabled={metaBusy}
-                  placeholder={marketBriefExample({
-                    industryName: versionOptions.find((v) => v.id === flow?.link?.version_id)?.industry_name ?? null,
-                    regionLabels: (flow?.matrix_regions ?? []).map((r) => r.label),
-                    segmentLabels: (flow?.matrix_segments ?? []).map((x) => x.label),
-                  })}
+                  placeholder={marketBriefExample(
+                    {
+                      industryName: versionOptions.find((v) => v.id === flow?.link?.version_id)?.industry_name ?? null,
+                      regionLabels: (flow?.matrix_regions ?? []).map((r) => r.label),
+                      segmentLabels: (flow?.matrix_segments ?? []).map((x) => x.label),
+                    },
+                    locale,
+                  )}
                   onChange={(e) => setBrief(e.target.value)}
                   data-testid="entry-flow-market-brief"
                 />
               </label>
               <div className="text-[length:var(--fs-caption)] mb-1">
-                기준 환율 (원/통화 — 개산과 환 리스크 변동폭의 기준)
+                {tr("meta.fxNote")}
                 {anchorCurrencySuggestion && (
-                  <span className="ml-1 text-[color:var(--muted-fg)]">앵커 통화 제안: {anchorCurrencySuggestion}</span>
+                  <span className="ml-1 text-[color:var(--muted-fg)]">
+                    {tr("meta.anchorCurrencySuggestion", { currency: anchorCurrencySuggestion })}
+                  </span>
                 )}
               </div>
               {fxRows.map((r, i) => (
                 /* biome-ignore lint/suspicious/noArrayIndexKey: per-currency rows are editable and keyed by position */
                 <div key={i} className="flex flex-wrap items-center gap-2 mb-1" data-testid={`entry-flow-fx-row-${i}`}>
                   <input
-                    aria-label="통화 코드"
+                    aria-label={tr("meta.currencyCodeAria")}
                     className="sizing-new-input sizing-new-input-sm"
                     style={{ width: "5rem" }}
                     value={r.currency}
@@ -591,10 +595,10 @@ export function EntryMarketFlow({ opportunityId, canAct }: { opportunityId: stri
                     }
                   />
                   <input
-                    aria-label="원/통화 환율"
+                    aria-label={tr("meta.rateAria")}
                     className="sizing-new-input sizing-new-input-sm"
                     style={{ width: "8rem" }}
-                    placeholder="예: 1400"
+                    placeholder={tr("meta.ratePlaceholder")}
                     value={r.rate}
                     disabled={metaBusy}
                     onChange={(e) =>
@@ -602,10 +606,10 @@ export function EntryMarketFlow({ opportunityId, canAct }: { opportunityId: stri
                     }
                   />
                   <input
-                    aria-label="변동폭 (비율)"
+                    aria-label={tr("meta.volatilityAria")}
                     className="sizing-new-input sizing-new-input-sm"
                     style={{ width: "8rem" }}
-                    placeholder="변동폭 0.10"
+                    placeholder={tr("meta.volatilityPlaceholder")}
                     value={r.volatility}
                     disabled={metaBusy}
                     onChange={(e) =>
@@ -618,7 +622,7 @@ export function EntryMarketFlow({ opportunityId, canAct }: { opportunityId: stri
                     disabled={metaBusy}
                     onClick={() => setFxRows((cur) => cur.filter((_, j) => j !== i))}
                   >
-                    삭제
+                    {tr("meta.delete")}
                   </button>
                 </div>
               ))}
@@ -636,7 +640,7 @@ export function EntryMarketFlow({ opportunityId, canAct }: { opportunityId: stri
                     }
                     data-testid="entry-flow-fx-add"
                   >
-                    통화 추가
+                    {tr("meta.addCurrency")}
                   </button>
                   <button
                     type="button"
@@ -645,14 +649,12 @@ export function EntryMarketFlow({ opportunityId, canAct }: { opportunityId: stri
                     onClick={() => void saveMeta()}
                     data-testid="entry-flow-meta-save"
                   >
-                    진입 시장 정보·환율 저장
+                    {tr("meta.save")}
                   </button>
                   {flow?.currency && (
                     <span className="text-[color:var(--muted-fg)]">
-                      앵커 통화: {flow.currency}
-                      {(flow?.fx ?? []).some((r) => r.currency === flow.currency)
-                        ? ""
-                        : " — 기준 환율 미설정 (개산·환 리스크 비활성)"}
+                      {tr("meta.anchorCurrency", { currency: flow.currency })}
+                      {(flow?.fx ?? []).some((r) => r.currency === flow.currency) ? "" : tr("meta.noFxRate")}
                     </span>
                   )}
                 </div>
@@ -662,19 +664,17 @@ export function EntryMarketFlow({ opportunityId, canAct }: { opportunityId: stri
                 !(flow?.fx ?? []).some((r) => r.currency === anchorCurrencySuggestion) &&
                 fxRows.length === 0 && (
                   <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mt-1">
-                    앵커가 {anchorCurrencySuggestion} 기준입니다 — 통화 추가로 기준 환율을 설정하세요.
+                    {tr("meta.anchorSuggestionNote", { currency: anchorCurrencySuggestion })}
                   </p>
                 )}
             </div>
           ) : (
-            <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2">
-              S1 시장규모 분석을 연결하면 진입 시장 정보와 기준 환율을 입력할 수 있습니다.
-            </p>
+            <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2">{tr("meta.locked")}</p>
           )}
         </section>
-        <section aria-label={TAB3_LABEL} data-testid="entry-flow-step-section-derivation">
+        <section aria-label={tr("tab3Label")} data-testid="entry-flow-step-section-derivation">
           <h4 className="text-[length:var(--fs-body)] font-semibold mt-2 mb-1 flex items-center gap-1 flex-wrap">
-            {TAB3_LABEL}
+            {tr("tab3Label")}
             <span className={chipClass(flowState.chips.step3.tone)} data-testid="entry-flow-step-derivation">
               {flowState.chips.step3.label}
             </span>

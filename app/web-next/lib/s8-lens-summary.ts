@@ -148,6 +148,7 @@ export function buildS8LensSummary(db: Database, projectId: string, locale?: str
         )
       : null,
     s9Rollups: constituentRollupsOf(db, projectId, selected),
+    locale: locale ?? "ko",
   });
 
   let financial: FinancialLensSummary;

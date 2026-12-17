@@ -3,14 +3,14 @@
 // Split from components/stages/RouteDecisionStage.tsx (Wave U-3 decomposition); behavior unchanged.
 import Link from "next/link";
 import { ColGroup } from "../../ui.tsx";
-import { HELD_STATUS_CHIP, HELD_STATUS_LABEL, NECESSITY_LABEL, NECESSITY_UNSET_LABEL, gapSourceLabel, type GapHeldStatus, type GapNecessity } from "../../../lib/capability-gap.ts";
+import { HELD_STATUS_CHIP, gapSourceLabel, heldStatusLabel, necessityLabel, type GapHeldStatus, type GapNecessity } from "../../../lib/capability-gap.ts";
 import { CAPABILITY_REG_COL_PCT, SCORE_LABEL } from "./constants.ts";
 import { formatPct } from "../../../lib/format.ts";
 import type { RouteDecisionStageState } from "./useRouteDecision.ts";
 import type { OpportunityRow } from "./types.ts";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 
-export function EvalTab({ ctx, selected }: { ctx: RouteDecisionStageState; selected: OpportunityRow }) {const tr = useTranslations(); const t = useTranslations("stages.s4.evalTab"); const tc = useTranslations("common");
+export function EvalTab({ ctx, selected }: { ctx: RouteDecisionStageState; selected: OpportunityRow }) {const tr = useTranslations(); const t = useTranslations("stages.s4.evalTab"); const tc = useTranslations("common"); const locale = useLocale();
   const { tab, advisory, opportunityId, intent, canAct, setIntent, scored, setScore, draftSaving, performSaveDraft, draftSavedAt, totalScore, setTab } = ctx;
   return (
     <>{tab === "eval" && (
@@ -110,15 +110,15 @@ export function EvalTab({ ctx, selected }: { ctx: RouteDecisionStageState; selec
                                   <td className="cell-primary">
                                     <span className="font-semibold text-[length:var(--fs-caption)]">{r.capability}</span>
                                     <span className="block text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-                                      {gapSourceLabel(r.source, false)}
+                                      {gapSourceLabel(r.source, false, locale)}
                                     </span>
                                   </td>
                                   <td className="text-[length:var(--fs-caption)]">
-                                    {r.necessity ? NECESSITY_LABEL[r.necessity as Exclude<GapNecessity, "">] ?? NECESSITY_UNSET_LABEL : <span className="text-[color:var(--muted-fg)]">{NECESSITY_UNSET_LABEL}</span>}
+                                    {r.necessity ? necessityLabel(r.necessity as Exclude<GapNecessity, "">, locale) : <span className="text-[color:var(--muted-fg)]">{necessityLabel("", locale)}</span>}
                                   </td>
                                   <td>
                                     <span className={`status-chip ${HELD_STATUS_CHIP[r.held.status as GapHeldStatus] ?? "status-not-started"}`}>
-                                      {HELD_STATUS_LABEL[r.held.status as GapHeldStatus] ?? HELD_STATUS_LABEL.unevaluated}
+                                      {heldStatusLabel(r.held.status as GapHeldStatus, locale)}
                                     </span>
                                     {(r.cautions ?? []).map((c) => (
                                       <span key={c.key} className={`status-chip mt-1 ${c.tone === "red" ? "status-red" : c.tone === "amber" ? "status-amber" : "status-not-started"}`}>

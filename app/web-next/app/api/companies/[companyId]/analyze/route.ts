@@ -8,6 +8,7 @@ import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
 import { getDb } from "../../../../../../../db/client.ts";
 import { resolveCompanySubject, startCompanyProfilePipeline } from "../../../../../lib/company-profile-pipeline.ts";
 import { insertTargetEvidence, targetIdsForCompany } from "../../../../../lib/brownfield-targets.ts";
+import { catalogText } from "../../../../../lib/localization/prose.ts";
 
 export async function POST(request: Request, { params }: { params: Promise<{ companyId: string }> }) {
   const auth = authenticate(request);
@@ -48,9 +49,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ com
     insertTargetEvidence(db, {
       targetId,
       kind: "analysis",
-      title: `회사 AI 프로파일 재분석 실행 — ${company.name_ko}`,
-      detail:
-        "완료 시 회사 프로파일 버전(company_profile_version, append-only)으로 저장됩니다 — 후보 상세 SWOT·출처 탭에서 참고할 수 있습니다.",
+      title: catalogText(outputLocale, "components.routeTexts.profileReanalysisTitle", { company: company.name_ko }),
+      detail: catalogText(outputLocale, "components.routeTexts.profileReanalysisDetail"),
       sourceKind: "profile",
       createdBy: ctx.userId,
     });

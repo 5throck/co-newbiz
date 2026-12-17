@@ -2229,7 +2229,7 @@ model market_external_reference {
 model market_sizing_analysis {
   /// Nullable primary key in the database (NOT NULL missing, design 2026-12-09-prisma-schema-drift D7); shown as required because Prisma rejects an optional @id.
   id                                   String                                 @id
-  industry_id                          String                                 @unique(map: "uq_msa_one_active", where: raw("ket_sizing_analysis(industry_id) WHERE status IN ('in_progress', 'pending')"))
+  industry_id                          String                                 @unique(map: "uq_msa_one_active", where: raw("ket_sizing_analysis(industry_id) WHERE status IN ('in_progress', 'pending', 'evidence_review_required')"))
   status                               String
   current_step                         Int                                    @default(0)
   methodology_version                  String                                 @default("1.1.0")
@@ -2248,6 +2248,9 @@ model market_sizing_analysis {
   market_geography_declared_by         String?
   extra_search_queries                 String?
   output_locale                        String?
+  evidence_mode                        String?
+  evidence_mode_reason                 String?
+  evidence_review_state                String?
   fact_market_country_observation      fact_market_country_observation[]
   market_country_label_unresolved      market_country_label_unresolved[]
   md_locale                            md_locale?                             @relation(fields: [output_locale], references: [code], onDelete: NoAction, onUpdate: NoAction)
@@ -2260,6 +2263,7 @@ model market_sizing_analysis {
   market_sizing_version                market_sizing_version[]
   market_sizing_waiver                 market_sizing_waiver[]
   opportunity                          opportunity[]
+  s1_evidence_review                   s1_evidence_review?
   s1_publisher_evidence_run            s1_publisher_evidence_run[]
   segment_axis_remap                   segment_axis_remap[]
 
@@ -3711,6 +3715,27 @@ model run_input {
   @@id([run_id, assumption_key])
 }
 
+model s1_evidence_review {
+  analysis_id                 String                       @id
+  state                       String
+  mode                        String
+  base_version_no             Int
+  run_id                      String?
+  draft_id                    String?
+  model_digest                String?
+  payload                     String
+  published_version_no        Int?
+  published_version_id        String?
+  created_by                  String
+  created_at                  String
+  updated_at                  String
+  s1_publisher_evidence_draft s1_publisher_evidence_draft? @relation(fields: [draft_id], references: [id], onUpdate: NoAction)
+  s1_publisher_evidence_run   s1_publisher_evidence_run?   @relation(fields: [run_id], references: [id], onUpdate: NoAction)
+  market_sizing_analysis      market_sizing_analysis       @relation(fields: [analysis_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([state, updated_at(sort: Desc)], map: "idx_s1_evidence_review_state")
+}
+
 model s1_publisher_evidence_draft {
   id                        String                    @id
   run_id                    String
@@ -3723,6 +3748,7 @@ model s1_publisher_evidence_draft {
   decision_by               String?
   decision_at               String?
   decision_reason           String?
+  s1_evidence_review        s1_evidence_review[]
   s1_publisher_evidence_run s1_publisher_evidence_run @relation(fields: [run_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@unique([run_id, model_digest], map: "sqlite_autoindex_s1_publisher_evidence_draft_2")
@@ -3736,6 +3762,7 @@ model s1_publisher_evidence_run {
   payload                     String
   created_by                  String
   created_at                  String
+  s1_evidence_review          s1_evidence_review[]
   s1_publisher_evidence_draft s1_publisher_evidence_draft[]
   market_sizing_analysis      market_sizing_analysis        @relation(fields: [analysis_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 

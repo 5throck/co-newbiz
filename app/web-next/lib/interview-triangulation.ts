@@ -10,6 +10,8 @@
  * evidence, not its decision.
  */
 
+import { compareLocalizedText } from "./format.ts";
+
 export const MIN_INDEPENDENT_SOURCES = 2;
 
 export interface InterviewSourceRow {
@@ -36,7 +38,7 @@ export interface TriangulationSummary {
 
 const norm = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase();
 
-export function summarizeTriangulation(rows: InterviewSourceRow[]): TriangulationSummary {
+export function summarizeTriangulation(rows: InterviewSourceRow[], locale = "ko"): TriangulationSummary {
   const byClaim = new Map<string, { claim: string; interviewees: Set<string>; count: number; refs: Set<string> }>();
   let unclaimed = 0;
   for (const r of rows) {
@@ -60,7 +62,7 @@ export function summarizeTriangulation(rows: InterviewSourceRow[]): Triangulatio
       evidence_refs: [...e.refs].sort(),
       triangulated: e.interviewees.size >= MIN_INDEPENDENT_SOURCES,
     }))
-    .sort((a, b) => Number(a.triangulated) - Number(b.triangulated) || a.claim.localeCompare(b.claim, "ko"));
+    .sort((a, b) => Number(a.triangulated) - Number(b.triangulated) || compareLocalizedText(a.claim, b.claim, locale));
   const triangulated_count = claims.filter((c) => c.triangulated).length;
   return { claims, unclaimed, triangulated_count, pending_count: claims.length - triangulated_count };
 }

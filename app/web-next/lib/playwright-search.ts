@@ -34,7 +34,7 @@ export function buildPlaywrightContextOptions(locale?: SearchLocaleProfile): {
   const profile = locale ?? DOMESTIC_LOCALE;
   return {
     userAgent: PLAYWRIGHT_USER_AGENT,
-    locale: profile.playwrightLocale || "ko-KR",
+    locale: profile.playwrightLocale || DOMESTIC_LOCALE.playwrightLocale,
     extraHTTPHeaders: { "Accept-Language": profile.acceptLanguage || "ko,en;q=0.8" },
   };
 }

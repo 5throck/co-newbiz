@@ -487,7 +487,7 @@ function s8Summary(projectId: string, locale?: string | null): string {
     // a gate condition).
     let bc = null;
     try {
-      bc = resolveBusinessCaseParams(getDb(), projectId);
+      bc = resolveBusinessCaseParams(getDb(), projectId, locale);
     } catch {
       bc = null;
     }

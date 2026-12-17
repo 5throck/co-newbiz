@@ -13,12 +13,12 @@ import { lensCard } from "../../lib/s8-lens-status.ts";
 import type { S8LensSummary } from "../../lib/s8-lens-summary.ts";
 import type { LensItemView } from "../../lib/technical-lens.ts";
 import {
-  ROLLUP_LABEL,
   TECHNICAL_EVIDENCE_BASE,
   constituentsOf,
   ddItemStatusView,
   indexDdItems,
   rollupConstituentStatuses,
+  rollupLabel,
   type DdItemLookup,
   type TechnicalItemKey,
 } from "../../lib/technical-item-constituents.ts";
@@ -144,7 +144,7 @@ function ConstituentRow({ c }: { c: DdItemLookup | { id: string; missing: true }
       </li>
     );
   }
-  const v = ddItemStatusView(c.status);
+  const v = ddItemStatusView(c.status, locale);
   return (
     <li>
       <span className={`status-chip ${v.cls} mr-1`}>
@@ -196,7 +196,7 @@ function TechItemVerdictView({
               className="ml-2 text-[length:var(--fs-caption)] font-normal text-[color:var(--muted-fg)]"
               data-testid={`tech-item-rollup-${item.key}`}
             >
-              {t("item")} {ROLLUP_LABEL[rollup.status]} ({rollup.judged}/{rollup.total} {t("judgement")}
+              {t("item")} {rollupLabel(rollup.status, locale)} ({rollup.judged}/{rollup.total} {t("judgement")}
             </span>
           )}
         </h4>

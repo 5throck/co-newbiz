@@ -4,7 +4,7 @@
 // Extracted from useMarketLinking.ts (Wave U-3 size cap) with behavior unchanged.
 import type { Dispatch, SetStateAction } from "react";
 import { api } from "../../../lib/api.ts";
-import type { LinkModalStep, MarketGeographyValue } from "../../../lib/link-analysis-queue.ts";
+import type { LinkModalStep, MarketGeographyValue, RerunEvidenceMode } from "../../../lib/link-analysis-queue.ts";
 
 export interface RelatedCandidate {
   name_ko: string;
@@ -41,6 +41,10 @@ export interface LinkModalState {
   marketGeography: "" | MarketGeographyValue;
   /** 재분석 1단계에서 저장 범위와 다른 범위를 고를 때 입력하는 변경 사유. */
   geographyReason: string;
+  /** Evidence acquisition mode for reruns (ADR-0235) — standard by default. */
+  evidenceMode: RerunEvidenceMode;
+  /** Required reason when lightweight is explicitly selected. */
+  evidenceModeReason: string;
 }
 
 export const emptyLinkModal = (): LinkModalState => ({
@@ -61,6 +65,8 @@ export const emptyLinkModal = (): LinkModalState => ({
   substitutes: [],
   marketGeography: "",
   geographyReason: "",
+  evidenceMode: "standard",
+  evidenceModeReason: "",
 });
 
 // ADR-0129 — 서버가 붙여준 linkSource/linkStatus로 "이미 등록된 활성 연계"

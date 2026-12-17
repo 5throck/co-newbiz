@@ -6,6 +6,7 @@
 // There is no project-level chip: the default is the S8-selected target (or the
 // first shortlisted one), and that target carries the "게이트 기준" marker.
 
+import { useTranslations } from "next-intl";
 import { FilterChip } from "./ui.tsx";
 
 export interface AnalysisTarget {
@@ -30,34 +31,26 @@ interface TargetSelectorProps {
 
 const badge = "ml-1.5 rounded-full border border-current px-1.5 text-[length:var(--fs-caption)] font-normal";
 
-export default function TargetSelector({
-  targets,
-  selected,
-  onSelect,
-  boundLabel = "게이트 기준",
-  ariaLabel = "분석 대상 선택",
-}: TargetSelectorProps) {
+export default function TargetSelector({ targets, selected, onSelect, boundLabel, ariaLabel }: TargetSelectorProps) {
+  const t = useTranslations("components.targetSelector");
   if (targets.length <= 1) return null;
+  const bound = boundLabel ?? t("boundLabel");
+  const aria = ariaLabel ?? t("ariaLabel");
   return (
     // biome-ignore lint/a11y/useSemanticElements: target selector group — a fieldset would change the inline toolbar DOM/styling
-    <div
-      role="group"
-      aria-label={ariaLabel}
-      className="flex flex-wrap items-center gap-2"
-      data-testid="target-selector"
-    >
-      {targets.map((t) => (
+    <div role="group" aria-label={aria} className="flex flex-wrap items-center gap-2" data-testid="target-selector">
+      {targets.map((target) => (
         <FilterChip
-          key={t.targetId}
-          selected={selected === t.targetId}
-          aria-current={selected === t.targetId ? "true" : undefined}
-          title={t.companyId ? undefined : "연결된 회사 데이터가 없어 재무 분석이 제한됩니다."}
-          onClick={() => onSelect(t.targetId)}
+          key={target.targetId}
+          selected={selected === target.targetId}
+          aria-current={selected === target.targetId ? "true" : undefined}
+          title={target.companyId ? undefined : t("noCompany")}
+          onClick={() => onSelect(target.targetId)}
         >
-          {t.name}
-          {t.isBound ? <span className={badge}>{boundLabel}</span> : null}
-          {t.note ? <span className={badge}>{t.note}</span> : null}
-          {!t.companyId ? <span aria-hidden="true"> ·</span> : null}
+          {target.name}
+          {target.isBound ? <span className={badge}>{bound}</span> : null}
+          {target.note ? <span className={badge}>{target.note}</span> : null}
+          {!target.companyId ? <span aria-hidden="true"> ·</span> : null}
         </FilterChip>
       ))}
     </div>

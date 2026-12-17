@@ -1,6 +1,7 @@
 // Pure view helpers for the deal overview page (design 2026-10-11-deal-overview-ui-refinement).
 // Client-safe, no React. Every new Korean string below is INTERIM-WORDING (design O-1).
 import type { FactState, KeyFact, NextAction } from "./deal-overview.ts";
+import { catalogText } from "./localization/prose.ts";
 
 export type RailStatus = "complete" | "current" | "skipped" | "pending";
 
@@ -76,11 +77,11 @@ export function holdAgeText(ageDays: number | null): string | null {
 
 // INTERIM-WORDING
 export const FACT_LABEL: Record<KeyFact["key"], string> = {
-  attractiveness: "매력도",
-  synergy: "시너지",
-  track: "트랙",
-  gate: "게이트",
-  project: "프로젝트",
+  attractiveness: catalogText("ko", "components.dealOverviewView.factLabel.attractiveness"),
+  synergy: catalogText("ko", "components.dealOverviewView.factLabel.synergy"),
+  track: catalogText("ko", "components.dealOverviewView.factLabel.track"),
+  gate: catalogText("ko", "components.dealOverviewView.factLabel.gate"),
+  project: catalogText("ko", "components.dealOverviewView.factLabel.project"),
 };
 
 export interface FactView {
@@ -94,27 +95,31 @@ export interface FactView {
 }
 
 // INTERIM-WORDING: pending/missing/none wording.
-export function factView(f: KeyFact, stageName: (id: string) => string | null): FactView {
-  const base = { key: f.key, label: FACT_LABEL[f.key], state: f.state, href: f.href ?? null };
+export function factView(f: KeyFact, stageName: (id: string) => string | null, locale = "ko"): FactView {
+  const dv = (suffix: string, params: Record<string, string | number> = {}) =>
+    catalogText(locale, `components.dealOverviewView.${suffix}`, params);
+  const base = { key: f.key, label: dv(`factLabel.${f.key}`), state: f.state, href: f.href ?? null };
   switch (f.state) {
     case "pending": {
       const at = f.applicableFromStage;
       return {
         ...base,
-        text: at ? `${at}${stageName(at) ? ` ${stageName(at)}` : ""} 단계에서 결정` : f.value.text,
+        text: at
+          ? dv("factValue.decideAtStage", { stage: `${at}${stageName(at) ? ` ${stageName(at)}` : ""}` })
+          : f.value.text,
         note: null,
         href: null,
         linkText: null,
       };
     }
     case "missing":
-      return { ...base, text: f.value.text, note: null, linkText: f.href ? "기록하러 가기" : null };
+      return { ...base, text: f.value.text, note: null, linkText: f.href ? dv("factValue.goToRecord") : null };
     case "none":
       return {
         ...base,
-        text: `${f.value.text}: ${f.note ?? "결정 없음"}`,
+        text: dv("factValue.noneText", { value: f.value.text, note: f.note ?? dv("factValue.noDecision") }),
         note: null,
-        linkText: f.href ? "결정 화면 열기" : null,
+        linkText: f.href ? dv("factValue.openDecision") : null,
       };
     case "value":
       return {

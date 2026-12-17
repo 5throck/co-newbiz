@@ -37,7 +37,13 @@ interface TestHooks {
   /** Generator override (fast / failing / blocking stubs); production runs the real generateBusinessCases. */
   generate?: (
     projectId: string,
-    opts: { actor: string; source?: string; processRunId: string; yieldBetweenActivities?: boolean },
+    opts: {
+      actor: string;
+      source?: string;
+      processRunId: string;
+      yieldBetweenActivities?: boolean;
+      outputLocale?: string | null;
+    },
   ) => Promise<unknown>;
 }
 let testHooks: TestHooks = {};
@@ -99,6 +105,7 @@ export function startBusinessCaseGeneration(input: {
   regenerate: boolean;
   source?: string;
   now?: Date;
+  outputLocale?: string | null;
 }): StartGeneration {
   const db = getDb();
   sweepStaleGenerationRuns(input.now ?? new Date());
@@ -130,6 +137,8 @@ export function startBusinessCaseGeneration(input: {
   });
   const startedAt = (db.query("SELECT started_at FROM process_run WHERE id = ?").get(runId) as { started_at: string })
     .started_at;
+  const outputLocale = input.outputLocale ?? null;
+  if (outputLocale) mergeRunMeta(runId, { outputLocale });
 
   const task: Promise<void> = (async () => {
     // Let the request answer 202 before the first (synchronous, possibly heavy) generator step.
@@ -140,6 +149,7 @@ export function startBusinessCaseGeneration(input: {
         source,
         processRunId: runId,
         yieldBetweenActivities: true,
+        outputLocale,
       });
       failRun(runId, "The generation ended without finishing the run.");
     } catch (err) {

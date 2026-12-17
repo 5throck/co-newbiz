@@ -68,6 +68,10 @@ export function LinkCandidatesModal({ ctx }: { ctx: MarketAnalysisStageState }) 
   const storedGeographyLabel = geographyLabel(linkModal.storedGeography ?? "");
   const isScopeChange = isRerunGeographyChange(linkModal.marketGeography, linkModal.storedGeography);
   const reasonRequired = isScopeChange && linkModal.geographyReason.trim() === "";
+  const evidenceReasonRequired =
+    linkModal.rerunAnalysisId !== null &&
+    linkModal.evidenceMode === "lightweight" &&
+    linkModal.evidenceModeReason.trim() === "";
   const canProceedGeography = canProceedFromRerunGeographyStep(
     linkModal.marketGeography,
     linkModal.storedGeography,
@@ -188,6 +192,64 @@ export function LinkCandidatesModal({ ctx }: { ctx: MarketAnalysisStageState }) 
                   )}
                 </label>
               </div>
+            )}
+            {linkModal.rerunAnalysisId !== null && (
+              <fieldset className="mb-2 flex w-full flex-col gap-1" data-testid="rerun-evidence-mode-selector">
+                <legend className="text-[length:var(--fs-caption)] font-semibold">{t("evidenceMode.legend")}</legend>
+                <label className="flex items-start gap-2 text-[length:var(--fs-caption)]">
+                  <input
+                    type="radio"
+                    name="rerun-evidence-mode"
+                    value="standard"
+                    checked={linkModal.evidenceMode === "standard"}
+                    disabled={linkModal.running}
+                    onChange={() =>
+                      setLinkModal((prev) => ({ ...prev, evidenceMode: "standard", evidenceModeReason: "" }))
+                    }
+                  />
+                  <span>
+                    <span className="font-semibold">{t("evidenceMode.standard")}</span>{" "}
+                    <span className="text-[color:var(--muted-fg)]">{t("evidenceMode.standardHint")}</span>
+                  </span>
+                </label>
+                <label className="flex items-start gap-2 text-[length:var(--fs-caption)]">
+                  <input
+                    type="radio"
+                    name="rerun-evidence-mode"
+                    value="lightweight"
+                    checked={linkModal.evidenceMode === "lightweight"}
+                    disabled={linkModal.running}
+                    onChange={() => setLinkModal((prev) => ({ ...prev, evidenceMode: "lightweight" }))}
+                  />
+                  <span>
+                    <span className="font-semibold">{t("evidenceMode.lightweight")}</span>{" "}
+                    <span className="text-[color:var(--muted-fg)]">{t("evidenceMode.lightweightHint")}</span>
+                  </span>
+                </label>
+                {linkModal.evidenceMode === "lightweight" && (
+                  <label className="flex w-full flex-col gap-0.5 text-[length:var(--fs-caption)]">
+                    <span className="font-semibold">{t("evidenceMode.reasonLabel")} *</span>
+                    <textarea
+                      data-testid="rerun-evidence-mode-reason"
+                      rows={2}
+                      maxLength={500}
+                      required
+                      aria-required="true"
+                      aria-invalid={evidenceReasonRequired ? "true" : undefined}
+                      value={linkModal.evidenceModeReason}
+                      disabled={linkModal.running}
+                      placeholder={t("evidenceMode.reasonPlaceholder")}
+                      onChange={(e) => setLinkModal((prev) => ({ ...prev, evidenceModeReason: e.target.value }))}
+                      className="sizing-new-input sizing-new-input-sm w-full"
+                    />
+                    {evidenceReasonRequired && (
+                      <span className="text-[length:var(--fs-caption)] text-[color:var(--red-fg)]">
+                        {t("evidenceMode.reasonRequired")}
+                      </span>
+                    )}
+                  </label>
+                )}
+              </fieldset>
             )}
           </>
         ) : (
@@ -326,7 +388,7 @@ export function LinkCandidatesModal({ ctx }: { ctx: MarketAnalysisStageState }) 
             <button
               type="button"
               className="btn-primary"
-              disabled={!canProceedGeography || linkModal.loading || linkModal.running}
+              disabled={!canProceedGeography || evidenceReasonRequired || linkModal.loading || linkModal.running}
               onClick={nextFromGeographyStep}
             >
               {t("next")}

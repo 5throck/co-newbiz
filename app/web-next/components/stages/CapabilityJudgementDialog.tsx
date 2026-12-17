@@ -7,14 +7,13 @@ import { useEffect, useId, useState } from "react";
 import { createPortal } from "react-dom";
 import { useModalFocus } from "../../lib/use-modal-focus.ts";
 import {
-  ATTAINABILITY_GRADE_LABEL,
   HELD_STATUS_CHIP,
-  HELD_STATUS_LABEL,
   NARRATIVE_CAP,
-  NECESSITY_LABEL,
-  NECESSITY_UNSET_LABEL,
-  RESOLUTION_EXPECTED_LEVEL_HINT,
-  RESOLUTION_LABEL,
+  attainabilityGradeLabel,
+  heldStatusLabel,
+  necessityLabel,
+  resolutionExpectedLevelHint,
+  resolutionLabel,
   type GapResolution,
 } from "../../lib/capability-gap.ts";
 import type { AttainabilityRowView } from "../../lib/capability-attainability.ts";
@@ -23,12 +22,13 @@ import { staleChipText } from "../../lib/capability-judgement-view.ts";
 import { legacyHoldersCaption } from "./CapabilityHeldDialog.tsx";
 import type { AiWiring, JudgementDraft } from "./CapabilityJudgementTable.tsx";
 import {
-  JUDGEMENT_FIELD_LABEL,
+  judgementFieldLabel,
   mergeJudgementProposals,
   type JudgementField,
   type JudgementProposal,
 } from "../../lib/capability-judgement-ai-merge.ts";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { formatInteger } from "../../lib/format.ts";
 
 export type DialogNav = "close" | "next" | "prev";
 
@@ -114,6 +114,7 @@ export function CapabilityJudgementDialog({
   const tr = useTranslations();
   const t = useTranslations("components.capabilityJudgement.dialog");
   const tc = useTranslations("common");
+  const locale = useLocale();
   const [mounted, setMounted] = useState(false);
   const [d, setD] = useState<JudgementDraft>(draft);
   const [noteVal, setNoteVal] = useState(note ?? "");
@@ -161,7 +162,7 @@ export function CapabilityJudgementDialog({
         filled.length === 0
           ? t("noEmptyCellsToFill", { p1: empties ? ` — ${empties}` : "" })
           : t("aiDraftedTheP1CellsP2ReviewEditThenApply", {
-              p1: filled.map((f) => JUDGEMENT_FIELD_LABEL[f]).join(", "),
+              p1: filled.map((f) => judgementFieldLabel(f, locale)).join(", "),
               p2: empties ? t("emptyCellsP1", { p1: empties }) : "",
             }),
       );
@@ -188,10 +189,10 @@ export function CapabilityJudgementDialog({
     [
       tc("necessity"),
       row.necessity ? (
-        NECESSITY_LABEL[row.necessity]
+        necessityLabel(row.necessity, locale)
       ) : (
         <span key="necessity-unset" className="text-[color:var(--muted-fg)]">
-          {NECESSITY_UNSET_LABEL}
+          {necessityLabel("", locale)}
         </span>
       ),
     ],
@@ -199,7 +200,7 @@ export function CapabilityJudgementDialog({
     [
       tc("heldJudgement"),
       <span key="h" className={`status-chip ${HELD_STATUS_CHIP[row.held_status]}`}>
-        {HELD_STATUS_LABEL[row.held_status]}
+        {heldStatusLabel(row.held_status, locale)}
       </span>,
     ],
     [tc("heldLevel"), levelText(row.current_level)],
@@ -289,7 +290,8 @@ export function CapabilityJudgementDialog({
               className="m-0 mt-2 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]"
               data-testid="stale-history"
             >
-              {t("previousJudgement2")} {row.prior.grade ? ATTAINABILITY_GRADE_LABEL[row.prior.grade] : tc("unjudged")}
+              {t("previousJudgement2")}{" "}
+              {row.prior.grade ? attainabilityGradeLabel(row.prior.grade, locale) : tc("unjudged")}
               {row.prior.confirmedBy
                 ? t("confirmedP1P2", { p1: row.prior.confirmedBy, p2: (row.prior.confirmedAt ?? "").slice(0, 10) })
                 : ""}{" "}
@@ -341,7 +343,7 @@ export function CapabilityJudgementDialog({
               <option value="">{tc("undetermined")}</option>
               {RESOLUTIONS.map((x) => (
                 <option key={x} value={x}>
-                  {RESOLUTION_LABEL[x]}
+                  {resolutionLabel(x, locale)}
                 </option>
               ))}
             </select>
@@ -351,7 +353,7 @@ export function CapabilityJudgementDialog({
                 className="m-0 mt-1 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]"
                 data-testid="expected-level-hint"
               >
-                {t("writingGuide")} {RESOLUTION_EXPECTED_LEVEL_HINT[resolution]}
+                {t("writingGuide")} {resolutionExpectedLevelHint(resolution, locale)}
               </p>
             )}
           </div>
@@ -515,7 +517,7 @@ export function CapabilityJudgementDialog({
                     aria-live="polite"
                     data-testid="judge-total-krw"
                   >
-                    {t("totalOverTheExecutionPeriod")} {total.toLocaleString("ko-KR")}
+                    {t("totalOverTheExecutionPeriod")} {formatInteger(total, locale)}
                     {t("krwMillions")}
                     {d.period === "lumpsum"
                       ? t("lumpSum")

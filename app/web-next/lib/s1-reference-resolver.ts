@@ -38,6 +38,7 @@ import {
 } from "./s1-citation-extract.ts";
 import { findDomainEntry, normalizeHost } from "./s1-source-domains.ts";
 import type { MarketGeography } from "./market-pinning.ts";
+import type { SearchLanguage } from "./s1-search-locale.ts";
 
 export const MAX_REFERENCE_HOPS = 2;
 export const MAX_REFERENCES_PER_DOCUMENT = 5;
@@ -68,7 +69,7 @@ export interface ReferenceSearchCandidate {
 
 export type ReferenceSearchFn = (
   query: string,
-  opts: { locale: "ko" | "en"; limit: number },
+  opts: { locale: SearchLanguage; limit: number },
 ) => Promise<ReferenceSearchCandidate[]>;
 
 export type ReferenceFetchFn = (url: string, opts?: { respectRobots?: boolean }) => Promise<SourceFetchResult>;
@@ -528,7 +529,7 @@ export interface ResolveReferenceInput {
   claim?: CitingClaim;
   marketGeography?: MarketGeography;
   baseYear?: number;
-  locale?: "ko" | "en";
+  locale?: SearchLanguage;
   searchLimit?: number;
 }
 
@@ -539,7 +540,7 @@ export interface ResolveReferencesInput {
   claim?: CitingClaim;
   marketGeography?: MarketGeography;
   baseYear?: number;
-  locale?: "ko" | "en";
+  locale?: SearchLanguage;
   maxRefs?: number;
   keywords?: string[];
   searchLimit?: number;
@@ -669,7 +670,7 @@ export async function resolveReference(
     ].filter((x): x is string => typeof x === "string" && x.trim() !== "");
     const query = collapse(queryParts.join(" "), 200) || collapse(ref.raw, 200);
     if (!query) return skipped("unresolved", attemptedDetail ?? "empty_search_query", "unresolved");
-    const locale: "ko" | "en" =
+    const locale: SearchLanguage =
       input.locale ??
       (input.citingDocument.publisherDomain?.toLowerCase().endsWith(".kr") || /[\uAC00-\uD7A3]/.test(ref.raw)
         ? "ko"

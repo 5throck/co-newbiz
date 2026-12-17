@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { NextIntlClientProvider } from "next-intl";
+import ko from "../../locales/ko.json";
 import { GlossaryTerm } from "../../components/GlossaryTerm.tsx";
 import { SourceTooltip } from "../../components/SourceTooltip.tsx";
 import { RowMenu } from "../../components/crud.tsx";
@@ -24,7 +25,7 @@ function Dialog({ close }: { close: () => void }) {
 function App() {
   const [dialog, setDialog] = useState(false);
   return (
-    <NextIntlClientProvider locale="ko" messages={{}}>
+    <NextIntlClientProvider locale="ko" messages={ko}>
       <div style={{ height: 2200, paddingTop: 40, paddingInline: 8 }}>
         <div style={{ display: "flex", justifyContent: "space-between" }}>
           <GlossaryTerm term="test">left</GlossaryTerm>

@@ -7,7 +7,7 @@
  */
 import type { GapResolution } from "./capability-gap.ts";
 import { defaultLocale, isLocale } from "../i18n/config.ts";
-import { prose } from "./localization/prose.ts";
+import { catalogText, prose } from "./localization/prose.ts";
 import { translateProseRef } from "./localization/server-prose.ts";
 
 export type EntryMode = GapResolution;
@@ -17,10 +17,10 @@ export const ENTRY_MODES: EntryMode[] = ["build", "partner", "hire", "invest"];
  *  names in LLM drafts / stored text (lib/entry-strategy-draft.ts), and entryStrategyText renders
  *  stored values for downstream prompts and charters (server content, not UI). */
 export const ENTRY_MODE_LABEL: Record<EntryMode, string> = {
-  build: "직접 구축",
-  partner: "전략 제휴",
-  hire: "인력 영입",
-  invest: "지분 투자",
+  build: catalogText("ko", "components.greenfieldEntryStrategy.mode.build"),
+  partner: catalogText("ko", "components.greenfieldEntryStrategy.mode.partner"),
+  hire: catalogText("ko", "components.greenfieldEntryStrategy.mode.hire"),
+  invest: catalogText("ko", "components.greenfieldEntryStrategy.mode.invest"),
 };
 /** Catalog keys (stages.s5.entryStrategy.*) for UI rendering; resolve with the section translator. */
 export const ENTRY_MODE_LABEL_KEYS: Record<EntryMode, string> = {

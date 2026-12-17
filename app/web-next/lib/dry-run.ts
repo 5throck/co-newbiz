@@ -35,7 +35,7 @@ import {
   renderSystemPrompt,
 } from "./prompts.ts";
 import { defaultLocale, isLocale, localeEntries, type Locale } from "../i18n/config.ts";
-import { prose } from "./localization/prose.ts";
+import { catalogText, prose } from "./localization/prose.ts";
 import { translateProseRef } from "./localization/server-prose.ts";
 import { containsHangul, promptMachineBarViolations } from "./prompt-machine-bar.ts";
 import { createHash } from "node:crypto";
@@ -76,10 +76,9 @@ export function dryRunLocaleOptions(): Locale[] {
   return localeEntries.filter((e) => e.status !== "retired").map((e) => e.code);
 }
 
-/** Default locale compare pair: ko vs en when both are resolvable, else registry order. */
+/** Default locale compare pair: the first two resolvable locales in registry
+ * order (ko vs en today), else the default locale repeated. */
 export function defaultCompareLocales(): [Locale, Locale] {
-  const preferred = ["ko", "en"].filter((code) => isLocale(code));
-  if (preferred.length >= 2) return [preferred[0], preferred[1]];
   const supported = dryRunLocaleOptions();
   const first = supported[0] ?? defaultLocale;
   const second = supported[1] ?? first;
@@ -143,6 +142,9 @@ export interface DryRunSessionRow {
   finished_at: string | null;
 }
 
+const dr = (locale: string | null | undefined, suffix: string, params: Record<string, string | number> = {}): string =>
+  catalogText(locale ?? defaultLocale, `components.dryRun.${suffix}`, params);
+
 // ── 프롬프트 검증 ────────────────────────────────────────────────────────────
 
 export type DryRunnableCheck =
@@ -154,12 +156,12 @@ export type DryRunnableCheck =
  * 호출 시점 에이전트 키가 호출부 소유라 v1 드라이런 대상에서 제외한다(§6.10). */
 export function dryRunnablePromptCheck(promptKey: string): DryRunnableCheck {
   const entry = (PM_CATALOG as Record<string, PmCatalogEntry | undefined>)[promptKey];
-  if (!entry) return { ok: false, code: "unknown_prompt", reason: `프롬프트 '${promptKey}'가 카탈로그에 없습니다.` };
+  if (!entry) return { ok: false, code: "unknown_prompt", reason: dr("en", "check.unknownPrompt", { promptKey }) };
   if (entry.agentKey === null) {
     return {
       ok: false,
       code: "dynamic_prompt",
-      reason: `프롬프트 '${promptKey}'는 동적 에이전트 프롬프트(호출 시점 에이전트 선언)라 v1 드라이런 대상이 아닙니다 — 재배정 기준이 되는 카탈로그 에이전트가 없습니다.`,
+      reason: dr("en", "check.dynamicPrompt", { promptKey }),
     };
   }
   return { ok: true, entry, agentKey: entry.agentKey };
@@ -268,7 +270,7 @@ export function createDryRunSession(input: CreateDryRunSessionInput): CreateDryR
       return {
         ok: false,
         code: "unknown_agent",
-        reason: `에이전트 키 '${input.overrideAgentKey}'가 agents/ 로스터에 없습니다.`,
+        reason: dr("en", "create.unknownAgent", { agentKey: input.overrideAgentKey }),
       };
     }
   }
@@ -718,7 +720,7 @@ async function runDryRunLeg(args: DryRunLegInput): Promise<DryRunLegResult> {
  */
 export async function executeDryRun(sessionId: string, opts: ExecuteDryRunOptions = {}): Promise<ExecuteDryRunResult> {
   const s = sessionRow(sessionId);
-  if (!s) return { ok: false, code: "not_found", reason: "드라이런 세션을 찾을 수 없습니다." };
+  if (!s) return { ok: false, code: "not_found", reason: dr("en", "errors.notFound") };
   if (s.expires_at < nowIso()) {
     purgeExpiredDryRunSessions();
     return {
@@ -838,15 +840,15 @@ export type RecordPreferenceResult =
 /** 3상(base|override|tie) + 비고 1줄 — 화면 설계 §13-5 스키마. 실행 전 기록 불가. */
 export function recordPreference(sessionId: string, preference: string, note?: string | null): RecordPreferenceResult {
   const s = sessionRow(sessionId);
-  if (!s) return { ok: false, code: "not_found", reason: "드라이런 세션을 찾을 수 없습니다." };
+  if (!s) return { ok: false, code: "not_found", reason: dr("en", "errors.notFound") };
   if (preference !== "base" && preference !== "override" && preference !== "tie") {
-    return { ok: false, code: "invalid_preference", reason: "preference 는 base, override, tie 중 하나여야 합니다." };
+    return { ok: false, code: "invalid_preference", reason: dr("en", "errors.invalidPreference") };
   }
   if (note !== undefined && note !== null && note.length > 500) {
     return { ok: false, code: "invalid_note", reason: "Keep the note to one line of at most 500 characters." };
   }
   if (s.base_output === null) {
-    return { ok: false, code: "not_executed", reason: "드라이런 실행 전에는 선호를 기록할 수 없습니다." };
+    return { ok: false, code: "not_executed", reason: dr("en", "errors.notExecutedPreference") };
   }
   getDb().run("UPDATE dry_run_session SET preference = ?, preference_note = ? WHERE id = ?", [
     preference,
@@ -925,9 +927,8 @@ export function buildExportPackage(
   | { ok: true; pkg: DryRunExportPackage }
   | { ok: false; code: "not_found" | "not_executed" | "hangul_override_blocked"; reason: string } {
   const d = getDryRunSessionDetail(sessionId);
-  if (!d) return { ok: false, code: "not_found", reason: "드라이런 세션을 찾을 수 없습니다." };
-  if (d.base_output === null)
-    return { ok: false, code: "not_executed", reason: "실행 이력이 없는 세션은 내보낼 수 없습니다." };
+  if (!d) return { ok: false, code: "not_found", reason: dr("en", "errors.notFound") };
+  if (d.base_output === null) return { ok: false, code: "not_executed", reason: dr("en", "errors.notExecutedExport") };
   if (d.overrideWarnings.length > 0) {
     return {
       ok: false,
@@ -982,56 +983,72 @@ export function buildExportPackage(
 
 /** 제안 패키지를 markdown 문서로 렌더 — Design Gate PR 본문의 재료다. */
 export function renderExportMarkdown(pkg: DryRunExportPackage, locale: string = defaultLocale): string {
+  const md = (suffix: string, params: Record<string, string | number> = {}): string =>
+    dr(locale, `markdown.${suffix}`, params);
+  const pref = pkg.preference ?? md("preferenceUnjudged");
   const lines: string[] = [
-    "# 드라이런 제안 패키지 (proposal-only)",
+    md("title"),
     "",
-    `> **제안 전용** — 이 문서는 게이트 결정이 아니다. 착지 경로는 저장소 PR(Design Gate)뿐이다.`,
+    md("proposalOnly"),
     "",
-    `| 항목 | 값 |`,
-    `|---|---|`,
-    `| 세션 | \`${pkg.sessionId}\` |`,
-    `| 프롬프트 키 | \`${pkg.promptKey}\` |`,
-    `| 활동 | ${pkg.activityId ? `\`${pkg.stageId}.${pkg.activityId}\`` : "(미매핑)"} |`,
-    `| 목적 | ${pkg.purpose} |`,
-    `| base 에이전트 | \`${pkg.baseAgentKey}\` |`,
-    `| override 에이전트 | ${pkg.overrideAgentKey ? `\`${pkg.overrideAgentKey}\`` : "(미변경)"} |`,
-    `| 카탈로그 버전 | ${pkg.catalogVersion} (spec ${pkg.specVersion}) |`,
-    `| ${translateProseRef(prose("payload.flows.dry_run.export.output_locale_label"), locale)} | ${pkg.outputLocale}${pkg.compareLocale ? ` vs ${pkg.compareLocale} (compare)` : ""} |`,
-    `| diff | +${pkg.diff.addedLines} / -${pkg.diff.removedLines} 줄 |`,
-    `| 선호 | ${pkg.preference ?? "(미판정)"}${pkg.preferenceNote ? ` — ${pkg.preferenceNote}` : ""} |`,
-    `| 세션 비용 | ${pkg.evidence.costUsd === null ? "미측정" : `$${pkg.evidence.costUsd.toFixed(6)}`} (${pkg.evidence.ledgerLlmCalls} llm / ${pkg.evidence.ledgerRuns} runs) |`,
-    `| 생성 | ${pkg.generatedAt} by ${pkg.createdBy} |`,
+    md("tableHeader"),
+    md("tableSep"),
+    md("rowSession", { value: pkg.sessionId }),
+    md("rowPromptKey", { value: pkg.promptKey }),
+    md("rowActivity", { value: pkg.activityId ? `\`${pkg.stageId}.${pkg.activityId}\`` : md("activityUnmapped") }),
+    md("rowPurpose", { value: pkg.purpose }),
+    md("rowBaseAgent", { value: pkg.baseAgentKey }),
+    md("rowOverrideAgent", {
+      value: pkg.overrideAgentKey ? `\`${pkg.overrideAgentKey}\`` : md("overrideUnchanged"),
+    }),
+    md("rowCatalogVersion", { value: pkg.catalogVersion, spec: pkg.specVersion }),
+    md("rowOutputLocale", {
+      value: `${pkg.outputLocale}${pkg.compareLocale ? ` vs ${pkg.compareLocale} (compare)` : ""}`,
+    }),
+    md("rowDiff", { added: pkg.diff.addedLines, removed: pkg.diff.removedLines }),
+    md("rowPreference", {
+      value: `${pref}${pkg.preferenceNote ? md("preferenceNote", { note: pkg.preferenceNote }) : ""}`,
+    }),
+    md("rowSessionCost", {
+      cost: pkg.evidence.costUsd === null ? md("costUnmeasured") : `$${pkg.evidence.costUsd.toFixed(6)}`,
+      llmCalls: pkg.evidence.ledgerLlmCalls,
+      runs: pkg.evidence.ledgerRuns,
+    }),
+    md("rowGenerated", { generatedAt: pkg.generatedAt, createdBy: pkg.createdBy }),
     "",
-    "## base 시스템 프롬프트 (카탈로그 원본)",
+    md("sectionBase"),
     "",
     "```",
     pkg.baseSystem,
     "```",
     "",
-    "## override 시스템 프롬프트 (세션 오버라이드)",
+    md("sectionOverride"),
     "",
     "```",
     pkg.effectiveOverrideSystem,
     "```",
     "",
     ...(pkg.effectiveOverrideTemplate !== null
-      ? ["## User template (session override or base)", "", "```", pkg.effectiveOverrideTemplate, "```", ""]
+      ? [md("sectionTemplate"), "", "```", pkg.effectiveOverrideTemplate, "```", ""]
       : []),
-    "## 드라이런 증거",
+    md("sectionEvidence"),
     "",
-    `### base 산출물 (${pkg.evidence.baseSource ?? "?"})`,
-    "",
-    "```",
-    pkg.evidence.baseOutput ?? "(없음)",
-    "```",
-    "",
-    `### override 산출물 (${pkg.evidence.overrideSource ?? "?"})`,
+    md("baseOutput", { source: pkg.evidence.baseSource ?? "?" }),
     "",
     "```",
-    pkg.evidence.overrideOutput ?? "(없음)",
+    pkg.evidence.baseOutput ?? md("noOutput"),
     "```",
     "",
-    `런 장부 참조: base \`${pkg.evidence.baseRunCallId ?? "-"}\` / override \`${pkg.evidence.overrideRunCallId ?? "-"}\` (llm_call_log, is_dry_run=1)`,
+    md("overrideOutput", { source: pkg.evidence.overrideSource ?? "?" }),
+    "",
+    "```",
+    pkg.evidence.overrideOutput ?? md("noOutput"),
+    "```",
+    "",
+    md("ledgerRefs", {
+      base: pkg.evidence.baseRunCallId ?? "-",
+      override: pkg.evidence.overrideRunCallId ?? "-",
+    }),
     "",
   ];
   return lines.join("\n");
@@ -1157,7 +1174,7 @@ export async function suggestDryRunImprovement(
   });
   if (r.source !== "llm") {
     return unavailable(
-      `제안 생성 불가 — LLM 미구성 또는 응답 검증 실패(${(r as { reason?: string }).reason ?? "unknown"}). 결정론 폴백으로 가짜 제안을 만들지 않습니다.`,
+      dr(outputLocale, "suggest.unavailable", { reason: (r as { reason?: string }).reason ?? "unknown" }),
     );
   }
   // 재배정 후보는 로스터에 존재하는 키만 남긴다(관문과 동일 어휘).

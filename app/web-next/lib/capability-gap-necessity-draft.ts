@@ -1,3 +1,4 @@
+import { catalogText } from "./localization/prose.ts";
 // @version 1.0.0
 /**
  * ADR-0172 amendment 2026-10-14: the S3 AI proposal may DRAFT 필요도 (necessity) and 필요 수준
@@ -417,12 +418,17 @@ export interface CitedHeld {
 
 export type HeldDropReason = "no_item" | "unevaluated" | "no_basis" | "no_citation" | "unverified_profile";
 export const HELD_DROP_LABEL: Record<HeldDropReason, string> = {
-  no_item: "LLM이 이 행에 답하지 않음",
-  unevaluated: "LLM이 미판정으로 답함",
-  no_basis: "판단 이유(basis) 없음",
-  no_citation: "인용할 프로필·출처 없음",
-  unverified_profile: "프로필 근거가 미검증(LLM 추정)",
+  no_item: catalogText("ko", "components.capabilityGap.heldDrop.no_item"),
+  unevaluated: catalogText("ko", "components.capabilityGap.heldDrop.unevaluated"),
+  no_basis: catalogText("ko", "components.capabilityGap.heldDrop.no_basis"),
+  no_citation: catalogText("ko", "components.capabilityGap.heldDrop.no_citation"),
+  unverified_profile: catalogText("ko", "components.capabilityGap.heldDrop.unverified_profile"),
 };
+
+/** Localized held-drop diagnostic label. */
+export function heldDropLabel(reason: HeldDropReason, locale = "ko"): string {
+  return catalogText(locale, `components.capabilityGap.heldDrop.${reason}`);
+}
 
 /** Source numbers an LLM may write as 1, "1", "[1]" or "출처 1" — anything with a clean integer is accepted. */
 function sourceNumber(v: unknown): number {

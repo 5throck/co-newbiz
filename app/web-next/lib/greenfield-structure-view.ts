@@ -2,6 +2,12 @@
 // structure (ADR-0160). Client-safe: no server or db imports. Mirrors the server rules in
 // greenfield-structure.ts and capex-tranches.ts so the form can refuse early; the server stays
 // the authority.
+import { catalogText } from "./localization/prose.ts";
+import { formatNumber } from "./format.ts";
+
+function gsv(locale: string | null | undefined, suffix: string, params: Record<string, string | number> = {}): string {
+  return catalogText(locale ?? "ko", `components.greenfieldStructureView.${suffix}`, params);
+}
 
 export type TrancheStatus = "planned" | "released" | "withheld";
 
@@ -49,35 +55,35 @@ export interface ReleaseAction {
 export function releaseAction(
   t: Pick<TrancheView, "created_by" | "pending_release">,
   meUserId: string | null,
+  locale = "ko",
 ): ReleaseAction {
   const pending = t.pending_release ?? null;
   if (!pending) {
-    return { kind: "request", label: "집행 요청 기록", allowed: true, stateText: null }; // INTERIM-WORDING
+    return { kind: "request", label: gsv(locale, "requestAction"), allowed: true, stateText: null };
   }
-  const stateText = `${pending.requested_by}이(가) 집행을 요청했습니다 — 다른 한 사람의 승인이 필요합니다.`; // INTERIM-WORDING
+  const stateText = gsv(locale, "stateRequested", { by: pending.requested_by });
   if (meUserId && pending.requested_by === meUserId) {
     return {
       kind: "awaiting_other",
-      label: "집행 승인",
+      label: gsv(locale, "approveAction"),
       allowed: false,
-      stateText: `${stateText} 요청한 본인은 승인할 수 없습니다.`,
-    }; // INTERIM-WORDING
+      stateText: gsv(locale, "stateRequesterCannot", { base: stateText }),
+    };
   }
   if (meUserId && t.created_by && t.created_by === meUserId) {
     return {
       kind: "creator_blocked",
-      label: "집행 승인",
+      label: gsv(locale, "approveAction"),
       allowed: false,
-      stateText: `${stateText} 트랜치를 작성한 본인은 승인할 수 없습니다.`,
-    }; // INTERIM-WORDING
+      stateText: gsv(locale, "stateCreatorCannot", { base: stateText }),
+    };
   }
-  return { kind: "approve", label: "집행 승인", allowed: true, stateText };
+  return { kind: "approve", label: gsv(locale, "approveAction"), allowed: true, stateText };
 }
 
-/** Korean text for a tranche write error code. */
-export function trancheErrorText(code: string | undefined, fallback: string): string {
-  if (code === "second_person_required")
-    return "집행은 트랜치 작성자와 집행 요청자가 아닌 다른 사람이 승인해야 합니다."; // INTERIM-WORDING
+/** Localized text for a tranche write error code. */
+export function trancheErrorText(code: string | undefined, fallback: string, locale = "ko"): string {
+  if (code === "second_person_required") return gsv(locale, "error.secondPerson");
   return fallback;
 }
 
@@ -134,15 +140,14 @@ export interface TrancheForm {
   releaseCondition: string;
 }
 
-export function validateTrancheForm(f: TrancheForm, existingNos: readonly number[] = []): string | null {
+export function validateTrancheForm(f: TrancheForm, existingNos: readonly number[] = [], locale = "ko"): string | null {
   const no = Number(f.trancheNo);
-  if (!Number.isInteger(no) || no < 1) return "트랜치 번호는 1 이상의 정수여야 합니다.";
-  if (existingNos.includes(no)) return `트랜치 ${no}번이 이미 있습니다.`;
+  if (!Number.isInteger(no) || no < 1) return gsv(locale, "error.trancheNo");
+  if (existingNos.includes(no)) return gsv(locale, "error.trancheExists", { no });
   const amt = f.amount.trim() === "" ? NaN : Number(f.amount);
-  if (!Number.isFinite(amt) || amt <= 0) return "금액은 0보다 큰 숫자여야 합니다.";
-  if (f.currency.trim() && !/^[A-Z]{3}$/.test(f.currency.trim()))
-    return "통화는 KRW처럼 대문자 세 글자 코드여야 합니다.";
-  if (!f.releaseCondition.trim()) return "집행 조건을 입력하세요.";
+  if (!Number.isFinite(amt) || amt <= 0) return gsv(locale, "error.amount");
+  if (f.currency.trim() && !/^[A-Z]{3}$/.test(f.currency.trim())) return gsv(locale, "error.currency");
+  if (!f.releaseCondition.trim()) return gsv(locale, "error.releaseCondition");
   return null;
 }
 
@@ -175,23 +180,17 @@ export interface BalanceView {
 /** Sources = uses check wording (completion predicate: balanced and uses > 0). */
 export function balanceView(
   totals: { sources: number; uses: number; balanced: boolean } | undefined,
+  locale = "ko",
 ): BalanceView | null {
   if (!totals) return null;
   const diff = Math.round((totals.sources - totals.uses) * 10) / 10;
-  if (totals.sources === 0 && totals.uses === 0)
-    return {
-      balanced: false,
-      diff,
-      text: "조달·사용 항목이 아직 없습니다 — 사용 금액이 0보다 크고 조달과 같아야 S10이 완료됩니다.",
-    };
-  if (totals.balanced) return { balanced: true, diff, text: "조달 = 사용 — 균형" };
+  if (totals.sources === 0 && totals.uses === 0) return { balanced: false, diff, text: gsv(locale, "balance.empty") };
+  if (totals.balanced) return { balanced: true, diff, text: gsv(locale, "balance.balanced") };
+  const amount = formatNumber(Math.abs(diff), locale);
   return {
     balanced: false,
     diff,
-    text:
-      diff > 0
-        ? `조달이 사용보다 ${Math.abs(diff).toLocaleString("ko-KR")} 백만 KRW 많습니다 — S10 완료 요건 미충족`
-        : `조달이 사용보다 ${Math.abs(diff).toLocaleString("ko-KR")} 백만 KRW 부족합니다 — S10 완료 요건 미충족`,
+    text: gsv(locale, diff > 0 ? "balance.surplus" : "balance.shortfall", { amount }),
   };
 }
 

@@ -6,26 +6,28 @@
 // (design 2026-10-11-ui-label-and-mobile-table-sweep §4 — 무음 /deals 리다이렉트 제거).
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import { useAuth } from "../lib/auth-client.tsx";
 
 export function AdminGuard({ children }: { children: ReactNode }) {
+  const t = useTranslations("components.adminGuard");
   const { me, loading } = useAuth();
 
   if (loading || !me)
     return (
       <main>
-        <p role="status">불러오는 중...</p>
+        <p role="status">{t("loading")}</p>
       </main>
     );
   if (me.role !== "admin") {
     return (
       <main>
         <section className="status-page" role="alert">
-          <h1>관리자 권한이 필요합니다.</h1>
-          <p className="status-page-text">이 화면은 관리자 역할을 가진 사용자만 사용할 수 있습니다.</p>
+          <h1>{t("heading")}</h1>
+          <p className="status-page-text">{t("text")}</p>
           <p>
             <Link className="btn-ghost" href="/deals">
-              검토/안건 보드로 돌아가기
+              {t("backToBoard")}
             </Link>
           </p>
         </section>

@@ -209,8 +209,14 @@ describe("S8 tab restructure: 재무분석 → 대상회사 + 신규 재무분�
 
   test("stage-tabs carries 대상회사 (renamed) and the new 재무분석(bep) sub-tab", () => {
     const src = read("app/web-next/lib/stage-tabs.ts");
-    expect(src).toContain('label: "대상회사"');
-    expect(src).toContain('query: "bep", label: "재무분석"');
+    const koCatalog = JSON.parse(read("app/web-next/locales/ko.json")) as Record<string, any>;
+    expect(src).toContain('seg: "/wacc", label: "WACC"'); // static acronym stays inline
+    expect(src).toContain('query: "bep"');
+    expect(src).toContain('labelKey: tabKey("bep")');
+    expect(koCatalog.components.stageTabs.tab.bep).toBe("재무분석");
+    expect(src).toContain('query: "financial-model"');
+    expect(src).toContain('labelKey: tabKey("financialModel")');
+    expect(koCatalog.components.stageTabs.tab.financialAnalysis).toBe("대상회사");
     const goals = read("app/web-next/lib/business-goals-view.ts");
     expect(goals).toContain('"bep"');
     expect(goals).toContain('"financial-analysis", "bep", "params"');
