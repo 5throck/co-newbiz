@@ -64,6 +64,7 @@ async function call<T>(
     try {
       const res = await fetch(requestUrl(path, opts?.locale), {
         ...init,
+        ...(opts?.signal ? { signal: opts.signal } : {}),
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${requireToken()}`,

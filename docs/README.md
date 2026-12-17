@@ -32,6 +32,12 @@ For project identity and standards start at
 
 ## Highlights by Topic
 
+- **MCP contract improvements (2026-12-17)** — design **implemented (2026-12-17)**; [ADR-0234](adr/0234-mcp-contract-improvements.md) **Accepted (2026-12-17)** —
+  [`designs/2026-12-17-mcp-contract-improvements-design.md`](designs/2026-12-17-mcp-contract-improvements-design.md):
+  typed `body` schemas for all 63 body-bearing tools, `structuredContent` + `isError` on REST/MCP errors, tool annotations,
+  scope-aware `tools/list` and optional `CO_NEWBIZ_MCP_PROFILE`, plus `start_job`/`get_job`/`cancel_job` async jobs and six
+  capability wrappers over existing REST routes (`get_financial_analysis`, `get_proxy_chain`, `get_customer_risk`,
+  `get_compensation_gap`, `get_projection`, `generate_report`); MCP catalogue **126 tools**.
 - **S1 default evidence acquisition (implemented 2026-12-17)** — design and [ADR-0235](adr/0235-s1-default-evidence-acquisition.md):
   [`designs/2026-12-17-s1-default-evidence-acquisition-design.md`](designs/2026-12-17-s1-default-evidence-acquisition-design.md)
   makes the OT Security v20-grade evidence workflow the default for new S1 analyses and reruns (publisher-series acquisition,

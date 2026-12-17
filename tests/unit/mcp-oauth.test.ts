@@ -433,7 +433,12 @@ describe("no agent or service-account tokens (boundary #1)", () => {
       registerRoute.POST(
         new Request(`${ORIGIN}/api/oauth/register`, {
           method: "POST",
-          headers: { "Content-Type": "application/json", "cf-connecting-ip": ip, "x-forwarded-for": ip, [EDGE_HEADER]: EDGE_SECRET },
+          headers: {
+            "Content-Type": "application/json",
+            "cf-connecting-ip": ip,
+            "x-forwarded-for": ip,
+            [EDGE_HEADER]: EDGE_SECRET,
+          },
           body: JSON.stringify({ client_name: "Bot", redirect_uris: [REDIRECT], ...extra }),
         }),
       );
@@ -508,14 +513,15 @@ describe("Streamable HTTP /api/mcp", () => {
     await good.text();
   });
 
-  test("tools/list advertises the full set (decision tools as proposals only, no closure or kickoff); a read tool runs in-process", async () => {
+  test("tools/list is scope-aware on HTTP (read token sees only read tools; no closure or kickoff); a read tool runs in-process", async () => {
     const { access } = await issueTokens("alice", "read");
     const sid = await openSession(access);
     const list = await rpc(access, sid, "tools/list", {});
     const names = ((list.body?.result?.tools ?? []) as Array<{ name: string }>).map((t) => t.name);
     const { REGISTRY } = await import("../../mcp/co-newbiz/registry.ts");
-    expect(names).toHaveLength(REGISTRY.length);
-    expect(names).toContain("propose_gate_decision");
+    expect(names).toEqual(REGISTRY.filter((t) => t.scope === "read").map((t) => t.name));
+    expect(names).not.toContain("create_opportunity");
+    expect(names).not.toContain("propose_gate_decision");
     expect(names).not.toContain("record_gate_decision"); // removed alias (review L2)
     expect(names).not.toContain("create_route_decision");
     expect(names.filter((n) => /close|kickoff/.test(n))).toEqual([]);
@@ -615,7 +621,9 @@ describe("shared registry", () => {
   test("every registry tool's declared REST routes resolve in the in-process route table", async () => {
     const { REGISTRY } = await import("../../mcp/co-newbiz/registry.ts");
     for (const tool of REGISTRY) {
-      expect(tool.routes.length, `${tool.name} declares no routes`).toBeGreaterThan(0);
+      if (!/^(start|get|cancel)_job$/.test(tool.name)) {
+        expect(tool.routes.length, `${tool.name} declares no routes`).toBeGreaterThan(0);
+      }
       for (const route of tool.routes) {
         const path = route.split(" ")[1].replace(/\{\w+\}/g, "x1");
         expect(matchRoute(path), `${tool.name}: ${route}`).not.toBeNull();
@@ -632,7 +640,13 @@ function dcr(body: unknown, ip: string, headers: Record<string, string> = {}, ra
   return registerRoute.POST(
     new Request(`${ORIGIN}/api/oauth/register`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", "cf-connecting-ip": ip, "x-forwarded-for": ip, [EDGE_HEADER]: EDGE_SECRET, ...headers },
+      headers: {
+        "Content-Type": "application/json",
+        "cf-connecting-ip": ip,
+        "x-forwarded-for": ip,
+        [EDGE_HEADER]: EDGE_SECRET,
+        ...headers,
+      },
       body: raw ? (body as string) : JSON.stringify(body),
     }),
   );
@@ -851,7 +865,11 @@ describe("client IP for rate limiting (CO_NEWBIZ_TRUST_PROXY_HEADERS)", () => {
     const { clientIp } = await import("../../app/web-next/lib/mcp/request-meta.ts");
     const req = (h: Record<string, string>) => new Request(ORIGIN, { headers: h });
     // Trust flag on (whole file): CF wins, a spoofed XFF is ignored.
-    expect(clientIp(req({ "cf-connecting-ip": "203.0.113.9", "x-forwarded-for": "1.1.1.1, 2.2.2.2", [EDGE_HEADER]: EDGE_SECRET }))).toBe("203.0.113.9");
+    expect(
+      clientIp(
+        req({ "cf-connecting-ip": "203.0.113.9", "x-forwarded-for": "1.1.1.1, 2.2.2.2", [EDGE_HEADER]: EDGE_SECRET }),
+      ),
+    ).toBe("203.0.113.9");
     expect(clientIp(req({ "x-forwarded-for": "1.1.1.1" }))).toBe("untrusted-direct");
     // Trust flag off: neither header can mint a bucket.
     delete process.env[TRUST_ENV];
