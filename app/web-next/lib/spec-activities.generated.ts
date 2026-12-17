@@ -5,7 +5,7 @@
 // this projection mirrors the spec.)
 import type { SpecStage } from "./spec-activities.ts";
 
-export const SPEC_VERSION = "2.23.0";
+export const SPEC_VERSION = "2.23.1";
 export const SPEC_STAGES: SpecStage[] = [
   {
     "id": "S1",
@@ -500,6 +500,7 @@ export const SPEC_STAGES: SpecStage[] = [
         "skills": [
           "growth-projection-modeling",
           "investment-feasibility-modeling",
+          "comparable-case-research",
           "target-costing-analysis",
           "financial-statement-analysis",
           "antitrust-screening",

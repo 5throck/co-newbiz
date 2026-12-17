@@ -1464,7 +1464,9 @@ export async function recordBusinessCaseParams(
     throw new Error("use the human-only ev-band route");
   }
   if (workingCapital !== undefined) {
-    workingCapital.forEach((v, i) => put(`bc.working_capital_outflow_krw_m.y${i + 1}`, v));
+    workingCapital.forEach((v, i) => {
+      put(`bc.working_capital_outflow_krw_m.y${i + 1}`, v);
+    });
     put("bc.working_capital_outflow_count", workingCapital.length);
   }
   if (customRates) {

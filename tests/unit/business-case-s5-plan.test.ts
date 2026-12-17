@@ -50,7 +50,12 @@ function baseParams(basis: BusinessCaseParams["investmentBasis"]): BusinessCaseP
   return { ...resolveBusinessCaseParamsDefaults(), investmentBasis: basis };
 }
 
-function inputsFor(basis: BusinessCaseParams["investmentBasis"], withPlan: boolean, overrides?: Partial<CaseInputs>): CaseInputs {  return {
+function inputsFor(
+  basis: BusinessCaseParams["investmentBasis"],
+  withPlan: boolean,
+  overrides?: Partial<CaseInputs>,
+): CaseInputs {
+  return {
     projectId: "01TESTPROJECT0000000000",
     marketSizeKrwM: 100000,
     anchorGrowth: 0.03,
@@ -154,7 +159,9 @@ describe("resolveS5InvestmentPlan", () => {
 
 describe("s5_plan cash flows", () => {
   test("golden: the ratio path is bit-identical with or without a plan present", () => {
-    expect(deterministicCashflows(inputsFor("ratio", true), "base")).toEqual(deterministicCashflows(inputsFor("ratio", false), "base"));
+    expect(deterministicCashflows(inputsFor("ratio", true), "base")).toEqual(
+      deterministicCashflows(inputsFor("ratio", false), "base"),
+    );
   });
 
   test("plan-year alignment: year n carries plan year n's capex (2026-10-19 decider direction — same years as the S5 table)", () => {
@@ -169,7 +176,10 @@ describe("s5_plan cash flows", () => {
     // flow2 carries plan year 2's capex (300): compare against the same flow with
     // the plan's year-2 capex zeroed — the difference must be exactly 300.
     const noY2Capex = [500, 0, 0, 0, 0];
-    const shifted = deterministicCashflows(inputsFor("s5_plan", true, { s5Plan: planOf({ capexByYear: noY2Capex }) }), "base");
+    const shifted = deterministicCashflows(
+      inputsFor("s5_plan", true, { s5Plan: planOf({ capexByYear: noY2Capex }) }),
+      "base",
+    );
     expect(planFlows[2] - shifted[2]).toBeCloseTo(-300, 8);
   });
 
@@ -233,7 +243,9 @@ resetDb();
 runMigrations(PARAMS_DB_PATH);
 const paramsDb = getDb(PARAMS_DB_PATH);
 const { ulid } = await import("../../db/lib/ulid.ts");
-const { recordBusinessCaseParams, resolveBusinessCaseParams } = await import("../../app/web-next/lib/business-case-generator.ts");
+const { recordBusinessCaseParams, resolveBusinessCaseParams } = await import(
+  "../../app/web-next/lib/business-case-generator.ts"
+);
 const { promoteOpportunity } = await import("../../db/repositories/project.repository.ts");
 
 const NOW = new Date().toISOString();
@@ -244,25 +256,32 @@ paramsDb.run(
   "INSERT INTO app_user (id, user_id, role, status, password_salt, password_hash, password_iterations, created_at) VALUES (?,?,?,?,?,?,?,?)",
   [ulid(), ACTOR, "analyst", "active", "salt", "hash", 1, NOW],
 );
-paramsDb.run(
-  "INSERT INTO opportunity (id, name, market_scope, status, created_by, created_at) VALUES (?,?,?,?,?,?)",
-  [OP_ID, "투자비 기준 검증", "산업 테스트", "selected", ACTOR, NOW],
-);
+paramsDb.run("INSERT INTO opportunity (id, name, market_scope, status, created_by, created_at) VALUES (?,?,?,?,?,?)", [
+  OP_ID,
+  "투자비 기준 검증",
+  "산업 테스트",
+  "selected",
+  ACTOR,
+  NOW,
+]);
 paramsDb.run(
   "INSERT INTO route_decision (id, opportunity_id, track, rationale, alternatives_considered, decided_by, decided_at, is_current) VALUES (?,?,?,?,?,?,?,1)",
   [ulid(), OP_ID, "greenfield", "test route", "M&A 대안 검토 후 제외", ACTOR, NOW],
 );
 for (const gate of ["screening", "pre_fs"]) {
-  paramsDb.run("INSERT INTO gate_decision (id, entity_type, entity_id, gate, decision, rationale, decided_by, decided_at) VALUES (?,?,?,?,?,?,?,?)", [ulid(), "opportunity", OP_ID, gate, "go", "test", ACTOR, NOW]);
+  paramsDb.run(
+    "INSERT INTO gate_decision (id, entity_type, entity_id, gate, decision, rationale, decided_by, decided_at) VALUES (?,?,?,?,?,?,?,?)",
+    [ulid(), "opportunity", OP_ID, gate, "go", "test", ACTOR, NOW],
+  );
 }
 paramsDb.run(
   "INSERT INTO greenfield_assessment (id, opportunity_id, entry_strategy, alternatives_considered, rationale, created_by, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)",
   [ulid(), OP_ID, "직접 진출", "M&A 대안 검토", "test", ACTOR, NOW, NOW],
 );
-paramsDb.run(
-  "UPDATE opportunity SET capability_gap_json = ? WHERE id = ?",
-  [JSON.stringify({ rows: [{ id: "gap-1", capability: "g1", resolution: "hire" }], updatedAt: NOW }), OP_ID],
-);
+paramsDb.run("UPDATE opportunity SET capability_gap_json = ? WHERE id = ?", [
+  JSON.stringify({ rows: [{ id: "gap-1", capability: "g1", resolution: "hire" }], updatedAt: NOW }),
+  OP_ID,
+]);
 const PARAMS_PROJECT_ID = promoteOpportunity(OP_ID, { promotedBy: ACTOR, needToKnowBasis: "s5 plan test" }).project.id;
 
 afterAll(() => {
@@ -289,7 +308,11 @@ describe("bc.investment_basis persistence", () => {
       const p = resolveBusinessCaseParams(paramsDb, PARAMS_PROJECT_ID);
       expect(p.investmentBasis).toBe(basis);
       expect(p.investmentBasisSource).toContain("사용자 확정");
-      const raw = paramsDb.query("SELECT a.value AS value FROM assumption a JOIN run r ON r.id = a.run_id WHERE r.project_id = ? AND a.assumption_key = 'bc.investment_basis' ORDER BY a.rowid DESC LIMIT 1").get(PARAMS_PROJECT_ID) as { value: number };
+      const raw = paramsDb
+        .query(
+          "SELECT a.value AS value FROM assumption a JOIN run r ON r.id = a.run_id WHERE r.project_id = ? AND a.assumption_key = 'bc.investment_basis' ORDER BY a.rowid DESC LIMIT 1",
+        )
+        .get(PARAMS_PROJECT_ID) as { value: number };
       expect(raw.value).toBe(code);
     }
   });
@@ -364,12 +387,18 @@ describe("bc.investment_basis persistence", () => {
       });
     const prior = resolveBusinessCaseParams(paramsDb, PARAMS_PROJECT_ID).profitTaxMode;
     await expect(save({ profit_tax_mode: 2, corporate_profit_tax_pct: 18 })).rejects.toThrow();
-    await expect(save({ profit_tax_mode: 2, corporate_profit_tax_pct: 18, local_corporate_profit_tax_pct: 101 })).rejects.toThrow();
+    await expect(
+      save({ profit_tax_mode: 2, corporate_profit_tax_pct: 18, local_corporate_profit_tax_pct: 101 }),
+    ).rejects.toThrow();
     expect(resolveBusinessCaseParams(paramsDb, PARAMS_PROJECT_ID).profitTaxMode).toBe(prior);
     await save({ profit_tax_mode: 2, corporate_profit_tax_pct: 18, local_corporate_profit_tax_pct: 0 });
     const resolved = resolveBusinessCaseParams(paramsDb, PARAMS_PROJECT_ID);
     expect(resolved.profitTaxMode).toBe(2);
-    expect(resolved.customProfitTaxRates).toEqual({ nationalPct: 18, localPct: 0, rationale: "Documented non-Korean forecast rates" });
+    expect(resolved.customProfitTaxRates).toEqual({
+      nationalPct: 18,
+      localPct: 0,
+      rationale: "Documented non-Korean forecast rates",
+    });
   });
 
   test("s5PlanHorizonYears mirrors the latest greenfield_cost model horizon", () => {

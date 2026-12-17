@@ -120,6 +120,21 @@ bun scripts/co-newbiz/cleanup-demo-data.ts [--db-path <path>] [--apply] [--backu
 - **라이브 정리 기록.** 라이브 정리는 2026-12-15에 백업 `db/backups/co-newbiz.sqlite.2026-12-15T10-07-27-977Z.bak`과 함께 실행했다. `[시연] 발전소 OT 보안` 산업은 의도적으로 남겼다. 백업에서 되돌리는 절차는 백업·복원 런북(`docs/runbooks/backup-restore_ko.md`)을 따른다.
 - **시드 CLI 보호.** v1.17.3부터 `scripts/co-newbiz/seed-s1-s12-demo.ts`의 CLI는 `--db-path <path>` 또는 `--allow-live`를 주지 않으면 기본 라이브 데이터베이스에 시드하지 않도록 거부한다. 라이브러리 함수는 그대로다.
 
+### 3.6 S8 읽기 전용 검토 자동화
+
+S8 검토 도구 묶음은 운영자와 검토자를 위한 읽기 전용 결정 지원이다. 데이터베이스를 읽는 명령은 SQLite를 읽기 전용으로 열며 가정·채택·게이트 판정·정산을 쓰지 않는다. 저장소 루트에서 실행한다.
+
+| 명령 | 보고 내용 |
+|---|---|
+| `bun scripts/co-newbiz/s8-compare.ts --project <id> --growth 0.094,0.128,0.179` | 확정 NPV/IRR/할인 회수기간, 세금·운전자본 행. `--sensitivity`는 p05를 성장 분산과 환율로 분해하고, `--breakeven`은 p05=0 조건을, `--reconcile`은 저장된 시나리오 행과 현재 입력을 비교하며, `--iterations N`은 같은 시드를 다른 표본 수로 다시 확인한다. |
+| `bun scripts/co-newbiz/s5-staffing-check.ts --project <id>`(또는 `--opportunity <id>`) | 인력 계획 점검: 급여·부대비용·출처 누락, 값 없는 인원, 인원 감소, 중복 라벨, 수작업 인건비 중복. |
+| `bun scripts/co-newbiz/gate-precheck.ts --project <id> --gate <gate>` | 하드 차단 요인, 사람이 남겨야 할 확인 항목, 미평가 중단 기준, 누락 검증자, 면제 불가 미해소 항목, WACC 상태. `--actor`를 생략하면 활성 프로젝트 구성원을 자동 선택한다. |
+| `bun scripts/co-newbiz/wacc-tax-check.ts --project <id>` | WACC·허들 확정, CAPM 구성요소 재계산 차이, 한국 법정 세율 구간 합치, WACC 세율 가정 점검. |
+| `bun scripts/co-newbiz/staleness-report.ts --project <id>` | S2 진입시장 체인 해시·미러 정합성, S5 고정 참조 오래됨, S8 시나리오 재계산 정합성. |
+| `bun scripts/co-newbiz/execution-brief.ts --project <id>` | 읽기 전용 프로젝트 스냅샷으로 만든 표시가 붙은 실행 브리프 초안. |
+
+점검에서 문제를 찾으면 명령은 0이 아닌 종료 코드를 낸다. 출력은 보고서이며 자동 수정이 아니다. 게이트 결정·채택·가정 변경은 사람이 기록한다. 입력과 시드가 같으면 같은 백분위가 나오므로 결과를 인용할 때 시드와 반복 수를 함께 적는다.
+
 ## 4. 접근 제어 (운영자 대상)
 
 인간 운영자가 실행하는 CLI도 여전히 실제 `project_member` 컨텍스트로 해석된다(운영자 계정 또는 감사되는 `--as-user` 플래그) — **need-to-know에 면제되는 신뢰된 운영자는 존재하지 않는다**(미팅 M7-1 D-M7-1... / M7 D-M7-1). 로컬 CLI 접근을 우회로 취급하지 말 것.

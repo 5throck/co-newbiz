@@ -32,6 +32,19 @@ For project identity and standards start at
 
 ## Highlights by Topic
 
+- **S8 working capital, profit tax and review automation toolkit (2026-12-17)** — designs **implemented (2026-12-17)** —
+  [`designs/2026-12-17-s8-working-capital-cash-flows-design.md`](designs/2026-12-17-s8-working-capital-cash-flows-design.md)
+  (working-capital schedule `bc.working_capital_outflow_krw_m.yN` up to 50 signed KRW-million values from Y1, no implicit
+  terminal release; opt-in `bc.profit_tax_mode` 0/1/2 with the 2026 Korean ordinary domestic corporation national + local
+  bands or paired custom rates; 40/70/75/80/85% utilization default with an 85% later-year cap and preserved blank positions;
+  deterministic NPV labelled separately from stochastic p05/p50/p95) and
+  [`designs/2026-12-17-s8-automation-toolkit-design.md`](designs/2026-12-17-s8-automation-toolkit-design.md)
+  (read-only decision-support CLIs: `s8-compare.ts` `--sensitivity`/`--breakeven`/`--reconcile`/`--iterations`,
+  `s5-staffing-check.ts`, `gate-precheck.ts`, `wacc-tax-check.ts`, `staleness-report.ts`, `execution-brief.ts`); specs implemented,
+  no schema or gate change, human gate/adoption authority unchanged. Surfaces refreshed: `docs/co-newbiz.context.md`,
+  `docs/planning/co-newbiz-implementation-history.md`, `docs/architecture/{ui-spec,api-spec,openapi.yaml,mcp-integration.md}`,
+  business and operations manuals (en/ko), wiki S8 pages and the Flow Console blueprint (flow.spec v2.23.1 —
+  `business-case-modeling` lists `comparable-case-research`).
 - **Identity & standards** — [`context.md`](context.md),
   [`co-newbiz.context.md`](co-newbiz.context.md),
   [`VERSION_MANIFEST.md`](VERSION_MANIFEST.md)
