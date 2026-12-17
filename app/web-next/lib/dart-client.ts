@@ -68,6 +68,11 @@ export interface DartFinancials {
 const BASE = "https://opendart.fss.or.kr/api";
 
 import { formatPct } from "./format.ts";
+import { catalogText } from "./localization/prose.ts";
+
+function dc(locale: string, suffix: string, params: Record<string, string | number> = {}): string {
+  return catalogText(locale, `components.dartClient.${suffix}`, params);
+}
 import { loadRootEnvPipelineKeys } from "./llm.ts";
 import { type CreditInputItem, extractCreditInputItems } from "../../../db/lib/dart-financial-accounts.ts";
 
@@ -137,7 +142,7 @@ export async function dartFetch(url: string, opts: DartFetchOptions = {}): Promi
       releaseSlot();
     }
   }
-  throw new Error("DART 요청 제한 초과 — 백오프 후에도 실패했습니다.");
+  throw new Error("DART rate limit exceeded — retries after backoff failed.");
 }
 
 /** OpenDART JSON 응답 전용 파서 — HTML 차단 페이지를 명확한 오류로 변환, status 020 백오프. */
@@ -330,13 +335,14 @@ export function parseCorpXml(buf: Buffer): CorpRow[] {
 // 고유번호 디렉터리는 변경이 드물다 — 30일 TTL (만료돼도 stale-while-revalidate로 검색 유지)
 const CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
-async function loadCorpRows(opts: { forceRefresh?: boolean } = {}): Promise<CorpRowsResult> {
+async function loadCorpRows(opts: { forceRefresh?: boolean; locale?: string } = {}): Promise<CorpRowsResult> {
+  const locale = opts.locale ?? "ko";
   if (!opts.forceRefresh && corpRowsCache) return { rows: corpRowsCache, stale: false, error: null, results: [] };
   const cache = readCache();
   const fresh = !!cache && Date.now() - Date.parse(cache.fetched_at) < CACHE_TTL_MS;
   if (!opts.forceRefresh && cache && fresh) { corpRowsCache = cache.rows; return { rows: cache.rows, stale: false, error: null, results: [] }; }
   const key = apiKey();
-  if (!key) return { rows: cache?.rows ?? [], stale: !!cache, error: "DART_API_KEY 미구성", results: [] };
+  if (!key) return { rows: cache?.rows ?? [], stale: !!cache, error: dc(locale, "error.apiKeyMissing"), results: [] };
   // eslint-disable-next-line @typescript-eslint/no-require-imports -- node built-ins only
   const { mkdtempSync, rmSync } = require("node:fs") as typeof import("node:fs");
   // eslint-disable-next-line @typescript-eslint/no-require-imports -- node built-ins only
@@ -344,7 +350,7 @@ async function loadCorpRows(opts: { forceRefresh?: boolean } = {}): Promise<Corp
   // eslint-disable-next-line @typescript-eslint/no-require-imports -- node built-ins only
   const { join } = require("node:path") as typeof import("node:path");
   const tmp = mkdtempSync(join(tmpdir(), "dart-"));
-  let downloadError = "DART 응답 파싱 실패";
+  let downloadError = dc(locale, "error.parseFailed");
   try {
         // 주의 — 엔드포인트는 corpCode.xml(.zip이 아님; .zip은 HTML 차단 페이지 반환).
     const res = await dartFetch(`${BASE}/corpCode.xml?crtfc_key=${encodeURIComponent(key)}`, { timeoutMs: 60_000, accept: "any" });
@@ -372,14 +378,18 @@ export async function findCorpCode(companyName: string): Promise<string | null> 
   return rows.find((r) => r.corp_name === q)?.corp_code ?? rows.find((r) => r.corp_name.includes(q))?.corp_code ?? null;
 }
 
-export async function searchCorpCodesWithMeta(query: string, limit = 8): Promise<CorpRowsResult & { results: CorpRow[] }> {
+export async function searchCorpCodesWithMeta(
+  query: string,
+  limit = 8,
+  locale = "ko",
+): Promise<CorpRowsResult & { results: CorpRow[] }> {
   const key = apiKey();
-  if (!key) return { rows: [], stale: false, error: "DART_API_KEY 미구성", results: [] };
+  if (!key) return { rows: [], stale: false, error: dc(locale, "error.apiKeyMissing"), results: [] };
   const q = query.trim();
   if (!q) return { rows: [], stale: false, error: null, results: [] };
 
   // 목록 캐시(전체 고유번호)가 있으면 메모리에서 이름 매칭 — 호출 예산을 소모하지 않는다.
-  const { rows: bulk, stale, error: bulkError } = await loadCorpRows();
+  const { rows: bulk, stale, error: bulkError } = await loadCorpRows({ locale });
   if (bulk.length > 0) {
     const exact = bulk.filter((r) => r.corp_name === q);
     const partial = bulk.filter((r) => r.corp_name !== q && r.corp_name.includes(q));
@@ -409,13 +419,13 @@ export async function searchCorpCodesWithMeta(query: string, limit = 8): Promise
     } catch { /* 공시 목록 보완 검색 실패는 치명적이지 않다 */ }
   }
   if (results.length === 0 && lastStatus && lastStatus !== "000") {
-    return { rows: [], stale, error: `DART 검색 결과가 없습니다 (status ${lastStatus})`, results: [] };
+    return { rows: [], stale, error: dc(locale, "error.searchNoResults", { status: lastStatus }), results: [] };
   }
   return { rows: [], stale, error: stale ? bulkError : null, results };
 }
 
-export async function searchCorpCodes(query: string, limit = 8): Promise<CorpRow[]> {
-  return (await searchCorpCodesWithMeta(query, limit)).results;
+export async function searchCorpCodes(query: string, limit = 8, locale = "ko"): Promise<CorpRow[]> {
+  return (await searchCorpCodesWithMeta(query, limit, locale)).results;
 }
 
 /**
@@ -431,11 +441,11 @@ export interface CorpResolution {
   note?: string;
 }
 
-export async function resolveCorpCode(name: string): Promise<CorpResolution> {
+export async function resolveCorpCode(name: string, locale = "ko"): Promise<CorpResolution> {
   const q = name.trim();
   if (!q) return { corpCode: null, corpName: null, resolvedVia: "none", validated: null };
   // ① bulk 목록
-  const bulk = await searchCorpCodesWithMeta(q, 5);
+  const bulk = await searchCorpCodesWithMeta(q, 5, locale);
   const bulkHit = bulk.results.find((r) => r.corp_name === q) ?? bulk.results[0];
   if (bulkHit) {
     const v = await validateCorpCode(bulkHit.corp_code, q);
@@ -446,7 +456,13 @@ export async function resolveCorpCode(name: string): Promise<CorpResolution> {
   const candidates = await webFallbackCorpCodes(q, 5);
   const validated = candidates.find((c) => c.validated === true);
   if (validated) return { corpCode: validated.corp_code, corpName: validated.corp_name ?? q, resolvedVia: "web", validated: true };
-  return { corpCode: null, corpName: null, resolvedVia: "none", validated: false, note: `폴백 후보 ${candidates.length}건이 검증 통과 못함` };
+  return {
+    corpCode: null,
+    corpName: null,
+    resolvedVia: "none",
+    validated: false,
+    note: dc(locale, "error.fallbackNotValidated", { n: candidates.length }),
+  };
 }
 
 /**
@@ -531,12 +547,21 @@ export function checkSummation(items: Array<{ name: string; value: number }>): b
  *  문자열을 갖지 않도록). out.error는 전 연도 무실과일 때만 설정된다(기존 규율 유지). */
 export async function fetchFinancials(
   corpCode: string,
-  opts: { years?: number; /** ADR-0199: exact business years to fetch (same CFS-then-BFS rule per year); overrides `years`. */ fiscalYears?: number[] } = {},
+  opts: {
+    years?: number;
+    /** ADR-0199: exact business years to fetch (same CFS-then-BFS rule per year); overrides `years`. */
+    fiscalYears?: number[];
+    locale?: string;
+  } = {},
 ): Promise<DartFinancials> {
+  const locale = opts.locale ?? "ko";
   const key = apiKey();
   const yearlyAgg: NonNullable<DartFinancials["yearly"]> = [];
   const out: DartFinancials = { corpCode, found: false, items: [], yearly: yearlyAgg };
-  if (!key) { out.error = "DART_API_KEY 미구성"; return out; }
+  if (!key) {
+    out.error = dc(locale, "error.apiKeyMissing");
+    return out;
+  }
   const latest = new Date().getFullYear() - 1; // latest complete business year
   const yearsToFetch = Math.min(Math.max(opts.years ?? 1, 1), 5);
   const yearList: number[] =
@@ -596,7 +621,7 @@ export async function fetchFinancials(
       }
       // P2-5: 합산 검증
       const sum = checkSummation([...byName.entries()].map(([name, value]) => ({ name, value })));
-      if (sum === false) integrityNotes.push(`${year}: 자산총계 ≠ 부채총계+자본총계 (±1% 초과) — 해당 연도 수치 신뢰도 하향`);
+      if (sum === false) integrityNotes.push(dc(locale, "error.integrityNote", { year }));
       // ADR-0208 slice 3: extra credit-input facts. Computed from the same block; they never decide "ok".
       const extra = yearlyItems.length > 0 ? extractCreditInputItems(json.list) : [];
       return { ok: yearlyItems.length > 0, status: json.status ?? "000", items: yearlyItems, extra };
@@ -622,7 +647,7 @@ export async function fetchFinancials(
     if (!chosen) {
       // lastError 규율(v1.3.0): 두 기준 모두 무실과인 연도에서만 기록 — 부분 성공
       // 회차가 에러처럼 보이는 문자열을 갖지 않도록 한다.
-      lastError = `DART CFS ${cfs.status}/BFS ${bfsStatus} — ${year}년 사업보고서 미제출 또는 코드 오류`;
+      lastError = dc(locale, "error.yearMissing", { cfs: cfs.status, bfs: bfsStatus ?? "null", year });
       // ADR-0199: DART answered with "no data" (013, or 000 without wanted accounts) on both bases = not filed;
       // anything else (thrown, HTTP, parse, key/limit statuses) is an error that must not advance freshness.
       const answered = (st: string | null) => st === "013" || st === "000";
@@ -652,7 +677,7 @@ export async function fetchFinancials(
     const first = perYearBases[0];
     const uniform = perYearBases.every((b) => b === first);
     out.fsDiv = uniform && first ? first : "mixed";
-    out.fsDivLabel = out.fsDiv === "CFS" ? "연결재무제표" : out.fsDiv === "BFS" ? "개별재무제표" : "연결·개별 혼합 (연도별 기준 상이)";
+    out.fsDivLabel = dc(locale, `fsDiv.${out.fsDiv}`);
   }
   if (integrityNotes.length > 0) { out.integrity = "warning"; out.integrityNotes = integrityNotes; } else { out.integrity = anyFound ? "ok" : null; }
   if (!anyFound) out.error = lastError ?? "DART lookup failed — check the corp_code";
@@ -666,13 +691,9 @@ export interface DisclosurePreset {
   label: string;
 }
 
-export const DISCLOSURE_PRESETS: DisclosurePreset[] = [
-  { key: "recent", label: "최근 공시" },
-  { key: "business", label: "사업보고서" },
-  { key: "amendment", label: "정정공시" },
-  { key: "audit", label: "감사 관련" },
-  { key: "capital", label: "자본변동" },
-];
+export const DISCLOSURE_PRESETS: DisclosurePreset[] = (["recent", "business", "amendment", "audit", "capital"] as const).map(
+  (key) => ({ key, label: dc("ko", `preset.${key}`) }),
+);
 
 export interface DisclosureRow {
   rcept_no: string;
@@ -696,9 +717,10 @@ export async function searchDisclosures(
   preset: DisclosurePreset["key"] = "recent",
   limit = 20,
   months = 12,
+  locale = "ko",
 ): Promise<{ found: boolean; disclosures: DisclosureRow[]; error?: string }> {
   const key = apiKey();
-  if (!key) return { found: false, disclosures: [], error: "DART_API_KEY 미구성" };
+  if (!key) return { found: false, disclosures: [], error: dc(locale, "error.apiKeyMissing") };
   try {
     const disclosures: DisclosureRow[] = [];
     const keywords = PRESET_KEYWORDS[preset];
@@ -728,7 +750,7 @@ export async function searchDisclosures(
     }
     return { found: disclosures.length > 0, disclosures };
   } catch (err) {
-    return { found: false, disclosures: [], error: err instanceof Error ? err.message : "공시 검색 실패" };
+    return { found: false, disclosures: [], error: err instanceof Error ? err.message : dc(locale, "error.disclosureSearch") };
   }
 }
 
@@ -781,7 +803,7 @@ export async function listDisclosuresSince(
   endDe: string,
 ): Promise<{ complete: boolean; rows: DartListRow[]; error?: string }> {
   const key = apiKey();
-  if (!key) return { complete: false, rows: [], error: "DART_API_KEY 미구성" };
+  if (!key) return { complete: false, rows: [], error: dc("ko", "error.apiKeyMissing") };
   const rows: DartListRow[] = [];
   try {
     for (let pageNo = 1; pageNo <= LIST_PAGE_CAP; pageNo++) {
@@ -815,7 +837,7 @@ export async function listDisclosuresSince(
     }
     return { complete: false, rows, error: "DART list page cap reached" };
   } catch (err) {
-    return { complete: false, rows, error: err instanceof Error ? err.message : "공시 목록 조회 실패" };
+    return { complete: false, rows, error: err instanceof Error ? err.message : dc("ko", "error.listFetch") };
   }
 }
 
@@ -935,16 +957,22 @@ export interface ShareholderSignal {
   error?: string;
 }
 
-export async function getShareholderSignal(corpCode: string): Promise<ShareholderSignal> {
+export async function getShareholderSignal(corpCode: string, locale = "ko"): Promise<ShareholderSignal> {
   const key = apiKey();
-  if (!key) return { available: false, summary: "DART 미구성", holders: [], error: "DART_API_KEY 미구성" };
+  if (!key)
+    return {
+      available: false,
+      summary: dc(locale, "error.shareholderUnconfigured"),
+      holders: [],
+      error: dc(locale, "error.apiKeyMissing"),
+    };
   try {
     const json = await dartJson<{ status?: string; list?: Array<{ holder_nm?: string; stkqy_irds_stkrt?: string; change_cause?: string; rpt_dtm?: string }> }>(
       `${BASE}/majorshareholders.json?crtfc_key=${encodeURIComponent(key)}&corp_code=${encodeURIComponent(corpCode)}`,
     );
     const rows = (json.list ?? []).filter((h) => h.holder_nm);
     if (json.status !== "000" || rows.length === 0) {
-      return { available: false, summary: "대량보유 보고 없음 — 지분 구조 이슈 없음(5% 룰 기준)", holders: [] };
+      return { available: false, summary: dc(locale, "error.shareholderNone"), holders: [] };
     }
     const holders = rows.slice(0, 5).map((h) => ({
       holder: (h.holder_nm ?? "").trim(),
@@ -953,10 +981,19 @@ export async function getShareholderSignal(corpCode: string): Promise<Shareholde
       report_dt: h.rpt_dtm?.slice(0, 8) || undefined,
     }));
     const top = holders[0];
-    const summary = `최대 대량보유자 ${top.holder} ${formatPct(top.ratio, { unit: "percent" })} — 보고 ${holders.length}건`;
+    const summary = dc(locale, "error.shareholderSummary", {
+      holder: top.holder,
+      ratio: formatPct(top.ratio, { unit: "percent" }),
+      count: holders.length,
+    });
     return { available: true, summary, holders };
   } catch (err) {
-    return { available: false, summary: "조회 실패", holders: [], error: err instanceof Error ? err.message : "지분 조회 실패" };
+    return {
+      available: false,
+      summary: dc(locale, "error.shareholderLookupFailed"),
+      holders: [],
+      error: err instanceof Error ? err.message : dc(locale, "error.shareholderFetch"),
+    };
   }
 }
 
@@ -972,15 +1009,15 @@ export interface DisclosureText {
 
 const MAX_DOCUMENT = 20 * 1024 * 1024;
 
-export async function fetchDisclosureText(rceptNo: string): Promise<DisclosureText> {
+export async function fetchDisclosureText(rceptNo: string, locale = "ko"): Promise<DisclosureText> {
   const key = apiKey();
-  if (!key) return { available: false, rcept_no: rceptNo, error: "DART_API_KEY 미구성" };
+  if (!key) return { available: false, rcept_no: rceptNo, error: dc(locale, "error.apiKeyMissing") };
   try {
     const res = await dartFetch(`${BASE}/document.xml?crtfc_key=${encodeURIComponent(key)}&rcept_no=${encodeURIComponent(rceptNo)}`, { timeoutMs: 60_000, accept: "any" });
     if (!res.ok) return { available: false, rcept_no: rceptNo, error: `DART HTTP ${res.status}` };
     const buf = Buffer.from(await res.arrayBuffer());
     if (!(buf.length > 4 && buf[0] === 0x50 && buf[1] === 0x4b)) {
-      return { available: false, rcept_no: rceptNo, error: "원문이 ZIP이 아닙니다(HWP 바이너리 등) — OCR 후속 경로 필요" };
+      return { available: false, rcept_no: rceptNo, error: dc(locale, "error.notZip") };
     }
     // eslint-disable-next-line @typescript-eslint/no-require-imports -- node built-ins only
     const { inflateRawSync } = require("node:zlib") as typeof import("node:zlib");
@@ -1005,11 +1042,11 @@ export async function fetchDisclosureText(rceptNo: string): Promise<DisclosureTe
         if (decoded) { xml = decoded; break; }
       } catch { /* 다음 중앙 디렉터리 항목 시도 */ }
     }
-    if (!xml) return { available: false, rcept_no: rceptNo, error: "XML 원문 추출 실패" };
+    if (!xml) return { available: false, rcept_no: rceptNo, error: dc(locale, "error.xmlExtract") };
     // XML 태그 제거 — 원문 텍스트만 남긴다 (상한 500k 문자).
     const text = xml.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 500_000);
     return { available: text.length > 0, rcept_no: rceptNo, text, truncated: text.length >= 500_000 };
   } catch (err) {
-    return { available: false, rcept_no: rceptNo, error: err instanceof Error ? err.message : "원문 조회 실패" };
+    return { available: false, rcept_no: rceptNo, error: err instanceof Error ? err.message : dc(locale, "error.textFetch") };
   }
 }

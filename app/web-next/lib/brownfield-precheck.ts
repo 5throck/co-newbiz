@@ -5,6 +5,8 @@
 // 스크리닝 판정에 맞지 않아 폐기하고, 근거 강도를 반영한 5단으로 세분화한다.
 // "insufficient(근거 부족)"를 정식 판정으로 넣어 LLM이 근거가 얇은 항목을
 // 생략하는 대신 반드시 무언가를 답하게 한다 — 커버리지와 정직함을 동시에.
+import { catalogText } from "./localization/prose.ts";
+
 export const SCREENING_VERDICT_KEYS = ["confirmed", "probable", "partial", "unfulfilled", "insufficient"] as const;
 export type ScreeningVerdict = (typeof SCREENING_VERDICT_KEYS)[number] | "pending";
 
@@ -47,7 +49,7 @@ export const KNOCKOUT_IDS = new Set(["t-01", "t-02", "t-03", "t-04", "t-05"]);
  *   보류 — 근거 부족 — Part 1에 근거 부족/미판정이 남음 (추가 확인 필요)
  *   조건부 추천    — Part 1에 부분 충족이 있고 나머지는 충족
  *   추천           — Part 1 전 항목 충족(명확/추정) */
-export function precheckRecommendation(states: Record<string, string>): { label: string; cls: string } {
+export function precheckRecommendation(states: Record<string, string>, locale = "ko"): { label: string; cls: string } {
   let fail = false;
   let open = false;
   let partial = false;
@@ -57,10 +59,11 @@ export function precheckRecommendation(states: Record<string, string>): { label:
     if (v === "pending" || v === "insufficient") open = true;
     if (v === "partial") partial = true;
   }
-  if (fail) return { label: "제외 검토", cls: "status-red" };
-  if (open) return { label: "보류 — 근거 부족", cls: "status-amber" };
-  if (partial) return { label: "조건부 추천", cls: "status-amber" };
-  return { label: "추천", cls: "status-green" };
+  const r = (suffix: string) => catalogText(locale, `components.brownfieldPrecheck.recommendation.${suffix}`);
+  if (fail) return { label: r("excluded"), cls: "status-red" };
+  if (open) return { label: r("hold"), cls: "status-amber" };
+  if (partial) return { label: r("conditional"), cls: "status-amber" };
+  return { label: r("recommend"), cls: "status-green" };
 }
 
 /** 판정 select의 칩 색상 — 충족 계열 초록, 부분·근거부족 주황/중립, 미충족 빨강. */

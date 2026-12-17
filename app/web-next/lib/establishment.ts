@@ -42,6 +42,7 @@ import { getDb } from "../../../db/client.ts";
 import { appendAudit } from "../../../db/lib/access-control.ts";
 import { effectiveGoTimes } from "../../../db/lib/gate-effective.ts";
 import { ulid } from "../../../db/lib/ulid.ts";
+import { catalogText } from "./localization/prose.ts";
 
 export const ESTABLISHMENT_STATUSES = ["pending", "in_progress", "done", "halted", "escalated"] as const;
 export type EstablishmentStatus = (typeof ESTABLISHMENT_STATUSES)[number];
@@ -59,32 +60,26 @@ export type EstablishmentMode = (typeof ESTABLISHMENT_MODES)[number];
 
 /** Korean display labels (D1). */
 export const ESTABLISHMENT_MODE_LABELS: Record<EstablishmentMode, string> = {
-  new_entity: "신규 법인 설립",
-  business_unit: "신규 사업부 추진",
+  new_entity: catalogText("ko", "components.establishment.mode.new_entity"),
+  business_unit: catalogText("ko", "components.establishment.mode.business_unit"),
 };
 
 export const ESTABLISHMENT_STEP_COUNT = 5;
 
 export const ESTABLISHMENT_STEP_TITLES_BY_MODE: Record<EstablishmentMode, Record<number, string>> = {
-  new_entity: {
-    1: "설립준비(관할·주식구조·이사회 결의)",
-    2: "법인등기·정관·사업자등록",
-    3: "인허가 이전/재발급 분류",
-    4: "인력이전(신 근로계약+PIIA)",
-    5: "완료확인(IP양도체인·거버넌스 베이스라인)",
-  },
-  business_unit: {
-    1: "사업부 신설 결의",
-    2: "사업자등록 사업장·업종 추가/변경",
-    3: "인허가 명의 확인",
-    4: "인력 배치·조직 개편",
-    5: "완료 확인(조직·예산·권한 기준선)",
-  },
+  new_entity: Object.fromEntries(
+    [1, 2, 3, 4, 5].map((n) => [n, catalogText("ko", `components.establishment.step.new_entity.${n}`)]),
+  ) as Record<number, string>,
+  business_unit: Object.fromEntries(
+    [1, 2, 3, 4, 5].map((n) => [n, catalogText("ko", `components.establishment.step.business_unit.${n}`)]),
+  ) as Record<number, string>,
 };
 
 /** Step titles of a mode (new_entity when omitted — the pre-ADR-0167 behaviour). */
-export function stepTitles(mode: EstablishmentMode = "new_entity"): Record<number, string> {
-  return ESTABLISHMENT_STEP_TITLES_BY_MODE[mode];
+export function stepTitles(mode: EstablishmentMode = "new_entity", locale = "ko"): Record<number, string> {
+  return Object.fromEntries(
+    [1, 2, 3, 4, 5].map((n) => [n, catalogText(locale, `components.establishment.step.${mode}.${n}`)]),
+  ) as Record<number, string>;
 }
 
 /** @deprecated kept for old call sites — the new_entity titles. Use stepTitles(mode). */

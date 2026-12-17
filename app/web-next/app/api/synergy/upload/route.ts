@@ -10,6 +10,8 @@ import { badRequest, ok } from "../../../../lib/envelope.ts";
 import { getDb } from "../../../../../../db/client.ts";
 import { appendAudit } from "../../../../../../db/lib/access-control.ts";
 import { ulid } from "../../../../../../db/lib/ulid.ts";
+import { catalogText } from "../../../../lib/localization/prose.ts";
+import { resolveRequestLocale } from "../../../../lib/request-locale.ts";
 
 const UPLOAD_DIR = join(process.cwd(), "..", "workspace", "uploads");
 const MAX_SIZE = 20 * 1024 * 1024; // 20MB
@@ -22,6 +24,7 @@ export async function POST(request: Request) {
     viewerMessage: "File uploads require the analyst role or higher.",
   });
   if (denied) return denied;
+  const locale = await resolveRequestLocale(request, auth.auth, { db: getDb() });
 
   const form = await request.formData().catch(() => null);
   const file = form?.get("file");
@@ -49,13 +52,15 @@ export async function POST(request: Request) {
         writeFileSync(`${savedPath}.txt`, out, "utf-8");
         extracted = true;
       } else {
-        extractError = "텍스트를 추출하지 못했습니다 (스캔 PDF 또는 비지원 형식). 파일명은 근거로 기록됩니다.";
+        extractError = catalogText(locale, "components.routeTexts.uploadExtractFailed");
       }
     } else {
-      extractError = "추출 스크립트가 없습니다 (python/extract_upload_text.py).";
+      extractError = catalogText(locale, "components.routeTexts.uploadExtractorMissing");
     }
   } catch (err) {
-    extractError = `텍스트 추출 실패: ${err instanceof Error ? err.message : String(err)}`;
+    extractError = catalogText(locale, "components.routeTexts.uploadExtractError", {
+      message: err instanceof Error ? err.message : String(err),
+    });
   }
 
   appendAudit(getDb(), {

@@ -14,6 +14,8 @@ import { waiverIssueFailure } from "../../../../../lib/waiver-guard.ts";
 import { visibleProject } from "../../../../../lib/project-visibility.ts";
 import { badRequest, fail, forbidden, notFound, ok } from "../../../../../lib/envelope.ts";
 import { scopeOrResponse } from "../../../../../lib/dd-target-http.ts";
+import { catalogText } from "../../../../../lib/localization/prose.ts";
+import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = authenticate(request);
@@ -38,6 +40,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!auth.ok) return auth.response;
   const ctx = auth.auth;
   if (ctx.role === "viewer") return forbidden("role_required", "Waiver requests require the analyst role or higher.");
+  const locale = await resolveRequestLocale(request, ctx, { db: getDb() });
   const { id } = await params;
   if (!visibleProject(ctx, id)) return notFound();
   // R2-E (2026-10-09): the S9 per-row dialog may send the checklist item it is
@@ -61,7 +64,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const ddChecklistId = body?.dd_item?.checklist_id?.trim();
   const clauseRef =
     body?.clause_ref?.trim() ?? (ddItemId && ddChecklistId ? `${ddChecklistId} ${ddItemId}` : undefined);
-  const reason = body?.reason?.trim() || (ddItemId ? `DD 항목 ${ddChecklistId} ${ddItemId} 면제 요청` : undefined);
+  const reason =
+    body?.reason?.trim() ||
+    (ddItemId
+      ? catalogText(locale, "components.routeTexts.waiverAutoReason", {
+          checklistId: ddChecklistId ?? "",
+          itemId: ddItemId,
+        })
+      : undefined);
   const approverRole = body?.approver_role?.trim();
   const expiresAt = body?.expires_at?.trim();
   if (!governanceDocId || !clauseRef || !reason || !approverRole || !expiresAt) {

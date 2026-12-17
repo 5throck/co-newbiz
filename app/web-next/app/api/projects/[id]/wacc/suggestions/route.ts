@@ -38,6 +38,8 @@ import { authenticate } from "../../../../../../lib/auth.ts";
 import { badRequest, notFound, ok } from "../../../../../../lib/envelope.ts";
 import { kofiaCollectStatus } from "../../../../../../lib/kofia-collect-status.ts";
 import { visibleProject } from "../../../../../../lib/project-visibility.ts";
+import { catalogText } from "../../../../../../lib/localization/prose.ts";
+import { resolveRequestLocale } from "../../../../../../lib/request-locale.ts";
 import { listProjectAnalysisTargets } from "../../../../../../../../db/lib/wacc.ts";
 import { computeWaccReference, type ReferenceEntry } from "../../../../../../../../db/lib/wacc-reference.ts";
 import { buildErpOffer, resolveProjectMarket } from "../../../../../../../../db/lib/erp-reference.ts";
@@ -103,6 +105,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const project = visibleProject(auth.auth, id, { includeClosed: true, includeDeleted: true });
   if (!project) return notFound();
   const db = getDb();
+  const locale = await resolveRequestLocale(request, auth.auth, { db });
   // ADR-0156: ?target_id= asks for a shortlisted target's company instead of the bound subject.
   const targetId = new URL(request.url).searchParams.get("target_id");
   let companyId =
@@ -126,7 +129,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
         erp_alternatives: erpOffer.erp_alternatives,
         apply_all_excluded: erpOffer.apply_all_excluded,
         missing: [
-          "대상 회사가 연결되지 않았습니다 — 재무분석 탭에서 연결하세요",
+          catalogText(locale, "components.routeTexts.waccNoCompany"),
           ...erpOffer.apply_all_excluded.map((x) => `erp: ${x.reason_code} - ${x.reason}`),
         ],
         subject: null,
@@ -139,7 +142,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const byKey = new Map(reference.entries.map((e) => [e.key, e]));
   const suggestion = (key: string) => {
     const e = byKey.get(key);
-    if (!e || e.value === null) return { key, value: null, reason: e?.reason ?? "데이터 없음" };
+    if (!e || e.value === null)
+      return { key, value: null, reason: e?.reason ?? catalogText(locale, "components.routeTexts.waccNoData") };
     return {
       key,
       value: e.value,

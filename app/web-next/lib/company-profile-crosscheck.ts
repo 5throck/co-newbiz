@@ -8,6 +8,7 @@ import { isWebResearchConfigured, tavilySearch, type WebSource } from "./web-res
 import { renderPrompt } from "./prompts.ts";
 import { defaultLocale, isLocale, type Locale } from "../i18n/config.ts";
 import { stageProse, stageText } from "./stage-prose.ts";
+import { catalogText } from "./localization/prose.ts";
 
 export type CrossCheckStatus = "cross_checked" | "dart_unavailable" | "research_only";
 export type ClaimVerdict = "confirmed" | "directional" | "contradicted" | "unverified";
@@ -40,12 +41,25 @@ export function mapVerdictToLedger(
 }
 
 /** 경쟁 포지셔닝 산출물을 대조 주장 목록으로 — 경쟁사 1건씩 + 포지셔닝 서술 1건. */
-export function buildClaims(competitive: {
-  competitors: Array<{ name: string; note: string }>;
-  positioning: string;
-}): string[] {
-  const claims = competitive.competitors.slice(0, 6).map((c) => `경쟁사 ${c.name}: ${c.note || "경쟁 관계 존재"}`);
-  if (competitive.positioning.trim()) claims.push(`경쟁 포지셔닝: ${competitive.positioning.trim()}`);
+export function buildClaims(
+  competitive: {
+    competitors: Array<{ name: string; note: string }>;
+    positioning: string;
+  },
+  locale = "ko",
+): string[] {
+  const claims = competitive.competitors.slice(0, 6).map((c) =>
+    catalogText(locale, "components.companyProfileCrosscheck.claim.competitor", {
+      name: c.name,
+      note: c.note || catalogText(locale, "components.companyProfileCrosscheck.noRelation"),
+    }),
+  );
+  if (competitive.positioning.trim())
+    claims.push(
+      catalogText(locale, "components.companyProfileCrosscheck.claim.positioning", {
+        positioning: competitive.positioning.trim(),
+      }),
+    );
   return claims;
 }
 
@@ -103,10 +117,22 @@ export function extractDisclosureContext(text: string, opts: { window?: number; 
 
 /* ── 주장별 판정 메타 — S1 검증·한계 탭의 칩 규약(status-*)을 따른다 ── */
 export const CROSSCHECK_VERDICT_META: Record<ClaimVerdict, { label: string; chip: string }> = {
-  confirmed: { label: "확인", chip: "status-green" },
-  directional: { label: "방향성 일치", chip: "status-in-progress" },
-  contradicted: { label: "상충", chip: "status-red" },
-  unverified: { label: "검증 불가", chip: "status-amber" },
+  confirmed: {
+    label: catalogText("ko", "components.companyProfileCrosscheck.verdict.confirmed"),
+    chip: "status-green",
+  },
+  directional: {
+    label: catalogText("ko", "components.companyProfileCrosscheck.verdict.directional"),
+    chip: "status-in-progress",
+  },
+  contradicted: {
+    label: catalogText("ko", "components.companyProfileCrosscheck.verdict.contradicted"),
+    chip: "status-red",
+  },
+  unverified: {
+    label: catalogText("ko", "components.companyProfileCrosscheck.verdict.unverified"),
+    chip: "status-amber",
+  },
 };
 
 /** 대조 결과에 따른 섹션 신뢰도 등급 — 결정론 부여 (S1 단계 7-A 표준). */
@@ -167,7 +193,7 @@ export async function crossCheckCompetitive(
 ): Promise<CompetitiveCrossCheck> {
   const loc: Locale = isLocale(outputLocale) ? outputLocale : defaultLocale;
   const checkedAt = new Date().toISOString();
-  const claims = buildClaims(input.competitive);
+  const claims = buildClaims(input.competitive, loc);
 
   // 경쟁사별 리서치 삼각검증 — 단계 2 공용 발췌와 별개로 경쟁사 조합 타겟 쿼리 (≤5회).
   const competitorNames = input.competitive.competitors.slice(0, 5).map((c) => c.name);
@@ -191,12 +217,12 @@ export async function crossCheckCompetitive(
   let dartReport: CompetitiveCrossCheck["dartReport"] = null;
   if (input.corpCode && isDartConfigured()) {
     dartStatus = "unavailable";
-    const list = await searchDisclosures(input.corpCode, "business", 20);
+    const list = await searchDisclosures(input.corpCode, "business", 20, 12, loc);
     const report = list.found ? selectBusinessReport(list.disclosures) : null;
     if (!report) {
       dartError = list.error ?? stageText(loc, "s3", "crosscheck.dart_error.no_recent_report");
     } else {
-      const doc = await fetchDisclosureText(report.rcept_no);
+      const doc = await fetchDisclosureText(report.rcept_no, loc);
       if (doc.available && doc.text) {
         dartStatus = "ok";
         dartContext = extractDisclosureContext(doc.text);

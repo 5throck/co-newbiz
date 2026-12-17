@@ -14,6 +14,7 @@ import type { Database } from "bun:sqlite";
 import { createHash } from "node:crypto";
 import { canonicalJson, IDEMPOTENCY_TTL_MS } from "../../../db/lib/request-idempotency.ts";
 import { isKnownCountryIso2 } from "./country-taxonomy.ts";
+import { catalogText } from "./localization/prose.ts";
 import type { StatementFactInput } from "./financial-statement-facts.ts";
 import {
   FINANCIAL_SOURCE_REASON_CODE_COUNT,
@@ -357,7 +358,7 @@ export function computeMissingStatementAccounts(
     .map((account_code) => ({
       account_code,
       reason_code: fallbackCode,
-      ...(fallbackCode ? {} : { message: "재무 공시 미확보" }),
+      ...(fallbackCode ? {} : { message: catalogText("ko", "errors.codes.financial_disclosure_missing") }),
     }));
 }
 

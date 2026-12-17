@@ -21,6 +21,7 @@ import { cagrPromptValue } from "./sizing-cagr-display.ts";
 import { latestCompletedS1, resolveS1Reference } from "./s1-reference.ts";
 import { defaultLocale, isLocale, type Locale } from "../i18n/config.ts";
 import { stageProse, stageText } from "./stage-prose.ts";
+import { catalogText } from "./localization/prose.ts";
 import { translateProseValue } from "./localization/server-prose.ts";
 import { encodeProseRef, type ProseValue } from "./localization/prose.ts";
 import { insertLocalizedSourceRows } from "./localization/source-writes.ts";
@@ -282,7 +283,12 @@ export async function runSynergyPipeline(
         if (!best || (prof.dartFinancials?.items?.length ?? 0) > (best.dartFinancials?.items?.length ?? 0)) best = prof;
       }
       if (!best || !groupId) throw new Error("No group member profile — run the group/affiliate analysis first.");
-      profileRef = { kind: "group", id: groupId, label: grp?.name ?? "그룹", profileVersion: null };
+      profileRef = {
+        kind: "group",
+        id: groupId,
+        label: grp?.name ?? catalogText(outputLocale, "components.synergyPipeline.groupFallback"),
+        profileVersion: null,
+      };
       financialStrengths = [...strengths].slice(0, 5);
       financialWeaknesses = best.weaknesses;
       businessAssessment = stageText(outputLocale, "s3", "synergy.group_rollup", {

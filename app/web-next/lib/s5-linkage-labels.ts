@@ -7,6 +7,7 @@
 // `s5_pnl` basis now exists (Green Field + pinned path, person-set) - only the S5-run volatility
 // (slice 3) is still pending.
 import { formatPct } from "./format.ts";
+import { catalogText } from "./localization/prose.ts";
 
 export type InvestmentBasisKey = "ratio" | "s5_plan" | "s5_plan_full" | "s5_pnl";
 /** pinned = 고정 참조로 연결, copy = 복사본(S5 계획 기준), ratio = 비율 추정(S5 금액 미사용). */
@@ -108,11 +109,18 @@ const PNL_OPEX = "계획이 있는 연도의 인건비·운영비·정부R&D; �
 const PNL_CAPEX = "계획이 있는 연도의 설비투자; 계획 기간 외는 가동률 반영 매출 x 비율";
 const PNL_INITIAL = "출시 전(start-year 0) 투자 합계를 year-0로 무할인 계상";
 
-const s5Cell = (detail: string): S5LinkageCell => ({ kind: "s5", detail, text: `S5 값 (${detail})` });
-const assumedCell = (reason: string, prefix = "S5 미연동 — "): S5LinkageCell => ({
+const s5Cell = (detail: string): S5LinkageCell => ({
+  kind: "s5",
+  detail,
+  text: catalogText("ko", "components.s5LinkageLabels.cell.s5Value", { detail }),
+});
+const assumedCell = (
+  reason: string,
+  prefix = catalogText("ko", "components.s5LinkageLabels.cell.unlinkedPrefix"),
+): S5LinkageCell => ({
   kind: "assumed",
   detail: `${prefix}${reason}`,
-  text: `가정값 (${prefix}${reason})`,
+  text: catalogText("ko", "components.s5LinkageLabels.cell.assumedValue", { reason: `${prefix}${reason}` }),
 });
 
 /** `S5 연동` cell of one parameter row. */

@@ -15,6 +15,11 @@ import * as http from "node:http";
 import * as https from "node:https";
 import * as net from "node:net";
 import { validateUrl, type SSRFValidationResult } from "../../../scripts/lib/ssrf.ts";
+import { catalogText } from "./localization/prose.ts";
+
+function sf(locale: string, suffix: string, params: Record<string, string | number> = {}): string {
+  return catalogText(locale, `components.safeFetchText.${suffix}`, params);
+}
 
 export const MAX_USER_URLS = 8;
 export const MAX_NOTE_CHARS = 2000;
@@ -216,7 +221,11 @@ function failed(url: string, reason: string): FetchedUserSource {
 }
 
 /** Fetches one URL. Never throws; failures come back as status "failed" with a short reason. */
-export async function fetchUserSourceText(url: string, deps: SafeFetchDeps = {}): Promise<FetchedUserSource> {
+export async function fetchUserSourceText(
+  url: string,
+  deps: SafeFetchDeps = {},
+  locale = "ko",
+): Promise<FetchedUserSource> {
   const validate = deps.validate ?? validateUrl;
   const transport = deps.transport ?? defaultTransport;
   const controller = new AbortController();
@@ -224,10 +233,10 @@ export async function fetchUserSourceText(url: string, deps: SafeFetchDeps = {})
   try {
     let current = url;
     for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-      if (!isAllowedUrlShape(current)) throw new SourceError("허용되지 않는 주소(http/https, 포트 80/443만)");
+      if (!isAllowedUrlShape(current)) throw new SourceError(sf(locale, "error.notAllowed"));
       const check = await validate(current);
       if (!check.allowed || !check.resolvedAddresses?.length)
-        throw new SourceError(hop === 0 ? "내부망·차단 주소" : "리다이렉트 대상이 차단 주소");
+        throw new SourceError(sf(locale, hop === 0 ? "error.blockedAddress" : "error.redirectBlocked"));
       const res = await Promise.race([
         transport(current, check.resolvedAddresses, {
           signal: controller.signal,
@@ -243,15 +252,16 @@ export async function fetchUserSourceText(url: string, deps: SafeFetchDeps = {})
       ]);
       if (res.status >= 300 && res.status < 400) {
         const loc = res.headers["location"];
-        if (!loc) throw new SourceError("리다이렉트 위치 없음");
-        if (hop === MAX_REDIRECTS) throw new SourceError("리다이렉트 3회 초과");
+        if (!loc) throw new SourceError(sf(locale, "error.noRedirectLocation"));
+        if (hop === MAX_REDIRECTS) throw new SourceError(sf(locale, "error.redirectLimit"));
         current = new URL(loc, current).toString();
         continue;
       }
       if (res.status < 200 || res.status >= 300) throw new SourceError(`HTTP ${res.status}`);
       const type = (res.headers["content-type"] ?? "").split(";")[0].trim().toLowerCase();
-      if (!ALLOWED_TYPES.includes(type)) throw new SourceError(`지원하지 않는 형식(${type || "알 수 없음"})`);
-      if (res.body.length > MAX_BODY_BYTES) throw new SourceError("응답이 너무 큼");
+      if (!ALLOWED_TYPES.includes(type))
+        throw new SourceError(sf(locale, "error.unsupportedType", { type: type || sf(locale, "error.unknownType") }));
+      if (res.body.length > MAX_BODY_BYTES) throw new SourceError(sf(locale, "error.tooLarge"));
       const raw = new TextDecoder("utf-8", { fatal: false }).decode(res.body);
       const { title, text: extracted } =
         type === "text/plain" || type === "application/json"
@@ -270,34 +280,38 @@ export async function fetchUserSourceText(url: string, deps: SafeFetchDeps = {})
         fetched: true,
         charCount: text.length,
         status: thin ? "thin" : "ok",
-        reason: thin ? "본문 부족(동적 페이지 등) — 출처 주소로만 기록" : undefined,
+        reason: thin ? sf(locale, "reason.thin") : undefined,
         text,
       };
     }
-    throw new SourceError("리다이렉트 3회 초과");
+    throw new SourceError(sf(locale, "error.redirectLimit"));
   } catch (err) {
     if (err instanceof SourceError) return failed(url, err.message);
     const msg = err instanceof Error ? err.message : "";
-    if (msg === "timeout" || controller.signal.aborted) return failed(url, "시간 초과(10초)");
-    if (msg === "too_large") return failed(url, "응답이 너무 큼");
-    return failed(url, "연결 실패");
+    if (msg === "timeout" || controller.signal.aborted) return failed(url, sf(locale, "error.timeout"));
+    if (msg === "too_large") return failed(url, sf(locale, "error.tooLarge"));
+    return failed(url, sf(locale, "error.connectionFailed"));
   } finally {
     clearTimeout(timer);
   }
 }
 
 /** Fetches all URLs (sequentially, bounded) and applies the total text budget. */
-export async function fetchUserSources(urls: string[], deps: SafeFetchDeps = {}): Promise<FetchedUserSource[]> {
+export async function fetchUserSources(
+  urls: string[],
+  deps: SafeFetchDeps = {},
+  locale = "ko",
+): Promise<FetchedUserSource[]> {
   const out: FetchedUserSource[] = [];
   let budget = MAX_CHARS_TOTAL;
   for (const url of urls.slice(0, MAX_USER_URLS)) {
-    const r = await fetchUserSourceText(url, deps);
+    const r = await fetchUserSourceText(url, deps, locale);
     if (r.text.length > budget) {
       r.text = r.text.slice(0, Math.max(0, budget));
       r.charCount = r.text.length;
       if (r.text.length < THIN_TEXT_CHARS && r.status === "ok") {
         r.status = "thin";
-        r.reason = "전체 분량 한도로 본문 일부만 사용";
+        r.reason = sf(locale, "reason.budgetTruncated");
       }
     }
     budget -= r.text.length;

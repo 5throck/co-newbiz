@@ -12,6 +12,7 @@
  */
 
 import { intlTag, isLocale } from "../i18n/config.ts";
+import { catalogText } from "./localization/prose.ts";
 
 export type { Locale } from "../i18n/config.ts";
 import type { Locale } from "../i18n/config.ts";
@@ -162,10 +163,10 @@ export function formatDateTimeHm(
 }
 
 /** Unit label for raw KRW-millions columns (npv_krw_m etc.); put it in the column header. */
-export const KRW_MILLIONS_UNIT = "백만 원";
+export const KRW_MILLIONS_UNIT = catalogText("ko", "components.format.krwMillionsUnit");
 
 const KRW_MILLIONS_UNITS: Record<Locale, string> = {
-  ko: "백만 원",
+  ko: catalogText("ko", "components.format.krwMillionsUnit"),
   en: "KRW millions",
 };
 

@@ -14,6 +14,10 @@ import { deriveIndustryLinkage, loadLatestProfile, type CompanyProfilePayload } 
 import { activeUserSources, hasUsableAnalystEvidence } from "./profile-analyst-sources.ts";
 import { isNoResearchDegraded } from "./profile-degraded.ts";
 import { isProseRef, type ProseValue } from "./localization/prose.ts";
+import { catalogText } from "./localization/prose.ts";
+
+const pe = (suffix: string, params: Record<string, string | number> = {}) =>
+  catalogText("ko", `components.profileAnalystEdit.${suffix}`, params);
 import { translateProseValue } from "./localization/server-prose.ts";
 import { isAllowedUrlShape, stripControlChars, type UserSourceRecord } from "./safe-fetch-text.ts";
 
@@ -121,15 +125,15 @@ function syncSourceViews(p: CompanyProfilePayload): void {
   const others = p.researchSources.filter((x) => !x.provided);
   p.researchSources = [
     ...active.map((x) => ({
-      title: x.title || x.url || "분석가 입력 출처",
+      title: x.title || x.url || pe("sourceTitle.analystInput"),
       url: x.url,
       snippet: x.manual
-        ? "분석가가 직접 입력한 출처"
+        ? pe("sourceTitle.direct")
         : x.status === "ok"
-          ? "분석가 제공 출처"
+          ? pe("sourceTitle.provided")
           : x.status === "thin"
-            ? "분석가 제공 출처(본문 부족 — 주소만 기록)"
-            : `분석가 제공 출처(수집 실패: ${x.reason ?? ""})`,
+            ? pe("sourceTitle.providedThin")
+            : pe("sourceTitle.providedFailed", { reason: x.reason ?? "" }),
       provided: true as const,
     })),
     ...others,
@@ -145,10 +149,10 @@ export interface ManualSourceInput {
 }
 
 function parseManual(input: ManualSourceInput): { url: string; title: string; excerpt: string } {
-  const url = cleanText(input.url, "주소", 2000);
+  const url = cleanText(input.url, pe("field.url"), 2000);
   if (url && !isAllowedUrlShape(url)) throw new EditError("invalid_source_urls", `Invalid URL: ${url.slice(0, 200)}`);
-  const title = cleanText(input.title, "제목", MAX_TITLE_CHARS, true);
-  const excerpt = cleanText(input.excerpt, "발췌/요약", MAX_EXCERPT_CHARS, true);
+  const title = cleanText(input.title, pe("field.title"), MAX_TITLE_CHARS, true);
+  const excerpt = cleanText(input.excerpt, pe("field.excerpt"), MAX_EXCERPT_CHARS, true);
   return { url, title, excerpt };
 }
 
@@ -218,7 +222,7 @@ export function removeManualSource(db: Db, subject: Subject, userId: string, sou
       ? {
           ...l,
           status: "needs_judgement" as const,
-          evidence: `출처 제거됨 — 재확인 필요 (이전 근거: ${ev.slice(0, 120)})`,
+          evidence: pe("evidence.sourceRemoved", { evidence: ev.slice(0, 120) }),
         }
       : l;
   });
@@ -238,9 +242,9 @@ export interface FieldOverrideInput {
 const LIST_FIELDS = ["industryExposure", "strengths", "weaknesses"] as const;
 type ListField = (typeof LIST_FIELDS)[number];
 const LEDGER_PREFIX: Record<ListField, string> = {
-  industryExposure: "산업 노출",
-  strengths: "강점",
-  weaknesses: "약점",
+  industryExposure: pe("ledger.industryExposure"),
+  strengths: pe("ledger.strengths"),
+  weaknesses: pe("ledger.weaknesses"),
 };
 
 function cleanList(v: unknown, field: ListField): string[] {
@@ -258,7 +262,7 @@ function citedLabel(profile: CompanyProfilePayload, cite: unknown): string | nul
     throw new EditError("invalid_cite", "citeSource must be a U-number or N format.");
   if (cite === "N") {
     if (!profile.dataSources.analystNote) throw new EditError("invalid_cite", "No analyst note exists.");
-    return "분석가 소개 메모";
+    return pe("evidence.analystIntroNote");
   }
   const src = (profile.dataSources.userSources ?? [])[Number(cite.slice(1)) - 1];
   if (!src || src.removed || src.status !== "ok")
@@ -290,10 +294,12 @@ export function applyFieldOverrides(
   userId: string,
   input: FieldOverrideInput,
 ): { versionNo: number; fields: string[] } {
-  const reason = cleanText(input.reason, "사유", MAX_REASON_CHARS, true);
+  const reason = cleanText(input.reason, pe("field.reason"), MAX_REASON_CHARS, true);
   const profile = clone(requireLatest(db, subject));
   const label = citedLabel(profile, input.citeSource);
-  const evidence = `분석가 직접 수정(사유: ${reason})${label ? ` · 근거: ${label}` : ""}`;
+  const evidence = label
+    ? pe("evidence.analystEditWithEvidence", { reason, label })
+    : pe("evidence.analystEdit", { reason });
   const edited: NonNullable<CompanyProfilePayload["analystEdited"]> = {
     industryExposure: [...(profile.analystEdited?.industryExposure ?? [])],
     strengths: [...(profile.analystEdited?.strengths ?? [])],
@@ -331,8 +337,8 @@ export function applyFieldOverrides(
     const text = cleanText(input.businessAssessment, "businessAssessment", LIMITS.businessAssessment.chars);
     if (text !== proseText(profile.businessAssessment)) {
       profile.businessAssessment = text;
-      ledger = ledger.filter((l) => proseText(l.item) !== "사업 평가");
-      if (text) ledger.push({ item: "사업 평가", status: "confirmed", evidence });
+      ledger = ledger.filter((l) => proseText(l.item) !== pe("evidence.businessAssessment"));
+      if (text) ledger.push({ item: pe("evidence.businessAssessment"), status: "confirmed", evidence });
       edited.businessAssessment = Boolean(text);
       changed.push("businessAssessment");
     }

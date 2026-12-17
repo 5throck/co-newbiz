@@ -8,7 +8,7 @@
 // N/A — the screen never invents a value.
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { api, ApiError } from "../../../lib/api.ts";
 import {
   formatAsOfLabel,
@@ -96,6 +96,7 @@ const fmtCard = (c: SummaryCard): string => (c.value === null ? "N/A" : formatPc
 export default function CompanyFinancialsPage() {
   const t = useTranslations("pages.companyFinancials");
   const tc = useTranslations("common");
+  const locale = useLocale();
   const { companyId } = useParams<{ companyId: string }>();
   const [view, setView] = useState<View | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -131,13 +132,13 @@ export default function CompanyFinancialsPage() {
         `/api/companies/${encodeURIComponent(companyId)}/sync`,
         {},
       );
-      setMessage(syncSuccessMessage(r.data.sync));
+      setMessage(syncSuccessMessage(r.data.sync, locale));
       load();
     } catch (e) {
       setSyncError(
         e instanceof ApiError
-          ? mapSyncError(e.status, e.code, e.message)
-          : mapSyncError(null, null, e instanceof Error ? e.message : ""),
+          ? mapSyncError(e.status, e.code, e.message, locale)
+          : mapSyncError(null, null, e instanceof Error ? e.message : "", locale),
       );
     } finally {
       setSyncing(false);
@@ -354,7 +355,7 @@ export default function CompanyFinancialsPage() {
                   ) : (
                     <>
                       <div className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-                        {[formatAsOfLabel(e.as_of), e.source_label].filter(Boolean).join(" · ")}
+                        {[formatAsOfLabel(e.as_of, locale), e.source_label].filter(Boolean).join(" · ")}
                       </div>
                       {e.note && (
                         <div className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mt-0.5">

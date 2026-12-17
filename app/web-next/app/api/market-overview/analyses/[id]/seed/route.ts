@@ -36,7 +36,7 @@ import {
   latestPublisherBaseVersion,
 } from "../../../../../../lib/s1-publisher-evidence-store.ts";
 import { recordRunFailureSafe } from "../../../../../../lib/market-failure.ts";
-import { encodeProseRef, prose } from "../../../../../../lib/localization/prose.ts";
+import { catalogText, encodeProseRef, prose } from "../../../../../../lib/localization/prose.ts";
 import { insertLocalizedSourceRows } from "../../../../../../lib/localization/source-writes.ts";
 import { enqueueEagerLocalizationJobs } from "../../../../../../lib/localization/enqueue.ts";
 import { resolveRequestLocale } from "../../../../../../lib/request-locale.ts";
@@ -134,6 +134,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
   const { id } = await params;
   const db = getDb();
+  const requestLocale = await resolveRequestLocale(request, ctx, { db });
   const analysis = db
     .query("SELECT id, industry_id, market_geography, output_locale FROM market_sizing_analysis WHERE id = ?")
     .get(id) as {
@@ -254,7 +255,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
               state: "degraded" as const,
               degradation: gate.degradation ?? {
                 code: "segment_source_divergence",
-                detail: "세그먼트 출처 성장률과 primary 전망/성장률이 어긋남",
+                detail: catalogText(requestLocale, "payload.s1.degradation.segment_source_divergence"),
               },
             }
           : {}),
@@ -329,20 +330,15 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       asOf: nowFail,
       now: nowFail,
     });
-    return fail(
-      422,
-      "matrix_inconsistent",
-      "매트릭스가 정합하지 않아 등록하지 않았습니다. 아래 위반 항목을 고친 뒤 다시 제출하세요.",
-      {
-        violations,
-        warnings,
-        sections,
-        anchor_total: matrix.anchor.total,
-        cell_total: Math.round(cellTotal * 1e6) / 1e6,
-        tolerances: { weight_sum: tol.weightSum, mix_sum: tol.mixSum, cell_sum: tol.cellSum },
-        remedy: "셀을 앵커 × 가중치 × 믹스로 다시 계산해 제출하세요.",
-      },
-    );
+    return fail(422, "matrix_inconsistent", catalogText(requestLocale, "components.routeTexts.seedInconsistent"), {
+      violations,
+      warnings,
+      sections,
+      anchor_total: matrix.anchor.total,
+      cell_total: Math.round(cellTotal * 1e6) / 1e6,
+      tolerances: { weight_sum: tol.weightSum, mix_sum: tol.mixSum, cell_sum: tol.cellSum },
+      remedy: catalogText(requestLocale, "components.routeTexts.seedRemedy"),
+    });
   }
 
   // ADR-0129 — reconcile against already-curated proxy_link demand-industry
@@ -397,7 +393,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       }
     ).m ?? 0) + 1;
   const versionId = ulid();
-  const locale = await resolveRequestLocale(request, ctx, { db });
+  const locale = requestLocale;
 
   const confidence = deriveDataConfidence(
     db,

@@ -826,6 +826,8 @@ export function levelBandFor(primaryCagr: number, years: number): CoherenceLevel
   return { upperPct, lowerPct: (lowerBase / onePlus) ** n - 1 };
 }
 
+import { catalogText } from "./localization/prose.ts";
+
 export interface CoherenceGateInput {
   anchorTotal: number;
   /** Primary's stated CAGR (fraction) — null when the source only gave a size. */
@@ -864,9 +866,12 @@ export function checkPrimarySourceCoherence(input: CoherenceGateInput): PrimaryS
           {
             code: "SOURCE_COHERENCE" as const,
             detail:
-              `합성 CAGR ${((payload.gComp ?? 0) * 100).toFixed(2)}% vs primary ${((payload.primaryCagr ?? 0) * 100).toFixed(2)}% — ` +
-              `차이 ${(payload.gapPpPerYear ?? 0).toFixed(2)}pp/yr > ${tolerancePp}pp/yr` +
-              (origin === "segment_source" ? " (segment source divergence — degraded)" : ""),
+              catalogText("ko", "components.marketPinning.detail.compositeCagr", {
+                gcomp: ((payload.gComp ?? 0) * 100).toFixed(2),
+                primary: ((payload.primaryCagr ?? 0) * 100).toFixed(2),
+                gap: (payload.gapPpPerYear ?? 0).toFixed(2),
+                tolerance: tolerancePp,
+              }) + (origin === "segment_source" ? " (segment source divergence — degraded)" : ""),
           },
         ]
       : [];
@@ -1183,7 +1188,11 @@ export function checkMatrixPinningGates(
         if (!pass) {
           warnings.push({
             code: "SOURCE_COHERENCE",
-            detail: `합성 CAGR ${(gComp * 100).toFixed(2)}% vs primary ${(cP * 100).toFixed(2)}% — 차이 ${gapPp.toFixed(2)}pp/yr`,
+            detail: catalogText("ko", "components.marketPinning.detail.compositeCagrShort", {
+              gcomp: (gComp * 100).toFixed(2),
+              primary: (cP * 100).toFixed(2),
+              gap: gapPp.toFixed(2),
+            }),
           });
         }
       }
@@ -1223,7 +1232,10 @@ export function checkMatrixPinningGates(
     degraded: coherence.status === "fail" && origin === "segment_source",
     degradation:
       coherence.status === "fail" && origin === "segment_source"
-        ? { code: "segment_source_divergence", detail: "세그먼트 출처 성장률과 primary 전망/성장률이 어긋남" }
+        ? {
+            code: "segment_source_divergence",
+            detail: catalogText("ko", "components.marketPinning.detail.segmentDivergence"),
+          }
         : undefined,
   };
 }
@@ -1346,7 +1358,11 @@ export function checkCountryReconciliation(input: CountryReconciliationInput): C
     if (Math.abs(rounded - 100) > shareTol + 1e-9) {
       violations.push({
         code: "COUNTRY_RECONCILIATION",
-        detail: `국가 점유율 합 ${rounded}% ≠ 100 (허용 ±${shareTol}%p, n=${n})`,
+        detail: catalogText("ko", "components.marketPinning.detail.countryShare", {
+          sum: rounded,
+          tolerance: shareTol,
+          n,
+        }),
         sum: rounded,
         total: 100,
         tolerance: shareTol,
@@ -1365,7 +1381,11 @@ export function checkCountryReconciliation(input: CountryReconciliationInput): C
     if (Math.abs(rounded - sTotal) > sizeTol + 1e-9) {
       violations.push({
         code: "COUNTRY_RECONCILIATION",
-        detail: `국가 금액 합 ${rounded}$B ≠ 출처 총액 ${sTotal}$B (허용 ±${Math.round(sizeTol * 1e6) / 1e6}$B)`,
+        detail: catalogText("ko", "components.marketPinning.detail.countrySize", {
+          sum: rounded,
+          total: sTotal,
+          tolerance: Math.round(sizeTol * 1e6) / 1e6,
+        }),
         sum: rounded,
         total: sTotal,
         tolerance: sizeTol,
@@ -1386,7 +1406,12 @@ export function checkCountryReconciliation(input: CountryReconciliationInput): C
           regionCheck = "fail";
           violations.push({
             code: "COUNTRY_RECONCILIATION",
-            detail: `권역 ${region} 국가 합 ${Math.round(sum * 1e6) / 1e6}$B ≠ 출처 권역 총액 ${regionTotal}$B (tau_country_total ${TAU_COUNTRY_TOTAL})`,
+            detail: catalogText("ko", "components.marketPinning.detail.regionSize", {
+              region,
+              sum: Math.round(sum * 1e6) / 1e6,
+              total: regionTotal,
+              tau: TAU_COUNTRY_TOTAL,
+            }),
             sum: Math.round(sum * 1e6) / 1e6,
             total: regionTotal,
             tolerance: TAU_COUNTRY_TOTAL,

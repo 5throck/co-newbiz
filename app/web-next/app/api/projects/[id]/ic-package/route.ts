@@ -51,6 +51,7 @@ import { countersignState } from "../../../../../../../db/lib/gate-effective.ts"
 import { listConditions } from "../../../../../../../db/repositories/condition-precedent.repository.ts";
 import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
 import { resolveOutputLocale } from "../../../../../lib/stage-prose.ts";
+import { catalogText } from "../../../../../lib/localization/prose.ts";
 
 const IC_GATES: GateId[] = ["entity_ic", "group_ic"];
 const TOP_FINDINGS = 10;
@@ -235,7 +236,7 @@ export const GET = route(async (request: Request, { params }: { params: Promise<
           : {
               adopted: null,
               adoption,
-              note: "채택(adopt)된 Business Case가 없습니다 — 법인 투자심의위원회 심사 전 S8 채택이 필요합니다.",
+              note: catalogText(outputLocale, "components.routeTexts.icNoAdoptedCase"),
             },
       // Informational only (never gates): in-scope checklist items still draft-AI, shown in the IC "could not verify" area.
       dd: { completion, findings, finding_count: findings.length, review_status: draftAiSummary(listDdWorkspace(id)) },
@@ -263,7 +264,7 @@ export const GET = route(async (request: Request, { params }: { params: Promise<
         missing_dimensions: rag.missing_dimensions,
         confidence_cap: confidence?.grade ?? null,
         confidence_note: confidence
-          ? `데이터 신뢰도 등급(${confidence.grade})이 전체 등급 상한을 규정합니다 — 2-hop 프록시 추정은 재무가 좋아도 Green일 수 없습니다.`
+          ? catalogText(outputLocale, "components.routeTexts.icConfidenceCap", { grade: confidence.grade })
           : null,
       },
       gates: {
