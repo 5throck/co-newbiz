@@ -29,25 +29,61 @@ describe("S3 PUT preserves S5-owned resolution and legacy holders", () => {
   const USER = "s3-analyst";
   let cookie = "";
   const opp = ulid();
-  const stored = () => cg.parseGapRegister((db.query("SELECT capability_gap_json j FROM opportunity WHERE id = ?").get(opp) as { j: string | null }).j).rows;
-  const put = (rows: unknown[]) => nextRequest(`/api/opportunities/${opp}/capability-gap`, { method: "PUT", headers: { cookie }, body: JSON.stringify({ rows }) });
+  const stored = () =>
+    cg.parseGapRegister(
+      (db.query("SELECT capability_gap_json j FROM opportunity WHERE id = ?").get(opp) as { j: string | null }).j,
+    ).rows;
+  const put = (rows: unknown[]) =>
+    nextRequest(`/api/opportunities/${opp}/capability-gap`, {
+      method: "PUT",
+      headers: { cookie },
+      body: JSON.stringify({ rows }),
+    });
   beforeAll(async () => {
     const NOW = new Date().toISOString();
     await createUser(db, { userId: USER, role: "analyst", password: `pw-${USER}-12345`, createdBy: "test", now: NOW });
     approveUser(db, { userId: USER, approvedBy: "test", now: NOW });
     db.run("UPDATE app_user SET must_change_password = 0");
-    const login = await nextRequest("/api/auth/login", { method: "POST", body: JSON.stringify({ userId: USER, password: `pw-${USER}-12345` }) });
+    const login = await nextRequest("/api/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ userId: USER, password: `pw-${USER}-12345` }),
+    });
     cookie = (login.headers.getSetCookie()[0] ?? "").split(";")[0];
-    db.run("INSERT INTO opportunity (id, name, market_scope, status, created_by, created_at) VALUES (?,?,?,?,?,?)", [opp, "S3 기회", "산업", "selected", USER, NOW]);
+    db.run("INSERT INTO opportunity (id, name, market_scope, status, created_by, created_at) VALUES (?,?,?,?,?,?)", [
+      opp,
+      "S3 기회",
+      "산업",
+      "selected",
+      USER,
+      NOW,
+    ]);
   });
 
   test("S5 sets resolution; an S3 save without resolution leaves it unchanged; holders preserved too", async () => {
     // legacy state: holders + evidence stored by an earlier version, resolution set by S5
-    const first = await put([{ id: "r1", capability: "정밀 가공", source: "manual", necessity: "essential", held: { status: "partial", holders: ["A사", "B사"], evidence: "프로필 인용" }, resolution: "partner" }]);
+    const first = await put([
+      {
+        id: "r1",
+        capability: "정밀 가공",
+        source: "manual",
+        necessity: "essential",
+        held: { status: "partial", holders: ["A사", "B사"], evidence: "프로필 인용" },
+        resolution: "partner",
+      },
+    ]);
     expect(first.status).toBe(200);
     expect(stored()[0]).toMatchObject({ resolution: "partner", held: { holders: ["A사", "B사"] } });
     // S3 save as the current client sends it: no resolution key, held without holders, edited evidence
-    const res = await put([{ id: "r1", capability: "정밀 가공", source: "manual", necessity: "essential", held: { status: "partial", evidence: "수정된 근거" }, currentLevel: "서술" }]);
+    const res = await put([
+      {
+        id: "r1",
+        capability: "정밀 가공",
+        source: "manual",
+        necessity: "essential",
+        held: { status: "partial", evidence: "수정된 근거" },
+        currentLevel: "서술",
+      },
+    ]);
     expect(res.status).toBe(200);
     const row = stored()[0];
     expect(row.resolution).toBe("partner");
@@ -59,10 +95,20 @@ describe("S3 PUT preserves S5-owned resolution and legacy holders", () => {
   });
 
   test("S5 changes the resolution after S3 stored; a later S3 save still keeps the newer value", async () => {
-    const j = JSON.parse((db.query("SELECT capability_gap_json j FROM opportunity WHERE id = ?").get(opp) as { j: string }).j);
+    const j = JSON.parse(
+      (db.query("SELECT capability_gap_json j FROM opportunity WHERE id = ?").get(opp) as { j: string }).j,
+    );
     j.rows[0].resolution = "hire";
     db.run("UPDATE opportunity SET capability_gap_json = ? WHERE id = ?", [JSON.stringify(j), opp]);
-    await put([{ id: "r1", capability: "정밀 가공", source: "manual", necessity: "essential", held: { status: "partial", evidence: "또 수정" } }]);
+    await put([
+      {
+        id: "r1",
+        capability: "정밀 가공",
+        source: "manual",
+        necessity: "essential",
+        held: { status: "partial", evidence: "또 수정" },
+      },
+    ]);
     expect(stored()[0].resolution).toBe("hire");
   });
 
@@ -77,22 +123,39 @@ describe("S3 PUT preserves S5-owned resolution and legacy holders", () => {
   });
 
   test("an explicit client value still wins (API compat); omitting is what preserves", () => {
-    const merged = cg.preserveStoredOwnedFields([{ id: "r1", resolution: null, held: { holders: [] } }], [{ id: "r1", resolution: "build", held: { holders: ["A"] } } as any]) as any[];
+    const merged = cg.preserveStoredOwnedFields(
+      [{ id: "r1", resolution: null, held: { holders: [] } }],
+      [{ id: "r1", resolution: "build", held: { holders: ["A"] } } as any],
+    ) as any[];
     expect(merged[0].resolution).toBeNull();
     expect(merged[0].held.holders).toEqual([]);
-    const kept = cg.preserveStoredOwnedFields([{ id: "r1" }, { id: "zz" }, "junk"], [{ id: "r1", resolution: "build", held: { holders: ["A"] } } as any]) as any[];
+    const kept = cg.preserveStoredOwnedFields(
+      [{ id: "r1" }, { id: "zz" }, "junk"],
+      [{ id: "r1", resolution: "build", held: { holders: ["A"] } } as any],
+    ) as any[];
     expect(kept[0]).toMatchObject({ resolution: "build", held: { holders: ["A"] } });
     expect(kept[1]).toEqual({ id: "zz" });
     expect(kept[2]).toBe("junk");
   });
 
   test("the S3 client strips resolution from the save payload", () => {
-    expect(read("components/stages/synergy/useSynergyResult.ts")).toContain("gapRows.map(({ resolution: _s5Owned, ...r }) => r)");
+    expect(read("components/stages/synergy/useSynergyResult.ts")).toContain(
+      "gapRows.map(({ resolution: _s5Owned, ...r }) => r)",
+    );
   });
 });
 
 describe("row hash and round-trip are unchanged by the holders removal", () => {
-  const base = cg.normalizeGapRows([{ id: "r", capability: "X", necessity: "essential", held: { status: "partial", holders: ["B", "A"], evidence: "e" }, requiredLevel: "r", currentLevel: "c" }])[0];
+  const base = cg.normalizeGapRows([
+    {
+      id: "r",
+      capability: "X",
+      necessity: "essential",
+      held: { status: "partial", holders: ["B", "A"], evidence: "e" },
+      requiredLevel: "r",
+      currentLevel: "c",
+    },
+  ])[0];
   test("legacy holders survive normalize and stay in the hash (version stays v2)", () => {
     expect(base.held.holders).toEqual(["B", "A"]);
     expect(lk.capabilityRowHash(base).startsWith("v2:")).toBe(true);
@@ -102,26 +165,41 @@ describe("row hash and round-trip are unchanged by the holders removal", () => {
     expect(lk.capabilityRowHash(dropped)).not.toBe(lk.capabilityRowHash(base));
   });
   test("column order constant ends with the evidence column", () => {
-    expect([...cg.CAPABILITY_COLUMN_ORDER]).toEqual(["capability", "necessity", "requiredLevel", "heldStatus", "currentLevel", "evidence"]);
+    expect([...cg.CAPABILITY_COLUMN_ORDER]).toEqual([
+      "capability",
+      "necessity",
+      "requiredLevel",
+      "heldStatus",
+      "currentLevel",
+      "evidence",
+    ]);
   });
 });
 
 describe("S3 UI has no 해소 힌트 and no holders inputs", () => {
   test("SynergyLinkageTab", () => {
-    const src = read("components/stages/synergy/SynergyCapabilityTab.tsx") + read("components/stages/synergy/SynergyLinkageTab.tsx");
-    for (const k of ["해소 힌트", "RESOLUTION_LABEL", "GapResolution", "보유 주체", "holderText"]) expect(src).not.toContain(k);
+    const src =
+      read("components/stages/synergy/SynergyCapabilityTab.tsx") +
+      read("components/stages/synergy/SynergyLinkageTab.tsx");
+    for (const k of ["해소 힌트", "RESOLUTION_LABEL", "GapResolution", "보유 주체", "holderText"])
+      expect(src).not.toContain(k);
     expect(src).not.toContain("resolution:");
     expect(src).toContain('<th scope="col">{tc("heldLevel")}</th><th scope="col">{tc("heldEvidence")}</th>');
     expect(src).toContain("<HeldEvidenceButton");
     expect(src).toContain("legacyHolders={r.held.holders}");
   });
   test("no UI surface prints a 주체 label or edits holders", () => {
-    for (const f of ["components/stages/synergy/SynergyLinkageTab.tsx", "components/stages/CapabilityJudgementTable.tsx", "components/stages/CapabilityHeldDialog.tsx", "components/stages/synergy/HoldingRecheckDialog.tsx"]) {
+    for (const f of [
+      "components/stages/synergy/SynergyLinkageTab.tsx",
+      "components/stages/CapabilityJudgementTable.tsx",
+      "components/stages/CapabilityHeldDialog.tsx",
+      "components/stages/synergy/HoldingRecheckDialog.tsx",
+    ]) {
       if (!existsSync(join(ROOT, "app/web-next", f))) continue;
       expect(read(f)).not.toContain("보유 주체·근거");
     }
     const dlg = read("components/stages/CapabilityHeldDialog.tsx");
-    expect(dlg).toContain('existingHoldingEntitiesP1');
+    expect(dlg).toContain("existingHoldingEntitiesP1");
     expect(dlg).not.toMatch(/setHolder|onChange=\{\(e\) => setHolder/);
     const eval_ = read("components/stages/route-decision/EvalTab.tsx");
     expect(eval_).toContain('t("existingHoldingEntity")'); // EvalTab uses its own catalog key (stages.s4.evalTab.existingHoldingEntity)
@@ -130,11 +208,17 @@ describe("S3 UI has no 해소 힌트 and no holders inputs", () => {
   test("legacy caption renders only with holders (button + caption helper)", async () => {
     // Computed specifier: the .tsx module is runtime-resolved by bun; tsc runs without --jsx.
     const dialogPath = "../../app/web-next/components/stages/CapabilityHeldDialog.tsx";
-    const { legacyHoldersCaption } = (await import(dialogPath)) as { legacyHoldersCaption: (holders?: string[] | null, tr?: (key: string, values?: Record<string, string | number | Date>) => string) => string };
+    const { legacyHoldersCaption } = (await import(dialogPath)) as {
+      legacyHoldersCaption: (
+        holders?: string[] | null,
+        tr?: (key: string, values?: Record<string, string | number | Date>) => string,
+      ) => string;
+    };
     expect(legacyHoldersCaption([])).toBe("");
-    const tr = (key: string, values?: Record<string, string | number | Date>) => key === "components.capabilityJudgement.heldDialog.existingHoldingEntitiesP1"
-      ? `기존 보유 주체: ${values?.p1}`
-      : key;
+    const tr = (key: string, values?: Record<string, string | number | Date>) =>
+      key === "components.capabilityJudgement.heldDialog.existingHoldingEntitiesP1"
+        ? `기존 보유 주체: ${values?.entities}`
+        : key;
     expect(legacyHoldersCaption(["레인보우로보틱스"], tr)).toBe("기존 보유 주체: 레인보우로보틱스");
   });
 });

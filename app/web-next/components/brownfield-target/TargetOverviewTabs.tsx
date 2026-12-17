@@ -285,7 +285,7 @@ export function TargetOverviewTab({ ctx }: { ctx: TargetDetailViewState }) {
       {profileTab === "overview" && companyProfile?.profile && (
         <div className="card mt-3 text-[length:var(--fs-body)]">
           <h4 className="text-[length:var(--fs-body)] mb-2">
-            <span aria-hidden="true">🏢</span> {tr("aiProfileHeading", { p1: companyProfile.profile.companyName })}
+            <span aria-hidden="true">🏢</span> {tr("aiProfileHeading", { company: companyProfile.profile.companyName })}
           </h4>
           {companyProfile.profile.ragCapRecommendation && (
             <div className="sizing-grade-card mb-3">
@@ -293,7 +293,7 @@ export function TargetOverviewTab({ ctx }: { ctx: TargetDetailViewState }) {
               <span
                 className={`status-chip ${companyProfile.profile.ragCapRecommendation.grade === "green" ? "status-green" : companyProfile.profile.ragCapRecommendation.grade === "amber" ? "status-amber" : "status-red"}`}
               >
-                {tr("capLabel", { p1: companyProfile.profile.ragCapRecommendation.grade.toUpperCase() })}
+                {tr("capLabel", { grade: companyProfile.profile.ragCapRecommendation.grade.toUpperCase() })}
               </span>
               <p className="mt-2 mb-0 text-[length:var(--fs-body)]">
                 {companyProfile.profile.ragCapRecommendation.rationale}
@@ -330,7 +330,7 @@ export function TargetOverviewTab({ ctx }: { ctx: TargetDetailViewState }) {
           {companyProfile.profile.researchSources.length > 0 && (
             <>
               <h3 className="sizing-step-title text-[length:var(--fs-body)] mt-3">
-                {tr("researchEvidenceHeading", { p1: companyProfile.profile.researchSources.length })}
+                {tr("researchEvidenceHeading", { count: companyProfile.profile.researchSources.length })}
               </h3>
               <ul className="sizing-note-list mb-0" style={{ fontSize: "0.88rem" }}>
                 {companyProfile.profile.researchSources.slice(0, 3).map((s) => (
@@ -348,7 +348,7 @@ export function TargetOverviewTab({ ctx }: { ctx: TargetDetailViewState }) {
               </ul>
               {companyProfile.profile.researchSources.length > 3 && (
                 <p className="mt-1 mb-0 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-                  {tr("allSourcesPre", { p1: companyProfile.profile.researchSources.length })}{" "}
+                  {tr("allSourcesPre", { count: companyProfile.profile.researchSources.length })}{" "}
                   <button
                     type="button"
                     className="text-[color:var(--accent)] underline"

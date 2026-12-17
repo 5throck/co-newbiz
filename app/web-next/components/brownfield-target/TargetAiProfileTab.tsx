@@ -40,7 +40,7 @@ export function TargetAiProfileTab({ ctx, t }: { ctx: TargetDetailViewState; t: 
               <div className="flex flex-wrap items-center gap-2 mb-2">
                 <h2 className=" !mb-0">
                   <span aria-hidden="true">🏢</span>{" "}
-                  {tr("swotHeading", { p1: companyProfile.profile?.companyName ?? t.company_name })}
+                  {tr("swotHeading", { company: companyProfile.profile?.companyName ?? t.company_name })}
                 </h2>
                 {companyProfile.profile?.dataSources?.dart && (
                   <span className="status-chip status-green">
@@ -49,7 +49,7 @@ export function TargetAiProfileTab({ ctx, t }: { ctx: TargetDetailViewState; t: 
                 )}
                 {webResearchCount > 0 && (
                   <span className="status-chip status-in-progress">
-                    {tr("externalResearchCount", { p1: webResearchCount })}
+                    {tr("externalResearchCount", { count: webResearchCount })}
                   </span>
                 )}
                 {companyProfile.profile?.dataSources?.webResearchPlaywright && (
@@ -70,7 +70,7 @@ export function TargetAiProfileTab({ ctx, t }: { ctx: TargetDetailViewState; t: 
                 </p>
               ) : companyProfile.status === "failed" ? (
                 <p className="mb-0 text-[length:var(--fs-caption)] text-[color:var(--red-fg)]">
-                  {tr("analysisFailed", { p1: companyProfile.error ?? tc("noReason") })}
+                  {tr("analysisFailed", { error: companyProfile.error ?? tc("noReason") })}
                 </p>
               ) : companyProfile.status === "not_started" || !companyProfile.profile ? (
                 <p className="mb-0 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
@@ -195,7 +195,7 @@ export function TargetAiProfileTab({ ctx, t }: { ctx: TargetDetailViewState; t: 
                   {companyProfile.profile.researchSources.length > 0 && (
                     <div className="mt-3 mb-0">
                       <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-1">
-                        {tr("researchSourcesNote", { p1: companyProfile.profile.researchSources.length })}{" "}
+                        {tr("researchSourcesNote", { count: companyProfile.profile.researchSources.length })}{" "}
                         <span className="text-[color:var(--accent)]">[n]</span> {tr("researchSourcesNotePost")}{" "}
                         <button
                           type="button"

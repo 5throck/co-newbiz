@@ -246,11 +246,11 @@ export function TargetScopeEditor({
       ? [
           ...matrixRegions.map((r) => ({
             code: r.code,
-            label: t("p1S1WeightP2", { p1: r.label, p2: r.weight }),
+            label: t("p1S1WeightP2", { label: r.label, weight: r.weight }),
           })),
           ...regions
             .filter((c) => !matrixRegions.some((r) => r.code === c))
-            .map((c) => ({ code: c, label: t("p1PreviouslySavedCode", { p1: c }) })),
+            .map((c) => ({ code: c, label: t("p1PreviouslySavedCode", { code: c }) })),
         ]
       : domestic
         ? [{ code: "KR", label: regionLabelOf("KR", ts, locale) }]
@@ -289,7 +289,7 @@ export function TargetScopeEditor({
           {(scope.countries ?? []).length > 0
             ? ` · ${ts("countryData.countryTags")} ${(scope.countries ?? []).join(", ")}`
             : ""}
-          {t("segmentsP1", { p1: scope.segments.length > 0 ? scope.segments.join(", ") : "—" })}
+          {t("segmentsP1", { segments: scope.segments.length > 0 ? scope.segments.join(", ") : "—" })}
           {" · "}
           {(TARGET_SCOPE_UNIT_BASIS_LABEL as Record<string, string>)[scope.unit_basis] ?? scope.unit_basis}
           <span className="text-[color:var(--muted-fg)]">
@@ -315,7 +315,7 @@ export function TargetScopeEditor({
           {" · "}v{linked.version_no}
           {linked.scope
             ? t("evidenceScopeP1", {
-                p1: `${linked.scope.regions.map((r) => regionLabelOf(r, ts, locale)).join(" / ")}${linked.scope.segments.length > 0 ? t("segmentsP12", { p1: linked.scope.segments.join(", ") }) : ""}${linked.scope.unit_basis ? t("unitP1", { p1: linked.scope.unit_basis }) : ""}`,
+                scope: `${linked.scope.regions.map((r) => regionLabelOf(r, ts, locale)).join(" / ")}${linked.scope.segments.length > 0 ? t("segmentsP12", { segments: linked.scope.segments.join(", ") }) : ""}${linked.scope.unit_basis ? t("unitP1", { unit: linked.scope.unit_basis }) : ""}`,
               })
             : t("evidenceScopeNotFilledScoped")}
           <span className="text-[color:var(--muted-fg)]" data-testid="target-scope-unit-basis">
@@ -327,8 +327,8 @@ export function TargetScopeEditor({
             ({SCOPE_UNIT_BASIS_CAPTION})
           </span>
           {linked.anchor_value_krw_m != null &&
-            t("anchorValueP1KrwM", { p1: formatNumber(linked.anchor_value_krw_m, locale) })}
-          {linked.confidence_grade && t("confidenceP1", { p1: linked.confidence_grade })}
+            t("anchorValueP1KrwM", { value: formatNumber(linked.anchor_value_krw_m, locale) })}
+          {linked.confidence_grade && t("confidenceP1", { grade: linked.confidence_grade })}
         </div>
       ) : (
         !disabledReason && (
@@ -354,9 +354,9 @@ export function TargetScopeEditor({
         const fromEarlier =
           lastValidVersionNo != null
             ? t("segmentNotInPinnedVersionFromEarlier", {
-                p1: linked?.version_no != null ? `v${linked.version_no}` : "—",
-                p2: stale.map((v) => v.code).join(", "),
-                p3: `v${lastValidVersionNo}`,
+                version: linked?.version_no != null ? `v${linked.version_no}` : "—",
+                segments: stale.map((v) => v.code).join(", "),
+                lastValidVersion: `v${lastValidVersionNo}`,
               })
             : null;
         return (
@@ -367,8 +367,8 @@ export function TargetScopeEditor({
           >
             {fromEarlier ??
               t("segmentNotInPinnedVersion", {
-                p1: linked?.version_no != null ? `v${linked.version_no}` : "—",
-                p2: stale.map((v) => v.code).join(", "),
+                version: linked?.version_no != null ? `v${linked.version_no}` : "—",
+                segments: stale.map((v) => v.code).join(", "),
               })}
           </p>
         );

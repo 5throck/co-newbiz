@@ -250,7 +250,7 @@ export function GateBriefBody({
       <p className="mt-2 mb-1 flex flex-wrap items-center gap-1">
         <span className={`status-chip ${briefData.source === "llm" ? "status-in-progress" : "status-not-started"}`}>
           {briefData.source === "llm"
-            ? t("llmProposalP1", { p1: briefData.provider ? ` · ${briefData.provider}` : "" })
+            ? t("llmProposalP1", { provider: briefData.provider ? ` · ${briefData.provider}` : "" })
             : tc("deterministicFallback")}
         </span>
         {briefData.brief.recommendation && (
@@ -474,7 +474,9 @@ export function GateDecisionPanel({
         .post(acksPath, { gate, claim, acked: checked })
         .catch((e) =>
           toast(
-            e instanceof Error ? t("failedToSaveConfirmationP1", { p1: e.message }) : t("failedToSaveTheConfirmation"),
+            e instanceof Error
+              ? t("failedToSaveConfirmationP1", { error: e.message })
+              : t("failedToSaveTheConfirmation"),
           ),
         );
     },
@@ -681,11 +683,11 @@ export function GateDecisionPanel({
     }
     const verb = form.decision.toUpperCase();
     confirm(
-      t("recordTheP1P2Decision", { p1: tr(GATE_LABEL_KEY[form.gate] ?? form.gate), p2: verb }),
+      t("recordTheP1P2Decision", { gate: tr(GATE_LABEL_KEY[form.gate] ?? form.gate), decision: verb }),
       () => void record(),
       {
         // ADR-0205 §4 consequence disclosure: HOLD after a recorded Pre-FS GO revokes it (S6 reopens, S7 relocks) — state it before submit.
-        body: `${t("evidenceP1TheDecisionIs", { p1: form.rationale.trim() })}${
+        body: `${t("evidenceP1TheDecisionIs", { rationale: form.rationale.trim() })}${
           entityType === "opportunity" &&
           form.gate === "pre_fs" &&
           form.decision === "hold" &&
@@ -746,8 +748,8 @@ export function GateDecisionPanel({
       });
       toast(
         t("recordedTheP1P2Decision", {
-          p1: tr(GATE_LABEL_KEY[form.gate] ?? form.gate),
-          p2: form.decision.toUpperCase(),
+          gate: tr(GATE_LABEL_KEY[form.gate] ?? form.gate),
+          decision: form.decision.toUpperCase(),
         }),
       );
       setForm((f) => ({ ...f, rationale: "", missing: "", learning: "" }));
@@ -1486,7 +1488,7 @@ export function GateDecisionPanel({
                   // biome-ignore lint/a11y/useSemanticElements: keyboard-scroll affordance shared by every table-scroll region
                   // biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable region must be keyboard-focusable
                   <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
-                    <table className="data-table" aria-label={t("p1DecisionHistory", { p1: labelOf(g) })}>
+                    <table className="data-table" aria-label={t("p1DecisionHistory", { gate: labelOf(g) })}>
                       <caption className="sr-only">
                         {labelOf(g)} {t("decisionHistory")}
                       </caption>

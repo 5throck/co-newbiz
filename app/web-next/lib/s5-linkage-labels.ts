@@ -57,13 +57,17 @@ export function s5SourceLineParts(link: S5Linkage, pin: PinLabelInput | null, ra
   if (link === "pinned" && pin) {
     return {
       key: "components.s5Linkage.sourcePinned",
-      params: { p1: pin.id.slice(-8), p2: pin.pinnedAt.slice(0, 10) },
+      params: { pin: pin.id.slice(-8), date: pin.pinnedAt.slice(0, 10) },
     };
   }
   if (link === "ratio") {
     return {
       key: "components.s5Linkage.sourceRatio",
-      params: { p1: pct0(ratios.opexRatio), p2: pct0(ratios.capexRatio), p3: pct0(ratios.initialInvestmentRatio) },
+      params: {
+        opex: pct0(ratios.opexRatio),
+        capex: pct0(ratios.capexRatio),
+        initial: pct0(ratios.initialInvestmentRatio),
+      },
     };
   }
   return { key: "components.s5Linkage.sourceCopy", params: {} };

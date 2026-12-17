@@ -110,9 +110,9 @@ export function TargetEvalTab({
                       title={t("scoreChipTitle")}
                       data-testid={`eval-score-${cat}`}
                     >
-                      {catScore.score == null ? t("scorePending") : t("scoreOf100", { p1: catScore.score })}
+                      {catScore.score == null ? t("scorePending") : t("scoreOf100", { score: catScore.score })}
                       <span className="ml-1 font-normal">
-                        {t("judgedCountLabel", { p1: judgedCount, p2: countedTotal })}
+                        {t("judgedCountLabel", { judged: judgedCount, total: countedTotal })}
                       </span>
                     </span>
                   </span>
@@ -146,8 +146,8 @@ export function TargetEvalTab({
                 {catScore.totalWeight > catScore.scoredWeight && (
                   <p className="mb-2 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
                     {t("unscoredWeights", {
-                      p1: catScore.totalWeight - catScore.scoredWeight,
-                      p2: catScore.totalWeight,
+                      remaining: catScore.totalWeight - catScore.scoredWeight,
+                      total: catScore.totalWeight,
                     })}
                   </p>
                 )}
@@ -185,7 +185,7 @@ export function TargetEvalTab({
                               className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]"
                               title={t("weightTitle")}
                             >
-                              {t("weightLabel", { p1: it.weight })}
+                              {t("weightLabel", { weight: it.weight })}
                             </span>
                           ) : (
                             <label
@@ -197,7 +197,7 @@ export function TargetEvalTab({
                                 type="number"
                                 min={1}
                                 step={1}
-                                aria-label={t("weightAria", { p1: it.label })}
+                                aria-label={t("weightAria", { label: it.label })}
                                 value={pending[it.id]?.weight ?? it.weight}
                                 disabled={evalBusy === it.id || savingCat !== null}
                                 onChange={(e) => {
@@ -211,12 +211,12 @@ export function TargetEvalTab({
                           )}
                           {!canAct ? (
                             <span className="status-chip status-not-started">
-                              <span className="sr-only">{t("verdictAria", { p1: it.label })}: </span>
+                              <span className="sr-only">{t("verdictAria", { label: it.label })}: </span>
                               {tk(VERDICT_KEY[it.state?.status ?? "pending"] ?? "verdictPending")}
                             </span>
                           ) : (
                             <select
-                              aria-label={t("verdictAria", { p1: it.label })}
+                              aria-label={t("verdictAria", { label: it.label })}
                               value={pending[it.id]?.status ?? it.state?.status ?? "pending"}
                               disabled={evalBusy === it.id || savingCat !== null}
                               onChange={(e) => {
@@ -307,7 +307,7 @@ export function TargetEvalTab({
                 {canAct && (
                   <div className="flex items-center gap-1">
                     <input
-                      aria-label={t("addItemAria", { p1: tk(EVAL_CATEGORY_KEY[cat]) })}
+                      aria-label={t("addItemAria", { category: tk(EVAL_CATEGORY_KEY[cat]) })}
                       placeholder={t("addItemPlaceholder")}
                       value={newCriterionLabel[cat] ?? ""}
                       onChange={(e) => setNewCriterionLabel((prev) => ({ ...prev, [cat]: e.target.value }))}
@@ -333,7 +333,7 @@ export function TargetEvalTab({
                     {catPending.length > 0 && (
                       <>
                         <span className="status-chip status-amber">
-                          {t("pendingChanges", { p1: catPending.length })}
+                          {t("pendingChanges", { count: catPending.length })}
                         </span>
                         <button
                           type="button"
@@ -353,8 +353,8 @@ export function TargetEvalTab({
                     >
                       {savingCat === cat
                         ? t("savingEllipsis")
-                        : t("saveCategoryButton", { p1: tk(EVAL_CATEGORY_KEY[cat]) })}
-                      {catPending.length > 0 ? t("saveCategoryCountSuffix", { p1: catPending.length }) : ""}
+                        : t("saveCategoryButton", { category: tk(EVAL_CATEGORY_KEY[cat]) })}
+                      {catPending.length > 0 ? t("saveCategoryCountSuffix", { count: catPending.length }) : ""}
                     </button>
                   </div>
                 )}

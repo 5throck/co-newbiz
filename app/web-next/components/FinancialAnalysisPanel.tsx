@@ -56,7 +56,7 @@ interface CompanyRow {
 // the precision and renders a missing ratio as an em dash (number-format.md).
 const pct = (v: number | null): string => formatPct(v);
 const eok = (v: number | null, t: TranslatorFn, locale: string): string =>
-  v === null ? "N/A" : t("p1HundredMillions", { p1: formatNumber(v / 1e8, locale, { maximumFractionDigits: 0 }) });
+  v === null ? "N/A" : t("p1HundredMillions", { value: formatNumber(v / 1e8, locale, { maximumFractionDigits: 0 }) });
 
 export function FinancialAnalysisPanel({ projectId }: { projectId: string }) {
   const t = useTranslations("components.financialAnalysis.panel");
@@ -193,7 +193,7 @@ export function FinancialAnalysisPanel({ projectId }: { projectId: string }) {
                   }
                 >
                   {company.latest_sync_at
-                    ? t("syncedP1", { p1: formatDate(company.latest_sync_at, locale) })
+                    ? t("syncedP1", { syncedAt: formatDate(company.latest_sync_at, locale) })
                     : t("notSyncedSyncOnThe")}
                 </span>
               </div>
@@ -336,7 +336,7 @@ export function FinancialAnalysisPanel({ projectId }: { projectId: string }) {
                           </span>
                         )}
                         <span className="text-[color:var(--muted-fg)] text-[length:var(--fs-caption)]">
-                          {c.fact_years > 0 ? t("financialDataP1Yr", { p1: c.fact_years }) : t("noFinancialData")}
+                          {c.fact_years > 0 ? t("financialDataP1Yr", { years: c.fact_years }) : t("noFinancialData")}
                         </span>
                         <button
                           className="border border-[color:var(--border-bright)] bg-[color:var(--surface)] rounded-lg px-4 py-2 text-[length:var(--fs-body)] cursor-pointer ml-auto"

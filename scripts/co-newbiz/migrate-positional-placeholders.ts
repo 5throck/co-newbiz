@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-// @version 1.1.0
+// @version 1.2.0
 /**
  * migrate-positional-placeholders — deterministic batch-G codemod for the
  * positional `{pN}` placeholder rename (ADR-0230 / design
@@ -22,6 +22,11 @@
  * (`t("pages.deals.loadMore", …)`) even from root-scoped `useTranslations()`
  * bindings, resolves embedded full catalog keys, and recognizes translator
  * aliases in embedded test snippets.
+ *
+ * v1.2.0 (2026-12-17, batch G3 components): honors optional map
+ * `ignoreEmbeddedLeaves` (cross-namespace leaf collisions, e.g. unmigrated
+ * `stages.s5.stage.deleteP1` vs migrated components leaf) and never resolves a
+ * bare `{pN}` placeholder literal as a catalog-value substring.
  *
  * Usage:
  *   bun scripts/co-newbiz/migrate-positional-placeholders.ts --map <map.json>            # dry run
@@ -52,6 +57,8 @@ interface RenameMapFile {
   namespaces: string[];
   keys: Record<string, Record<string, string>>;
   dynamicCallSites?: DynamicCallSite[];
+  /** Leaf names whose embedded test snippet must stay untouched (they collide with an unmigrated namespace). */
+  ignoreEmbeddedLeaves?: string[];
 }
 
 type Catalog = Record<string, unknown>;
@@ -110,6 +117,9 @@ function loadMap(mapPath: string): RenameMapFile {
         throw new Error(`invalid semantic name ${mapping[p]} in ${key}`);
       }
     }
+  }
+  for (const leaf of raw.ignoreEmbeddedLeaves ?? []) {
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(leaf)) throw new Error(`invalid ignoreEmbeddedLeaves entry ${leaf}`);
   }
   return raw;
 }
@@ -270,11 +280,13 @@ function resolveLeafMap(token: string, ctx: LiteralContext): LeafResolution {
 function rewriteEmbeddedBindings(text: string, ctx: LiteralContext, unresolved: string[]): string {
   const matches = [...text.matchAll(/(?<![A-Za-z0-9_$])(?:tg|tr|tp|tc|tk|t)\\?\("([A-Za-z0-9_.]+)"/g)];
   if (matches.length === 0) return text;
+  const ignoredLeaves = new Set(ctx.map.ignoreEmbeddedLeaves ?? []);
   let out = "";
   let cursor = 0;
   for (let i = 0; i < matches.length; i++) {
     const m = matches[i];
     const leaf = m[1];
+    if (!leaf.includes(".") && ignoredLeaves.has(leaf)) continue;
     const segmentStart = (m.index ?? 0) + m[0].length;
     const segmentEnd = i + 1 < matches.length ? (matches[i + 1].index ?? text.length) : text.length;
     const before = text.slice(cursor, segmentStart);
@@ -329,7 +341,10 @@ function rewriteLiteralText(
   allowedKeys: Set<string>,
 ): { next: string; changed: boolean } {
   let next = rewriteEmbeddedBindings(text, ctx, unresolved);
-  if (/\{\s*p[1-8]\s*[,}]/.test(next)) {
+  // A bare placeholder literal (`"{p1}"`) is not a catalog message: never
+  // resolve it as a catalog-value substring (it would rewrite unrelated
+  // unmigrated-namespace expectations, e.g. s1Reference/baseLabel).
+  if (/\{\s*p[1-8]\s*[,}]/.test(next) && !/^\{\s*p[1-8]\s*\}$/.test(next)) {
     const resolved = resolveCatalogLiteral(next, ctx, allowedKeys);
     if (resolved) next = renameCatalogPlaceholders(next, resolved.mapping);
   }

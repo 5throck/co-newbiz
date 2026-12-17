@@ -166,7 +166,7 @@ export function RemovedCapabilities({ removed }: { removed: RemovedCapability[] 
             {x.capability} {t("required")} {levelText(x.requiredLevel, tc)} {t("held")} {levelText(x.currentLevel, tc)}
             {t("lastJudgement")}{" "}
             {x.attainability?.grade ? attainabilityGradeLabel(x.attainability.grade, locale) : tc("unjudged")}
-            {x.attainability?.confirmedBy ? t("confirmedP1", { p1: x.attainability.confirmedBy }) : ""} ·{" "}
+            {x.attainability?.confirmedBy ? t("confirmedP1", { confirmedBy: x.attainability.confirmedBy }) : ""} ·{" "}
             {x.removedAt.slice(0, 10)} {t("deletedInS3")}
             {x.removedBy})
           </li>
@@ -367,7 +367,7 @@ export function CapabilityJudgementTable({
                         const v = s9?.[r.id];
                         const cov = v ? S9_COVERAGE_LABEL[v.coverage] : undefined;
                         const s9Tip = v
-                          ? t("evidenceP1P2P3Judgement", { p1: v.note || "—", p2: v.by, p3: v.at.slice(0, 10) })
+                          ? t("evidenceP1P2P3Judgement", { note: v.note || "—", by: v.by, date: v.at.slice(0, 10) })
                           : "";
                         return (
                           <>
@@ -400,7 +400,7 @@ export function CapabilityJudgementTable({
                                       className="status-chip status-not-started"
                                       data-testid="ai-draft-chip"
                                       title={t("aiDraftUnsavedP1A", {
-                                        p1: ai.marks[r.id].map((f) => judgementFieldLabel(f, locale)).join(", "),
+                                        fields: ai.marks[r.id].map((f) => judgementFieldLabel(f, locale)).join(", "),
                                       })}
                                     >
                                       <span aria-hidden="true">✦</span> {tc("aiDraft")}
@@ -438,7 +438,7 @@ export function CapabilityJudgementTable({
                         <button
                           type="button"
                           className="btn-ghost btn-sm"
-                          aria-label={t("p1Judgement", { p1: r.capability })}
+                          aria-label={t("p1Judgement", { capability: r.capability })}
                           onClick={() => setEditingId(r.id)}
                         >
                           {tc("judgement")}
