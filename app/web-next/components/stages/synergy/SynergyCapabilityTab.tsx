@@ -29,8 +29,8 @@ function MissingMark() {const t = useTranslations("stages.s3.synergyCapabilityTa
 function DraftChip({ basis, sources }: { basis?: string; sources?: Array<{ title: string; url: string }> }) {const t = useTranslations("stages.s3.synergyCapabilityTab"); const tc = useTranslations("common");
   return (
     <span className="block mt-1">
-      <span className="status-chip status-in-progress" title={basis ? t("evidenceP1", { p1: basis }) : undefined}><span aria-hidden="true">✦</span> {tc("aiDraft")}</span>
-      {basis && <ClampedText text={t("evidenceP12", { p1: basis })} className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]" />}
+      <span className="status-chip status-in-progress" title={basis ? t("evidenceP1", { basis: basis }) : undefined}><span aria-hidden="true">✦</span> {tc("aiDraft")}</span>
+      {basis && <ClampedText text={t("evidenceP12", { basis: basis })} className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]" />}
       <SourceLinks sources={sources} />
     </span>
   );
@@ -144,7 +144,7 @@ export function SynergyCapabilityTab({ ctx, p: _p }: { ctx: SynergyResultState; 
                                 )}
                               </td>
                               <td className="align-top">
-                                <select aria-label={t("p1Necessity", { p1: r.capability })} value={r.necessity} disabled={!canCurate}
+                                <select aria-label={t("p1Necessity", { capability: r.capability })} value={r.necessity} disabled={!canCurate}
                                   onChange={(e) => updateGapRow(idx, { necessity: e.target.value as GapNecessity, ...(e.target.value === "partial_essential" ? {} : { necessityScopeNote: "" }) })}
                                   className="sizing-new-input sizing-new-input-sm w-auto max-w-full">
                                   <option value="">{necessityLabel("", locale)}</option>
@@ -153,7 +153,7 @@ export function SynergyCapabilityTab({ ctx, p: _p }: { ctx: SynergyResultState; 
                                   ))}
                                 </select>
                                 {r.necessity === "partial_essential" && (
-                                  <input aria-label={t("p1RequiredScope", { p1: r.capability })} placeholder={t("requiredScopeOptional")} maxLength={NECESSITY_NOTE_CAP} value={r.necessityScopeNote} disabled={!canCurate}
+                                  <input aria-label={t("p1RequiredScope", { capability: r.capability })} placeholder={t("requiredScopeOptional")} maxLength={NECESSITY_NOTE_CAP} value={r.necessityScopeNote} disabled={!canCurate}
                                     onChange={(e) => updateGapRow(idx, { necessityScopeNote: e.target.value })}
                                     className="sizing-new-input sizing-new-input-sm mt-1 w-full" />
                                 )}
@@ -165,7 +165,7 @@ export function SynergyCapabilityTab({ ctx, p: _p }: { ctx: SynergyResultState; 
                                 {mark?.fields.includes("requiredLevel") && <DraftChip basis={mark.basis.requiredLevel} />}
                               </td>
                               <td className="align-top">
-                                <select aria-label={t("p1HeldJudgement", { p1: r.capability })} aria-describedby={r.held.status === "unevaluated" && holdReasons[r.id] ? `hold-reason-${r.id}` : undefined} title={r.held.status === "unevaluated" && holdReasons[r.id] ? t("reasonNotJudgedP1", { p1: holdReasons[r.id] }) : undefined} value={r.held.status} disabled={!canCurate}
+                                <select aria-label={t("p1HeldJudgement", { capability: r.capability })} aria-describedby={r.held.status === "unevaluated" && holdReasons[r.id] ? `hold-reason-${r.id}` : undefined} title={r.held.status === "unevaluated" && holdReasons[r.id] ? t("reasonNotJudgedP1", { reason: holdReasons[r.id] }) : undefined} value={r.held.status} disabled={!canCurate}
                                   onChange={(e) => updateGapHeld(idx, { status: e.target.value as GapHeldStatus, legacyStatus: undefined, reassessHint: undefined })}
                                   className={`sizing-new-input sizing-new-input-sm w-auto max-w-full ${HELD_STATUS_CHIP[r.held.status]}`}>
                                   {(Object.keys(HELD_STATUS_CHIP) as GapHeldStatus[]).map((s) => (
@@ -174,7 +174,7 @@ export function SynergyCapabilityTab({ ctx, p: _p }: { ctx: SynergyResultState; 
                                 </select>
                                 {mark?.fields.includes("heldStatus") && <DraftChip basis={mark.basis.held} sources={mark.sources} />}
                                 {r.held.status === "unevaluated" && holdReasons[r.id] && (
-                                  <span id={`hold-reason-${r.id}`} className="block text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]" title={t("reasonNotJudgedP12", { p1: holdReasons[r.id] })}>
+                                  <span id={`hold-reason-${r.id}`} className="block text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]" title={t("reasonNotJudgedP12", { reason: holdReasons[r.id] })}>
                                     <span aria-hidden="true">· </span>{t("reasonNotJudged")} {holdReasons[r.id]}
                                   </span>
                                 )}
@@ -187,7 +187,7 @@ export function SynergyCapabilityTab({ ctx, p: _p }: { ctx: SynergyResultState; 
                                 <HeldEvidenceButton capability={r.capability} evidence={r.held.evidence} legacyHolders={r.held.holders} readOnly={!canCurate} onOpen={() => setHeldEditing(r.id)} />
                               </td>
                               <td>
-                                <button type="button" className="btn-ghost btn-sm" aria-label={t("deleteP1Row", { p1: r.capability })} title={t("deleteRow")} disabled={!canCurate}
+                                <button type="button" className="btn-ghost btn-sm" aria-label={t("deleteP1Row", { capability: r.capability })} title={t("deleteRow")} disabled={!canCurate}
                                   onClick={() => setGapRows((prev) => prev.filter((_, i) => i !== idx))}><span aria-hidden="true">✕</span></button>
                               </td>
                             </tr>
@@ -210,8 +210,8 @@ export function SynergyCapabilityTab({ ctx, p: _p }: { ctx: SynergyResultState; 
                     return (
                       <p className="text-[length:var(--fs-caption)] mt-2 mb-0">
                         {t("summaryRequiredCapabilities")} {s.total}{t("itemSIndustryLeading")} {s.leading}{t("average")} {s.average}{t("held")} {s.partial}{t("notHeld")} {s.none}{t("judged")} {s.unevaluated}
-                        {s.coveragePct !== null ? t("holdingRateP1", { p1: s.coveragePct }) : ""}
-                        {s.essentialCoveragePct !== null ? t("requiredP1", { p1: s.essentialCoveragePct }) : ""}
+                        {s.coveragePct !== null ? t("holdingRateP1", { rate: s.coveragePct }) : ""}
+                        {s.essentialCoveragePct !== null ? t("requiredP1", { rate: s.essentialCoveragePct }) : ""}
                       </p>
                     );
                   })()}

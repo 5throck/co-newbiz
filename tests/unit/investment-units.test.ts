@@ -451,7 +451,7 @@ describe("source structure", () => {
     expect(strat).toContain("alternatives_considered");
     expect(strat).not.toMatch(/business_case_lines|rationale:/);
     expect(strat).toContain('"strategy"');
-    expect(strat).toContain('t("savedP1", { p1: hhmm() })');
+    expect(strat).toContain('t("savedP1", { at: hhmm() })');
   });
   test("strategy section save UI", () => {
     // i18n: strategy save UI labels resolve through the catalogs — pin the key call sites.

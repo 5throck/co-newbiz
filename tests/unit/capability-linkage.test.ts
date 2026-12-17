@@ -631,7 +631,7 @@ describe("UI source checks", () => {
     expect(src).toMatch(/<th scope="col">\{tc\("heldLevel"\)\}<\/th>\s*<th scope="col">\{tc\("heldEvidence"\)\}<\/th>/);
     expect(src).not.toContain("해소 힌트");
     expect(src).not.toContain("GapResolution");
-    expect(src).toContain('t("p1HeldJudgement", { p1: r.capability })');
+    expect(src).toContain('t("p1HeldJudgement", { capability: r.capability })');
     expect(src).not.toContain("보유 주체");
     expect(src).not.toContain('placeholder="근거(프로필 인용)"');
     expect(src).toContain('t("requiredCapabilityProposalAiDrafts")'); // the AI-draft note explains the read-only columns

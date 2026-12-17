@@ -65,8 +65,8 @@ export function FactGrid({ ctx, selected }: { ctx: RouteDecisionStageState; sele
                 className="route-score-bar"
                 role="img"
                 aria-label={t("greenfieldP1PtBrownfieldP2", {
-                  p1: advisory.greenfieldScore,
-                  p2: advisory.brownfieldScore,
+                  greenfield: advisory.greenfieldScore,
+                  brownfield: advisory.brownfieldScore,
                 })}
               >
                 <div className="route-score-bar-seg gf" style={{ width: `${gfPct}%` }} />
@@ -118,7 +118,7 @@ export function FactGrid({ ctx, selected }: { ctx: RouteDecisionStageState; sele
                   {reco && (
                     <span className="status-chip status-not-started">
                       {reco.source === "llm"
-                        ? t("proposalAiP1", { p1: reco.provider ? ` · ${reco.provider}` : "" })
+                        ? t("proposalAiP1", { provider: reco.provider ? ` · ${reco.provider}` : "" })
                         : t("proposalDeterministicFallback")}
                     </span>
                   )}

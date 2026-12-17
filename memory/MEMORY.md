@@ -4,6 +4,7 @@
 
 | Date | Summary |
 |------|---------|
+| [2026-12-18](2026-12-18.md) | test(tests): workspace sync (56 files) |
 | [2026-12-17](2026-12-17.md) | feat(i18n): committee output locale, prompt registry and localized minutes rows (ADR-0230 PR 12) |
 | [2026-12-17](2026-12-17.md) | fix(s2): preserve entry-market chain on fx-only updates |
 | [2026-12-17](2026-12-17.md) | fix(s2): render attractiveness draft marker tokens as chips |

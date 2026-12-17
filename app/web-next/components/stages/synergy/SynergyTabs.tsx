@@ -261,7 +261,7 @@ export function SynergyShortlistTab({ ctx, p }: { ctx: SynergyResultState; p: Sy
                           </>
                         )}
                         <td>
-                          <span className={`status-chip ${s.origin === "human" ? "status-in-progress" : "status-not-started"}`} title={s.editedBy ? t("editedByP1P2", { p1: s.editedBy, p2: s.editedAt?.slice(0, 10) ?? "" }) : undefined}>
+                          <span className={`status-chip ${s.origin === "human" ? "status-in-progress" : "status-not-started"}`} title={s.editedBy ? t("editedByP1P2", { by: s.editedBy, date: s.editedAt?.slice(0, 10) ?? "" }) : undefined}>
                             {s.origin === "human" ? t("addPerson") : s.editedBy ? t("aiRecommendationHumanEdits") : tc("aiRecommendation")}
                           </span>
                         </td>

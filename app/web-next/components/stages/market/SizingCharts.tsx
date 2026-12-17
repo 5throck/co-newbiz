@@ -126,7 +126,10 @@ export function AnchorChart({ matrix }: { matrix: SizingMatrix }) {
           data: [
             {
               xAxis: matrix.anchor.total,
-              label: { formatter: t("anchorP1B", { p1: fmtBillions(matrix.anchor.total, locale) }), color: ct.muted },
+              label: {
+                formatter: t("anchorP1B", { anchor: fmtBillions(matrix.anchor.total, locale) }),
+                color: ct.muted,
+              },
               lineStyle: { color: ct.color[3], type: "dashed" as const, width: 2 },
             },
           ],
@@ -141,10 +144,13 @@ export function AnchorChart({ matrix }: { matrix: SizingMatrix }) {
       {match && (
         <span
           className="status-chip status-green mt-1"
-          title={t("externalReferenceMatchSource", { p1: matchLabel ?? match.referenceId, p2: match.sourceUrl ?? "—" })}
+          title={t("externalReferenceMatchSource", {
+            source: matchLabel ?? match.referenceId,
+            url: match.sourceUrl ?? "—",
+          })}
         >
           {t("externalReferenceMatch", {
-            p1: formatPct(Math.abs(match.deviationPct), { unit: "percent", suffix: "" }),
+            deviation: formatPct(Math.abs(match.deviationPct), { unit: "percent", suffix: "" }),
           })}
         </span>
       )}
@@ -240,12 +246,12 @@ export function RegionTable({ matrix }: { matrix: SizingMatrix }) {
   const conflict = prior?.conflictWith?.[0];
   const headLabel =
     prior?.state === "selected"
-      ? t("regionPriorSelectedHead", { p1: priorLabel, p2: priorYear ?? "" })
+      ? t("regionPriorSelectedHead", { prior: priorLabel, year: priorYear ?? "" })
       : prior?.state === "conflict"
         ? t("regionPriorConflictHead", {
-            p1: priorLabel,
-            p2: conflict?.label ?? "",
-            p3: formatPct(conflict?.maxGapPp ?? 0, { unit: "percent", suffix: "" }),
+            prior: priorLabel,
+            conflict: conflict?.label ?? "",
+            gap: formatPct(conflict?.maxGapPp ?? 0, { unit: "percent", suffix: "" }),
           })
         : prior?.state === "none"
           ? t("regionPriorNoneHead")
@@ -278,8 +284,8 @@ export function RegionTable({ matrix }: { matrix: SizingMatrix }) {
           {prior?.state === "none" && (
             <span className="block text-[color:var(--muted-fg)]">
               {t("regionPriorNoneBody", {
-                p1: prior.pool.evidenceSources,
-                p2: prior.pool.withSplit,
+                sources: prior.pool.evidenceSources,
+                withSplit: prior.pool.withSplit,
               })}
             </span>
           )}
@@ -287,7 +293,7 @@ export function RegionTable({ matrix }: { matrix: SizingMatrix }) {
       )}
       {hasPriorColumn && (
         <p className="mt-1 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-          {t("regionPriorCitationNotice", { p1: priorLabel })}
+          {t("regionPriorCitationNotice", { prior: priorLabel })}
         </p>
       )}
       {/* biome-ignore lint/a11y/useSemanticElements: keyboard-scroll affordance shared by every table-scroll region */}
@@ -303,7 +309,7 @@ export function RegionTable({ matrix }: { matrix: SizingMatrix }) {
                   prior가 없으면 칸 자체를 렌더하지 않는다 — 빈 열은 0으로 읽힌다. */}
               {hasPriorColumn && (
                 <th scope="col" className="!text-right">
-                  {t("regionPriorColumn", { p1: priorLabel })}
+                  {t("regionPriorColumn", { prior: priorLabel })}
                 </th>
               )}
               <th scope="col" className="!text-right">

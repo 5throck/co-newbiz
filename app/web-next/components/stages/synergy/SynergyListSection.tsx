@@ -234,7 +234,7 @@ export function SynergyListSection({ ctx }: { ctx: SynergyStageState }) {
                         ) : a.status === "completed" && a.error_message ? (
                           <span
                             className="status-chip status-red"
-                            title={t("p1TheDisplayedVersionIs", { p1: a.error_message })}
+                            title={t("p1TheDisplayedVersionIs", { error: a.error_message })}
                           >
                             {t("failedV")}
                             {a.latest_version ?? 1} {tc("keptSuffix")}

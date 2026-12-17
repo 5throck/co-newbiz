@@ -144,7 +144,7 @@ function panel(items: PropagationItem[], locale: "ko" | "en", canAct = true) {
     stateDoneLabel: m.stateDone,
     stateDismissedLabel: m.stateDismissed,
     closedHeading: (count: number) => m.closedHeading.replace("{count}", String(count)),
-    originTrace: (originName: string) => m.originTrace.replace("{p1}", originName),
+    originTrace: (originName: string) => m.originTrace.replace("{origin}", originName),
     gapEstimate: m.gapEstimate,
   });
 }

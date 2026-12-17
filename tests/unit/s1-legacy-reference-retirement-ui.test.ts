@@ -306,9 +306,9 @@ describe("i18n catalog — new legacy-reference keys and errors.codes entry", ()
 
   test("literal quotes around placeholders keep the repo ICU doubled-quote discipline", () => {
     for (const cat of [ko, en]) {
-      expect(lookup(cat, "stages.s1.useMarketLinking.legacyReferenceAlertBody")).toContain("''{p1}''");
-      expect(lookup(cat, "stages.s1.useMarketLinking.legacyReferenceRetiredNotice")).toContain("''{p1}''");
-      expect(lookup(cat, "stages.s1.useMarketLinking.legacyReferenceInlineAlert")).toContain("''{p1}''");
+      expect(lookup(cat, "stages.s1.useMarketLinking.legacyReferenceAlertBody")).toContain("''{reference}''");
+      expect(lookup(cat, "stages.s1.useMarketLinking.legacyReferenceRetiredNotice")).toContain("''{reference}''");
+      expect(lookup(cat, "stages.s1.useMarketLinking.legacyReferenceInlineAlert")).toContain("''{reference}''");
     }
     expect(lookup(ko, "stages.s1.useMarketLinking.legacyReferenceRetireAndRerun")).toBe("레거시 참조 폐기 후 재분석");
     expect(lookup(en, "stages.s1.useMarketLinking.legacyReferenceRetireAndRerun")).toBe(

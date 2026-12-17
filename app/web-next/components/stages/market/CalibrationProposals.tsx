@@ -63,7 +63,7 @@ export function CalibrationProposals({
                       disabled={busy}
                       onClick={() =>
                         confirm(t("exclusionConfirmTitle"), () => onDecide(d.id, "dismiss"), {
-                          body: t("exclusionConfirmBody", { p1: d.driver }),
+                          body: t("exclusionConfirmBody", { driver: d.driver }),
                           confirmLabel: t("confirmExclusion"),
                           tone: "danger",
                         })

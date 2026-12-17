@@ -119,7 +119,7 @@ export function EntryStrategySection({
         setMarks((prev) => [...new Set([...prev, ...merged.marks])]);
         setInfo({ proposal });
       } else {
-        setNote(t("p1CellsWereKeptAnd", { p1: n }));
+        setNote(t("p1CellsWereKeptAnd", { count: n }));
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : t("entryStrategyProposalFailed"));
@@ -146,7 +146,7 @@ export function EntryStrategySection({
       <span
         className="status-chip status-not-started"
         data-testid={`entry-ai-chip-${f}`}
-        title={t("aiDraftUnsavedP1A", { p1: t(ENTRY_AI_FIELD_LABEL_KEYS[f]) })}
+        title={t("aiDraftUnsavedP1A", { field: t(ENTRY_AI_FIELD_LABEL_KEYS[f]) })}
       >
         <span aria-hidden="true">✦</span> {tc("aiDraft")}
       </span>
@@ -163,7 +163,9 @@ export function EntryStrategySection({
   const modeReasons =
     info && marks.includes("modes")
       ? info.proposal.modes
-          .map((m) => t("p1P2P3", { p1: t(ENTRY_MODE_LABEL_KEYS[m.mode]), p2: m.main ? t("wks") : "", p3: m.reason }))
+          .map((m) =>
+            t("p1P2P3", { mode: t(ENTRY_MODE_LABEL_KEYS[m.mode]), marker: m.main ? t("wks") : "", reason: m.reason }),
+          )
           .join(" / ")
       : undefined;
 
@@ -308,7 +310,7 @@ export function EntryStrategySection({
         "rationale",
         [
           info?.proposal.basis.rationale,
-          info?.proposal.basis.assumption ? t("keyAssumptionP1", { p1: info.proposal.basis.assumption }) : "",
+          info?.proposal.basis.assumption ? t("keyAssumptionP1", { assumption: info.proposal.basis.assumption }) : "",
         ]
           .filter(Boolean)
           .join(" · "),

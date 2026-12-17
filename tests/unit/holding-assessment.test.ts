@@ -380,9 +380,9 @@ describe("S3 table and modals (source structure)", () => {
     expect([...heads].sort((a, b) => a - b)).toEqual(heads);
     // i18n: per-field aria labels and chips moved to the catalog; `field` stays the Korean payload discriminator (KO_NARRATIVE_FIELDS).
     for (const k of [
-      't("p1Necessity", { p1: r.capability })',
-      't("p1RequiredScope", { p1: r.capability })',
-      't("p1HeldJudgement", { p1: r.capability })',
+      't("p1Necessity", { capability: r.capability })',
+      't("p1RequiredScope", { capability: r.capability })',
+      't("p1HeldJudgement", { capability: r.capability })',
       't("recommended")',
       "gapCautions(r, locale)",
       "field={KO_NARRATIVE_FIELDS.requiredLevel}",

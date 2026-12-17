@@ -332,9 +332,9 @@ export function OpportunityFunnelStage({
       load();
       setDiscoverNotice(
         t("p1OpportunityIesDiscoveredP2", {
-          p1: res.data.inserted.length,
-          p2: res.data.source === "llm" ? "AI" : t("deterministicSynthesis"),
-          p3: res.data.inserted.length ? `: ${res.data.inserted.map((o) => o.name).join(", ")}` : "",
+          count: res.data.inserted.length,
+          source: res.data.source === "llm" ? "AI" : t("deterministicSynthesis"),
+          detail: res.data.inserted.length ? `: ${res.data.inserted.map((o) => o.name).join(", ")}` : "",
         }),
       );
     } catch (err) {
@@ -348,7 +348,7 @@ export function OpportunityFunnelStage({
   // 서버에서도 차단되며, S4+ 단계 연계가 있으면 삭제가 거부된다.
   function deleteOpportunity(o: OpportunityRow) {
     confirm(
-      t("deleteOpportunityP1", { p1: o.name }),
+      t("deleteOpportunityP1", { opportunity: o.name }),
       async () => {
         setError(null);
         try {
@@ -567,7 +567,10 @@ export function OpportunityFunnelStage({
                     : formatPct(s.bottom_up_cagr_pct, { unit: "percent" })}
                   {s.synthetic && <span className="status-chip status-amber ml-1">{SYNTHETIC_BADGE_TEXT}</span>}
                   {s.external_forecast?.gap_pct != null
-                    ? t("gapP1P2", { p1: s.external_forecast.gap_pct > 0 ? "+" : "", p2: s.external_forecast.gap_pct })
+                    ? t("gapP1P2", {
+                        sign: s.external_forecast.gap_pct > 0 ? "+" : "",
+                        gap: s.external_forecast.gap_pct,
+                      })
                     : ""}
                 </span>
               </button>
@@ -688,7 +691,7 @@ export function OpportunityFunnelStage({
               <span className="section-meta">
                 {statusFilter
                   ? t("p1Filter", {
-                      p1: (() => {
+                      filter: (() => {
                         const col = COLUMNS.find((c) => c.status === statusFilter);
                         return col?.label ? tr(col.label) : statusFilter;
                       })(),
@@ -842,7 +845,7 @@ export function OpportunityFunnelStage({
                             <label className="flex items-center gap-1 text-[length:var(--fs-caption)]">
                               <span className="whitespace-nowrap">{t("s1Link")}</span>
                               <select
-                                aria-label={t("linkP1ToS1Analyzed", { p1: o.name })}
+                                aria-label={t("linkP1ToS1Analyzed", { opportunity: o.name })}
                                 value={o.industry_id ?? ""}
                                 onChange={(e) => void linkIndustry(o, e.target.value)}
                                 className="sizing-new-input sizing-new-input-sm"

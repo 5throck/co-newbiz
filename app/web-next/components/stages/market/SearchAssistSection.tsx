@@ -218,7 +218,7 @@ export function SearchAssistSection({
           role="alert"
           className="mt-0 mb-1 text-[length:var(--fs-caption)] text-[color:var(--red-fg)]"
         >
-          {ta("keywordTooLong", { p1: MAX_KEYWORD_LENGTH })}
+          {ta("keywordTooLong", { limit: MAX_KEYWORD_LENGTH })}
         </p>
       )}
 

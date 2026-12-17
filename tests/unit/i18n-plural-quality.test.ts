@@ -99,7 +99,7 @@ describe("batch F — plural and (s) catalog quality", () => {
       ],
       [
         "stages.s5.stage.p1ItemSSavedTotal",
-        "p1",
+        "count",
         "1 item saved · total 10",
         "2 items saved · total 10",
         "1건 저장 · 합계 10",
@@ -107,7 +107,7 @@ describe("batch F — plural and (s) catalog quality", () => {
       ],
     ];
     for (const [key, arg, en1, en2, ko1, ko2] of keys) {
-      const extra = arg === "p1" && key.endsWith("p1ItemSSavedTotal") ? { p2: "10" } : {};
+      const extra = arg === "count" && key.endsWith("p1ItemSSavedTotal") ? { total: "10" } : {};
       expect(renderIcuMessage(EN[key] as string, "en", { [arg]: 1, ...extra }), key).toBe(en1);
       expect(renderIcuMessage(EN[key] as string, "en", { [arg]: 2, ...extra }), key).toBe(en2);
       expect(renderIcuMessage(KO[key] as string, "ko", { [arg]: 1, ...extra }), key).toBe(ko1);
