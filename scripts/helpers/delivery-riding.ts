@@ -50,9 +50,7 @@ export function isSubRegistryGoverned(rel: string, variant: string): boolean {
 }
 
 export type SubRegistryLookup =
-  | { kind: "unique"; row: string; version: string }
-  | { kind: "ambiguous"; rows: string[] }
-  | { kind: "absent" };
+  { kind: "unique"; row: string; version: string } | { kind: "ambiguous"; rows: string[] } | { kind: "absent" };
 
 const TABLE_ROW_RE = /^\| `([^`]+)` \|(.*)(?:\r?)$/;
 const DETAIL_HEADER_RE = /^####\s+`/;

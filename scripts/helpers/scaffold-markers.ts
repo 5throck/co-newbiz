@@ -214,9 +214,7 @@ export const VERSION_MANIFEST_GENERATOR_RELPATH = "scripts/generate-version-mani
 
 /** The decision new-project §7.8 / upgrade-project regeneration implement. */
 export type ManifestGenerationDecision =
-  | { action: "generate" }
-  | { action: "skip-missing-generator" }
-  | { action: "skip-no-bun" };
+  { action: "generate" } | { action: "skip-missing-generator" } | { action: "skip-no-bun" };
 
 /**
  * Pure invoke semantics for the post-delivery manifest generation. The
