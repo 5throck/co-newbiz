@@ -3738,7 +3738,8 @@
       "defaultAria": "Chart"
     },
     "glossaryTerm": {
-      "unregistered": "This term is not registered."
+      "unregistered": "This term is not registered.",
+      "koreanOnlyNotice": "English definition is not available — showing Korean."
     },
     "listBackButton": {
       "defaultLabel": "Back to list"
@@ -14368,6 +14369,7 @@
       "detailAria": "Details of {name}",
       "closeAria": "Close the details panel",
       "secDefinition": "Definition",
+        "koreanOnlyNotice": "English definition is not available — showing Korean.",
       "secWhy": "Why it matters",
       "secAliases": "Aliases",
       "secRelated": "Related terms",
@@ -17583,6 +17585,35 @@
     "s12_core_handoff": "Core business handoff record",
     "s12_divest_plan": "Divestment or wind-down plan",
     "s12_learning_capture": "Captured learning record"
+  },
+  "notifications": {
+    "severity": {
+      "opportunity": "Opportunity",
+      "warning": "Warning",
+      "urgent": "Urgent",
+      "info": "Info",
+      "ops": "Ops"
+    },
+    "email": {
+      "subject": "[co-newbiz] {severity}: {title}",
+      "severityPrefix": "Severity",
+      "triggerPrefix": "Trigger",
+      "projectPrefix": "Project",
+      "linkLine": "Open: {link}",
+      "openHtml": "Open in co-newbiz",
+      "disclaimer": "This notification carries no figures or document content. The full payload is visible in the app only.",
+      "disclaimerHtml": "No figures or document content are included. The full payload is visible in the app only."
+    },
+    "digest": {
+      "subject": "[co-newbiz] Notification digest ({count})",
+      "heading": "Notification digest ({count})",
+      "intro": "Here is today's notification digest.",
+      "itemLine": "- [{severity}] {title} | Trigger: {triggerType}{project}",
+      "projectSuffix": " | Project: {projectCode}",
+      "open": "Open",
+      "disclaimer": "This digest carries no figures or document content. The full payload is visible in the app only.",
+      "disclaimerHtml": "No figures or document content are included. The full payload is visible in the app only."
+    }
   },
   "promptPurposes": {
     "purpose_s2_discover": "S2 Opportunity discovery — industry-grounded opportunity candidate derivation",

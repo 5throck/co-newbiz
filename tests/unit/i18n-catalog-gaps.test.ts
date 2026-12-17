@@ -27,16 +27,11 @@ function expectNonEmpty(catalog: Catalog, locale: string, key: string): void {
 }
 
 // ── pages.glossary — keys extracted from the component, not mirrored ──
-const glossarySource = readFileSync(
-  new URL("../../app/web-next/app/glossary/page.tsx", import.meta.url),
-  "utf8",
-);
+const glossarySource = readFileSync(new URL("../../app/web-next/app/glossary/page.tsx", import.meta.url), "utf8");
 // t("key") resolves against the pages.glossary namespace. tc("...") (common)
 // cannot match: the pattern requires "(" immediately after the single-t call.
 // Section headings are used twice (aria-label + h3) — dedupe before comparing.
-const glossaryKeys = [
-  ...new Set([...glossarySource.matchAll(/(?<![\w$.])t\("([^"]+)"/g)].map((m) => m[1]!)),
-];
+const glossaryKeys = [...new Set([...glossarySource.matchAll(/(?<![\w$.])t\("([^"]+)"/g)].map((m) => m[1]!))];
 
 const GLOSSARY_COMPONENT_KEYS = [
   "heading",
@@ -49,6 +44,7 @@ const GLOSSARY_COMPONENT_KEYS = [
   "detailAria",
   "closeAria",
   "secDefinition",
+  "koreanOnlyNotice",
   "secWhy",
   "secAliases",
   "secRelated",

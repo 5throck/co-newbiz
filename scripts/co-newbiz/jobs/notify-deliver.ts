@@ -1,4 +1,7 @@
-// @version 1.1.1
+// @version 1.2.0
+// 1.2.0 (ADR-0230 / design 2026-12-16-llm-output-locale): buildNotifyView accepts the recipient locale
+// resolved from app_user.preferred_locale (registry-validated, default ko) so immediate emails render
+// in the recipient's language instead of always Korean.
 // 1.1.1 (2026-11-23, shell-WARN triage / DEC-20261123-01): markRow builds its
 // UPDATE statement through buildMarkRowStmt — column keys validated against
 // the MARK_ROW_COLUMNS allowlist (exactly the file's own call-site keys:
@@ -46,6 +49,8 @@ import {
   isEmailConfigured,
   maskAddress,
   renderEmailBody,
+  resolveNotifyLocale,
+  resolveRecipientLocale,
   sendEmail as sendEmailDefault,
   type NotifyView,
 } from "../../../db/lib/notify/email.ts";
@@ -116,6 +121,7 @@ export function deepLinkBase(): string | null {
 export function buildNotifyView(
   db: any,
   n: { title: string | null; severity: string; trigger_type: string; project_id: string | null },
+  locale?: string | null,
 ): NotifyView {
   const project = n.project_id
     ? (db.query("SELECT project_no FROM md_project WHERE id = ?").get(n.project_id) as
@@ -129,6 +135,7 @@ export function buildNotifyView(
     triggerType: n.trigger_type,
     projectCode: project?.project_no,
     deepLink: n.project_id && base ? `${base}/projects/${n.project_id}` : undefined,
+    ...(locale ? { locale: resolveNotifyLocale(locale) } : {}),
   };
 }
 
@@ -460,7 +467,7 @@ export async function deliverOnce(db: any, opts: DeliverOnceOptions): Promise<Jo
       continue;
     }
     // 3. resolve channel configuration (env / target rows) at send time; missing config = skipped, not an error storm.
-    const view = buildNotifyView(db, row);
+    const view = buildNotifyView(db, row, resolveRecipientLocale(db, row.recipient_user_id));
     if (row.channel === "email") {
       if (!isEmailConfigured()) {
         markRow(db, row.id, { status: "skipped", last_error: "channel_unconfigured", next_attempt_at: null });
