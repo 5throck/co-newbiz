@@ -15,6 +15,7 @@ import { z } from "zod";
 import { MCPValidationError } from "../shared/errors.ts";
 import { defineTool, optString, requiredString, type RegistryTool, type ToolKind } from "../define.ts";
 import { LOCALE_ARG_DESCRIPTION } from "../shared/rest-port.ts";
+import { bodySchemaFor } from "../body-schemas.ts";
 
 export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
@@ -50,10 +51,20 @@ export function routeTool(spec: RouteToolSpec): RegistryTool {
   if (spec.body) {
     const record = z.record(z.string(), z.unknown());
     shape.body = spec.body === "required" ? record : record.optional();
-    properties.body = {
-      type: "object",
-      description: spec.bodyHint ?? "JSON body forwarded to the REST route unchanged; the route validates it.",
-    };
+    const bodySchema = bodySchemaFor(spec.name);
+    if (bodySchema) {
+      const description =
+        spec.bodyHint && !spec.bodyHint.startsWith("JSON body forwarded") ? spec.bodyHint : bodySchema.description;
+      properties.body = {
+        ...bodySchema,
+        ...(description ? { description } : {}),
+      };
+    } else {
+      properties.body = {
+        type: "object",
+        description: spec.bodyHint ?? "JSON body forwarded to the REST route unchanged; the route validates it.",
+      };
+    }
   }
   if (spec.query) {
     shape.query = z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional();

@@ -21,11 +21,13 @@
 import type { Envelope } from "./rest-client.ts";
 
 export const LOCALE_ARG_DESCRIPTION =
-  "Optional BCP-47 output locale (for example en). When supplied, overrides the caller's stored profile preference for this request; omitting it lets the stored profile preference decide.";
+  "Optional BCP-47 output locale (e.g. en, ko); overrides the stored profile preference for this request.";
 
 export interface RestRequestOptions {
   /** Optional explicit output locale (query parameter; profile is used when absent). */
   locale?: string;
+  /** Optional abort signal (MCP request cancellation or async job cancel). */
+  signal?: AbortSignal;
 }
 
 export interface RestPort {
@@ -44,6 +46,19 @@ export function withLocale(port: RestPort, locale: string): RestPort {
     ...(opts ?? {}),
     locale: opts?.locale ?? locale,
   });
+  return wrapPort(port, merge);
+}
+
+/** Wraps a port so every call carries the request/job abort signal unless a tool supplied one. */
+export function withSignal(port: RestPort, signal: AbortSignal): RestPort {
+  const merge = (opts?: RestRequestOptions): RestRequestOptions => ({
+    ...(opts ?? {}),
+    signal: opts?.signal ?? signal,
+  });
+  return wrapPort(port, merge);
+}
+
+function wrapPort(port: RestPort, merge: (opts?: RestRequestOptions) => RestRequestOptions): RestPort {
   return {
     get: (path, opts) => port.get(path, merge(opts)),
     post: (path, body, opts) => port.post(path, body, merge(opts)),

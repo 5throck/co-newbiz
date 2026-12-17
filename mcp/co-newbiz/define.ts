@@ -8,7 +8,8 @@
 
 import { z } from "zod";
 import type { RestPort } from "./shared/rest-port.ts";
-import type { ToolDefinition } from "./shared/types.ts";
+import type { JobManager, JobProgress } from "./shared/jobs.ts";
+import type { ToolAnnotations, ToolDefinition } from "./shared/types.ts";
 import { MCPValidationError } from "./shared/errors.ts";
 
 export type ToolScope = "read" | "write" | "propose";
@@ -23,6 +24,21 @@ export interface ToolContext {
    * per tool before any route runs, and the route checks again.
    */
   scopes?: readonly string[];
+  /** Abort signal propagated from the MCP request / async job. */
+  signal?: AbortSignal;
+  /** Best-effort progress reporter (notifications/progress when a token is present). */
+  progress?: (update: JobProgress) => void;
+  /** Per-server job registry and scope-aware runner; set by buildMcpServer. */
+  jobs?: JobManager;
+  ownerKey?: string;
+  runTool?: (
+    name: string,
+    args: unknown,
+    overrides?: { signal?: AbortSignal; progress?: (update: JobProgress) => void },
+  ) => Promise<unknown>;
+  /** Tool lookup helpers for meta-tools (start_job validates the target). */
+  hasTool?: (name: string) => boolean;
+  toolScopeFor?: (name: string) => ToolScope | null;
 }
 
 export class MCPScopeError extends Error {
@@ -56,6 +72,8 @@ export interface RegistryTool {
   blockedBodyValues?: readonly string[];
   /** Deprecated alias of a propose_* tool (same behavior, plus a notice). */
   deprecated?: boolean;
+  /** Optional explicit MCP tool annotations; defaults derive from `kind`. */
+  annotations?: ToolAnnotations;
   inputSchema: ToolDefinition["inputSchema"];
   run(ctx: ToolContext, rawArgs: unknown): Promise<unknown>;
 }

@@ -249,6 +249,21 @@ export const ROUTE_TABLE: readonly RouteEntry[] = [
     pattern: "/api/projects/:id/business-case/params",
     load: () => import("../../app/api/projects/[id]/business-case/params/route.ts"),
   },
+  {
+    pattern: "/api/projects/:id/financial-analysis",
+    load: () => import("../../app/api/projects/[id]/financial-analysis/route.ts"),
+  },
+  { pattern: "/api/projects/:id/proxy-chain", load: () => import("../../app/api/projects/[id]/proxy-chain/route.ts") },
+  { pattern: "/api/projects/:id/comp-parity", load: () => import("../../app/api/projects/[id]/comp-parity/route.ts") },
+  {
+    pattern: "/api/projects/:id/business-case/bep",
+    load: () => import("../../app/api/projects/[id]/business-case/bep/route.ts"),
+  },
+  {
+    pattern: "/api/projects/:id/reports/compose",
+    load: () => import("../../app/api/projects/[id]/reports/compose/route.ts"),
+  },
+  { pattern: "/api/projects/:id/reports", load: () => import("../../app/api/projects/[id]/reports/route.ts") },
   { pattern: "/api/projects/:id/charter", load: () => import("../../app/api/projects/[id]/charter/route.ts") },
   {
     pattern: "/api/projects/:id/customer-coc",
@@ -521,6 +536,7 @@ export class InProcessRestPort implements RestPort {
     if (!handler) return envelopeError<T>("method_not_allowed", `${method} is not supported on ${url.pathname}.`);
     const request = new Request(url, {
       method,
+      ...(opts?.signal ? { signal: opts.signal } : {}),
       headers: {
         "Content-Type": "application/json",
         // ADR-0230 §4.1: the explicit MCP locale reaches the route handler as

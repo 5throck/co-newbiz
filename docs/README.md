@@ -32,6 +32,12 @@ For project identity and standards start at
 
 ## Highlights by Topic
 
+- **MCP contract improvements (2026-12-17)** — design **implemented (2026-12-17)** —
+  [`designs/2026-12-17-mcp-contract-improvements-design.md`](designs/2026-12-17-mcp-contract-improvements-design.md):
+  typed `body` schemas for all 63 body-bearing tools, `structuredContent` + `isError` on REST/MCP errors, tool annotations,
+  scope-aware `tools/list` and optional `CO_NEWBIZ_MCP_PROFILE`, plus `start_job`/`get_job`/`cancel_job` async jobs and six
+  capability wrappers over existing REST routes (`get_financial_analysis`, `get_proxy_chain`, `get_customer_risk`,
+  `get_compensation_gap`, `get_projection`, `generate_report`); MCP catalogue **126 tools**.
 - **S8 working capital, profit tax and review automation toolkit (2026-12-17)** — designs **implemented (2026-12-17)** —
   [`designs/2026-12-17-s8-working-capital-cash-flows-design.md`](designs/2026-12-17-s8-working-capital-cash-flows-design.md)
   (working-capital schedule `bc.working_capital_outflow_krw_m.yN` up to 50 signed KRW-million values from Y1, no implicit

@@ -31,9 +31,13 @@ import {
   ReadResourceRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
 import type { AuthInfo } from "@modelcontextprotocol/sdk/server/auth/types.js";
-import type { ToolDefinition } from "./shared/types.ts";
-import { LOCALE_ARG_DESCRIPTION, withLocale } from "./shared/rest-port.ts";
+import type { ToolAnnotations, ToolDefinition } from "./shared/types.ts";
+import { LOCALE_ARG_DESCRIPTION, withLocale, withSignal } from "./shared/rest-port.ts";
 import { MCPValidationError } from "./shared/errors.ts";
+import { JobManager } from "./shared/jobs.ts";
+import { filterToolsForProfile, resolveMcpProfile } from "./profiles.ts";
+import { JOB_TOOLS } from "./tools/jobs.ts";
+import { DEFERRED_CAPABILITY_TOOLS } from "./tools/deferred-capabilities.ts";
 import {
   MCPScopeError,
   defineTool,
@@ -363,11 +367,37 @@ function withMeta(tool: RegistryTool): RegistryTool {
   };
 }
 
-export const REGISTRY: readonly RegistryTool[] = [...BASE_TOOLS.map(withMeta), ...STAGE_TOOLS, ...DECISION_TOOLS];
+export const REGISTRY: readonly RegistryTool[] = [
+  ...BASE_TOOLS.map(withMeta),
+  ...STAGE_TOOLS,
+  ...DECISION_TOOLS,
+  ...DEFERRED_CAPABILITY_TOOLS,
+  ...JOB_TOOLS,
+];
 
 /** Tools advertised on a transport. Both transports advertise the same set (structural parity). */
 export function toolsFor(_transport: McpTransportKind): RegistryTool[] {
   return [...REGISTRY];
+}
+
+const DESTRUCTIVE_TOOLS = new Set(["exclude_candidate"]);
+function titleFromName(name: string): string {
+  return name
+    .split("_")
+    .filter(Boolean)
+    .map((w) => w[0].toUpperCase() + w.slice(1))
+    .join(" ");
+}
+
+function annotationsFor(t: RegistryTool): ToolAnnotations {
+  return {
+    title: titleFromName(t.name),
+    readOnlyHint: t.kind === "read",
+    destructiveHint: DESTRUCTIVE_TOOLS.has(t.name),
+    idempotentHint: t.kind === "read",
+    openWorldHint: t.kind === "generate" || t.kind === "review",
+    ...(t.annotations ?? {}),
+  };
 }
 
 export function toToolDefinition(t: RegistryTool): ToolDefinition {
@@ -380,7 +410,12 @@ export function toToolDefinition(t: RegistryTool): ToolDefinition {
       locale: t.inputSchema.properties.locale ?? { type: "string", description: LOCALE_ARG_DESCRIPTION },
     },
   };
-  return { name: t.name, description: t.description, inputSchema };
+  return {
+    name: t.name,
+    description: t.description,
+    inputSchema,
+    annotations: annotationsFor(t),
+  };
 }
 
 /** Look up and run a tool with per-tool scope enforcement (when scopes are known). */
@@ -398,7 +433,10 @@ export async function callTool(
   const rawLocale =
     args && typeof args === "object" && !Array.isArray(args) ? (args as Record<string, unknown>).locale : undefined;
   const locale = typeof rawLocale === "string" && rawLocale.trim() ? rawLocale.trim() : undefined;
-  const effectiveCtx = locale ? { ...ctx, port: withLocale(ctx.port, locale) } : ctx;
+  let port = ctx.port;
+  if (locale) port = withLocale(port, locale);
+  if (ctx.signal) port = withSignal(port, ctx.signal);
+  const effectiveCtx = port !== ctx.port ? { ...ctx, port } : ctx;
   return tool.run(effectiveCtx, args);
 }
 
@@ -430,12 +468,23 @@ export type { RegistryTool, ToolContext, ToolScope, McpTransportKind };
 
 export function buildMcpServer(opts: BuildServerOptions): Server {
   const server = new Server(
-    { name: "co-newbiz-mcp", version: "1.9.0" },
+    { name: "co-newbiz-mcp", version: "1.10.0" },
     { capabilities: { tools: {}, prompts: {}, resources: {} } },
   );
   const tools = toolsFor(opts.transport);
+  const jobs = new JobManager();
 
-  server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: tools.map(toToolDefinition) }));
+  server.setRequestHandler(ListToolsRequestSchema, async (_request, extra) => {
+    let scopes: readonly string[] | undefined;
+    try {
+      scopes = opts.resolveContext({ authInfo: extra.authInfo }).scopes;
+    } catch {
+      scopes = extra.authInfo?.scopes;
+    }
+    const scoped = scopes ? tools.filter((t) => scopes!.includes(t.scope)) : tools;
+    const visible = filterToolsForProfile(scoped, resolveMcpProfile());
+    return { tools: visible.map(toToolDefinition) };
+  });
 
   registerPromptsAndResources(server, tools, opts);
 
@@ -444,8 +493,47 @@ export function buildMcpServer(opts: BuildServerOptions): Server {
     const argsHash = hashArgs(args);
     const scope = tools.find((t) => t.name === name)?.scope ?? null;
     opts.log?.(`Tool called: ${name}`);
+    const progressToken = extra._meta?.progressToken;
+    const progress =
+      progressToken !== undefined
+        ? (update: { progress: number; total?: number; message?: string }) => {
+            void server
+              .notification({
+                method: "notifications/progress",
+                params: {
+                  progressToken,
+                  progress: update.progress,
+                  ...(update.total !== undefined ? { total: update.total } : {}),
+                  ...(update.message !== undefined ? { message: update.message } : {}),
+                },
+              })
+              .catch(() => undefined);
+          }
+        : undefined;
+    const ownerKey = jobOwner(extra.authInfo);
     try {
-      const ctx = opts.resolveContext({ authInfo: extra.authInfo });
+      const baseCtx = opts.resolveContext({ authInfo: extra.authInfo });
+      const runTool: ToolContext["runTool"] = (targetName, targetArgs, overrides) =>
+        callTool(
+          opts.transport,
+          {
+            ...baseCtx,
+            signal: overrides?.signal ?? baseCtx.signal,
+            progress: overrides?.progress ?? baseCtx.progress,
+          },
+          targetName,
+          targetArgs,
+        );
+      const ctx: ToolContext = {
+        ...baseCtx,
+        signal: extra.signal,
+        progress,
+        jobs,
+        ownerKey,
+        runTool,
+        hasTool: (n) => tools.some((t) => t.name === n),
+        toolScopeFor: (n) => tools.find((t) => t.name === n)?.scope ?? null,
+      };
       const result = await callTool(opts.transport, ctx, name, args ?? {});
       const envelopeError = readEnvelopeError(result);
       const tool = tools.find((t) => t.name === name);
@@ -458,7 +546,15 @@ export function buildMcpServer(opts: BuildServerOptions): Server {
         argsHash,
         authInfo: extra.authInfo,
       });
-      return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
+      const structuredContent =
+        result && typeof result === "object" && !Array.isArray(result)
+          ? (result as Record<string, unknown>)
+          : { data: result, meta: {}, error: null };
+      return {
+        content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
+        structuredContent,
+        isError: envelopeError !== null,
+      };
     } catch (err) {
       const code =
         err instanceof MCPScopeError
@@ -469,11 +565,23 @@ export function buildMcpServer(opts: BuildServerOptions): Server {
       opts.onToolCall?.({ name, scope, ok: false, errorCode: code, argsHash, authInfo: extra.authInfo });
       opts.log?.(`Tool ${name} failed: ${code}`);
       const message = err instanceof Error ? err.message : String(err);
-      return { content: [{ type: "text", text: `Error (${code}): ${message}` }], isError: true };
+      return {
+        content: [{ type: "text", text: `Error (${code}): ${message}` }],
+        structuredContent: { data: null, meta: {}, error: { code, message } },
+        isError: true,
+      };
     }
   });
 
   return server;
+}
+
+function jobOwner(authInfo: AuthInfo | undefined): string {
+  const extra = authInfo?.extra as { principal?: { userId?: unknown }; familyId?: unknown } | undefined;
+  if (extra?.principal && typeof extra.principal.userId === "string") {
+    return `${extra.principal.userId}:${typeof extra.familyId === "string" ? extra.familyId : "default"}`;
+  }
+  return "stdio";
 }
 
 const JSON_MIME = "application/json";
