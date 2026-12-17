@@ -259,7 +259,7 @@ export function BepAnalysisPanel({ projectId }: { projectId: string }) {
                       {data[key].irrValue == null ? "—" : formatPct(data[key].irrValue)}
                     </td>
                     <td className="col-num mono-num">
-                      {data[key].bepYear == null ? "—" : t("yearP1", { p1: data[key].bepYear.toFixed(2) })}
+                      {data[key].bepYear == null ? "—" : t("yearP1", { year: data[key].bepYear.toFixed(2) })}
                     </td>
                   </tr>
                 ))}
