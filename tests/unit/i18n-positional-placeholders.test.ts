@@ -1,12 +1,12 @@
 // Locale batch G (design 2026-12-17-locale-g-positional-placeholders-design):
 // positional `{pN}` placeholder rename. Proves the frozen key→semantic-name
 // maps cover every mapped catalog key in ko/en, the migrated admin/ops (G1),
-// pages (G2), components (G3), stages.s1-s5 (G4), stages.s6-s8 (G5a) and
-// stages.s9-s12 (G5b) namespaces carry zero positional placeholders
-// (the four percentile-name keys stay untouched and unmigrated namespaces keep
-// their positional placeholders), call-site bindings carry semantic names, and
-// representative messages render identically in both locales through
-// IntlMessageFormat.
+// pages (G2), components (G3), stages.s1-s5 (G4), stages.s6-s8 (G5a),
+// stages.s9-s12 (G5b) and small namespaces (G6) carry zero positional
+// placeholders, zero positional placeholders remain anywhere in either catalog
+// (the four percentile-name keys stay untouched and excluded), call-site
+// bindings carry semantic names, and representative messages render identically
+// in both locales through IntlMessageFormat.
 import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -88,6 +88,17 @@ describe("batch G — positional placeholder rename maps", () => {
     expect(counts["stages-s1-s5"]).toEqual({ keys: 143, occurrences: 187 });
     expect(counts["stages-s6-s8"]).toEqual({ keys: 111, occurrences: 176 });
     expect(counts["stages-s9-s12"]).toEqual({ keys: 99, occurrences: 127 });
+    expect(counts["small-namespaces"]).toEqual({ keys: 15, occurrences: 17 });
+    // Final batch G totals across all seven frozen maps (no duplicate keys).
+    const allKeys = MAPS.flatMap((map) => Object.keys(map.keys));
+    expect(allKeys).toHaveLength(681);
+    expect(new Set(allKeys).size).toBe(681);
+    expect(MAPS.reduce((sum, map) => sum + Object.keys(map.keys).length, 0)).toBe(681);
+    expect(Object.values(counts).reduce((sum, c) => sum + c.occurrences, 0)).toBe(908);
+    const smallMap = MAPS.find((map) => map.batch === "small-namespaces");
+    expect(smallMap).toBeDefined();
+    expect(smallMap!.namespaces).toEqual(["s1Reference", "market.sizing", "common"]);
+    expect(Object.keys(smallMap!.keys).every((key) => /^(?:s1Reference|market\.sizing|common)\./.test(key))).toBe(true);
     const pagesMap = MAPS.find((map) => map.batch === "pages");
     expect(pagesMap).toBeDefined();
     expect(pagesMap!.namespaces.every((ns) => ns.startsWith("pages."))).toBe(true);
@@ -115,7 +126,7 @@ describe("batch G — positional placeholder rename maps", () => {
     expect(Object.keys(stages912Map!.keys).every((key) => /^stages\.s(?:9|1[0-2])\./.test(key))).toBe(true);
   });
 
-  test("migrated admin/ops, pages, components and stages.s1-s12 namespaces carry zero positional placeholders; percentile names stay untouched", () => {
+  test("migrated admin/ops, pages, components, stages.s1-s12 and small namespaces carry zero positional placeholders; percentile names stay untouched", () => {
     for (const map of MAPS) {
       for (const ns of map.namespaces) {
         const offending = [...Object.entries(KO), ...Object.entries(EN)].filter(
@@ -124,6 +135,9 @@ describe("batch G — positional placeholder rename maps", () => {
         expect(offending, ns).toEqual([]);
       }
     }
+    // Batch G is complete: no positional {pN} placeholder remains anywhere in either catalog.
+    expect(Object.entries(KO).filter(([, value]) => POSITIONAL.test(value))).toEqual([]);
+    expect(Object.entries(EN).filter(([, value]) => POSITIONAL.test(value))).toEqual([]);
     // Four non-positional percentile-name keys (payload namespace) are intentionally excluded.
     const percentileKeys = [
       "payload.s8.invest_uncertainty.total",
@@ -135,10 +149,11 @@ describe("batch G — positional placeholder rename maps", () => {
       expect(KO[key], key).toMatch(/\{p(?:05|50|95)\b/);
       expect(EN[key], key).toMatch(/\{p(?:05|50|95)\b/);
       expect(KO[key], key).not.toMatch(POSITIONAL);
+      expect(EN[key], key).not.toMatch(POSITIONAL);
     }
   });
 
-  test("unmigrated namespaces stay untouched with positional placeholders and remaining counts", () => {
+  test("final state has zero remaining positional placeholders and no unmigrated namespaces", () => {
     const mappedNamespaces = MAPS.flatMap((map) => map.namespaces);
     const mappedKeys = new Set(MAPS.flatMap((map) => Object.keys(map.keys)));
     const unmigratedKeys = Object.keys(KO).filter(
@@ -147,32 +162,80 @@ describe("batch G — positional placeholder rename maps", () => {
         !mappedNamespaces.some((ns) => key.startsWith(`${ns}.`)) &&
         POSITIONAL.test(KO[key] ?? ""),
     );
-    expect(unmigratedKeys).toHaveLength(15);
-    const unmigratedOccurrences = unmigratedKeys.reduce(
-      (sum, key) => sum + (KO[key].match(/\{\s*p[1-8]\s*[,}]/g)?.length ?? 0),
+    expect(unmigratedKeys).toEqual([]);
+    const remainingOccurrences = Object.values(KO).reduce(
+      (sum, value) => sum + (String(value).match(/\{\s*p[1-8]\s*[,}]/g)?.length ?? 0),
       0,
     );
-    expect(unmigratedOccurrences).toBe(17);
-    for (const prefix of ["s1Reference.", "market.sizing.", "common."]) {
-      expect(unmigratedKeys.filter((key) => key.startsWith(prefix)).length, prefix).toBeGreaterThan(0);
+    expect(remainingOccurrences).toBe(0);
+    expect(Object.values(EN).every((value) => !POSITIONAL.test(String(value)))).toBe(true);
+    // Every non-percentile positional key is covered by a frozen map.
+    for (const key of [
+      "s1Reference.baseLabel",
+      "s1Reference.latestLabel",
+      "s1Reference.legacyReferenceLabel",
+      "s1Reference.derivedLatestLabel",
+      "s1Reference.nameFallbackLabel",
+      "s1Reference.affectedVersionLabel",
+      "market.sizing.growth.growthGapText",
+      "market.sizing.growth.baseMismatchText",
+      "market.sizing.countryData.fallbackRegion",
+      "market.sizing.countryData.optionLabel",
+      "market.sizing.countryData.coverage.registryRelativeValue",
+      "common.gate.lockedReason",
+      "common.closureType.hintGraduatedToCore",
+      "common.closureType.hintDivested",
+      "common.closureType.hintKilledWithLearning",
+    ]) {
+      expect(mappedKeys.has(key), key).toBe(true);
     }
-    expect(unmigratedKeys.some((key) => key.startsWith("components."))).toBe(false);
-    expect(unmigratedKeys.some((key) => key.startsWith("payload."))).toBe(false);
-    expect(unmigratedKeys.filter((key) => key.startsWith("stages."))).toHaveLength(0);
-    expect(unmigratedKeys.filter((key) => key.startsWith("s1Reference."))).toHaveLength(6);
-    expect(unmigratedKeys.filter((key) => key.startsWith("market.sizing."))).toHaveLength(5);
-    expect(unmigratedKeys.filter((key) => key.startsWith("common."))).toHaveLength(4);
-    expect(KO["stages.s5.stage.p1ItemSSavedTotal"]).toContain("{count");
-    expect(KO["stages.s5.stage.p1ItemSSavedTotal"]).not.toMatch(POSITIONAL);
-    expect(KO["stages.s8.stage.p1Adopt"]).toContain("{row}");
-    expect(KO["stages.s8.stage.p1Adopt"]).not.toMatch(POSITIONAL);
-    expect(KO["stages.s9.capabilityDdTab.p1Judgement"]).toContain("{capability}");
-    expect(KO["stages.s9.capabilityDdTab.p1Judgement"]).not.toMatch(POSITIONAL);
-    expect(KO["stages.s12.stage.noScorecardRecordedP1"]).toContain("{cycle}");
-    expect(KO["stages.s12.stage.noScorecardRecordedP1"]).not.toMatch(POSITIONAL);
-    expect(KO["s1Reference.baseLabel"]).toContain("{p1}");
-    expect(KO["common.gate.lockedReason"]).toContain("{p1}");
-    expect(KO["market.sizing.growth.growthGapText"]).toContain("{p1}");
+    expect(Object.keys(KO).filter((key) => /^s1Reference\.|^market\.sizing\./.test(key)).length).toBeGreaterThan(15);
+    expect(KO["s1Reference.baseLabel"]).toBe("S1 v{version} 기준");
+    expect(EN["s1Reference.baseLabel"]).toBe("Based on S1 v{version}");
+    expect(KO["s1Reference.latestLabel"]).toBe("S1 최신 v{version} 완료");
+    expect(EN["s1Reference.latestLabel"]).toBe("Latest S1 v{version} completed");
+    expect(KO["s1Reference.legacyReferenceLabel"]).toBe("참고: 현재 연결 v{version}");
+    expect(EN["s1Reference.legacyReferenceLabel"]).toBe("Reference: currently linked v{version}");
+    expect(KO["s1Reference.derivedLatestLabel"]).toBe("최신 버전 참고(미고정) v{version}");
+    expect(EN["s1Reference.derivedLatestLabel"]).toBe("Latest version reference (unpinned) v{version}");
+    expect(KO["s1Reference.nameFallbackLabel"]).toBe("산업 명칭 기반 참고 버전 v{version}");
+    expect(EN["s1Reference.nameFallbackLabel"]).toBe("Industry-name reference version v{version}");
+    expect(KO["s1Reference.affectedVersionLabel"]).toBe("기준 버전 {version}");
+    expect(EN["s1Reference.affectedVersionLabel"]).toBe("baseline version {version}");
+    expect(KO["market.sizing.growth.growthGapText"]).toBe("성장률 격차 {gap}% (같은 기준)");
+    expect(EN["market.sizing.growth.growthGapText"]).toBe("Growth gap {gap}% (same basis)");
+    expect(KO["market.sizing.growth.baseMismatchText"]).toBe(
+      "기준 불일치 크기 차이 {difference}% — 성장률 격차로 해석하지 않습니다",
+    );
+    expect(EN["market.sizing.growth.baseMismatchText"]).toBe(
+      "Base-mismatched size difference {difference}% — not a growth gap",
+    );
+    expect(KO["market.sizing.countryData.fallbackRegion"]).toBe("권역 값 대체 ({region})");
+    expect(EN["market.sizing.countryData.fallbackRegion"]).toBe("Region fallback ({region})");
+    expect(KO["market.sizing.countryData.optionLabel"]).toBe("{name} ({code})");
+    expect(EN["market.sizing.countryData.optionLabel"]).toBe("{name} ({code})");
+    expect(KO["market.sizing.countryData.coverage.registryRelativeValue"]).toBe("레지스트리 기준 {value}%");
+    expect(EN["market.sizing.countryData.coverage.registryRelativeValue"]).toBe("{value}% relative to registry");
+    expect(KO["common.gate.lockedReason"]).toBe("{blockerGate} GO가 기록된 뒤에 {gate} 결정을 기록할 수 있습니다.");
+    expect(EN["common.gate.lockedReason"]).toBe(
+      "A {blockerGate} GO must be recorded before the {gate} decision can be recorded.",
+    );
+    expect(KO["common.closureType.hintGraduatedToCore"]).toBe(
+      "S12 전환 결정 ''{transition}''와 인계 기록이 있어야 합니다.",
+    );
+    expect(EN["common.closureType.hintGraduatedToCore"]).toBe(
+      "The S12 transition decision ''{transition}'' and a handoff record are required.",
+    );
+    expect(KO["common.closureType.hintDivested"]).toBe("S12 전환 결정 ''{transition}''와 처분 계획이 있어야 합니다.");
+    expect(EN["common.closureType.hintDivested"]).toBe(
+      "The S12 transition decision ''{transition}'' and a disposal plan are required.",
+    );
+    expect(KO["common.closureType.hintKilledWithLearning"]).toBe(
+      "S12 전환 결정 ''{transition}''와 학습 포착 기록이 있어야 합니다.",
+    );
+    expect(EN["common.closureType.hintKilledWithLearning"]).toBe(
+      "The S12 transition decision ''{transition}'' and a learning capture record are required.",
+    );
   });
 
   test("ICU plural and select structure is preserved with the semantic names", () => {
@@ -333,9 +396,8 @@ describe("batch G — positional placeholder rename maps", () => {
     }
     files.push(join(ROOT, "tests/unit/schedule-cron-picker.test.ts"));
     files.push(join(ROOT, "app/web-next/app/flows/flows-view-lib.ts"));
-    // Batch G3 — components.* production sources (excluding TargetScopeEditor,
-    // which still carries an unmigrated-namespace binding:
-    // `market.sizing.countryData.optionLabel`, covered by explicit checks below;
+    // Batch G3 — components.* production sources (TargetScopeEditor's
+    // `market.sizing.countryData.optionLabel` binding migrated in G6;
     // TargetEvalTab's `stages.s67.aiEval.acceptOneLabel` migrated in G5a).
     for (const rel of [
       "app/web-next/components/DriverLinksPanel.tsx",
@@ -457,6 +519,14 @@ describe("batch G — positional placeholder rename maps", () => {
       "tests/unit/brownfield-dd-view.test.ts",
       "tests/unit/execution-baseline-view.test.ts",
       "tests/unit/table-sizing.test.ts",
+      // Batch G6 — small-namespace production sources and updated expectations.
+      "app/web-next/components/ClosureModal.tsx",
+      "app/web-next/components/GateDecisionPanel.tsx",
+      "app/web-next/components/S1ReferenceBanner.tsx",
+      "app/web-next/components/TargetScopeEditor.tsx",
+      "app/web-next/components/stages/market/PinningViews.tsx",
+      "tests/unit/gate-sequence-view.test.ts",
+      "tests/unit/s1-reference-ui.test.ts",
     ]) {
       files.push(join(ROOT, rel));
     }
@@ -476,8 +546,10 @@ describe("batch G — positional placeholder rename maps", () => {
     const targetScopeSrc = readFileSync(join(ROOT, "app/web-next/components/TargetScopeEditor.tsx"), "utf8");
     expect(targetScopeSrc).toContain('t("confidenceP1", { grade: linked.confidence_grade })');
     expect(targetScopeSrc).toContain('t("unitP1", { unit: linked.scope.unit_basis })');
+    expect(targetScopeSrc).toContain('ts("countryData.optionLabel", { name: name, code: opt.iso_code })');
     expect(targetScopeSrc).not.toContain("{ p1: linked.confidence_grade }");
     expect(targetScopeSrc).not.toContain("{ p1: r.label");
+    expect(targetScopeSrc).not.toContain("{ p1: name, p2: opt.iso_code }");
     const targetEvalSrc = readFileSync(
       join(ROOT, "app/web-next/components/brownfield-target/TargetEvalTab.tsx"),
       "utf8",
@@ -490,12 +562,31 @@ describe("batch G — positional placeholder rename maps", () => {
     expect(gateDecisionSrc).toContain('t("recordTheP1P2Decision", { gate:');
     expect(gateDecisionSrc).not.toMatch(/recordTheP1P2Decision[\s\S]{0,140}?\bp[1-8]\s*:/);
     expect(gateDecisionSrc).not.toContain("{ p1: labelOf(g) }");
+    const closureModalSrc = readFileSync(join(ROOT, "app/web-next/components/ClosureModal.tsx"), "utf8");
+    expect(closureModalSrc).toContain("transition: tr(");
+    expect(closureModalSrc).not.toContain("p1: tr(");
+    const gateDecisionLockedSrc = readFileSync(join(ROOT, "app/web-next/components/GateDecisionPanel.tsx"), "utf8");
+    expect(gateDecisionLockedSrc).toContain("blockerGate: tr(GATE_LABEL_KEY[gateBlocker] ?? gateBlocker)");
+    expect(gateDecisionLockedSrc).toContain("gate: tr(GATE_LABEL_KEY[form.gate] ?? form.gate)");
+    expect(gateDecisionLockedSrc).not.toContain("p1: tr(GATE_LABEL_KEY[gateBlocker]");
+    const s1BannerSrc = readFileSync(join(ROOT, "app/web-next/components/S1ReferenceBanner.tsx"), "utf8");
+    expect(s1BannerSrc).toContain('t("baseLabel", { version: pinNo ?? "-" })');
+    expect(s1BannerSrc).toContain('t("legacyReferenceLabel", { version: pinNo })');
+    expect(s1BannerSrc).toContain('t("affectedVersionLabel", { version: a.s1_sizing_version_id })');
+    const pinningViewsSrc = readFileSync(join(ROOT, "app/web-next/components/stages/market/PinningViews.tsx"), "utf8");
+    expect(pinningViewsSrc).toContain('ts("growth.growthGapText", {');
+    expect(pinningViewsSrc).toContain('ts("growth.baseMismatchText", {');
+    expect(pinningViewsSrc).toContain("gap: `");
+    expect(pinningViewsSrc).toContain("difference: `");
+    const gateSequenceTestSrc = readFileSync(join(ROOT, "tests/unit/gate-sequence-view.test.ts"), "utf8");
+    expect(gateSequenceTestSrc).toContain('.replace("{blockerGate}"');
+    expect(gateSequenceTestSrc).toContain('.replace("{gate}"');
     const capabilityLinkageSrc = readFileSync(join(ROOT, "tests/unit/capability-linkage.test.ts"), "utf8");
     expect(capabilityLinkageSrc).toContain("values?.entities");
     expect(capabilityLinkageSrc).not.toContain("values?.p1");
   });
 
-  test("representative migrated admin, pages, components and stages keys render in ko and en", () => {
+  test("representative migrated admin, pages, components, stages and small-namespace keys render in ko and en", () => {
     expect(renderIcuMessage(EN["admin.connectedApps.userCount"] as string, "en", { count: 1 })).toBe("1 user");
     expect(renderIcuMessage(EN["admin.connectedApps.userCount"] as string, "en", { count: 2 })).toBe("2 users");
     expect(renderIcuMessage(KO["admin.connectedApps.userCount"] as string, "ko", { count: 1 })).toBe("1명");
@@ -1171,5 +1262,59 @@ describe("batch G — positional placeholder rename maps", () => {
         source: "자동 해석",
       }),
     ).toBe("● 최신 주기 2026-Q4 (자동 해석)");
+
+    expect(renderIcuMessage(EN["s1Reference.baseLabel"] as string, "en", { version: 3 })).toBe("Based on S1 v3");
+    expect(renderIcuMessage(KO["s1Reference.baseLabel"] as string, "ko", { version: 3 })).toBe("S1 v3 기준");
+    expect(renderIcuMessage(EN["s1Reference.derivedLatestLabel"] as string, "en", { version: 2 })).toBe(
+      "Latest version reference (unpinned) v2",
+    );
+    expect(renderIcuMessage(KO["s1Reference.nameFallbackLabel"] as string, "ko", { version: 2 })).toBe(
+      "산업 명칭 기반 참고 버전 v2",
+    );
+    expect(renderIcuMessage(EN["market.sizing.growth.growthGapText"] as string, "en", { gap: "+2.5" })).toBe(
+      "Growth gap +2.5% (same basis)",
+    );
+    expect(renderIcuMessage(KO["market.sizing.growth.baseMismatchText"] as string, "ko", { difference: "-1.0" })).toBe(
+      "기준 불일치 크기 차이 -1.0% — 성장률 격차로 해석하지 않습니다",
+    );
+    expect(
+      renderIcuMessage(EN["market.sizing.countryData.optionLabel"] as string, "en", {
+        name: "South Korea",
+        code: "KR",
+      }),
+    ).toBe("South Korea (KR)");
+    expect(
+      renderIcuMessage(KO["market.sizing.countryData.optionLabel"] as string, "ko", { name: "대한민국", code: "KR" }),
+    ).toBe("대한민국 (KR)");
+    expect(renderIcuMessage(EN["market.sizing.countryData.fallbackRegion"] as string, "en", { region: "APAC" })).toBe(
+      "Region fallback (APAC)",
+    );
+    expect(
+      renderIcuMessage(KO["market.sizing.countryData.coverage.registryRelativeValue"] as string, "ko", {
+        value: "85.0",
+      }),
+    ).toBe("레지스트리 기준 85.0%");
+    expect(
+      renderIcuMessage(EN["common.gate.lockedReason"] as string, "en", {
+        blockerGate: "Pre-FS",
+        gate: "Group Investment Committee",
+      }),
+    ).toBe("A Pre-FS GO must be recorded before the Group Investment Committee decision can be recorded.");
+    expect(
+      renderIcuMessage(KO["common.gate.lockedReason"] as string, "ko", {
+        blockerGate: "Pre-FS",
+        gate: "그룹 투자심의위원회",
+      }),
+    ).toBe("Pre-FS GO가 기록된 뒤에 그룹 투자심의위원회 결정을 기록할 수 있습니다.");
+    expect(
+      renderIcuMessage(EN["common.closureType.hintGraduatedToCore"] as string, "en", {
+        transition: "Graduate to core business",
+      }),
+    ).toBe("The S12 transition decision 'Graduate to core business' and a handoff record are required.");
+    expect(
+      renderIcuMessage(KO["common.closureType.hintKilledWithLearning"] as string, "ko", {
+        transition: "중단 — 학습 내용 회수",
+      }),
+    ).toBe("S12 전환 결정 '중단 — 학습 내용 회수'와 학습 포착 기록이 있어야 합니다.");
   });
 });

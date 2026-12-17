@@ -5,6 +5,6 @@
   "status": "implemented",
   "source": "manual",
   "created": "2026-12-17",
-  "last_updated": "2026-12-17",
-  "review_notes": "ADR-0230; locale batch F implemented — catalog (s) removal/ICU plural quality (115→0 (s), 208 plural keys), parity allowlist shrink (59→7 identical, icuShape 7→0), primaryCagr Korean fix, locale-union baseline 5/3→1/1, shifted positional pN rename to follow-up batch G (681 keys/908 occurrences); tests i18n-plural-quality + updated plural/render expectations."
+  "last_updated": "2026-12-18",
+  "review_notes": "ADR-0230; locale batch F implemented — catalog (s) removal/ICU plural quality (115→0 (s), 208 plural keys), parity allowlist shrink (59→7 identical, icuShape 7→0), primaryCagr Korean fix, locale-union baseline 5/3→1/1, shifted positional pN rename to follow-up batch G (681 keys/908 occurrences); batch G follow-up resolved across G1–G6 (681 keys/908 occurrences migrated, 0 remaining, 4 payload percentile keys stay excluded); tests i18n-plural-quality + updated plural/render expectations."
 }

@@ -3,7 +3,10 @@ import { readFileSync } from "node:fs";
 import { currentTurn, gateSequenceBlocker, gateState } from "../../app/web-next/lib/gate-sequence-view.ts";
 
 const G = ["entity_ic", "group_ic"];
-const L = (e: string | null, g: string | null) => [{ gate: "entity_ic", decision: e }, { gate: "group_ic", decision: g }];
+const L = (e: string | null, g: string | null) => [
+  { gate: "entity_ic", decision: e },
+  { gate: "group_ic", decision: g },
+];
 
 describe("gate-sequence-view", () => {
   test("state defaults to pending", () => {
@@ -23,11 +26,16 @@ describe("gate-sequence-view", () => {
     expect(gateSequenceBlocker(G, "group_ic", L("go", null))).toBeNull();
     // ko wording of the lock reason resolves through the catalog with the glossary gate name.
     const ko = JSON.parse(readFileSync("app/web-next/locales/ko.json", "utf8")) as Record<string, any>;
-    const tr = (key: string): string => key.split(".").reduce<unknown>((acc, k) => (acc as Record<string, any>)[k], ko) as string;
-    expect(tr("common.gate.lockedReason").replace("{p1}", tr("common.gate.entity_ic")).replace("{p2}", tr("common.gate.group_ic"))).toContain("법인 투자심의위원회 GO");
+    const tr = (key: string): string =>
+      key.split(".").reduce<unknown>((acc, k) => (acc as Record<string, any>)[k], ko) as string;
+    expect(
+      tr("common.gate.lockedReason")
+        .replace("{blockerGate}", tr("common.gate.entity_ic"))
+        .replace("{gate}", tr("common.gate.group_ic")),
+    ).toContain("법인 투자심의위원회 GO");
     // the panel composes the reason from gateSequenceBlocker, not a Korean builder
     const panel = readFileSync("app/web-next/components/GateDecisionPanel.tsx", "utf8");
-    expect(panel).toContain('gateSequenceBlocker(gates, form.gate, latest)');
+    expect(panel).toContain("gateSequenceBlocker(gates, form.gate, latest)");
     expect(panel).toContain('tr("common.gate.lockedReason"');
     expect(panel).not.toContain("gateLockedReason");
   });
