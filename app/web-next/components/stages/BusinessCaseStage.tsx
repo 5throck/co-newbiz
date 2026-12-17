@@ -1752,6 +1752,11 @@ export function BusinessCaseStage({ projectId, embedded }: { projectId: string; 
                                   return (
                                     <td key={p} className="col-num mono-num">
                                       {sim ? fmtNpvKrwM(sim.npv_krw_m) : "—"}
+                                      {p === "p50" && note.deterministic_npv_krw_m != null && (
+                                        <span className="block text-xs font-normal">
+                                          {t("deterministicNpv")} {fmtNpvKrwM(Number(note.deterministic_npv_krw_m))}
+                                        </span>
+                                      )}
                                     </td>
                                   );
                                 })}

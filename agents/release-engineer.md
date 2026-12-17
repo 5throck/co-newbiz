@@ -11,9 +11,8 @@ formal_name: Release Engineer
 status: active
 domain: technical
 version: "1.1.1"
-last_updated: "2026-10-26"
+last_updated: 2026-12-17
 tier: medium
-model: inherit
 role: Build and deployment pipeline, migration execution ordering, and rollback procedures
 color: purple
 examples:

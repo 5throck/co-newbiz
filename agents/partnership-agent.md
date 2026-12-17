@@ -11,9 +11,8 @@ formal_name: Partnership Agent
 status: active
 domain: functional
 version: "1.1.2"
-last_updated: "2026-10-26"
+last_updated: 2026-12-17
 tier: medium
-model: inherit
 role: Partner sourcing, partner due diligence, and JV structuring — owner of the partner-track funnel (deal-shape-chain) and the S12 partnership health scorecard for brownfield partnerships
 color: cyan
 examples:

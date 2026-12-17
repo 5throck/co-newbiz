@@ -11,9 +11,8 @@ formal_name: Antitrust Agent
 status: active
 domain: functional
 version: "1.1.0"
-last_updated: "2026-10-25"
+last_updated: 2026-12-17
 tier: high
-model: inherit
 role: Antitrust and merger-control review — market definition, HHI calculation, multi-jurisdiction filing determination, gun-jumping compliance, and remedy scenario modeling
 color: purple
 examples:

@@ -9,8 +9,8 @@
 ## Summary
 
 - **Agents**: 45
-- **Skills**: 109
-- **Scripts**: 243 *(top-level CLI scripts; library/helper modules under `scripts/lib/`, `scripts/helpers/`, `scripts/hooks/`, and `scripts/validators/` plus experiment files under `scripts/experiments/` are excluded here — `scripts/SCRIPTS.md` is the full registry)*
+- **Skills**: 110
+- **Scripts**: 249 *(top-level CLI scripts; library/helper modules under `scripts/lib/`, `scripts/helpers/`, `scripts/hooks/`, and `scripts/validators/` plus experiment files under `scripts/experiments/` are excluded here — `scripts/SCRIPTS.md` is the full registry)*
 - **Commands**: 7
 
 ---
@@ -19,51 +19,51 @@
 
 | Name | File | Tier | Model | Last Modified |
 |------|------|------|-------|---------------|
-| antitrust-agent | agents/antitrust-agent.md | high | inherit | 2026-11-10 |
+| antitrust-agent | agents/antitrust-agent.md | high | claude-opus-5-5 | 2026-11-10 |
 | automation-engineer | agents/automation-engineer.md | medium | claude-sonnet-5-5 | 2026-11-18 |
-| backend-engineer | agents/backend-engineer.md | medium | inherit | 2026-11-10 |
-| brownfield-agent | agents/brownfield-agent.md | high | inherit | 2026-11-10 |
-| certification-agent | agents/certification-agent.md | high | inherit | 2026-11-10 |
-| commercial-dd-agent | agents/commercial-dd-agent.md | medium | inherit | 2026-11-10 |
-| compliance-officer | agents/compliance-officer.md | high | inherit | 2026-11-10 |
+| backend-engineer | agents/backend-engineer.md | medium | claude-sonnet-5-5 | 2026-11-10 |
+| brownfield-agent | agents/brownfield-agent.md | high | claude-opus-5-5 | 2026-11-10 |
+| certification-agent | agents/certification-agent.md | high | claude-opus-5-5 | 2026-11-10 |
+| commercial-dd-agent | agents/commercial-dd-agent.md | medium | claude-sonnet-5-5 | 2026-11-10 |
+| compliance-officer | agents/compliance-officer.md | high | claude-opus-5-5 | 2026-11-10 |
 | contract-gate-engineer | agents/contract-gate-engineer.md | medium | claude-sonnet-5-5 | 2026-11-18 |
-| customer-retention-agent | agents/customer-retention-agent.md | medium | inherit | 2026-11-10 |
-| data-architect | agents/data-architect.md | high | inherit | 2026-11-10 |
-| dba | agents/dba.md | medium | inherit | 2026-11-10 |
-| design-system-agent | agents/design-system-agent.md | medium | inherit | 2026-11-10 |
+| customer-retention-agent | agents/customer-retention-agent.md | medium | claude-sonnet-5-5 | 2026-11-10 |
+| data-architect | agents/data-architect.md | high | claude-opus-5-5 | 2026-11-10 |
+| dba | agents/dba.md | medium | claude-sonnet-5-5 | 2026-11-10 |
+| design-system-agent | agents/design-system-agent.md | medium | claude-sonnet-5-5 | 2026-11-10 |
 | design-system-lead | agents/design-system-lead.md | medium | claude-sonnet-5-5 | 2026-11-18 |
-| docs-writer | agents/docs-writer.md | medium | inherit | 2026-11-10 |
-| financial-analyst | agents/financial-analyst.md | high | inherit | 2026-11-10 |
-| financing-agent | agents/financing-agent.md | medium | inherit | 2026-11-10 |
-| frontend-engineer | agents/frontend-engineer.md | medium | inherit | 2026-11-10 |
-| glossary-curator | agents/glossary-curator.md | medium | inherit | 2026-11-10 |
-| greenfield-agent | agents/greenfield-agent.md | high | inherit | 2026-11-10 |
-| group-review-agent | agents/group-review-agent.md | high | inherit | 2026-11-10 |
-| hr-integration-agent | agents/hr-integration-agent.md | high | inherit | 2026-11-10 |
+| docs-writer | agents/docs-writer.md | medium | claude-sonnet-5-5 | 2026-11-10 |
+| financial-analyst | agents/financial-analyst.md | high | claude-opus-5-5 | 2026-11-10 |
+| financing-agent | agents/financing-agent.md | medium | claude-sonnet-5-5 | 2026-11-10 |
+| frontend-engineer | agents/frontend-engineer.md | medium | claude-sonnet-5-5 | 2026-11-10 |
+| glossary-curator | agents/glossary-curator.md | medium | claude-sonnet-5-5 | 2026-11-10 |
+| greenfield-agent | agents/greenfield-agent.md | high | claude-opus-5-5 | 2026-11-10 |
+| group-review-agent | agents/group-review-agent.md | high | claude-opus-5-5 | 2026-11-10 |
+| hr-integration-agent | agents/hr-integration-agent.md | high | claude-opus-5-5 | 2026-11-10 |
 | i18n-specialist | agents/i18n-specialist.md | medium | claude-sonnet-5-5 | 2026-11-10 |
-| incentive-agent | agents/incentive-agent.md | medium | inherit | 2026-11-10 |
-| industry-lead | agents/industry-lead.md | high | inherit | 2026-11-10 |
-| infra-automation-engineer | agents/infra-automation-engineer.md | medium | inherit | 2026-11-10 |
-| ip-agent | agents/ip-agent.md | medium | inherit | 2026-11-10 |
-| ir-agent | agents/ir-agent.md | medium | inherit | 2026-11-10 |
-| legal-counsel | agents/legal-counsel.md | high | inherit | 2026-11-10 |
-| market-intelligence-agent | agents/market-intelligence-agent.md | high | inherit | 2026-11-29 |
-| partnership-agent | agents/partnership-agent.md | medium | inherit | 2026-11-10 |
-| platform-lead | agents/platform-lead.md | high | inherit | 2026-11-10 |
-| pm | agents/pm.md | medium | inherit | 2026-12-09 |
-| pmi-agent | agents/pmi-agent.md | medium | inherit | 2026-11-10 |
-| process-governance-manager | agents/process-governance-manager.md | high | inherit | 2026-11-10 |
+| incentive-agent | agents/incentive-agent.md | medium | claude-sonnet-5-5 | 2026-11-10 |
+| industry-lead | agents/industry-lead.md | high | claude-opus-5-5 | 2026-11-10 |
+| infra-automation-engineer | agents/infra-automation-engineer.md | medium | claude-sonnet-5-5 | 2026-11-10 |
+| ip-agent | agents/ip-agent.md | medium | claude-sonnet-5-5 | 2026-11-10 |
+| ir-agent | agents/ir-agent.md | medium | claude-sonnet-5-5 | 2026-11-10 |
+| legal-counsel | agents/legal-counsel.md | high | claude-opus-5-5 | 2026-11-10 |
+| market-intelligence-agent | agents/market-intelligence-agent.md | high | claude-opus-5-5 | 2026-11-29 |
+| partnership-agent | agents/partnership-agent.md | medium | claude-sonnet-5-5 | 2026-11-10 |
+| platform-lead | agents/platform-lead.md | high | claude-opus-5-5 | 2026-11-10 |
+| pm | agents/pm.md | medium | claude-sonnet-5-5 | 2026-12-09 |
+| pmi-agent | agents/pmi-agent.md | medium | claude-sonnet-5-5 | 2026-11-10 |
+| process-governance-manager | agents/process-governance-manager.md | high | claude-opus-5-5 | 2026-11-10 |
 | public-data-analyst | agents/public-data-analyst.md | medium | claude-sonnet-5-5 | 2026-11-18 |
-| quant-methodologist | agents/quant-methodologist.md | high | inherit | 2026-11-29 |
-| region-lead | agents/region-lead.md | high | inherit | 2026-11-10 |
-| release-engineer | agents/release-engineer.md | medium | inherit | 2026-11-10 |
-| risk-officer | agents/risk-officer.md | high | inherit | 2026-11-10 |
-| security-engineer | agents/security-engineer.md | high | inherit | 2026-11-10 |
-| site-facility-agent | agents/site-facility-agent.md | medium | inherit | 2026-11-10 |
-| sre | agents/sre.md | medium | inherit | 2026-11-10 |
-| technical-dd-agent | agents/technical-dd-agent.md | medium | inherit | 2026-11-10 |
-| ux-designer-agent | agents/ux-designer-agent.md | medium | inherit | 2026-11-10 |
-| valuation-agent | agents/valuation-agent.md | high | inherit | 2026-11-10 |
+| quant-methodologist | agents/quant-methodologist.md | high | claude-opus-5-5 | 2026-11-29 |
+| region-lead | agents/region-lead.md | high | claude-opus-5-5 | 2026-11-10 |
+| release-engineer | agents/release-engineer.md | medium | claude-sonnet-5-5 | 2026-11-10 |
+| risk-officer | agents/risk-officer.md | high | claude-opus-5-5 | 2026-11-10 |
+| security-engineer | agents/security-engineer.md | high | claude-opus-5-5 | 2026-11-10 |
+| site-facility-agent | agents/site-facility-agent.md | medium | claude-sonnet-5-5 | 2026-11-10 |
+| sre | agents/sre.md | medium | claude-sonnet-5-5 | 2026-11-10 |
+| technical-dd-agent | agents/technical-dd-agent.md | medium | claude-sonnet-5-5 | 2026-11-10 |
+| ux-designer-agent | agents/ux-designer-agent.md | medium | claude-sonnet-5-5 | 2026-11-10 |
+| valuation-agent | agents/valuation-agent.md | high | claude-opus-5-5 | 2026-11-10 |
 
 ---
 
@@ -76,7 +76,7 @@
 | agent-lifecycle-manager | 1.4.0 | active | skills/agent-lifecycle-manager/SKILL.md | workspace | create agent, new agent, validate agents, agent lifecycle, manage agents, hire agent, fire agent, deprecate agent | pm |
 | antitrust-screening | 1.1.0 | active | skills/antitrust-screening/SKILL.md | workspace | antitrust screening, HHI calculation, merger control filing, gun-jumping, relevant market definition | antitrust-agent |
 | api-documentation | 1.0.2 | active | skills/api-documentation/SKILL.md | workspace | api documentation, document api, api reference, developer documentation, rest api docs, graphql docs, sdk documentation | pm |
-| assumption-audit | 1.2.0 | experimental | skills/assumption-audit/SKILL.md | workspace | assumption audit, assumption review, assumption register check, optimism bias check | risk-officer |
+| assumption-audit | 1.3.0 | experimental | skills/assumption-audit/SKILL.md | workspace | assumption audit, assumption review, assumption register check, optimism bias check, risk materiality verification, 위험 물질성 검증, 가정 점검 | risk-officer |
 | brownfield-feasibility | 1.2.1 | active | skills/brownfield-feasibility/SKILL.md | workspace | brown field feasibility, M&A feasibility, acquisition screening, brownfield DD | brownfield-agent |
 | certification-roadmap | 1.0.0 | active | skills/certification-roadmap/SKILL.md | workspace | certification requirements, certification gap analysis, certification roadmap | certification-agent |
 | certification-transferability | 1.2.0 | active | skills/certification-transferability/SKILL.md | workspace | certification transferability, change of control certification, certification survives acquisition | legal-counsel |
@@ -84,6 +84,7 @@
 | commercial-due-diligence | 1.2.1 | active | skills/commercial-due-diligence/SKILL.md | workspace | commercial due diligence, customer concentration analysis, pricing power assessment, win loss analysis, revenue quality | commercial-dd-agent |
 | community-partnership-planning | 1.1.0 | active | skills/community-partnership-planning/SKILL.md | workspace | community partnership, local workforce development, community relations, social license to operate | greenfield-agent |
 | company-intelligence | 1.1.1 | active | skills/company-intelligence/SKILL.md | workspace | company research, company profile, corporate intelligence, target longlist | market-intelligence-agent |
+| comparable-case-research | 1.0.0 | active | skills/comparable-case-research/SKILL.md | workspace | comparable case research, comparative cases, precedent research, base rate research, comparable transactions, 유사사례 조사, 선례 조사, 비교 사례 | market-intelligence-agent |
 | compensation-harmonization-analysis | 1.1.0 | active | skills/compensation-harmonization-analysis/SKILL.md | workspace | compensation harmonization, comp benchmark, upward bias, post-merger pay equalization | hr-integration-agent |
 | competitive-intelligence | 1.1.1 | active | skills/competitive-intelligence/SKILL.md | workspace | competitive analysis, market analysis, competitor profiling, market entry analysis, industry attractiveness, competitive intelligence, five forces | market-intelligence-agent |
 | compliance-monitoring | 1.1.1 | active | skills/compliance-monitoring/SKILL.md | workspace | compliance check, is this gate blocked, governance KPI, gate cycle time, checklist completion rate, waiver concentration | compliance-officer |
@@ -117,7 +118,7 @@
 | incentive-clawback-assessment | 1.1.0 | active | skills/incentive-clawback-assessment/SKILL.md | workspace | incentive clawback, clawback exposure, relocation clawback risk, incentive obligation | incentive-agent |
 | insight-synthesis | 1.0.0 | active | skills/insight-synthesis/SKILL.md | workspace | synthesize insights, insight synthesis, integrate analysis, strategic synthesis, combine findings, cross-analysis integration | process-governance-manager |
 | intra-group-transaction-compliance | 1.1.0 | active | skills/intra-group-transaction-compliance/SKILL.md | workspace | related party transaction, Fair Trade Act Art. 47, intra-group transaction, affiliate transaction screen | group-review-agent |
-| investment-feasibility-modeling | 1.3.0 | active | skills/investment-feasibility-modeling/SKILL.md | workspace | investment feasibility model, NPV IRR calculation, feasibility financial model | valuation-agent |
+| investment-feasibility-modeling | 1.6.0 | active | skills/investment-feasibility-modeling/SKILL.md | workspace | investment feasibility model, NPV IRR calculation, feasibility financial model, investment feasibility review, 투자 타당성, 투자 타당성 검토, 사업성 분석, 사업성 검토, 사업성 모델, NPV IRR 계산 | valuation-agent |
 | investment-vehicle-structuring | 1.3.0 | active | skills/investment-vehicle-structuring/SKILL.md | workspace | investment vehicle structure, SPV structuring, direct investment vs SPV, holding company routing, deal structure hypothesis vehicle axis | brownfield-agent |
 | ip-fto-review | 1.0.1 | experimental | skills/ip-fto-review/SKILL.md | workspace | freedom to operate, FTO, IP landscape, patent landscape, target IP valuation | ip-agent |
 | jv-structuring | 1.2.0 | active | skills/jv-structuring/SKILL.md | workspace | JV structuring, joint venture governance, veto matters, drag-along tag-along, deadlock resolution, technology contribution valuation | partnership-agent |
@@ -132,7 +133,7 @@
 | management-incentive-review | 1.1.0 | active | skills/management-incentive-review/SKILL.md | workspace | executive compensation review, golden parachute, change of control triggers, key-person retention, non-compete enforceability | hr-integration-agent |
 | market-data-pipeline | 1.1.4 | active | skills/market-data-pipeline/SKILL.md | workspace | market data, data pipeline, data freshness, series provenance | market-intelligence-agent |
 | meeting-facilitation | 1.6.0 | active | skills/meeting-facilitation/SKILL.md | workspace | meeting, agent discussion, collaborative decision, multi-agent coordination, facilitate meeting | pm |
-| monte-carlo-simulation | 1.1.0 | active | skills/monte-carlo-simulation/SKILL.md | workspace | Monte Carlo simulation, seeded simulation, P50 P95 NPV, contingent liability integration | risk-officer |
+| monte-carlo-simulation | 1.2.1 | active | skills/monte-carlo-simulation/SKILL.md | workspace | Monte Carlo simulation, seeded simulation, P50 P95 NPV, contingent liability integration, 몬테카를로, 시드 시뮬레이션, NPV 분포, 확률분포 | risk-officer |
 | org-readiness-assessment | 1.1.0 | active | skills/org-readiness-assessment/SKILL.md | workspace | organizational readiness, change readiness, change capacity, readiness assessment, transformation readiness | hr-integration-agent |
 | partner-due-diligence | 1.1.0 | active | skills/partner-due-diligence/SKILL.md | workspace | partner due diligence, partner compliance screening, sanctions screening for a partner, post-transfer competitor risk | partnership-agent |
 | partner-sourcing-strategy | 1.1.0 | active | skills/partner-sourcing-strategy/SKILL.md | workspace | partner sourcing, capability gap for a partner, hard partner dependency, JV partner search | partnership-agent |
@@ -151,8 +152,8 @@
 | regional-incentive-sourcing | 1.1.0 | active | skills/regional-incentive-sourcing/SKILL.md | workspace | regional incentive, investment incentive package, site comparison, incentive NPV, compare candidate sites | greenfield-agent |
 | regulatory-screening | 1.1.2 | active | skills/regulatory-screening/SKILL.md | workspace | regional labor law review, works council, employment transfer regime, regulatory screening | legal-counsel |
 | research-analysis | 1.0.2 | active | skills/research-analysis/SKILL.md | workspace | research, analyze, investigate, synthesize, evidence gathering, data analysis, literature review | pm |
-| sample-driven-report-writing | 1.1.1 | active | skills/sample-driven-report-writing/SKILL.md | workspace | report writing, sample report, report drafting, IC report structure | process-governance-manager |
-| scenario-planning | 1.1.0 | active | skills/scenario-planning/SKILL.md | workspace | scenario analysis, downside case, upside case, rate shock scenario, structural scenario planning | risk-officer |
+| sample-driven-report-writing | 1.2.0 | active | skills/sample-driven-report-writing/SKILL.md | workspace | report writing, sample report, report drafting, IC report structure, feasibility report, investment report, 사업성 보고서, 타당성 보고서 | process-governance-manager |
+| scenario-planning | 1.2.1 | active | skills/scenario-planning/SKILL.md | workspace | scenario analysis, downside case, upside case, rate shock scenario, structural scenario planning, 시나리오 분석, 하방 시나리오, 상방 시나리오, 민감도 분석, 손익분기 | risk-officer |
 | script-lifecycle-manager | 1.2.3 | active | skills/script-lifecycle-manager/SKILL.md | workspace | create script, update script, deprecate script, script lifecycle, manage scripts | pm |
 | security-scan | 1.3.0 | active | skills/security-scan/SKILL.md | workspace | security scan, scan for vulnerabilities, security check, run security | pm |
 | service-design | 1.1.0 | active | skills/service-design/SKILL.md | workspace | service design, customer journey, service blueprint, touchpoint design, customer experience, service innovation, operational alignment | pm |
@@ -160,12 +161,12 @@
 | site-visit-protocol | 1.1.0 | active | skills/site-visit-protocol/SKILL.md | workspace | site visit protocol, pre-visit document request, on-site evidence capture, site visit checklist | technical-dd-agent |
 | skill-lifecycle-manager | 1.5.2 | active | skills/skill-lifecycle-manager/SKILL.md | workspace | create skill, new skill, validate skills, skill lifecycle, manage skills, skill request, deprecate skill, remove skill | pm |
 | source-command-commit-push-pr | 1.0.3 | active | skills/source-command-commit-push-pr/SKILL.md | workspace | commit-push-pr, commit and push, create PR | pm |
-| stage-gate-governance | 1.4.3 | active | skills/stage-gate-governance/SKILL.md | workspace | stage gate, kill criteria, gate sequence, halt the project, does this trigger a kill criterion | process-governance-manager |
+| stage-gate-governance | 1.5.1 | active | skills/stage-gate-governance/SKILL.md | workspace | stage gate, kill criteria, gate sequence, halt the project, does this trigger a kill criterion, 단계 게이트, 투자심사, 게이트 판정, 중단 기준 | process-governance-manager |
 | standup-synthesizer | 1.1.0 | active | skills/standup-synthesizer/SKILL.md | workspace | standup digest, daily standup, synthesize standup, work summary | pm |
 | strategic-fit-screening | 1.2.0 | active | skills/strategic-fit-screening/SKILL.md | workspace | strategic fit screen, knock-out criteria, hunt zone fit | process-governance-manager |
 | sync | 1.13.2 | active | skills/sync/SKILL.md | workspace | sync, /sync, commit and push, create PR | automation-engineer |
 | systematic-market-sizing | 1.8.2 | active | skills/systematic-market-sizing/SKILL.md | workspace | market sizing, TAM SAM SOM, market matrix, region segment demand estimate, market cross-validation, scenario bands | market-intelligence-agent |
-| talent-pipeline-planning | 1.1.0 | active | skills/talent-pipeline-planning/SKILL.md | workspace | talent pipeline, labor market assessment, hiring ramp-up plan, workforce availability | hr-integration-agent |
+| talent-pipeline-planning | 1.1.3 | active | skills/talent-pipeline-planning/SKILL.md | workspace | talent pipeline, labor market assessment, hiring ramp-up plan, workforce availability, 인력 계획, 인력 파이프라인, 노동시장, 급여 벤치마크, 채용 계획 | hr-integration-agent |
 | target-costing-analysis | 1.1.1 | active | skills/target-costing-analysis/SKILL.md | workspace | target costing, allowable cost, cost gap, target cost | quant-methodologist |
 | team-builder | 1.2.0 | active | skills/team-builder/SKILL.md | workspace | build new agent team, create agent team, agent team setup, team builder | pm |
 | technical-due-diligence | 1.1.0 | active | skills/technical-due-diligence/SKILL.md | workspace | technical due diligence, capex plan verification, bottleneck process identification, remaining useful life assessment | technical-dd-agent |
@@ -178,7 +179,7 @@
 | value-chain-driver-identification | 1.1.1 | active | skills/value-chain-driver-identification/SKILL.md | workspace | value chain drivers, driver analysis, driver identification, stage sensitivity | quant-methodologist |
 | value-chain-linkage-analysis | 1.2.0 | active | skills/value-chain-linkage-analysis/SKILL.md | workspace | value chain linkage, pass-through rate, upstream downstream risk exposure, margin risk from supplier or customer industry | market-intelligence-agent |
 | value-chain-stage-financials | 1.1.1 | active | skills/value-chain-stage-financials/SKILL.md | workspace | stage financials, value chain economics, segment financials, chain stage rollup | financial-analyst |
-| wacc-input-session | 1.3.3 | active | skills/wacc-input-session/SKILL.md | workspace | WACC input, hurdle IRR confirmation, CAPM components, discount rate session, beta estimation | valuation-agent |
+| wacc-input-session | 1.3.6 | active | skills/wacc-input-session/SKILL.md | workspace | WACC input, hurdle IRR confirmation, CAPM components, discount rate session, beta estimation, WACC 입력, 요구수익률, 할인율 확정, CAPM | valuation-agent |
 | waiver-management | 1.1.2 | experimental | skills/waiver-management/SKILL.md | workspace | waiver, waiver request, exemption approval, waiver expiry | compliance-officer |
 | zod-contract-gate | 1.0.3 | active | skills/zod-contract-gate/SKILL.md | workspace | zod-contract-gate, /zod-contract-gate, zod contract validation, schema contract gate, runtime schema validation | contract-gate-engineer |
 
@@ -270,6 +271,7 @@
 | eligibility.test.ts | 1.0.0 | scripts/humanize/tests/eligibility.test.ts | bun:test, fs, path |
 | env-check.ts | 1.3.0 | scripts/co-newbiz/env-check.ts | fs, path |
 | evidence-backport-scan.ts | 1.4.0 | scripts/evidence-backport-scan.ts | child_process, fs, path |
+| execution-brief.ts | 1.0.0 | scripts/co-newbiz/execution-brief.ts | util |
 | external-deps.ts | 1.2.0 | scripts/external-deps.ts | child_process, fs, path |
 | extract-copycode.ts | 1.0.0 | scripts/handbook/extract-copycode.ts | fs, path |
 | fetch-source.ts | 1.3.1 | scripts/co-newbiz/jobs/collect/fetch-source.ts | bun:sqlite |
@@ -279,6 +281,7 @@
 | fix-construction-machinery-link.ts | 1.0.0 | scripts/co-newbiz/fix-construction-machinery-link.ts | N/A |
 | gate-integrity-shadow-report.ts | 1.1.0 | scripts/co-newbiz/gate-integrity-shadow-report.ts | bun:sqlite, fs, path |
 | gate-integrity-shadow-report.ts | 1.0.0 | scripts/co-newbiz/jobs/gate-integrity-shadow-report.ts | fs, path |
+| gate-precheck.ts | 1.0.0 | scripts/co-newbiz/gate-precheck.ts | util |
 | gen-pk-notnull-rebuild.ts | 1.0.0 | scripts/co-newbiz/gen-pk-notnull-rebuild.ts | bun:sqlite |
 | gen-pr-body.ts | 1.2.1 | scripts/gen-pr-body.ts | bun, fs |
 | generate-agent-registry.ts | 1.2.0 | scripts/co-newbiz/generate-agent-registry.ts | fs, path |
@@ -368,6 +371,8 @@
 | run-job.ts | 1.1.0 | scripts/co-newbiz/run-job.ts | path |
 | run.ts | 1.1.0 | scripts/eval/run.ts | child_process, fs, path |
 | runbook-validate.ts | 1.0.0 | scripts/co-newbiz/runbook-validate.ts | fs, js-yaml, path |
+| s5-staffing-check.ts | 1.0.0 | scripts/co-newbiz/s5-staffing-check.ts | util |
+| s8-compare.ts | 1.1.0 | scripts/co-newbiz/s8-compare.ts | util |
 | scaffold-handbook.ts | 1.4.0 | scripts/handbook/scaffold-handbook.ts | fs, path |
 | schedule-seed.ts | 1.1.0 | scripts/co-newbiz/schedule-seed.ts | bun:sqlite |
 | schedule-tick.ts | 1.0.0 | scripts/co-newbiz/schedule-tick.ts | path |
@@ -389,6 +394,7 @@
 | skill-session-review.ts | 1.5.1 | scripts/skill-session-review.ts | bun, fs, path |
 | source-adapters.ts | 1.6.0 | scripts/co-newbiz/source-adapters.ts | bun:sqlite |
 | spec-register.ts | 1.7.0 | scripts/spec-register.ts | fs, path |
+| staleness-report.ts | 1.0.0 | scripts/co-newbiz/staleness-report.ts | util |
 | sync-agent-mirrors.ts | 1.4.1 | scripts/sync-agent-mirrors.ts | fs, path, url |
 | sync-agent-personas.ts | 1.1.0 | scripts/co-newbiz/sync-agent-personas.ts | fs, path |
 | sync-library-projection.ts | 1.3.1 | scripts/co-newbiz/sync-library-projection.ts | fs, js-yaml, path |
@@ -431,6 +437,7 @@
 | verify-scripts.ts | 1.16.0 | scripts/verify-scripts.ts | crypto, fs, path |
 | verify-skill-graph.ts | 2.0.1 | scripts/verify-skill-graph.ts | fs, path, url |
 | verify-skills.ts | 1.5.2 | scripts/verify-skills.ts | fs, path |
+| wacc-tax-check.ts | 1.0.0 | scripts/co-newbiz/wacc-tax-check.ts | util |
 | watch-evaluate.ts | 1.0.0 | scripts/co-newbiz/jobs/watch-evaluate.ts | N/A |
 | watch-run.ts | 1.1.1 | scripts/co-newbiz/watch-run.ts | bun:sqlite, fs, path |
 
@@ -456,8 +463,8 @@
 
 - **Commands with parity (gemini mirror)**: 7 / 7
 - **Commands with codex prompts mapping**: 7 / 7
-- **Skills in all four mirrors**: 0 / 109
-- **Skills in claude+gemini only (both)**: 0 / 109 (common-template skills are parity-exempt)
+- **Skills in all four mirrors**: 0 / 110
+- **Skills in claude+gemini only (both)**: 0 / 110 (common-template skills are parity-exempt)
 
 ---
 

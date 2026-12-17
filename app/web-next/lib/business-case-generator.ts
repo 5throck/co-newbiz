@@ -615,6 +615,52 @@ export function discountedPaybackYear(initialInvestment: number, flows: number[]
  * of (inputs, scenario): same seed in, same percentiles out — any persisted
  * figure is reproducible.
  */
+/** Ordinary Korean domestic corporations, for business years beginning in 2026. In KRW millions. */
+export const KR_PROFIT_TAX_2026 = {
+  effectiveFrom: "2026-01-01",
+  nationalSource: "https://www.law.go.kr/lsLinkCommonInfo.do?chrClsCd=010202&lsJoLnkSeq=1029620175",
+  localSource:
+    "https://www.law.go.kr/LSW/lsInfoP.do?chrClsCd=010202&efYd=20260101&lsiSeq=282559&urlMode=lsEfInfoR&viewCls=lsRvsDocInfoR",
+  bands: [
+    { threshold: 0, national: 0.1, local: 0.01 },
+    { threshold: 200, national: 0.2, local: 0.02 },
+    { threshold: 20_000, national: 0.22, local: 0.022 },
+    { threshold: 300_000, national: 0.25, local: 0.025 },
+  ],
+} as const;
+
+export function koreanProfitTaxes(operatingProfit: number) {
+  let national = 0;
+  let local = 0;
+  const bands = KR_PROFIT_TAX_2026.bands;
+  for (const [i, band] of bands.entries()) {
+    const amount = Math.max(0, Math.min(operatingProfit, bands[i + 1]?.threshold ?? Infinity) - band.threshold);
+    national += amount * band.national;
+    local += amount * band.local;
+  }
+  return { national, local };
+}
+
+export interface CustomProfitTaxRates {
+  nationalPct: number;
+  localPct: number;
+  rationale: string;
+}
+
+function validProfitTaxPct(rate: unknown): rate is number {
+  return typeof rate === "number" && Number.isFinite(rate) && rate >= 0 && rate <= 100;
+}
+
+function profitTaxes(params: BusinessCaseParams | undefined, operatingProfit: number) {
+  if (params?.profitTaxMode === 1) return koreanProfitTaxes(operatingProfit);
+  if (params?.profitTaxMode !== 2 || !params.customProfitTaxRates) return null;
+  const profit = Math.max(0, operatingProfit);
+  return {
+    national: (profit * params.customProfitTaxRates.nationalPct) / 100,
+    local: (profit * params.customProfitTaxRates.localPct) / 100,
+  };
+}
+
 export function runSeededSimulation(
   inputs: CaseInputs,
   scenario: Scenario,
@@ -671,6 +717,7 @@ export function runSeededSimulation(
       }
       const utilization = ramp[year - 1] ?? ramp[ramp.length - 1] ?? 1;
       let flow: number;
+      let operatingProfit: number;
       if (s5?.pnl) {
         // ADR-0178 slice 2 - 가동률은 매출에만 (OD-7): flow = rev*util - plan opex - plan capex.
         // 계획 미포함 연도는 가동률 반영 매출 x opexRatio로 대체 (labelled in note), capex는
@@ -682,7 +729,8 @@ export function runSeededSimulation(
           (i < s5.plan.govRndByYear.length && s5.plan.govRndByYear[i] > 0);
         const opex = covered ? s5.plan.laborOpexByYear[i] + s5.plan.govRndByYear[i] : revUtil * opexRatio;
         const capex = i < s5.plan.capexByYear.length ? s5.plan.capexByYear[i] : revUtil * capexRatio;
-        flow = revUtil - opex - capex;
+        operatingProfit = revUtil - opex;
+        flow = operatingProfit - capex;
       } else if (s5) {
         let opex = opexOfYear(inputs, s5, year, revenue);
         if (sim5 && s5.full && year - 1 < s5.plan.opexCovered.length && s5.plan.opexCovered[year - 1]) {
@@ -692,12 +740,16 @@ export function runSeededSimulation(
           opex += (staffingDrawn?.[year - 1] ?? 0) - (s5.plan.staffingLaborByYear?.[year - 1] ?? 0) * manF;
         }
         const capex = sim5 ? drawnCapex(s5.plan, year - 1, capF, manF) : capexOfYear(inputs, s5, year, revenue);
-        flow = (revenue - opex) * utilization - capex;
+        operatingProfit = (revenue - opex) * utilization;
+        flow = operatingProfit - capex;
       } else {
         const fcf = revenue * (1 - opexRatio) - revenue * capexRatio;
+        operatingProfit = revenue * (1 - opexRatio) * utilization;
         flow = fcf * utilization;
       }
-      npv += discount(flow, year);
+      const tax = profitTaxes(inputs.bcParams, operatingProfit);
+      if (tax) flow -= tax.national + tax.local;
+      npv += discount(flow - (inputs.bcParams?.workingCapitalOutflowKrwM?.[year - 1] ?? 0), year);
     }
     // Exit value — the business is sold at the entry multiple on the final
     // year's drawn revenue (matches the engine: raw revenue, no ramp).
@@ -736,8 +788,13 @@ export function runSeededSimulation(
     }
   }
   if (exitMult > 0) detFlows[detFlows.length - 1] += detRevenue * exitMult;
+  const hasWorkingCapital = inputs.bcParams?.workingCapitalOutflowKrwM?.some((v) => v !== 0);
   const bepYear =
-    s5?.pnl && detInitial === 0 ? null : discountedPaybackYear(detInitial, detFlows.slice(1), inputs.wacc.value);
+    hasWorkingCapital || profitTaxes(inputs.bcParams, 0) !== null
+      ? deterministicCaseYearTable(inputs, scenario, variant).bepYear
+      : s5?.pnl && detInitial === 0
+        ? null
+        : discountedPaybackYear(detInitial, detFlows.slice(1), inputs.wacc.value);
   return {
     seed,
     iterations: iterationsOf(inputs),
@@ -855,7 +912,8 @@ export interface CaseInputs {
 }
 
 /** Default sales-plan curve (design REQ-W1-2) — utilization by year. */
-export const DEFAULT_RAMP_UP = [0.4, 0.7, 0.9, 1.0, 1.0];
+const S8_STEADY_UTILIZATION = 0.85;
+export const DEFAULT_RAMP_UP = [0.4, 0.7, 0.75, 0.8, S8_STEADY_UTILIZATION];
 
 /** Optimism-bias flag: confirmed band max above factor x the global reference max. */
 export const EV_BAND_OPTIMISM_FLAG_FACTOR = 1.5;
@@ -1098,6 +1156,10 @@ export interface BusinessCaseParams {
   /** 페이드 DCF의 말기 성장률 (기본 3% — 고성장이 영구히 지속되지 않는다). */
   growthTerminal: number | null;
   growthTerminalSource: string;
+  /** Cash outflow by plan year, in KRW millions. Negative entries are explicit releases. */
+  workingCapitalOutflowKrwM?: number[];
+  profitTaxMode?: 0 | 1 | 2;
+  customProfitTaxRates?: CustomProfitTaxRates;
   growthOverride: number | null;
   growthOverrideSource: string;
   sigmaOverride: number | null;
@@ -1142,11 +1204,21 @@ export function resolveBusinessCaseParams(
   const rampByYear = new Map<number, number>();
   for (const row of rampRows) {
     const year = Number.parseInt(row.assumption_key.slice("bc.ramp_up.y".length), 10);
-    if (Number.isFinite(year) && year >= 1 && !rampByYear.has(year) && Number.isFinite(row.value) && row.value >= 0) {
+    if (
+      Number.isFinite(year) &&
+      year >= 1 &&
+      year <= 50 &&
+      !rampByYear.has(year) &&
+      Number.isFinite(row.value) &&
+      row.value >= 0
+    ) {
       rampByYear.set(year, row.value); // first hit per year = most recent
     }
   }
-  const rampUp = DEFAULT_RAMP_UP.map((fallback, i) => rampByYear.get(i + 1) ?? fallback);
+  const rampUp = Array.from(
+    { length: Math.max(DEFAULT_RAMP_UP.length, ...rampByYear.keys()) },
+    (_, i) => rampByYear.get(i + 1) ?? DEFAULT_RAMP_UP[i] ?? S8_STEADY_UTILIZATION,
+  );
   const scalar = (key: string): number | null => {
     const row = db
       .query(
@@ -1157,6 +1229,48 @@ export function resolveBusinessCaseParams(
       .get(projectId, key) as { value: number } | undefined;
     return row && Number.isFinite(row.value) ? row.value : null;
   };
+  const workingCapitalRows = db
+    .query(
+      `SELECT assumption_key, value FROM assumption
+       WHERE kind = 'user' AND run_id = (
+         SELECT a.run_id FROM assumption a JOIN run r ON r.id = a.run_id
+         WHERE r.project_id = ? AND a.assumption_key = 'bc.working_capital_outflow_count' AND a.kind = 'user'
+         ORDER BY a.as_of DESC, r.created_at DESC, a.id DESC LIMIT 1
+       ) AND assumption_key LIKE 'bc.working_capital_outflow_%'`,
+    )
+    .all(projectId) as Array<{ assumption_key: string; value: number }>;
+  const workingCapitalByKey = new Map(workingCapitalRows.map(({ assumption_key, value }) => [assumption_key, value]));
+  const workingCapitalOutflowKrwM = Array.from(
+    { length: Math.min(50, Math.max(0, Math.trunc(workingCapitalByKey.get("bc.working_capital_outflow_count") ?? 0))) },
+    (_, i) => workingCapitalByKey.get(`bc.working_capital_outflow_krw_m.y${i + 1}`) ?? 0,
+  );
+  const taxModeRow = db
+    .query(
+      `SELECT a.value, a.run_id, a.rationale FROM assumption a JOIN run r ON r.id = a.run_id
+     WHERE r.project_id = ? AND a.assumption_key = 'bc.profit_tax_mode' AND a.kind = 'user'
+     ORDER BY a.as_of DESC, r.created_at DESC, a.id DESC LIMIT 1`,
+    )
+    .get(projectId) as { value: number; run_id: string; rationale: string } | null;
+  let customProfitTaxRates: CustomProfitTaxRates | undefined;
+  if (taxModeRow?.value === 2) {
+    const rows = db
+      .query(
+        `SELECT assumption_key, value FROM assumption WHERE run_id = ? AND kind = 'user'
+       AND assumption_key IN ('bc.corporate_profit_tax_pct', 'bc.local_corporate_profit_tax_pct')`,
+      )
+      .all(taxModeRow.run_id) as Array<{ assumption_key: string; value: number }>;
+    const rates = new Map(rows.map(({ assumption_key, value }) => [assumption_key, value]));
+    const nationalPct = rates.get("bc.corporate_profit_tax_pct");
+    const localPct = rates.get("bc.local_corporate_profit_tax_pct");
+    if (
+      nationalPct !== undefined &&
+      localPct !== undefined &&
+      validProfitTaxPct(nationalPct) &&
+      validProfitTaxPct(localPct)
+    ) {
+      customProfitTaxRates = { nationalPct, localPct, rationale: taxModeRow.rationale };
+    }
+  }
   const ratio = (key: string, fallback: number): { value: number; source: string } => {
     const v = scalar(key);
     return v !== null && v >= 0
@@ -1235,6 +1349,9 @@ export function resolveBusinessCaseParams(
       gTerminal !== null && gTerminal >= 0
         ? bcText(locale, "params.user_confirmed", { key: "bc.growth_terminal" })
         : bcText(locale, "params.default"),
+    workingCapitalOutflowKrwM,
+    profitTaxMode: customProfitTaxRates ? 2 : taxModeRow?.value === 1 ? 1 : 0,
+    ...(customProfitTaxRates ? { customProfitTaxRates } : {}),
     growthOverride: growthOv,
     growthOverrideSource:
       growthOv !== null
@@ -1280,7 +1397,11 @@ export async function recordBusinessCaseParams(
     projectId: string;
     params: {
       capture_rate?: number;
-      ramp_up?: number[];
+      ramp_up?: Array<number | null>;
+      working_capital_outflow_krw_m?: number[];
+      profit_tax_mode?: 0 | 1 | 2;
+      corporate_profit_tax_pct?: number;
+      local_corporate_profit_tax_pct?: number;
       opex_ratio?: number;
       capex_ratio?: number;
       initial_investment_ratio?: number;
@@ -1311,6 +1432,33 @@ export async function recordBusinessCaseParams(
     referenceClassKey?: string | null;
   },
 ): Promise<{ written: string[]; run_id: string; warnings: BaseRateWarning[] }> {
+  const rampUp = opts.params.ramp_up;
+  if (
+    rampUp !== undefined &&
+    (!Array.isArray(rampUp) ||
+      rampUp.length > 50 ||
+      !rampUp.some((v) => v !== null) ||
+      !rampUp.every((v) => v === null || (Number.isFinite(v) && v >= 0)))
+  ) {
+    throw new Error("ramp_up must include a non-negative number and contain at most 50 years");
+  }
+  const profitTaxMode = opts.params.profit_tax_mode;
+  if (profitTaxMode !== undefined && profitTaxMode !== 0 && profitTaxMode !== 1 && profitTaxMode !== 2) {
+    throw new Error("profit_tax_mode must be 0, 1 or 2");
+  }
+  const nationalPct = opts.params.corporate_profit_tax_pct;
+  const localPct = opts.params.local_corporate_profit_tax_pct;
+  const customRates =
+    profitTaxMode === 2 && validProfitTaxPct(nationalPct) && validProfitTaxPct(localPct)
+      ? { nationalPct, localPct }
+      : null;
+  if ((profitTaxMode === 2 || nationalPct !== undefined || localPct !== undefined) && !customRates) {
+    throw new Error("Custom profit tax requires both rates, each between 0 and 100 percent");
+  }
+  const workingCapital = opts.params.working_capital_outflow_krw_m;
+  if (workingCapital !== undefined && (workingCapital.length > 50 || !workingCapital.every(Number.isFinite))) {
+    throw new Error("working_capital_outflow_krw_m must contain at most 50 finite numbers");
+  }
   const { createRun } = await import("../../../db/lib/versioning.ts");
   const { recordAssumption } = await import("../../../db/lib/assumption.ts");
   const now = opts.now ?? new Date().toISOString();
@@ -1374,13 +1522,21 @@ export async function recordBusinessCaseParams(
   if (Object.keys(p as Record<string, unknown>).some((k) => k.startsWith("acquisition_ev_revenue_band"))) {
     throw new Error("use the human-only ev-band route");
   }
+  if (workingCapital !== undefined) {
+    workingCapital.forEach((v, i) => {
+      put(`bc.working_capital_outflow_krw_m.y${i + 1}`, v);
+    });
+    put("bc.working_capital_outflow_count", workingCapital.length);
+  }
+  if (customRates) {
+    put("bc.corporate_profit_tax_pct", customRates.nationalPct);
+    put("bc.local_corporate_profit_tax_pct", customRates.localPct);
+  }
+  if (profitTaxMode !== undefined) put("bc.profit_tax_mode", profitTaxMode);
   if (p.capture_rate !== undefined) put("bc.capture_rate", p.capture_rate);
   if (p.ramp_up !== undefined) {
-    if (!Array.isArray(p.ramp_up) || p.ramp_up.length === 0 || !p.ramp_up.every((v) => Number.isFinite(v) && v >= 0)) {
-      throw new Error("ramp_up must be a non-empty array of non-negative numbers");
-    }
     p.ramp_up.forEach((v, i) => {
-      put(`bc.ramp_up.y${i + 1}`, v);
+      if (v !== null) put(`bc.ramp_up.y${i + 1}`, v);
     });
   }
   if (p.investment_basis !== undefined) {
@@ -1576,7 +1732,10 @@ export function fadedExitDcf(
 }
 
 function rampUpOf(inputs: CaseInputs): number[] {
-  return inputs.bcParams?.rampUp ?? DEFAULT_RAMP_UP;
+  const ramp = inputs.bcParams?.rampUp ?? DEFAULT_RAMP_UP;
+  const missingYears = Math.max(0, horizonOf(inputs) - ramp.length);
+  const tail = Math.min(ramp[ramp.length - 1] ?? S8_STEADY_UTILIZATION, S8_STEADY_UTILIZATION);
+  return missingYears ? [...ramp, ...Array.from({ length: missingYears }, () => tail)] : ramp;
 }
 
 function opexRatioOf(inputs: CaseInputs, scenario?: Scenario): number {
@@ -2313,6 +2472,9 @@ export interface CaseYearRow {
    *  2026-10-19 decider ask: `재무분석` 비용 = S5와 같은 구조. opex − labor = 운영비. */
   labor: number;
   capex: number;
+  workingCapitalOutflow?: number;
+  nationalProfitTax?: number;
+  localProfitTax?: number;
   fcf: number;
   discountedFcf: number;
   cumulativeDiscountedFcf: number;
@@ -2406,6 +2568,10 @@ export function deterministicCaseYearTable(
       (s5?.pnl ?? false) || (!!s5 && !s5.pnl && s5.full === true && s5.plan.opexCovered[year - 1] === true);
     const breakEvenRevenue =
       opexFixed && utilization > 0 ? (s5?.pnl ? (opex + capex) / utilization : opex + capex / utilization) : null;
+    const taxes = profitTaxes(inputs.bcParams, fcf + capex * (s5 ? 1 : utilization));
+    if (taxes) fcf -= taxes.national + taxes.local;
+    const workingCapitalOutflow = inputs.bcParams?.workingCapitalOutflowKrwM?.[year - 1] ?? 0;
+    fcf -= workingCapitalOutflow;
     rows.push({
       year,
       revenue,
@@ -2413,6 +2579,8 @@ export function deterministicCaseYearTable(
       opex,
       labor,
       capex,
+      ...(workingCapitalOutflow === 0 ? {} : { workingCapitalOutflow }),
+      ...(taxes ? { nationalProfitTax: taxes.national, localProfitTax: taxes.local } : {}),
       fcf,
       discountedFcf: discount(fcf, year),
       cumulativeDiscountedFcf: 0,
@@ -2449,40 +2617,7 @@ export function deterministicCashflows(
   scenario: Scenario,
   variant: CaseVariant = "market_forward",
 ): number[] {
-  const delta = SCENARIO_DELTA[scenario];
-  const eff = effGrowthDisp(inputs, scenario, variant);
-  const year1Revenue = year1RevenueOf(inputs, delta.growth).value;
-  const exitMult = exitEvRevenueOf(inputs);
-  const s5 = s5PlanOf(inputs);
-  const opexRatioD = opexRatioOf(inputs, scenario);
-  const capexRatioD = capexRatioOf(inputs);
-  // 2026-10-19: only PRE-LAUNCH (start_year 0) spend books at year 0; plan-year
-  // capex stays in its own year (plan-year alignment with the S5 table).
-  const initialInvestment = s5 ? (s5.plan.preLaunchKrwM ?? 0) : initialInvestmentOf(inputs, year1Revenue).value;
-  let revenue = year1Revenue;
-  const ramp = rampUpOf(inputs);
-  const flows: number[] = [initialInvestment === 0 ? 0 : -initialInvestment]; // year-0 = 출시 전 투자만 (2026-10-19 plan-year alignment)
-  for (let year = 1; year <= horizonOf(inputs); year++) {
-    if (year > 1) revenue *= 1 + eff.growth;
-    const utilization = ramp[year - 1] ?? ramp[ramp.length - 1] ?? 1;
-    if (s5?.pnl) {
-      const i = year - 1;
-      const revUtil = revenue * utilization;
-      const covered =
-        (i < s5.plan.opexCovered.length && s5.plan.opexCovered[i]) ||
-        (i < s5.plan.govRndByYear.length && s5.plan.govRndByYear[i] > 0);
-      const opex = covered ? s5.plan.laborOpexByYear[i] + s5.plan.govRndByYear[i] : revUtil * opexRatioD;
-      const capex = i < s5.plan.capexByYear.length ? s5.plan.capexByYear[i] : revUtil * capexRatioD;
-      flows.push(revUtil - opex - capex);
-    } else if (s5) {
-      const opex = opexOfYear(inputs, s5, year, revenue);
-      flows.push((revenue - opex) * utilization - capexOfYear(inputs, s5, year, revenue));
-    } else {
-      flows.push(revenue * (1 - opexRatioOf(inputs, scenario) - capexRatioOf(inputs)) * utilization);
-    }
-  }
-  if (exitMult > 0) flows[flows.length - 1] += revenue * exitMult; // 처분가치는 마지막 연도 플로우와 함께 실현
-  return flows;
+  return deterministicCaseYearTable(inputs, scenario, variant).rows.map((row) => row.fcf);
 }
 
 // ── Standalone engine bridge (spec 2026-09-18-s8-business-case-evaluation §1) ─
@@ -2552,6 +2687,18 @@ export function buildS8JobSpec(
     device: "auto",
     iterations: bc.iterations,
     horizon_years: bc.horizonYears,
+    ...(bc.workingCapitalOutflowKrwM?.length ? { working_capital_outflow_krw_m: bc.workingCapitalOutflowKrwM } : {}),
+    ...(bc.profitTaxMode === 1
+      ? { profit_tax: { ...KR_PROFIT_TAX_2026, basis: "positive_annual_operating_profit_proxy" } }
+      : bc.profitTaxMode === 2 && bc.customProfitTaxRates
+        ? {
+            profit_tax: {
+              mode: "custom_flat",
+              basis: "positive_annual_operating_profit_proxy",
+              ...bc.customProfitTaxRates,
+            },
+          }
+        : {}),
     ...(inputs.s1Reference
       ? {
           s1_reference: {
@@ -2583,7 +2730,7 @@ export function buildS8JobSpec(
         case_id: `${inputs.targetId ? `${inputs.targetId}:` : ""}${scenario}:${variant}`,
         drivers: {
           revenue_y1: { dist: "constant", value: y1.value, unit: "KRW_M", source: y1.source },
-          ramp_up: { dist: "constant", value: bc.rampUp, source: bc.rampSource },
+          ramp_up: { dist: "constant", value: rampUpOf(inputs), source: bc.rampSource },
           revenue_growth: {
             dist: "normal",
             mean: eff.growth,
@@ -2981,13 +3128,27 @@ export function defaultExecutor(): BusinessCaseStepExecutor {
       // (design §12 lists engine support as unverified/out of slice 2), so an
       // s5_plan case runs on the seeded TS fallback; the note stamps both the
       // basis and WHY the engine was bypassed.
-      const engineRun = s5Provenance ? null : await runEngineSimulation(jobSpec);
+      const hasWorkingCapital = ctx.inputs.bcParams?.workingCapitalOutflowKrwM?.some((v) => v !== 0) ?? false;
+      const appliesProfitTax = profitTaxes(ctx.inputs.bcParams, 0) !== null;
+      const engineRun =
+        s5Provenance || hasWorkingCapital || appliesProfitTax ? null : await runEngineSimulation(jobSpec);
       const sim: SimulationResult = engineRun?.result ?? runSeededSimulation(ctx.inputs, ctx.scenario, variant);
       const engineMeta: SimEngineMeta = engineRun?.meta ?? { engine: "inline-ts", device: "cpu", precision: "float64" };
       ctx.sim = { result: sim, engine: engineMeta, bepYear: sim.bepYear };
-      const flows = deterministicCashflows(ctx.inputs, ctx.scenario, variant);
+      const deterministic = deterministicCaseYearTable(ctx.inputs, ctx.scenario, variant);
+      const flows = deterministic.rows.map((row) => row.fcf);
       const bc = ctx.inputs.bcParams ?? resolveBusinessCaseParamsDefaults(locale);
       const bepFragment = sim.bepYear != null ? `; bep_year=${sim.bepYear.toFixed(2)}` : "";
+      const deterministicFragment =
+        hasWorkingCapital || appliesProfitTax ? `; deterministic_npv_krw_m=${deterministic.npv}` : "";
+      const workingCapitalFragment = hasWorkingCapital
+        ? `; working_capital_outflow_krw_m=${bc.workingCapitalOutflowKrwM?.join(",")}`
+        : "";
+      const profitTaxFragment = appliesProfitTax
+        ? bc.profitTaxMode === 2
+          ? `; profit_tax=custom_flat; profit_tax_basis=positive_annual_operating_profit_proxy; corporate_profit_tax_pct=${bc.customProfitTaxRates?.nationalPct}; local_corporate_profit_tax_pct=${bc.customProfitTaxRates?.localPct}`
+          : "; profit_tax=kr_ordinary_2026; profit_tax_basis=positive_annual_operating_profit_proxy"
+        : "";
       // ADR-0179 slice 1 — IRR ceiling review guard. Display metadata only:
       // the fragment is appended ONLY when the guard trips (band non-null) so
       // legacy notes stay byte-identical, and it never blocks generation, a
@@ -3063,7 +3224,7 @@ export function defaultExecutor(): BusinessCaseStepExecutor {
       const anchorFragment = ctx.inputs.revenueAnchor
         ? `revenue_anchor=${ctx.inputs.revenueAnchor.source}${acqFragment}${xcheckFragment}`
         : `capture_rate=${bc.captureRate}; capture_source=${bc.captureSource}`;
-      const note = `seed=${sim.seed}; iterations=${sim.iterations}; scenario=${ctx.scenario}; growth=${eff.growth.toFixed(4)}; wacc=${ctx.inputs.wacc.value}; wacc_source=${ctx.inputs.wacc.source}; wacc_scope=${ctx.inputs.waccScope?.scope ?? "project"}${ctx.inputs.wacc.run_id ? `; wacc_run=${ctx.inputs.wacc.run_id}` : ""}; wacc_subject=${waccSubject}; ${anchorFragment}${shareFragment}${ratioFragment}; ramp_source=${bc.rampSource}; ${provenance}${tcFragment}${basisFragment}; engine=${engineMeta.engine}${s5Provenance ? bcText(locale, "note.engine_bypass", {}) : ""}; device=${engineMeta.device}; precision=${engineMeta.precision}${bepFragment}${irrGuardFragment}${anchorScopeFragment}${entryMarketFragment}${entryMarketFxFragment}`;
+      const note = `seed=${sim.seed}; iterations=${sim.iterations}; scenario=${ctx.scenario}; growth=${eff.growth.toFixed(4)}; wacc=${ctx.inputs.wacc.value}; wacc_source=${ctx.inputs.wacc.source}; wacc_scope=${ctx.inputs.waccScope?.scope ?? "project"}${ctx.inputs.wacc.run_id ? `; wacc_run=${ctx.inputs.wacc.run_id}` : ""}; wacc_subject=${waccSubject}; ${anchorFragment}${shareFragment}${ratioFragment}; ramp_source=${bc.rampSource}; ${provenance}${tcFragment}${basisFragment}; engine=${engineMeta.engine}${s5Provenance ? bcText(locale, "note.engine_bypass", {}) : ""}; device=${engineMeta.device}; precision=${engineMeta.precision}${bepFragment}${deterministicFragment}${workingCapitalFragment}${profitTaxFragment}${irrGuardFragment}${anchorScopeFragment}${entryMarketFragment}${entryMarketFxFragment}`;
       db.run(`UPDATE business_case_model SET inputs_json = ? WHERE id = ?`, [JSON.stringify(jobSpec), modelId]);
       for (const pct of ["p05", "p50", "p95"] as const) {
         const isP50 = pct === "p50";

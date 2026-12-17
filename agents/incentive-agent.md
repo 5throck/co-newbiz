@@ -11,9 +11,8 @@ formal_name: Incentive Agent
 status: active
 domain: functional
 version: "1.1.1"
-last_updated: "2026-10-26"
+last_updated: 2026-12-17
 tier: medium
-model: inherit
 role: Policy-benefit specialist — incentive clawback exposure on M&A relocation, establishment incentives recorded with clawback conditions, obligation-register construction, and incentive-deadline tracking
 color: purple
 examples:

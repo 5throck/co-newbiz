@@ -9,9 +9,8 @@ formal_name: Technical DD Agent
 status: active
 domain: functional
 version: "1.1.1"
-last_updated: "2026-10-26"
+last_updated: 2026-12-17
 tier: medium
-model: inherit
 role: Technical due diligence lead — site-visit evidence, remaining equipment life, TRL/MRL assessment, EHS liability identification, and independent capex verification
 color: red
 examples:

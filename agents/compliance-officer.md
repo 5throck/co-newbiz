@@ -10,9 +10,8 @@ formal_name: Compliance Officer
 status: active
 domain: functional
 version: "1.1.2"
-last_updated: "2026-10-26"
+last_updated: 2026-12-17
 tier: high
-model: inherit
 role: Runs the rules the team writes — gate compliance checks, waiver adjudication, interpretation registry, and governance KPIs
 color: blue
 examples:

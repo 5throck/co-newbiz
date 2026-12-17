@@ -7,7 +7,7 @@
 - **Skill**: scenario-planning
 - **Status**: active
 - **Owner**: risk-officer
-- **Created**: 2026-08-23
+- **Created**: 2026-12-17
 
 ## Description
 
@@ -17,7 +17,7 @@ Defines discrete downside/base/upside scenarios (distinct from `monte-carlo-simu
 
 | Date | From | To | Reason | Approver |
 |------|------|----|--------|----------|
-| 2026-08-23 | - | production | Initial record derived from SKILL.md frontmatter | risk-officer |
+| 2026-12-17 | - | production | Initial record derived from SKILL.md frontmatter | risk-officer |
 
 ## Acceptance Criteria
 

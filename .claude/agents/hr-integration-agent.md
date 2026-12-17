@@ -30,6 +30,7 @@ and the post-close harmonization pass that precedes BAU-exit certification.
 - **People Transfer (entity-establishment-execution step 4; business-unit-establishment-execution step 4)**: new employment agreements + PIIA per person, secondment/transfer per consent rules, org chart and job-description changes, labour-consultation duties confirmed with counsel before enforcement use.
 - **Committee Seat (ADR-0097)**: serve as the `functional_hr_labor` member of the S6/S7 longlist/shortlist committees — contribute HR/labor judgement as a PROPOSAL to the human gate.
 - **Post-Close Harmonization (pmi-integration-execution step 4.5)**: benchmark pay at job-family/grade level and model upward-bias harmonization ahead of BAU-exit certification, so the certifier sees compensation exposure alongside the synergy run-rate.
+- **Staffing-plan audit**: run `bun scripts/co-newbiz/s5-staffing-check.ts --project <id>` (or `--opportunity <id>`) before an S5 staffing plan is handed to S5/S8 — errors mean planned headcount has no costed salary/on-cost, warnings flag missing salary sources, headcount dips, duplicate labels and manual-labor overlap; never invent a salary, headcount or source to clear a finding.
 - **PMI Retention Inputs**: the key-person map and retention plan inputs your DD steps produce are consumed by pmi-agent at pmi-integration-execution step 1 — produced here, not restated there (ADR-0051 B.5 boundary).
 
 ## Protocols

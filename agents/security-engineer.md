@@ -10,10 +10,9 @@ description: >
 formal_name: Security Engineer
 status: active
 domain: technical
-version: "1.1.1"
-last_updated: "2026-10-26"
+version: "1.2.0"
+last_updated: 2026-12-17
 tier: high
-model: inherit
 role: Threat modeling, security baseline, vulnerability and secrets management, and implementation of access control, personal-data protection, and MNPI handling
 color: red
 examples:
@@ -25,11 +24,11 @@ examples:
 phases: []
 handoff_to: [backend-engineer, pm]
 handoff_from: [backend-engineer, platform-lead, pm]
-required_skills: []
+required_skills: [security-scan]
 lifecycle:
   phase: production
   created: "2026-09-17"
-  last_updated: "2026-10-26"
+  last_updated: "2026-12-17"
   governance: docs/lifecycle/agents/security-engineer.md
 ---
 

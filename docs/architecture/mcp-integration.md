@@ -2,7 +2,7 @@
 
 **Owner**: backend-engineer
 **Design of record**: design v1.0 §4-11 (task 4.4), ADR-0011
-**Status**: `mcp/co-newbiz/` is implemented and running on both transports. One shared registry (`mcp/co-newbiz/registry.ts` — `BASE_TOOLS` from `tools/*.ts`, `STAGE_TOOLS` from `tools/stage-tools.ts`, `DECISION_TOOLS` from `tools/decision-tools.ts`) advertises **112 tools** over stdio (`index.ts`, also shipped as the npm package) and over the OAuth remote transport at `/api/mcp` (ADR-0154): 42 `read`, 63 `write`, 7 `propose`. The coverage gate `bun scripts/co-newbiz/mcp-coverage.ts` reports 0 errors across **61 flow.spec activities** and **38 required artifacts**, with 73 human-only exclusions. §3 lists the current surface by group rather than tool-by-tool, because per-tool inventories go stale; `mcp/co-newbiz/registry.ts` is the authoritative list.
+**Status**: `mcp/co-newbiz/` is implemented and running on both transports. One shared registry (`mcp/co-newbiz/registry.ts` — `BASE_TOOLS` from `tools/*.ts`, `STAGE_TOOLS` from `tools/stage-tools.ts`, `DECISION_TOOLS` from `tools/decision-tools.ts`) advertises **117 tools** over stdio (`index.ts`, also shipped as the npm package) and over the OAuth remote transport at `/api/mcp` (ADR-0154): 44 `read`, 36 `write`, 28 `generate`, 7 `propose`, 2 `review`. The coverage gate `bun scripts/co-newbiz/mcp-coverage.ts` reports 0 errors across **61 flow.spec activities** and **38 required artifacts**, with 73 human-only exclusions. §3 lists the current surface by group rather than tool-by-tool, because per-tool inventories go stale; `mcp/co-newbiz/registry.ts` is the authoritative list.
 
 ## 1. Non-Negotiable Design Rule
 
@@ -12,11 +12,11 @@
 
 Bearer API token (same token type as CLI access), scope-limited, hashed at rest. `mnpi_flag=true` projects are excluded from MCP tool responses **by default** — a scoped token with an explicit MNPI grant is required to override, and that access is itself logged to `data_access_log` and reflected in the project's `insider_list` (FR-SEC-06/SYS-02).
 
-**Role inheritance (ADR-0146).** The MCP server only relays HTTP calls with the bearer token, so every tool inherits the token owner's role. The write tools (for example `create_opportunity` and the S1-S12 stage tools in `tools/stage-tools.ts`) and the `propose_*` tools therefore require an `analyst` token. `admin` accounts cannot issue write-scoped tokens (`POST /api/tokens` → 403 `role_forbidden`), and any admin token receives 403 `role_forbidden` on business routes (opportunities, brownfield, greenfield, companies, market-overview, synergy, our-company, archive, projects). Admin endpoints themselves remain never MCP-exposed (§3).
+**Role inheritance (ADR-0146).** The MCP server only relays HTTP calls with the bearer token, so every tool inherits the token owner's role. The write, generate and review tools (for example `create_opportunity` and the S1-S12 stage tools in `tools/stage-tools.ts`) and the `propose_*` tools therefore require an `analyst` token. `admin` accounts cannot issue write-scoped tokens (`POST /api/tokens` → 403 `role_forbidden`), and any admin token receives 403 `role_forbidden` on business routes (opportunities, brownfield, greenfield, companies, market-overview, synergy, our-company, archive, projects). Admin endpoints themselves remain never MCP-exposed (§3).
 
 ## 3. Tool Catalog
 
-The registry is the catalog: `mcp/co-newbiz/registry.ts` composes three arrays and every tool declares its scope, kind, exactly one REST method+path, and its flow.spec activity/artifact tags. At this revision (2026-12-15) it holds **112 tools** — 42 `read`, 63 `write`, 7 `propose`. The grouping below is what each file contributes; the individual names live in the code, not here.
+The registry is the catalog: `mcp/co-newbiz/registry.ts` composes three arrays and every tool declares its scope, kind, exactly one REST method+path, and its flow.spec activity/artifact tags. At this revision (2026-12-17) it holds **117 tools** — 44 `read`, 36 `write`, 28 `generate`, 7 `propose`, 2 `review`. The grouping below is what each file contributes; the individual names live in the code, not here.
 
 | Group | File(s) | What it covers |
 |---|---|---|
@@ -28,7 +28,7 @@ The registry is the catalog: `mcp/co-newbiz/registry.ts` composes three arrays a
 Cross-cutting conventions:
 
 - **One tool, one REST route.** A tool relays a single REST method+path through the `RestPort`; all permission checks, audits and MNPI exclusions happen at the REST layer (§1).
-- **Write tools need an `analyst` token.** `admin` accounts cannot issue write-scoped tokens and receive 403 `role_forbidden` on business routes (§2).
+- **Write, generate and review tools need an `analyst` token.** `admin` accounts cannot issue write-scoped tokens and receive 403 `role_forbidden` on business routes (§2).
 - **`propose_*` tools never decide.** Each writes one `decision_proposal` row and returns `confirm_url` (`/proposals/{id}/confirm`); a human confirms in their own web session, which then runs the existing decision route, so the decider of record is the person. Proposals expire after 72 hours.
 - **Prompts and resources.** `prompts/list` / `prompts/get` advertise the twelve stage guides (`stage-guides.generated.ts`, regenerated from `process/flow.spec.yaml`), and `flowspec://` / `glossary://` resources serve the read-only stage slice and the glossary through the same REST paths as the tools. Both are scope-checked like tools.
 - **Human-only routes are refused at the port.** The routes listed in `scripts/co-newbiz/mcp-coverage.exclusions.yaml` (gate confirm/reject, project closure, PMI kickoff, and the other human-only actions) are refused by the in-process port and are never wrapped by a tool.

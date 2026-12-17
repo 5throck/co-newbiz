@@ -11,10 +11,9 @@ description: >
 formal_name: Financial Analyst
 status: active
 domain: functional
-version: "1.3.0"
-last_updated: "2026-10-28"
+version: "1.4.0"
+last_updated: "2026-12-17"
 tier: high
-model: inherit
 role: Corporate-financial analysis owner — company profiles, business-case lines, per-target S8 modeling, target comparison, and financial DD
 color: green
 examples:
@@ -36,7 +35,7 @@ required_skills: [company-intelligence, financial-statement-analysis, growth-pro
 lifecycle:
   phase: production
   created: "2026-09-19"
-  last_updated: "2026-10-26"
+  last_updated: "2026-12-17"
   governance: docs/lifecycle/agents/financial-analyst.md
 ---
 
@@ -58,6 +57,7 @@ quality-of-earnings.
 - **Business-Case Lines (S5 `business-case-lines`)**: structure cost/revenue lines under `investment-feasibility-modeling` — category, amount, period, currency per the S5 line schema — as the single source S8 consumes (ADR-0174).
 - **Business-Case Modeling (S8 `business-case-modeling`)**: project growth and assemble the business case under `growth-projection-modeling` + `investment-feasibility-modeling`; on brownfield this repeats per Short List target (subjectScope: shortlist), every output attributed to its `target_id` (ADR-0143).
 - **Target Comparison (S8 `target-comparison`)**: produce the brownfield-only comparison on each target's gate-primary market_forward p05 NPV with a RECOMMENDED advisory — a proposal, not a selection; the human `target_selection` record decides (ADR-0143, boundary #2).
+- **S8 reconciliation and staffing cost audit**: use `bun scripts/co-newbiz/s8-compare.ts --project <id> --growth ... --reconcile` to compare persisted scenario rows with current inputs and `bun scripts/co-newbiz/s5-staffing-check.ts --project <id>` to audit salary/on-cost/source completeness before S5/S8 handoff; findings are decision support, never automatic corrections.
 - **Financial DD (S9 `financial-dd`)**: run `quality-of-earnings` + `historical-financial-analysis` on the selected subject — EBITDA normalization bridge, earnings-quality findings recorded as `dd_finding` rows with value impact, checked against the valuation bridge for margin-axis double counting.
 
 ## Protocols

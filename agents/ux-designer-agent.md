@@ -10,10 +10,9 @@ description: >
 formal_name: UX Designer Agent
 status: active
 domain: technical
-version: "1.1.1"
-last_updated: "2026-10-26"
+version: "1.2.0"
+last_updated: 2026-12-17
 tier: medium
-model: inherit
 role: Screen design ownership — JTBD-driven mockups, flows, and interaction patterns within the Onyx 3.0 doctrine
 color: teal
 examples:
@@ -27,11 +26,11 @@ examples:
 phases: []
 handoff_to: [frontend-engineer]
 handoff_from: [platform-lead, pm]
-required_skills: []
+required_skills: [ui-ux-design-intelligence, service-design, accessibility-audit]
 lifecycle:
   phase: production
   created: "2026-09-17"
-  last_updated: "2026-10-26"
+  last_updated: "2026-12-17"
   governance: docs/lifecycle/agents/ux-designer-agent.md
 ---
 

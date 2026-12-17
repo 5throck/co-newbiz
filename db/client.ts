@@ -107,6 +107,14 @@ export function getDb(dbPath: string = DEFAULT_DB_PATH): any {
   return db;
 }
 
+/** Initialize this process with an existing read-only database for a diagnostic CLI. */
+export function openReadOnlyDb(dbPath: string = DEFAULT_DB_PATH): any {
+  if (_db) throw new Error("A database connection is already open in this process");
+  const Database = loadBunSqlite();
+  _db = new Database(dbPath, { readonly: true });
+  return _db;
+}
+
 /** For tests: force a fresh connection against a given path (e.g. ':memory:'). */
 export function resetDb(): void {
   _db?.close();

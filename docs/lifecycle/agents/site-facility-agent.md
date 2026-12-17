@@ -18,6 +18,8 @@ Site and facility advisory: site selection, industrial complex eligibility, faci
 - **2026-09-04**: Initial release. Added as a standing functional-expert seat on the ADR-0097 committees (route-steering-committee, target-longlist-shortlist-committee).
 - **2026-10-25**: Definition rewritten from stub to the canonical 9-section standard (design 2026-10-25-agent-and-context-ssot-upgrade, v1.0.0 → v1.1.0): Legal Basis / Role / Responsibilities / Protocols / Constraints / Meeting Participation / Engagement Context / Deliverable Standards / Special Instructions; frontmatter gains role, color, examples, phases, handoff wiring, required_skills.
 
+- **2026-12-17**: v1.2.0 — required_skills now includes site-infrastructure-assessment (procedure step 3 execution); boundary clarified.
+
 ## Acceptance Criteria
 
 - [x] Defined in `agents/site-facility-agent.md`
