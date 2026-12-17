@@ -10,6 +10,7 @@ import {
   localeForMarket,
   normalizeCountryIso,
   type MarketGeography,
+  type SearchLanguage,
   type SearchMarketContext,
 } from "./s1-search-locale.ts";
 
@@ -105,7 +106,7 @@ function normalizeDomain(domain: string): string {
 // industry and must never reach a search query (design 2026-12-15-industry-name-en-auto).
 const clean = (s: string | null | undefined): string => stripDisplayTags(s ?? "");
 
-function chooseIndustryTerm(ctx: SearchMarketContext, lang: "ko" | "en"): string {
+function chooseIndustryTerm(ctx: SearchMarketContext, lang: SearchLanguage): string {
   const aliases = (ctx.aliases ?? []).map(clean).filter(Boolean);
   const candidates =
     lang === "ko"
@@ -126,7 +127,7 @@ function chooseIndustryTerm(ctx: SearchMarketContext, lang: "ko" | "en"): string
   return "산업";
 }
 
-function selectAliases(ctx: SearchMarketContext, lang: "ko" | "en", limit = 2): string[] {
+function selectAliases(ctx: SearchMarketContext, lang: SearchLanguage, limit = 2): string[] {
   const name = chooseIndustryTerm(ctx, lang).toLowerCase();
   const out: string[] = [];
   for (const raw of ctx.aliases ?? []) {
@@ -219,7 +220,7 @@ export function domainHintsForMarket(
 function publisherNamesForMarket(
   registry: SourceDomainRegistryInput,
   input: QueryExpansionInput,
-  lang: "ko" | "en",
+  lang: SearchLanguage,
 ): string[] {
   const out: string[] = [];
   const add = (value: string | undefined | null) => {
@@ -250,7 +251,7 @@ export function domainTargetQuery(domain: string, baseQuery: string, supportsSit
 
 function buildStepTemplates(
   step: QueryStep,
-  lang: "ko" | "en",
+  lang: SearchLanguage,
   n: string,
   y: number,
   f: number,
@@ -359,7 +360,7 @@ function buildStepTemplates(
   }
 }
 
-function reportCandidates(step: QueryStep, lang: "ko" | "en", n: string, y: number): QuerySeed[] {
+function reportCandidates(step: QueryStep, lang: SearchLanguage, n: string, y: number): QuerySeed[] {
   if (lang === "ko") {
     if (step === "anchor") {
       return [

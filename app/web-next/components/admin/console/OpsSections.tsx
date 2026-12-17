@@ -5,6 +5,7 @@
 // (P4): the history list lives in NotificationSection.tsx, watch management in
 // WatchesSection.tsx (both rendered by AdminConsole under the notifications section).
 import { useLocale, useTranslations } from "next-intl";
+import { pickLocalizedValue } from "../../../i18n/config.ts";
 import type { AdminConsoleState } from "./useAdminActions.ts";
 import { formatDateTime } from "../../../lib/format.ts";
 import { useAdminLabel } from "./admin-ui.tsx";
@@ -70,7 +71,7 @@ export function DatabasePanel({ ctx }: { ctx: AdminConsoleState }) {
   const t = useTranslations("admin.ops");
   const tc = useTranslations("common");
   const locale = useLocale();
-  const lang: "ko" | "en" = locale === "en" ? "en" : "ko";
+  const pickLabel = (labels: Record<string, string>): string => pickLocalizedValue(locale, labels) ?? "";
   const {
     section,
     retention,
@@ -91,8 +92,10 @@ export function DatabasePanel({ ctx }: { ctx: AdminConsoleState }) {
   const selected = eligible.find((e) => e.table === tableKey) ?? null;
   const eligibleByKey = new Map(eligible.map((e) => [e.table, e]));
   const editingKey = retention?.some((r) => r.table_key === tableKey) ? tableKey : null;
-  const columnLabel = (table: string, column: string) =>
-    eligibleByKey.get(table)?.date_columns.find((c) => c.column === column)?.label[lang] ?? column;
+  const columnLabel = (table: string, column: string) => {
+    const label = eligibleByKey.get(table)?.date_columns.find((c) => c.column === column)?.label;
+    return label ? pickLabel(label) || column : column;
+  };
 
   function pickTable(key: string) {
     setTableKey(key);
@@ -146,13 +149,13 @@ export function DatabasePanel({ ctx }: { ctx: AdminConsoleState }) {
                     return (
                       <tr key={e.table}>
                         <td>
-                          {e.label[lang]}
+                          {pickLabel(e.label)}
                           <br />
                           <span className="text-[color:var(--muted-fg)] text-[length:var(--fs-caption)]">
                             {e.table}
                           </span>
                         </td>
-                        <td>{e.description[lang]}</td>
+                        <td>{pickLabel(e.description)}</td>
                         <td>{e.row_count.toLocaleString(locale)}</td>
                         <td>{oldest ? formatDateTime(oldest, locale) : "—"}</td>
                         <td>{t(`handling_${e.handling}`)}</td>
@@ -199,7 +202,7 @@ export function DatabasePanel({ ctx }: { ctx: AdminConsoleState }) {
                 <tbody>
                   {retention.map((r) => {
                     const entry = eligibleByKey.get(r.table_key);
-                    const name = entry ? entry.label[lang] : r.table_key;
+                    const name = entry ? pickLabel(entry.label) || r.table_key : r.table_key;
                     return (
                       <tr key={r.table_key}>
                         <td>
@@ -274,12 +277,12 @@ export function DatabasePanel({ ctx }: { ctx: AdminConsoleState }) {
                 </option>
                 {eligible.map((e) => (
                   <option key={e.table} value={e.table}>
-                    {e.label[lang]}
+                    {pickLabel(e.label)}
                   </option>
                 ))}
               </select>
               <p id="retTableKeyHint" className="m-0 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-                {selected ? selected.description[lang] : t("hintTableKey")}
+                {selected ? pickLabel(selected.description) : t("hintTableKey")}
               </p>
             </div>
             <div className="stack-form-row">
@@ -295,7 +298,7 @@ export function DatabasePanel({ ctx }: { ctx: AdminConsoleState }) {
                 {!selected && <option value="">{t("selectTableFirst")}</option>}
                 {selected?.date_columns.map((c) => (
                   <option key={c.column} value={c.column}>
-                    {c.label[lang]}
+                    {pickLabel(c.label)}
                   </option>
                 ))}
               </select>
@@ -336,7 +339,12 @@ export function DatabasePanel({ ctx }: { ctx: AdminConsoleState }) {
             </p>
             {editingKey && (
               <p role="status" className="m-0 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-                {t("editingNotice", { p1: eligibleByKey.get(editingKey)?.label[lang] ?? editingKey })}
+                {t("editingNotice", {
+                  p1: (() => {
+                    const label = eligibleByKey.get(editingKey)?.label;
+                    return label ? pickLabel(label) || editingKey : editingKey;
+                  })(),
+                })}
               </p>
             )}
             <p className="m-0 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{t("executionNote")}</p>

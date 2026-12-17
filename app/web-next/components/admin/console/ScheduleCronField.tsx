@@ -17,6 +17,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 import { minIntervalMinutes, nextFireTimes, validateCron } from "../../../lib/schedule/cron.ts";
 import { formatDateTime } from "../../../lib/format.ts";
+import { cronstrueLocale } from "../../../lib/schedule/cron-locale.ts";
 import { ScheduleCronQuickPicker } from "./ScheduleCronQuickPicker.tsx";
 
 // Advisory mirror of the PATCH/POST routes' interval floor (the cron must not fire more often
@@ -59,7 +60,7 @@ export function useCronFieldCheck(expr: string, jobKey: string | null, openedAt:
     // never blocks saving (the shared parser decides that).
     let humanPreview: string | null = null;
     try {
-      humanPreview = cronstrue.toString(expr, { locale: locale === "en" ? "en" : "ko" });
+      humanPreview = cronstrue.toString(expr, { locale: cronstrueLocale(locale) });
     } catch {
       humanPreview = null;
     }

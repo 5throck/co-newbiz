@@ -22,6 +22,7 @@ import { useState, type FormEvent } from "react";
 import type { ScheduleJobCreate } from "../../../lib/api.ts";
 import { useModalFocus } from "../../../lib/use-modal-focus.ts";
 import { parseRetries, parseTimeoutMin } from "../../../lib/schedule/job-form.ts";
+import { cronstrueLocale } from "../../../lib/schedule/cron-locale.ts";
 import { useAdminLabel } from "./admin-ui.tsx";
 import { ScheduleCronField, useCronFieldCheck } from "./ScheduleCronField.tsx";
 
@@ -171,7 +172,7 @@ export function ScheduleCreateDialog({
                 ) : (
                   <p id="createJobKeyHint" className="m-0 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
                     {t("createKeyHint")}:{" "}
-                    {handler ? cronstrue.toString(handler.defaultCron, { locale: locale === "en" ? "en" : "ko" }) : "—"}
+                    {handler ? cronstrue.toString(handler.defaultCron, { locale: cronstrueLocale(locale) }) : "—"}
                   </p>
                 )}
               </>

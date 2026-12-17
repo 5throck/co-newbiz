@@ -308,7 +308,7 @@
 | humanize-adapter.ts | 2.0.0 | scripts/humanize/humanize-adapter.ts | child_process, crypto, fs, os, path |
 | humanize-contract.test.ts | 2.0.0 | scripts/humanize/tests/humanize-contract.test.ts | bun:test, fs, path, url |
 | hwp-extract.ts | 1.0.0 | scripts/co-newbiz/hwp-extract.ts | child_process, fs, path |
-| i18n-lint.ts | 1.2.0 | scripts/co-newbiz/i18n-lint.ts | fs, path |
+| i18n-lint.ts | 1.3.0 | scripts/co-newbiz/i18n-lint.ts | fs, path |
 | import-base-rates.ts | 1.0.0 | scripts/co-newbiz/import-base-rates.ts | fs |
 | import-benchmark-cases.ts | 1.0.0 | scripts/co-newbiz/import-benchmark-cases.ts | fs |
 | index.ts | 1.3.0 | scripts/co-newbiz/jobs/index.ts | N/A |

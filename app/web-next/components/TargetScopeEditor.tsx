@@ -25,6 +25,7 @@ import { getRegionTaxonomyEntry } from "../lib/region-taxonomy.ts";
 import type { extractSizingVersionScope } from "../lib/anchor-scope.ts";
 import { checkSegmentReferences } from "../lib/market-sizing.ts";
 import { useLocale, useTranslations } from "next-intl";
+import { pickLocalizedValue } from "../i18n/config.ts";
 import { formatNumber } from "../lib/format.ts";
 
 /** Reference row of the LINKED S1 analysis/version. */
@@ -62,9 +63,9 @@ export interface TargetScopeCountryOption {
   } | null;
 }
 
-function regionLabelOf(code: string, ts: (key: string) => string, locale: "ko" | "en"): string {
+function regionLabelOf(code: string, ts: (key: string) => string, locale: string): string {
   const registry = getRegionTaxonomyEntry(code);
-  if (registry) return registry.labels[locale];
+  if (registry) return pickLocalizedValue(locale, registry.labels) ?? registry.labels.ko;
   switch (code) {
     case "kr":
       return ts("region.kr");
@@ -140,7 +141,7 @@ export function TargetScopeEditor({
   const t = useTranslations("components.targetScope.editor");
   const ts = useTranslations("market.sizing");
   const tc = useTranslations("common");
-  const locale = useLocale() === "en" ? "en" : "ko";
+  const locale = useLocale();
   const [regions, setRegions] = useState<string[]>([]);
   const [countries, setCountries] = useState<string[]>([]);
   const [segments, setSegments] = useState("");
@@ -468,7 +469,7 @@ export function TargetScopeEditor({
               </legend>
               <div className="flex flex-wrap gap-x-3 gap-y-1">
                 {countryOptions.map((opt) => {
-                  const name = locale === "en" ? opt.label : opt.label_ko;
+                  const name = pickLocalizedValue(locale, { ko: opt.label_ko, en: opt.label }) ?? opt.label;
                   const valueSummary = [
                     opt.size
                       ? `${ts("countryData.size")} ${opt.size.value}${opt.size.unit?.code ? ` ${opt.size.unit.code}` : ""} (${opt.size.year}, ${opt.size.value_status === "derived" ? ts("countryData.derived") : ts("countryData.stated")})`

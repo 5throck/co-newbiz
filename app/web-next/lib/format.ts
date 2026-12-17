@@ -11,7 +11,7 @@
  * call sites — pinned by unit tests.
  */
 
-import { intlTag, isLocale } from "../i18n/config.ts";
+import { defaultLocale, intlTag, isLocale } from "../i18n/config.ts";
 import { catalogText } from "./localization/prose.ts";
 
 export type { Locale } from "../i18n/config.ts";
@@ -19,11 +19,11 @@ import type { Locale } from "../i18n/config.ts";
 
 /**
  * Locale inputs accept plain strings (next-intl's useLocale()/getLocale()
- * return string) and fail closed to "ko" for anything outside the active
- * set — same direction as the request-time negotiation fallback.
+ * return string) and fail closed to the registry default locale for anything
+ * outside the active set — same direction as request-time negotiation.
  */
 function asLocale(locale: Locale | string): Locale {
-  return isLocale(locale) ? locale : "ko";
+  return isLocale(locale) ? locale : defaultLocale;
 }
 
 /** Thousand-grouped number (ko convention == the old `toLocaleString("ko-KR", opts)` sites). */
@@ -236,7 +236,7 @@ export function krwMillionsUnit(locale: Locale | string = "ko"): string {
  * (15,000 → "150억"); en uses compact notation ("KRW 1.2B" / "KRW 340M" / "KRW 5.0M"). */
 export function formatKrwMillions(value: number | null | undefined, locale: Locale | string = "ko"): string {
   if (value === null || value === undefined) return "-";
-  if (asLocale(locale) === "ko") {
+  if (intlTag(asLocale(locale)).toLowerCase().startsWith("ko")) {
     if (value === 0) return "0 백만원";
     const abs = Math.abs(value);
     if (abs >= 10_000) return `${formatNumber(value / 10_000, "ko")}조`;

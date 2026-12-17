@@ -3,6 +3,21 @@
 
 export type MarketGeography = "domestic" | "global";
 
+/** Search-query language (provider `hl` / query template language). This is
+ * NOT a UI locale: search templates exist only for ko/en today and stay
+ * separate from app/web-next/i18n/locales.json by design (ADR-0230 §3.2). */
+export const SEARCH_LANGUAGES = ["ko", "en"] as const;
+export type SearchLanguage = (typeof SEARCH_LANGUAGES)[number];
+
+export function isSearchLanguage(value: unknown): value is SearchLanguage {
+  return typeof value === "string" && (SEARCH_LANGUAGES as readonly string[]).includes(value);
+}
+
+/** Search language → market geography mapping used by reference search. */
+export function marketGeographyForSearchLanguage(lang: SearchLanguage): MarketGeography {
+  return lang === "ko" ? "domestic" : "global";
+}
+
 export interface SearchMarketContext {
   marketGeography: MarketGeography;
   /** ISO-2 target country for a global market (optional). Ignored for domestic. Defaults to 'us'. */
@@ -28,7 +43,7 @@ export interface SearchLocaleProfile {
   /** Playwright browser context locale. */
   playwrightLocale: string;
   /** Query template language. Phase 1 supports ko/en templates only. */
-  queryLanguage: "ko" | "en";
+  queryLanguage: SearchLanguage;
   /** True when a supplied countryIso was not recognized and the us/en default was used. */
   localeFallback?: boolean;
 }
@@ -139,7 +154,7 @@ export function localeForMarket(ctx: Pick<SearchMarketContext, "marketGeography"
     hl: mapped.hl,
     acceptLanguage: mapped.acceptLanguage,
     playwrightLocale: mapped.playwrightLocale,
-    queryLanguage: mapped.hl === "ko" ? "ko" : "en",
+    queryLanguage: isSearchLanguage(mapped.hl) ? mapped.hl : "en",
     localeFallback: false,
   };
 }

@@ -69,7 +69,7 @@ export function formatSiFactor(value: number, locale: string, names?: SiMagnitud
       [1e4, names.man],
     ];
     for (const [size, name] of steps) {
-      if (Math.abs(value) >= size) return `${formatNumber(Number((value / size).toPrecision(6)), "ko")}${name}`;
+      if (Math.abs(value) >= size) return `${formatNumber(Number((value / size).toPrecision(6)), locale)}${name}`;
     }
   }
   return formatNumber(Number(value.toPrecision(10)), locale as Locale, { maximumFractionDigits: 10 });

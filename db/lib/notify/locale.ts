@@ -13,6 +13,7 @@
  * the same catalogs keep ko/en parity under tests/unit/i18n-parity.test.ts.
  */
 import registryJson from "../../../app/web-next/i18n/locales.json";
+import { defaultLocaleConfig } from "../../../app/web-next/i18n/config.ts";
 import koCatalog from "../../../app/web-next/locales/ko.json";
 import enCatalog from "../../../app/web-next/locales/en.json";
 
@@ -30,14 +31,21 @@ export interface NotifyLocaleRegistry {
 }
 
 const REGISTRY = registryJson as unknown as NotifyLocaleRegistry;
+// Static catalog map (bundled JSON): every shipped catalog is imported here;
+// the registry validates which codes are selectable. Adding a locale imports
+// its catalog here alongside the registry entry + catalog file.
 const CATALOGS: Record<string, Catalog> = {
   ko: koCatalog as Catalog,
   en: enCatalog as Catalog,
 };
+const FALLBACK_CATALOG: Catalog =
+  CATALOGS[defaultLocaleConfig.defaultLocale] ?? CATALOGS[defaultLocaleConfig.masterLocale] ?? {};
 
 /** Q7: callers with no preference (or an invalid one) use the registry default (ko). */
 export function defaultNotifyLocale(registry: NotifyLocaleRegistry = REGISTRY): string {
-  return typeof registry.defaultLocale === "string" && registry.defaultLocale !== "" ? registry.defaultLocale : "ko";
+  return typeof registry.defaultLocale === "string" && registry.defaultLocale !== ""
+    ? registry.defaultLocale
+    : defaultLocaleConfig.defaultLocale;
 }
 
 /** Validate a stored/requested locale against the registry; retired or unknown
@@ -63,7 +71,7 @@ function catalogFor(locale: string, registry: NotifyLocaleRegistry = REGISTRY): 
       entry?.fallback?.find((code) => !seen.has(code)) ?? (current === fallback ? null : fallback);
     current = next;
   }
-  return (CATALOGS[fallback] ?? CATALOGS.ko) as Catalog;
+  return (CATALOGS[fallback] ?? FALLBACK_CATALOG) as Catalog;
 }
 
 function lookup(catalog: Catalog, key: string): string | undefined {
