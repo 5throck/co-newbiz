@@ -10,6 +10,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../lib/api.ts";
 import { formatDate, formatNumber, formatPct } from "../lib/format.ts";
+import { renderTextMarkers } from "../lib/localization/prose-ui.ts";
 import TargetSelector, { type AnalysisTarget } from "./TargetSelector.tsx";
 import { resolveTargetScope } from "../lib/target-default.ts";
 import { useAuth } from "../lib/auth-client.tsx";
@@ -61,6 +62,7 @@ const eok = (v: number | null, t: TranslatorFn, locale: string): string =>
 export function FinancialAnalysisPanel({ projectId }: { projectId: string }) {
   const t = useTranslations("components.financialAnalysis.panel");
   const tc = useTranslations("common");
+  const markerT = useTranslations();
   const locale = useLocale();
   const { me } = useAuth();
   const canAct = canWriteProject(me?.role);
@@ -241,7 +243,7 @@ export function FinancialAnalysisPanel({ projectId }: { projectId: string }) {
               {company.rationale && (
                 <p className="text-[color:var(--muted-fg)] text-[length:var(--fs-caption)] mt-2">
                   {t("linkingRationale")}
-                  {company.rationale}&quot;
+                  {renderTextMarkers(company.rationale, markerT)}&quot;
                 </p>
               )}
             </section>

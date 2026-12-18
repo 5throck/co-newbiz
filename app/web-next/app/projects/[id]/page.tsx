@@ -8,6 +8,7 @@ import { useParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { STAGE_STATUS_KEY, trackKeyParts, trackKeysText, resolveLabelTokens } from "../../../lib/label-keys.ts";
 import { api } from "../../../lib/api.ts";
+import { renderTextMarkers } from "../../../lib/localization/prose-ui.ts";
 import { StageTabs } from "../../../components/StageTabs.tsx";
 
 import { RawKey } from "../../../components/RawKey.tsx";
@@ -128,15 +129,15 @@ export default function ProjectOverviewPage() {
           <dl className="text-[length:var(--fs-body)] space-y-1">
             <div>
               <dt className="inline font-semibold mr-1">{t("dtPurpose")}</dt>
-              <dd className="inline">{latest.purpose}</dd>
+              <dd className="inline">{renderTextMarkers(latest.purpose, tr)}</dd>
             </div>
             <div>
               <dt className="inline font-semibold mr-1">{t("dtMarket")}</dt>
-              <dd className="inline">{latest.marketScope ?? "—"}</dd>
+              <dd className="inline">{latest.marketScope ? renderTextMarkers(latest.marketScope, tr) : "—"}</dd>
             </div>
             <div>
               <dt className="inline font-semibold mr-1">{t("dtEntryScope")}</dt>
-              <dd className="inline">{latest.entryScope}</dd>
+              <dd className="inline">{renderTextMarkers(latest.entryScope, tr)}</dd>
             </div>
             <div>
               <dt className="inline font-semibold mr-1">{t("dtKpi")}</dt>

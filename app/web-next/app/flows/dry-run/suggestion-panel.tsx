@@ -10,6 +10,7 @@ import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { Button, FilterChip } from "../../../components/ui.tsx";
 import { api } from "../../../lib/api.ts";
+import { renderTextMarkers } from "../../../lib/localization/prose-ui.ts";
 import { fmtDateTime, fmtInt, lineDiffSummary, type DryRunSuggestion } from "../flows-view-lib.ts";
 import { lineDiffRows } from "./dry-run-ui-lib.ts";
 
@@ -99,6 +100,7 @@ export function SuggestionResult({
   onApplyPrompt: (improvedSystem: string) => void;
 }) {
   const t = useTranslations("pages.flows.dryRunSession");
+  const tr = useTranslations();
   const { suggestion } = state;
   const proposal = suggestion?.available ? suggestion.proposal : null;
   const improved = proposal?.type === "prompt_improvement" ? proposal.improvedSystem : null;
@@ -134,7 +136,7 @@ export function SuggestionResult({
             </div>
             <div role="note" className="dry-run-rationale">
               <span className="font-semibold">{t("rationaleLabel")}</span>
-              <p className="m-0 mt-0.5">{proposal.rationale}</p>
+              <p className="m-0 mt-0.5">{renderTextMarkers(proposal.rationale, tr)}</p>
             </div>
 
             {!applicable && violations.length > 0 && (
@@ -252,6 +254,7 @@ export function CandidateChips({
   onPick: (agentKey: string) => void;
 }) {
   const t = useTranslations("pages.flows.dryRunSession");
+  const tr = useTranslations();
   const proposal = state.suggestion?.available ? state.suggestion.proposal : null;
   if (proposal?.type !== "agent_reassignment" || proposal.candidateAgents.length === 0) return null;
   return (
@@ -270,7 +273,9 @@ export function CandidateChips({
             <FilterChip selected={selectedKey === c.key} onClick={() => onPick(c.key)}>
               {c.key}
             </FilterChip>
-            <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">{c.rationale}</span>
+            <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
+              {renderTextMarkers(c.rationale, tr)}
+            </span>
           </li>
         ))}
       </ul>

@@ -10,6 +10,7 @@
 // review tab); every record/review button here is secondary (ghost).
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
+import { renderTextMarkers } from "../../lib/localization/prose-ui.ts";
 import { api, ApiError } from "../../lib/api.ts";
 import { useAuth } from "../../lib/auth-client.tsx";
 import { ColGroup } from "../ui.tsx";
@@ -470,6 +471,7 @@ function PlanSection(p: {
   planBlock: PlanBlock;
 }) {
   const t = useTranslations(T);
+  const tr = useTranslations();
   const locale = useLocale();
   const uid = useId().replace(/:/g, "");
   const { data, planBlock: b } = p;
@@ -524,7 +526,7 @@ function PlanSection(p: {
             </div>
             <div>
               <dt className="inline text-[color:var(--muted-fg)]">{t("rationaleLabel")}: </dt>
-              <dd className="inline m-0">{live.rationale}</dd>
+              <dd className="inline m-0">{renderTextMarkers(live.rationale, tr)}</dd>
             </div>
             <div>
               <dt className="inline text-[color:var(--muted-fg)]">{t("assertedByLabel")}: </dt>
@@ -607,7 +609,7 @@ function PlanSection(p: {
                 ) : null}{" "}
                 · {t("recordedBy", { who: r.asserted_by, when: formatDateTime(r.observed_at, locale) })}
                 <span className="block text-[color:var(--muted-fg)]">
-                  {r.rationale} <span>({t("superseded")})</span>
+                  {renderTextMarkers(r.rationale, tr)} <span>({t("superseded")})</span>
                 </span>
               </li>
             ))}

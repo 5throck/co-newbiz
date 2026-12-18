@@ -13,6 +13,7 @@ import {
   RAG_DIMENSION_KEY,
 } from "../../lib/label-keys.ts";
 import { formatPct } from "../../lib/format.ts";
+import { renderTextMarkers } from "../../lib/localization/prose-ui.ts";
 import { CommitteeMinutesRecord } from "../CommitteeMinutesRecord.tsx";
 import { CommitteeSessionRowSummary } from "../CommitteeSessionRow.tsx";
 import { useCallback, useEffect, useState } from "react";
@@ -583,7 +584,7 @@ export function IcReviewStage({ projectId }: { projectId: string }) {
               )}
               {pkg.rag.rationale && (
                 <span className="block text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mt-1">
-                  {tc("evidenceColon")} {pkg.rag.rationale}
+                  {tc("evidenceColon")} {renderTextMarkers(pkg.rag.rationale, tr)}
                 </span>
               )}
             </p>
@@ -638,7 +639,7 @@ export function IcReviewStage({ projectId }: { projectId: string }) {
                           {t("missing")} {override.items.join("; ")}
                         </span>
                         <span className="block text-[length:var(--fs-caption)]">
-                          {tc("evidenceColon")} {override.rationale}
+                          {tc("evidenceColon")} {renderTextMarkers(override.rationale, tr)}
                         </span>
                       </li>
                     ) : null;

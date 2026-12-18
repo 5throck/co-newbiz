@@ -6,6 +6,7 @@ import { useParams } from "next/navigation";
 import { StageTabs } from "../../../../components/StageTabs.tsx";
 import { useTranslations } from "next-intl";
 import { api } from "../../../../lib/api.ts";
+import { renderTextMarkers } from "../../../../lib/localization/prose-ui.ts";
 import { formatPct } from "../../../../lib/format.ts";
 import { ColGroup, PageState, useToast } from "../../../../components/ui.tsx";
 import { useAuth } from "../../../../lib/auth-client.tsx";
@@ -72,6 +73,7 @@ const signedPct = (v: number) => formatPct(v, { unit: "percent", signed: true })
 function BacktestView() {
   const t = useTranslations("pages.projects.backtest");
   const tc = useTranslations("common");
+  const tr = useTranslations();
   const { id } = useParams<{ id: string }>();
   const { toast } = useToast();
   const { me } = useAuth();
@@ -304,7 +306,7 @@ function BacktestView() {
                       : t("stProposed")}
                 </span>{" "}
                 <strong>{p.scope === "org" ? t("scopeOrg") : t("scopeProject")}</strong> {t("gradeArrow")}{" "}
-                <strong>{p.proposed_grade}</strong> · {p.rationale}
+                <strong>{p.proposed_grade}</strong> · {renderTextMarkers(p.rationale, tr)}
                 <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] ml-1">
                   ({p.proposed_by}, {p.proposed_at.slice(0, 10)}
                   {p.decided_by ? t("decidedSuffix", { by: p.decided_by, date: p.decided_at?.slice(0, 10) ?? "" }) : ""}
@@ -312,7 +314,7 @@ function BacktestView() {
                 </span>
                 {p.decision_rationale && (
                   <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] block ml-1">
-                    {t("decisionRationale", { value: p.decision_rationale })}
+                    {renderTextMarkers(t("decisionRationale", { value: p.decision_rationale }), tr)}
                   </span>
                 )}
                 {canAct && p.status === "proposed" && p.proposed_by !== me?.userId && (

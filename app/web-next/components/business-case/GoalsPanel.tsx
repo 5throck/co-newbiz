@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { api } from "../../lib/api.ts";
+import { renderTextMarkers } from "../../lib/localization/prose-ui.ts";
 import { useModalFocus } from "../../lib/use-modal-focus.ts";
 import { SectionToolbar } from "../layout.tsx";
 import type { TranslatorFn } from "../../i18n/config.ts";
@@ -243,6 +244,7 @@ export function GoalsPanel({
 }) {
   const t = useTranslations("stages.s8.goalsPanel");
   const tc = useTranslations("common");
+  const tr = useTranslations();
   const [editor, setEditor] = useState<Editor | null>(null);
   const [retiring, setRetiring] = useState<GoalRow | null>(null);
   const [busy, setBusy] = useState(false);
@@ -672,12 +674,15 @@ export function GoalsPanel({
                         {g ? (
                           <details>
                             <summary className="cursor-pointer">
-                              {g.rationale.length > 40 ? `${g.rationale.slice(0, 40)}…` : g.rationale}
+                              {renderTextMarkers(
+                                g.rationale.length > 40 ? `${g.rationale.slice(0, 40)}…` : g.rationale,
+                                tr,
+                              )}
                             </summary>
-                            <p className="mt-1 mb-0">{g.rationale}</p>
+                            <p className="mt-1 mb-0">{renderTextMarkers(g.rationale, tr)}</p>
                             {g.source_note && (
                               <p className="section-meta mb-0">
-                                {t("sourceMemo")} {g.source_note}
+                                {t("sourceMemo")} {renderTextMarkers(g.source_note, tr)}
                               </p>
                             )}
                             <p className="section-meta mb-0">
@@ -781,14 +786,14 @@ export function GoalsPanel({
                             </span>
                             {g.retire_reason && (
                               <span className="section-meta" style={{ display: "block" }}>
-                                {tc("reasonColon")} {g.retire_reason}
+                                {tc("reasonColon")} {renderTextMarkers(g.retire_reason, tr)}
                               </span>
                             )}
                           </td>
                           <td className="section-meta">
                             {g.created_by} · {g.created_at.slice(0, 10)}
                           </td>
-                          <td>{g.rationale}</td>
+                          <td>{renderTextMarkers(g.rationale, tr)}</td>
                         </tr>
                       );
                     })}

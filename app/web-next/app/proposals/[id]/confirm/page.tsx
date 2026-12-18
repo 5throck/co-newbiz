@@ -11,6 +11,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { formatDateTime } from "../../../../lib/format.ts";
 import { api, ApiError } from "../../../../lib/api.ts";
+import { renderTextMarkers } from "../../../../lib/localization/prose-ui.ts";
 import { Button, PageState, PrimaryAction } from "../../../../components/ui.tsx";
 import { ReviewBuckets } from "../../../../components/ReviewBuckets.tsx";
 import { StatusPage } from "../../../../components/StatusPage.tsx";
@@ -98,6 +99,7 @@ function show(value: unknown): string {
 
 export default function ProposalConfirmPage() {
   const t = useTranslations("pages.proposalConfirm");
+  const tr = useTranslations();
   const locale = useLocale();
   const params = useParams<{ id: string }>();
   const id = params.id;
@@ -333,7 +335,7 @@ export default function ProposalConfirmPage() {
               ))}
               <div>
                 <dt>{t("dtRationale")}</dt>
-                <dd className="whitespace-pre-wrap">{proposal.rationale}</dd>
+                <dd className="whitespace-pre-wrap">{renderTextMarkers(proposal.rationale, tr)}</dd>
               </div>
               <div>
                 <dt>{t("dtEvidence")}</dt>
@@ -364,7 +366,7 @@ export default function ProposalConfirmPage() {
                   <span className={`status-chip ${RAG_CLASS[view.rag.overall.grade]}`}>
                     {t(RAG_KEY[view.rag.overall.grade])}
                   </span>{" "}
-                  {view.rag.overall.rationale}
+                  {renderTextMarkers(view.rag.overall.rationale, tr)}
                   {t("ragNote")}
                 </p>
               ) : (

@@ -9,6 +9,7 @@ import { type TranslatorFn, resolveLabels } from "../../i18n/config.ts";
 import { useCallback, useEffect, useState } from "react";
 import { StageTabs } from "../StageTabs.tsx";
 import { api } from "../../lib/api.ts";
+import { renderTextMarkers } from "../../lib/localization/prose-ui.ts";
 import { useAuth } from "../../lib/auth-client.tsx";
 import { StageFrame } from "../StageFrame.tsx";
 import { ColGroup, PrimaryAction } from "../ui.tsx";
@@ -493,27 +494,31 @@ export function PortfolioStage({ projectId }: { projectId: string }) {
                 </p>
                 <WaccStatusBadge status={reco.wacc_status} projectId={projectId} className="mb-1" />
                 {reco.note && (
-                  <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-1">{reco.note}</p>
+                  <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-1">
+                    {renderTextMarkers(reco.note, tr)}
+                  </p>
                 )}
                 {reco.brief.assessment_draft && (
                   <p className="text-[length:var(--fs-caption)] mb-1">
-                    <span className="font-semibold">{t("statusEvaluationDraft")}</span> {reco.brief.assessment_draft}
+                    <span className="font-semibold">{t("statusEvaluationDraft")}</span>{" "}
+                    {renderTextMarkers(reco.brief.assessment_draft, tr)}
                   </p>
                 )}
                 {reco.brief.risk_flags.length > 0 && (
                   <p className="text-[length:var(--fs-caption)] text-[color:var(--amber-fg, var(--accent))] mb-1">
-                    {t("risk")} {reco.brief.risk_flags.join(" / ")}
+                    {t("risk")} {renderTextMarkers(reco.brief.risk_flags.join(" / "), tr)}
                   </p>
                 )}
                 {reco.brief.rationale_draft && (
                   <p className="text-[length:var(--fs-caption)] mb-1">
-                    <span className="font-semibold">{t("transitionEvidenceDraft")}</span> {reco.brief.rationale_draft}
+                    <span className="font-semibold">{t("transitionEvidenceDraft")}</span>{" "}
+                    {renderTextMarkers(reco.brief.rationale_draft, tr)}
                   </p>
                 )}
                 {reco.brief.learning_capture_draft && (
                   <p className="text-[length:var(--fs-caption)] mb-1">
                     <span className="font-semibold">{t("lessonsSummaryDraft")}</span>{" "}
-                    {reco.brief.learning_capture_draft}
+                    {renderTextMarkers(reco.brief.learning_capture_draft, tr)}
                   </p>
                 )}
                 <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-1">
@@ -593,11 +598,11 @@ export function PortfolioStage({ projectId }: { projectId: string }) {
                         </span>
                         {d.learning_capture && (
                           <span className="block text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-                            {t("learningRecovery")} {d.learning_capture}
+                            {t("learningRecovery")} {renderTextMarkers(d.learning_capture, tr)}
                           </span>
                         )}
                       </td>
-                      <td className="text-[length:var(--fs-caption)]">{d.rationale}</td>
+                      <td className="text-[length:var(--fs-caption)]">{renderTextMarkers(d.rationale, tr)}</td>
                       <td className="text-[length:var(--fs-caption)] tabular-nums">{d.decided_at.slice(0, 10)}</td>
                       <td className="text-[length:var(--fs-caption)]">{d.recorded_by}</td>
                     </tr>

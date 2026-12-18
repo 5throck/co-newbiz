@@ -4,6 +4,8 @@
 import { Fragment, useState } from "react";
 import { buildDecisionDetail } from "../../../lib/route-decision-history-view.ts";
 import { resolveLabelTokens, SUB_TRACK_KEY } from "../../../lib/label-keys.ts";
+import { renderMarkersPlain } from "../../../lib/markers.ts";
+import { renderTextMarkers } from "../../../lib/localization/prose-ui.ts";
 import { SectionToolbar } from "../../layout.tsx";
 import { ColGroup } from "../../ui.tsx";
 import { CommitteeMinutesRecord } from "../../CommitteeMinutesRecord.tsx";
@@ -162,9 +164,12 @@ export function DecisionHistory({ ctx, opportunityId }: { ctx: HistoryCtx; oppor
                         <td className="text-[length:var(--fs-caption)]">
                           {d.total_score !== null ? (
                             <span
-                              title={(d.scores ?? [])
-                                .map((s) => `${s.criterion}: ${s.score} — ${s.evidence_note}`)
-                                .join("\n")}
+                              title={renderMarkersPlain(
+                                (d.scores ?? [])
+                                  .map((s) => `${s.criterion}: ${s.score} — ${s.evidence_note}`)
+                                  .join("\n"),
+                                tr,
+                              )}
                             >
                               <strong className="tabular-nums">{d.total_score}</strong>/3.0
                             </span>
@@ -177,14 +182,17 @@ export function DecisionHistory({ ctx, opportunityId }: { ctx: HistoryCtx; oppor
                             </span>
                           )}
                         </td>
-                        <td className="cell-truncate text-[length:var(--fs-caption)]" title={detail.rationale}>
-                          {d.rationale}
+                        <td
+                          className="cell-truncate text-[length:var(--fs-caption)]"
+                          title={renderMarkersPlain(detail.rationale, tr)}
+                        >
+                          {renderTextMarkers(d.rationale, tr)}
                         </td>
                         <td
                           className={`cell-truncate text-[length:var(--fs-caption)] ${detail.alternativesRecorded ? "" : "text-[color:var(--muted-fg)]"}`}
-                          title={detail.alternativesRecorded ? detail.alternatives : undefined}
+                          title={detail.alternativesRecorded ? renderMarkersPlain(detail.alternatives, tr) : undefined}
                         >
-                          {detail.alternatives}
+                          {renderTextMarkers(detail.alternatives, tr)}
                         </td>
                         <td className="text-[length:var(--fs-caption)] tabular-nums">
                           {d.decided_by} · {d.decided_at.slice(0, 10)}
@@ -208,7 +216,7 @@ export function DecisionHistory({ ctx, opportunityId }: { ctx: HistoryCtx; oppor
                               <div>
                                 <dt className="font-semibold">{t("evidenceFullText")}</dt>
                                 <dd className="m-0" style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
-                                  {detail.rationale}
+                                  {renderTextMarkers(detail.rationale, tr)}
                                 </dd>
                               </div>
                               <div>
@@ -217,7 +225,7 @@ export function DecisionHistory({ ctx, opportunityId }: { ctx: HistoryCtx; oppor
                                   className={`m-0 ${detail.alternativesRecorded ? "" : "text-[color:var(--muted-fg)]"}`}
                                   style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}
                                 >
-                                  {detail.alternatives}
+                                  {renderTextMarkers(detail.alternatives, tr)}
                                 </dd>
                               </div>
                               {detail.scores.length > 0 && (
@@ -234,7 +242,8 @@ export function DecisionHistory({ ctx, opportunityId }: { ctx: HistoryCtx; oppor
                                           style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}
                                         >
                                           <span className="font-medium">{s.criterion}</span> ·{" "}
-                                          <span className="tabular-nums">{s.score}</span> — {s.evidenceNote}
+                                          <span className="tabular-nums">{s.score}</span> —{" "}
+                                          {renderTextMarkers(s.evidenceNote, tr)}
                                         </li>
                                       ))}
                                     </ul>
@@ -245,7 +254,7 @@ export function DecisionHistory({ ctx, opportunityId }: { ctx: HistoryCtx; oppor
                                 <div>
                                   <dt className="font-semibold">{t("stagingRecommendation")}</dt>
                                   <dd className="m-0" style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
-                                    {detail.staging}
+                                    {detail.staging ? renderTextMarkers(detail.staging, tr) : null}
                                   </dd>
                                 </div>
                               )}

@@ -46,6 +46,7 @@ import { ReviewBuckets } from "../ReviewBuckets.tsx";
 import { stageArtifactTabs } from "../../lib/review/stage-artifact-labels.ts";
 import { StageTabs } from "../StageTabs.tsx";
 import { api } from "../../lib/api.ts";
+import { renderTextMarkers } from "../../lib/localization/prose-ui.ts";
 import { useAuth } from "../../lib/auth-client.tsx";
 import { StageFrame } from "../StageFrame.tsx";
 import { TabNav } from "../TabNav.tsx";
@@ -1420,7 +1421,7 @@ export function DdStage({ projectId }: { projectId: string }) {
                               className="block text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]"
                               data-i18n-exempt={c.proposed_by_user ? "user-data" : undefined}
                             >
-                              {tc("evidenceColon")} {c.rationale}
+                              {tc("evidenceColon")} {renderTextMarkers(c.rationale, tr)}
                             </span>
                           )}
                           {c.source_url ? (

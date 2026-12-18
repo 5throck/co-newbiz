@@ -41,6 +41,7 @@ import type { S8Staleness } from "../../lib/business-case.ts";
 import { S8PartHeader } from "./S8PartHeader.tsx";
 import { TechnicalLensPanel } from "./TechnicalLensPanel.tsx";
 import { api, ApiError } from "../../lib/api.ts";
+import { renderTextMarkers } from "../../lib/localization/prose-ui.ts";
 import { reconfirmErrorText } from "../../lib/reconfirm-view.ts";
 import { irrGuardBand, IRR_GUARD_DIAGNOSTIC_KEY, IRR_GUARD_LABEL_KEYS } from "../../lib/irr-guard.ts";
 import type { RatioGuardFlag } from "../../lib/share-guard.ts";
@@ -992,7 +993,8 @@ export function BusinessCaseStage({ projectId, embedded }: { projectId: string; 
             {selectedTargetName && (
               <p className="text-[length:var(--fs-caption)] mb-2">
                 <span className="status-chip status-green">{t("selected")}</span> <b>{selectedTargetName}</b>{" "}
-                {t("evidence")} {data?.target_selection?.rationale}{" "}
+                {t("evidence")}{" "}
+                {data?.target_selection?.rationale ? renderTextMarkers(data.target_selection.rationale, tr) : null}{" "}
                 <span className="text-[color:var(--muted-fg)]">({data?.target_selection?.selectedBy})</span>
               </p>
             )}
@@ -1006,7 +1008,8 @@ export function BusinessCaseStage({ projectId, embedded }: { projectId: string; 
                   <b className="mono-num">
                     {evBand.confirmed.min}–{evBand.confirmed.max}×
                   </b>{" "}
-                  {t("evidence2")} {evBand.confirmed.rationale} {t("source")} {evBand.confirmed.source}{" "}
+                  {t("evidence2")} {renderTextMarkers(evBand.confirmed.rationale, tr)} {t("source")}{" "}
+                  {evBand.confirmed.source}{" "}
                   <span className="text-[color:var(--muted-fg)]">
                     {t("confirmed")} {evBand.confirmed.confirmedBy}, {evBand.confirmed.confirmedAt})
                   </span>
