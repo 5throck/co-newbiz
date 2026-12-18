@@ -30,10 +30,23 @@ export const PUBLIC_PAGE_BURST_WINDOW_MS = 10_000;
 export const PUBLIC_PAGE_BURST_MAX_REQUESTS = 120;
 export const PUBLIC_PAGE_SUSTAINED_WINDOW_MS = 60_000;
 export const PUBLIC_PAGE_SUSTAINED_MAX_REQUESTS = 1200;
+// Server-side ops/test overrides for the request-count ceilings. Production
+// defaults remain strict (120/10s, 1200/60s); scenario/visual suites raise
+// them on their temp servers only. Invalid/non-positive/non-integer values
+// fall back to the constants.
+export const PUBLIC_PAGE_BURST_MAX_ENV = "CO_NEWBIZ_PUBLIC_PAGE_BURST_MAX";
+export const PUBLIC_PAGE_SUSTAINED_MAX_ENV = "CO_NEWBIZ_PUBLIC_PAGE_SUSTAINED_MAX";
 export const MAX_TRACKED_PAGE_IDENTITIES = 10_000;
 export const OVERFLOW_PAGE_KEY = "__overflow__";
 
 const pageHits = new Map<string, number[]>();
+
+function positiveIntegerEnv(name: string, fallback: number): number {
+  const raw = process.env[name]?.trim();
+  if (!raw || !/^\d+$/.test(raw)) return fallback;
+  const value = Number(raw);
+  return Number.isSafeInteger(value) && value > 0 ? value : fallback;
+}
 
 export interface PublicTrafficLimits {
   burstWindowMs?: number;
@@ -81,9 +94,10 @@ export function checkPublicPageTraffic(
   limits: PublicTrafficLimits = {},
 ): PublicTrafficDecision {
   const burstWindowMs = limits.burstWindowMs ?? PUBLIC_PAGE_BURST_WINDOW_MS;
-  const burstMax = limits.burstMax ?? PUBLIC_PAGE_BURST_MAX_REQUESTS;
+  const burstMax = limits.burstMax ?? positiveIntegerEnv(PUBLIC_PAGE_BURST_MAX_ENV, PUBLIC_PAGE_BURST_MAX_REQUESTS);
   const sustainedWindowMs = limits.sustainedWindowMs ?? PUBLIC_PAGE_SUSTAINED_WINDOW_MS;
-  const sustainedMax = limits.sustainedMax ?? PUBLIC_PAGE_SUSTAINED_MAX_REQUESTS;
+  const sustainedMax =
+    limits.sustainedMax ?? positiveIntegerEnv(PUBLIC_PAGE_SUSTAINED_MAX_ENV, PUBLIC_PAGE_SUSTAINED_MAX_REQUESTS);
   const maxKeys = limits.maxKeys ?? MAX_TRACKED_PAGE_IDENTITIES;
   const keepWindowMs = Math.max(burstWindowMs, sustainedWindowMs);
 

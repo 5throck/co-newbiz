@@ -157,6 +157,65 @@ describe("public page sliding-window limiter", () => {
     expect(isPublicPageRequest("/", "OPTIONS")).toBe(false);
   });
 
+  test("env overrides adjust defaults; invalid values are ignored; explicit limits still win", () => {
+    const prevBurst = process.env.CO_NEWBIZ_PUBLIC_PAGE_BURST_MAX;
+    const prevSustained = process.env.CO_NEWBIZ_PUBLIC_PAGE_SUSTAINED_MAX;
+    const restoreEnv = () => {
+      if (prevBurst === undefined) delete process.env.CO_NEWBIZ_PUBLIC_PAGE_BURST_MAX;
+      else process.env.CO_NEWBIZ_PUBLIC_PAGE_BURST_MAX = prevBurst;
+      if (prevSustained === undefined) delete process.env.CO_NEWBIZ_PUBLIC_PAGE_SUSTAINED_MAX;
+      else process.env.CO_NEWBIZ_PUBLIC_PAGE_SUSTAINED_MAX = prevSustained;
+    };
+    try {
+      process.env.CO_NEWBIZ_PUBLIC_PAGE_BURST_MAX = "150";
+      process.env.CO_NEWBIZ_PUBLIC_PAGE_SUSTAINED_MAX = "1000000";
+      withTrustEnv(() => {
+        const headers = identity("203.0.113.87");
+        const t = 3_000_000;
+        for (let i = 0; i < 150; i++) {
+          expect(proxyAt(pageReq("/", { headers }), t).headers.get("x-middleware-next")).toBe("1");
+        }
+        const denied = proxyAt(pageReq("/", { headers }), t);
+        expect(denied.status).toBe(429);
+        expect(denied.headers.get("retry-after")).toBe("10");
+        // Explicit limits passed by a caller still override the env default.
+        const make = new Request("http://localhost/page", {
+          headers: { "cf-connecting-ip": "203.0.113.88", ...edgeHeaders({}) },
+        });
+        expect(checkPublicPageTraffic(make, t, { burstMax: 2 })).toEqual({ allowed: true });
+        expect(checkPublicPageTraffic(make, t, { burstMax: 2 })).toEqual({ allowed: true });
+        expect(checkPublicPageTraffic(make, t, { burstMax: 2 })).toEqual({
+          allowed: false,
+          retryAfterSeconds: 10,
+        });
+      });
+      resetPublicTrafficGuardForTest();
+      // Invalid / non-positive values are ignored -> strict defaults apply.
+      for (const [burst, sustained] of [
+        ["not-a-number", "-5"],
+        ["0", "1.5"],
+        ["", "abc"],
+      ] as const) {
+        process.env.CO_NEWBIZ_PUBLIC_PAGE_BURST_MAX = burst;
+        process.env.CO_NEWBIZ_PUBLIC_PAGE_SUSTAINED_MAX = sustained;
+        resetPublicTrafficGuardForTest();
+        withTrustEnv(() => {
+          const headers = identity("203.0.113.89");
+          const t = 4_000_000;
+          for (let i = 0; i < PUBLIC_PAGE_BURST_MAX_REQUESTS; i++) {
+            expect(proxyAt(pageReq("/", { headers }), t).headers.get("x-middleware-next")).toBe("1");
+          }
+          const denied = proxyAt(pageReq("/", { headers }), t);
+          expect(denied.status).toBe(429);
+          expect(denied.headers.get("retry-after")).toBe("10");
+        });
+      }
+    } finally {
+      restoreEnv();
+      resetPublicTrafficGuardForTest();
+    }
+  });
+
   test("spoofed RSC / Next-Router-Prefetch headers do not bypass the limiter", () => {
     withTrustEnv(() => {
       const headers = identity("203.0.113.86");
