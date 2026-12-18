@@ -246,13 +246,13 @@ Rotate the secret by updating the Cloudflare rule and `.env.prod` together and r
 ### Public CORS allowlist, page rate limit and image endpoint (2026-12-18)
 
 - **CORS allowlist.** Public OAuth endpoints (`/api/oauth/register`, `/api/oauth/token`, `/api/oauth/revoke`) and the `/.well-known` metadata routes use a request-aware allowlist: `CO_NEWBIZ_PUBLIC_ORIGIN` plus `CO_NEWBIZ_MCP_ALLOWED_ORIGINS`. An allowed browser `Origin` is echoed (normalized, trailing slash stripped) in `Access-Control-Allow-Origin` with `Vary: Origin`; preflight `OPTIONS` returns 204 with allow methods/headers/max-age only for an allowed origin and never emits `Access-Control-Allow-Origin: *` or `Access-Control-Allow-Credentials`. `CO_NEWBIZ_MCP_ALLOWED_ORIGINS` must include any browser-based MCP client origin other than the pinned public origin. Non-browser clients (requests without an `Origin` header) are unaffected. Both `.env.prod` and the root `.env` already pin `CO_NEWBIZ_PUBLIC_ORIGIN` (value not reproduced here).
-- **Public page rate limit.** The proxy limits plain non-API `GET`/`HEAD` document/page requests to 120 requests per 60 s per trusted client identity (`resolveClientIdentity`; fail-closed shared `untrusted-direct` bucket when edge trust is missing). Requests carrying `RSC` or `Next-Router-Prefetch` headers are excluded (App Router navigation/prefetch traffic; unauthenticated RSC returns a cheap 307 with 0 bytes). Over-limit responses are 429 with `Retry-After`; `/_next/static/*`, `/favicon.ico`, `/_next/image*` and `/api/health` are not counted.
+- **Public page rate limit.** The proxy limits all non-API page/RSC `GET`/`HEAD` requests with two sliding windows per trusted client identity (`resolveClientIdentity`; fail-closed shared `untrusted-direct` bucket when edge trust is missing): burst 120 requests per 10 s and sustained 1200 requests per 60 s. Request headers are not inspected (`RSC`/`Next-Router-Prefetch` are stripped before the proxy, so spoofed headers cannot bypass). Over either limit returns 429 with `Retry-After` and `Cache-Control: no-store`; `/_next/static/*`, `/favicon.ico`, `/_next/image*` and `/api/health` are not counted.
 - **Image optimizer.** `/_next/image*` (prefix match, including encoded variants) returns 404 at the proxy, and `next.config.ts` sets `images.unoptimized: true` so Next's optimizer handler returns 404 before optimization. The application has no `next/image` usage.
 
 **Verification (dev `127.0.0.1:7748` and prod `127.0.0.1:7749`):**
 
 ```bash
-# Plain document page burst over 120/60 s per identity -> 429 + Retry-After; RSC/prefetch requests are excluded.
+# Plain document page burst over 120/10 s or sustained 1200/60 s per identity -> 429 + Retry-After; headers are not inspected (no RSC/prefetch exemption).
 for base in http://127.0.0.1:7748 http://127.0.0.1:7749; do
   # image optimizer blocked: expect 404
   curl -s -o /dev/null -w "$base /_next/image -> %{http_code}\n" \
@@ -273,7 +273,7 @@ Checklist on both targets:
 1. `/_next/image?url=%2F%5Chost.docker.internal%3A7749%2Fapi%2Fhealth...` returns `404`.
 2. OAuth `OPTIONS` and `POST` with `Origin: https://evil.example` carry no `Access-Control-Allow-Origin: *` (no allow-origin header); an allowlisted origin echoes (normalized) with `Vary: Origin`; no `Access-Control-Allow-Credentials`.
 3. `X-Powered-By` is absent on responses.
-4. A bounded burst of plain document `GET` requests over 120 within 60 s from one identity returns `429` with `Retry-After` while `GET /api/health` stays `200`; RSC/prefetch requests are excluded from the budget, so normal single-user navigation remains unaffected.
+4. A bounded burst of plain document `GET` requests over 120 within 10 s from one identity returns `429` with `Retry-After` while `GET /api/health` stays `200` (sustained traffic above 1200 within 60 s also returns `429`); spoofed `RSC`/`Next-Router-Prefetch` headers do not bypass, while normal single-user navigation (including RSC/prefetch fan-out) remains within both windows.
 
 ### When AI-app dynamic registration (DCR) gets a 403 from Cloudflare (observed 2026-11-19)
 

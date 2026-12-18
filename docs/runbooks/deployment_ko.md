@@ -234,13 +234,13 @@ curl -sI https://newbiz.bizknights.org/ | head -1
 ### 공개 CORS 허용 목록, 페이지 속도 제한 및 이미지 엔드포인트 (2026-12-18)
 
 - **CORS 허용 목록.** 공개 OAuth 엔드포인트(`/api/oauth/register`, `/api/oauth/token`, `/api/oauth/revoke`)와 `/.well-known` 메타데이터 경로는 요청별 명시적 허용 목록(`CO_NEWBIZ_PUBLIC_ORIGIN` + `CO_NEWBIZ_MCP_ALLOWED_ORIGINS`)을 사용합니다. 허용된 브라우저 `Origin`은 정규화된 값(후행 슬래시 제거)으로 `Access-Control-Allow-Origin`에 반환되고 `Vary: Origin`이 함께 전송됩니다. 사전 요청 `OPTIONS`는 허용된 origin에만 204와 허용 메서드/헤더/max-age를 반환하며 `Access-Control-Allow-Origin: *`나 `Access-Control-Allow-Credentials`는 절대 내보내지 않습니다. `CO_NEWBIZ_MCP_ALLOWED_ORIGINS`에는 고정된 공개 origin 외의 브라우저 기반 MCP 클라이언트 origin을 모두 포함해야 합니다. `Origin` 헤더가 없는 비브라우저 클라이언트는 영향받지 않습니다. `.env.prod`와 루트 `.env` 모두 이미 `CO_NEWBIZ_PUBLIC_ORIGIN`을 고정하고 있습니다(값은 여기에 싣지 않습니다).
-- **공개 페이지 속도 제한.** 프록시는 비 API `GET`/`HEAD` 일반 문서/페이지 요청을 신뢰된 클라이언트 식별자(`resolveClientIdentity`; 엣지 신뢰가 없으면 fail-closed 공유 `untrusted-direct` 버킷)당 60초에 120건으로 제한합니다. `RSC` 또는 `Next-Router-Prefetch` 헤더가 있는 요청은 제외합니다(App Router 탐색/prefetch 트래픽; 비인증 RSC는 0바이트의 저렴한 307을 반환). 초과 응답은 `Retry-After`가 포함된 429이며 `/_next/static/*`, `/favicon.ico`, `/_next/image*`, `/api/health`는 집계하지 않습니다.
+- **공개 페이지 속도 제한.** 프록시는 모든 비 API 페이지/RSC `GET`/`HEAD` 요청을 신뢰된 클라이언트 식별자(`resolveClientIdentity`; 엣지 신뢰가 없으면 fail-closed 공유 `untrusted-direct` 버킷)당 두 개의 슬라이딩 윈도우로 제한합니다: 버스트 10초에 120건, 지속 60초에 1200건. 요청 헤더는 검사하지 않습니다(`RSC`/`Next-Router-Prefetch`는 프록시 전에 제거되므로 위조 헤더로 우회할 수 없음). 둘 중 하나를 초과하면 `Retry-After`와 `Cache-Control: no-store`가 포함된 429를 반환하며 `/_next/static/*`, `/favicon.ico`, `/_next/image*`, `/api/health`는 집계하지 않습니다.
 - **이미지 최적화 엔드포인트.** `/_next/image*`(접두사 일치, 인코딩 변형 포함)는 프록시에서 404를 반환하고 `next.config.ts`의 `images.unoptimized: true`로 Next 최적화 핸들러가 최적화 전에 404를 반환합니다. 애플리케이션에는 `next/image` 사용처가 없습니다.
 
 **검증 (dev `127.0.0.1:7748`, prod `127.0.0.1:7749`):**
 
 ```bash
-# 신뢰된 식별자당 60초에 120건을 넘는 일반 문서 페이지 버스트 -> 429 + Retry-After; RSC/prefetch 요청은 제외.
+# 신뢰된 식별자당 10초에 120건 버스트 또는 60초에 1200건 지속 요청 -> 429 + Retry-After; 헤더는 검사하지 않음(RSC/prefetch 면제 없음).
 for base in http://127.0.0.1:7748 http://127.0.0.1:7749; do
   # 이미지 최적화기 차단: 404 기대
   curl -s -o /dev/null -w "$base /_next/image -> %{http_code}\n" \
@@ -261,7 +261,7 @@ done
 1. `/_next/image?url=%2F%5Chost.docker.internal%3A7749%2Fapi%2Fhealth...`가 `404`를 반환합니다.
 2. `Origin: https://evil.example`을 실은 OAuth `OPTIONS`/`POST` 응답에 `Access-Control-Allow-Origin: *`가 없습니다(allow-origin 헤더 자체가 없음). 허용된 origin은 정규화된 값으로 반환되고 `Vary: Origin`이 함께 오며 `Access-Control-Allow-Credentials`는 없습니다.
 3. 응답에 `X-Powered-By`가 없습니다.
-4. 한 식별자에서 60초 안에 120건을 넘는 일반 문서 `GET` 버스트를 보내면 `Retry-After`가 있는 `429`가 오고 `GET /api/health`는 `200`을 유지합니다. RSC/prefetch 요청은 예산에서 제외되므로 일반 단일 사용자 탐색은 영향받지 않습니다.
+4. 한 식별자에서 10초 안에 120건을 넘는 일반 문서 `GET` 버스트를 보내면 `Retry-After`가 있는 `429`가 오고 `GET /api/health`는 `200`을 유지합니다(60초 안에 1200건을 넘는 지속 트래픽도 `429`). 위조한 `RSC`/`Next-Router-Prefetch` 헤더로 우회할 수 없으며, 일반 단일 사용자 탐색(RSC/prefetch 팬아웃 포함)은 두 윈도우 안에 머무릅니다.
 
 ### AI 앱 동적 등록(DCR)이 Cloudflare에서 403으로 거절될 때 (2026-11-19 실측)
 
