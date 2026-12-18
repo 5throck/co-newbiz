@@ -59,6 +59,9 @@ counterpart: security-model.md
   - `/_next/image*`는 프록시에서 404 JSON 응답으로 차단(접두사 일치로 `/_next/imageX`, 하위 경로, 인코딩 변형 포함); `images.unoptimized: true`로 Next 자체 최적화 핸들러가 최적화 전에 404를 반환(FIND-0031). `next/image` 사용처는 없음.
   - 공개 OAuth/well-known 엔드포인트(`/api/oauth/register`, `/api/oauth/token`, `/api/oauth/revoke`, `/.well-known/*`)는 명시적 CORS origin 허용 목록(`CO_NEWBIZ_PUBLIC_ORIGIN` + `CO_NEWBIZ_MCP_ALLOWED_ORIGINS`)을 사용: 허용된 요청 `Origin`은 정규화된 값으로 반환되고 모든 응답에 `Vary: Origin`이 붙으며 `Access-Control-Allow-Origin: *`와 `Access-Control-Allow-Credentials`는 절대 내보내지 않음; 비브라우저 클라이언트(`Origin` 없음)는 영향 없음(FIND-0032).
   - 모든 비 API 페이지/RSC `GET`/`HEAD` 요청은 프록시에서 신뢰된 클라이언트 식별자(`resolveClientIdentity`, 엣지 신뢰가 없으면 fail-closed 공유 버킷)당 두 개의 슬라이딩 윈도우로 속도 제한됩니다: 10초에 120건, 60초에 1200건. 둘 중 하나를 초과하면 `Retry-After`와 `Cache-Control: no-store`가 포함된 429를 반환합니다. 요청 헤더는 검사하지 않습니다(`RSC`/`Next-Router-Prefetch`는 프록시 전에 제거되며 위조 헤더로 우회할 수 없음). 정적 자산, `favicon.ico`, `/_next/image*`, `/api/health`는 건너뜀(FIND-0015 SSR 부분).
+- 요청 수신·클라이언트 버전 통제(설계 `2026-12-19-web-assessment-final-residuals-design`):
+  - 프로세스 전역 `node:http` 프리로드가 `CO_NEWBIZ_REQUEST_TIMEOUT_MS`(기본 15000ms)와 `CO_NEWBIZ_HEADERS_TIMEOUT_MS`(기본 10000ms)로 요청 수신 단계에 상한을 둡니다. `request` 이벤트 타이머는 요청 본문 수신이 완료될 때만 해제되며(응답 완료 시에는 해제되지 않음), 따라서 멈춘 업로드는 408 JSON + `Connection: close` + 소켓 종료를 받고 장시간 스트리밍 응답은 잘리지 않습니다(FIND-0015 멈춘 업로드 부분).
+  - Turbopack 로더가 클라이언트 청크의 정확한 Next/React 프레임워크 버전을 `0.0.0`으로 스크럽합니다(심볼 키 일관성 유지, 더 큰 숫자 리터럴 보존). 개발 소스맵의 `sourcesContent`에는 원래 버전이 남을 수 있음(개발 전용 잔여); `/.well-known` issuer 호스트명은 스펙상 필수로 허용된 잔여(FIND-0018).
 
 ## 5. 개인 데이터 최소화 (ADR-0039)
 
