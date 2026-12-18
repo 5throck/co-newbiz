@@ -94,7 +94,7 @@
 | debt-and-contingent-liability-simulation | 1.1.0 | active | skills/debt-and-contingent-liability-simulation/SKILL.md | workspace | contingent liability, covenant breach test, rate shock, Monte Carlo liability integration, CoC debt acceleration | risk-officer |
 | decision-record | 1.2.0 | active | skills/decision-record/SKILL.md | workspace | decision record, record a gate ruling, go/no-go decision, escalation decision, record a decision | pm |
 | delegate-to-hub | 1.2.0 | active | skills/delegate-to-hub/SKILL.md | workspace | delegate to hub, delegation ticket, hub delegation, escalate to hub, file delegation, change request, change-request approval, approve scope change | pm |
-| design-foundation | 1.1.1 | active | skills/design-foundation/SKILL.md | workspace | design foundation, design principles, design guide, design tokens setup, design decision record | design-system-lead |
+| design-foundation | 1.2.0 | active | skills/design-foundation/SKILL.md | workspace | design foundation, design principles, design guide, design tokens setup, design decision record | design-system-lead |
 | documentation-writing | 1.0.3 | active | skills/documentation-writing/SKILL.md | workspace | write documentation, create guide, draft communication, write manual, create tutorial, documentation, technical writing | pm |
 | evidence-ledger | 1.2.0 | active | skills/evidence-ledger/SKILL.md | workspace | evidence ledger, citation ledger, ledger row, claim-to-source trace, supersede a ledger row | pm |
 | executive-presentation | 1.0.0 | active | skills/executive-presentation/SKILL.md | workspace | executive presentation, executive deck, IC presentation, decision deck, strategy deck, board presentation | docs-writer |
@@ -125,7 +125,7 @@
 | k-dart | 2.1.3 | active | skills/k-dart/SKILL.md | workspace | k-dart, /k-dart, DART, DART OpenAPI, `DART 공시`, `공시검색`, `기업개황`, `재무제표`, `재무정보`, `재무제표 조회`, financial statement, corporate disclosure | public-data-analyst |
 | k-ecos | 1.0.1 | active | skills/k-ecos/SKILL.md | workspace | k-ecos, /k-ecos, ECOS, `한국은행`, `한국은행 Open API`, `경제통계시스템`, `기준금리`, `환율`, `본원통화`, `100대 통계지표`, Bank of Korea statistics, Korean monetary statistics | public-data-analyst |
 | k-kosis | 1.0.3 | active | skills/k-kosis/SKILL.md | workspace | k-kosis, /k-kosis, KOSIS, `통계청`, `국가통계포털`, `인구통계`, `물가지수`, `경제통계`, `국가통계`, Korean national statistics | public-data-analyst |
-| k-krx | 1.0.3 | active | skills/k-krx/SKILL.md | workspace | k-krx, /k-krx, KRX, `한국거래소`, `KRX Open API`, `정보데이터시스템`, `주식 시세`, `코스피`, `코스닥`, `코넥스`, `일별매매정보`, `종목기본정보`, Korean stock market data, KOSPI market data, KOSDAQ market data | public-data-analyst |
+| k-krx | 1.0.4 | active | skills/k-krx/SKILL.md | workspace | k-krx, /k-krx, KRX, `한국거래소`, `KRX Open API`, `정보데이터시스템`, `주식 시세`, `코스피`, `코스닥`, `코넥스`, `일별매매정보`, `종목기본정보`, Korean stock market data, KOSPI market data, KOSDAQ market data | public-data-analyst |
 | k-law | 1.0.3 | active | skills/k-law/SKILL.md | workspace | k-law, /k-law, `법령`, `법률`, `법령정보`, `법령검색`, `판례`, law, statute, legal search, Korea law | legal-counsel |
 | k-opendata | 1.2.3 | active | skills/k-opendata/SKILL.md | workspace | k-opendata, /k-opendata, 공공데이터포털, data.go.kr, `관세청`, `수출입무역통계`, `품목별 국가별 수출입실적`, Korea Customs Service trade statistics, HS code trade data | public-data-analyst |
 | legal-due-diligence | 1.1.1 | active | skills/legal-due-diligence/SKILL.md | workspace | legal DD, change-of-control clause scan, IP title chain | legal-counsel |
@@ -225,7 +225,7 @@
 | changelog-normalize.ts | 1.0.0 | scripts/changelog-normalize.ts | fs |
 | check-a11y.ts | 1.0.1 | scripts/handbook/check-a11y.ts | path |
 | check-authoring.ts | 1.4.0 | scripts/handbook/check-authoring.ts | fs, path |
-| check-external-links.ts | 1.3.3 | scripts/handbook/check-external-links.ts | http, https, path, url |
+| check-external-links.ts | 1.3.4 | scripts/handbook/check-external-links.ts | http, https, path, url |
 | check-generated-content.ts | 1.0.1 | scripts/handbook/check-generated-content.ts | path |
 | check-i18n-parity.ts | 1.0.1 | scripts/handbook/check-i18n-parity.ts | fs, path |
 | check-labels.ts | 1.0.0 | scripts/handbook/check-labels.ts | path |
@@ -233,7 +233,7 @@
 | check-lint.ts | 1.0.2 | scripts/handbook/check-lint.ts | path |
 | check-search.ts | 2.0.0 | scripts/handbook/check-search.ts | fs, path |
 | check-spell.ts | 1.0.1 | scripts/handbook/check-spell.ts | path |
-| check-structure.test.ts | 1.1.0 | scripts/tests/check-structure.test.ts | bun:test, fs, os, path |
+| check-structure.test.ts | 1.1.1 | scripts/tests/check-structure.test.ts | bun:test, fs, os, path |
 | check-structure.ts | 1.1.0 | scripts/handbook/check-structure.ts | fs, path |
 | check-symmetry.ts | 1.0.0 | scripts/handbook/check-symmetry.ts | path |
 | check-tables.ts | 1.0.0 | scripts/handbook/check-tables.ts | fs, path |
@@ -260,9 +260,9 @@
 | deploy-web.ts | 1.3.0 | scripts/deploy-web.ts | child_process, path |
 | design-lint.ts | 1.8.0 | scripts/co-newbiz/design-lint.ts | fs, path |
 | design-lint.ts | 2.6.1 | scripts/design-lint.ts | fs, path |
-| detect-backport.ts | 1.0.0 | scripts/detect-backport.ts | child_process, crypto, fs, path |
+| detect-backport.ts | 1.0.1 | scripts/detect-backport.ts | child_process, crypto, fs, path |
 | deterministic.ts | 1.1.0 | scripts/eval/deterministic.ts | fs, path |
-| dev-sync.ts | 1.67.1 | scripts/dev-sync.ts | bun, crypto, fs, path |
+| dev-sync.ts | 1.67.2 | scripts/dev-sync.ts | bun, crypto, fs, path |
 | dispatch-parallel.ts | 1.1.2 | scripts/dispatch-parallel.ts | N/A |
 | dispatch-serial.ts | 1.2.0 | scripts/dispatch-serial.ts | fs, path, url |
 | dispatch.ts | 1.2.0 | scripts/dispatch.ts | fs, path |
@@ -294,16 +294,16 @@
 | generate-raci.ts | 1.2.1 | scripts/generate-raci.ts | fs, js-yaml, path |
 | generate-review-matrix.ts | 1.0.0 | scripts/co-newbiz/generate-review-matrix.ts | fs, js-yaml |
 | generate-skill-graph.ts | 2.3.2 | scripts/generate-skill-graph.ts | child_process, fs, path, url |
-| generate-skill-lifecycle-records.ts | 1.4.0 | scripts/generate-skill-lifecycle-records.ts | fs, js-yaml, path, url |
+| generate-skill-lifecycle-records.ts | 1.5.0 | scripts/generate-skill-lifecycle-records.ts | fs, js-yaml, path, url |
 | generate-spec-activities.ts | 1.3.0 | scripts/co-newbiz/generate-spec-activities.ts | fs, js-yaml |
-| generate-version-manifest.ts | 1.15.0 | scripts/generate-version-manifest.ts | bun, child_process, fs, module, path |
+| generate-version-manifest.ts | 1.16.0 | scripts/generate-version-manifest.ts | bun, child_process, fs, module, path |
 | glossary-lint.ts | 1.1.1 | scripts/co-newbiz/glossary-lint.ts | fs, js-yaml, path |
 | governance-sync.ts | 1.0.0 | scripts/co-newbiz/governance-sync.ts | fs, js-yaml, path |
 | graph-delta-log.ts | 1.1.1 | scripts/graph-delta-log.ts | child_process, fs, path, url |
 | graph-map.ts | 1.3.0 | scripts/co-newbiz/graph-map.ts | fs, js-yaml, path |
 | graph.ts | 0.6.0 | scripts/co-newbiz/graph.ts | fs, js-yaml, path |
 | handbook-doctor.ts | 1.1.0 | scripts/handbook/handbook-doctor.ts | fs, path |
-| handbook-mobile-drawer.test.ts | 1.2.0 | scripts/tests/handbook-mobile-drawer.test.ts | bun:test, fs, os, path |
+| handbook-mobile-drawer.test.ts | 1.2.1 | scripts/tests/handbook-mobile-drawer.test.ts | bun:test, fs, os, path |
 | handbook-sync-audit.ts | 1.0.1 | scripts/handbook/handbook-sync-audit.ts | fs, path |
 | humanize-adapter.ts | 2.0.0 | scripts/humanize/humanize-adapter.ts | child_process, crypto, fs, os, path |
 | humanize-contract.test.ts | 2.0.0 | scripts/humanize/tests/humanize-contract.test.ts | bun:test, fs, path, url |
@@ -320,7 +320,7 @@
 | kosis.ts | 1.0.0 | scripts/co-newbiz/jobs/collect/kosis.ts | N/A |
 | krx.ts | 1.0.0 | scripts/co-newbiz/jobs/collect/krx.ts | N/A |
 | law.ts | 1.0.0 | scripts/co-newbiz/jobs/collect/law.ts | N/A |
-| lifecycle-sync-audit.ts | 1.27.1 | scripts/lifecycle-sync-audit.ts | child_process, crypto, fs, path, process |
+| lifecycle-sync-audit.ts | 1.27.2 | scripts/lifecycle-sync-audit.ts | child_process, crypto, fs, path, process |
 | lint-instructions.ts | 1.0.0 | scripts/lint-instructions.ts | fs, path |
 | lint-server-boundary.ts | 1.1.0 | scripts/co-newbiz/lint-server-boundary.ts | fs, path |
 | llm-suites.ts | 1.0.1 | scripts/eval/llm-suites.ts | crypto, zod |
@@ -418,7 +418,7 @@
 | ux-layout-check.ts | 1.0.1 | scripts/co-newbiz/ux-layout-check.ts | fs |
 | validate-agents.ts | 1.4.2 | scripts/validate-agents.ts | fs, path, process |
 | validate-decisions.ts | 1.5.0 | scripts/validate-decisions.ts | child_process, fs, js-yaml, path, process |
-| validate-doc-folder.ts | 1.8.0 | scripts/validate-doc-folder.ts | fs, path |
+| validate-doc-folder.ts | 1.9.0 | scripts/validate-doc-folder.ts | fs, path |
 | validate-docs-links.ts | 1.6.2 | scripts/validate-docs-links.ts | fs, path |
 | validate-handbook.ts | 1.1.0 | scripts/handbook/validate-handbook.ts | child_process, path |
 | validate-md-language.ts | 1.17.0 | scripts/validate-md-language.ts | child_process, fs, path |
@@ -465,7 +465,7 @@
 
 - **Commands with parity (gemini mirror)**: 7 / 7
 - **Commands with codex prompts mapping**: 7 / 7
-- **Skills in all four mirrors**: 0 / 110
+- **Skills in all four mirrors**: 110 / 110
 - **Skills in claude+gemini only (both)**: 0 / 110 (common-template skills are parity-exempt)
 
 ---

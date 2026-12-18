@@ -216,7 +216,7 @@ bun run <alias>                     # via package.json alias (preferred for CI)
 | `cleanup-completed-md.ts` | L0 | 1.1.0 | active | —| —| L0+L1 | —|
 | `clear-pm-approval.ts` | L0 | 1.0.0 | active | —| —| L0+L1 | —|
 | `compile-tokens.ts` | L0 | 1.3.0 | active | —| —| L0+L1 | —|
-| `dev-sync.ts` | L0 | 1.67.1 | active | — | —| L0+L1 | —|
+| `dev-sync.ts` | L0 | 1.67.2 | active | — | —| L0+L1 | —|
 | `dispatch-parallel.ts` | L0 | 1.1.2 | active | —| —| L0+L1 | —|
 | `dispatch-serial.ts` | L0 | 1.2.0 | active | —| —| L0+L1 | —|
 | `dispatch.ts` | L0 | 1.2.0 | active | —| —| L0+L1 | —|
@@ -244,7 +244,7 @@ bun run <alias>                     # via package.json alias (preferred for CI)
 | `lib/env-drift.ts` | L0 | 1.1.0 | active | 2026-11-13 | — | L0+L1 (pure drift classifier for the env SSOT split — design 2026-11-13-env-single-source-design §3.4A / §10 amendment 2026-11-19; `collectEnvDrift` parses the repo-root .env and a leftover app/web-next/.env text (the app file is retired — classification runs only for unmigrated machines) and classifies SSOT-key overlap: divergent (env-check hard FAIL), duplicate (WARN), whitespace-contaminated unquoted value (WARN); non-SSOT keys are never flagged so tooling keys cannot false-positive; values never appear in the report) | —|
 | `lib/env-keys.ts` | L0 | 1.1.0 | active | 2026-11-04 | — | L0+L1 (pipeline credential loader — walks up to the root .env and imports only whitelisted pipeline keys, never overriding set values; shared by the k-* source adapters; includes LAW_API_OC for k-law and ECOS_API_KEY for k-ecos) | —|
 | `lib/env-value.ts` | L0 | 1.0.0 | active | 2026-11-04 | — | L0+L1 (the one .env value parser — dotenv-16.3.1-compatible: trims, unwraps `"`/`'`/backtick quotes, cuts an unquoted value at the first `#`; replaces three divergent inline parsers per design 2026-08-31-pipeline-execution-environment §2.5) | —|
-| `lifecycle-sync-audit.ts` | L0 | 1.27.1 | active | —| —| L0+L1 | —|
+| `lifecycle-sync-audit.ts` | L0 | 1.27.2 | active | —| —| L0+L1 | —|
 | `md-to-ooxml.ts` | L0 | 1.2.0 | active | —| —| L0+L1 | —|
 | `qa-gate.ts` | L0 | 1.3.0 | active | —| —| L0+L1 | —|
 | `readme-lifecycle-audit.ts` | L0 | 1.1.1 | active | —| —| L0+L1 | —|
@@ -263,7 +263,7 @@ bun run <alias>                     # via package.json alias (preferred for CI)
 | `test-runner.ts` | L0 | 1.26.2 | active | 2026-10-08 | —| L0+L1 (`--parallel`, `--sequential`, `--concurrency <n>`, `--timeout <ms>`, `--allow-empty`) — v1.5.0: empty suites fail by default and scripts suite scans `scripts/tests/*.test.ts`; v1.6.0: bun test runs with `--timeout=30000` (per-test/hook default 5s flaked fresh-DB migration hooks on CI runners); scenarios suite runs sequentially, *.test.ts only (Wave C); v1.10.2: catch handlers narrowed from `:any` to unknown + `Number.isNaN` (lint hygiene, no behavior change); v1.11.0 (review 2026-11-04 H1): the `scripts` suite scans `scripts/tests/*.test.ts` again — a `test-*.ts` filter over top-level `scripts/` matched only the self-excluded runner, so `test:scripts` resolved 0 files and passed vacuously while the three real tests never ran in CI; scripts-only name special-case removed (uniform extension matching), dead `bun-script` exec mode removed (members are bun:test files, per-test budget restored), and an empty suite now hard-fails unless `--allow-empty` is passed; v1.12.0 (review F-36 / DEC-20261122-02): the permanently-empty `integration` suite definition is removed — tests/*.test.ts held zero files for its entire existence and survived only via `--allow-empty`, a configured gate that always passes; `runTests` no longer defaults and the CLI errors on a missing suite name; the `test:integration` alias is gone; the --allow-empty mechanism itself is untouched for the other suites; v1.13.0 (review F-33 / DEC-20261123-01): the `visual` suite joins the runner — `bun run test:visual` previously shelled `bun test tests/e2e-visual` directly with no kill budget and no per-file budgets (the CI kill shape matched the missing ceiling); the suite scans tests/e2e-visual/*.test.ts, runs sequential (each member boots its own Next server + browser against a scratch SQLite) and carries a FILE_TIME_BUDGETS row for stage-visual-smoke.test.ts (darwin first observation 66.6s wall / 37.6s test, 1 pass / 269 expects; suite 900s keeps >6x headroom over the ~2x-slower CI projection, per-test ceiling 900s matches the file's own beforeAll/test declarations) | —|
 | `translate-readme.ts` | L0 | 1.0.0 | active | —| —| L0+L1 | —|
 | `validate-agents.ts` | L0 | 1.4.2 | active | —| —| L0+L1 | —|
-| `validate-doc-folder.ts` | L0 | 1.8.0 | active | —| —| L0+L1 | —|
+| `validate-doc-folder.ts` | L0 | 1.9.0 | active | —| —| L0+L1 | —|
 | `validate-docs-links.ts` | L0 | 1.6.2 | active | —| —| L0+L1 | —|
 | `validate-md-language.ts` | L0 | 1.17.0 | active | —| —| L0+L1 | —|
 | `validate-model-registry.ts` | L0 | 2.5.2 | active | —| —| L0+L1 (v1.6.0 adds ADR-0183 D3 runtime catalog parity: agent-registry.generated.ts / pm-catalog.generated.ts cross-validated against agents/*.md frontmatter; targets self-skip where the web runtime is not delivered) | —|
@@ -284,7 +284,7 @@ bun run <alias>                     # via package.json alias (preferred for CI)
 | `handbook/build-search-index.ts` | co-newbiz | 1.0.0 | active | —| —| L3-only (project-local handbook toolkit — reads docs/search-manifest.json and generates docs/assets/search-data.js for client-side search) | —|
 | `handbook/check-a11y.ts` | co-newbiz | 1.0.1 | active | —| —| L3-only (project-local handbook toolkit — accessibility checks for handbook HTML: alt text, heading hierarchy, empty links, lang attributes) | —|
 | `handbook/check-authoring.ts` | co-newbiz | 1.4.0 | active | —| —| L3-only (project-local handbook toolkit — AUTHORING_GUIDELINES compliance checker for handbook sources) | —|
-| `handbook/check-external-links.ts` | co-newbiz | 1.3.3 | active | —| —| L3-only (project-local handbook toolkit — external link validation for handbook HTML files) | —|
+| `handbook/check-external-links.ts` | co-newbiz | 1.3.4 | active | —| —| L3-only (project-local handbook toolkit — external link validation for handbook HTML files) | —|
 | `handbook/check-i18n-parity.ts` | co-newbiz | 1.0.1 | active | —| —| L3-only (project-local handbook toolkit — cross-language content parity check for localized handbook pages) | —|
 | `handbook/check-labels.ts` | co-newbiz | 1.0.0 | active | —| —| L3-only (project-local handbook toolkit — chapter-nav link labels must match the target file's title or h1) | —|
 | `handbook/check-links.ts` | co-newbiz | 1.0.0 | active | —| —| L3-only (project-local handbook toolkit — verifies all internal a href targets resolve to existing files) | —|
@@ -304,7 +304,7 @@ bun run <alias>                     # via package.json alias (preferred for CI)
 | `handbook/validate-handbook.ts` | co-newbiz | 1.1.0 | active | —| —| L3-only (project-local handbook toolkit — unified validator and single entry point: aggregates all read-only checks) | —|
 | `handbook/validate-nav.ts` | co-newbiz | 1.0.0 | active | —| —| L3-only (project-local handbook toolkit — navigation integrity validator: runs all 4 nav checks, exit 1 on failure) | —|
 | `tests/apply-handbook-theme.test.ts` | co-newbiz | 1.1.0 | active | —| —| L3-only (project-local bun:test unit tests for handbook/apply-handbook-theme.ts) | —|
-| `tests/check-structure.test.ts` | co-newbiz | 1.1.0 | active | —| —| L3-only (project-local bun:test regression tests for handbook/check-structure.ts, fixtures mirror real production bugs) | —|
+| `tests/check-structure.test.ts` | co-newbiz | 1.1.1 | active | —| —| L3-only (project-local bun:test regression tests for handbook/check-structure.ts, fixtures mirror real production bugs) | —|
 | `tests/deploy-readme-patch.test.ts` | co-newbiz | 1.0.2 | active | —| —| L3-only (project-local bun:test unit tests for patchReadmePagesUrl() in handbook/deploy-handbook.ts) | —|
 | `resolve-variants.ts` | L0 | 1.0.3 | active | —| —| L0+L1 | —|
 | `validate-variant-readiness.ts` | L0 | 2.1.0 | active | —| —| L0+L1 | —|
@@ -315,7 +315,7 @@ bun run <alias>                     # via package.json alias (preferred for CI)
 | `helpers/l0-ref-policy.ts` | L0 | 1.3.1 | active | —| —| L0+L1 | —|
 | `helpers/markers.ts` | L0 | 1.3.0 | active | —| —| L0+L1 | —|
 | `helpers/layer-filter.ts` | L0 | 1.5.0 | active | —| —| L0+L1 | —|
-| `generate-version-manifest.ts` | L0 | 1.15.0 | active | — | —| L0+L1 | —|
+| `generate-version-manifest.ts` | L0 | 1.16.0 | active | — | —| L0+L1 | —|
 | `lib/platform-delivery.ts` | L0 | 1.0.0 | active | —| —| L0+L1 | —|
 | `lib/managed-block-parity.ts` | L0 | 1.2.0 | active | —| —| L0+L1 | —|
 | `lib/variant-overlay-guard.ts` | L0 | 1.0.0 | active | —| —| L0+L1 | —|
@@ -388,7 +388,7 @@ bun run <alias>                     # via package.json alias (preferred for CI)
 | `lib/git-aware-scan.ts` | L0 | 1.1.0 | active | — | —| L0+L1 | —|
 | `lib/trail-block-parity.ts` | L0 | 1.1.0 | active | — | —| L0+L1 | —|
 | `detect-backport.ts` | L0 | 1.0.1 | active | — | —| L0+L1 | —|
-| `generate-skill-lifecycle-records.ts` | L0 | 1.4.0 | active | — | —| L0+L1 | —|
+| `generate-skill-lifecycle-records.ts` | L0 | 1.5.0 | active | — | —| L0+L1 | —|
 | `lib/country-scoped-agents.ts` | L0 | 1.2.0 | active | — | —| L0+L1 | —|
 | `lib/git-env.ts` | L0 | 1.2.0 | active | — | —| L0+L1 | —|
 | `lib/hermetic-test-roots.ts` | L0 | 1.0.0 | active | — | —| L0+L1 | —|
@@ -418,7 +418,7 @@ bun run <alias>                     # via package.json alias (preferred for CI)
 | `helpers/local-patch-coverage.ts` | L0+L1 | 1.0.0 | active | v1.0.0 (2026-12-09, U-20261209-006 a — design docs/designs/2026-12-09-delivery-truthfulness-local-patch-and-manifest-coverage-design.md §A): block-level LOCAL-PATCH coverage — measureLocalPatchCoverage(projectText, templateText, rel) returns markedBlocks/evolvedBlocks/evolvedLines/markedLines/unregisteredBlocks/unregisteredLines/templateAheadBlocks. A block is MARKED only when a LOCAL-PATCH marker sits inside its line range or on the two lines immediately above it; TEMPLATE_AHEAD_REGION blocks are a separate class never counted against marker compliance. Built on censusDivergentBlocks (the same LCS analysis the instruction census uses). Pure; consumed by upgrade-project's LOCAL-PATCH report and fleet-script-parity's unregistered-blocks summary. | — | L0+L1 | — |
 | `handbook/migrate-sidebar-drawer.ts` | L0 | 1.0.0 | active | — | — | common | — |
 | `helpers/context-current-state.ts` | L0+L1 | 1.0.0 | active | v1.0.0 (2026-12-14, context-document current-state rule): pure detection of dated history masquerading as current-state prose in context documents — dated implementation logs, numbered Wave N markers, post-Wave notes, dated wave markers, and legacy multi-version footers (`previous:` chains or a `— description`); `wave systems` and number-free prose never match. Plus parseContextVersionFooter/bumpContextFooterVersion (accepts the legacy footer form, writes the single-line `*context.md version: X.Y*` form). Consumed by validate-templates.ts CN-01 (template tree), audit.ts (fleet projects, WARN), and promote-context-section.ts (footer bump). Unit-pinned by tests/unit/context-current-state.test.ts. | — | L0+L1 | — |
-| `tests/handbook-mobile-drawer.test.ts` | L0 | 1.2.0 | active | — | — | common | — |
+| `tests/handbook-mobile-drawer.test.ts` | L0 | 1.2.1 | active | — | — | common | — |
 
 ---
 

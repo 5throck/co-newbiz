@@ -2926,8 +2926,8 @@
       "name": "design-foundation",
       "scope": "root",
       "capability": "design-foundation",
-      "content_hash": "74fdd004a399497b",
-      "version": "1.1.1",
+      "content_hash": "47b3285fade9279e",
+      "version": "1.2.0",
       "mirrors": [
         "skills/design-foundation/SKILL.md",
         ".claude/skills/design-foundation/SKILL.md",
@@ -3492,8 +3492,8 @@
       "name": "k-krx",
       "scope": "root",
       "capability": "k-krx",
-      "content_hash": "4049e38d28de84aa",
-      "version": "1.0.3",
+      "content_hash": "6a9292bb178137c2",
+      "version": "1.0.4",
       "mirrors": [
         "skills/k-krx/SKILL.md",
         ".claude/skills/k-krx/SKILL.md",
