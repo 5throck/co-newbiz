@@ -25,7 +25,7 @@ import {
   type SourceDomainListData,
 } from "../../lib/admin-source-domains.ts";
 import { ColGroup, PageState } from "../ui.tsx";
-import { IdCell, Pager } from "./console/admin-ui.tsx";
+import { Pager } from "./console/admin-ui.tsx";
 import { SourceDomainForm } from "./SourceDomainForm.tsx";
 
 const PAGE_SIZE = 50;
@@ -438,7 +438,9 @@ export function SourceDomainsSection() {
                   {items.map((item) => (
                     <tr key={item.id}>
                       <td>
-                        <IdCell id={item.id} />
+                        <code className={`font-mono ${small} ${muted}`} title={item.id}>
+                          {item.id.length > 10 ? `${item.id.slice(0, 8)}…` : item.id}
+                        </code>
                       </td>
                       <td>
                         <div className="font-semibold">{item.name_ko}</div>

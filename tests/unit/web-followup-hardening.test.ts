@@ -15,7 +15,7 @@
  * same helpers the app uses (`fail`, the `route` wrapper, the proxy), so
  * the header path is the production path, not a hand-built fixture.
  */
-import { describe, expect, test } from "bun:test";
+import { beforeEach, describe, expect, test } from "bun:test";
 
 import {
   EDGE_SECRET_HEADER,
@@ -24,6 +24,7 @@ import {
 } from "../../app/web-next/lib/client-identity.ts";
 import { hasMalformedPercentEncoding } from "../../app/web-next/lib/request-path.ts";
 import { proxy } from "../../app/web-next/proxy.ts";
+import { resetPublicTrafficGuardForTest } from "../../app/web-next/lib/public-traffic-guard.ts";
 import { securityHeaders } from "../../app/web-next/lib/security-headers.ts";
 import { fail } from "../../app/web-next/lib/envelope.ts";
 import { route } from "../../app/web-next/lib/route.ts";
@@ -58,11 +59,15 @@ function expectBaseline(response: Response): void {
 const callerRequest = (headers: Record<string, string>) => new Request("http://localhost/api/auth/login", { headers });
 
 /**
- * The proxy only reads `nextUrl.pathname`; a minimal shape avoids
- * importing `next/server` from a directory that has no `next` dependency
- * (the app's node_modules lives under app/web-next).
+ * The proxy reads `nextUrl.pathname` plus standard Request headers/method (the
+ * page limiter needs them), so build a real Request with the NextRequest shape.
  */
-const nextReq = (pathname: string) => ({ nextUrl: { pathname } }) as never;
+const nextReq = (pathname: string) => {
+  const req = new Request(new URL(pathname, "http://localhost"), { method: "GET" });
+  return Object.assign(req, { nextUrl: { pathname } }) as never;
+};
+
+beforeEach(() => resetPublicTrafficGuardForTest());
 
 /** Run `fn` with the two trust env vars set to the given values, then restore. */
 function withTrustEnv<T>(env: { trust?: string; secret?: string }, fn: () => T): T {

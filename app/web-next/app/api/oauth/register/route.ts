@@ -67,6 +67,7 @@ function safePublicHost(request: Request): string {
 }
 
 interface Ctx {
+  request: Request;
   rid: string;
   clientRid: string | null;
   ip: string;
@@ -108,7 +109,7 @@ function refuse(
     /* the audit must not turn a refusal into a 500 */
   }
   log(ctx, status, reason);
-  return withRequestId(withCors(oauthError(error, description, status)), ctx.rid);
+  return withRequestId(withCors(oauthError(error, description, status), ctx.request), ctx.rid);
 }
 
 function appliedScope(value: unknown): string | undefined {
@@ -121,6 +122,7 @@ function appliedScope(value: unknown): string | undefined {
 export async function POST(request: Request) {
   const now = Date.now();
   const ctx: Ctx = {
+    request,
     rid: requestId(request),
     clientRid: clientRequestId(request),
     ip: clientIp(request),
@@ -137,7 +139,10 @@ export async function POST(request: Request) {
       if (rateLogged.size < MAX_KEYS || loggedAt !== undefined) rateLogged.set(check.key, now);
       return refuse(ctx, "rate_limited", 429, "invalid_request", "Too many registrations; retry later.");
     }
-    return withRequestId(withCors(oauthError("invalid_request", "Too many registrations; retry later.", 429)), ctx.rid);
+    return withRequestId(
+      withCors(oauthError("invalid_request", "Too many registrations; retry later.", 429), request),
+      ctx.rid,
+    );
   }
   while (globalRegs.length > 0 && now - globalRegs[0] >= WINDOW_MS) globalRegs.shift();
   if (globalRegs.length >= GLOBAL_MAX_PER_WINDOW) {
@@ -245,11 +250,12 @@ export async function POST(request: Request) {
         },
         201,
       ),
+      request,
     ),
     ctx.rid,
   );
 }
 
-export async function OPTIONS() {
-  return preflight();
+export async function OPTIONS(request: Request) {
+  return preflight(request);
 }

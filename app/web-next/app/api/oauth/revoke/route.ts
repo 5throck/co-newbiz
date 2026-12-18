@@ -7,9 +7,9 @@ import { preflight, withCors } from "../../../../lib/mcp/cors.ts";
 export async function POST(request: Request) {
   const form = await readForm(request);
   revokeToken(getDb(), { token: form.token ?? null, clientId: form.client_id ?? null, now: new Date().toISOString() });
-  return withCors(oauthJson({}));
+  return withCors(oauthJson({}), request);
 }
 
-export async function OPTIONS() {
-  return preflight();
+export async function OPTIONS(request: Request) {
+  return preflight(request);
 }

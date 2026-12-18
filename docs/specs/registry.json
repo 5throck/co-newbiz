@@ -2873,6 +2873,24 @@
       "last_updated": "2026-12-18"
     },
     {
+      "id": "2026-12-18-source-domain-id-cell-plain-design",
+      "title": "source domain id cell plain design",
+      "file": "docs/designs/2026-12-18-source-domain-id-cell-plain-design.md",
+      "status": "implemented",
+      "source": "manual",
+      "created": "2026-12-18",
+      "last_updated": "2026-12-18"
+    },
+    {
+      "id": "2026-12-18-web-assessment-residual-remediation-design",
+      "title": "web assessment residual remediation design",
+      "file": "docs/designs/2026-12-18-web-assessment-residual-remediation-design.md",
+      "status": "implemented",
+      "source": "manual",
+      "created": "2026-12-18",
+      "last_updated": "2026-12-18"
+    },
+    {
       "id": "design-checklist",
       "title": "DESIGN CHECKLIST",
       "file": "docs/designs/DESIGN-CHECKLIST.md",

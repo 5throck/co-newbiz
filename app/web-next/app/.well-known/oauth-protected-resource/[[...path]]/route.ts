@@ -12,10 +12,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ path
   const suffix = (path ?? []).join("/");
   const rid = requestId(request);
   if (suffix !== "" && suffix !== "api/mcp")
-    return withRequestId(withCors(oauthJson({ error: "not_found" }, 404)), rid);
-  return withRequestId(withCors(oauthJson(protectedResourceMetadata(request))), rid);
+    return withRequestId(withCors(oauthJson({ error: "not_found" }, 404), request), rid);
+  return withRequestId(withCors(oauthJson(protectedResourceMetadata(request)), request), rid);
 }
 
-export async function OPTIONS() {
-  return preflight();
+export async function OPTIONS(request: Request) {
+  return preflight(request);
 }

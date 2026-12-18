@@ -14,9 +14,17 @@
 //   before routing continues, so they survive a handler or router error too.
 //   The baseline is duplicated on route-handler error envelopes in
 //   lib/envelope.ts as a belt-and-suspenders for direct handler invocation.
+// item 4 (design 2026-12-18-web-assessment-residual-remediation §1/§3):
+//   - block the framework image optimizer `/_next/image` with a 404 envelope
+//     before pass-through so a request can never reach Next's optimizer
+//     (backslash-URL allowlist bypass, FIND-0031);
+//   - apply the public page sliding-window limiter
+//     (lib/public-traffic-guard.ts) to non-API document/page requests so an
+//     unbounded public SSR burst returns 429 with Retry-After (FIND-0015).
 import { NextResponse, type NextRequest } from "next/server";
 import { hasMalformedPercentEncoding } from "./lib/request-path.ts";
 import { securityHeaders, type HeaderRule } from "./lib/security-headers.ts";
+import { checkPublicPageTraffic, isPublicPageRequest } from "./lib/public-traffic-guard.ts";
 
 const BASELINE: HeaderRule[] = securityHeaders(process.env.NODE_ENV === "production");
 
@@ -25,8 +33,16 @@ function withBaseline(response: Response): Response {
   return response;
 }
 
-export function proxy(request: NextRequest): Response {
-  if (hasMalformedPercentEncoding(request.nextUrl.pathname)) {
+function isImageEndpoint(pathname: string): boolean {
+  // Next's own image handler matches by prefix (next-server `/_next/image`),
+  // so block every path starting with `/_next/image` (e.g. `/_next/imageX`,
+  // `/_next/image%2F...`), not only the exact route.
+  return pathname.startsWith("/_next/image");
+}
+
+export function proxy(request: NextRequest, now: number = Date.now()): Response {
+  const pathname = request.nextUrl.pathname;
+  if (hasMalformedPercentEncoding(pathname)) {
     return withBaseline(
       NextResponse.json(
         {
@@ -41,13 +57,53 @@ export function proxy(request: NextRequest): Response {
       ),
     );
   }
+  if (isImageEndpoint(pathname)) {
+    return withBaseline(
+      NextResponse.json(
+        {
+          data: null,
+          meta: {},
+          error: {
+            code: "not_found",
+            message: "The image optimizer endpoint is disabled.",
+          },
+        },
+        { status: 404, headers: { "Cache-Control": "no-store" } },
+      ),
+    );
+  }
+  if (isPublicPageRequest(pathname, request.method)) {
+    const decision = checkPublicPageTraffic(request, now);
+    if (!decision.allowed) {
+      return withBaseline(
+        NextResponse.json(
+          {
+            data: null,
+            meta: {},
+            error: {
+              code: "rate_limited",
+              message: "Too many requests — try again later.",
+            },
+          },
+          {
+            status: 429,
+            headers: {
+              "Cache-Control": "no-store",
+              "Retry-After": String(decision.retryAfterSeconds),
+            },
+          },
+        ),
+      );
+    }
+  }
   // Headers set on the pass-through response are applied to the final response
   // by the router, including one produced by a later thrown error.
   return withBaseline(NextResponse.next());
 }
 
 export const config = {
-  // Every application path. Static assets and the framework's image endpoint
-  // are excluded so the header work stays off the hot asset path.
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+  // Every application path. Static assets and the favicon are excluded so the
+  // header work stays off the hot asset path; `_next/image` is deliberately NOT
+  // excluded so the proxy can block it before Next's optimizer sees it.
+  matcher: ["/((?!_next/static|favicon.ico).*)"],
 };
