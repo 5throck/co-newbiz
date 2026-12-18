@@ -4,6 +4,7 @@
 
 | Date | Summary |
 |------|---------|
+| [2026-12-19](2026-12-19.md) | fix(security): exclude RSC prefetch from page limiter |
 | [2026-12-18](2026-12-18.md) | test(tests): workspace sync (56 files) |
 | [2026-12-17](2026-12-17.md) | feat(i18n): committee output locale, prompt registry and localized minutes rows (ADR-0230 PR 12) |
 | [2026-12-17](2026-12-17.md) | fix(s2): preserve entry-market chain on fx-only updates |

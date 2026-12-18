@@ -193,6 +193,11 @@ export async function startApp(name: string, opts: StartOptions = {}): Promise<T
       ...process.env,
       CO_NEWBIZ_DIST_DIR: DIST_DIR,
       CO_NEWBIZ_DB_PATH: dbPath,
+      // Scenario/visual suites drive many rapid navigations per temp server;
+      // limiter behavior is covered by unit tests. Production defaults remain
+      // 120/10s + 1200/60s; dev/prod servers keep the defaults.
+      CO_NEWBIZ_PUBLIC_PAGE_BURST_MAX: "1000000",
+      CO_NEWBIZ_PUBLIC_PAGE_SUSTAINED_MAX: "1000000",
       // Offline mode: every LLM / external-data executor uses its fallback.
       CO_NEWBIZ_LLM_PROVIDER: "",
       CO_NEWBIZ_LLM_API_KEY: "",

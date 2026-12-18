@@ -90,7 +90,7 @@ Update every caller to pass the request:
 `app/api/oauth/revoke/route.ts` (including their `OPTIONS` handlers).
 `/api/mcp` and `/oauth/authorize` keep their own existing Origin enforcement.
 
-### 3. Proxy-level public page sliding-window limiter (FIND-0015 SSR limb)
+### 3. Proxy-level public page two-window sliding limiter (FIND-0015 SSR limb)
 
 New pure module `app/web-next/lib/public-traffic-guard.ts`:
 
@@ -98,24 +98,32 @@ New pure module `app/web-next/lib/public-traffic-guard.ts`:
   registration and OAuth (fail-closed shared `untrusted-direct` bucket when the edge secret is
   absent or wrong; `X-Forwarded-For`/`X-Real-IP` ignored). A forged forwarding header cannot
   mint a fresh page bucket.
-- **Rule**: sliding window of 120 requests per 60 seconds per identity (named constants);
-  bounded map (e.g. 10,000 tracked identities, overflow keys share one bucket) with timestamps
-  pruned to the active window so memory stays bounded.
-- **Scope**: non-API document/page requests only (path not starting `/api/`), method `GET` or
+- **Rule**: two sliding windows per identity (named constants) — **burst** 120 requests per
+  10 seconds and **sustained** 1200 requests per 60 seconds. Bounded map (e.g. 10,000 tracked
+  identities, overflow keys share one bucket) with accepted timestamps pruned to the longest
+  window so memory stays bounded. Over either limit returns 429 (see Response).
+- **Scope**: all non-API document/page requests (path not starting `/api/`), method `GET` or
   `HEAD`; skips `/_next/static/*`, `/favicon.ico`, `/_next/image` (already blocked above) and
-  `/api/health`. Everything else that can render the public SSR shell is counted. The limiter
-  lives in `proxy.ts` after the malformed-path and image-endpoint checks and before
+  `/api/health`. Request headers are not inspected: Next's server adapter strips
+  FLIGHT_HEADERS (`rsc`, `next-router-prefetch`) and the internal `_rsc` query before the
+  proxy runs, so App Router RSC/prefetch GETs cannot be distinguished here and count like any
+  other page request; spoofed `RSC`/`Next-Router-Prefetch` headers do not bypass. Everything
+  else that reaches the proxy as a page request is counted. The limiter lives in `proxy.ts`
+  after the malformed-path and image-endpoint checks and before
   pass-through/`NextResponse.next()`.
 - **Response**: over-limit returns `429` JSON envelope
   (`{ data: null, meta: {}, error: { code: "rate_limited", message: … } }`) with
-  `Retry-After` (whole seconds until the oldest request leaves the window, minimum 1) and the
-  full security-header baseline; `Cache-Control: no-store`.
+  `Retry-After` (whole seconds until the oldest counted request leaves the violated window,
+  minimum 1) and the full security-header baseline; `Cache-Control: no-store`.
 - **Test seam**: export a reset helper (`resetPublicTrafficGuardForTest()`) and keep the
-  window/state injectable or time-parameterized so tests are deterministic.
+  windows/state injectable or time-parameterized so tests are deterministic.
 
-This bounds the unbounded-SSR limb only. Handler body-size/concurrency guards are unchanged,
-and the stalled-upload limitation remains the recorded risk acceptance below — the page
-limiter is not claimed to bound stalled uploads.
+Normal navigation prefetch fan-out (~30 requests per page load; measured ~5 req/s in the
+wayfinding e2e) fits the 120/10 s burst and 1200/60 s sustained budgets. A 600-request
+concurrent SSR burst is capped at 120 in the first 10 s (480 rejected), closing the FIND-0015
+SSR limb. This bounds the unbounded-SSR limb only. Handler body-size/concurrency guards are
+unchanged, and the stalled-upload limitation remains the recorded risk acceptance below — the
+page limiter is not claimed to bound stalled uploads.
 
 ### 4. Verify fixed findings and redeploy both targets
 
@@ -138,10 +146,10 @@ not silently ignored.
 | Item | Rationale |
 |---|---|
 | Stalled upload is still not bounded by the handler 408 | Next materializes the body before the Route Handler runs; the HTTP layer bounds half-closed bodies (`400`) and the Cloudflare edge resets a fully stalled body at ~15 s (1-byte/s drip measured unbounded past 150 s on 2026-12-09). Unchanged from the 2026-12-08 acceptance; a socket-level bound is a separate decision. The new page limiter does not change this. |
-| Page limiter is in-memory, per-process and resets on restart | Single production container today; a restart widens one window. Same acceptance as the other in-memory limiters (DEC-20261111-02). |
-| Fail-closed identity shares one 120/60 s page budget | If `CO_NEWBIZ_TRUST_PROXY_HEADERS`/`CO_NEWBIZ_EDGE_SECRET` or the Cloudflare Transform Rule is missing, all callers share the untrusted bucket and legitimate page loads can be throttled together. This is the existing documented fail-closed deployment precondition, not a bypass. |
+| Page limiter is in-memory, per-process and resets on restart | Single production container today; a restart widens both windows. Same acceptance as the other in-memory limiters (DEC-20261111-02). |
+| Fail-closed identity shares one 120/10 s + 1200/60 s page budget | If `CO_NEWBIZ_TRUST_PROXY_HEADERS`/`CO_NEWBIZ_EDGE_SECRET` or the Cloudflare Transform Rule is missing, all callers share the untrusted bucket and legitimate page loads can be throttled together. This is the existing documented fail-closed deployment precondition, not a bypass. |
 | Page limiter counts non-API static paths outside the skip list (e.g. `public/` images) | The skip list covers only the known framework/health paths; counting other static assets toward the page budget is conservative. Tune constants or extend the skip list only through a documented change. |
-| App Router RSC/prefetch GET requests count toward the 120/60 s page budget | Non-API GET/HEAD document requests, including Next's RSC/prefetch GETs (`?_rsc=`), each count as one page hit. Client-controlled prefetch headers are deliberately not exempted — an exemption would be a bypass. Observe normal single-user navigation in live verification and tune the limit through a documented change if the budget proves tight. |
+| App Router RSC/prefetch GET requests count toward the limiter budgets | Next's server adapter strips `rsc`/`next-router-prefetch` headers and the internal `_rsc` query before the proxy runs, so header inspection cannot distinguish RSC/prefetch traffic there; headers are not inspected and a spoofed `RSC`/`Next-Router-Prefetch` header counts like any other page request (no bypass). The two windows keep normal navigation usable: prefetch fan-out (~30 requests per page load; measured ~5 req/s in the wayfinding e2e) fits 120/10 s and 1200/60 s, while a 600-request concurrent SSR burst is capped at 120 in the first 10 s (480 rejected). |
 | CORS allowlist requires browser-based MCP clients to be listed | `CO_NEWBIZ_PUBLIC_ORIGIN` is always allowed; any other browser origin needs `CO_NEWBIZ_MCP_ALLOWED_ORIGINS`. Non-browser MCP clients (no Origin header) are unaffected. Check the deployment env includes intended client origins. |
 | Allowed origins derive from request `Host` when `CO_NEWBIZ_PUBLIC_ORIGIN` is unset | Acceptable for local dev; production must pin `CO_NEWBIZ_PUBLIC_ORIGIN` (existing deployment §8 precondition), otherwise a spoofed Host could mint an allowed origin. |
 | `images.unoptimized: true` disables future `next/image` optimization | Intentional for now (zero usage). If `next/image` is adopted later, revisit optimizer remote allowlist and re-enable through a recorded design change. |
@@ -157,16 +165,19 @@ harness patterns):
   such as `/_next/image/x`) are blocked too and never reach the limiter (404 not 429); normal
   document pass-through and malformed-path 400 behavior unchanged. The legacy proxy regression
   suite (`tests/unit/web-followup-hardening.test.ts`) builds a real `Request` now that the
-  proxy reads method/headers for the page limiter, and resets the limiter state between tests
+  proxy reads `method` for the page limiter, and resets the limiter state between tests
   (compatibility preserved).
-- Page throttle: requests 1–120 pass, 121st returns 429 with `Retry-After`, `rate_limited`
-  envelope and baseline; window slide restores capacity; reset helper clears state; skip list
-  (`/_next/static`, `/favicon.ico`, `/_next/image`, `/api/health`) and non-GET/HEAD/API paths
-  are not counted; fail-closed shared identity still limits. Bounded-memory assertions:
-  denied hits are not recorded in the timestamp array, per-key timestamps prune to the active
-  window, the tracked-key map caps at `maxKeys` with extra identities sharing one overflow
-  bucket, and expired keys are swept when the map is full so a fresh identity gets its own
-  bucket.
+- Page throttle: burst window — requests 1–120 pass, 121st returns 429 with `Retry-After`,
+  `rate_limited` envelope, `Cache-Control: no-store` and baseline; burst window slides and
+  `Retry-After` counts from the oldest hit; sustained window denies past 1200/60 s and
+  `Retry-After` counts from its oldest hit, including traffic spread below the burst ceiling;
+  spoofed `RSC` and `Next-Router-Prefetch` headers do not bypass and count normally; reset
+  helper clears state; skip list (`/_next/static`, `/favicon.ico`, `/_next/image`, `/api/health`)
+  and non-GET/HEAD/API paths are not counted; fail-closed shared identity still limits.
+  Bounded-memory assertions: denied hits are not recorded in the timestamp array, per-key
+  timestamps prune to the longest window, the tracked-key map caps at `maxKeys` with extra
+  identities sharing one overflow bucket, and expired keys are swept when the map is full so a
+  fresh identity gets its own bucket.
 - CORS: allowlisted `Origin` echoes its normalized value (trimmed/trailing-slash-stripped)
   with `Vary: Origin`; non-allowlisted and absent `Origin` produce no
   `Access-Control-Allow-Origin`; a literal `*` `Origin` is never echoed; `*` and
@@ -187,10 +198,11 @@ Live verification after deploy on dev `127.0.0.1:7748` and prod `127.0.0.1:7749`
    origin echoes, an arbitrary origin gets none, no credentials header.
 3. Login returns uniform 401 without 423/unlock timestamps; share endpoint is throttled;
    `X-Powered-By` absent; security baseline present on 2xx/4xx/5xx.
-4. A bounded page burst above 120/60 s from one identity returns 429 with `Retry-After` while
-   `/api/health` stays 200. Also perform normal single-user navigation on both targets,
-   including App Router RSC/prefetch GETs, and confirm the observed request rate stays within
-   the 120/60 s page budget; tune the limit through a documented change only if needed.
+4. A bounded plain document `GET` burst above 120 requests within 10 s from one identity
+   returns 429 with `Retry-After` while `/api/health` stays 200; sustained traffic above 1200
+   within 60 s also returns 429. Normal single-user navigation, including App Router
+   RSC/prefetch requests, remains within both windows (headers are not inspected and a
+   spoofed `RSC`/`Next-Router-Prefetch` header does not bypass).
 5. Confirm production image revision is newer than `71f95d1d…` (built 2026-12-12) and carries
    these changes before treating the report's fixed-finding rows as retestable.
 

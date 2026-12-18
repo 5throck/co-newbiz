@@ -10,13 +10,15 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { config as proxyConfig, proxy } from "../../app/web-next/proxy.ts";
+import { config as proxyConfig, proxy, proxyAt } from "../../app/web-next/proxy.ts";
 import { securityHeaders } from "../../app/web-next/lib/security-headers.ts";
 import {
   checkPublicPageTraffic,
   isPublicPageRequest,
-  PUBLIC_PAGE_MAX_REQUESTS,
-  PUBLIC_PAGE_WINDOW_MS,
+  PUBLIC_PAGE_BURST_MAX_REQUESTS,
+  PUBLIC_PAGE_BURST_WINDOW_MS,
+  PUBLIC_PAGE_SUSTAINED_MAX_REQUESTS,
+  PUBLIC_PAGE_SUSTAINED_WINDOW_MS,
   publicTrafficGuardHitsForTest,
   publicTrafficGuardTrackedKeysForTest,
   resetPublicTrafficGuardForTest,
@@ -116,7 +118,7 @@ describe("proxy blocks /_next/image", () => {
 
   test("subpaths are blocked too and never reach the limiter (404 not 429)", () => {
     const headers = edgeHeaders({ "cf-connecting-ip": "203.0.113.70" });
-    for (let i = 0; i < PUBLIC_PAGE_MAX_REQUESTS; i++) {
+    for (let i = 0; i < PUBLIC_PAGE_BURST_MAX_REQUESTS; i++) {
       expect(proxy(pageReq("/", { headers })).headers.get("x-middleware-next")).toBe("1");
     }
     expect(proxy(pageReq("/", { headers })).status).toBe(429);
@@ -138,8 +140,10 @@ describe("public page sliding-window limiter", () => {
   const identity = (ip: string) => edgeHeaders({ "cf-connecting-ip": ip });
 
   test("constants and request classification", () => {
-    expect(PUBLIC_PAGE_MAX_REQUESTS).toBe(120);
-    expect(PUBLIC_PAGE_WINDOW_MS).toBe(60_000);
+    expect(PUBLIC_PAGE_BURST_MAX_REQUESTS).toBe(120);
+    expect(PUBLIC_PAGE_BURST_WINDOW_MS).toBe(10_000);
+    expect(PUBLIC_PAGE_SUSTAINED_MAX_REQUESTS).toBe(1200);
+    expect(PUBLIC_PAGE_SUSTAINED_WINDOW_MS).toBe(60_000);
     expect(isPublicPageRequest("/", "GET")).toBe(true);
     expect(isPublicPageRequest("/wiki/foo", "HEAD")).toBe(true);
     expect(isPublicPageRequest("/_next/static/chunk.js", "GET")).toBe(false);
@@ -153,10 +157,84 @@ describe("public page sliding-window limiter", () => {
     expect(isPublicPageRequest("/", "OPTIONS")).toBe(false);
   });
 
+  test("env overrides adjust defaults; invalid values are ignored; explicit limits still win", () => {
+    const prevBurst = process.env.CO_NEWBIZ_PUBLIC_PAGE_BURST_MAX;
+    const prevSustained = process.env.CO_NEWBIZ_PUBLIC_PAGE_SUSTAINED_MAX;
+    const restoreEnv = () => {
+      if (prevBurst === undefined) delete process.env.CO_NEWBIZ_PUBLIC_PAGE_BURST_MAX;
+      else process.env.CO_NEWBIZ_PUBLIC_PAGE_BURST_MAX = prevBurst;
+      if (prevSustained === undefined) delete process.env.CO_NEWBIZ_PUBLIC_PAGE_SUSTAINED_MAX;
+      else process.env.CO_NEWBIZ_PUBLIC_PAGE_SUSTAINED_MAX = prevSustained;
+    };
+    try {
+      process.env.CO_NEWBIZ_PUBLIC_PAGE_BURST_MAX = "150";
+      process.env.CO_NEWBIZ_PUBLIC_PAGE_SUSTAINED_MAX = "1000000";
+      withTrustEnv(() => {
+        const headers = identity("203.0.113.87");
+        const t = 3_000_000;
+        for (let i = 0; i < 150; i++) {
+          expect(proxyAt(pageReq("/", { headers }), t).headers.get("x-middleware-next")).toBe("1");
+        }
+        const denied = proxyAt(pageReq("/", { headers }), t);
+        expect(denied.status).toBe(429);
+        expect(denied.headers.get("retry-after")).toBe("10");
+        // Explicit limits passed by a caller still override the env default.
+        const make = new Request("http://localhost/page", {
+          headers: { "cf-connecting-ip": "203.0.113.88", ...edgeHeaders({}) },
+        });
+        expect(checkPublicPageTraffic(make, t, { burstMax: 2 })).toEqual({ allowed: true });
+        expect(checkPublicPageTraffic(make, t, { burstMax: 2 })).toEqual({ allowed: true });
+        expect(checkPublicPageTraffic(make, t, { burstMax: 2 })).toEqual({
+          allowed: false,
+          retryAfterSeconds: 10,
+        });
+      });
+      resetPublicTrafficGuardForTest();
+      // Invalid / non-positive values are ignored -> strict defaults apply.
+      for (const [burst, sustained] of [
+        ["not-a-number", "-5"],
+        ["0", "1.5"],
+        ["", "abc"],
+      ] as const) {
+        process.env.CO_NEWBIZ_PUBLIC_PAGE_BURST_MAX = burst;
+        process.env.CO_NEWBIZ_PUBLIC_PAGE_SUSTAINED_MAX = sustained;
+        resetPublicTrafficGuardForTest();
+        withTrustEnv(() => {
+          const headers = identity("203.0.113.89");
+          const t = 4_000_000;
+          for (let i = 0; i < PUBLIC_PAGE_BURST_MAX_REQUESTS; i++) {
+            expect(proxyAt(pageReq("/", { headers }), t).headers.get("x-middleware-next")).toBe("1");
+          }
+          const denied = proxyAt(pageReq("/", { headers }), t);
+          expect(denied.status).toBe(429);
+          expect(denied.headers.get("retry-after")).toBe("10");
+        });
+      }
+    } finally {
+      restoreEnv();
+      resetPublicTrafficGuardForTest();
+    }
+  });
+
+  test("spoofed RSC / Next-Router-Prefetch headers do not bypass the limiter", () => {
+    withTrustEnv(() => {
+      const headers = identity("203.0.113.86");
+      for (let i = 0; i < PUBLIC_PAGE_BURST_MAX_REQUESTS; i++) {
+        const variant = i % 2 === 0 ? { ...headers, rsc: "1" } : { ...headers, "next-router-prefetch": "1" };
+        expect(proxy(pageReq(`/page-${i}`, { headers: variant })).headers.get("x-middleware-next")).toBe("1");
+      }
+      expect(publicTrafficGuardTrackedKeysForTest()).toBe(1);
+      const denied = proxy(pageReq("/page-over", { headers: { ...headers, rsc: "1", "next-router-prefetch": "1" } }));
+      expect(denied.status).toBe(429);
+      expect(denied.headers.get("retry-after")).not.toBeNull();
+      expect(publicTrafficGuardHitsForTest("203.0.113.86")).toBe(PUBLIC_PAGE_BURST_MAX_REQUESTS);
+    });
+  });
+
   test("120 pass, 121st is 429 rate_limited with Retry-After and baseline", async () => {
     const res = withTrustEnv(() => {
       const headers = identity("203.0.113.81");
-      for (let i = 0; i < PUBLIC_PAGE_MAX_REQUESTS; i++) {
+      for (let i = 0; i < PUBLIC_PAGE_BURST_MAX_REQUESTS; i++) {
         const passed = proxy(pageReq(`/page-${i}`, { headers }));
         expect(passed.status).toBe(200);
         expect(passed.headers.get("x-middleware-next")).toBe("1");
@@ -169,7 +247,7 @@ describe("public page sliding-window limiter", () => {
     const retryAfter = Number(res.headers.get("retry-after"));
     expect(Number.isInteger(retryAfter)).toBe(true);
     expect(retryAfter).toBeGreaterThanOrEqual(1);
-    expect(retryAfter).toBeLessThanOrEqual(60);
+    expect(retryAfter).toBeLessThanOrEqual(10);
     expectBaseline(res);
     const body = (await res.json()) as {
       data: null;
@@ -182,32 +260,53 @@ describe("public page sliding-window limiter", () => {
     expect(body.error.message.toLowerCase()).toContain("too many requests");
   });
 
-  test("window slides: oldest request leaving restores capacity and Retry-After is exact", () => {
+  test("burst window slides: oldest request leaving restores capacity and Retry-After is exact", () => {
     withTrustEnv(() => {
       const headers = identity("203.0.113.82");
       const t0 = 1_000_000;
-      for (let i = 0; i < PUBLIC_PAGE_MAX_REQUESTS; i++) {
-        expect(proxy(pageReq("/", { headers }), t0).headers.get("x-middleware-next")).toBe("1");
+      for (let i = 0; i < PUBLIC_PAGE_BURST_MAX_REQUESTS; i++) {
+        expect(proxyAt(pageReq("/", { headers }), t0).headers.get("x-middleware-next")).toBe("1");
       }
-      expect(proxy(pageReq("/", { headers }), t0).status).toBe(429);
-      const midway = proxy(pageReq("/", { headers }), t0 + 30_000);
+      expect(proxyAt(pageReq("/", { headers }), t0).status).toBe(429);
+      const midway = proxyAt(pageReq("/", { headers }), t0 + 5_000);
       expect(midway.status).toBe(429);
-      expect(midway.headers.get("retry-after")).toBe("30");
-      // Once 60 s has elapsed the whole previous window has expired.
-      const restored = proxy(pageReq("/", { headers }), t0 + 60_000);
+      expect(midway.headers.get("retry-after")).toBe("5");
+      // Once 10 s has elapsed the burst window empties (sustained count 120 < 1200).
+      const restored = proxyAt(pageReq("/", { headers }), t0 + PUBLIC_PAGE_BURST_WINDOW_MS);
       expect(restored.headers.get("x-middleware-next")).toBe("1");
-      // One request recorded at t0+60s, so the next 119 still pass and 120th onward limits.
-      for (let i = 1; i < PUBLIC_PAGE_MAX_REQUESTS; i++) {
-        expect(proxy(pageReq("/", { headers }), t0 + 60_000).headers.get("x-middleware-next")).toBe("1");
+      // One request recorded at t0+10s, so the next 119 still pass and 121st limits.
+      for (let i = 1; i < PUBLIC_PAGE_BURST_MAX_REQUESTS; i++) {
+        expect(
+          proxyAt(pageReq("/", { headers }), t0 + PUBLIC_PAGE_BURST_WINDOW_MS).headers.get("x-middleware-next"),
+        ).toBe("1");
       }
-      expect(proxy(pageReq("/", { headers }), t0 + 60_000).status).toBe(429);
+      const burstAgain = proxyAt(pageReq("/", { headers }), t0 + PUBLIC_PAGE_BURST_WINDOW_MS);
+      expect(burstAgain.status).toBe(429);
+      expect(burstAgain.headers.get("retry-after")).toBe("10");
+    });
+  });
+
+  test("Next adapter extra event argument cannot break the limiter clock", () => {
+    withTrustEnv(() => {
+      expect(proxy.length).toBe(1);
+      const headers = identity("203.0.113.85");
+      const adapterCall = proxy as unknown as (request: Request, event: { waitUntil: () => void }) => Response;
+      for (let i = 0; i < PUBLIC_PAGE_BURST_MAX_REQUESTS; i++) {
+        const passed = adapterCall(pageReq(`/adapter-${i}`, { headers }), { waitUntil() {} });
+        expect(passed.status).toBe(200);
+        expect(passed.headers.get("x-middleware-next")).toBe("1");
+      }
+      const denied = adapterCall(pageReq("/adapter-over", { headers }), { waitUntil() {} });
+      expect(denied.status).toBe(429);
+      expect(denied.headers.get("x-middleware-next")).toBeNull();
+      expect(denied.headers.get("retry-after")).not.toBeNull();
     });
   });
 
   test("reset helper clears state", () => {
     withTrustEnv(() => {
       const headers = identity("203.0.113.83");
-      for (let i = 0; i < PUBLIC_PAGE_MAX_REQUESTS; i++) proxy(pageReq("/", { headers }));
+      for (let i = 0; i < PUBLIC_PAGE_BURST_MAX_REQUESTS; i++) proxy(pageReq("/", { headers }));
       expect(proxy(pageReq("/", { headers })).status).toBe(429);
       resetPublicTrafficGuardForTest();
       expect(proxy(pageReq("/", { headers })).headers.get("x-middleware-next")).toBe("1");
@@ -217,7 +316,7 @@ describe("public page sliding-window limiter", () => {
   test("skip list and non-GET/HEAD/API paths are not counted", () => {
     withTrustEnv(() => {
       const headers = identity("203.0.113.84");
-      for (let i = 0; i < PUBLIC_PAGE_MAX_REQUESTS; i++) proxy(pageReq("/", { headers }));
+      for (let i = 0; i < PUBLIC_PAGE_BURST_MAX_REQUESTS; i++) proxy(pageReq("/", { headers }));
       expect(proxy(pageReq("/", { headers })).status).toBe(429);
       for (const [path, method] of [
         ["/_next/static/chunk.js", "GET"],
@@ -242,7 +341,7 @@ describe("public page sliding-window limiter", () => {
     delete process.env.CO_NEWBIZ_TRUST_PROXY_HEADERS;
     delete process.env.CO_NEWBIZ_EDGE_SECRET;
     try {
-      for (let i = 0; i < PUBLIC_PAGE_MAX_REQUESTS; i++) {
+      for (let i = 0; i < PUBLIC_PAGE_BURST_MAX_REQUESTS; i++) {
         const res = proxy(
           pageReq(`/p-${i}`, {
             headers: {
@@ -276,7 +375,7 @@ describe("public page sliding-window limiter", () => {
       });
     withTrustEnv(() => {
       const t = 5_000;
-      const opts = { max: 2, windowMs: 1000 };
+      const opts = { burstWindowMs: 1000, burstMax: 2, sustainedWindowMs: 1000, sustainedMax: 1000 };
       expect(checkPublicPageTraffic(make("203.0.113.90"), t, opts)).toEqual({ allowed: true });
       expect(checkPublicPageTraffic(make("203.0.113.90"), t, opts)).toEqual({ allowed: true });
       for (let i = 0; i < 500; i++) {
@@ -292,6 +391,78 @@ describe("public page sliding-window limiter", () => {
     });
   });
 
+  test("burst window denies at its max and Retry-After counts from oldest burst hit", () => {
+    const make = (ip: string) =>
+      new Request("http://localhost/page", {
+        headers: { "cf-connecting-ip": ip, ...edgeHeaders({}) },
+      });
+    withTrustEnv(() => {
+      const t = 1_000_000;
+      for (let i = 0; i < PUBLIC_PAGE_BURST_MAX_REQUESTS; i++) {
+        expect(checkPublicPageTraffic(make("203.0.113.120"), t)).toEqual({ allowed: true });
+      }
+      const deniedAtT = checkPublicPageTraffic(make("203.0.113.120"), t);
+      expect(deniedAtT).toEqual({ allowed: false, retryAfterSeconds: 10 });
+      const deniedMid = checkPublicPageTraffic(make("203.0.113.120"), t + 4_500);
+      expect(deniedMid).toEqual({ allowed: false, retryAfterSeconds: 6 });
+      // Oldest 10 s burst hit leaves; sustained count is only 120 (< 1200).
+      expect(checkPublicPageTraffic(make("203.0.113.120"), t + PUBLIC_PAGE_BURST_WINDOW_MS)).toEqual({
+        allowed: true,
+      });
+    });
+  });
+
+  test("default sustained window denies past 1200/60s and Retry-After counts from oldest hit", () => {
+    const make = (ip: string) =>
+      new Request("http://localhost/page", {
+        headers: { "cf-connecting-ip": ip, ...edgeHeaders({}) },
+      });
+    withTrustEnv(() => {
+      const t = 2_000_000;
+      // High burstMax isolates the default sustained window (1200 / 60 s).
+      const opts = { burstMax: 1_000_000 };
+      for (let i = 0; i < PUBLIC_PAGE_SUSTAINED_MAX_REQUESTS; i++) {
+        expect(checkPublicPageTraffic(make("203.0.113.121"), t, opts)).toEqual({ allowed: true });
+      }
+      expect(publicTrafficGuardHitsForTest("203.0.113.121")).toBe(PUBLIC_PAGE_SUSTAINED_MAX_REQUESTS);
+      expect(checkPublicPageTraffic(make("203.0.113.121"), t, opts)).toEqual({
+        allowed: false,
+        retryAfterSeconds: 60,
+      });
+      expect(checkPublicPageTraffic(make("203.0.113.121"), t + 30_000, opts)).toEqual({
+        allowed: false,
+        retryAfterSeconds: 30,
+      });
+      expect(publicTrafficGuardHitsForTest("203.0.113.121")).toBe(PUBLIC_PAGE_SUSTAINED_MAX_REQUESTS);
+      expect(checkPublicPageTraffic(make("203.0.113.121"), t + PUBLIC_PAGE_SUSTAINED_WINDOW_MS, opts)).toEqual({
+        allowed: true,
+      });
+      expect(publicTrafficGuardHitsForTest("203.0.113.121")).toBe(1);
+    });
+  });
+
+  test("sustained window denies traffic spread below the burst ceiling", () => {
+    const make = (ip: string) =>
+      new Request("http://localhost/page", {
+        headers: { "cf-connecting-ip": ip, ...edgeHeaders({}) },
+      });
+    withTrustEnv(() => {
+      const opts = { burstWindowMs: 1000, burstMax: 100, sustainedWindowMs: 5000, sustainedMax: 5 };
+      for (let i = 0; i < 3; i++) {
+        expect(checkPublicPageTraffic(make("203.0.113.122"), 0, opts)).toEqual({ allowed: true });
+      }
+      // A later burst-window batch stays under burstMax=100 but reaches sustainedMax=5.
+      expect(checkPublicPageTraffic(make("203.0.113.122"), 1100, opts)).toEqual({ allowed: true });
+      expect(checkPublicPageTraffic(make("203.0.113.122"), 1100, opts)).toEqual({ allowed: true });
+      const denied = checkPublicPageTraffic(make("203.0.113.122"), 1200, opts);
+      expect(denied).toEqual({ allowed: false, retryAfterSeconds: 4 });
+      expect(publicTrafficGuardHitsForTest("203.0.113.122")).toBe(5);
+      // At t=5000 the three t=0 hits leave the 5 s sustained window.
+      expect(checkPublicPageTraffic(make("203.0.113.122"), 5000, opts)).toEqual({ allowed: true });
+      expect(publicTrafficGuardHitsForTest("203.0.113.122")).toBe(3);
+    });
+  });
+
   test("bounded map: maxKeys caps tracked keys and extra identities share one overflow bucket", () => {
     const make = (ip: string) =>
       new Request("http://localhost/page", {
@@ -299,7 +470,7 @@ describe("public page sliding-window limiter", () => {
       });
     withTrustEnv(() => {
       const t = 10_000;
-      const opts = { max: 2, maxKeys: 1, windowMs: 1000 };
+      const opts = { burstWindowMs: 1000, burstMax: 2, sustainedWindowMs: 1000, sustainedMax: 1000, maxKeys: 1 };
       expect(checkPublicPageTraffic(make("203.0.113.100"), t, opts)).toEqual({ allowed: true });
       expect(checkPublicPageTraffic(make("203.0.113.100"), t, opts)).toEqual({ allowed: true });
       expect(publicTrafficGuardTrackedKeysForTest()).toBe(1);
@@ -327,7 +498,7 @@ describe("public page sliding-window limiter", () => {
       });
     withTrustEnv(() => {
       const t = 20_000;
-      const opts = { max: 2, maxKeys: 1, windowMs: 1000 };
+      const opts = { burstWindowMs: 1000, burstMax: 2, sustainedWindowMs: 1000, sustainedMax: 1000, maxKeys: 1 };
       expect(checkPublicPageTraffic(make("203.0.113.110"), t, opts)).toEqual({ allowed: true });
       expect(checkPublicPageTraffic(make("203.0.113.110"), t, opts)).toEqual({ allowed: true });
       expect(publicTrafficGuardTrackedKeysForTest()).toBe(1);
