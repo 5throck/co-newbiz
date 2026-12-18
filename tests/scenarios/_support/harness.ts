@@ -215,6 +215,9 @@ export async function startApp(name: string, opts: StartOptions = {}): Promise<T
       WEB_SEARCH_DDG_ENABLED: "false",
       NEXT_TELEMETRY_DISABLED: "1",
       PORT: String(port),
+      // Bound the HTTP request-receive phase (stalled uploads) like dev/prod:
+      // design 2026-12-19-web-assessment-final-residuals §1.
+      BUN_OPTIONS: `--preload ${join(WEB_DIR, "lib", "http-timeout-preload.cjs")}`,
     },
     stdout: "pipe",
     stderr: "pipe",

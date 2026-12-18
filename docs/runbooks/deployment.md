@@ -225,6 +225,8 @@ The container reads `.env.prod` (compose `env_file`), **not** the root `.env`. C
 | `CO_NEWBIZ_TRUST_PROXY_HEADERS` | Makes `CF-Connecting-IP` the trusted client identity for rate limiting and lockout (auth, OAuth registration, share-link lookup). **Precondition**: the origin port stays loopback-bound (`127.0.0.1:7749`) and is reachable only through the Cloudflare tunnel; otherwise a direct caller could spoof the header. Requires `CO_NEWBIZ_EDGE_SECRET` — with the secret unset or the edge header missing, every caller shares one fail-closed bucket (limits still hold, but also throttle legitimate callers together). | `cloudflare` \| unset | unset | Always in production behind the tunnel (set in `.env.prod`) |
 | `CO_NEWBIZ_EDGE_SECRET` | Authenticates the Cloudflare edge. The zone's Transform Rule adds `X-Co-Newbiz-Edge: <this value>` to every proxied request; `CF-Connecting-IP` is honoured only when that header matches (timing-safe). **Deployment precondition**: the Transform Rule is live and its value equals this secret. **If unmet**: the app fails closed to the single `untrusted-direct` bucket — no bypass, but all clients share the limit. Rotate the rule and this value together. | 64 hex chars (`openssl rand -hex 32`) | unset | Production behind the tunnel, whenever `CO_NEWBIZ_TRUST_PROXY_HEADERS=cloudflare` |
 | `CO_NEWBIZ_ALLOWED_DEV_ORIGINS` | Dev server HMR hostnames. | bare hostnames/IPs | built-in list | Development only (root `.env`); ignored in production |
+| `CO_NEWBIZ_REQUEST_TIMEOUT_MS` | Request-receive timeout bound for stalled uploads, enforced by the `node:http` preload (`app/web-next/lib/http-timeout-preload.cjs`, activated via `BUN_OPTIONS`). A request body not received within this bound gets a `408` JSON response, `Connection: close` and socket teardown. | positive integer (ms) | `15000` | Optional — tune only when slow upload routes need a different bound; invalid values fall back to the default |
+| `CO_NEWBIZ_HEADERS_TIMEOUT_MS` | HTTP headers receive timeout passed to native `server.headersTimeout` where supported (the preload's request-receive timer uses `CO_NEWBIZ_REQUEST_TIMEOUT_MS`). | positive integer (ms) | `10000` | Optional — tune only when needed; invalid values fall back to the default |
 
 The cookie-session CSRF check only compares the request Origin host with the Host header, so a new public hostname needs no app setting unless it calls `/api/mcp` from a browser.
 
@@ -342,6 +344,10 @@ docker compose up -d --force-recreate web   # plain docker restart replays the d
 
 ### Stalled request-body bounds (`body-timeout-probe`, T-20261208-011 addendum)
 
+**2026-12-19 update:** the request-receive timeout preload now bounds stalled uploads in dev
+and production (see the next subsection); the 2026-12-09 measurements below are preserved as
+the pre-fix baseline.
+
 The public-route guard (`app/web-next/lib/public-route-guards.ts`) races the body read against `DEFAULT_READ_TIMEOUT_MS = 5_000` and is documented to answer `408 request_timeout`. In the deployed container that guard cannot bound a stalled upload: Next's middleware materialises the request body **before** the Route Handler runs, so the timer in `readJsonBodyWithinLimits` / `readForm` never starts against a client that has stopped sending. Measured on 2026-12-09 against the deployed build:
 
 | Target | Request shape | What actually happens | What bounds it |
@@ -350,18 +356,37 @@ The public-route guard (`app/web-next/lib/public-route-guards.ts`) races the bod
 | `https://newbiz.bizknights.org/api/auth/login` | same, fully stalled | connection reset at **~15.2 s** (`read ECONNRESET`), no HTTP status; reproducible 4/4 runs | the edge itself (mechanism inferred: an edge idle limit; no app code ran) |
 | the same, with `--drip-ms 1000` | 1 byte/s keeps the upload visibly alive | still held, no answer, at **150 s** | none observed within 150 s |
 
-The earlier retest's edge figure (~100 s → `524`) does not reproduce in the stalled-upload shape: a `524` bounds a **completed** request whose origin response is slow, not an upload still in progress. Do not cite the 5 s guard as slow-upload protection in a middleware-bearing deployment — a socket-level bound in front of Next is a separate decision (T-20261208-011).
+The earlier retest's edge figure (~100 s → `524`) does not reproduce in the stalled-upload shape: a `524` bounds a **completed** request whose origin response is slow, not an upload still in progress. Do not cite the 5 s guard as slow-upload protection in a middleware-bearing deployment — a socket-level bound in front of Next is a separate decision (T-20261208-011). That socket-level bound is now implemented in-process by the 2026-12-19 request-receive preload (see the next subsection).
 
 **Reproduce** (read-only: the body is never completed, so no handler runs and no row is written):
 
 ```bash
 bun scripts/co-newbiz/body-timeout-probe.ts                      # origin, 7 s stall
-bun scripts/co-newbiz/body-timeout-probe.ts --stall-ms 20000     # still no 408
+bun scripts/co-newbiz/body-timeout-probe.ts --stall-ms 20000     # historical pre-fix: still no 408
 bun scripts/co-newbiz/body-timeout-probe.ts --url https://newbiz.bizknights.org/api/auth/login
 bun scripts/co-newbiz/body-timeout-probe.ts --url https://newbiz.bizknights.org/api/auth/login --drip-ms 1000 --stall-ms 150000
 ```
 
 One JSON line per run (`ts`, `target`, `declared_body_bytes`, `sent_body_bytes`, `stall_ms`, `grace_ms`, `drip_ms`, `outcome`, `http_status`, `elapsed_ms`, `detail`). Outcomes: `guard_408` (the documented guard really fired), `early_response`, `bare_400_after_half_close`, `response_after_half_close`, `peer_reset`, `peer_closed_no_response`, `no_response`, `connect_failed`. Exit 0 for any completed measurement; exit 2 for a usage error (no JSON line).
+
+### Request-receive timeout bound and client version scrub (2026-12-19)
+
+The final residual hardening (design `2026-12-19-web-assessment-final-residuals-design`) adds:
+
+- **Stalled-upload bound.** `app/web-next/lib/http-timeout-preload.cjs` patches `node:http` server creation process-wide. `CO_NEWBIZ_REQUEST_TIMEOUT_MS` (default `15000`) and `CO_NEWBIZ_HEADERS_TIMEOUT_MS` (default `10000`) are also set as native server properties where supported; because Bun ignores them for stalled bodies, a `request`-event timer cleared only when the request body receive phase completes (`end`/`aborted`/`error`/`close`, not response finish) enforces the bound and answers `408` JSON with `Connection: close` plus socket teardown. Long streaming responses are not cut once the request body is received. The preload is activated by `BUN_OPTIONS="--preload ./lib/http-timeout-preload.cjs"` in the `app/web-next` `dev`/`start` scripts, `ENV BUN_OPTIONS="--preload /repo/app/web-next/lib/http-timeout-preload.cjs"` in `docker/Dockerfile`, and the scenario harness spawned-server environment.
+- **Client framework version scrub.** `app/web-next/lib/next-version-scrub-loader.cjs` is registered in `next.config.ts` `turbopack.rules` for browser modules under `node_modules/{next,react,react-dom}` and replaces exact Next/React/React-canary version literals with `0.0.0` in dev and production client chunks (symbol keys consistent; larger numbers such as `16.5.10`, `116.5.1`, `v16.5.1` preserved). Dev source maps (`.js.map`) may still contain original versions in `sourcesContent` (dev-only residual; production emitted no matching maps). The `/.well-known` issuer hostname remains OAuth-spec-required.
+
+**Verify**:
+
+```bash
+# Stalled upload must now yield a bounded outcome (not no_response past the bound)
+bun scripts/co-newbiz/body-timeout-probe.ts --url http://127.0.0.1:7748/api/auth/login --stall-ms 20000
+bun scripts/co-newbiz/body-timeout-probe.ts --url http://127.0.0.1:7749/api/auth/login --stall-ms 20000
+# Exact Next/React versions in built client chunks: expect no matches
+grep -rE '16\.5\.1|19\.3\.1|19\.3\.0-canary' app/web-next/.next/static app/web-next/.next/dev/static 2>/dev/null || echo "no exact version literals"
+```
+
+Because `--stall-ms 20000` exceeds the default 15000 ms bound, the probe on dev/prod must return a bounded outcome (`408`/peer close/reset), never `no_response` past the bound. Dev source maps may still contain the original versions in `sourcesContent`.
 
 ## 9. Scheduler (Minute-Tick)
 

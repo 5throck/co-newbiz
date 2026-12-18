@@ -220,6 +220,8 @@ curl -sI https://newbiz.bizknights.org/ | head -1
 | `CO_NEWBIZ_TRUST_PROXY_HEADERS` | `CF-Connecting-IP`를 속도 제한·계정 잠금의 신뢰 클라이언트 식별자로 사용합니다(auth, OAuth 등록, 공유 링크 조회). **전제**: origin 포트가 루프백(`127.0.0.1:7749`)에만 바인딩되고 Cloudflare 터널로만 도달해야 합니다. 그렇지 않으면 직접 접속한 호출자가 헤더를 위조할 수 있습니다. `CO_NEWBIZ_EDGE_SECRET`이 필요합니다 — 시크릿이 없거나 엣지 헤더가 없으면 모든 호출자가 하나의 fail-closed 버킷을 공유합니다(제한은 유지되지만 정상 호출자도 함께 제한). | `cloudflare` \| 미설정 | 미설정 | 터널 뒤 운영에서는 항상(`.env.prod`에 설정) |
 | `CO_NEWBIZ_EDGE_SECRET` | Cloudflare 엣지를 인증합니다. 존의 Transform Rule이 모든 프록시 요청에 `X-Co-Newbiz-Edge: <이 값>`을 추가하고, 앱은 이 헤더가 시크릿과 일치(타이밍 안전 비교)할 때만 `CF-Connecting-IP`를 신뢰합니다. **배포 전제**: Transform Rule이 살아 있고 그 값이 이 시크릿과 같아야 합니다. **충족되지 않으면**: 앱이 단일 `untrusted-direct` 버킷으로 fail-closed — 우회는 없지만 모든 클라이언트가 제한을 공유합니다. 규칙과 이 값을 함께 회전하십시오. | 64 hex 문자(`openssl rand -hex 32`) | 미설정 | `CO_NEWBIZ_TRUST_PROXY_HEADERS=cloudflare`인 터널 뒤 운영 |
 | `CO_NEWBIZ_ALLOWED_DEV_ORIGINS` | 개발 서버 HMR 호스트명. | 스킴 없는 호스트명/IP | 내장 목록 | 개발 전용(루트 `.env`), 운영에서는 무시 |
+| `CO_NEWBIZ_REQUEST_TIMEOUT_MS` | `node:http` 프리로드(`app/web-next/lib/http-timeout-preload.cjs`, `BUN_OPTIONS`로 활성화)가 멈춘 업로드에 적용하는 요청 수신 시간 제한. 이 시간 안에 요청 본문이 도착하지 않으면 `408` JSON 응답, `Connection: close`, 소켓 종료를 반환합니다. | 양의 정수(ms) | `15000` | 선택 — 느린 업로드 경로에 다른 상한이 필요할 때만 조정; 잘못된 값은 기본값으로 폴백 |
+| `CO_NEWBIZ_HEADERS_TIMEOUT_MS` | 지원되는 경우 네이티브 `server.headersTimeout`에 전달되는 HTTP 헤더 수신 시간 제한(프리로드의 요청 수신 타이머는 `CO_NEWBIZ_REQUEST_TIMEOUT_MS` 사용). | 양의 정수(ms) | `10000` | 선택 — 필요할 때만 조정; 잘못된 값은 기본값으로 폴백 |
 
 쿠키 세션 CSRF 검사는 요청 Origin의 호스트와 Host 헤더만 비교하므로 새 공개 호스트명은 브라우저에서 `/api/mcp`를 호출하지 않는 한 앱 설정이 필요 없습니다.
 
@@ -330,6 +332,8 @@ docker compose up -d --force-recreate web   # 단순 docker restart는 죽은 �
 
 ### 멈춘 요청 본문의 실제 경계 (`body-timeout-probe`, T-20261208-011 추가 기록)
 
+**2026-12-19 갱신:** 요청 수신 시간 제한 프리로드가 이제 dev와 운영 모두에서 멈춘 업로드에 상한을 둡니다(다음 하위 절 참조). 아래 2026-12-09 측정값은 수정 전 기준선으로 보존합니다.
+
 공개 경로 가드(`app/web-next/lib/public-route-guards.ts`)는 본문 읽기를 `DEFAULT_READ_TIMEOUT_MS = 5_000`과 경쟁시키고 `408 request_timeout`을 반환하도록 문서화되어 있습니다. 그러나 배포된 컨테이너에서 이 가드는 멈춘 업로드를 제한하지 못합니다. Next의 미들웨어가 Route Handler가 실행되기 **전에** 요청 본문을 물질화하기 때문에, 전송을 멈춘 클라이언트에 대해서는 `readJsonBodyWithinLimits` / `readForm`의 타이머가 아예 시작되지 않습니다. 2026-12-09에 배포 빌드를 상대로 측정한 결과:
 
 | 대상 | 요청 형태 | 실제로 일어나는 일 | 경계를 짓는 것 |
@@ -338,18 +342,37 @@ docker compose up -d --force-recreate web   # 단순 docker restart는 죽은 �
 | `https://newbiz.bizknights.org/api/auth/login` | 같은 요청, 완전 정지 | **~15.2초**에 연결 리셋(`read ECONNRESET`), HTTP 상태 없음. 4회 모두 재현 | 엣지 자체(메커니즘은 추정: 엣지 유휴 한도. 앱 코드는 실행되지 않음) |
 | 위와 같되 `--drip-ms 1000` | 1바이트/초로 업로드를 살아 있게 유지 | **150초**에도 응답 없이 연결 유지 | 150초 안에는 관측된 경계 없음 |
 
-이전 재시험의 엣지 수치(~100초 → `524`)는 멈춘 업로드 형태에서는 재현되지 않습니다. `524`는 **완료된** 요청의 origin 응답이 느릴 때의 경계이지, 진행 중인 업로드의 경계가 아닙니다. 미들웨어가 본문을 미리 물질화하는 배포에서 5초 가드를 느린 업로드 방어로 인용하지 마십시오 — Next 앞단의 소켓 수준 경계는 별도 결정입니다(T-20261208-011).
+이전 재시험의 엣지 수치(~100초 → `524`)는 멈춘 업로드 형태에서는 재현되지 않습니다. `524`는 **완료된** 요청의 origin 응답이 느릴 때의 경계이지, 진행 중인 업로드의 경계가 아닙니다. 미들웨어가 본문을 미리 물질화하는 배포에서 5초 가드를 느린 업로드 방어로 인용하지 마십시오 — Next 앞단의 소켓 수준 경계는 별도 결정입니다(T-20261208-011). 그 소켓 수준 경계는 이제 2026-12-19 요청 수신 프리로드가 프로세스 안에서 구현합니다(다음 하위 절 참조).
 
 **재현**(읽기 전용: 본문을 끝까지 보내지 않으므로 핸들러가 실행되지 않고 어떤 행도 기록되지 않습니다):
 
 ```bash
 bun scripts/co-newbiz/body-timeout-probe.ts                      # origin, 7초 정지
-bun scripts/co-newbiz/body-timeout-probe.ts --stall-ms 20000     # 그래도 408 없음
+bun scripts/co-newbiz/body-timeout-probe.ts --stall-ms 20000     # 2026-12-19 이전 기준: 그래도 408 없음
 bun scripts/co-newbiz/body-timeout-probe.ts --url https://newbiz.bizknights.org/api/auth/login
 bun scripts/co-newbiz/body-timeout-probe.ts --url https://newbiz.bizknights.org/api/auth/login --drip-ms 1000 --stall-ms 150000
 ```
 
 실행마다 JSON 한 줄(`ts`, `target`, `declared_body_bytes`, `sent_body_bytes`, `stall_ms`, `grace_ms`, `drip_ms`, `outcome`, `http_status`, `elapsed_ms`, `detail`). 결과 값: `guard_408`(문서화된 가드가 실제로 발동), `early_response`, `bare_400_after_half_close`, `response_after_half_close`, `peer_reset`, `peer_closed_no_response`, `no_response`, `connect_failed`. 측정이 끝나면 종료 코드 0, 사용법 오류면 2(JSON 줄 없음).
+
+### 요청 수신 시간 제한과 클라이언트 버전 스크럽 (2026-12-19)
+
+최종 잔여 강화(설계 `2026-12-19-web-assessment-final-residuals-design`)는 다음을 추가합니다:
+
+- **멈춘 업로드 상한.** `app/web-next/lib/http-timeout-preload.cjs`가 프로세스 전역에서 `node:http` 서버 생성을 패치합니다. `CO_NEWBIZ_REQUEST_TIMEOUT_MS`(기본 `15000`)와 `CO_NEWBIZ_HEADERS_TIMEOUT_MS`(기본 `10000`)는 지원되는 경우 네이티브 서버 속성으로도 설정됩니다. Bun은 멈춘 본문에 대해 이를 무시하므로, 요청 본문 수신 단계가 끝날 때(`end`/`aborted`/`error`/`close`, 응답 완료 시가 아님)만 해제되는 `request` 이벤트 타이머가 동작해 `408` JSON + `Connection: close`와 소켓 종료를 반환합니다. 요청 본문이 수신된 뒤의 장시간 스트리밍 응답은 잘리지 않습니다. 프리로드는 `app/web-next` `dev`/`start` 스크립트의 `BUN_OPTIONS="--preload ./lib/http-timeout-preload.cjs"`, `docker/Dockerfile`의 `ENV BUN_OPTIONS="--preload /repo/app/web-next/lib/http-timeout-preload.cjs"`, 시나리오 하네스가 띄우는 서버 환경의 `BUN_OPTIONS`로 활성화됩니다.
+- **클라이언트 프레임워크 버전 스크럽.** `app/web-next/lib/next-version-scrub-loader.cjs`가 `next.config.ts` `turbopack.rules`에 `node_modules/{next,react,react-dom}` 아래 브라우저 모듈용으로 등록되어, 개발·운영 클라이언트 청크의 정확한 Next/React/React-canary 버전 리터럴을 `0.0.0`으로 교체합니다(심볼 키 일관성 유지; `16.5.10`/`116.5.1`/`v16.5.1` 같은 더 큰 숫자는 보존). 개발 소스맵(`.js.map`)의 `sourcesContent`에는 원래 버전이 남을 수 있음(개발 전용 잔여; 운영 빌드에는 일치하는 맵이 없었음). `/.well-known` issuer 호스트명은 OAuth 스펙상 필수로 남습니다.
+
+**검증**:
+
+```bash
+# 멈춘 업로드는 이제 상한 안에서 종료되는 결과를 반환해야 함(상한을 넘긴 no_response 없음)
+bun scripts/co-newbiz/body-timeout-probe.ts --url http://127.0.0.1:7748/api/auth/login --stall-ms 20000
+bun scripts/co-newbiz/body-timeout-probe.ts --url http://127.0.0.1:7749/api/auth/login --stall-ms 20000
+# 빌드된 클라이언트 청크의 정확한 Next/React 버전: 일치 없음 기대
+grep -rE '16\.5\.1|19\.3\.1|19\.3\.0-canary' app/web-next/.next/static app/web-next/.next/dev/static 2>/dev/null || echo "no exact version literals"
+```
+
+`--stall-ms 20000`은 기본 15000ms 상한보다 길므로, dev/prod 모두에서 프로브가 상한을 넘긴 `no_response`가 아닌 상한 안에서 종료되는 결과(`408`/피어 종료/리셋)를 반환해야 합니다. 개발 서버의 소스맵(`.js.map`)에는 원래 버전이 `sourcesContent`에 남을 수 있습니다.
 
 ## 9. 스케줄러 (분 틱)
 

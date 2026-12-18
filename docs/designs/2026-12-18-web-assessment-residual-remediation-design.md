@@ -5,6 +5,7 @@
 - **Assessment**: security assessment report v12 (engagement `37ff0dbe-0563-48e8-95e3-81faa3073b7a`)
 - **Scope**: co-newbiz Next.js web application (`app/web-next`), public/unauthenticated surfaces — dev `127.0.0.1:7748` and production container `127.0.0.1:7749`
 - **Follow-up to**: `2026-12-08-web-assessment-remediation-design.md`, `2026-12-08-web-followup-hardening-design.md`
+- **Superseded in part by**: `2026-12-19-web-assessment-final-residuals-design.md` (FIND-0015 stalled-upload socket bound, FIND-0018 client bundle framework version scrub)
 
 ## Context
 
@@ -15,7 +16,9 @@ container is stale:
   in `lib/public-route-guards.ts`, and the share-limiter limb is fixed in current code, but the
   unbounded public SSR `GET /` (~676 KB, `no-store`) under ~600 concurrent requests degraded
   health. The 5 s handler read timeout cannot bound a stalled upload because Next materializes
-  the body before handler dispatch — a recorded residual, not resolved here.
+  the body before handler dispatch — a recorded residual, not resolved here; the socket-level
+  receive bound is implemented by the `2026-12-19-web-assessment-final-residuals-design.md`
+  request-receive timeout preload.
 - **FIND-0031** — Next.js `/_next/image` accepts a backslash URL (`/\host/path`) that bypasses
   the remote image allowlist (SSRF). Live probes on dev `127.0.0.1:7748` and prod
   `127.0.0.1:7749` still reach the optimizer via
@@ -33,7 +36,9 @@ container is stale:
   against the deployed artifact.
 - **FIND-0018** — low severity, documented residual: `poweredByHeader: false` already removes
   `X-Powered-By`; client bundle Next/React version strings and the `/.well-known` issuer
-  hostname are framework/OAuth-spec-inherent.
+  hostname are framework/OAuth-spec-inherent. The client bundle framework version literals are
+  scrubbed to `0.0.0` by the `2026-12-19-web-assessment-final-residuals-design.md` Turbopack
+  loader; the `/.well-known` issuer hostname remains the accepted OAuth-spec residual.
 
 ## Decisions
 
@@ -123,7 +128,9 @@ wayfinding e2e) fits the 120/10 s burst and 1200/60 s sustained budgets. A 600-r
 concurrent SSR burst is capped at 120 in the first 10 s (480 rejected), closing the FIND-0015
 SSR limb. This bounds the unbounded-SSR limb only. Handler body-size/concurrency guards are
 unchanged, and the stalled-upload limitation remains the recorded risk acceptance below — the
-page limiter is not claimed to bound stalled uploads.
+page limiter is not claimed to bound stalled uploads. The socket-level receive bound is
+supplied by the `2026-12-19-web-assessment-final-residuals-design.md` request-receive preload
+(`CO_NEWBIZ_REQUEST_TIMEOUT_MS` default 15000 ms; 408 JSON + `Connection: close`).
 
 ### 4. Verify fixed findings and redeploy both targets
 
@@ -139,13 +146,17 @@ repeat the report v12 probes against both.
 `poweredByHeader: false` remains in `next.config.ts` and removes `X-Powered-By`. Client bundle
 Next/React version strings and the `/.well-known` issuer hostname (required by OAuth metadata)
 are framework/spec-inherent and accepted as low-severity residual; they are recorded here and
-not silently ignored.
+not silently ignored. Superseded in part by
+`2026-12-19-web-assessment-final-residuals-design.md` §2: exact Next/React version literals in
+client chunks are scrubbed to `0.0.0` (dev source maps may still carry original versions in
+`sourcesContent`), while the `/.well-known` issuer hostname remains the accepted OAuth-spec
+residual.
 
 ## Risks and acceptances
 
 | Item | Rationale |
 |---|---|
-| Stalled upload is still not bounded by the handler 408 | Next materializes the body before the Route Handler runs; the HTTP layer bounds half-closed bodies (`400`) and the Cloudflare edge resets a fully stalled body at ~15 s (1-byte/s drip measured unbounded past 150 s on 2026-12-09). Unchanged from the 2026-12-08 acceptance; a socket-level bound is a separate decision. The new page limiter does not change this. |
+| Stalled upload is still not bounded by the handler 408 (2026-12-18 state; addressed 2026-12-19) | Next materializes the body before the Route Handler runs; the HTTP layer bounds half-closed bodies (`400`) and the Cloudflare edge resets a fully stalled body at ~15 s (1-byte/s drip measured unbounded past 150 s on 2026-12-09). Unchanged from the 2026-12-08 acceptance; a socket-level bound is a separate decision. The new page limiter does not change this. **Addressed by `2026-12-19-web-assessment-final-residuals-design.md`:** the `http-timeout-preload.cjs` request-receive timer enforces `CO_NEWBIZ_REQUEST_TIMEOUT_MS` (default 15000 ms) with 408 JSON + `Connection: close` + socket teardown. |
 | Page limiter is in-memory, per-process and resets on restart | Single production container today; a restart widens both windows. Same acceptance as the other in-memory limiters (DEC-20261111-02). |
 | Fail-closed identity shares one 120/10 s + 1200/60 s page budget | If `CO_NEWBIZ_TRUST_PROXY_HEADERS`/`CO_NEWBIZ_EDGE_SECRET` or the Cloudflare Transform Rule is missing, all callers share the untrusted bucket and legitimate page loads can be throttled together. This is the existing documented fail-closed deployment precondition, not a bypass. |
 | Page limiter counts non-API static paths outside the skip list (e.g. `public/` images) | The skip list covers only the known framework/health paths; counting other static assets toward the page budget is conservative. Tune constants or extend the skip list only through a documented change. |
@@ -217,4 +228,7 @@ Findings close only against a passing co-security retest; this design implements
 remediation and the deploy update but does not declare any FIND-00xx closed. Report v12's
 status rows are stale because production ran the 2026-12-12 image; refresh after both dev and
 prod carry the new build and the bounded retest runs. No schema, migration, or new environment
-variable is introduced.
+variable is introduced. The two follow-up residuals from this round — the stalled-upload
+socket-level receive bound and the client bundle framework version scrub — are recorded in
+`docs/designs/2026-12-19-web-assessment-final-residuals-design.md`; the `/.well-known` issuer
+hostname remains an accepted OAuth-spec residual.

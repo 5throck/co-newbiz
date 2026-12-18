@@ -66,6 +66,9 @@ LABEL org.opencontainers.image.description="co-newbiz web + API (Next.js on Bun)
 ARG CO_NEWBIZ_REVISION=unknown
 LABEL org.opencontainers.image.revision=${CO_NEWBIZ_REVISION}
 ENV NODE_ENV=production
+# Bound the HTTP request-receive phase (stalled uploads) on every server the
+# runtime creates — design 2026-12-19-web-assessment-final-residuals §1.
+ENV BUN_OPTIONS="--preload /repo/app/web-next/lib/http-timeout-preload.cjs"
 # Boot applies pending migrations and bootstraps the first admin account
 # automatically (app/web-next/instrumentation.ts). Do NOT point
 # CO_NEWBIZ_DB_PATH outside the repo layout: db/client.ts derives DB_DIR
