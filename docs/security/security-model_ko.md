@@ -55,6 +55,10 @@ counterpart: security-model.md
 - 평문 비밀번호는 오류 메시지나 감사 로그 페이로드를 포함하여 절대 로깅하지 않음.
 - 비밀번호 재설정: 관리자가 임시 비밀번호 설정 → `must_change_password=1` + 기존 세션 폐기 → 사용자가 다른 작업 전에 전체 화면 변경 플로우를 강제 통과 → 새 비밀번호를 `password_history`와 대조.
 - N회 실패 후 계정 잠금; 세션은 서버 측(DB)에 저장되어 강제 종료 가능.
+- 공개 엣지·브라우저 통제(설계 `2026-12-18-web-assessment-residual-remediation-design`):
+  - `/_next/image*`는 프록시에서 404 JSON 응답으로 차단(접두사 일치로 `/_next/imageX`, 하위 경로, 인코딩 변형 포함); `images.unoptimized: true`로 Next 자체 최적화 핸들러가 최적화 전에 404를 반환(FIND-0031). `next/image` 사용처는 없음.
+  - 공개 OAuth/well-known 엔드포인트(`/api/oauth/register`, `/api/oauth/token`, `/api/oauth/revoke`, `/.well-known/*`)는 명시적 CORS origin 허용 목록(`CO_NEWBIZ_PUBLIC_ORIGIN` + `CO_NEWBIZ_MCP_ALLOWED_ORIGINS`)을 사용: 허용된 요청 `Origin`은 정규화된 값으로 반환되고 모든 응답에 `Vary: Origin`이 붙으며 `Access-Control-Allow-Origin: *`와 `Access-Control-Allow-Credentials`는 절대 내보내지 않음; 비브라우저 클라이언트(`Origin` 없음)는 영향 없음(FIND-0032).
+  - 공개 페이지/RSC 요청(비 API `GET`/`HEAD`)은 프록시에서 신뢰된 클라이언트 식별자당 120회/60초로 속도 제한(`resolveClientIdentity`, 엣지 신뢰가 없으면 fail-closed 공유 버킷)되고 429와 `Retry-After`를 반환; 정적 자산, `favicon.ico`, `/_next/image*`, `/api/health`는 건너뜀(FIND-0015 SSR 부분).
 
 ## 5. 개인 데이터 최소화 (ADR-0039)
 

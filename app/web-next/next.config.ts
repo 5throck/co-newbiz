@@ -50,6 +50,10 @@ const nextConfig: NextConfig = {
   // Referrer-Policy, HSTS, Permissions-Policy) and no framework banner.
   // poweredByHeader=false removes `X-Powered-By: Next.js` (version disclosure);
   // the header set lives in lib/security-headers.ts so tests assert it directly.
+  // FIND-0031 (design 2026-12-18-web-assessment-residual-remediation §1):
+  // the app has no next/image usage; disabling the optimizer build-side is
+  // defense-in-depth behind the proxy's 404 block on /_next/image.
+  images: { unoptimized: true },
   poweredByHeader: false,
   async headers() {
     return securityHeaderRules();

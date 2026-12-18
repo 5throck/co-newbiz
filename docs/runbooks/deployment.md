@@ -220,7 +220,7 @@ The container reads `.env.prod` (compose `env_file`), **not** the root `.env`. C
 | Variable | Purpose | Format | Default | When to set |
 |---|---|---|---|---|
 | `CO_NEWBIZ_PUBLIC_ORIGIN` | Pins the OAuth issuer and the MCP resource identifier. Without it the origin comes from the request Host header, which a spoofed Host can change. | `https://host[:port]`, no path | unset | Always in production (boot logs a warning if unset or malformed) |
-| `CO_NEWBIZ_MCP_ALLOWED_ORIGINS` | Extra browser Origins allowed to call `/api/mcp`; the public origin is always allowed. | comma list of origins | empty | Only when a browser app on another origin calls `/api/mcp` |
+| `CO_NEWBIZ_MCP_ALLOWED_ORIGINS` | Extra browser Origins allowed to call `/api/mcp` and to receive CORS headers from the public OAuth endpoints (`/api/oauth/register`, `/api/oauth/token`, `/api/oauth/revoke`) and `/.well-known` metadata; the pinned public origin is always allowed. Include any browser-based MCP client origin other than the public origin; non-browser clients (no `Origin` header) are unaffected, and preflight `OPTIONS` never emits `Access-Control-Allow-Origin: *` or credentials. | comma list of origins | empty | Only when a browser app on another origin calls `/api/mcp` or the public OAuth endpoints |
 | `CO_NEWBIZ_OAUTH_REDIRECT_HOST_ALLOWLIST` | Hosts allowed as OAuth client redirect targets. | comma list of hosts | empty (https or loopback only) | Only for OAuth clients redirecting to other hosts |
 | `CO_NEWBIZ_TRUST_PROXY_HEADERS` | Makes `CF-Connecting-IP` the trusted client identity for rate limiting and lockout (auth, OAuth registration, share-link lookup). **Precondition**: the origin port stays loopback-bound (`127.0.0.1:7749`) and is reachable only through the Cloudflare tunnel; otherwise a direct caller could spoof the header. Requires `CO_NEWBIZ_EDGE_SECRET` — with the secret unset or the edge header missing, every caller shares one fail-closed bucket (limits still hold, but also throttle legitimate callers together). | `cloudflare` \| unset | unset | Always in production behind the tunnel (set in `.env.prod`) |
 | `CO_NEWBIZ_EDGE_SECRET` | Authenticates the Cloudflare edge. The zone's Transform Rule adds `X-Co-Newbiz-Edge: <this value>` to every proxied request; `CF-Connecting-IP` is honoured only when that header matches (timing-safe). **Deployment precondition**: the Transform Rule is live and its value equals this secret. **If unmet**: the app fails closed to the single `untrusted-direct` bucket — no bypass, but all clients share the limit. Rotate the rule and this value together. | 64 hex chars (`openssl rand -hex 32`) | unset | Production behind the tunnel, whenever `CO_NEWBIZ_TRUST_PROXY_HEADERS=cloudflare` |
@@ -243,6 +243,36 @@ The second condition is what T-20261208-007 item 1 added. The Cloudflare zone mu
 
 Rotate the secret by updating the Cloudflare rule and `.env.prod` together and recreating the container; a partial rotation fails closed, never open.
 
+### Public CORS allowlist, page rate limit and image endpoint (2026-12-18)
+
+- **CORS allowlist.** Public OAuth endpoints (`/api/oauth/register`, `/api/oauth/token`, `/api/oauth/revoke`) and the `/.well-known` metadata routes use a request-aware allowlist: `CO_NEWBIZ_PUBLIC_ORIGIN` plus `CO_NEWBIZ_MCP_ALLOWED_ORIGINS`. An allowed browser `Origin` is echoed (normalized, trailing slash stripped) in `Access-Control-Allow-Origin` with `Vary: Origin`; preflight `OPTIONS` returns 204 with allow methods/headers/max-age only for an allowed origin and never emits `Access-Control-Allow-Origin: *` or `Access-Control-Allow-Credentials`. `CO_NEWBIZ_MCP_ALLOWED_ORIGINS` must include any browser-based MCP client origin other than the pinned public origin. Non-browser clients (requests without an `Origin` header) are unaffected. Both `.env.prod` and the root `.env` already pin `CO_NEWBIZ_PUBLIC_ORIGIN` (value not reproduced here).
+- **Public page rate limit.** The proxy limits non-API `GET`/`HEAD` document/page requests (including Next.js App Router RSC/prefetch GETs) to 120 requests per 60 s per trusted client identity (`resolveClientIdentity`; fail-closed shared `untrusted-direct` bucket when edge trust is missing). Over-limit responses are 429 with `Retry-After`; `/_next/static/*`, `/favicon.ico`, `/_next/image*` and `/api/health` are not counted.
+- **Image optimizer.** `/_next/image*` (prefix match, including encoded variants) returns 404 at the proxy, and `next.config.ts` sets `images.unoptimized: true` so Next's optimizer handler returns 404 before optimization. The application has no `next/image` usage.
+
+**Verification (dev `127.0.0.1:7748` and prod `127.0.0.1:7749`):**
+
+```bash
+for base in http://127.0.0.1:7748 http://127.0.0.1:7749; do
+  # image optimizer blocked: expect 404
+  curl -s -o /dev/null -w "$base /_next/image -> %{http_code}\n" \
+    "$base/_next/image?url=%2F%5Chost.docker.internal%3A7749%2Fapi%2Fhealth&w=640&q=75"
+  # denied browser origin: expect no access-control-allow-origin (never *)
+  curl -s -i -X OPTIONS -H "Origin: https://evil.example" "$base/api/oauth/register" \
+    | grep -i "^access-control-allow-origin:" || echo "$base denied origin: no ACAO"
+  # allowed origin: expect access-control-allow-origin echo + vary: Origin
+  curl -s -i -X OPTIONS -H "Origin: https://newbiz.bizknights.org" \
+    "$base/api/oauth/register" | grep -iE "^(access-control-allow-origin|vary):"
+  # framework banner absent: expect no output
+  curl -s -I "$base/" | grep -i "^x-powered-by:" || echo "$base x-powered-by absent"
+done
+```
+
+Checklist on both targets:
+
+1. `/_next/image?url=%2F%5Chost.docker.internal%3A7749%2Fapi%2Fhealth...` returns `404`.
+2. OAuth `OPTIONS` and `POST` with `Origin: https://evil.example` carry no `Access-Control-Allow-Origin: *` (no allow-origin header); an allowlisted origin echoes (normalized) with `Vary: Origin`; no `Access-Control-Allow-Credentials`.
+3. `X-Powered-By` is absent on responses.
+4. A bounded page burst over 120 requests within 60 s from one identity returns `429` with `Retry-After` while `GET /api/health` stays `200`; normal single-user navigation (including RSC/prefetch requests) remains unaffected.
 
 ### When AI-app dynamic registration (DCR) gets a 403 from Cloudflare (observed 2026-11-19)
 

@@ -17,6 +17,6 @@ export async function authServerMetadataResponse(
   const suffix = (path ?? []).join("/");
   const rid = requestId(request);
   if (suffix !== "" && suffix !== "api/mcp")
-    return withRequestId(withCors(oauthJson({ error: "not_found" }, 404)), rid);
-  return withRequestId(withCors(oauthJson(authorizationServerMetadata(request))), rid);
+    return withRequestId(withCors(oauthJson({ error: "not_found" }, 404), request), rid);
+  return withRequestId(withCors(oauthJson(authorizationServerMetadata(request)), request), rid);
 }

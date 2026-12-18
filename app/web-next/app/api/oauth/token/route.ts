@@ -37,13 +37,16 @@ async function exchange(request: Request): Promise<Response> {
       now,
     });
   } else {
-    return withCors(oauthError("unsupported_grant_type", "Only authorization_code and refresh_token are supported."));
+    return withCors(
+      oauthError("unsupported_grant_type", "Only authorization_code and refresh_token are supported."),
+      request,
+    );
   }
-  if (!result.ok) return withCors(oauthError(result.error, result.description));
+  if (!result.ok) return withCors(oauthError(result.error, result.description), request);
   const { ok: _ok, ...body } = result;
-  return withCors(oauthJson(body));
+  return withCors(oauthJson(body), request);
 }
 
-export async function OPTIONS() {
-  return preflight();
+export async function OPTIONS(request: Request) {
+  return preflight(request);
 }

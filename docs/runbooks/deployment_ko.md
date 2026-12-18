@@ -215,7 +215,7 @@ curl -sI https://newbiz.bizknights.org/ | head -1
 | 변수 | 용도 | 형식 | 기본값 | 설정 시점 |
 |---|---|---|---|---|
 | `CO_NEWBIZ_PUBLIC_ORIGIN` | OAuth issuer와 MCP resource 식별자를 고정합니다. 없으면 요청 Host 헤더에서 origin을 얻으며, 위조된 Host로 바뀔 수 있습니다. | `https://host[:port]`, 경로 없음 | 미설정 | 운영에서는 항상(미설정 또는 형식 오류 시 부팅 로그에 경고) |
-| `CO_NEWBIZ_MCP_ALLOWED_ORIGINS` | `/api/mcp`를 호출할 수 있는 추가 브라우저 Origin(공개 origin은 항상 허용). | origin 쉼표 목록 | 비어 있음 | 다른 origin의 브라우저 앱이 `/api/mcp`를 호출할 때만 |
+| `CO_NEWBIZ_MCP_ALLOWED_ORIGINS` | `/api/mcp` 호출과 공개 OAuth 엔드포인트(`/api/oauth/register`, `/api/oauth/token`, `/api/oauth/revoke`) 및 `/.well-known` 메타데이터의 CORS 헤더에 허용할 추가 브라우저 Origin(고정된 공개 origin은 항상 허용). 브라우저 기반 MCP 클라이언트 origin이 공개 origin과 다르면 모두 포함해야 합니다. `Origin` 헤더가 없는 비브라우저 클라이언트는 영향받지 않으며, 사전 요청 `OPTIONS`는 `Access-Control-Allow-Origin: *`나 자격 증명 헤더를 절대 내보내지 않습니다. | origin 쉼표 목록 | 비어 있음 | 다른 origin의 브라우저 앱이 `/api/mcp` 또는 공개 OAuth 엔드포인트를 호출할 때만 |
 | `CO_NEWBIZ_OAUTH_REDIRECT_HOST_ALLOWLIST` | OAuth 클라이언트 리디렉션 대상으로 허용할 호스트. | 호스트 쉼표 목록 | 비어 있음(https 또는 루프백만 허용) | 다른 호스트로 리디렉션하는 OAuth 클라이언트가 있을 때만 |
 | `CO_NEWBIZ_TRUST_PROXY_HEADERS` | `CF-Connecting-IP`를 속도 제한·계정 잠금의 신뢰 클라이언트 식별자로 사용합니다(auth, OAuth 등록, 공유 링크 조회). **전제**: origin 포트가 루프백(`127.0.0.1:7749`)에만 바인딩되고 Cloudflare 터널로만 도달해야 합니다. 그렇지 않으면 직접 접속한 호출자가 헤더를 위조할 수 있습니다. `CO_NEWBIZ_EDGE_SECRET`이 필요합니다 — 시크릿이 없거나 엣지 헤더가 없으면 모든 호출자가 하나의 fail-closed 버킷을 공유합니다(제한은 유지되지만 정상 호출자도 함께 제한). | `cloudflare` \| 미설정 | 미설정 | 터널 뒤 운영에서는 항상(`.env.prod`에 설정) |
 | `CO_NEWBIZ_EDGE_SECRET` | Cloudflare 엣지를 인증합니다. 존의 Transform Rule이 모든 프록시 요청에 `X-Co-Newbiz-Edge: <이 값>`을 추가하고, 앱은 이 헤더가 시크릿과 일치(타이밍 안전 비교)할 때만 `CF-Connecting-IP`를 신뢰합니다. **배포 전제**: Transform Rule이 살아 있고 그 값이 이 시크릿과 같아야 합니다. **충족되지 않으면**: 앱이 단일 `untrusted-direct` 버킷으로 fail-closed — 우회는 없지만 모든 클라이언트가 제한을 공유합니다. 규칙과 이 값을 함께 회전하십시오. | 64 hex 문자(`openssl rand -hex 32`) | 미설정 | `CO_NEWBIZ_TRUST_PROXY_HEADERS=cloudflare`인 터널 뒤 운영 |
@@ -231,6 +231,36 @@ curl -sI https://newbiz.bizknights.org/ | head -1
 
 **fail-closed 대상.** 시크릿이 없거나, Transform Rule이 없거나, 헤더 값이 다르면 `CF-Connecting-IP`를 무시하고 모든 호출자가 단일 `untrusted-direct` 버킷을 공유합니다. 속도 제한과 잠금은 그대로 유효하며(위조 헤더로 새 버킷을 만들 수 없음), 대가는 정상 호출자가 함께 제한되고 OAuth 동적 등록이 공유 한도로 동작한다는 점입니다. 운영에서는 `edge_secret_missing` 경고가 이 설정 오류를 기록합니다. 시크릿 회전은 Cloudflare 규칙과 `.env.prod`를 함께 갱신하고 컨테이너를 재생성하십시오. 부분 회전은 open이 아니라 close로 실패합니다.
 
+### 공개 CORS 허용 목록, 페이지 속도 제한 및 이미지 엔드포인트 (2026-12-18)
+
+- **CORS 허용 목록.** 공개 OAuth 엔드포인트(`/api/oauth/register`, `/api/oauth/token`, `/api/oauth/revoke`)와 `/.well-known` 메타데이터 경로는 요청별 명시적 허용 목록(`CO_NEWBIZ_PUBLIC_ORIGIN` + `CO_NEWBIZ_MCP_ALLOWED_ORIGINS`)을 사용합니다. 허용된 브라우저 `Origin`은 정규화된 값(후행 슬래시 제거)으로 `Access-Control-Allow-Origin`에 반환되고 `Vary: Origin`이 함께 전송됩니다. 사전 요청 `OPTIONS`는 허용된 origin에만 204와 허용 메서드/헤더/max-age를 반환하며 `Access-Control-Allow-Origin: *`나 `Access-Control-Allow-Credentials`는 절대 내보내지 않습니다. `CO_NEWBIZ_MCP_ALLOWED_ORIGINS`에는 고정된 공개 origin 외의 브라우저 기반 MCP 클라이언트 origin을 모두 포함해야 합니다. `Origin` 헤더가 없는 비브라우저 클라이언트는 영향받지 않습니다. `.env.prod`와 루트 `.env` 모두 이미 `CO_NEWBIZ_PUBLIC_ORIGIN`을 고정하고 있습니다(값은 여기에 싣지 않습니다).
+- **공개 페이지 속도 제한.** 프록시는 비 API `GET`/`HEAD` 문서/페이지 요청(Next.js App Router RSC/prefetch GET 포함)을 신뢰된 클라이언트 식별자(`resolveClientIdentity`; 엣지 신뢰가 없으면 fail-closed 공유 `untrusted-direct` 버킷)당 60초에 120건으로 제한합니다. 초과 응답은 `Retry-After`가 포함된 429이며 `/_next/static/*`, `/favicon.ico`, `/_next/image*`, `/api/health`는 집계하지 않습니다.
+- **이미지 최적화 엔드포인트.** `/_next/image*`(접두사 일치, 인코딩 변형 포함)는 프록시에서 404를 반환하고 `next.config.ts`의 `images.unoptimized: true`로 Next 최적화 핸들러가 최적화 전에 404를 반환합니다. 애플리케이션에는 `next/image` 사용처가 없습니다.
+
+**검증 (dev `127.0.0.1:7748`, prod `127.0.0.1:7749`):**
+
+```bash
+for base in http://127.0.0.1:7748 http://127.0.0.1:7749; do
+  # 이미지 최적화기 차단: 404 기대
+  curl -s -o /dev/null -w "$base /_next/image -> %{http_code}\n" \
+    "$base/_next/image?url=%2F%5Chost.docker.internal%3A7749%2Fapi%2Fhealth&w=640&q=75"
+  # 거부된 브라우저 origin: access-control-allow-origin 없음 기대(절대 * 아님)
+  curl -s -i -X OPTIONS -H "Origin: https://evil.example" "$base/api/oauth/register" \
+    | grep -i "^access-control-allow-origin:" || echo "$base denied origin: no ACAO"
+  # 허용된 origin: access-control-allow-origin 반환 + vary: Origin 기대
+  curl -s -i -X OPTIONS -H "Origin: https://newbiz.bizknights.org" \
+    "$base/api/oauth/register" | grep -iE "^(access-control-allow-origin|vary):"
+  # 프레임워크 배너 없음: 출력 없음 기대
+  curl -s -I "$base/" | grep -i "^x-powered-by:" || echo "$base x-powered-by absent"
+done
+```
+
+두 대상 모두에서 확인할 체크리스트:
+
+1. `/_next/image?url=%2F%5Chost.docker.internal%3A7749%2Fapi%2Fhealth...`가 `404`를 반환합니다.
+2. `Origin: https://evil.example`을 실은 OAuth `OPTIONS`/`POST` 응답에 `Access-Control-Allow-Origin: *`가 없습니다(allow-origin 헤더 자체가 없음). 허용된 origin은 정규화된 값으로 반환되고 `Vary: Origin`이 함께 오며 `Access-Control-Allow-Credentials`는 없습니다.
+3. 응답에 `X-Powered-By`가 없습니다.
+4. 한 식별자에서 60초 안에 120건을 넘는 페이지 버스트를 보내면 `Retry-After`가 있는 `429`가 오고 `GET /api/health`는 `200`을 유지합니다. 일반 단일 사용자 탐색(RSC/prefetch 요청 포함)은 영향받지 않습니다.
 
 ### AI 앱 동적 등록(DCR)이 Cloudflare에서 403으로 거절될 때 (2026-11-19 실측)
 

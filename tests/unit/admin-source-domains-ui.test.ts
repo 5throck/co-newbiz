@@ -305,6 +305,16 @@ describe("registry list + filters + active toggle", () => {
     ).toBe(100);
   });
 
+  test("registry ID cell is plain text with full-id tooltip (no clickable copy control / IdCell)", () => {
+    expect(SECTION).not.toContain("IdCell");
+    expect(SECTION).not.toContain("navigator.clipboard");
+    const idCell = squash(SECTION).match(/<tr key=\{item\.id\}> <td>(.*?)<\/td>/)?.[1] ?? "";
+    expect(idCell).toContain("<code");
+    expect(idCell).toContain("title={item.id}");
+    expect(idCell).not.toContain("<button");
+    expect(idCell).not.toContain("<a ");
+  });
+
   test("loading/empty/error states use the shared PageState", () => {
     expect(SECTION).toContain('state="error"');
     expect(SECTION).toContain('state="loading"');

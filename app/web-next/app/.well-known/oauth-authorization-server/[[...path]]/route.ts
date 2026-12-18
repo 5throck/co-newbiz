@@ -10,6 +10,6 @@ export async function GET(request: Request, { params }: { params: Promise<{ path
   return authServerMetadataResponse(request, params);
 }
 
-export async function OPTIONS() {
-  return preflight();
+export async function OPTIONS(request: Request) {
+  return preflight(request);
 }
