@@ -58,7 +58,7 @@ counterpart: security-model.md
 - 공개 엣지·브라우저 통제(설계 `2026-12-18-web-assessment-residual-remediation-design`):
   - `/_next/image*`는 프록시에서 404 JSON 응답으로 차단(접두사 일치로 `/_next/imageX`, 하위 경로, 인코딩 변형 포함); `images.unoptimized: true`로 Next 자체 최적화 핸들러가 최적화 전에 404를 반환(FIND-0031). `next/image` 사용처는 없음.
   - 공개 OAuth/well-known 엔드포인트(`/api/oauth/register`, `/api/oauth/token`, `/api/oauth/revoke`, `/.well-known/*`)는 명시적 CORS origin 허용 목록(`CO_NEWBIZ_PUBLIC_ORIGIN` + `CO_NEWBIZ_MCP_ALLOWED_ORIGINS`)을 사용: 허용된 요청 `Origin`은 정규화된 값으로 반환되고 모든 응답에 `Vary: Origin`이 붙으며 `Access-Control-Allow-Origin: *`와 `Access-Control-Allow-Credentials`는 절대 내보내지 않음; 비브라우저 클라이언트(`Origin` 없음)는 영향 없음(FIND-0032).
-  - 공개 페이지/RSC 요청(비 API `GET`/`HEAD`)은 프록시에서 신뢰된 클라이언트 식별자당 120회/60초로 속도 제한(`resolveClientIdentity`, 엣지 신뢰가 없으면 fail-closed 공유 버킷)되고 429와 `Retry-After`를 반환; 정적 자산, `favicon.ico`, `/_next/image*`, `/api/health`는 건너뜀(FIND-0015 SSR 부분).
+  - 공개 일반 문서/페이지 요청(비 API `GET`/`HEAD`)은 프록시에서 신뢰된 클라이언트 식별자당 120회/60초로 속도 제한(`resolveClientIdentity`, 엣지 신뢰가 없으면 fail-closed 공유 버킷)되고 429와 `Retry-After`를 반환; `RSC` 또는 `Next-Router-Prefetch` 헤더가 있는 요청은 제외(탐색/prefetch 트래픽이며 비인증 RSC는 SSR 셸이 아닌 0바이트의 저렴한 307을 반환); 정적 자산, `favicon.ico`, `/_next/image*`, `/api/health`는 건너뜀(FIND-0015 SSR 부분).
 
 ## 5. 개인 데이터 최소화 (ADR-0039)
 

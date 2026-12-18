@@ -8,6 +8,12 @@
 // without it every caller shares the single `untrusted-direct` bucket, so a
 // forged forwarding header cannot mint a fresh page bucket.
 //
+// RSC (`RSC` header) and router-prefetch (`Next-Router-Prefetch` header)
+// requests are excluded: authenticated App Router navigation/prefetch fan-out
+// (~30 requests per page load) would otherwise consume one document budget,
+// while unauthenticated RSC/prefetch requests return a cheap 307 with 0 bytes
+// (measured on dev) and cannot render the SSR document shell.
+//
 // In-memory, per-process (accepted residual: single container today, a restart
 // widens one window). The map is bounded: past MAX_TRACKED_PAGE_IDENTITIES new
 // keys share one overflow bucket, and expired timestamps are pruned so memory
@@ -32,12 +38,14 @@ export type PublicTrafficDecision = { allowed: true } | { allowed: false; retryA
 
 /**
  * True only for non-API document/page requests that can render the public SSR
- * shell: GET or HEAD, path not under /api/ (including /api/health), and not one
- * of the skipped framework/asset paths.
+ * shell: GET or HEAD, path not under /api/ (including /api/health), not one of
+ * the skipped framework/asset paths, and not an App Router RSC/prefetch request
+ * (those are navigation/redirect traffic, not document loads).
  */
-export function isPublicPageRequest(pathname: string, method: string): boolean {
+export function isPublicPageRequest(pathname: string, method: string, headers?: Headers): boolean {
   const m = method.toUpperCase();
   if (m !== "GET" && m !== "HEAD") return false;
+  if (headers && (headers.has("rsc") || headers.has("next-router-prefetch"))) return false;
   if (pathname === "/api" || pathname.startsWith("/api/")) return false;
   if (pathname.startsWith("/_next/image")) return false;
   if (pathname === "/_next/static" || pathname.startsWith("/_next/static/")) return false;

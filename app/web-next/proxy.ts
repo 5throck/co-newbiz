@@ -81,7 +81,7 @@ export function proxyAt(request: NextRequest, now: number): Response {
       ),
     );
   }
-  if (isPublicPageRequest(pathname, request.method)) {
+  if (isPublicPageRequest(pathname, request.method, request.headers)) {
     const decision = checkPublicPageTraffic(request, now);
     if (!decision.allowed) {
       return withBaseline(

@@ -101,11 +101,15 @@ New pure module `app/web-next/lib/public-traffic-guard.ts`:
 - **Rule**: sliding window of 120 requests per 60 seconds per identity (named constants);
   bounded map (e.g. 10,000 tracked identities, overflow keys share one bucket) with timestamps
   pruned to the active window so memory stays bounded.
-- **Scope**: non-API document/page requests only (path not starting `/api/`), method `GET` or
-  `HEAD`; skips `/_next/static/*`, `/favicon.ico`, `/_next/image` (already blocked above) and
-  `/api/health`. Everything else that can render the public SSR shell is counted. The limiter
-  lives in `proxy.ts` after the malformed-path and image-endpoint checks and before
-  pass-through/`NextResponse.next()`.
+- **Scope**: plain non-API document/page requests only (path not starting `/api/`), method
+  `GET` or `HEAD`; skips `/_next/static/*`, `/favicon.ico`, `/_next/image` (already blocked
+  above), `/api/health`, and requests carrying an `RSC` or `Next-Router-Prefetch` header.
+  RSC/prefetch exclusion is deliberate: App Router automatic prefetch/navigation fan-out
+  (~30 requests per page load) would otherwise consume the 120/min budget and break normal
+  navigation/e2e, while unauthenticated RSC/prefetch requests empirically return a cheap 307
+  with 0 bytes and cannot render the SSR shell. Everything else that can render the public
+  SSR shell is counted. The limiter lives in `proxy.ts` after the malformed-path and
+  image-endpoint checks and before pass-through/`NextResponse.next()`.
 - **Response**: over-limit returns `429` JSON envelope
   (`{ data: null, meta: {}, error: { code: "rate_limited", message: … } }`) with
   `Retry-After` (whole seconds until the oldest request leaves the window, minimum 1) and the
@@ -141,7 +145,7 @@ not silently ignored.
 | Page limiter is in-memory, per-process and resets on restart | Single production container today; a restart widens one window. Same acceptance as the other in-memory limiters (DEC-20261111-02). |
 | Fail-closed identity shares one 120/60 s page budget | If `CO_NEWBIZ_TRUST_PROXY_HEADERS`/`CO_NEWBIZ_EDGE_SECRET` or the Cloudflare Transform Rule is missing, all callers share the untrusted bucket and legitimate page loads can be throttled together. This is the existing documented fail-closed deployment precondition, not a bypass. |
 | Page limiter counts non-API static paths outside the skip list (e.g. `public/` images) | The skip list covers only the known framework/health paths; counting other static assets toward the page budget is conservative. Tune constants or extend the skip list only through a documented change. |
-| App Router RSC/prefetch GET requests count toward the 120/60 s page budget | Non-API GET/HEAD document requests, including Next's RSC/prefetch GETs (`?_rsc=`), each count as one page hit. Client-controlled prefetch headers are deliberately not exempted — an exemption would be a bypass. Observe normal single-user navigation in live verification and tune the limit through a documented change if the budget proves tight. |
+| `RSC` and `Next-Router-Prefetch` requests are excluded from the page budget | The limiter counts plain document/page `GET`/`HEAD` requests only. Excluding RSC/prefetch avoids App Router automatic prefetch/navigation fan-out (~30 requests per page load) consuming the 120/60 s budget and breaking normal navigation/e2e; unauthenticated RSC/prefetch requests empirically return a cheap 307 with 0 bytes, so they cannot reproduce the ~1 MB SSR burst. A client setting those headers reaches the cheap RSC/prefetch path, not the SSR document shell. |
 | CORS allowlist requires browser-based MCP clients to be listed | `CO_NEWBIZ_PUBLIC_ORIGIN` is always allowed; any other browser origin needs `CO_NEWBIZ_MCP_ALLOWED_ORIGINS`. Non-browser MCP clients (no Origin header) are unaffected. Check the deployment env includes intended client origins. |
 | Allowed origins derive from request `Host` when `CO_NEWBIZ_PUBLIC_ORIGIN` is unset | Acceptable for local dev; production must pin `CO_NEWBIZ_PUBLIC_ORIGIN` (existing deployment §8 precondition), otherwise a spoofed Host could mint an allowed origin. |
 | `images.unoptimized: true` disables future `next/image` optimization | Intentional for now (zero usage). If `next/image` is adopted later, revisit optimizer remote allowlist and re-enable through a recorded design change. |
@@ -161,7 +165,9 @@ harness patterns):
   (compatibility preserved).
 - Page throttle: requests 1–120 pass, 121st returns 429 with `Retry-After`, `rate_limited`
   envelope and baseline; window slide restores capacity; reset helper clears state; skip list
-  (`/_next/static`, `/favicon.ico`, `/_next/image`, `/api/health`) and non-GET/HEAD/API paths
+  (`/_next/static`, `/favicon.ico`, `/_next/image`, `/api/health`, and requests carrying `RSC`
+  or `Next-Router-Prefetch` headers — excluded requests create no tracked keys and still pass
+  after the document budget is exhausted) and non-GET/HEAD/API paths
   are not counted; fail-closed shared identity still limits. Bounded-memory assertions:
   denied hits are not recorded in the timestamp array, per-key timestamps prune to the active
   window, the tracked-key map caps at `maxKeys` with extra identities sharing one overflow
@@ -187,10 +193,10 @@ Live verification after deploy on dev `127.0.0.1:7748` and prod `127.0.0.1:7749`
    origin echoes, an arbitrary origin gets none, no credentials header.
 3. Login returns uniform 401 without 423/unlock timestamps; share endpoint is throttled;
    `X-Powered-By` absent; security baseline present on 2xx/4xx/5xx.
-4. A bounded page burst above 120/60 s from one identity returns 429 with `Retry-After` while
-   `/api/health` stays 200. Also perform normal single-user navigation on both targets,
-   including App Router RSC/prefetch GETs, and confirm the observed request rate stays within
-   the 120/60 s page budget; tune the limit through a documented change only if needed.
+4. A bounded plain document `GET` burst above 120/60 s from one identity returns 429 with
+   `Retry-After` while `/api/health` stays 200. Also confirm normal single-user navigation,
+   including App Router RSC/prefetch requests, remains unaffected — those requests are
+   excluded from the page budget.
 5. Confirm production image revision is newer than `71f95d1d…` (built 2026-12-12) and carries
    these changes before treating the report's fixed-finding rows as retestable.
 

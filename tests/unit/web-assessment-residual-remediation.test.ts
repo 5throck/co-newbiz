@@ -151,6 +151,36 @@ describe("public page sliding-window limiter", () => {
     expect(isPublicPageRequest("/api/projects", "GET")).toBe(false);
     expect(isPublicPageRequest("/", "POST")).toBe(false);
     expect(isPublicPageRequest("/", "OPTIONS")).toBe(false);
+    expect(isPublicPageRequest("/", "GET", new Headers({ RSC: "1" }))).toBe(false);
+    expect(isPublicPageRequest("/", "GET", new Headers({ "Next-Router-Prefetch": "1" }))).toBe(false);
+    expect(isPublicPageRequest("/", "GET", new Headers())).toBe(true);
+  });
+
+  test("RSC and Next-Router-Prefetch requests are excluded from the document budget", () => {
+    withTrustEnv(() => {
+      const headers = identity("203.0.113.86");
+      for (let i = 0; i < 125; i++) {
+        const rsc = proxy(pageReq(`/rsc-${i}`, { headers: { ...headers, rsc: "1" } }));
+        expect(rsc.headers.get("x-middleware-next")).toBe("1");
+        const prefetch = proxy(pageReq(`/prefetch-${i}`, { headers: { ...headers, "next-router-prefetch": "1" } }));
+        expect(prefetch.headers.get("x-middleware-next")).toBe("1");
+      }
+      expect(publicTrafficGuardTrackedKeysForTest()).toBe(0);
+
+      for (let i = 0; i < PUBLIC_PAGE_MAX_REQUESTS; i++) {
+        expect(proxy(pageReq(`/doc-${i}`, { headers })).headers.get("x-middleware-next")).toBe("1");
+      }
+      expect(proxy(pageReq("/doc-over", { headers })).status).toBe(429);
+      // Excluded RSC/prefetch traffic still passes after the document budget is exhausted.
+      expect(proxy(pageReq("/rsc-after", { headers: { ...headers, rsc: "1" } })).headers.get("x-middleware-next")).toBe(
+        "1",
+      );
+      expect(
+        proxy(pageReq("/prefetch-after", { headers: { ...headers, "next-router-prefetch": "1" } })).headers.get(
+          "x-middleware-next",
+        ),
+      ).toBe("1");
+    });
   });
 
   test("120 pass, 121st is 429 rate_limited with Retry-After and baseline", async () => {
