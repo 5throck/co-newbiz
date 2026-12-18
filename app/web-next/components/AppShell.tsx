@@ -324,7 +324,7 @@ function Sidebar({ panelRef, inert: inertAttr, onToggleSidebar, inboxCount = 0, 
     return (
       <aside ref={panelRef} className="app-sidebar" inert={inertAttr}>
         <div className="sidebar-head">
-          <Link href="/admin" className="sidebar-brand">
+          <Link href="/admin" prefetch={false} className="sidebar-brand">
             <span className="sidebar-brand-icon">CN</span>
             <span>{t("nav.admin.brand")}</span>
           </Link>
@@ -349,6 +349,7 @@ function Sidebar({ panelRef, inert: inertAttr, onToggleSidebar, inboxCount = 0, 
                 <Link
                   key={item.href}
                   href={item.href}
+                  prefetch={false}
                   aria-current={active ? "page" : undefined}
                   className={`side-nav-link ${active ? "side-nav-link-active" : ""}`}
                 >
@@ -373,7 +374,7 @@ function Sidebar({ panelRef, inert: inertAttr, onToggleSidebar, inboxCount = 0, 
   return (
     <aside ref={panelRef} className="app-sidebar" inert={inertAttr}>
       <div className="sidebar-head">
-        <Link href="/deals" className="sidebar-brand">
+        <Link href="/deals" prefetch={false} className="sidebar-brand">
           <span className="sidebar-brand-icon">CN</span>
           <span>co-newbiz</span>
         </Link>
@@ -405,6 +406,7 @@ function Sidebar({ panelRef, inert: inertAttr, onToggleSidebar, inboxCount = 0, 
                 <Link
                   key={item.href}
                   href={item.href}
+                  prefetch={false}
                   className={`side-nav-link ${active ? "side-nav-link-active" : ""}`}
                   aria-current={active ? "page" : undefined}
                   title={item.href === "/inbox" ? t("nav.inboxHint") : undefined}
@@ -423,6 +425,7 @@ function Sidebar({ panelRef, inert: inertAttr, onToggleSidebar, inboxCount = 0, 
             {idx === 0 && dealOverviewHref && (
               <Link
                 href={dealOverviewHref}
+                prefetch={false}
                 className={`side-nav-link ${dealId ? "side-nav-link-active" : ""}`}
                 aria-current={pathname === dealOverviewHref ? "page" : undefined}
               >

@@ -173,6 +173,22 @@ describe("navigation SSOT (ADR-0105)", () => {
     expect(appShellSource).not.toMatch(/const NAV_SECTIONS/);
   });
 
+  // AppShell sidebar links disable Next.js prefetch: ~20-30 auto-prefetched RSC
+  // requests per page load exhaust the public page rate limiter and starve the
+  // actual document request (429/timeouts in e2e). Prefetch stays off only here.
+  test("AppShell sidebar nav links disable prefetch", () => {
+    const sidebarStart = appShellSource.indexOf("function Sidebar(");
+    expect(sidebarStart).toBeGreaterThan(-1);
+    const sidebarEnd = appShellSource.indexOf("function SidebarDrawer(", sidebarStart);
+    expect(sidebarEnd).toBeGreaterThan(sidebarStart);
+    const sidebarSource = appShellSource.slice(sidebarStart, sidebarEnd);
+    const linkTags = sidebarSource.match(/<Link\b[^>]*>/g) ?? [];
+    expect(linkTags.length).toBeGreaterThanOrEqual(4);
+    for (const tag of linkTags) {
+      expect(tag).toContain("prefetch={false}");
+    }
+  });
+
   // i18n (design 2026-10-23-i18n-ui-adoption): labels are catalog keys — every
   // section/item/admin label must resolve in the ko master catalog, so a
   // renamed or typoed key fails here instead of rendering a raw key.
