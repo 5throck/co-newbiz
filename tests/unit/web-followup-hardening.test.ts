@@ -7,12 +7,12 @@
  *      by header presence: a forged CF-Connecting-IP collapses to the single
  *      shared bucket unless the request also carries the configured secret;
  *   2. a malformed percent-encoding on a public dynamic route is a 400, not a
- *      5xx (middleware rejects it before route-matching decodes `params`);
+ *      5xx (the proxy rejects it before route-matching decodes `params`);
  *   3. the security-header baseline is present on error responses too — a 4xx
  *      and a 5xx both carry the full set.
  *
  * The 4xx/5xx assertions below are made on real Response objects built by the
- * same helpers the app uses (`fail`, the `route` wrapper, the middleware), so
+ * same helpers the app uses (`fail`, the `route` wrapper, the proxy), so
  * the header path is the production path, not a hand-built fixture.
  */
 import { describe, expect, test } from "bun:test";
@@ -23,7 +23,7 @@ import {
   resolveClientIdentity,
 } from "../../app/web-next/lib/client-identity.ts";
 import { hasMalformedPercentEncoding } from "../../app/web-next/lib/request-path.ts";
-import { middleware } from "../../app/web-next/middleware.ts";
+import { proxy } from "../../app/web-next/proxy.ts";
 import { securityHeaders } from "../../app/web-next/lib/security-headers.ts";
 import { fail } from "../../app/web-next/lib/envelope.ts";
 import { route } from "../../app/web-next/lib/route.ts";
@@ -55,11 +55,10 @@ function expectBaseline(response: Response): void {
 }
 
 /** Request as an unauthenticated caller can send it (no edge secret). */
-const callerRequest = (headers: Record<string, string>) =>
-  new Request("http://localhost/api/auth/login", { headers });
+const callerRequest = (headers: Record<string, string>) => new Request("http://localhost/api/auth/login", { headers });
 
 /**
- * The middleware only reads `nextUrl.pathname`; a minimal shape avoids
+ * The proxy only reads `nextUrl.pathname`; a minimal shape avoids
  * importing `next/server` from a directory that has no `next` dependency
  * (the app's node_modules lives under app/web-next).
  */
@@ -177,15 +176,15 @@ describe("item 2 — malformed percent-encoding is rejected before routing", () 
     "/.well-known/openid-configuration/%E0%A4%A",
     "/.well-known/oauth-authorization-server/%E0%A4%A",
   ]) {
-    test(`middleware turns ${path} into a 400 with the header baseline`, () => {
-      const res = middleware(nextReq(path));
+    test(`proxy turns ${path} into a 400 with the header baseline`, () => {
+      const res = proxy(nextReq(path));
       expect(res.status).toBe(400);
       expectBaseline(res);
     });
   }
 
   test("a well-formed path passes through and still carries the baseline", () => {
-    const res = middleware(nextReq("/wiki/%EC%95%88%EB%85%95"));
+    const res = proxy(nextReq("/wiki/%EC%95%88%EB%85%95"));
     expect(res.headers.get("x-middleware-next")).toBe("1");
     expectBaseline(res);
   });
@@ -211,7 +210,7 @@ describe("item 3 — the security-header baseline is on error responses", () => 
     expectBaseline(res);
   });
 
-  test("the middleware's own 400 carries the full baseline (error responses bypass next.config headers)", () => {
-    expectBaseline(middleware(nextReq("/%zz")));
+  test("the proxy's own 400 carries the full baseline (error responses bypass next.config headers)", () => {
+    expectBaseline(proxy(nextReq("/%zz")));
   });
 });

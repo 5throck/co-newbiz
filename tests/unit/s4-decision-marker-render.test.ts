@@ -37,7 +37,7 @@ const renderWithLocale = (locale: "ko" | "en", element: unknown): string =>
   );
 
 const markerLabel = (locale: "ko" | "en", code: string): string =>
-  (catalogs[locale].common as { markers: Record<string, string> }).markers[code]!;
+  (catalogs[locale].common as { markers: Record<string, string> }).markers[code] ?? "";
 
 const decision = {
   id: "dec-1",
@@ -111,10 +111,7 @@ const baseCtx = () => ({
 describe("S4 route-decision marker rendering", () => {
   for (const locale of ["ko", "en"] as const) {
     test(`DecisionTab renders stored decision prose as localized chips (${locale})`, () => {
-      const html = renderWithLocale(
-        locale,
-        createElement(DecisionTab, { ctx: baseCtx(), selected }),
-      );
+      const html = renderWithLocale(locale, createElement(DecisionTab, { ctx: baseCtx(), selected }));
       for (const token of RAW_TOKENS) expect(html).not.toContain(token);
       expect(html).toContain('data-marker="needs_verification"');
       expect(html).toContain('data-marker="estimate_needs_verification"');

@@ -2855,6 +2855,15 @@
       "last_updated": "2026-12-17"
     },
     {
+      "id": "2026-12-18-middleware-to-proxy-design",
+      "title": "middleware to proxy design",
+      "file": "docs/designs/2026-12-18-middleware-to-proxy-design.md",
+      "status": "implemented",
+      "source": "manual",
+      "created": "2026-12-18",
+      "last_updated": "2026-12-18"
+    },
+    {
       "id": "design-checklist",
       "title": "DESIGN CHECKLIST",
       "file": "docs/designs/DESIGN-CHECKLIST.md",
