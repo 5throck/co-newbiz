@@ -29,6 +29,7 @@ import {
 } from "../../lib/capability-judgement-ai-merge.ts";
 import { useLocale, useTranslations } from "next-intl";
 import { formatInteger } from "../../lib/format.ts";
+import { renderMarkersPlain } from "../../lib/markers.ts";
 
 export type DialogNav = "close" | "next" | "prev";
 
@@ -274,7 +275,10 @@ export function CapabilityJudgementDialog({
               <span className="block text-[color:var(--muted-fg)]">
                 {t("previousJudgement")} {row.grade_label}
                 {row.rationale
-                  ? ` — ${row.rationale.length > PREVIEW_LEN ? `${row.rationale.slice(0, PREVIEW_LEN)}…` : row.rationale}`
+                  ? ` — ${renderMarkersPlain(
+                      row.rationale.length > PREVIEW_LEN ? `${row.rationale.slice(0, PREVIEW_LEN)}…` : row.rationale,
+                      tr,
+                    )}`
                   : ""}{" "}
                 {t("withTheValuesBelow")}
               </span>

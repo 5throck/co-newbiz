@@ -5,6 +5,7 @@
 // Universe 적합 메모 field (D6) and the 발굴 출처 fieldset (D7), plus the S6 후보 자격
 // chip pair (D8) so an unqualified candidate is marked — and curable — on the detail too.
 import { useTranslations } from "next-intl";
+import { renderTextMarkers } from "../../lib/localization/prose-ui.ts";
 import { renderWithCitations } from "./renderWithCitations.tsx";
 import { clientCandidateGaps, type CandidateGap } from "../../lib/target-qualification.ts";
 import type { TargetDetailViewState } from "./useTargetActions.ts";
@@ -258,6 +259,7 @@ export function TargetSyncBanner({ ctx }: { ctx: TargetDetailViewState }) {
 
 export function TargetOverviewTab({ ctx }: { ctx: TargetDetailViewState }) {
   const tr = useTranslations("components.brownfieldTarget.overviewTabs");
+  const markerT = useTranslations();
   const { profileTab, companyProfile, setProfileTab } = ctx;
   const gaps = qualGapsOf(ctx);
   return (
@@ -296,7 +298,7 @@ export function TargetOverviewTab({ ctx }: { ctx: TargetDetailViewState }) {
                 {tr("capLabel", { grade: companyProfile.profile.ragCapRecommendation.grade.toUpperCase() })}
               </span>
               <p className="mt-2 mb-0 text-[length:var(--fs-body)]">
-                {companyProfile.profile.ragCapRecommendation.rationale}
+                {renderTextMarkers(companyProfile.profile.ragCapRecommendation.rationale, markerT)}
               </p>
             </div>
           )}

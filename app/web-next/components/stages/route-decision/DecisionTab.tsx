@@ -6,6 +6,7 @@ import { OVERRIDDEN_SUBS } from "./constants.ts";
 import { DecisionHistory } from "./DecisionHistory.tsx";
 import { resolveLabelTokens, SUB_TRACK_KEY, subTrackLabelKey } from "../../../lib/label-keys.ts";
 import { formatNumber, formatPct } from "../../../lib/format.ts";
+import { renderTextMarkers } from "../../../lib/localization/prose-ui.ts";
 import type { RouteDecisionStageState } from "./useRouteDecision.ts";
 import type { OpportunityRow } from "./types.ts";
 import { useLocale, useTranslations } from "next-intl";
@@ -63,7 +64,10 @@ export function DecisionTab({ ctx, selected }: { ctx: RouteDecisionStageState; s
                 label: t("market"),
                 value: `${selected.market_scope ?? "—"}${selected.market_size_krw_m ? t("sizeP1KrwMillions", { size: formatNumber(selected.market_size_krw_m, locale) }) : ""}${selected.growth_rate !== null ? ` · CAGR ${formatPct(selected.growth_rate, { locale })}` : ""}`,
               },
-              { label: t("discoveryEvidence"), value: selected.rationale ?? "—" },
+              {
+                label: t("discoveryEvidence"),
+                value: selected.rationale ? renderTextMarkers(selected.rationale, tr) : "—",
+              },
             ]}
           />
 
@@ -80,8 +84,16 @@ export function DecisionTab({ ctx, selected }: { ctx: RouteDecisionStageState; s
                     ? resolveLabelTokens(SUB_TRACK_KEY[recorded.sub_track] ?? recorded.sub_track, tr)
                     : "—",
                 },
-                { label: t("decisionEvidence"), value: recorded.rationale || "—" },
-                { label: t("alternativesReviewed"), value: recorded.alternatives_considered || "—" },
+                {
+                  label: t("decisionEvidence"),
+                  value: recorded.rationale ? renderTextMarkers(recorded.rationale, tr) : "—",
+                },
+                {
+                  label: t("alternativesReviewed"),
+                  value: recorded.alternatives_considered
+                    ? renderTextMarkers(recorded.alternatives_considered, tr)
+                    : "—",
+                },
                 { label: t("deciderTimestamp"), value: `${recorded.decided_by} · ${recorded.decided_at.slice(0, 10)}` },
               ]}
             />

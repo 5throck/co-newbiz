@@ -2,6 +2,7 @@
 
 // Split from app/brownfield/targets/[targetId]/page.tsx (Wave U-3 decomposition); behavior unchanged.
 import { useTranslations } from "next-intl";
+import { renderTextMarkers } from "../../lib/localization/prose-ui.ts";
 import {
   precheckRecommendation,
   KNOCKOUT_IDS,
@@ -29,6 +30,7 @@ export function TargetPrecheckTab({
 }) {
   const t = useTranslations("components.brownfieldTarget.precheckTab");
   const tv = useTranslations("stages.s67.shortlistSection");
+  const markerT = useTranslations();
   const { profileTab } = ctx;
   return (
     <>
@@ -67,7 +69,11 @@ export function TargetPrecheckTab({
                     <code className="dd-item-id mt-1">{item.id}</code>
                     <span className="flex-1 min-w-[14rem]">
                       <span className="text-[color:var(--muted-fg)]">{item.text.split(" — ")[0]}</span>
-                      {ev?.rationale && <span className="block text-[length:var(--fs-caption)]">{ev.rationale}</span>}
+                      {ev?.rationale && (
+                        <span className="block text-[length:var(--fs-caption)]">
+                          {renderTextMarkers(ev.rationale, markerT)}
+                        </span>
+                      )}
                       {ev?.source_url && (
                         <a
                           href={ev.source_url}

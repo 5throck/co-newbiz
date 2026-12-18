@@ -11,6 +11,7 @@
 // details/summary로 키보드 조작 가능하게 펼친다.
 import { useState } from "react";
 import { useTranslations } from "next-intl";
+import { renderTextMarkers } from "../lib/localization/prose-ui.ts";
 import type { DriverLinkRecord } from "../lib/opportunity-driver-links.ts";
 
 /** insights payload의 calibration.accepted_drivers 행 — 연결 선택 목록의 소스. */
@@ -52,6 +53,7 @@ export function DriverLinksPanel({
   onRemove?: (driverRowId: string) => void;
 }) {
   const t = useTranslations("components.driverLinks");
+  const tr = useTranslations();
   const [selected, setSelected] = useState("");
 
   // 아직 연결되지 않은 수용 드라이버만 선택 목록에 남긴다.
@@ -90,7 +92,9 @@ export function DriverLinksPanel({
                 <summary className="cursor-pointer text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
                   {t("rationaleLabel")}
                 </summary>
-                <p className="text-[length:var(--fs-caption)] whitespace-pre-line mb-0">{l.rationale}</p>
+                <p className="text-[length:var(--fs-caption)] whitespace-pre-line mb-0">
+                  {renderTextMarkers(l.rationale, tr)}
+                </p>
               </details>
               {canAct && onRemove && (
                 <button

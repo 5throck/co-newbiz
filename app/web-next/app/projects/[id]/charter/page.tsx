@@ -6,6 +6,7 @@ import { StageTabs } from "../../../../components/StageTabs.tsx";
 import { useTranslations } from "next-intl";
 import { trackKeyParts, trackKeysText, resolveLabelTokens } from "../../../../lib/label-keys.ts";
 import { api } from "../../../../lib/api.ts";
+import { renderTextMarkers } from "../../../../lib/localization/prose-ui.ts";
 
 import { RawKey } from "../../../../components/RawKey.tsx";
 import { useAuth } from "../../../../lib/auth-client.tsx";
@@ -198,11 +199,11 @@ function CharterViewInner() {
               style={{ display: "grid", gridTemplateColumns: "auto 1fr", gap: "0.25rem 1rem" }}
             >
               <dt className="text-[color:var(--muted-fg)]">{t("dtPurpose")}</dt>
-              <dd>{latest.purpose}</dd>
+              <dd>{renderTextMarkers(latest.purpose, tr)}</dd>
               <dt className="text-[color:var(--muted-fg)]">{t("dtMarketScope")}</dt>
-              <dd>{latest.marketScope}</dd>
+              <dd>{renderTextMarkers(latest.marketScope, tr)}</dd>
               <dt className="text-[color:var(--muted-fg)]">{t("dtValueChain")}</dt>
-              <dd>{latest.valueChainNode}</dd>
+              <dd>{renderTextMarkers(latest.valueChainNode, tr)}</dd>
               <dt className="text-[color:var(--muted-fg)]">{t("dtTrack")}</dt>
               <dd>
                 <span className={`status-chip ${latest.track === "brownfield" ? "status-amber" : "status-green"}`}>
@@ -233,7 +234,7 @@ function CharterViewInner() {
               <dt className="text-[color:var(--muted-fg)]">{t("dtTrackRationale")}</dt>
               <dd>{latest.trackRationale}</dd>
               <dt className="text-[color:var(--muted-fg)]">{t("dtEntryScope")}</dt>
-              <dd>{latest.entryScope}</dd>
+              <dd>{renderTextMarkers(latest.entryScope, tr)}</dd>
             </dl>
           </section>
         )}

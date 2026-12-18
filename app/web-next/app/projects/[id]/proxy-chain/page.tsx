@@ -6,6 +6,7 @@ import { StageTabs } from "../../../../components/StageTabs.tsx";
 import { useTranslations } from "next-intl";
 import { StageFrame } from "../../../../components/StageFrame.tsx";
 import { api } from "../../../../lib/api.ts";
+import { renderTextMarkers } from "../../../../lib/localization/prose-ui.ts";
 import { useAuth } from "../../../../lib/auth-client.tsx";
 import { canWriteProject } from "../../../../lib/project-write-access.ts";
 import { Button, ColGroup } from "../../../../components/ui.tsx";
@@ -157,6 +158,7 @@ const fmt = (v: number | null) => (typeof v === "number" ? v.toFixed(2) : "—")
 export default function ProxyChainPage() {
   const t = useTranslations("pages.projects.proxyChain");
   const tc = useTranslations("common");
+  const tr = useTranslations();
   const { id: projectId } = useParams<{ id: string }>();
   const { me } = useAuth();
   const canAct = canWriteProject(me?.role);
@@ -582,7 +584,9 @@ export default function ProxyChainPage() {
                       <td>
                         <b>{b.industry_name ?? b.industry_id}</b>
                       </td>
-                      <td className="text-[color:var(--muted-fg)] text-[length:var(--fs-caption)]">{b.rationale}</td>
+                      <td className="text-[color:var(--muted-fg)] text-[length:var(--fs-caption)]">
+                        {renderTextMarkers(b.rationale, tr)}
+                      </td>
                       <td className="text-[color:var(--muted-fg)] text-[length:var(--fs-caption)]">
                         {b.bound_by} · {b.bound_at.slice(0, 10)}
                       </td>

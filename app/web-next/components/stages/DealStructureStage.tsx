@@ -669,7 +669,7 @@ export function DealStructureStage({ projectId, embedded }: { projectId: string;
                   </table>
                 </div>
                 <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mt-1">
-                  {tc("evidenceColon")} {h.rationale}
+                  {tc("evidenceColon")} {renderMarkers(h.rationale, tr)}
                 </p>
                 {canAct &&
                   h.four_axis_review_completed !== 1 &&

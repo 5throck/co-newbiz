@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { api } from "../lib/api.ts";
+import { renderTextMarkers } from "../lib/localization/prose-ui.ts";
 import { SectionToolbar } from "./layout.tsx";
 import { formatDirectionSymbol, formatTargetValue } from "../lib/business-targets-format.ts";
 import type { TargetUnit } from "../lib/business-targets-format.ts";
@@ -43,6 +44,7 @@ interface TargetCheckData {
 
 export function TargetCheckPanel({ projectId }: { projectId: string }) {
   const tr = useTranslations("components.targetCheckPanel");
+  const markerT = useTranslations();
   const locale = useLocale();
   const [data, setData] = useState<TargetCheckData | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
@@ -168,7 +170,7 @@ export function TargetCheckPanel({ projectId }: { projectId: string }) {
                         )}
                         {e.source === "project" && e.rationale && (
                           <span className="section-meta" style={{ display: "block" }}>
-                            {tr("rationale", { rationale: e.rationale })}
+                            {renderTextMarkers(tr("rationale", { rationale: e.rationale }), markerT)}
                             {e.set_by ? tr("setBy", { by: e.set_by }) : ""}
                           </span>
                         )}

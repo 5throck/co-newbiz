@@ -10,6 +10,7 @@ import { useCallback, useEffect, useId, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { api, ApiError } from "../../lib/api.ts";
 import { formatDateTime } from "../../lib/format.ts";
+import { renderTextMarkers } from "../../lib/localization/prose-ui.ts";
 import {
   DEAL_SHAPE_PANEL_ID,
   EMPTY_DEAL_SHAPE_FORM,
@@ -83,6 +84,7 @@ export interface DealShapePanelViewProps {
 export function DealShapePanelView(p: DealShapePanelViewProps) {
   const t = useTranslations("stages.s67.dealShapePanel");
   const tc = useTranslations("common");
+  const tr = useTranslations();
   const locale = useLocale();
   const labels = useDealShapeLabels();
   const uid = useId().replace(/:/g, "");
@@ -214,7 +216,7 @@ export function DealShapePanelView(p: DealShapePanelViewProps) {
                     </div>
                     <LocalizedContentStatus localization={r._localization} />
                     <p className="m-0 mt-1">
-                      {r.rationale}
+                      {renderTextMarkers(r.rationale, tr)}
                       {r.evidence_ref && (
                         <span className="block text-[color:var(--muted-fg)]">
                           {t("evidenceRef", { ref: r.evidence_ref })}
@@ -272,7 +274,7 @@ export function DealShapePanelView(p: DealShapePanelViewProps) {
                     · {who(r)}
                     <span className="block text-[color:var(--muted-fg)]">
                       <LocalizedContentStatus localization={r._localization} />
-                      {r.rationale} <span>({t("superseded")})</span>
+                      {renderTextMarkers(r.rationale, tr)} <span>({t("superseded")})</span>
                     </span>
                   </li>
                 ))}

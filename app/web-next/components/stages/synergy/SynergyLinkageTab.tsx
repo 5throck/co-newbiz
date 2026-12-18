@@ -9,6 +9,7 @@ import { ColGroup } from "../../ui.tsx";
 import { ExpandableCell } from "./ExpandableCell.tsx";
 import { formatRange, mergeMarketSummaries } from "../../../lib/synergy-market-summary.ts";
 import { useTranslations } from "next-intl";
+import { renderTextMarkers } from "../../../lib/localization/prose-ui.ts";
 
 // 시너지 영역 6열 — 근거·기회·위험이 긴 문단 열.
 // 필요 역량 수준 8열 — 필요 역량·서술 열이 넓고 선택 열은 좁게.
@@ -17,6 +18,7 @@ const SYNERGY_AREA_COL_PCT = [14, 10, 30, 20, 16, 10] as const;
 export function SynergyLinkageTab({ ctx, p }: { ctx: SynergyResultState; p: SynergyPayload }) {
   const t = useTranslations("stages.s3.synergyLinkageTab");
   const tc = useTranslations("common");
+  const tr = useTranslations();
   const {
     tab,
     canCurate,
@@ -159,7 +161,7 @@ export function SynergyLinkageTab({ ctx, p }: { ctx: SynergyResultState; p: Syne
                     <td className="text-[length:var(--fs-caption)] col-type">{a.synergyType}</td>
                     <td className="text-[length:var(--fs-body)] col-text">
                       <ExpandableCell>
-                        {a.rationale}
+                        {renderTextMarkers(a.rationale, tr)}
                         {a.sources.length > 0 && (
                           <span className="text-[color:var(--muted-fg)]">
                             {" "}
@@ -219,7 +221,7 @@ export function SynergyLinkageTab({ ctx, p }: { ctx: SynergyResultState; p: Syne
                         <span aria-hidden="true">✦</span> {tc("aiDraft")}
                       </span>{" "}
                       <strong>{a.area}</strong> <span className="text-[color:var(--muted-fg)]">({a.synergyType})</span>
-                      <span className="block text-[color:var(--muted-fg)]">{a.rationale}</span>
+                      <span className="block text-[color:var(--muted-fg)]">{renderTextMarkers(a.rationale, tr)}</span>
                       {a.opportunity && (
                         <span className="block text-[color:var(--muted-fg)]">
                           {t("opportunity2")} {a.opportunity}

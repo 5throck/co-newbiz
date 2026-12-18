@@ -54,6 +54,8 @@ import { api, ApiError } from "../../lib/api.ts";
 import TargetSelector, { type AnalysisTarget } from "../TargetSelector.tsx";
 import { resolveTargetScope } from "../../lib/target-default.ts";
 import { formatInteger, formatPct } from "../../lib/format.ts";
+import { renderMarkersPlain } from "../../lib/markers.ts";
+import { renderTextMarkers } from "../../lib/localization/prose-ui.ts";
 import { useAuth } from "../../lib/auth-client.tsx";
 import { canWriteProject } from "../../lib/project-write-access.ts";
 import { useCollectRun } from "../../lib/use-collect-run.ts";
@@ -1307,7 +1309,7 @@ export function WaccPanel({ projectId }: { projectId: string }) {
                     mobileTouchTarget
                     provenance={{
                       as_of: view.wacc.as_of,
-                      source: view.wacc.rationale,
+                      source: renderMarkersPlain(view.wacc.rationale ?? "", tr),
                       anchor_ref: view.wacc.anchor_ref,
                       run_id: view.wacc.run_id,
                       assumption_key: "wacc",
@@ -1333,7 +1335,7 @@ export function WaccPanel({ projectId }: { projectId: string }) {
                       {view.subject.source === "user" ? t("humanConfirmationFinal") : t("trackDefault")}
                     </span>
                     {view.subject.source === "user" && view.subject.rationale ? (
-                      <span className="block">{view.subject.rationale}</span>
+                      <span className="block">{renderTextMarkers(view.subject.rationale, tr)}</span>
                     ) : null}
                   </>
                 ),
@@ -2071,7 +2073,7 @@ export function WaccPanel({ projectId }: { projectId: string }) {
                               <KindChip kind={c.kind} />
                             </td>
                             <td className="py-1.5 px-1.5 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-                              {c.sourceLabel ?? c.rationale ?? "—"}
+                              {c.sourceLabel ?? renderTextMarkers(c.rationale ?? "—", tr)}
                               {c.anchorRef && (
                                 <>
                                   {" "}
@@ -2221,7 +2223,7 @@ export function WaccPanel({ projectId }: { projectId: string }) {
                         provenance={{
                           assumption_key: c.key,
                           as_of: c.as_of,
-                          source: c.rationale,
+                          source: renderMarkersPlain(c.rationale ?? "", tr),
                           anchor_ref: c.anchor_ref,
                           run_id: c.run_id,
                         }}
@@ -2233,7 +2235,7 @@ export function WaccPanel({ projectId }: { projectId: string }) {
                       <KindChip kind={c.kind as "live" | "user" | "derived"} />
                     </td>
                     <td className="py-1.5 px-1.5 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-                      {c.rationale ?? "—"}
+                      {renderTextMarkers(c.rationale ?? "—", tr)}
                       {c.anchor_ref && (
                         <>
                           {" "}

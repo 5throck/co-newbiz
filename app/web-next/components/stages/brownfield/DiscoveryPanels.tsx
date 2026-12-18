@@ -3,11 +3,13 @@
 // Split from components/stages/BrownfieldStage.tsx (Wave U-3 decomposition); behavior unchanged.
 import type { BrownfieldStageState } from "./useBrownfieldTargets.ts";
 import { useTranslations } from "next-intl";
+import { renderTextMarkers } from "../../../lib/localization/prose-ui.ts";
 import { UniverseDraftPanel } from "./UniverseDraftPanel.tsx";
 
 export function WebDiscoveryPanel({ ctx }: { ctx: BrownfieldStageState }) {
   const t = useTranslations("stages.s67.discoveryPanels");
   const tc = useTranslations("common");
+  const tr = useTranslations();
   const {
     selected,
     discoveryPanel,
@@ -124,7 +126,7 @@ export function WebDiscoveryPanel({ ctx }: { ctx: BrownfieldStageState }) {
                           </span>
                         </span>
                       </div>
-                      <p className="mb-1 text-[length:var(--fs-caption)]">{s.rationale}</p>
+                      <p className="mb-1 text-[length:var(--fs-caption)]">{renderTextMarkers(s.rationale, tr)}</p>
                       {s.sources.slice(0, 2).map((src) => (
                         <a
                           key={src.url}

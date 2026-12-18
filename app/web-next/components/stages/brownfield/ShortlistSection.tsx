@@ -16,6 +16,7 @@ import { SECTION_IDS, shortlistColPct } from "./constants.ts";
 import { buildEvalBriefMd } from "./evalBrief.ts";
 import { S7DecisionTabs } from "./S7DecisionTabs.tsx";
 import type { BrownfieldStageState } from "./useBrownfieldTargets.ts";
+import { renderMarkersPlain } from "../../../lib/markers.ts";
 import { useTranslations } from "next-intl";
 
 /** S7-only (ADR-0205): the 9-item pre-check + committee, the deal-shape / approval tabs and the S7→S8 promotion.
@@ -249,7 +250,7 @@ export function ShortlistSection({ ctx, stage }: { ctx: BrownfieldStageState; st
                                         aria-label={t("p1P2Judgement", { company: tgt.company_name, item: it.id })}
                                         className="sizing-new-input sizing-new-input-sm w-full"
                                         style={{ minWidth: "5.5rem" }}
-                                        title={tip}
+                                        title={renderMarkersPlain(tip, tr)}
                                         disabled={!canAct}
                                         value={v}
                                         onChange={(e) =>

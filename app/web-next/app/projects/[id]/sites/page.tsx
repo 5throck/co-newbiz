@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { S10Frame } from "../../../../components/stages/S10Frame.tsx";
 import { useTranslations } from "next-intl";
 import { api } from "../../../../lib/api.ts";
+import { renderTextMarkers } from "../../../../lib/localization/prose-ui.ts";
 import Link from "next/link";
 import { ColGroup, PageState, useToast } from "../../../../components/ui.tsx";
 import { useConfirm } from "../../../../components/crud.tsx";
@@ -34,6 +35,7 @@ interface Row {
 function SitesView() {
   const t = useTranslations("pages.projects.sites");
   const tc = useTranslations("common");
+  const tr = useTranslations();
   const { id } = useParams<{ id: string }>();
   const { toast } = useToast();
   const { me } = useAuth();
@@ -212,17 +214,21 @@ function SitesView() {
               {draft.source === "llm" ? t("chipLlm") : t("chipFallback")}
             </span>
           </h2>
-          <p className="text-[length:var(--fs-caption)]">{draft.synthesis}</p>
+          <p className="text-[length:var(--fs-caption)]">{renderTextMarkers(draft.synthesis, tr)}</p>
           <ul className="sizing-note-list mt-1">
             {draft.items.map((it, i) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: read-only server-generated draft items (no id; never edited or reordered)
               <li key={i}>
-                <strong>[{it.area}]</strong> {it.issue}
-                <span className="block text-[color:var(--muted-fg)]">{t("checkLine", { value: it.check })}</span>
+                <strong>[{it.area}]</strong> {renderTextMarkers(it.issue, tr)}
+                <span className="block text-[color:var(--muted-fg)]">
+                  {renderTextMarkers(t("checkLine", { value: it.check }), tr)}
+                </span>
               </li>
             ))}
           </ul>
-          {draft.cautions.length > 0 && <p>{t("cautionsLine", { value: draft.cautions.join(" · ") })}</p>}
+          {draft.cautions.length > 0 && (
+            <p>{renderTextMarkers(t("cautionsLine", { value: draft.cautions.join(" · ") }), tr)}</p>
+          )}
           <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]" style={{ marginBottom: 0 }}>
             {t("draftFootnote")}
           </p>

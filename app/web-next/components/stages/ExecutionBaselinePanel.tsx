@@ -11,6 +11,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { api, ApiError } from "../../lib/api.ts";
+import { renderTextMarkers } from "../../lib/localization/prose-ui.ts";
 import { BaselineConfirmDialog } from "./BaselineConfirmDialog.tsx";
 import { useIsProjectLead } from "./useIsProjectLead.ts";
 import { ColGroup } from "../ui.tsx";
@@ -641,7 +642,7 @@ export function ExecutionBaselinePanel({ projectId, canAct }: { projectId: strin
       )}
       {confirmedRecord?.confirmation && (
         <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mt-1">
-          {t("confirmationEvidence")} {confirmedRecord.confirmation.rationale}
+          {t("confirmationEvidence")} {renderTextMarkers(confirmedRecord.confirmation.rationale, tr)}
           {confirmedRecord.confirmation.acknowledged_findings &&
             confirmedRecord.confirmation.acknowledged_findings.length > 0 &&
             t("evidenceLeftForP1Item", { count: confirmedRecord.confirmation.acknowledged_findings.length })}
