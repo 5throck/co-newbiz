@@ -2778,8 +2778,8 @@
       "name": "competitive-intelligence",
       "scope": "root",
       "capability": "competitive-intelligence",
-      "content_hash": "791d59b2d69684b3",
-      "version": "1.1.1",
+      "content_hash": "0d43ead2599a317f",
+      "version": "1.2.0",
       "mirrors": [
         "skills/competitive-intelligence/SKILL.md",
         ".claude/skills/competitive-intelligence/SKILL.md",
@@ -3070,8 +3070,8 @@
       "name": "forward-industry-research",
       "scope": "root",
       "capability": "forward-industry-research",
-      "content_hash": "684358e96231ba05",
-      "version": "1.1.1",
+      "content_hash": "b9b6cc94f9d0cce2",
+      "version": "1.2.0",
       "mirrors": [
         "skills/forward-industry-research/SKILL.md",
         ".claude/skills/forward-industry-research/SKILL.md",
@@ -3600,8 +3600,8 @@
       "name": "market-data-pipeline",
       "scope": "root",
       "capability": "market-data-pipeline",
-      "content_hash": "f5773c17ef293615",
-      "version": "1.1.4",
+      "content_hash": "155d9087fe06bccb",
+      "version": "1.2.0",
       "mirrors": [
         "skills/market-data-pipeline/SKILL.md",
         ".claude/skills/market-data-pipeline/SKILL.md",
@@ -3870,8 +3870,8 @@
       "name": "proxy-industry-chain",
       "scope": "root",
       "capability": "proxy-industry-chain",
-      "content_hash": "0c48755ee94d6d77",
-      "version": "1.1.0",
+      "content_hash": "b754d4b2286a474b",
+      "version": "1.2.0",
       "mirrors": [
         "skills/proxy-industry-chain/SKILL.md",
         ".claude/skills/proxy-industry-chain/SKILL.md",
@@ -4216,8 +4216,8 @@
       "name": "systematic-market-sizing",
       "scope": "root",
       "capability": "systematic-market-sizing",
-      "content_hash": "c5826063755b9142",
-      "version": "1.8.2",
+      "content_hash": "73da61cdb24f1654",
+      "version": "1.9.0",
       "mirrors": [
         "skills/systematic-market-sizing/SKILL.md",
         ".claude/skills/systematic-market-sizing/SKILL.md",
@@ -9054,6 +9054,12 @@
         "field": "relates_to",
         "index": 9
       }
+    },
+    {
+      "type": "references",
+      "from": "skill:root/competitive-intelligence",
+      "to": "skill:root/systematic-market-sizing",
+      "source": "prose"
     },
     {
       "type": "composes_with",
