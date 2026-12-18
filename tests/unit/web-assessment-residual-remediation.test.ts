@@ -10,7 +10,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { config as proxyConfig, proxy } from "../../app/web-next/proxy.ts";
+import { config as proxyConfig, proxy, proxyAt } from "../../app/web-next/proxy.ts";
 import { securityHeaders } from "../../app/web-next/lib/security-headers.ts";
 import {
   checkPublicPageTraffic,
@@ -187,20 +187,37 @@ describe("public page sliding-window limiter", () => {
       const headers = identity("203.0.113.82");
       const t0 = 1_000_000;
       for (let i = 0; i < PUBLIC_PAGE_MAX_REQUESTS; i++) {
-        expect(proxy(pageReq("/", { headers }), t0).headers.get("x-middleware-next")).toBe("1");
+        expect(proxyAt(pageReq("/", { headers }), t0).headers.get("x-middleware-next")).toBe("1");
       }
-      expect(proxy(pageReq("/", { headers }), t0).status).toBe(429);
-      const midway = proxy(pageReq("/", { headers }), t0 + 30_000);
+      expect(proxyAt(pageReq("/", { headers }), t0).status).toBe(429);
+      const midway = proxyAt(pageReq("/", { headers }), t0 + 30_000);
       expect(midway.status).toBe(429);
       expect(midway.headers.get("retry-after")).toBe("30");
       // Once 60 s has elapsed the whole previous window has expired.
-      const restored = proxy(pageReq("/", { headers }), t0 + 60_000);
+      const restored = proxyAt(pageReq("/", { headers }), t0 + 60_000);
       expect(restored.headers.get("x-middleware-next")).toBe("1");
       // One request recorded at t0+60s, so the next 119 still pass and 120th onward limits.
       for (let i = 1; i < PUBLIC_PAGE_MAX_REQUESTS; i++) {
-        expect(proxy(pageReq("/", { headers }), t0 + 60_000).headers.get("x-middleware-next")).toBe("1");
+        expect(proxyAt(pageReq("/", { headers }), t0 + 60_000).headers.get("x-middleware-next")).toBe("1");
       }
-      expect(proxy(pageReq("/", { headers }), t0 + 60_000).status).toBe(429);
+      expect(proxyAt(pageReq("/", { headers }), t0 + 60_000).status).toBe(429);
+    });
+  });
+
+  test("Next adapter extra event argument cannot break the limiter clock", () => {
+    withTrustEnv(() => {
+      expect(proxy.length).toBe(1);
+      const headers = identity("203.0.113.85");
+      const adapterCall = proxy as unknown as (request: Request, event: { waitUntil: () => void }) => Response;
+      for (let i = 0; i < PUBLIC_PAGE_MAX_REQUESTS; i++) {
+        const passed = adapterCall(pageReq(`/adapter-${i}`, { headers }), { waitUntil() {} });
+        expect(passed.status).toBe(200);
+        expect(passed.headers.get("x-middleware-next")).toBe("1");
+      }
+      const denied = adapterCall(pageReq("/adapter-over", { headers }), { waitUntil() {} });
+      expect(denied.status).toBe(429);
+      expect(denied.headers.get("x-middleware-next")).toBeNull();
+      expect(denied.headers.get("retry-after")).not.toBeNull();
     });
   });
 

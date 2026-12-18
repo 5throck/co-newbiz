@@ -40,7 +40,16 @@ function isImageEndpoint(pathname: string): boolean {
   return pathname.startsWith("/_next/image");
 }
 
-export function proxy(request: NextRequest, now: number = Date.now()): Response {
+// Next's server adapter invokes this entrypoint as `handler(request, event)`
+// (next/dist/server/web/adapter.js). Keep the exported entrypoint
+// single-parameter so an adapter-injected second argument can never be
+// mistaken for the limiter clock.
+export function proxy(request: NextRequest): Response {
+  return proxyAt(request, Date.now());
+}
+
+/** Deterministic-clock variant for tests (production `proxy` supplies Date.now()). */
+export function proxyAt(request: NextRequest, now: number): Response {
   const pathname = request.nextUrl.pathname;
   if (hasMalformedPercentEncoding(pathname)) {
     return withBaseline(
