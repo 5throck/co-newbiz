@@ -2,7 +2,7 @@
 // This IS the "shared wrapper" ADR-0070 §Decision-2/3 mandates every
 // app/api/** Route Handler call. Every Route Handler must call
 // `authenticate(request)` before touching any data; there is no
-// `middleware.ts`-matcher shortcut (Next.js edge middleware cannot reach
+// `proxy.ts`-matcher shortcut (Next.js edge middleware cannot reach
 // the Prisma/bun:sqlite client — see ADR-0070 §Decision-3) and no Server
 // Action anywhere touches the database (ADR-0070 §Decision-1).
 //

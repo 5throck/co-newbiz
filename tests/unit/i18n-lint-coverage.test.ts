@@ -1,5 +1,5 @@
 // Batch E (design 2026-12-17-locale-e-guard-hardening): i18n-lint widened
-// scope (db/lib, scripts/co-newbiz/jobs, mcp, middleware, JS/MJS), registry-
+// scope (db/lib, scripts/co-newbiz/jobs, mcp, proxy, JS/MJS), registry-
 // derived LOCALES, English literal JSX attribute heuristic and shrink-only
 // baseline updates.
 import { describe, expect, test } from "bun:test";
@@ -28,9 +28,9 @@ describe("widened scan roots and registry-derived locales", () => {
     expect(LOCALES).toContain("ko");
   });
 
-  test("collectScannedFiles includes db/lib, jobs, mcp and middleware.ts", () => {
+  test("collectScannedFiles includes db/lib, jobs, mcp and proxy.ts", () => {
     const files = collectScannedFiles(PROJECT_ROOT);
-    expect(files).toContain("app/web-next/middleware.ts");
+    expect(files).toContain("app/web-next/proxy.ts");
     expect(files).toContain("db/lib/notify/email.ts");
     expect(files).toContain("db/lib/retention-registry.ts");
     expect(files).toContain("scripts/co-newbiz/jobs/notify-deliver.ts");

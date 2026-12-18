@@ -1,5 +1,7 @@
 #!/usr/bin/env bun
-// @version 1.3.0
+// @version 1.3.1
+// v1.3.1 (2026-12-18): SCAN_FILES tracks app/web-next/proxy.ts after the Next 16
+//           middleware-to-proxy rename (was app/web-next/middleware.ts).
 /**
  * i18n-lint — the re-liquefaction guard (design 2026-10-23-i18n-ui-adoption
  * §3.6; guard hardening batch E, design 2026-12-17-locale-e-guard-hardening).
@@ -11,7 +13,7 @@
  * Checks (all gate the exit code):
  *   1. Korean-line baseline — Hangul in code vs the committed allowlist
  *      (`i18n-lint.baseline.json`; v1.0.0; widened scope in v1.3.0 to
- *      db/lib, scripts/co-newbiz/jobs, mcp, middleware.ts and JS/MJS/TSX/TS).
+ *      db/lib, scripts/co-newbiz/jobs, mcp, proxy.ts and JS/MJS/TSX/TS).
  *   2. Dotted-key — translator-taking label maps whose `stages.*`/`common.*`/
  *      `pages.*` values are rendered without a translator call (v1.1.0,
  *      review W1 H2).
@@ -42,7 +44,7 @@
  *      keeps the count passes.
  *   3. Scan scope — `.ts`/`.tsx`/`.js`/`.mjs`/`.cjs` under
  *      app/web-next/{app,components,lib,i18n}, db/lib, scripts/co-newbiz/jobs,
- *      mcp, plus app/web-next/middleware.ts. Generated files
+ *      mcp, plus app/web-next/proxy.ts. Generated files
  *      (`*.generated.ts`), declaration files, test files, the `locales`
  *      directory, node_modules/.next and non-JS files are excluded. Python
  *      (`python/**`) is intentionally out of scope: its Korean content is
@@ -90,7 +92,7 @@ const SCAN_ROOTS = [
   "scripts/co-newbiz/jobs",
   "mcp",
 ];
-const SCAN_FILES = ["app/web-next/middleware.ts"];
+const SCAN_FILES = ["app/web-next/proxy.ts"];
 
 const SCANNED_EXTENSIONS = [".ts", ".tsx", ".js", ".mjs", ".cjs"];
 const SKIP_DIRS = new Set(["node_modules", ".next", "dist", "coverage"]);

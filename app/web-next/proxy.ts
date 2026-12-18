@@ -1,5 +1,5 @@
 // @version 1.0.0
-// Edge middleware — T-20261208-007 items 2 and 3.
+// Proxy (formerly middleware; Next 16 proxy.ts convention) — T-20261208-007 items 2 and 3.
 //
 // item 2: reject a malformed percent-encoding before route matching decodes a
 //   dynamic segment. Without this the decode throws below the handler and the
@@ -10,7 +10,7 @@
 //   400 above and any later 5xx. `next.config.ts` `headers()` applies to normal
 //   routed responses but not to error responses generated outside that
 //   pipeline (measured: the production 500 above carried no CSP/nosniff/HSTS).
-//   Next copies middleware response headers onto the underlying response
+//   Next copies proxy response headers onto the underlying response
 //   before routing continues, so they survive a handler or router error too.
 //   The baseline is duplicated on route-handler error envelopes in
 //   lib/envelope.ts as a belt-and-suspenders for direct handler invocation.
@@ -25,7 +25,7 @@ function withBaseline(response: Response): Response {
   return response;
 }
 
-export function middleware(request: NextRequest): Response {
+export function proxy(request: NextRequest): Response {
   if (hasMalformedPercentEncoding(request.nextUrl.pathname)) {
     return withBaseline(
       NextResponse.json(
