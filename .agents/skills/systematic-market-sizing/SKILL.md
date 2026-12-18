@@ -13,12 +13,17 @@ description: >
   value-chain propagation of a correction (an item for a person, never a
   silent rewrite), CAGR legs (trend first, an accepted break only when the
   data earns it), and the size-weighted forward-demand growth rate.
+  Since v1.9.0 it covers the S1 default evidence-acquisition workflow
+  (ADR-0235): standard vs lightweight modes, evidence tiers, human evidence
+  review and publication, evidence-preserving reruns, and the OT Security v20
+  evidence-depth path.
 
   Use when: "market sizing", "TAM/SAM/SOM", "market matrix", "region×segment
   demand estimate", "market cross-validation against filings", "scenario
-  bands for market size".
-version: 1.8.2
-last_reviewed: 2026-12-16
+  bands for market size", "S1 evidence acquisition", "publisher series
+  evidence", "evidence review".
+version: 1.9.0
+last_reviewed: 2026-12-18
 status: active
 owner: market-intelligence-agent
 prerequisites:
@@ -45,9 +50,44 @@ relates_to:
     type: enables
 ---
 
+## Default evidence acquisition — standard path for every S1 analysis (ADR-0235)
+
+S1's default new-analysis and standard-rerun path targets the evidence depth of the **OT Security v20** analysis (`manual_curated` lineage preserved, never rewritten) instead of a thin source set. A standard run (`evidence_mode = "standard"`) orchestrates the existing S1 steps inside six evidence stages:
+
+- **E0 — Scope and primary anchor.** Validate declared geography, resolve candidates, pin one adopted primary source with reasons and search diagnostics. Zero qualifying externally grounded candidates stops with `data_source_required` and records failure without incrementing the version number.
+- **E1 — Same-edition publisher-series acquisition.** Start bounded publisher-series discovery from the primary source's report edition (or an analyst-supplied public report URL) and persist a version-scoped `s1_publisher_evidence_run` snapshot before review. The adapter family must match the analysis `market_geography`; `global` and `domestic` sources never mix.
+- **E2 — Observations, conflicts and coverage review.** Extract source-native observations and calculation operands with locators, units, market definition, geography hierarchy and years. Keep conflicting values as review items; never choose one during extraction. Record derived residuals/calculations and label modeled amounts separately from published observations.
+- **E3 — Supporting-source candidates and external-forecast comparability.** Stage supporting-source candidates from publisher/search evidence; only analyst-confirmed candidates are written, and supporting sources never replace the anchor or auto-recompute. Before comparing any external forecast/reference with the adopted anchor, record explicit geography/scope/unit/period comparability and the numeric gaps/conflicts; never auto-supersede the active external reference. No cross-publisher averaging.
+- **E4 — Sourced regional model draft.** Build the digest-bound sourced regional model from the adopted world anchor and compatible publisher observations using the ADR-0232 builder/validation/reconciliation. Require explicit human acknowledgement of conflicts, gaps, proxy assumptions and evidence limits; do not silently fall back to legacy default splits.
+- **E5 — Consolidated human evidence review and publish.** One review surface combines primary source/pinning, publisher coverage matrix, conflicts/gaps, supporting-source candidates, forecast comparability and the model preview. A person approves or rejects the exact draft digest with a rationale (and evidence-limits acknowledgement when limits remain) or requests more acquisition. Approval records the human decision; publication creates the new version through the existing seed validation path. Agents prepare drafts and pause at `evidence_review_required`; they never approve or publish.
+
+### Modes, tiers, metadata and review states
+
+- **Modes**: `standard` is the default for new analyses and reruns. `lightweight` is explicit opt-in only, requires a non-empty `evidence_mode_reason`, and is labelled `limited`. The rollback switch `S1_DEFAULT_EVIDENCE_ACQUISITION=false|0|off` disables the orchestrator while keeping stored metadata readable. `manual_seed` (`seed_market_analysis` with an externally researched matrix) is an explicit escape hatch labelled `manual_curated`. Older versions without metadata read as `legacy_unknown` without rewriting the payload.
+- **Server-derived tier** (`matrix.evidenceAcquisition.tier`):
+  - `standard` — verified primary + linked publisher-series run with observations or explicit non-availability records for requested scopes + validated sourced regional model when the publisher provides world/regional evidence + supporting-source coverage (accepted row or recorded exhausted candidate review) + recorded comparability review.
+  - `limited` — grounded primary exists but one or more standard artifacts are missing, partial, exhausted or rejected; carries `reasons[]` and `missing_actions[]` (for example `acquire_publisher_series`, `refresh_publisher_evidence`, `resolve_evidence_conflicts`, `build_sourced_model`, `accept_or_review_supporting_source`, `record_comparability_review`, `complete_human_evidence_review`, `restore_provider_quota`).
+  - `manual_curated` — manual/agent seed path (OT v10–v20 lineage).
+  - `legacy_unknown` — pre-ADR-0235 version read without metadata.
+  - No qualifying primary is `data_source_required` (blocked; no version increment), not a saved tier.
+- **Metadata**: every new version payload carries `evidenceAcquisition` with `mode`, `tier`, `status`, `publisher_evidence_run_id`, `evidence_digest`, `model_digest`, `supporting_source_ids`, `coverage_summary`, `comparability`, `limits`, `budget_state`, `review` and `reasons`. Read responses expose top-level `evidence_review` and `awaiting_evidence_review` (missing actions / review state) and a pending `evidence_review_required` status while a person has not decided the draft. Changing the model or base version invalidates approval.
+- **Evidence-preserving rerun**: `rerun_market_analysis` / `/rerun` defaults to `standard`. It reuses and refreshes the prior edition/source ledger, re-checks coverage, conflicts, digests and base version, carries forward approved supporting sources (marking unchanged vs new candidates), rebuilds the sourced regional model draft, and requires fresh human approval if the model digest/base changes. It must never silently publish `legacy_default` / `no_split_anywhere` as a successful standard result. An incomplete refresh stays `limited` with reasons; the prior grounded version remains current until a new version is approved. Provider quota/config failures and acquisition limits are distinct failure causes that preserve the prior version.
+- **Honesty states**: `restricted`, `unavailable`, `listed_only`/listed without values, `evidence absent after reviewing`, and `budget_exhausted`/incomplete are distinct. Never infer a value; never claim absence from a missing page; never use LLM recollection as a numeric primary. Acquisition is bounded, resumable and idempotent; exhaustion yields a partial `limited` result, not a full one.
+
+### Operating an OT-security-depth analysis
+
+1. Confirm industry scope, market geography (`global` vs `domestic`), base year and horizon. Never mix global publisher pages into a domestic anchor or vice versa.
+2. Start the analysis with the default `evidence_mode = "standard"` (MCP `generate_market_sizing_draft`; browser new-analysis action). Wait for completion or `evidence_review_required`; read `get_market_analysis` / `list_market_analyses` for `evidenceAcquisition`, `evidence_review`, `awaiting_evidence_review` and `missing_actions`.
+3. Use the `Publisher Evidence` panel / MCP `get_market_publisher_evidence`, `inspect_market_publisher_series` and `draft_market_publisher_model` to inspect a run, its coverage matrix and conflicts, and to produce a digest-bound preview. In the S1 report, Market Size shows the adopted anchor summary, Allocation shows `Geographic Evidence` (published, calculated, conflict-grouped and modeled values distinguished), and the `External data` / `외부 데이터` tab holds the full source ledger and observation rows with role/basis/conflict filters.
+4. Audit the publisher evidence with the `market-data-pipeline` checklist: world + regional/country landing pages + vertical tables, report code/edition, page/table locators, original label/value/unit, market definition, geography parent/child, observation/forecast years, stated vs endpoint-implied CAGR, conflict groups, missing leaves, overlap/double-count checks, and the count/share of nonoverlapping qualifying locations. For OT v20 acceptance: keep the Canadian CAGR conflict visible, use comparable APAC and China terms from the same series for APAC-ex-China without double-counting China, and record 23 observations and eight nonoverlapping locations with the 66.86% coverage proxy.
+5. Review supporting-source candidates and external-forecast comparability explicitly (`list_market_supporting_sources` / `record_market_supporting_source` only after analyst confirmation; never auto-write candidates). Record any size/CAGR gaps or conflicts as review evidence; do not silently replace the active external reference.
+6. A person approves or rejects the exact draft digest in the review surface with rationale and limits acknowledgement; publish only through the human-authorised action. If the standard evidence set is unavailable, read the `limited` missing actions and surface them — do not present it as standard and do not choose `lightweight` unless the reason is recorded.
+7. On rerun choose the default standard mode. Verify prior evidence/supporting sources/sourced model were reused or refreshed; approve the new digest if it changed; keep the prior version current if refresh is incomplete or fails. Use `lightweight` only with an explicit reason, and label the result `limited`.
+8. If zero grounded primary candidates exist, the analysis stops with `data_source_required` and no version is created. Use the `DataSourceRequiredNotice` search diagnostics, URL/PDF submission or keyword re-search path to obtain a human-recorded external reference, then rerun; never substitute LLM prior numbers or a waiver.
+
 ## Source-based regional sizing in the S1 web service
 
-Use the optional `sourced_regional_model` body of `seed_market_analysis` when a single publication supplies the global revenue anchor, sector shares and sector forecasts, and separately scoped reports provide regional evidence. The service stores a new version and applies the standard matrix validation. The S1 Market Size tab shows the source decisions for that version. The Allocation tab shows the modeled regional inputs and their source terms.
+Use the sourced regional model shape (the default standard path builds it automatically and `seed_market_analysis` also accepts the `sourced_regional_model` body for the manual escape hatch) when a single publication supplies the global revenue anchor, sector shares and sector forecasts, and separately scoped reports provide regional evidence. The service stores a new version and applies the standard matrix validation. The S1 Market Size tab shows the source decisions for that version. The Allocation tab shows the modeled regional inputs and their source terms.
 
 1. Record every source considered, including sources with no compatible market estimate. Select one adopted world anchor. Mark other sources comparison or excluded and record the original market definition, year and decision reason. Link any corresponding supporting source.
 2. Enter the adopted source's shares as percentages and its CAGR values as fractions. Keep grouped categories intact unless a comparable source provides a defensible split.
@@ -58,7 +98,7 @@ Use the optional `sourced_regional_model` body of `seed_market_analysis` when a 
 
 Before applying a proxy, audit the publisher's world, region and country landing pages and vertical tables using the `market-data-pipeline` checklist. Use qualifying published observations from the same report family before modeled allocations. Track report and source locators, missing leaves, hierarchy, overlaps, CAGR conflicts, and the count and share of nonoverlapping qualifying locations. Treat estimates from other publishers as comparisons. Label modeled amounts and distinguish evidence coverage from modeled allocation.
 
-For the OT security v20 acceptance example, keep the Canadian CAGR conflict visible rather than silently selecting a rate. Check that the APAC-ex-China calculation uses comparable APAC and China terms from the same series and does not double-count China. Record the eight nonoverlapping locations and their 66.86% coverage proxy alongside the 23 observations.
+For the OT security v20 acceptance example (MarketsandMarkets TC8139: USD 27.39 billion 2026 baseline, USD 58.94 billion 2031 projection, 16.6% stated CAGR; 29 distinct URLs, 19 source decisions, 2 supporting sources, 2 publisher evidence runs, 6 external-reference rows (5 superseded, 1 active) across v10–v20), keep the Canadian CAGR conflict visible rather than silently selecting a rate. Check that the APAC-ex-China calculation uses comparable APAC and China terms from the same series and does not double-count China. Record the eight nonoverlapping locations and their 66.86% coverage proxy alongside the 23 observations. The existing OT v20 version remains `manual_curated` lineage and is never rewritten or relabelled.
 
 The service validates input structure and arithmetic. The analyst checks report scope, observation comparability and provenance before registration. Regional models and considered-source ledgers are stored with the version. Preserve earlier versions and the active calibration reference.
 
@@ -74,6 +114,8 @@ final tables are registered into the assumption registry — a sizing that
 never reaches the registry is not finished.
 
 ## The Eight Steps (apply in order; document each in the research doc)
+
+**Scope note (v1.9.0).** In the S1 web service, the default evidence-acquisition workflow above runs around these steps and ADR-0217 single-source pinning governs: one adopted primary source sets the anchor, region axis, segments, growth rates and external forecast; other estimates stay comparison/supporting evidence and are never averaged into the anchor. The multi-source triangulation and model-allocation instructions below describe the standalone research-document method and do not override the S1 web rules (use the sourced regional model with publisher observations for the standard evidence path).
 
 ### Step 1 — Define the axes and the proxy structure
 Fix the three axes up front: **region × end-use segment × scenario**. Choose
@@ -497,6 +539,11 @@ referring to steps, use the concepts below (not the deprecated jargon):
 
 ## Anti-patterns (refuse these)
 
+- Treating a `limited` or `legacy_unknown` version as `standard`, advertising a `lightweight` run as standard, or running `lightweight` without a recorded reason.
+- Auto-approving or auto-publishing a sourced regional model, bypassing exact-digest human approval and evidence-limits acknowledgement, or treating an agent draft as a gate decision.
+- Letting a standard rerun silently downgrade an evidence-backed version to `legacy_default` / `no_split_anywhere`, or losing prior supporting sources/sourced model evidence on rerun.
+- Averaging publisher totals, silently choosing one value from a conflict, or comparing external forecasts numerically without geography/scope/unit/period comparability.
+- Mixing global and domestic sources in one matrix, inferring a value for an unreadable cell, claiming absence from a missing page, or writing supporting-source candidates before analyst confirmation.
 - A single-source total presented as the market size.
 - An anchor total quoted by the estimating party trusted as-is, or outlier
   exclusion left to judgement alone without the deterministic median rule

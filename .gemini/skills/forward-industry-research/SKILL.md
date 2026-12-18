@@ -5,8 +5,8 @@ owner: market-intelligence-agent
 lifecycle:
   phase: production
 status: active
-version: "1.1.1"
-last_reviewed: 2026-12-16
+version: "1.2.0"
+last_reviewed: 2026-12-18
 description: >
   Implements step 3.5 of `greenfield-screening` and `brownfield-screening`: the forward and upstream industry research narrative (ADR-0066) covering where the industry is heading, drawn from industry profiles and external sources. Does not size the market (systematic-market-sizing).
   Use when: "industry research", "industry outlook", "sector research", "forward industry view".
@@ -30,6 +30,13 @@ The owning procedure is authoritative for what happens and when; this skill carr
 ## Artifact
 
 `forward_industry_research` narrative with cited sources and unverified claims marked.
+
+## Evidence discipline (ADR-0235)
+
+- Use the S1 default evidence-acquisition outputs (publisher-series run, source ledger, supporting sources, comparability record) as primary external evidence where available; do not replace them with unsourced recollection.
+- Every quantitative or directional claim carries a source URL/locator and as-of date; distinguish published/verified evidence from modeled or inferred statements; keep conflicts visible and mark unverified claims `[[needs_verification]]` for UI marker rendering.
+- Treat another publisher's forecast as a comparison only after geography/scope/unit/period comparability is recorded; never average sources or present a forecast as a fact.
+- If evidence is unavailable, state the gap and search limits explicitly; never fabricate a number or claim absence from a missing page.
 
 ## Boundaries
 

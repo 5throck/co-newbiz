@@ -11,8 +11,8 @@ description: >
 
   Use when: "proxy chain", "no direct market data", "chain reliability
   grade", "demand estimation via proxy industry".
-version: 1.1.0
-last_reviewed: 2026-08-23
+version: 1.2.0
+last_reviewed: 2026-12-18
 status: active
 owner: quant-methodologist
 prerequisites:
@@ -63,6 +63,10 @@ chain reliability caps the confidence of every downstream conclusion.
 - The target industry has no direct market-size data and needs a proxy-chain estimate
 - Grading an existing chain's reliability
 - Reviewing whether a proposed chain's hop count is actually the right metric to worry about
+
+## Evidence-first rule (ADR-0235)
+
+Direct, externally grounded market evidence is the default S1 path (standard evidence acquisition: primary source, same-edition publisher series, supporting sources and sourced regional model). Use a proxy chain only when direct market data for the target scope does not exist or fails the evidence gate after documented search. Do not prefer a proxy estimate over an available qualifying published observation, and do not blend a proxy estimate into a sourced figure without labelling it. Record the search/acquisition limits that justified falling back to a proxy.
 
 ## Execution Steps
 
