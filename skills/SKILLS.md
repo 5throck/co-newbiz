@@ -34,7 +34,7 @@ Skills with a `skills/<name>/` directory in the workspace root. These are the pr
 | `debt-and-contingent-liability-simulation` | 1.1.0 | active | risk-officer | 2026-08-23 | — | Wave 5.8D — ADR-0026 probability-weighted Monte Carlo integration, covenant Kill Criterion |
 | `decision-record` | 1.2.0 | active | pm | 2026-11-27 | — | — |
 | `delegate-to-hub` | 1.2.0 | active | pm | 2026-12-06 | — | — |
-| `design-foundation` | 1.1.1 | active | design-system-lead | 2026-11-12 | — | — |
+| `design-foundation` | 1.2.0 | active | design-system-lead | 2026-12-16 | — | — |
 | `documentation-writing` | 1.0.3 | active | pm | 2026-07-19 | — | — |
 | `evidence-ledger` | 1.2.0 | active | pm | 2026-11-27 | — | — |
 | `executive-presentation` | 1.0.0 | active | docs-writer | 2026-08-20 | — | Wave 5.8A reuse layer, adapted from Projects/co-consult — retargeted to Entity/Group IC deck |
@@ -62,7 +62,7 @@ Skills with a `skills/<name>/` directory in the workspace root. These are the pr
 | `k-dart` | 2.1.3 | active | public-data-analyst | 2026-08-09 | — | Unified DART OpenAPI skill — disclosure query, financial parsing, line-item extraction; KR-scoped — deploys only to --country KR projects (registry: `country_scoped_assets`) |
 | `k-ecos` | 1.0.1 | active | public-data-analyst | 2026-09-11 | — | Queries the Bank of Korea ECOS Open API for Korean macro-financial statistics (base rate, exchange rates, money supply, GDP) |
 | `k-kosis` | 1.0.3 | active | public-data-analyst | 2026-08-23 | — | Korean Statistical Information Service (KOSIS) OpenAPI — national statistics search, table browsing, data retrieval, metadata lookup; KR-scoped — deploys only to --country KR projects (registry: `country_scoped_assets`) |
-| `k-krx` | 1.0.3 | active | public-data-analyst | 2026-09-11 | — | Queries the KRX Data Marketplace OPEN API for Korean exchange market data (KOSPI/KOSDAQ daily trading, stock master, ETF/ETN) |
+| `k-krx` | 1.0.4 | active | public-data-analyst | 2026-12-18 | — | Queries the KRX Data Marketplace OPEN API for Korean exchange market data (KOSPI/KOSDAQ daily trading, stock master, ETF/ETN) |
 | `k-opendata` | 1.2.3 | active | public-data-analyst | 2026-09-03 | — | — |
 | `legal-due-diligence` | 1.1.1 | active | legal-counsel | 2026-10-28 | — | ADR-0051 (PR-10 workflow concretization) — DD-grade legal workstream per chk-legal-dd; RAG findings register mapped to SPA protections |
 | `management-incentive-review` | 1.1.0 | active | hr-integration-agent | 2026-08-23 | — | Wave 5.8D — CoC-trigger executive compensation, role-based per PII discipline |

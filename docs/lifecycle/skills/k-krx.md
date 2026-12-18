@@ -7,7 +7,7 @@
 - **Skill**: k-krx
 - **Status**: active
 - **Owner**: public-data-analyst
-- **Created**: 2026-09-11
+- **Created**: 2026-09-21
 
 ## Description
 
@@ -17,12 +17,9 @@ Queries the KRX (Korea Exchange, `한국거래소`) Data Marketplace OPEN API fo
 
 | Date | From | To | Reason | Approver |
 |------|------|----|--------|----------|
-| 2026-09-11 | - | production | Initial record derived from SKILL.md frontmatter | public-data-analyst |
+| 2026-09-21 | - | production | Record backfill — active skill without a lifecycle record (Check LC) | pm |
 
 ## Acceptance Criteria
 
-### Production Phase
-
-- [x] Skill SKILL.md exists at `skills/k-krx/SKILL.md`
-- [x] Frontmatter valid: name, description, status, scope, version, owner populated
-- [x] Owner assigned: public-data-analyst
+- [x] Skill directory exists in L1 with valid frontmatter.
+- [x] Delivered to projects through the standard upgrade path.

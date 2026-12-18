@@ -1,8 +1,9 @@
-// @version 1.1.0
-import { describe, expect, test, beforeEach, afterEach } from "bun:test";
+// @version 1.1.1
+// v1.1.1 (2026-12-15, U-20261215-002): biome strict-profile format/import-order compliance.
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { checkStructure } from "../handbook/check-structure.ts";
 
 // Regression fixtures: each injected defect mirrors a real production bug

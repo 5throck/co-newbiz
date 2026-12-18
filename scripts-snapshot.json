@@ -1,5 +1,5 @@
 {
-  "created": "2026-12-15",
+  "created": "2026-12-18",
   "variant": "co-newbiz",
   "l1_source": "templates/common/scripts",
   "scripts": {
@@ -104,7 +104,7 @@
       "status": "active"
     },
     "dev-sync.ts": {
-      "version": "1.67.1",
+      "version": "1.67.2",
       "status": "active"
     },
     "dispatch-parallel.ts": {
@@ -136,11 +136,11 @@
       "status": "active"
     },
     "generate-skill-lifecycle-records.ts": {
-      "version": "1.4.0",
+      "version": "1.5.0",
       "status": "active"
     },
     "generate-version-manifest.ts": {
-      "version": "1.15.0",
+      "version": "1.16.0",
       "status": "active"
     },
     "graph-delta-log.ts": {
@@ -536,7 +536,7 @@
       "status": "active"
     },
     "lifecycle-sync-audit.ts": {
-      "version": "1.27.1",
+      "version": "1.27.2",
       "status": "active"
     },
     "lint-instructions.ts": {
@@ -640,7 +640,7 @@
       "status": "active"
     },
     "handbook/check-external-links.ts": {
-      "version": "1.3.3",
+      "version": "1.3.4",
       "status": "active"
     },
     "handbook/check-generated-content.ts": {
@@ -728,7 +728,7 @@
       "status": "active"
     },
     "tests/check-structure.test.ts": {
-      "version": "1.1.0",
+      "version": "1.1.1",
       "status": "active"
     },
     "tests/deploy-readme-patch.test.ts": {
@@ -736,7 +736,7 @@
       "status": "active"
     },
     "tests/handbook-mobile-drawer.test.ts": {
-      "version": "1.2.0",
+      "version": "1.2.1",
       "status": "active"
     },
     "translate-readme.ts": {
