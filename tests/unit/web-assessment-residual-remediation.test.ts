@@ -44,10 +44,7 @@ function expectBaseline(response: Response): void {
 }
 
 /** Real Request with the NextRequest `nextUrl` shape the proxy reads. */
-function pageReq(
-  path: string,
-  opts: { method?: string; headers?: Record<string, string> } = {},
-): never {
+function pageReq(path: string, opts: { method?: string; headers?: Record<string, string> } = {}): never {
   const url = new URL(path, "http://localhost:7748");
   const req = new Request(url, { method: opts.method ?? "GET", headers: opts.headers });
   return Object.assign(req, { nextUrl: { pathname: url.pathname } }) as never;
@@ -92,9 +89,7 @@ describe("proxy blocks /_next/image", () => {
   });
 
   test("the backslash SSRF probe query returns 404 with baseline", async () => {
-    const res = proxy(
-      pageReq("/_next/image?url=%2F%5Chost.docker.internal%3A7749%2Fapi%2Fhealth&w=640&q=75"),
-    );
+    const res = proxy(pageReq("/_next/image?url=%2F%5Chost.docker.internal%3A7749%2Fapi%2Fhealth&w=640&q=75"));
     expect(res.status).toBe(404);
     expect(res.headers.get("x-middleware-next")).toBeNull();
     expect(res.headers.get("cache-control")).toBe("no-store");
@@ -459,13 +454,9 @@ describe("explicit CORS allowlist", () => {
   });
 
   test("well-known route handlers pass the request through to CORS", async () => {
-    const asMeta = await import(
-      "../../app/web-next/app/.well-known/oauth-authorization-server/[[...path]]/route.ts"
-    );
+    const asMeta = await import("../../app/web-next/app/.well-known/oauth-authorization-server/[[...path]]/route.ts");
     const oidc = await import("../../app/web-next/app/.well-known/openid-configuration/[[...path]]/route.ts");
-    const prMeta = await import(
-      "../../app/web-next/app/.well-known/oauth-protected-resource/[[...path]]/route.ts"
-    );
+    const prMeta = await import("../../app/web-next/app/.well-known/oauth-protected-resource/[[...path]]/route.ts");
     await withCorsEnvAsync(async () => {
       for (const route of [asMeta, oidc, prMeta]) {
         const getRes = await route.GET(corsReq(EXTRA_ORIGIN), { params: Promise.resolve({}) });
@@ -486,12 +477,7 @@ describe("explicit CORS allowlist", () => {
 
 // ── 3b. CORS wiring on the real DB-backed OAuth routes ───────────────────
 
-const ROUTE_TEST_DB_PATH = join(
-  import.meta.dirname,
-  "..",
-  "..",
-  "db/data/test-web-assessment-residual-cors.sqlite",
-);
+const ROUTE_TEST_DB_PATH = join(import.meta.dirname, "..", "..", "db/data/test-web-assessment-residual-cors.sqlite");
 
 describe("public OAuth route handlers wire the CORS allowlist", () => {
   const PUBLIC_ORIGIN = "https://newbiz.example";
@@ -663,19 +649,11 @@ async function withCorsEnvAsync<T>(fn: () => Promise<T>): Promise<T> {
 // ── 4. next.config.ts ────────────────────────────────────────────────────
 
 describe("next.config.ts hardening", () => {
-  test("images.unoptimized === true and poweredByHeader === false", async () => {
-    const mod = (await import("../../app/web-next/next.config.ts")) as {
-      default: { images?: { unoptimized?: boolean }; poweredByHeader?: boolean };
-    };
-    expect(mod.default.images?.unoptimized).toBe(true);
-    expect(mod.default.poweredByHeader).toBe(false);
-  });
-
+  // Source-text assertions only: importing next.config.ts would pull
+  // `next/types/global.d.ts` into the root tsconfig program and alter
+  // NodeJS.ProcessEnv.NODE_ENV for unrelated baseline files.
   test("source keeps poweredByHeader: false, images.unoptimized and security headers()", () => {
-    const source = readFileSync(
-      join(import.meta.dirname, "..", "..", "app/web-next/next.config.ts"),
-      "utf8",
-    );
+    const source = readFileSync(join(import.meta.dirname, "..", "..", "app/web-next/next.config.ts"), "utf8");
     expect(source).toMatch(/poweredByHeader:\s*false/);
     expect(source).toMatch(/images:\s*\{\s*unoptimized:\s*true\s*\}/);
     expect(source).toMatch(/securityHeaderRules\(\)/);
@@ -693,4 +671,3 @@ describe("next.config.ts hardening", () => {
     ]);
   });
 });
-

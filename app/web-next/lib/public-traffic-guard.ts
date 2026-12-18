@@ -28,9 +28,7 @@ export interface PublicTrafficLimits {
   maxKeys?: number;
 }
 
-export type PublicTrafficDecision =
-  | { allowed: true }
-  | { allowed: false; retryAfterSeconds: number };
+export type PublicTrafficDecision = { allowed: true } | { allowed: false; retryAfterSeconds: number };
 
 /**
  * True only for non-API document/page requests that can render the public SSR

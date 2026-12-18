@@ -113,7 +113,7 @@ describe("item 1 — trusted-edge identity requires proof, not presence", () => 
 
   test("a forged CF-Connecting-IP with a wrong or truncated secret collapses to the shared bucket", () => {
     withTrustEnv({ trust: "cloudflare", secret: EDGE_SECRET }, () => {
-      for (const forged of ["wrong-secret", EDGE_SECRET.slice(0, -1), EDGE_SECRET + "x", ""]) {
+      for (const forged of ["wrong-secret", EDGE_SECRET.slice(0, -1), `${EDGE_SECRET}x`, ""]) {
         const id = resolveClientIdentity(
           callerRequest({ "cf-connecting-ip": "203.0.113.13", [EDGE_SECRET_HEADER]: forged }),
         );
