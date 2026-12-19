@@ -14752,6 +14752,7 @@
       "selectPrompt": "왼쪽에서 문서를 선택하면 내용이 표시됩니다.",
       "viewInKorean": "한국어로 보기",
       "viewInEnglish": "영어로 읽기",
+      "viewInJapanese": "일본어로 읽기",
       "reviewStatusAria": "항목별 검토 상태",
       "heading": "문서 허브",
       "intro": "정책집·절차서·체크리스트·매뉴얼·참고문서·템플릿·디자인 가이드·DD 실사 문서를 저장소 원본에서 실시간으로 읽어 열람합니다. (검토/안건 단위 체크리스트 판정은 S4 이후 흐름 재구축 시 제공됩니다.)",
@@ -14769,6 +14770,7 @@
       "langAll": "전체",
       "langKo": "한국어",
       "langEn": "English",
+      "langJa": "日本語",
       "langLabel": "언어",
       "langFilterAria": "문서 언어 필터"
     },

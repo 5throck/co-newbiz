@@ -14752,6 +14752,7 @@
       "selectPrompt": "Select a document on the left to see its content.",
       "viewInKorean": "View in Korean",
       "viewInEnglish": "Read in English",
+      "viewInJapanese": "Read in Japanese",
       "reviewStatusAria": "Per-item review status",
       "heading": "Document hub",
       "intro": "Reads policies, procedures, checklists, manuals, reference docs, templates, design guides, and DD documents live from the repository originals. (Per-deal checklist verdicts arrive with the post-S4 flow rebuild.)",
@@ -14769,6 +14770,7 @@
       "langAll": "All",
       "langKo": "한국어",
       "langEn": "English",
+      "langJa": "日本語",
       "langLabel": "Language",
       "langFilterAria": "Document language filter"
     },
