@@ -8,6 +8,8 @@ import { getSystemMode } from "../../../../../../db/lib/system-mode.ts";
 import { recordDealArchive } from "../../../../lib/deal-archive.ts";
 import { authenticate, requireBusinessActor } from "../../../../lib/auth.ts";
 import { badRequest, fail, forbidden, notFound, ok } from "../../../../lib/envelope.ts";
+import { resolveRequestLocale } from "../../../../lib/request-locale.ts";
+import { overlayLocalized } from "../../../../lib/localization/read.ts";
 
 const STATUSES = new Set(["identified", "assessed", "selected", "dropped"]);
 
@@ -26,6 +28,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   }
   const { id } = await params;
   const db = getDb();
+  const locale = await resolveRequestLocale(request, auth.auth, { db });
   // ADR-0197 — the client-request intake rides the same round-trip via one
   // LEFT JOIN on deal_intake.opportunity_id (no new route, no extra fetch from
   // the detail page). At most one intake can link per creation seam, so the
@@ -43,6 +46,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   if (!joined) return notFound();
   const { intake_id, intake_source, intake_requested_by, intake_note, intake_created_by, intake_created_at, ...row } =
     joined;
+  // ADR-0230 / design 2026-12-19-multilingual-coverage §8 S2: overlay the
+  // opportunity narrative columns from localized_content in the request locale.
+  const overlaidRow = overlayLocalized(row, "opportunity", id, locale, { db });
   const intake = intake_id
     ? {
         id: intake_id as string,
@@ -58,7 +64,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   // normalized source of truth is the 0151 tables via the repository.
   return ok(
     {
-      ...row,
+      ...overlaidRow,
       // authoritative "S4 confirmed": a current final route decision (ADR-0135; drafts are never current)
       route_confirmed: (
         db

@@ -522,6 +522,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     methodology: matrix.sourcedRegionalModel ? "s1-sourced-regional-model v1" : "s1-agent-research v1",
     matrix,
     stepSummaries: [] as unknown[],
+    // ADR-0230 / design 2026-12-19-multilingual-coverage §8 S1: every new
+    // version carries its source locale so legacy-prose detection and the
+    // localized_content read path agree on the source language.
+    meta: { outputLocale: requestLocale },
   };
   const payload = JSON.stringify(payloadObject);
   const nextVersionNo =
@@ -572,7 +576,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         createdBy: ctx.userId,
         createdAt: now,
       });
-      db.run("UPDATE market_sizing_analysis SET status = 'completed', completed_at = ? WHERE id = ?", [now, id]);
+      db.run(
+        "UPDATE market_sizing_analysis SET status = 'completed', completed_at = ?, output_locale = ? WHERE id = ?",
+        [now, locale, id],
+      );
       return true;
     })
     .immediate();

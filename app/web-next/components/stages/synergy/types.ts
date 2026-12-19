@@ -41,6 +41,13 @@ export interface SynergyPayload {
       risk: string;
       sources: string[];
       origin?: "llm" | "human";
+      _localization?: {
+        requested?: string | null;
+        served?: Record<string, string>;
+        fallbacks?: string[];
+        stale?: string[];
+        provenance?: Record<string, string>;
+      } | null;
     }>;
   };
   shortList: Array<{
@@ -115,4 +122,11 @@ export interface GapGetResponse {
   sketchCapabilities: string[];
   internalAssessmentPending: boolean;
   internalAssessmentNote: string;
+  _localization?: {
+    requested?: string | null;
+    served?: Record<string, string>;
+    fallbacks?: string[];
+    stale?: string[];
+    provenance?: Record<string, string>;
+  } | null;
 }
