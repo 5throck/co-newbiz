@@ -26,7 +26,7 @@ describe("dry-run locale compare helpers", () => {
   test("default pair is ko vs en and locale options cover active/preview locales", () => {
     expect(defaultComparePair()).toEqual(["ko", "en"]);
     const codes = dryRunLocaleOptions().map((o) => o.code);
-    expect(codes).toEqual(["ko", "en"]);
+    expect(codes).toEqual(["ko", "en", "ja"]);
     expect(dryRunLocaleOptions().every((o) => o.label.includes(o.code))).toBe(true);
     expect(comparePartnerFor("ko")).toBe("en");
     expect(comparePartnerFor("en")).toBe("ko");

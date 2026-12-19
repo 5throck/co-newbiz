@@ -8,7 +8,7 @@ lang_reason: source-material
 > **⚠ Read this first (2026-12-14 review)**: the **current screen inventory is the
 > section `As-built 2026-12-14 — 화면 인벤토리 (전 화면, 현행)` at the end of this
 > file** — one block per route with its sections, table columns, actions and
-> states, verified against `app/web-next/**/page.tsx` on 2026-12-14 (82 route
+> states, verified against `app/web-next/**/page.tsx` on 2026-12-14 (83 route
 > files) plus the layout shells and `lib/navigation.ts` / `lib/stage-tabs.ts`.
 > §2–§5 below are **historical**: their as-built markers were recorded against
 > the decommissioned `app/web/src/` stack (Hono/React-Vite, removed by
@@ -35,7 +35,7 @@ lang_reason: source-material
 
 **Owner**: frontend-engineer
 **Design of record**: design v1.0 §4-10 (task 4.4), `docs/architecture/srs.md` §12
-**Status** (rewritten 2026-12-14): the whole app is `app/web-next` (Next.js App Router client components + Route Handlers). 82 route files render, of which 3 are server redirect stubs (`/`, `/pipeline`, `/settings`) and 5 are role/deep-link redirects or terminal notices (`/route-decision`, `/greenfield`, `/brownfield`, `/market`, `/opportunities`/`/synergy` shells; `/register` is a disabled notice). The stage screens S1–S12 are built as shared components under `components/stages/` consumed by both the deal-scoped tab (`/deals/[id]/s{1..12}`) and the flat/project routes. **UI text is no longer hardcoded Korean**: since the 2026-10-23 i18n adoption (design `2026-10-23-i18n-ui-adoption`) labels resolve from `app/web-next/locales/ko.json` + `en.json` (~11.4k lines each) through `next-intl`, with a `LocaleSwitcher` in the topbar; the Korean-in-code baseline only shrinks. Since ADR-0230 the supported-locale list is the registry SSOT `app/web-next/i18n/locales.json` (config, pure negotiation in `i18n/negotiate.ts`, parity tests and the switcher's `active` entries derive from it); adding a locale needs a registry entry plus its catalog file, not a code change. The paragraph that follows this line is the 2026-08-21 record and is kept as history.
+**Status** (rewritten 2026-12-14): the whole app is `app/web-next` (Next.js App Router client components + Route Handlers). 83 route files render, of which 3 are server redirect stubs (`/`, `/pipeline`, `/settings`) and 5 are role/deep-link redirects or terminal notices (`/route-decision`, `/greenfield`, `/brownfield`, `/market`, `/opportunities`/`/synergy` shells; `/register` is a disabled notice). The stage screens S1–S12 are built as shared components under `components/stages/` consumed by both the deal-scoped tab (`/deals/[id]/s{1..12}`) and the flat/project routes. **UI text is no longer hardcoded Korean**: since the 2026-10-23 i18n adoption (design `2026-10-23-i18n-ui-adoption`) labels resolve from `app/web-next/locales/ko.json` + `en.json` (~11.4k lines each) through `next-intl`, with a `LocaleSwitcher` in the topbar; the Korean-in-code baseline only shrinks. Since ADR-0230 the supported-locale list is the registry SSOT `app/web-next/i18n/locales.json` (config, pure negotiation in `i18n/negotiate.ts`, parity tests and the switcher's `active` entries derive from it); adding a locale needs a registry entry plus its catalog file, not a code change. The paragraph that follows this line is the 2026-08-21 record and is kept as history.
 **Status (2026-08-21, historical)**: Korean UI (design §4-1 language policy — deliverables/UI Korean, code/docs English). Implemented Stage 5 Wave 5.6 (`app/web/src/pages/`: `Login.tsx`, `PasswordChange.tsx`, `ProjectList.tsx`, `ProjectDetail.tsx`, `AdminConsole.tsx`) plus PR #65's eight Project Detail tabs (`app/web/src/components/`: `DataTab.tsx`, `AssumptionsTab.tsx`, `ModelTab.tsx`, `SimulationTab.tsx`, `VersionCompareTab.tsx`, `DdTab.tsx`, `PermitsTab.tsx`, `MaReviewTab.tsx`) — **partial; verified row-by-row against `app/web/src/` on 2026-08-21** (per-node markers in §2, per-rule notes in §1/§3/§4): the Project List page and Project Detail shell are built; 개요 / 절차 뷰어 / 용어집 (tooltip + standalone searchable view at `/glossary` + in-context auto-linking over key/en/ko — alias auto-detection gated on the list endpoint) are partial; Data / Assumptions / Model / Simulation / Version Comparison / DD / Regulatory & Permits / M&A Review are partial (read views built, write forms and charting deferred, see §2); 2 of Project Detail's 13 child views (Financial Analysis, Proxy Chain) plus Reports are not built at all; and the admin console covers 5 of §5's 10 designed sections (Users, Audit Log, Data Sources, Batch/Schedule, Database — the last one partial: retention only; see `skills/admin-console-operations/SKILL.md` for the section-by-section breakdown, which predates batch 4's two additions).
 
 ## 1. Design Rules (Non-Negotiable)
@@ -132,12 +132,13 @@ As-built deltas not in the tree above:
 
 ## 5. Admin Console
 
-> **⚠ Rewritten 2026-12-14**: the table below is the current section set. `AdminConsole` is ONE component (`components/admin/console/AdminConsole.tsx`) receiving a `section` prop; every panel self-gates on that prop, and the page title/intro resolve from `admin.section.*` / `admin.pageIntro.*` catalog keys. The route is `/admin/<section>` for 11 sections, and four admin surfaces are separate pages (`/admin` dashboard, `/admin/source-domains`, `/admin/gate-integrity`, `/admin/system-mode`); `/admin/business-targets` is now a redirect to `/our-company` (ADR-0191). `ADMIN_NAV` in `lib/navigation.ts` is the nav SSOT, and `app/admin/layout.tsx` gates the whole subtree to the admin role (non-admins never enter; the business routes answer 403 for an admin — ADR-0091).
+> **⚠ Rewritten 2026-12-14**: the table below is the current section set. `AdminConsole` is ONE component (`components/admin/console/AdminConsole.tsx`) receiving a `section` prop; every panel self-gates on that prop, and the page title/intro resolve from `admin.section.*` / `admin.pageIntro.*` catalog keys. The route is `/admin/<section>` for 11 sections, and five admin surfaces are separate pages (`/admin` dashboard, `/admin/source-domains`, `/admin/gate-integrity`, `/admin/system-mode`, `/admin/training`); `/admin/business-targets` is now a redirect to `/our-company` (ADR-0191). `ADMIN_NAV` in `lib/navigation.ts` is the nav SSOT, and `app/admin/layout.tsx` gates the whole subtree to the admin role (non-admins never enter; the business routes answer 403 for an admin — ADR-0091).
 
 | Route | Contents (as built) | Notes |
 |---|---|---|
 | `/admin` | 시스템 대시보드: four KPI tiles (사용자, 활성 API 토큰, 스케줄 실행 합계, 전체 기회) + four ECharts (감사 로그 30일 추이 line, 사용자 역할 분포 donut, 기회 퍼널 bar, 스케줄 성공/실패 bar) from `GET /api/admin/system-stats` | Admin landing screen (`lib/landing.ts`) |
 | `/admin/users` | 사용자·토큰: account table with approve/suspend + role change, create-account form, per-user token panel (issue/revoke) behind a one-time secret modal | Does not grant project visibility (FR-SEC-02); admin is not a business actor |
+| `/admin/training` | 트레이닝 시나리오: scenario cards (status/locales/accounts), plan preview + typed-confirm/re-auth apply dialog, reset/remove dialogs with retained-row summary, one-time credentials modal (copy/CSV download) and recent-run history + active accounts summary | Separate page (not an `AdminConsole` section); mutations require the training deployment profile (`CO_NEWBIZ_DEPLOYMENT_PROFILE=training`) |
 | `/admin/audit` | 감사 로그: audit stats, filter row, paged table; a row opens the detail | Append-only — **no delete control is rendered anywhere** (FR-SEC-07) |
 | `/admin/data-sources` | 데이터 소스: presence + last-success timestamp **only**; no key-value field exists in this UI at all | FR-SYS/design §4-9 |
 | `/admin/source-domains` | S1 출처 도메인: registry list (filters/search, active toggle, add/edit form) + observed candidates panel that prefills the form for human review (`GET/POST/PATCH /api/admin/source-domains`, `GET /api/admin/source-domains/candidates`) | Separate page (not an `AdminConsole` section); hint/ranking/fallback list, never an exclusion filter |
@@ -758,7 +759,7 @@ Sources: design `2026-12-12-s1-consistency` (§5.2 보정, §5.4 이력, §5.7 �
 
 ## As-built 2026-12-14 — 화면 인벤토리 (전 화면, 현행)
 
-**검증 방법**: `app/web-next/app/**/page.tsx` 82개 파일을 전수 열거하고(아래 집계), 각 화면의 실제 렌더 코드·컴포넌트를 읽어 섹션·표 열·행동·상태를 기록했다 — 파일 이름이나 과거 문서에서 추정하지 않았다. 정보구조의 SSOT는 `lib/navigation.ts`(NAV_SECTIONS/ADMIN_NAV/NON_MENU_ROUTES)와 `lib/stage-tabs.ts`(STAGE_TAB_GROUPS/PROJECT_COMMON_TABS/MAX_PRIMARY_TABS=6), 표시 문안의 SSOT는 `locales/ko.json`·`en.json`(next-intl)이다. 셸은 4개 layout(`app/layout.tsx` = AuthProvider › GlossaryProvider › AppShell, `app/admin/layout.tsx` = 관리자 게이트, `app/projects/[id]/layout.tsx` = `ProjectAccessGuard`, `app/deals/[id]/layout.tsx` = 제목만)이다. 기준 커밋 `45a87594`.
+**검증 방법**: `app/web-next/app/**/page.tsx` 83개 파일을 전수 열거하고(아래 집계), 각 화면의 실제 렌더 코드·컴포넌트를 읽어 섹션·표 열·행동·상태를 기록했다 — 파일 이름이나 과거 문서에서 추정하지 않았다. 정보구조의 SSOT는 `lib/navigation.ts`(NAV_SECTIONS/ADMIN_NAV/NON_MENU_ROUTES)와 `lib/stage-tabs.ts`(STAGE_TAB_GROUPS/PROJECT_COMMON_TABS/MAX_PRIMARY_TABS=6), 표시 문안의 SSOT는 `locales/ko.json`·`en.json`(next-intl)이다. 셸은 4개 layout(`app/layout.tsx` = AuthProvider › GlossaryProvider › AppShell, `app/admin/layout.tsx` = 관리자 게이트, `app/projects/[id]/layout.tsx` = `ProjectAccessGuard`, `app/deals/[id]/layout.tsx` = 제목만)이다. 기준 커밋 `45a87594`.
 
 ### 집계
 
@@ -766,17 +767,17 @@ Sources: design `2026-12-12-s1-consistency` (§5.2 보정, §5.4 이력, §5.7 �
 |---|---|---|
 | 업무 화면 | 18 | `/deals`, `/deals/[id]`, `/deals/[id]/[stage]`, `/inbox`, `/portfolio-view`, `/projects`, `/projects/archives`, `/onboarding`, `/opportunities/[id]`, `/brownfield/targets/[targetId]`, `/companies`, `/companies/[companyId]`, `/our-company`, `/agents`, `/flows`, `/flows/dry-run`, `/flows/dry-run/[sessionId]`, `/settings/connected-apps` |
 | 프로젝트 하위 | 27 | `/projects/[id]` + 26개 세그먼트(§6 표) |
-| 관리자 | 16 | `/admin` + 15개 하위(§10) |
+| 관리자 | 17 | `/admin` + 16개 하위(§10) |
 | 참조 | 6 | `/library`, `/wiki`, `/wiki/[slug]`, `/glossary`, `/benchmarks`, `/strategy` |
 | 레거시 플랫 셸 | 5 | `/market`, `/opportunities`, `/synergy`, `/greenfield`, `/brownfield` |
 | 인증·동의 | 4 | `/login`, `/password-change`, `/oauth/authorize`, `/proposals/[id]/confirm` |
 | 계정 발급 중지 안내 | 1 | `/register` (자가 등록 폐지 — 관리자 발급, 2026-11-02 소유자 결정) |
 | 리다이렉트 전용 | 5 | `/` → `/deals`(관리자는 `/admin`), `/pipeline` → `/deals?moved=pipeline`, `/settings` → `/settings/connected-apps`, `/process/[stage]` → `/deals?moved=process`, `/admin/business-targets` → `/our-company` |
-| **합계** | **82** | |
+| **합계** | **83** | |
 
 ### 1. 셸과 공통 규약
 
-- **AppShell** (`components/AppShell.tsx`): 사이드바 3개 섹션 — `업무`(결정 대기함 · 검토/안건 보드 · 아카이브) / `분석·참조`(벤치마킹 사례 · 문서 허브 · 사용 안내서 · 용어집 · R&BD 전략 · 플로우 콘솔) / `설정`(연결된 앱). 관리자 역할은 `ADMIN_NAV`(시스템 대시보드 · 사용자·토큰 · 감사 로그 · 데이터 소스 · 출처 도메인 · 수집 스케줄 · 데이터베이스 · 알림·감시 · 용어집 · 거버넌스 문서 · 게이트 무결성 · 마스터 데이터 · 설계 결정 기록 · 연결된 앱 관리 · 시스템 모드)만 본다. topbar: 사이드바 토글, 딜 무관 화면의 보드 복귀 링크, 알림 벨(미확인 수 aria-label·일괄 읽음), `LocaleSwitcher`, `ThemeToggle`. 관리자에게는 벨을 렌더하지 않는다.
+- **AppShell** (`components/AppShell.tsx`): 사이드바 3개 섹션 — `업무`(결정 대기함 · 검토/안건 보드 · 아카이브) / `분석·참조`(벤치마킹 사례 · 문서 허브 · 사용 안내서 · 용어집 · R&BD 전략 · 플로우 콘솔) / `설정`(연결된 앱). 관리자 역할은 `ADMIN_NAV`(시스템 대시보드 · 사용자·토큰 · 트레이닝 시나리오 · 감사 로그 · 데이터 소스 · 출처 도메인 · 수집 스케줄 · 데이터베이스 · 알림·감시 · 용어집 · 거버넌스 문서 · 게이트 무결성 · 마스터 데이터 · 설계 결정 기록 · 연결된 앱 관리 · 시스템 모드)만 본다. topbar: 사이드바 토글, 딜 무관 화면의 보드 복귀 링크, 알림 벨(미확인 수 aria-label·일괄 읽음), `LocaleSwitcher`, `ThemeToggle`. 관리자에게는 벨을 렌더하지 않는다.
 - **표 규약**: 모든 목록은 `.table-scroll`(키보드 포커스 가능) 안의 `.data-table` + `ColGroup` 퍼센트 폭, `sr-only` 캡션, 숫자 열은 `col-num mono-num`.
 - **상태 규약**: `PageState`(loading/empty/error + retry)를 공통 사용. 오류는 `role="alert"`, 일시 결과는 `role="status"`. 상태 칩은 **아이콘+텍스트+색**이며 색만으로 구분하지 않는다(`status-green/amber/red/not-started/in-progress`). 빈 상태는 한 문장 + 다음 행동 1개.
 - **RAG 표시**: 화면에 존재하는 유일한 RAG 표면은 S11 `투자심의` 자료 탭의 종합 등급 블록이다(§3 정정 배너 참조).
@@ -854,7 +855,7 @@ Sources: design `2026-12-12-s1-consistency` (§5.2 보정, §5.4 이력, §5.7 �
 
 ### 10. 관리자 콘솔
 
-§5의 표가 현행 섹션 11개(`AdminConsole` + `section` prop)와 별도 페이지 4개(`/admin` 대시보드 · `/admin/source-domains` · `/admin/gate-integrity` · `/admin/system-mode`), 리다이렉트 1개(`/admin/business-targets`)를 기록한다. 라우트 파일마다 `layout.tsx`가 있고 서브트리 전체가 `app/admin/layout.tsx`의 관리자 게이트를 통과한다.
+§5의 표가 현행 섹션 11개(`AdminConsole` + `section` prop)와 별도 페이지 5개(`/admin` 대시보드 · `/admin/source-domains` · `/admin/gate-integrity` · `/admin/system-mode` · `/admin/training`), 리다이렉트 1개(`/admin/business-targets`)를 기록한다. 라우트 파일마다 `layout.tsx`가 있고 서브트리 전체가 `app/admin/layout.tsx`의 관리자 게이트를 통과한다.
 
 ### 11. 참조·계정·인증
 

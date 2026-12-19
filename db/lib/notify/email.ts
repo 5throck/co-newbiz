@@ -20,6 +20,7 @@
 import nodemailer from "nodemailer";
 import { scrubSecrets } from "../secret-scrubber.ts";
 import { notifyMessage, notifySeverityLabel, resolveNotifyLocale } from "./locale.ts";
+import { isTrainingProfile } from "../deployment-profile.ts";
 
 /**
  * The ONLY data shape the email and webhook transports may render (design section 13.1 content rule, ADR-0190
@@ -46,6 +47,7 @@ export type SmtpTlsMode = "starttls" | "tls" | "none";
 
 export type EmailErrorCode =
   | "unconfigured" // NOTIFY_SMTP_HOST / NOTIFY_SMTP_FROM missing — caller records skipped: channel_unconfigured
+  | "training_blocked" // CO_NEWBIZ_DEPLOYMENT_PROFILE=training — outbound delivery is disabled
   | "tls_refused_in_prod" // NOTIFY_SMTP_TLS=none with CO_NEWBIZ_SCHEDULER_ENV=prod
   | "aborted" // caller AbortSignal fired
   | "timeout" // connection or overall promise budget (> 10 s) exceeded
@@ -119,6 +121,9 @@ export async function sendEmail(opts: {
   html?: string;
   signal: AbortSignal;
 }): Promise<{ providerMessageId: string }> {
+  if (isTrainingProfile()) {
+    throw new EmailError("training_blocked", "email delivery is disabled in the training deployment profile");
+  }
   if (opts.signal?.aborted) throw new EmailError("aborted", "aborted before connect");
   const cfg = readSmtpConfig(process.env);
   if (!cfg) throw new EmailError("unconfigured", "NOTIFY_SMTP_HOST and NOTIFY_SMTP_FROM must be set to send email");

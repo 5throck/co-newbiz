@@ -19,6 +19,7 @@ export interface WebSource {
 }
 
 import { loadRootEnvPipelineKeys } from "./llm.ts";
+import { assertIntegrationAllowed } from "./training/profile.ts";
 import { hasPlaywrightOverrideForTests, playwrightSearchDetailed } from "./playwright-search.ts";
 import { DOMESTIC_LOCALE, type SearchLocaleProfile } from "./s1-search-locale.ts";
 export type { SearchLocaleProfile } from "./s1-search-locale.ts";
@@ -60,14 +61,7 @@ export function isWebResearchConfigured(): boolean {
 
 export type ProviderName = "tavily" | "brave" | "serper" | "ddg" | "playwright";
 export type ProviderStatus =
-  | "ok"
-  | "empty"
-  | "quota_exceeded"
-  | "blocked"
-  | "http_error"
-  | "no_key"
-  | "disabled"
-  | "unavailable";
+  "ok" | "empty" | "quota_exceeded" | "blocked" | "http_error" | "no_key" | "disabled" | "unavailable";
 export interface ProviderDiag {
   name: ProviderName;
   status: ProviderStatus;
@@ -382,6 +376,7 @@ async function tavilySearchDetailed(query: string, opts: TavilySearchOptions = {
 }
 
 export async function tavilySearch(query: string, opts: TavilySearchOptions = {}): Promise<WebSource[]> {
+  assertIntegrationAllowed();
   return (await tavilySearchDetailed(query, opts)).sources;
 }
 
@@ -739,6 +734,7 @@ export async function researchSourcesDetailed(
   limit = 10,
   opts: ResearchOptions = {},
 ): Promise<ResearchSourcesDetailed> {
+  assertIntegrationAllowed();
   const queryDiags: QueryDiag[] = queries.map((q, i) => {
     const origin = originForQuery(q, i, opts.queryOrigins);
     return {

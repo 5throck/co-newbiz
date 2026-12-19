@@ -180,6 +180,7 @@ export function isDealFlowFlatRoute(pathname: string): boolean {
 export const ADMIN_NAV: Array<{ href: string; label: string }> = [
   { href: "/admin", label: "nav.admin.dashboard" },
   { href: "/admin/users", label: "nav.admin.users" },
+  { href: "/admin/training", label: "nav.admin.training" },
   { href: "/admin/audit", label: "nav.admin.audit" },
   { href: "/admin/data-sources", label: "nav.admin.dataSources" },
   { href: "/admin/source-domains", label: "nav.admin.sourceDomains" },

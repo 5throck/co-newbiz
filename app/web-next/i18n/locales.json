@@ -1,5 +1,5 @@
 {
-  "$comment": "Locale registry SSOT (ADR-0230). Adding a locale = one entry here + locales/<code>.json. No code change.",
+  "$comment": "Locale registry SSOT (ADR-0230, ADR-0236, design 2026-12-19-multilingual-coverage §4.1). Adding a locale = one entry here + locales/<code>.json + content/catalog additions. No code change.",
   "defaultLocale": "ko",
   "masterLocale": "ko",
   "locales": [
@@ -12,7 +12,8 @@
       "englishName": "Korean",
       "llmLanguageName": "Korean",
       "fallback": [],
-      "eagerLocalization": true
+      "eagerLocalization": true,
+      "typography": { "script": "hangul", "wordBreak": "keep-all", "lineBreak": "strict" }
     },
     {
       "code": "en",
@@ -23,7 +24,37 @@
       "englishName": "English",
       "llmLanguageName": "English",
       "fallback": ["ko"],
-      "eagerLocalization": true
+      "eagerLocalization": true,
+      "typography": { "script": "latin", "wordBreak": "normal", "lineBreak": "auto" }
+    },
+    {
+      "code": "ja",
+      "status": "preview",
+      "intlTag": "ja-JP",
+      "direction": "ltr",
+      "endonym": "日本語",
+      "englishName": "Japanese",
+      "llmLanguageName": "Japanese",
+      "fallback": ["en", "ko"],
+      "eagerLocalization": false,
+      "typography": {
+        "script": "japanese",
+        "wordBreak": "normal",
+        "lineBreak": "strict",
+        "fontStack": [
+          "\"Noto Sans JP\"",
+          "\"Hiragino Sans\"",
+          "\"Hiragino Kaku Gothic ProN\"",
+          "\"Yu Gothic\"",
+          "sans-serif"
+        ],
+        "reportFont": {
+          "family": "Noto Sans JP",
+          "regular": "NotoSansJP-Regular.ttf",
+          "bold": "NotoSansJP-Bold.ttf",
+          "license": "OFL"
+        }
+      }
     }
   ]
 }
