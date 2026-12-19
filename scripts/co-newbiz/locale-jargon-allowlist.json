@@ -8,5 +8,25 @@
     "locale": "en",
     "path": "components.brownfieldUniverse.stageFinancials.gapLine",
     "reason": "English counterpart of the legacy S6 manifest gap line preserved verbatim."
+  },
+  {
+    "locale": "ko",
+    "path": "components.s5LinkageLabels.reason.pnl",
+    "reason": "Existing S5 linkage contract wording preserved verbatim by tests/unit/s5-connect.test.ts; jargon cleanup tracked separately."
+  },
+  {
+    "locale": "en",
+    "path": "components.s5LinkageLabels.reason.pnl",
+    "reason": "English counterpart of the existing S5 linkage contract wording preserved verbatim for parity."
+  },
+  {
+    "locale": "ko",
+    "path": "components.s5LinkageLabels.reason.sigma",
+    "reason": "Existing S5 linkage contract wording preserved verbatim by tests/unit/s5-connect.test.ts; jargon cleanup tracked separately."
+  },
+  {
+    "locale": "en",
+    "path": "components.s5LinkageLabels.reason.sigma",
+    "reason": "English counterpart of the existing S5 linkage contract wording preserved verbatim for parity."
   }
 ]

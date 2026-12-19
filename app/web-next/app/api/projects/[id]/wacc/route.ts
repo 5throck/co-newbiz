@@ -31,6 +31,11 @@ import { isValidTaxBracketId } from "../../../../../../../db/lib/tax-rate-refere
 import { authenticate } from "../../../../../lib/auth.ts";
 import { badRequest, forbidden, notFound, ok } from "../../../../../lib/envelope.ts";
 import { visibleProject } from "../../../../../lib/project-visibility.ts";
+import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
+import { overlayWaccComponents } from "../../../../../lib/localization/s8-overlays.ts";
+import { storedTextLocalization } from "../../../../../lib/localization/stored-text.ts";
+import { insertLocalizedSourceRows } from "../../../../../lib/localization/source-writes.ts";
+import { enqueueEagerLocalizationJobs } from "../../../../../lib/localization/enqueue.ts";
 
 /** Confirmed-vs-computed tolerance: half a basis point. */
 const COMPUTED_TOLERANCE = 0.00005;
@@ -240,11 +245,31 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const derivation = components.length > 0 ? assembleDerivation(components) : null;
   const subject = resolveProjectWaccSubject(db, id);
   const relevering = subject.subject !== "promoter" ? resolveReleveredBeta(db, id, scope) : null;
-  return ok({ wacc, hurdle_irr: hurdle, components, derivation, subject, relevering }, 200, {
-    wacc_source: wacc.source,
-    run_id: wacc.run_id ?? undefined,
-    components_run_id: runId ?? undefined,
-  });
+  const locale = await resolveRequestLocale(request, auth.auth, { db });
+  const overlaidComponents = overlayWaccComponents(db, components, locale);
+  const subjectWithLocalization =
+    subject.rationale && subject.rationale.trim() !== ""
+      ? {
+          ...subject,
+          _localization: storedTextLocalization(locale, "ko", ["/rationale"], "human_edited"),
+        }
+      : subject;
+  return ok(
+    {
+      wacc,
+      hurdle_irr: hurdle,
+      components: overlaidComponents,
+      derivation,
+      subject: subjectWithLocalization,
+      relevering,
+    },
+    200,
+    {
+      wacc_source: wacc.source,
+      run_id: wacc.run_id ?? undefined,
+      components_run_id: runId ?? undefined,
+    },
+  );
 }
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -265,7 +290,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     subject?: unknown;
     subject_rationale?: unknown;
     target_id?: unknown;
+    locale?: unknown;
   } | null;
+  const db = getDb();
+  const locale = await resolveRequestLocale(request, auth.auth, { db, explicit: body?.locale });
   const wacc = parseRate(body?.wacc);
   const targetIdValue = typeof body?.target_id === "string" ? body.target_id.trim() : "";
   const hasTarget = targetIdValue !== "";
@@ -343,7 +371,34 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (subjectInput && !hasTarget) {
       setProjectWaccSubject(getDb(), id, subjectInput.subject, subjectInput.rationale, auth.auth.userId);
     }
-    const subject = resolveProjectWaccSubject(getDb(), id);
+    try {
+      const componentRows = db
+        .query(
+          `SELECT a.id, a.assumption_key, a.rationale FROM assumption a
+           WHERE a.run_id = ? AND a.assumption_key LIKE 'wacc.%'`,
+        )
+        .all(result.run_id) as Array<{ id: string; assumption_key: string; rationale: string | null }>;
+      for (const comp of componentRows) {
+        if (!comp.rationale || comp.rationale.trim() === "") continue;
+        insertLocalizedSourceRows(db, {
+          entityType: "wacc_component",
+          entityId: comp.id,
+          payload: { id: comp.id, rationale: comp.rationale },
+          locale,
+          createdBy: auth.auth.userId,
+          createdAt: new Date().toISOString(),
+        });
+        enqueueEagerLocalizationJobs(db, {
+          entityType: "wacc_component",
+          entityId: comp.id,
+          sourceLocale: locale,
+          createdBy: auth.auth.userId,
+        });
+      }
+    } catch {
+      /* Honest degradation: the WACC session stays committed; localization can be requested on demand. */
+    }
+    const subject = resolveProjectWaccSubject(db, id);
     const computed = derivation?.computed.wacc ?? null;
     return ok(
       {

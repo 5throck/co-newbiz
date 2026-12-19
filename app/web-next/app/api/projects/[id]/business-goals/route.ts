@@ -6,10 +6,14 @@
 // HUMAN_ONLY_ROUTES. Goals are reference evidence only (ADR-0114): they never
 // block a gate, change RAG or re-rank scenarios. Every write is append-only
 // history with an audit entry (project_goal.create|supersede|retire).
+import { getDb } from "../../../../../../../db/client.ts";
 import { authenticate } from "../../../../../lib/auth.ts";
 import { visibleProject } from "../../../../../lib/project-visibility.ts";
 import { badRequest, fail, forbidden, migrationPendingResponse, notFound, ok } from "../../../../../lib/envelope.ts";
 import { AGENT_KEYS } from "../../../../../lib/agent-registry.generated.ts";
+import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
+import { storedTextLocalization } from "../../../../../lib/localization/stored-text.ts";
+import { metricPresetLabel } from "../../../../../lib/business-targets-format.ts";
 import { currentPrincipal } from "../../../../../lib/mcp/principal-context.ts";
 import {
   METRIC_PRESETS,
@@ -33,10 +37,15 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   if (!visibleProject(auth.auth, id)) return notFound();
   const history = new URL(request.url).searchParams.get("history") === "1";
   try {
-    const goals = listProjectGoals(id, { includeHistory: history }).map((g) => ({
-      ...g,
-      unit: presetFor(g.metric_key)?.unit ?? "none",
-    }));
+    const locale = await resolveRequestLocale(request, auth.auth, { db: getDb() });
+    const goals = listProjectGoals(id, { includeHistory: history }).map((g) => {
+      const paths: string[] = ["/rationale", ...(g.source_note ? ["/source_note"] : [])];
+      return {
+        ...g,
+        unit: presetFor(g.metric_key)?.unit ?? "none",
+        _localization: storedTextLocalization(locale, g.content_locale ?? "ko", paths, "human_edited"),
+      };
+    });
     const { scope, resolved } = resolveProjectTargets(id);
     const resolvedView = resolved.map((t) => ({
       metric_key: t.row.metric_key,
@@ -52,7 +61,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       {
         goals,
         resolved: resolvedView,
-        presets: METRIC_PRESETS,
+        presets: METRIC_PRESETS.map((p) => ({ ...p, label: metricPresetLabel(p.key, locale) })),
         standards_resolvable: scope != null,
         scope,
         goal_count_by_source: countGoalsBySource(resolved),
@@ -86,6 +95,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const { id } = await params;
   if (!visibleProject(ctx, id)) return notFound();
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+  const db = getDb();
+  const locale = await resolveRequestLocale(request, ctx, { db, explicit: body?.locale });
   const action = body?.action;
 
   if (action === "create") {
@@ -97,6 +108,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       targetValue: body?.target_value,
       rationale: body?.rationale,
       sourceNote: body?.source_note,
+      contentLocale: locale,
       actor: ctx.userId,
     });
     return r.ok ? ok({ goal: r.goal }, 201) : failure(r);
@@ -109,6 +121,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       targetValue: body?.target_value,
       rationale: body?.rationale,
       sourceNote: body?.source_note,
+      contentLocale: locale,
       actor: ctx.userId,
     });
     return r.ok ? ok({ goal: r.goal, superseded_id: r.superseded_id }, 201) : failure(r);

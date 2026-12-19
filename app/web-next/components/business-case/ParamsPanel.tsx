@@ -542,12 +542,16 @@ function CurrentParamsTable({
             {g.lines.map((l) => {
               const cell =
                 gf && l.s5Key
-                  ? s5ParamLinkage(l.s5Key, {
-                      basis: resolved.investmentBasis,
-                      run: s5Run,
-                      s8Iterations: resolved.iterations,
-                      planCapexZero: gf && s5Pin?.path === "pinned" && s5PinCapexTotal === 0,
-                    })
+                  ? s5ParamLinkage(
+                      l.s5Key,
+                      {
+                        basis: resolved.investmentBasis,
+                        run: s5Run,
+                        s8Iterations: resolved.iterations,
+                        planCapexZero: gf && s5Pin?.path === "pinned" && s5PinCapexTotal === 0,
+                      },
+                      locale,
+                    )
                   : null;
               return (
                 <tr key={l.key} data-testid={`s8-param-${l.key}`}>

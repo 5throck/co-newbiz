@@ -3,15 +3,34 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import {
-  betaSeriesUrl, indexOptionLabel, indexPairingNote, formatSeriesStat, parseBetaSeriesResponse, defaultSourceMode, runDisabledReason, seriesRange, BETA_SERIES_LOAD_ERROR, shouldFillRows, showsRunbook, statusMessage, statusTone, type BetaCollectionStatus,
+  betaSeriesUrl,
+  indexOptionLabel,
+  indexPairingNote,
+  formatSeriesStat,
+  parseBetaSeriesResponse,
+  defaultSourceMode,
+  runDisabledReason,
+  seriesRange,
+  BETA_SERIES_LOAD_ERROR,
+  shouldFillRows,
+  showsRunbook,
+  statusMessage,
+  statusTone,
+  type BetaCollectionStatus,
 } from "../../app/web-next/lib/beta-collection-view.ts";
 
 const W = "./app/web-next";
-const stat = (count: number) => ({ count, first_date: count ? "2026-01-01" : null, last_date: count ? "2026-04-01" : null });
+const stat = (count: number) => ({
+  count,
+  first_date: count ? "2026-01-01" : null,
+  last_date: count ? "2026-04-01" : null,
+});
 
 describe("status helpers", () => {
   test("only ready/insufficient fill the textarea", () => {
-    const fills = (["ready", "insufficient", "no_index", "no_stock", "none"] as BetaCollectionStatus[]).map(shouldFillRows);
+    const fills = (["ready", "insufficient", "no_index", "no_stock", "none"] as BetaCollectionStatus[]).map(
+      shouldFillRows,
+    );
     expect(fills).toEqual([true, true, false, false, false]);
   });
   test("runbook shown for none and no_* only", () => {
@@ -82,10 +101,18 @@ describe("index choice helpers", () => {
     expect(indexOptionLabel("KOSPI", "unknown")).toBe("코스피 지수");
   });
   test("pairing note explains why", () => {
-    expect(indexPairingNote({ index_market: "KOSDAQ", listing_market: "KOSDAQ", index_fallback: false }, false)).toContain("상장시장(KOSDAQ) 기준");
-    expect(indexPairingNote({ index_market: "KOSPI", listing_market: "KOSDAQ", index_fallback: true }, false)).toContain("대체");
-    expect(indexPairingNote({ index_market: "KOSPI", listing_market: "KOSDAQ", index_fallback: false }, true)).toContain("직접 선택");
-    expect(indexPairingNote({ index_market: "KOSPI", listing_market: "unknown", index_fallback: false }, false)).toContain("기본값(코스피)");
+    expect(
+      indexPairingNote({ index_market: "KOSDAQ", listing_market: "KOSDAQ", index_fallback: false }, false),
+    ).toContain("상장시장(KOSDAQ) 기준");
+    expect(
+      indexPairingNote({ index_market: "KOSPI", listing_market: "KOSDAQ", index_fallback: true }, false),
+    ).toContain("대체");
+    expect(
+      indexPairingNote({ index_market: "KOSPI", listing_market: "KOSDAQ", index_fallback: false }, true),
+    ).toContain("직접 선택");
+    expect(
+      indexPairingNote({ index_market: "KOSPI", listing_market: "unknown", index_fallback: false }, false),
+    ).toContain("기본값(코스피)");
     expect(indexPairingNote({}, false)).toContain("코스피 지수");
   });
   test("url carries ?index only when chosen", () => {
@@ -94,7 +121,11 @@ describe("index choice helpers", () => {
   });
   test("parse exposes index options and default", () => {
     const opts = [{ series_id: "krx:index:KOSDAQ:close", label: "KOSDAQ" as const, count: 5, selected: true }];
-    const r = parseBetaSeriesResponse(true, { data: { collection: null, rows: [], index_options: opts, default_index: "KOSDAQ" }, meta: {}, error: null });
+    const r = parseBetaSeriesResponse(true, {
+      data: { collection: null, rows: [], index_options: opts, default_index: "KOSDAQ" },
+      meta: {},
+      error: null,
+    });
     expect(r.ok && r.indexOptions).toEqual(opts);
     expect(r.ok && r.defaultIndex).toBe("KOSDAQ");
   });
@@ -104,7 +135,9 @@ describe("index choice helpers", () => {
     expect(panel).toContain("indexPairingNote(collection");
   });
   test("no_index message names the selected index", () => {
-    expect(statusMessage({ status: "no_index", aligned: stat(0), min_rows: 63, index_market: "KOSDAQ" })).toContain("KOSDAQ");
+    expect(statusMessage({ status: "no_index", aligned: stat(0), min_rows: 63, index_market: "KOSDAQ" })).toContain(
+      "KOSDAQ",
+    );
   });
 });
 
@@ -146,7 +179,7 @@ describe("BetaPanel regression step cards", () => {
   });
   test("status block lives inside step 1, before step 2", () => {
     const step1 = panel.indexOf('id="beta-step1-title"');
-    const status = panel.indexOf("statusMessage(collection)");
+    const status = panel.indexOf("statusMessage(collection, locale)");
     const step2 = panel.indexOf('id="beta-step2-title"');
     expect(step1).toBeLessThan(status);
     expect(status).toBeLessThan(step2);
@@ -158,7 +191,7 @@ describe("BetaPanel regression step cards", () => {
   });
   test("run button disabled below 2 rows with visible reason; busy state kept", () => {
     expect(panel).toContain("disabled={!canRunRegression}");
-    expect(panel).toContain("runDisabledReason(collectedRowCount, collection?.status)");
+    expect(panel).toContain("runDisabledReason(collectedRowCount, collection?.status, locale)");
     expect(panel).toContain("aria-busy={loading}");
     expect(panel).toContain('t("daysLoaded")');
   });

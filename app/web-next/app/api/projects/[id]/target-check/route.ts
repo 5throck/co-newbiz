@@ -8,6 +8,8 @@ import { visibleProject } from "../../../../../lib/project-visibility.ts";
 import { goalJudgedCase, listBusinessCases } from "../../../../../lib/business-case.ts";
 import { countGoalsBySource, evaluateTargets, resolveProjectTargets } from "../../../../../lib/business-targets.ts";
 import { migrationPendingResponse, notFound, ok } from "../../../../../lib/envelope.ts";
+import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
+import { getDb } from "../../../../../../../db/client.ts";
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = authenticate(request);
@@ -27,7 +29,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     const stale = list.staleness.any ? (list.staleness.selection ?? list.staleness.adoption) : null;
     const adoptedCase = stale ? null : (list.cases.find((c) => c.adopted) ?? null);
     const judged = stale ? { caseView: null, basis: "base_fallback" as const } : goalJudgedCase(list);
-    const entries = evaluateTargets(resolved, scope, judged.caseView, judged.basis);
+    const locale = await resolveRequestLocale(request, auth.auth, { db: getDb() });
+    const entries = evaluateTargets(resolved, scope, judged.caseView, judged.basis, locale);
     const goal_count_by_source = countGoalsBySource(entries);
     if (!scope && entries.length === 0) {
       // No resolvable scope and no project goal: the UI shows an actionable state.

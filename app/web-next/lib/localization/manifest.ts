@@ -456,8 +456,8 @@ const TARGET_COSTING_ANALYSIS_MANIFEST: EntityManifest = {
   storage: "table_row",
   table: "target_costing_analysis",
   idField: "id",
-  narrativeFields: ["/rationale"],
-  legacyProseFields: ["/rationale"],
+  narrativeFields: ["/rationale", "/levers/*"],
+  legacyProseFields: ["/rationale", "/levers/*"],
 };
 
 /** S8 WACC component assumptions (`assumption` rows under the `wacc.*`

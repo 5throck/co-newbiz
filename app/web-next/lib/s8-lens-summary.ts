@@ -171,7 +171,7 @@ export function buildS8LensSummary(db: Database, projectId: string, locale?: str
       try {
         const resolved = resolveProjectTargets(projectId).resolved;
         goalCount = resolved.length;
-        const entries = evaluateTargetsForCase(resolved, adopted);
+        const entries = evaluateTargetsForCase(resolved, adopted, undefined, undefined, locale ?? "ko");
         missed = entries.filter((e) => e.status === "missed").length;
         met = entries.filter((e) => e.status === "met").length;
       } catch {

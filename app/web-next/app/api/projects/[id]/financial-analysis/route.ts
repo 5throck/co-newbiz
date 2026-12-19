@@ -12,6 +12,8 @@ import { listEligibleStatementFacts } from "../../../../../lib/financial-stateme
 import { deriveStatementFinancialAnalysis } from "../../../../../lib/company-financials.ts";
 import { catalogText } from "../../../../../lib/localization/prose.ts";
 import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
+import { storedTextLocalization } from "../../../../../lib/localization/stored-text.ts";
+import type { LocalizationMetadata } from "../../../../../lib/localization/read.ts";
 import {
   computeMissingStatementAccounts,
   currencyConsistency,
@@ -50,6 +52,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     dart_corp_code: string | null;
     role: string;
     rationale: string;
+    _localization?: LocalizationMetadata;
     latest_sync_at: string | null;
     metrics: {
       revenue_latest: number | null;
@@ -97,12 +100,14 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       const debt = num(byAccount, "부채총계");
       const equity = num(byAccount, "자본총계");
       const revPrev = num(prevByAccount, "매출액");
+      const rationale = p?.subject_company_rationale ?? "";
       company = {
         id: c.id,
         name_ko: c.name_ko,
         dart_corp_code: c.dart_corp_code,
         role: p?.track === "brownfield" ? "target" : "candidate",
-        rationale: p?.subject_company_rationale ?? "",
+        rationale,
+        ...(rationale ? { _localization: storedTextLocalization(locale, "ko", ["/rationale"], "human_edited") } : {}),
         latest_sync_at:
           (
             db.query("SELECT MAX(created_at) AS at FROM fact_financial WHERE company_id = ?").get(c.id) as {

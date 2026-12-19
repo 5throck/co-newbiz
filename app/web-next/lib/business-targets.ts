@@ -13,12 +13,15 @@ import {
   METRIC_PRESETS,
   formatDirectionLabel,
   formatTargetValue,
+  metricPresetLabel,
   parseDirection,
   parseTargetValue,
   presetFor,
 } from "./business-targets-format.ts";
 import type { MetricPreset, TargetDirection, TargetUnit } from "./business-targets-format.ts";
 import { catalogText } from "./localization/prose.ts";
+import { storedTextLocalization } from "./localization/stored-text.ts";
+import type { LocalizationMetadata } from "./localization/read.ts";
 
 export {
   CUSTOM_METRIC_KEY,
@@ -64,7 +67,7 @@ export function listBusinessTargets(groupId?: string): BusinessTargetRow[] {
 export type TargetRowCore = Pick<
   BusinessTargetRow,
   "id" | "metric_key" | "label" | "direction" | "target_value" | "created_at"
-> & { updated_at?: string | null };
+> & { updated_at?: string | null; content_locale?: string | null };
 
 export type StandardSource = "affiliate" | "group";
 export type TargetSource = "project" | StandardSource;
@@ -254,6 +257,8 @@ export interface TargetCheckEntry {
   actual: number | null;
   actual_basis: string;
   actual_basis_code?: "contract_cash_flow_irr";
+  /** Human-entered goal rationale metadata (class-3 stored text). */
+  _localization?: LocalizationMetadata;
   status: TargetCheckStatus;
 }
 
@@ -323,10 +328,9 @@ function directionMet(direction: TargetDirection, actual: number, target: number
   return direction === "gte" ? actual >= target : actual <= target;
 }
 
-const SHADOW_LABEL: Record<StandardSource, string> = {
-  affiliate: catalogText("ko", "components.businessTargets.shadowLabel.affiliate"),
-  group: catalogText("ko", "components.businessTargets.shadowLabel.group"),
-};
+function shadowLabel(source: StandardSource, locale: string): string {
+  return catalogText(locale, `components.businessTargets.shadowLabel.${source}`);
+}
 
 interface EvalContext {
   /** Prefix for the NPV/IRR basis text, e.g. "채택 Case". */
@@ -334,6 +338,7 @@ interface EvalContext {
   contractIrr?: { value: number | null };
   caseCase: BusinessCaseView | null;
   sim: { npv_krw_m: number | null; irr: number | null; missing?: boolean };
+  locale: string;
 }
 
 function evaluateResolved(
@@ -348,10 +353,15 @@ function evaluateResolved(
     const preset = presetFor(row.metric_key);
     const unit: TargetUnit = preset?.unit ?? "none";
     const custom = !preset;
-    const label = preset?.label ?? row.label ?? row.metric_key;
+    const label = preset ? metricPresetLabel(preset.key, ctx.locale) : (row.label ?? row.metric_key);
+    const locale = ctx.locale;
     const shadowed_note =
       shadowed.length > 0
-        ? `${shadowed.map((x) => `${SHADOW_LABEL[x.source]} ${formatTargetValue(x.row.target_value, unit)}`).join(" · ")}보다 우선`
+        ? catalogText(locale, "components.businessTargets.basis.shadowedNote", {
+            shadowed: shadowed
+              .map((x) => `${shadowLabel(x.source, locale)} ${formatTargetValue(x.row.target_value, unit, locale)}`)
+              .join(" · "),
+          })
         : null;
     const as_of = row.updated_at ?? row.created_at;
 
@@ -360,43 +370,51 @@ function evaluateResolved(
     let status: TargetCheckStatus;
     if (custom || !preset?.computable) {
       status = "manual";
-      actual_basis = "수동 확인 — 자동 산출 미지원 지표";
+      actual_basis = catalogText(locale, "components.businessTargets.basis.customManual");
     } else if (!adoptedCase) {
       status = "indeterminate";
-      actual_basis = "판정할 Business Case 없음 (채택 전이며 기준(base) Case도 없음)";
+      actual_basis = catalogText(locale, "components.businessTargets.basis.noCase");
     } else if (row.metric_key === "revenue") {
       actual = figures.revenueKrwM;
-      actual_basis = "채택 Case 최종 연도 매출 (라인 성장 복리)";
+      actual_basis = catalogText(locale, "components.businessTargets.basis.revenue");
       status =
         actual == null ? "indeterminate" : directionMet(row.direction, actual, row.target_value) ? "met" : "missed";
     } else if (row.metric_key === "operating_margin") {
       actual = figures.operatingMargin;
-      actual_basis = "최종 연도 (매출 − 노무·운영비) ÷ 매출";
+      actual_basis = catalogText(locale, "components.businessTargets.basis.operatingMargin");
       status =
         actual == null ? "indeterminate" : directionMet(row.direction, actual, row.target_value) ? "met" : "missed";
     } else if (row.metric_key === "period") {
       actual = adoptedCase.horizon_years;
-      actual_basis = "Business Case 계획 기간";
+      actual_basis = catalogText(locale, "components.businessTargets.basis.period");
       status = directionMet(row.direction, actual, row.target_value) ? "met" : "missed";
     } else if (row.metric_key === "npv") {
       actual = sim.npv_krw_m;
       actual_basis = sim.missing
-        ? "판정 대상 시나리오의 p50 시뮬레이션 없음 — 다른 시나리오로 대체하지 않음"
-        : `${ctx.simBasis} p50 NPV (${adoptedCase.scenario ?? "시나리오 미지정"})`;
+        ? catalogText(locale, "components.businessTargets.basis.npvMissing")
+        : catalogText(locale, "components.businessTargets.basis.npv", {
+            simBasis: ctx.simBasis,
+            scenario:
+              adoptedCase.scenario ?? catalogText(locale, "components.businessTargets.basis.scenarioUnspecified"),
+          });
       status =
         actual == null ? "indeterminate" : directionMet(row.direction, actual, row.target_value) ? "met" : "missed";
     } else if (row.metric_key === "irr") {
       actual = ctx.contractIrr ? ctx.contractIrr.value : sim.irr;
       actual_basis = ctx.contractIrr
-        ? catalogText("ko", "stages.s8.goalAttainment.contractCashFlowIrr")
+        ? catalogText(locale, "stages.s8.goalAttainment.contractCashFlowIrr")
         : sim.missing
-          ? "판정 대상 시나리오의 p50 시뮬레이션 없음 — 다른 시나리오로 대체하지 않음"
-          : `${ctx.simBasis} p50 IRR (${adoptedCase.scenario ?? "시나리오 미지정"})`;
+          ? catalogText(locale, "components.businessTargets.basis.npvMissing")
+          : catalogText(locale, "components.businessTargets.basis.irr", {
+              simBasis: ctx.simBasis,
+              scenario:
+                adoptedCase.scenario ?? catalogText(locale, "components.businessTargets.basis.scenarioUnspecified"),
+            });
       status =
         actual == null ? "indeterminate" : directionMet(row.direction, actual, row.target_value) ? "met" : "missed";
     } else {
       status = "manual";
-      actual_basis = "수동 확인 — 자동 산출 미지원 지표";
+      actual_basis = catalogText(locale, "components.businessTargets.basis.customManual");
     }
 
     return {
@@ -416,6 +434,11 @@ function evaluateResolved(
       as_of,
       actual,
       actual_basis,
+      ...(rationale
+        ? {
+            _localization: storedTextLocalization(locale, row.content_locale ?? "ko", ["/rationale"], "human_edited"),
+          }
+        : {}),
       ...(row.metric_key === "irr" && ctx.contractIrr ? { actual_basis_code: "contract_cash_flow_irr" as const } : {}),
       status,
     };
@@ -434,15 +457,17 @@ export function evaluateTargets(
   scope: ProjectTargetScope | null,
   caseView: BusinessCaseView | null,
   basis: GoalJudgedBasis = "adopted",
+  locale = "ko",
 ): TargetCheckEntry[] {
   const sim = caseView ? baseCaseSim(caseView, caseView.scenario) : { npv_krw_m: null, irr: null, missing: false };
   return evaluateResolved(resolved, scope, {
     simBasis: catalogText(
-      "ko",
+      locale,
       `components.businessTargets.simBasis.${basis === "adopted" ? "adopted" : "preAdoption"}`,
     ),
     caseCase: caseView,
     sim,
+    locale,
   });
 }
 
@@ -455,9 +480,16 @@ export function evaluateTargetsForCase(
   caseView: BusinessCaseView,
   scenario: string | null = caseView.scenario,
   contractIrr?: { value: number | null },
+  locale = "ko",
 ): TargetCheckEntry[] {
   const sim = baseCaseSim(caseView, scenario);
-  return evaluateResolved(resolved, null, { simBasis: "해당 Case", caseCase: caseView, sim, contractIrr });
+  return evaluateResolved(resolved, null, {
+    simBasis: catalogText(locale, "components.businessTargets.basis.extraCase"),
+    caseCase: caseView,
+    sim,
+    contractIrr,
+    locale,
+  });
 }
 
 // ── group-scoped CRUD (soft delete per the 0081 tombstone convention) ──────────────

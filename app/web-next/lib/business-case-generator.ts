@@ -96,6 +96,7 @@ import {
 import { defaultLocale, isLocale } from "../i18n/config.ts";
 import { catalogText, legacyKoText, prose } from "./localization/prose.ts";
 import { translateProseRef } from "./localization/server-prose.ts";
+import { insertLocalizedSourceRows } from "./localization/source-writes.ts";
 
 /** Catalog text for S8 deterministic prose (payload.s8.bc.*) in one locale. */
 function bcText(
@@ -3099,16 +3100,22 @@ export function defaultExecutor(): BusinessCaseStepExecutor {
       const s1Snapshot = ctx.inputs.entryMarketDerivationSnapshot ?? null;
       const derivationHashValue = s1Snapshot?.steps_hash ?? null;
       const derivationJsonValue = s1Snapshot ? JSON.stringify(s1Snapshot) : null;
+      const modelName = bcText(locale, "model.name", {
+        subject: subjectLabel,
+        scenario: ctx.scenario,
+        variant: variantText,
+      });
+      const modelCreatedAt = nowIso();
       db.run(
         `INSERT INTO business_case_model (id, project_id, kind, name, horizon_years, created_by, created_at, variant, target_id, s1_sizing_version_id, entry_market_derivation_hash, entry_market_derivation_json) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
         [
           modelId,
           ctx.inputs.projectId,
           "valuation",
-          bcText(locale, "model.name", { subject: subjectLabel, scenario: ctx.scenario, variant: variantText }),
+          modelName,
           horizonOf(ctx.inputs),
           "business-case-generator",
-          nowIso(),
+          modelCreatedAt,
           variant,
           ctx.target?.id ?? null,
           ctx.inputs.s1Reference?.version_id ?? null,
@@ -3116,6 +3123,14 @@ export function defaultExecutor(): BusinessCaseStepExecutor {
           derivationJsonValue,
         ],
       );
+      insertLocalizedSourceRows(db, {
+        entityType: "business_case_model",
+        entityId: modelId,
+        payload: { id: modelId, name: modelName },
+        locale,
+        createdBy: "business-case-generator",
+        createdAt: modelCreatedAt,
+      });
       const y1 = year1RevenueOf(ctx.inputs, delta.growth);
       const s5 = s5PlanOf(ctx.inputs);
       const initInv = s5?.pnl
@@ -3170,11 +3185,14 @@ export function defaultExecutor(): BusinessCaseStepExecutor {
               ],
       ];
       for (const [category, _kind, name, amount] of lines) {
+        const lineId = ulid();
+        const lineCreatedAt = nowIso();
+        const noteText = `scenario=${ctx.scenario}; delta=${delta.growth}; ${provenance}`;
         db.run(
           `INSERT INTO business_case_line (id, model_id, category, name, annual_amount_krw_m, unit, start_year, growth_rate, note, created_by, created_at)
            VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
           [
-            ulid(),
+            lineId,
             modelId,
             category,
             name,
@@ -3182,11 +3200,19 @@ export function defaultExecutor(): BusinessCaseStepExecutor {
             "KRW_M",
             1,
             eff.growth,
-            `scenario=${ctx.scenario}; delta=${delta.growth}; ${provenance}`,
+            noteText,
             "business-case-generator",
-            nowIso(),
+            lineCreatedAt,
           ],
         );
+        insertLocalizedSourceRows(db, {
+          entityType: "business_case_line",
+          entityId: lineId,
+          payload: { id: lineId, name, note: noteText },
+          locale,
+          createdBy: "business-case-generator",
+          createdAt: lineCreatedAt,
+        });
       }
       ctx.modelId = modelId;
       return [
@@ -3341,11 +3367,13 @@ export function defaultExecutor(): BusinessCaseStepExecutor {
       db.run(`UPDATE business_case_model SET inputs_json = ? WHERE id = ?`, [JSON.stringify(jobSpec), modelId]);
       for (const pct of ["p05", "p50", "p95"] as const) {
         const isP50 = pct === "p50";
+        const simId = ulid();
+        const simCreatedAt = nowIso();
         db.run(
           `INSERT INTO valuation_simulation (id, project_id, model_id, scenario, percentile, npv_krw_m, unit, irr, note, created_at, bep_year, bep_volume, payback_discounted_years)
            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
           [
-            ulid(),
+            simId,
             ctx.inputs.projectId,
             modelId,
             ctx.scenario,
@@ -3354,12 +3382,20 @@ export function defaultExecutor(): BusinessCaseStepExecutor {
             "KRW_M",
             isP50 ? irrValue : null,
             note,
-            nowIso(),
+            simCreatedAt,
             isP50 ? sim.bepYear : null,
             isP50 ? sim.bepVolume : null,
             isP50 ? sim.bepYear : null,
           ],
         );
+        insertLocalizedSourceRows(db, {
+          entityType: "valuation_simulation",
+          entityId: simId,
+          payload: { id: simId, note },
+          locale,
+          createdBy: "business-case-generator",
+          createdAt: simCreatedAt,
+        });
       }
       return [
         bcText(locale, "summary.distribution.heading", { scenario: scenarioText, variant: variantText }),

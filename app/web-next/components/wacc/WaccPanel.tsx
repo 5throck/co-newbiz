@@ -92,6 +92,7 @@ import {
   type BetaRegressionResult,
 } from "../../../../db/lib/beta-regression.ts";
 import { useLocale, useTranslations } from "next-intl";
+import { LocalizedContentStatus } from "../LocalizedContentStatus.tsx";
 
 interface WaccResolution {
   value: number;
@@ -109,11 +110,26 @@ interface WaccComponentRecord {
   anchor_ref: string | null;
   as_of: string;
   run_id: string;
+  assumption_id?: string | null;
+  _localization?: {
+    requested?: string | null;
+    served?: Record<string, string>;
+    fallbacks?: string[];
+    stale?: string[];
+    provenance?: Record<string, string>;
+  } | null;
 }
 interface WaccSubjectView {
   subject: "promoter" | "target" | "project_newco";
   source: "user" | "track_default";
   rationale: string | null;
+  _localization?: {
+    requested?: string | null;
+    served?: Record<string, string>;
+    fallbacks?: string[];
+    stale?: string[];
+    provenance?: Record<string, string>;
+  } | null;
   decided_by: string | null;
   decided_at: string | null;
   default_track: "greenfield" | "brownfield" | null;
@@ -1335,7 +1351,10 @@ export function WaccPanel({ projectId }: { projectId: string }) {
                       {view.subject.source === "user" ? t("humanConfirmationFinal") : t("trackDefault")}
                     </span>
                     {view.subject.source === "user" && view.subject.rationale ? (
-                      <span className="block">{renderTextMarkers(view.subject.rationale, tr)}</span>
+                      <span className="block">
+                        <LocalizedContentStatus localization={view.subject._localization ?? null} />
+                        {renderTextMarkers(view.subject.rationale, tr)}
+                      </span>
                     ) : null}
                   </>
                 ),
@@ -2235,6 +2254,7 @@ export function WaccPanel({ projectId }: { projectId: string }) {
                       <KindChip kind={c.kind as "live" | "user" | "derived"} />
                     </td>
                     <td className="py-1.5 px-1.5 text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
+                      <LocalizedContentStatus localization={c._localization ?? null} />
                       {renderTextMarkers(c.rationale ?? "—", tr)}
                       {c.anchor_ref && (
                         <>

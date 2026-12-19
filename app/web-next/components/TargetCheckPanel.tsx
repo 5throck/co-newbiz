@@ -9,6 +9,7 @@ import { formatDirectionSymbol, formatTargetValue } from "../lib/business-target
 import type { TargetUnit } from "../lib/business-targets-format.ts";
 import { attainmentView, goalsLoadErrorText, sourceView, type GoalSource } from "../lib/business-goals-view.ts";
 import Link from "next/link";
+import { LocalizedContentStatus } from "./LocalizedContentStatus.tsx";
 
 // fs 진행 근거 패널 (ADR-0114) — 프로젝트에 적용되는 사업목표 기준(마스터데이터)
 // 대비 채택 Business Case의 산출값을 표시한다. 표시 전용: 판정은 사람이 기록하는
@@ -31,6 +32,13 @@ interface TargetCheckEntry {
   actual: number | null;
   actual_basis: string;
   status: "met" | "missed" | "indeterminate" | "manual";
+  _localization?: {
+    requested?: string | null;
+    served?: Record<string, string>;
+    fallbacks?: string[];
+    stale?: string[];
+    provenance?: Record<string, string>;
+  } | null;
 }
 
 interface TargetCheckData {
@@ -147,10 +155,11 @@ export function TargetCheckPanel({ projectId }: { projectId: string }) {
                     <tr key={`${e.metric_key}:${e.label}`}>
                       <td>
                         <strong>{e.label}</strong>
+                        <LocalizedContentStatus localization={e._localization ?? null} />
                         {e.custom && <span className="section-meta">{tr("custom")}</span>}
                       </td>
                       <td>
-                        {formatDirectionSymbol(e.direction)} {formatTargetValue(e.target_value, e.unit)}{" "}
+                        {formatDirectionSymbol(e.direction)} {formatTargetValue(e.target_value, e.unit, locale)}{" "}
                         <span className="status-chip status-not-started">
                           <span aria-hidden="true">{src.icon}</span> {src.label}
                         </span>{" "}
@@ -184,7 +193,7 @@ export function TargetCheckPanel({ projectId }: { projectId: string }) {
                           <>
                             {e.actual != null ? (
                               <span className="mono-num" style={{ fontWeight: 700 }}>
-                                {formatTargetValue(e.actual, e.unit)}
+                                {formatTargetValue(e.actual, e.unit, locale)}
                               </span>
                             ) : (
                               "—"

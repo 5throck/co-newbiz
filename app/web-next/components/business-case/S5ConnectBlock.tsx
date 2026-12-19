@@ -323,7 +323,7 @@ export function S5ConnectBlock({
                   : t("copy")}
           </span>{" "}
           {(() => {
-            const part = s5SourceLineParts(link, pin?.pin ?? null, data.params);
+            const part = s5SourceLineParts(link, pin?.pin ?? null, data.params, locale);
             return tr(part.key, part.params);
           })()}
         </li>
