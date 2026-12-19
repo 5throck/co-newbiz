@@ -39,14 +39,14 @@ const fakeDb = (result: unknown, throws = false) => ({
 });
 
 describe("locale resolution helper", () => {
-  test("valid registry locales resolve; missing/unknown/retired fall back to default ko", () => {
+  test("valid registry locales (including preview) resolve; missing/unknown/retired fall back to default ko", () => {
     expect(defaultNotifyLocale()).toBe("ko");
     expect(resolveNotifyLocale("en")).toBe("en");
     expect(resolveNotifyLocale("ko")).toBe("ko");
     expect(resolveNotifyLocale(undefined)).toBe("ko");
     expect(resolveNotifyLocale(null)).toBe("ko");
     expect(resolveNotifyLocale("")).toBe("ko");
-    expect(resolveNotifyLocale("ja")).toBe("ko");
+    expect(resolveNotifyLocale("ja")).toBe("ja"); // preview is a resolvable registry locale
     expect(resolveNotifyLocale("EN")).toBe("ko");
     expect(resolveNotifyLocale(42)).toBe("ko");
   });

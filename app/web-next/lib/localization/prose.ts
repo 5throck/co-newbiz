@@ -11,6 +11,8 @@
 // legacyProseFields for the PR-10 backfill.
 import ko from "../../locales/ko.json";
 import en from "../../locales/en.json";
+import ja from "../../locales/ja.json";
+import { defaultLocale, defaultLocaleConfig, masterLocale } from "../../i18n/config.ts";
 import legacyExact from "./legacy-prose.json";
 
 export type ProseParam = string | number | boolean;
@@ -44,6 +46,7 @@ type Catalog = Record<string, unknown>;
 const CATALOGS: Record<string, Catalog> = {
   ko: ko as Catalog,
   en: en as Catalog,
+  ja: ja as Catalog,
 };
 
 function isPlainObject(v: unknown): v is Record<string, unknown> {
@@ -65,15 +68,34 @@ export function prose(code: string, params: ProseParams = {}): ProseRef {
   return { code, params };
 }
 
-/** Look up a dotted catalog key in a loaded locale catalog. */
+/** Look up a dotted catalog key along the registry chain (requested -> active
+ * fallback entries -> default/master); preview partial values fall through. */
 export function catalogMessage(locale: string, key: string): string | undefined {
-  const catalog = CATALOGS[locale] ?? CATALOGS.ko;
-  let cur: unknown = catalog;
-  for (const seg of key.split(".")) {
-    if (!isPlainObject(cur)) return undefined;
-    cur = cur[seg];
+  const chain: string[] = [];
+  const add = (code: string | null | undefined): void => {
+    if (typeof code === "string" && defaultLocaleConfig.isLocale(code) && !chain.includes(code)) chain.push(code);
+  };
+  add(locale);
+  const entry = defaultLocaleConfig.getLocaleEntry(locale);
+  for (const fb of entry?.fallback ?? []) {
+    if (defaultLocaleConfig.isActiveLocale(fb)) add(fb);
   }
-  return typeof cur === "string" ? cur : undefined;
+  add(defaultLocale);
+  add(masterLocale);
+  for (const code of chain) {
+    const catalog = CATALOGS[code];
+    if (!catalog) continue;
+    let cur: unknown = catalog;
+    for (const seg of key.split(".")) {
+      if (!isPlainObject(cur)) {
+        cur = undefined;
+        break;
+      }
+      cur = cur[seg];
+    }
+    if (typeof cur === "string") return cur;
+  }
+  return undefined;
 }
 
 function formatSimplePlaceholders(template: string, params: ProseParams): string {

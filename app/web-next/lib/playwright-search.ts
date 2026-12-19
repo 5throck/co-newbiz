@@ -7,6 +7,7 @@
 // 떨어지는 기존 계약을 유지한다.
 import type { WebSource } from "./web-research.ts";
 import { DOMESTIC_LOCALE, type SearchLocaleProfile } from "./s1-search-locale.ts";
+import { assertIntegrationAllowed } from "./training/profile.ts";
 
 // 테스트 시임 — 실제 Chrome 기동·네트워크 호출 없이 회귀 테스트를 단일하게
 // 만든다(web-research.ts의 setWebResearchOverrideForTests와 같은 취지).
@@ -108,6 +109,7 @@ export async function playwrightSearchDetailed(
   limit = 10,
   locale?: SearchLocaleProfile,
 ): Promise<{ sources: WebSource[]; status: PlaywrightStatus }> {
+  assertIntegrationAllowed();
   if (testOverride) return { sources: testOverride.slice(0, limit), status: testOverride.length > 0 ? "ok" : "empty" };
   const chromeBinary = findChromeBinary();
   if (!chromeBinary || queries.length === 0) return { sources: [], status: "unavailable" };

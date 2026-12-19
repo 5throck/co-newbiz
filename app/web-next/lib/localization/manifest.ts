@@ -15,6 +15,8 @@
 // Because versions are immutable, array indices in a stored version are stable;
 // wildcard `*` patterns resolve once per element and return the concrete index.
 
+export type ManifestStorage = "version_table" | "inline" | "table_row";
+
 export interface EntityManifest {
   /** Narrative paths (JSON Pointer patterns; `*` matches one array index/key). */
   readonly narrativeFields: readonly string[];
@@ -23,8 +25,15 @@ export interface EntityManifest {
   /** Where the artifact is stored. Version-table entities (`market_sizing_version`)
    * back the localization backfill script; `inline` entities live inside
    * another row (committee minutes in process_run.meta_json) and are written by
-   * their own write path. Default: version_table. */
-  readonly storage?: "version_table" | "inline";
+   * their own write path; `table_row` entities are row-backed tables whose
+   * narrative fields sit in columns or a parsed JSON payload column (design
+   * 2026-12-19-multilingual-coverage §7.2, §8) and are written by their own
+   * stage write path. Default: version_table. */
+  readonly storage?: ManifestStorage;
+  /** Owning table for row-backed (`table_row`) entities (design §7.2). */
+  readonly table?: string;
+  /** Primary-key field of the owning table (design §7.2). */
+  readonly idField?: string;
 }
 
 export interface LocalizedField {
@@ -265,6 +274,269 @@ const BROWNFIELD_EVAL_DRAFT_VERSION_MANIFEST: EntityManifest = {
   legacyProseFields: ["/items/*/reason", "/items/*/note"],
 };
 
+// ── S1–S12 manifest expansion (design 2026-12-19-multilingual-coverage §7.2,
+// §8, ADR-0236 decision 5). Every entry owns narrative fields only; class-3
+// human-entered fields use the `content_locale` column on the seventeen tables
+// listed in §7.1.3 (never a narrative manifest here), and deterministic prose
+// is a ProseRef/catalog concern. Human-only class-3 tables excluded on purpose:
+// gate_decision, waiver, closure_record, project_business_goal,
+// project_milestone, portfolio_entry, partner_dd_finding, dd_interview and
+// deal_structure_hypothesis (its recommendation route is non-persisted and its
+// stored notes are class-3 human content_locale fields). report_snapshot uses
+// the compose-locale column instead of a manifest; gate_brief_record stores
+// only a hash/recommendation (the brief text is synthesized on demand).
+
+/** S2 opportunity core narrative columns (mutable row). `factors_json` and
+ * `sketch_json` stay on their own entity types (`opportunity_factors`,
+ * `opportunity_sketch_version`); `capability_gap_json` has its own inline
+ * entity type below. */
+const OPPORTUNITY_MANIFEST: EntityManifest = {
+  storage: "table_row",
+  table: "opportunity",
+  idField: "id",
+  narrativeFields: ["/rationale", "/synergy_rationale"],
+  legacyProseFields: ["/rationale", "/synergy_rationale"],
+};
+
+/** S3 capability-gap register carried in `opportunity.capability_gap_json`
+ * (parsed object). ProseRef objects inside the register are skipped by the
+ * string-leaf walk; sources, statuses, ids and codes stay as stored. */
+const OPPORTUNITY_CAPABILITY_GAP_MANIFEST: EntityManifest = {
+  storage: "inline",
+  table: "opportunity",
+  idField: "id",
+  narrativeFields: [
+    "/rows/*/capability",
+    "/rows/*/requiredNote",
+    "/rows/*/requiredLevel",
+    "/rows/*/currentLevel",
+    "/rows/*/note",
+    "/rows/*/attainability/rationale",
+    "/rows/*/attainability/expectedLevel",
+    "/rows/*/attainability/history/*/rationale",
+    "/technicalLens/subjects/*/items/*/rationale",
+    "/technicalLens/subjects/*/verification/*/observed",
+  ],
+  legacyProseFields: [
+    "/rows/*/capability",
+    "/rows/*/requiredNote",
+    "/rows/*/requiredLevel",
+    "/rows/*/currentLevel",
+    "/rows/*/note",
+    "/rows/*/attainability/rationale",
+    "/rows/*/attainability/expectedLevel",
+    "/technicalLens/subjects/*/items/*/rationale",
+  ],
+};
+
+/** S2 entry-market aggregate (`entry_market`, normalized 0151). Only the
+ * model/person-facing market brief is narrative; currency, growth ratio, ids
+ * and timestamps stay as stored. */
+const ENTRY_MARKET_MANIFEST: EntityManifest = {
+  storage: "table_row",
+  table: "entry_market",
+  idField: "id",
+  narrativeFields: ["/market_brief"],
+  legacyProseFields: ["/market_brief"],
+};
+
+/** S2 entry-market derivation step notes (`entry_market_step`). Factors,
+ * bases, sources, dates, tags and provenance enums stay as stored. */
+const ENTRY_MARKET_STEP_MANIFEST: EntityManifest = {
+  storage: "table_row",
+  table: "entry_market_step",
+  idField: "id",
+  narrativeFields: ["/note"],
+  legacyProseFields: ["/note"],
+};
+
+/** S3 human-curated synergy linkage items (`synergy_linkage_item`). Area is
+ * the user-facing synergy-area label; rationale/opportunity/risk are the
+ * narrative text. `synergy_type` and `sources_json` stay as stored. */
+const SYNERGY_LINKAGE_ITEM_MANIFEST: EntityManifest = {
+  storage: "table_row",
+  table: "synergy_linkage_item",
+  idField: "id",
+  narrativeFields: ["/area", "/rationale", "/opportunity", "/risk"],
+  legacyProseFields: ["/area", "/rationale", "/opportunity", "/risk"],
+};
+
+/** S4 route decision (`route_decision`): model-drafted rationale and
+ * alternatives. Human edits are class-3 and carry the table's `content_locale`
+ * column; track, sub-track, intent and scores stay as stored. */
+const ROUTE_DECISION_MANIFEST: EntityManifest = {
+  storage: "table_row",
+  table: "route_decision",
+  idField: "id",
+  narrativeFields: ["/rationale", "/alternatives_considered"],
+  legacyProseFields: ["/rationale", "/alternatives_considered"],
+};
+
+/** S4 five-criteria scoring narrative (`route_decision_score`). Scores,
+ * criterion/intent codes and ids stay as stored. */
+const ROUTE_DECISION_SCORE_MANIFEST: EntityManifest = {
+  storage: "table_row",
+  table: "route_decision_score",
+  idField: "id",
+  narrativeFields: ["/evidence_note"],
+  legacyProseFields: ["/evidence_note"],
+};
+
+/** S5 greenfield capability assessment and entry strategy
+ * (`greenfield_assessment`). `entry_strategy` carries the mode header plus the
+ * free rationale in one text column (the mode codes stay deterministic
+ * vocabulary); capability gaps are the parsed legacy array. */
+const GREENFIELD_ASSESSMENT_MANIFEST: EntityManifest = {
+  storage: "table_row",
+  table: "greenfield_assessment",
+  idField: "id",
+  narrativeFields: ["/entry_strategy", "/rationale", "/alternatives_considered", "/capability_gaps/*/note"],
+  legacyProseFields: ["/entry_strategy", "/rationale", "/alternatives_considered", "/capability_gaps/*/note"],
+};
+
+/** S6/S7 brownfield target (`brownfield_target`). The universe fit note and
+ * exclusion reason are the narrative columns; screening verdict enums and
+ * identifiers stay as stored. */
+const BROWNFIELD_TARGET_MANIFEST: EntityManifest = {
+  storage: "table_row",
+  table: "brownfield_target",
+  idField: "id",
+  narrativeFields: ["/universe_note", "/exclusion_reason"],
+  legacyProseFields: ["/universe_note", "/exclusion_reason"],
+};
+
+/** S8 business-case model (`business_case_model`). The generated scenario
+ * name is stored prose (locale-captured at create); all numeric inputs stay in
+ * `inputs_json` and are never narrative. */
+const BUSINESS_CASE_MODEL_MANIFEST: EntityManifest = {
+  storage: "table_row",
+  table: "business_case_model",
+  idField: "id",
+  narrativeFields: ["/name"],
+  legacyProseFields: ["/name"],
+};
+
+/** S8 business-case line (`business_case_line`): generated line name and the
+ * human/model note. Amounts, categories, units and years stay as stored. */
+const BUSINESS_CASE_LINE_MANIFEST: EntityManifest = {
+  storage: "table_row",
+  table: "business_case_line",
+  idField: "id",
+  narrativeFields: ["/name", "/note"],
+  legacyProseFields: ["/name", "/note"],
+};
+
+/** S8 valuation simulation (`valuation_simulation`): the simulation note only
+ * (the mixed machine/display fragments are split to codes in the S8 wave);
+ * percentile numbers, NPV/IRR, scenario and unit stay as stored. */
+const VALUATION_SIMULATION_MANIFEST: EntityManifest = {
+  storage: "table_row",
+  table: "valuation_simulation",
+  idField: "id",
+  narrativeFields: ["/note"],
+  legacyProseFields: ["/note"],
+};
+
+/** S8 target-costing analysis (`target_costing_analysis`): the recorded
+ * rationale/levers are narrative; prices, margins, gap arithmetic and source
+ * enum stay as stored. */
+const TARGET_COSTING_ANALYSIS_MANIFEST: EntityManifest = {
+  storage: "table_row",
+  table: "target_costing_analysis",
+  idField: "id",
+  narrativeFields: ["/rationale"],
+  legacyProseFields: ["/rationale"],
+};
+
+/** S8 WACC component assumptions (`assumption` rows under the `wacc.*`
+ * namespace; one entity type keeps the generic assumption rows out of the
+ * manifest). The citation/rationale text is the narrative; component values,
+ * kinds and as-of dates stay as stored. */
+const WACC_COMPONENT_MANIFEST: EntityManifest = {
+  storage: "table_row",
+  table: "assumption",
+  idField: "id",
+  narrativeFields: ["/rationale"],
+  legacyProseFields: ["/rationale"],
+};
+
+/** S9 DD finding (`dd_finding`): model-generated descriptions are narrative;
+ * human-edited text is class-3 with `content_locale` on the row. Category,
+ * value impact, assumption key, evidence ref and TRL/IP enums stay as stored. */
+const DD_FINDING_MANIFEST: EntityManifest = {
+  storage: "table_row",
+  table: "dd_finding",
+  idField: "id",
+  narrativeFields: ["/description"],
+  legacyProseFields: ["/description"],
+};
+
+/** S9 risk-assessment ledger (`risk_assessment_ledger`): mitigation narrative
+ * only; likelihood/impact numbers, item keys and actors stay as stored. */
+const RISK_ASSESSMENT_LEDGER_MANIFEST: EntityManifest = {
+  storage: "table_row",
+  table: "risk_assessment_ledger",
+  idField: "id",
+  narrativeFields: ["/mitigation"],
+  legacyProseFields: ["/mitigation"],
+};
+
+/** S9 checklist state (`project_checklist_item_state`): the note is model/
+ * deterministic narrative; status, item ids, evidence refs and waiver refs stay
+ * as stored. Human-authored note text is class-3 with `content_locale`. */
+const PROJECT_CHECKLIST_ITEM_STATE_MANIFEST: EntityManifest = {
+  storage: "table_row",
+  table: "project_checklist_item_state",
+  idField: "id",
+  narrativeFields: ["/note"],
+  legacyProseFields: ["/note"],
+};
+
+/** S10 financing sources & uses lines (`financing_sources_uses`): line name and
+ * note are the narrative fields; kind, amount, evidence and actors stay as
+ * stored. Model-only manifest per design §8 S10 (no content_locale column). */
+const FINANCING_SOURCES_USES_MANIFEST: EntityManifest = {
+  storage: "table_row",
+  table: "financing_sources_uses",
+  idField: "id",
+  narrativeFields: ["/name", "/note"],
+  legacyProseFields: ["/name", "/note"],
+};
+
+/** S10 incentive register (`incentive`): the clawback rule text is narrative;
+ * program/grantor proper nouns and amounts stay as stored. Model-only manifest
+ * per design §8 S10 (no content_locale column). */
+const INCENTIVE_MANIFEST: EntityManifest = {
+  storage: "table_row",
+  table: "incentive",
+  idField: "id",
+  narrativeFields: ["/clawback_rule"],
+  legacyProseFields: ["/clawback_rule"],
+};
+
+/** S10 site candidates (`site`): infrastructure/labor/general notes are
+ * narrative; site name, address, region code and scores stay as stored.
+ * Model-only manifest per design §8 S10 (no content_locale column). */
+const SITE_MANIFEST: EntityManifest = {
+  storage: "table_row",
+  table: "site",
+  idField: "id",
+  narrativeFields: ["/note", "/infra_notes", "/labor_notes"],
+  legacyProseFields: ["/note", "/infra_notes", "/labor_notes"],
+};
+
+/** S12 transition decision (`venture_transition_decision`): rationale and the
+ * transition-specific records are narrative per design §8 S12 (model-only M;
+ * no content_locale column); decision vocabulary, cycle, decider and timestamps
+ * stay as stored. */
+const VENTURE_TRANSITION_DECISION_MANIFEST: EntityManifest = {
+  storage: "table_row",
+  table: "venture_transition_decision",
+  idField: "id",
+  narrativeFields: ["/rationale", "/learning_capture", "/tranche_condition", "/core_handoff", "/divest_plan"],
+  legacyProseFields: ["/rationale", "/learning_capture", "/tranche_condition", "/core_handoff", "/divest_plan"],
+};
+
 export const LOCALIZATION_MANIFEST: Readonly<Record<string, EntityManifest>> = {
   market_sizing_version: MARKET_SIZING_VERSION_MANIFEST,
   committee_minutes: COMMITTEE_MINUTES_MANIFEST,
@@ -276,6 +548,27 @@ export const LOCALIZATION_MANIFEST: Readonly<Record<string, EntityManifest>> = {
   opportunity_deal_shape_evaluation: OPPORTUNITY_DEAL_SHAPE_EVALUATION_MANIFEST,
   project_checklist_item_custom: PROJECT_CHECKLIST_ITEM_CUSTOM_MANIFEST,
   brownfield_eval_draft_version: BROWNFIELD_EVAL_DRAFT_VERSION_MANIFEST,
+  opportunity: OPPORTUNITY_MANIFEST,
+  opportunity_capability_gap: OPPORTUNITY_CAPABILITY_GAP_MANIFEST,
+  entry_market: ENTRY_MARKET_MANIFEST,
+  entry_market_step: ENTRY_MARKET_STEP_MANIFEST,
+  synergy_linkage_item: SYNERGY_LINKAGE_ITEM_MANIFEST,
+  route_decision: ROUTE_DECISION_MANIFEST,
+  route_decision_score: ROUTE_DECISION_SCORE_MANIFEST,
+  greenfield_assessment: GREENFIELD_ASSESSMENT_MANIFEST,
+  brownfield_target: BROWNFIELD_TARGET_MANIFEST,
+  business_case_model: BUSINESS_CASE_MODEL_MANIFEST,
+  business_case_line: BUSINESS_CASE_LINE_MANIFEST,
+  valuation_simulation: VALUATION_SIMULATION_MANIFEST,
+  target_costing_analysis: TARGET_COSTING_ANALYSIS_MANIFEST,
+  wacc_component: WACC_COMPONENT_MANIFEST,
+  dd_finding: DD_FINDING_MANIFEST,
+  risk_assessment_ledger: RISK_ASSESSMENT_LEDGER_MANIFEST,
+  project_checklist_item_state: PROJECT_CHECKLIST_ITEM_STATE_MANIFEST,
+  financing_sources_uses: FINANCING_SOURCES_USES_MANIFEST,
+  incentive: INCENTIVE_MANIFEST,
+  site: SITE_MANIFEST,
+  venture_transition_decision: VENTURE_TRANSITION_DECISION_MANIFEST,
 };
 
 /** Alias for consumers that read the manifest as a map. */
@@ -381,6 +674,12 @@ export function promptKeyForField(entityType: string, fieldPath: string): string
   if (entityType === "project_checklist_item_custom") return "s9.dd_tailor";
   if (entityType === "brownfield_eval_draft_version") return null;
   if (entityType === "opportunity_sketch_version") return "opportunity.sketch";
+  // Expanded S1–S12 entities: map only where one registry prompt unambiguously
+  // produces the field (design 2026-12-19-multilingual-coverage §7.2).
+  if (entityType === "entry_market_step") return "s2.entry_market_draft";
+  if (entityType === "route_decision") return "s4.route_recommendation";
+  if (entityType === "greenfield_assessment") return "s5.entry_strategy_draft";
+  if (entityType === "synergy_linkage_item") return "s3.synergy_synergy";
   if (entityType === "synergy_version") {
     if (/^\/(financialStrengths|financialWeaknesses|businessAssessment)/.test(fieldPath)) return "s3.synergy_fa";
     if (/^\/marketLinkage\/synergyAreas\//.test(fieldPath)) return "s3.synergy_synergy";

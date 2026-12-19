@@ -96,7 +96,11 @@ export function localeFallbackChain(
   };
   add(requested);
   const entry = config.getLocaleEntry(requested);
-  for (const code of entry?.fallback ?? []) add(code);
+  for (const code of entry?.fallback ?? []) {
+    // A preview locale is never a fallback target (design §4.1.1).
+    const fbEntry = config.getLocaleEntry(code);
+    if (fbEntry?.status === "active") add(code);
+  }
   add(config.defaultLocale);
   add(sourceLocale);
   return out;

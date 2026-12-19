@@ -26,8 +26,10 @@ import {
   type LocaleConfig,
   type LocaleEntry,
   type LocaleRegistry,
+  activeLocales,
   locales,
   masterLocale,
+  previewLocaleEntries,
 } from "../../app/web-next/i18n/config.ts";
 import { renderFragment, renderPrompt, renderSystemPrompt } from "../../app/web-next/lib/prompts.ts";
 
@@ -198,21 +200,31 @@ export interface CatalogParityOptions {
   allowlist?: ParityAllowlist;
 }
 
-/** Pure parity verdict: every resolvable locale mirrors the master key tree,
- * every leaf value is a non-empty string, and the guard checks above pass. */
-export function catalogParityIssues(
+export interface CatalogParityReport {
+  /** Errors: active locales must be complete; preview present data must be valid. */
+  errors: string[];
+  /** Warnings: preview-only missing data (ADR-0236 §2 / design §4.1.1, §4.5). */
+  warnings: string[];
+}
+
+/** Pure parity report implementing preview vs active semantics: active locales
+ * mirror the complete master key tree; preview locales may be partial but every
+ * present key must exist in master and satisfy all value/ICU/Hangul guards. */
+export function catalogParityReport(
   config: LocaleConfig,
   catalogs: Map<string, Catalog>,
   options: CatalogParityOptions = {},
-): string[] {
+): CatalogParityReport {
   const allowlist = options.allowlist ?? PARITY_ALLOWLIST;
   const hangulAllowed = allowlistSet(allowlist.hangulNonMaster);
   const identicalAllowed = allowlistSet(allowlist.identicalValues);
   const icuShapeAllowed = allowlistSet(allowlist.icuShape);
   const issues: string[] = [];
+  const warnings: string[] = [];
   const master = catalogs.get(config.masterLocale);
-  if (!master) return [`missing master catalog ${config.masterLocale}`];
+  if (!master) return { errors: [`missing master catalog ${config.masterLocale}`], warnings };
   const masterKeys = keyTree(master).sort();
+  const masterKeySet = new Set(masterKeys);
   const masterTag = config.intlTag(config.masterLocale);
   const masterShapes = new Map<string, IcuShape>();
   for (const key of masterKeys) {
@@ -223,19 +235,35 @@ export function catalogParityIssues(
   }
 
   for (const locale of config.locales) {
+    const active = config.getLocaleEntry(locale)?.status === "active";
     const catalog = catalogs.get(locale);
     if (!catalog) {
-      issues.push(`missing catalog ${locale}`);
+      if (active) issues.push(`missing catalog ${locale}`);
+      else warnings.push(`missing catalog ${locale}`);
       continue;
     }
     const localeTag = config.intlTag(locale);
     const keys = keyTree(catalog).sort();
-    if (!sameList(keys, masterKeys)) {
-      const missing = masterKeys.filter((k) => !keys.includes(k));
-      const extra = keys.filter((k) => !masterKeys.includes(k));
-      issues.push(
-        `${locale} key tree differs from ${config.masterLocale}: missing=${missing.join(",")} extra=${extra.join(",")}`,
-      );
+    const keySet = new Set(keys);
+    if (active) {
+      if (!sameList(keys, masterKeys)) {
+        const missing = masterKeys.filter((k) => !keySet.has(k));
+        const extra = keys.filter((k) => !masterKeySet.has(k));
+        issues.push(
+          `${locale} key tree differs from ${config.masterLocale}: missing=${missing.join(",")} extra=${extra.join(",")}`,
+        );
+      }
+    } else {
+      const extra = keys.filter((k) => !masterKeySet.has(k));
+      if (extra.length > 0) {
+        issues.push(`${locale} has keys not in ${config.masterLocale}: extra=${extra.join(",")}`);
+      }
+      const missing = masterKeys.filter((k) => !keySet.has(k));
+      if (missing.length > 0) {
+        warnings.push(
+          `${locale} preview catalog is partial: ${missing.length} missing key(s) allowed until activation`,
+        );
+      }
     }
     for (const key of keys) {
       const value = valueAt(catalog, key);
@@ -313,7 +341,16 @@ export function catalogParityIssues(
       }
     }
   }
-  return issues;
+  return { errors: issues, warnings };
+}
+
+/** Error-only wrapper kept for callers/tests; preview missing data is a warning. */
+export function catalogParityIssues(
+  config: LocaleConfig,
+  catalogs: Map<string, Catalog>,
+  options: CatalogParityOptions = {},
+): string[] {
+  return catalogParityReport(config, catalogs, options).errors;
 }
 
 const productionCatalogs = new Map(locales.map((locale) => [locale, loadCatalog(locale)]));
@@ -336,8 +373,10 @@ describe("i18n catalog parity (registry-driven)", () => {
     }
   });
 
-  test("registry covers ko and en today", () => {
-    expect([...locales].sort()).toEqual(["en", "ko"]);
+  test("registry declares ko and en active plus ja preview today", () => {
+    expect([...locales].sort()).toEqual(["en", "ja", "ko"]);
+    expect([...activeLocales].sort()).toEqual(["en", "ko"]);
+    expect(previewLocaleEntries.map((entry) => entry.code)).toEqual(["ja"]);
     expect(masterLocale).toBe("ko");
   });
 
@@ -446,61 +485,55 @@ describe("parity guard fixtures", () => {
   });
 });
 
-describe("third-locale config seam (design §11.4)", () => {
-  const jaEntry: LocaleEntry = {
-    code: "ja",
-    status: "preview",
-    intlTag: "ja-JP",
-    direction: "ltr",
-    endonym: "日本語",
-    englishName: "Japanese",
-    llmLanguageName: "Japanese",
-    fallback: ["en", "ko"],
-    eagerLocalization: false,
-  };
+describe("ja preview catalog seam + fourth-locale extensibility (design §4.1.1, §11.4)", () => {
   const baseRegistry = JSON.parse(
     readFileSync(join(import.meta.dirname, "../../app/web-next/i18n/locales.json"), "utf8"),
   ) as LocaleRegistry;
-  const injected = createLocaleConfig({
-    ...baseRegistry,
-    locales: [...baseRegistry.locales, jaEntry],
-  });
-  // The injected catalog uses the en text: a Hangul-free catalog satisfying all
-  // parity guards, so the fixture exercises the guard checks rather than ko copy.
-  const baseCatalog = loadCatalog(baseRegistry.masterLocale);
+  // The ja fixture uses the en text: a Hangul-free full catalog satisfying all
+  // parity guards, so the fixture exercises preview subset checks (present data
+  // must be valid; missing data is warning-only).
   const jaCatalog = structuredClone(productionCatalogs.get("en") as Catalog);
   const jaCatalogs = new Map<string, Catalog>([...productionCatalogs, ["ja", jaCatalog]]);
 
-  test("injected ja flows through config with no code change", () => {
-    expect(injected.isLocale("ja")).toBe(true);
-    expect(injected.locales).toContain("ja");
-    expect(injected.activeLocaleEntries.map((e) => e.code)).toEqual(["ko", "en"]);
-    expect(injected.intlTag("ja")).toBe("ja-JP");
-    expect(injected.getLocaleEntry("ja")?.fallback).toEqual(["en", "ko"]);
+  test("registry declares ja as preview and preview semantics are derived", () => {
+    const ja = defaultLocaleConfig.getLocaleEntry("ja")!;
+    expect(ja.status).toBe("preview");
+    expect(defaultLocaleConfig.isLocale("ja")).toBe(true);
+    expect(defaultLocaleConfig.isActiveLocale("ja")).toBe(false);
+    expect(defaultLocaleConfig.activeLocaleEntries.map((e) => e.code)).toEqual(["ko", "en"]);
+    expect(defaultLocaleConfig.previewLocaleEntries.map((e) => e.code)).toEqual(["ja"]);
+    expect(defaultLocaleConfig.locales).toContain("ja");
+    expect(defaultLocaleConfig.intlTag("ja")).toBe("ja-JP");
+    expect(ja.fallback).toEqual(["en", "ko"]);
+    expect(ja.eagerLocalization).toBe(false);
+    expect(defaultLocaleConfig.eagerLocalizationLocales).toEqual(["ko", "en"]);
+    expect(ja.typography?.reportFont).toEqual({
+      family: "Noto Sans JP",
+      regular: "NotoSansJP-Regular.ttf",
+      bold: "NotoSansJP-Bold.ttf",
+      license: "OFL",
+    });
   });
 
-  test("catalog parity demands ja keys and passes when the ja catalog mirrors the master", () => {
-    expect(catalogParityIssues(injected, jaCatalogs)).toEqual([]);
+  test("a partial preview catalog passes and missing preview data is warning-only", () => {
+    const partial = new Map(productionCatalogs);
+    partial.set("ja", { common: { appName: "新規事業検討" } });
+    const report = catalogParityReport(defaultLocaleConfig, partial);
+    expect(report.errors).toEqual([]);
+    expect(report.warnings.some((w) => w.includes("ja preview catalog is partial"))).toBe(true);
 
-    const failing = new Map(jaCatalogs);
-    failing.delete("ja");
-    const missing = catalogParityIssues(injected, failing);
-    expect(missing).toContain("missing catalog ja");
-
-    // Deleting a nested block shows up as a key-tree mismatch for ja.
-    const partial = structuredClone(baseCatalog);
-    delete partial.common;
-    failing.set("ja", partial);
-    const issues = catalogParityIssues(injected, failing);
-    expect(issues.length).toBeGreaterThan(0);
-    expect(issues.some((issue) => issue.startsWith("ja key tree"))).toBe(true);
+    const absent = new Map(productionCatalogs);
+    absent.delete("ja");
+    const missing = catalogParityReport(defaultLocaleConfig, absent);
+    expect(missing.errors).toEqual([]);
+    expect(missing.warnings).toContain("missing catalog ja");
   });
 
-  test("the injected third locale is enforced by every parity guard", () => {
+  test("present preview keys are still validated (placeholders, tags, ICU, Hangul, identical)", () => {
     const run = (mutate: (catalog: Catalog) => void): string[] => {
       const catalog = structuredClone(jaCatalog);
       mutate(catalog);
-      return catalogParityIssues(injected, new Map([...productionCatalogs, ["ja", catalog]]));
+      return catalogParityIssues(defaultLocaleConfig, new Map([...productionCatalogs, ["ja", catalog]]));
     };
     expect(
       run((c) => ((c.common as Record<string, unknown>).appName = "JA {wrong}")).some((i) =>
@@ -526,21 +559,68 @@ describe("third-locale config seam (design §11.4)", () => {
         i.includes("identical to the master value"),
       ),
     ).toBe(true);
+    // Unknown keys are rejected even in a preview catalog.
+    expect(
+      run((c) => ((c.common as Record<string, unknown>).notARealKey = "x")).some((i) => i.includes("not in ko")),
+    ).toBe(true);
   });
 
-  test("renderPrompt uses Japanese for an injected ja preview locale with no code change", () => {
-    const rendered = renderPrompt("s11.report_narration", { outputLocale: "ja", config: injected });
+  test("an active locale is still held to full parity while a preview fourth locale is partial", () => {
+    const partialEn = new Map(productionCatalogs);
+    const brokenEn = structuredClone(productionCatalogs.get("en") as Catalog);
+    delete brokenEn.common;
+    partialEn.set("en", brokenEn);
+    expect(catalogParityIssues(defaultLocaleConfig, partialEn).some((i) => i.startsWith("en key tree differs"))).toBe(
+      true,
+    );
+
+    const fourth: LocaleEntry = {
+      code: "de",
+      status: "preview",
+      intlTag: "de-DE",
+      direction: "ltr",
+      endonym: "Deutsch",
+      englishName: "German",
+      llmLanguageName: "German",
+      fallback: ["en", "ko"],
+      eagerLocalization: false,
+    };
+    const withDe = createLocaleConfig({ ...baseRegistry, locales: [...baseRegistry.locales, fourth] });
+    expect(withDe.isLocale("de")).toBe(true);
+    expect(withDe.isActiveLocale("de")).toBe(false);
+    expect(withDe.locales).toContain("de");
+    const deCatalogs = new Map(productionCatalogs);
+    deCatalogs.set("de", { common: { appName: "Neue Geschäftsprüfung" } });
+    const report = catalogParityReport(withDe, deCatalogs);
+    expect(report.errors).toEqual([]);
+    expect(report.warnings.some((w) => w.includes("de preview catalog is partial"))).toBe(true);
+
+    const activeDe = createLocaleConfig({
+      ...baseRegistry,
+      locales: [...baseRegistry.locales, { ...fourth, status: "active", eagerLocalization: true }],
+    });
+    const activeReport = catalogParityReport(activeDe, deCatalogs);
+    expect(activeReport.errors.some((e) => e.startsWith("de key tree differs"))).toBe(true);
+    expect(activeReport.warnings.some((w) => w.includes("de preview catalog"))).toBe(false);
+    // A complete active fourth catalog passes with no production code edit.
+    const fullDe = new Map(deCatalogs);
+    fullDe.set("de", structuredClone(productionCatalogs.get("en") as Catalog));
+    // Some keys are identical to the ko master only for language-neutral values,
+    // so reuse the en catalog shape; de registered active now mirrors the tree.
+    expect(catalogParityIssues(activeDe, fullDe)).toEqual([]);
+  });
+
+  test("renderPrompt uses Japanese for the registered preview locale with no code change", () => {
+    const rendered = renderPrompt("s11.report_narration", { outputLocale: "ja" });
     expect(rendered.messages[0].content).toContain("Write every narrative value in Japanese.");
     expect(rendered.messages[0].content).not.toContain("Write every narrative value in Korean.");
     expect(rendered.agent.detail?.outputLocale).toBe("ja");
-    // The injected config is a test seam only — the production registry does not know ja.
-    expect(() => renderPrompt("s11.report_narration", { outputLocale: "ja" })).toThrow(/invalid outputLocale 'ja'/);
-    expect(renderSystemPrompt("s2.discover", "ja", injected)).toContain("Write every narrative value in Japanese.");
-    expect(renderFragment("_shared.language_directive", { outputLocale: "ja", config: injected })).toStartWith(
+    expect(renderSystemPrompt("s2.discover", "ja")).toContain("Write every narrative value in Japanese.");
+    expect(renderFragment("_shared.language_directive", { outputLocale: "ja" })).toStartWith(
       "Write every narrative value in Japanese.",
     );
-    // fixed:<code> still pins its own language regardless of the injected locale.
-    const fixed = renderPrompt("s1.industry_name_translate", { outputLocale: "ja", config: injected });
+    // fixed:<code> still pins its own language regardless of the requested locale.
+    const fixed = renderPrompt("s1.industry_name_translate", { outputLocale: "ja" });
     expect(fixed.messages[0].content).toContain("Write every narrative value in English.");
   });
 });

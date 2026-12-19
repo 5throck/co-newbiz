@@ -29,6 +29,7 @@ import {
 } from "./scheduler-core.ts";
 import { scrubSecrets } from "../../db/lib/secret-scrubber.ts";
 import { getJobHandler } from "./jobs/index.ts";
+import { isTrainingProfile } from "../../app/web-next/lib/training/profile.ts";
 
 export interface SpawnRequest {
   jobKey: string;
@@ -48,6 +49,8 @@ export interface TickSummary {
   dispatched: Array<{ jobKey: string; trigger: RunTrigger; fireMinute?: string; requestId?: string }>;
   skippedMissed: Array<{ jobKey: string; fireMinute: string }>;
   invalid: Array<{ jobKey: string; error: string }>;
+  /** Present only when the training deployment profile suppressed the tick. */
+  outcome?: "training_profile_skipped";
 }
 
 const RUN_JOB_PATH = join(import.meta.dirname, "run-job.ts");
@@ -78,6 +81,21 @@ export function bunSpawner(dbPath?: string): Spawner {
 
 export function runTick(db: any, opts: { env: SchedulerEnv; now: Date; spawn: Spawner }): TickSummary {
   const { env, now, spawn } = opts;
+  // Design §9.2: the training profile suppresses all scheduled and manual job
+  // dispatch. Return a no-op result BEFORE any DB write/read or spawn so job
+  // health/history, heartbeat and integrations stay untouched.
+  if (isTrainingProfile()) {
+    return {
+      env,
+      tickAt: now.toISOString(),
+      reclaimed: 0,
+      locksCleared: 0,
+      dispatched: [],
+      skippedMissed: [],
+      invalid: [],
+      outcome: "training_profile_skipped",
+    };
+  }
   writeHeartbeat(db, env, now);
   const swept = sweepStaleRuns(db, now);
   const scan = collectDueJobs(db, now, (k) => getJobHandler(k)?.catchup ?? { mode: "skip" });
@@ -134,6 +152,26 @@ if (import.meta.main) {
   const argv = process.argv.slice(2);
   const i = argv.indexOf("--db-path");
   const dbPath = i !== -1 ? argv[i + 1] : undefined;
+  // Training profile: no scheduler env requirement, no env-key loading, no DB
+  // open/touch, no spawn. Exit cleanly with the no-op result (design §9.2).
+  if (isTrainingProfile()) {
+    console.error(
+      "[schedule-tick] training deployment profile active — scheduled and manual job dispatch suppressed (training_profile_skipped)",
+    );
+    console.log(
+      JSON.stringify({
+        env: process.env.CO_NEWBIZ_SCHEDULER_ENV ?? null,
+        tickAt: new Date().toISOString(),
+        reclaimed: 0,
+        locksCleared: 0,
+        dispatched: [],
+        skippedMissed: [],
+        invalid: [],
+        outcome: "training_profile_skipped",
+      }),
+    );
+    process.exit(0);
+  }
   let env: SchedulerEnv;
   try {
     env = resolveSchedulerEnv();

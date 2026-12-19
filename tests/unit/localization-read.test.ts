@@ -92,28 +92,15 @@ describe("resolveLocalized", () => {
       content: "English summary",
       sourceHash: sourceRowFor(db, entityId, SUMMARY).content_hash,
     });
-    const base = JSON.parse(
+    const config = JSON.parse(
       readFileSync(join(import.meta.dirname, "../../app/web-next/i18n/locales.json"), "utf8"),
     ) as LocaleRegistry;
-    const config = createLocaleConfig({
-      ...base,
-      locales: [
-        ...base.locales,
-        {
-          code: "ja",
-          status: "preview",
-          intlTag: "ja-JP",
-          direction: "ltr",
-          endonym: "日本語",
-          englishName: "Japanese",
-          llmLanguageName: "Japanese",
-          fallback: ["en", "ko"],
-          eagerLocalization: false,
-        },
-      ],
+    expect(config.locales.find((entry) => entry.code === "ja")?.status).toBe("preview");
+    expect(localeFallbackChain("ja", "ko", createLocaleConfig(config))).toEqual(["ja", "en", "ko"]);
+    const resolved = resolveLocalized("market_sizing_version", entityId, "ja", {
+      db,
+      config: createLocaleConfig(config),
     });
-    expect(localeFallbackChain("ja", "ko", config)).toEqual(["ja", "en", "ko"]);
-    const resolved = resolveLocalized("market_sizing_version", entityId, "ja", { db, config });
     const summary = resolved.get(SUMMARY)!;
     expect(summary.locale).toBe("en");
     expect(summary.isFallback).toBe(true);

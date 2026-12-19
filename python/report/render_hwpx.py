@@ -3,7 +3,7 @@
 AST to .hwpx renderer (python-hwpx) — design v1.0 section 4-8.
 
 Usage:
-    python render_hwpx.py <input.md> <output.hwpx> [--glossary <dir>]
+    python render_hwpx.py <input.md> <output.hwpx> [--glossary <dir>] [--locale <code>]
 
 Builds on the proven pattern from Projects/co-consult/python/generate_hwpx.py
 (HwpxDocument / add_heading / add_table / set_cell_text / save_to_path, then
@@ -27,10 +27,16 @@ from hwpx.document import HwpxDocument
 
 from glossary_appendix import append_glossary
 from mdast import BulletList, Document, Heading, Paragraph, Table, parse_markdown
+from theme import resolve_report_font
 
 
-def render(doc_ast: Document, out_path: Path) -> dict:
+def render(doc_ast: Document, out_path: Path, font_family: str = "") -> dict:
     doc = HwpxDocument.new()
+    if font_family:
+        # Declare the report font face in the document header (all language
+        # blocks, Hancom convention) so Japanese output names Noto Sans JP
+        # instead of relying on a Korean template face.
+        doc.styles.ensure_font(font_family)
 
     for block in doc_ast.blocks:
         if isinstance(block, Heading):
@@ -77,6 +83,7 @@ def main() -> None:
     parser.add_argument("output", help="output .hwpx path")
     parser.add_argument("--glossary", default=None, help="glossary directory (default: <repo>/glossary)")
     parser.add_argument("--no-glossary", action="store_true", help="skip glossary appendix generation")
+    parser.add_argument("--locale", default="ko", help="report locale code from the locale registry (default: ko)")
     args = parser.parse_args()
 
     md_path = Path(args.input)
@@ -84,19 +91,23 @@ def main() -> None:
         print(f"Error: input Markdown file not found: {md_path}", file=sys.stderr)
         sys.exit(1)
 
+    font = resolve_report_font(args.locale)
     markdown = md_path.read_text(encoding="utf-8")
     glossary_terms = 0
     if not args.no_glossary:
         glossary_dir = args.glossary or str(Path(__file__).parent.parent.parent / "glossary")
-        markdown, glossary_terms = append_glossary(markdown, glossary_dir)
+        markdown, glossary_terms = append_glossary(markdown, glossary_dir, locale=args.locale)
 
-    counts = render(parse_markdown(markdown), Path(args.output))
+    counts = render(parse_markdown(markdown), Path(args.output), font.family)
     validation = validate(Path(args.output))
     print(json.dumps({
         "format": "hwpx",
         "output": str(Path(args.output).resolve()),
         **counts,
         "glossary_terms": glossary_terms,
+        "locale": args.locale,
+        "font": font.family,
+        "font_source": font.source,
         "validation": validation,
     }, ensure_ascii=False))
     if validation == "FAIL":

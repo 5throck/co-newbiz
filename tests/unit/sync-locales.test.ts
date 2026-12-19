@@ -86,18 +86,20 @@ describe("sync-locales", () => {
     const nextRegistry: LocaleRegistrySyncEntry[] = [
       { code: "ko", status: "active" },
       { code: "ja", status: "preview" },
+      { code: "fr", status: "preview" },
     ];
     const next = syncLocales(db, { registry: nextRegistry, now: LATER });
-    expect(next.inserted).toEqual(["ja"]);
+    expect(next.inserted).toEqual(["fr"]);
     expect(next.statusUpdated).toEqual([]);
     expect(next.retired).toEqual(["en"]);
     expect(rows(db)).toEqual([
       { code: "en", status: "retired", synced_at: LATER },
+      { code: "fr", status: "preview", synced_at: LATER },
       { code: "ja", status: "preview", synced_at: LATER },
       { code: "ko", status: "active", synced_at: LATER },
     ]);
     // Retired, not deleted: the referencing localized_content row is still valid.
-    expect(db.query("SELECT COUNT(*) AS c FROM md_locale").get()).toEqual({ c: 3 });
+    expect(db.query("SELECT COUNT(*) AS c FROM md_locale").get()).toEqual({ c: 4 });
     expect(db.query("SELECT locale, content FROM localized_content WHERE id='lc-en-1'").get()).toEqual({
       locale: "en",
       content: "English text",
@@ -110,6 +112,7 @@ describe("sync-locales", () => {
     expect(repeat.retired).toEqual([]);
     expect(rows(db)).toEqual([
       { code: "en", status: "retired", synced_at: LATER },
+      { code: "fr", status: "preview", synced_at: LATER },
       { code: "ja", status: "preview", synced_at: LATER },
       { code: "ko", status: "active", synced_at: LATER },
     ]);
@@ -119,6 +122,7 @@ describe("sync-locales", () => {
       registry: [
         { code: "ko", status: "active" },
         { code: "ja", status: "active" },
+        { code: "fr", status: "preview" },
       ],
       now: "2026-12-16T02:00:00.000Z",
     });
@@ -159,10 +163,11 @@ describe("sync-locales", () => {
     });
     expect(plan.dryRun).toBe(true);
     expect(plan.inserted).toEqual(["fr"]);
-    expect(plan.retired).toEqual(["en"]);
+    expect(plan.retired).toEqual(["en", "ja"]);
     expect(plan.rows).toEqual([
       { code: "en", status: "retired", synced_at: LATER },
       { code: "fr", status: "preview", synced_at: LATER },
+      { code: "ja", status: "retired", synced_at: LATER },
       { code: "ko", status: "active", synced_at: LATER },
     ]);
     expect(rows(db)).toEqual(before);

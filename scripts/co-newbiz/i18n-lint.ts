@@ -439,9 +439,18 @@ export function scanUnresolvedDottedKeys(projectRoot: string = findProjectRoot()
 interface LocaleRegistryShape {
   locales?: Array<{ code?: string; status?: string }>;
 }
+/** Non-retired locale codes (active + preview), registry order. */
 export const LOCALES: readonly string[] = ((localeRegistry as LocaleRegistryShape).locales ?? [])
   .filter(
     (entry): entry is { code: string; status?: string } => typeof entry.code === "string" && entry.status !== "retired",
+  )
+  .map((entry) => entry.code);
+
+/** Active locale codes — the set whose missing catalog data is an error;
+ * a preview locale's missing keys are warning-only (design §4.1.1 / §4.5). */
+export const ACTIVE_LOCALES: readonly string[] = ((localeRegistry as LocaleRegistryShape).locales ?? [])
+  .filter(
+    (entry): entry is { code: string; status?: string } => typeof entry.code === "string" && entry.status === "active",
   )
   .map((entry) => entry.code);
 
@@ -552,9 +561,11 @@ export function scanDynamicKeyCoverage(
     }
     for (const locale of LOCALES) {
       const catalog = catalogs?.[locale] ?? loadLocaleCatalog(projectRoot, locale);
+      const isPreview = !ACTIVE_LOCALES.includes(locale);
       for (const value of values) {
         const key = `${family.namespace}.${family.prefix}${value}`;
-        if (!resolvesKeyPath(catalog, key)) {
+        // Preview locales allow missing catalog keys (warning-only, §4.1.1).
+        if (!resolvesKeyPath(catalog, key) && !isPreview) {
           violations.push({ locale, key, valuesSource: family.valuesSource, typeName: family.typeName });
         }
       }

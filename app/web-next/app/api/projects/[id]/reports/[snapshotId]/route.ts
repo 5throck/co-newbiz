@@ -9,6 +9,7 @@ import { authenticate, requireBusinessActor } from "../../../../../../lib/auth.t
 import { notFound, ok } from "../../../../../../lib/envelope.ts";
 import { visibleProject } from "../../../../../../lib/project-visibility.ts";
 import { route } from "../../../../../../lib/route.ts";
+import { defaultLocale } from "../../../../../../i18n/config.ts";
 
 interface SnapshotRow {
   id: string;
@@ -18,6 +19,7 @@ interface SnapshotRow {
   created_by: string;
   created_at: string;
   archived_at: string | null;
+  locale: string | null;
 }
 
 export const GET = route(
@@ -28,11 +30,11 @@ export const GET = route(
     if (!visibleProject(auth.auth, id, { includeClosed: true, includeDeleted: true })) return notFound();
     const row = getDb()
       .query(
-        "SELECT id, project_id, title, content_md, created_by, created_at, archived_at FROM report_snapshot WHERE id = ? AND project_id = ?",
+        "SELECT id, project_id, title, content_md, created_by, created_at, archived_at, locale FROM report_snapshot WHERE id = ? AND project_id = ?",
       )
       .get(snapshotId, id) as SnapshotRow | undefined;
     if (!row) return notFound();
-    return ok(row, 200);
+    return ok({ ...row, locale: row.locale ?? defaultLocale }, 200);
   },
 );
 

@@ -1,29 +1,31 @@
 #!/usr/bin/env bun
-// @version 1.1.0 (2026-12-14: non-retryable failures — LLM 429 / open provider breaker — are
+// @version 1.2.0 (2026-12-19: PR-3 localization drain — `--kind <kind>[,...]` (repeatable) filter,
+// `--max-jobs <n>` (default 50) and `--max-seconds <n>` (default 480) bounds, exported
+// `runJobWorker` for the in-process `localization.drain` scheduler handler, structured summary.
+// Design 2026-12-19-multilingual-coverage §12.1 / ADR-0237.)
+// 1.1.0 (2026-12-14: non-retryable failures — LLM 429 / open provider breaker — are
 // confirmed on the first attempt (`failJob(..., { noRetry: true })`) instead of being requeued
 // into the same rate limit; design 2026-12-12-s1-consistency-design §10.9.)
 //
-// job-worker — 독립 병렬 실행 계층의 자식 프로세스 진입점 (design
-// 2026-09-19-sim-engine-runtime-separation §3, 승인 2026-09-19 1단계).
+// job-worker — independent parallel execution layer child-process entry point (design
+// 2026-09-19-sim-engine-runtime-separation §3). One process claims one queued job by default
+// (drain with `--loop`), runs the adapter handler, records result/failure and exits.
 //
-// 한 프로세스가 queued 작업 1건을 claim → 어댑터 실행 → 결과/실패 기록 후
-// 종료한다(--loop면 큐가 빌 때까지 반복). 병렬 실행 = 이 프로세스를 N개 동시
-// 기동하는 것(오케스트레이터·OS 스케줄러·셸 어디서든). 작업 상태는
-// execution_job 테이블에 있으므로 워커가 죽어도 이력이 소실되지 않는다
-// (시작 시 reclaimStaleJobs로 죽은 잠금 회수).
+// Usage:
+//   bun scripts/co-newbiz/job-worker.ts [--class llm|web|numeric] [--kind <kind>[,...]]...
+//        [--loop] [--max-jobs <n>] [--max-seconds <n>] [--job <id>]
+//        [--handlers <module.ts>] [--stale-reclaim <sec>]
 //
-// 사용법:
-//   bun scripts/co-newbiz/job-worker.ts [--class llm|web|numeric] [--loop]
-//        [--job <id>] [--handlers <module.ts>] [--stale-reclaim <sec>]
+//   --class         resource class filter (concurrency-cap unit)
+//   --kind          job kind filter (repeatable, comma-separated; e.g. localize_artifact)
+//   --loop          keep claiming until the queue is empty or a bound stops the run
+//   --max-jobs      max jobs claimed by a --loop run (default 50)
+//   --max-seconds   stop claiming once elapsed runtime reaches this bound (default 480)
+//   --job <id>      claim one specific job (debug/re-run)
+//   --handlers      additional handler module (registers via registerExecutionJobHandler)
+//   --stale-reclaim reclaim running jobs older than this (seconds, default 3600) on start
 //
-//   --class         선점 대상을 해당 리소스 클래스로 제한(동시성 상한 관리 단위)
-//   --loop          큐가 빌 때까지 계속 선점(기본: 1건만)
-//   --job <id>      특정 작업만 선점(디버그·재실행)
-//   --handlers      추가 핸들러 모듈(registerExecutionJobHandler 호출만 하면
-//                   된다)을 동적 import — 테스트·기능 확장용
-//   --stale-reclaim 시작 전 죽은 워커의 running 작업 회수 기준(초, 기본 3600)
-//
-// 종료 코드: 0 = 완료 또는 대상 없음, 1 = 작업 실패(최종) 또는 오류.
+// Exit code: 0 = done/empty (or training-profile suppressed), 1 = job failure/error.
 import { getDb } from "../../db/client.ts";
 import {
   claimJobById,
@@ -37,45 +39,221 @@ import {
 } from "../../app/web-next/lib/execution-jobs.ts";
 import { getExecutionJobHandler } from "../../app/web-next/lib/execution-job-handlers.ts";
 import { loadRootEnvPipelineKeys } from "../../app/web-next/lib/llm.ts";
+import { isTrainingProfile } from "../../app/web-next/lib/training/profile.ts";
 
-const args = process.argv.slice(2);
-function argValue(name: string): string | undefined {
-  const i = args.indexOf(name);
-  return i !== -1 && i + 1 < args.length ? args[i + 1] : undefined;
+export const DEFAULT_MAX_JOBS = 50;
+export const DEFAULT_MAX_SECONDS = 480;
+export const DEFAULT_STALE_RECLAIM_SEC = 3600;
+
+export type WorkerStoppedBy =
+  "empty" | "single" | "max_jobs" | "max_seconds" | "failed" | "aborted" | "training_profile_skipped";
+
+export interface WorkerJobOutcome {
+  id: string;
+  kind: string;
+  outcome: "succeeded" | "requeued" | "failed";
+  error?: string;
 }
-const LOOP = args.includes("--loop");
-const CLASS = argValue("--class") as ResourceClass | undefined;
-const JOB_ID = argValue("--job");
-const HANDLERS_MODULE = argValue("--handlers");
-const STALE_SEC = Number(argValue("--stale-reclaim") ?? 3600);
 
-function claim(db: ReturnType<typeof getDb>, worker: string): ExecutionJobRow | null {
-  return JOB_ID ? claimJobById(db, JOB_ID, { worker }) : claimNextJob(db, { resourceClass: CLASS, worker });
+export interface WorkerRunSummary {
+  outcome: "completed" | "failed" | "training_profile_skipped" | "aborted";
+  exitCode: number;
+  claimed: number;
+  succeeded: number;
+  failed: number;
+  requeued: number;
+  tokens: number;
+  remainingQueued: number;
+  stoppedBy: WorkerStoppedBy;
+  elapsedMs: number;
+  staleReclaim: { requeued: number; failed: number };
+  jobs: WorkerJobOutcome[];
 }
 
-async function main(): Promise<number> {
-  // 루트 .env의 파이프라인 키(OPENAI/TAVILY 등)를 로드 — 워커는 앱 프로세스
-  // 밖에서 돌므로 스스로 키를 확보해야 한다(이미 있으면 덮어쓰지 않음).
-  loadRootEnvPipelineKeys();
-  if (HANDLERS_MODULE) await import(HANDLERS_MODULE);
+export interface JobWorkerOptions {
+  /** Existing DB handle (in-process handler). Defaults to getDb(). */
+  db?: ReturnType<typeof getDb>;
+  loop?: boolean;
+  resourceClass?: ResourceClass;
+  kinds?: readonly string[];
+  jobId?: string;
+  handlersModule?: string;
+  staleReclaimSec?: number;
+  maxJobs?: number;
+  maxSeconds?: number;
+  signal?: AbortSignal;
+  nowMs?: () => number;
+  workerId?: string;
+  /** Load root .env pipeline keys (CLI default true; in-process handler false). */
+  loadEnv?: boolean;
+  /** Handler resolver override for tests. */
+  getHandler?: (kind: string) => ReturnType<typeof getExecutionJobHandler>;
+  /** Logger override for tests; defaults to console. */
+  log?: (message: string, level?: "info" | "warn" | "error") => void;
+}
 
-  const db = getDb();
-  reclaimStaleJobs(db, { staleSec: STALE_SEC });
+export function normalizeKinds(kinds?: readonly string[] | null): string[] | undefined {
+  if (!kinds) return undefined;
+  const out: string[] = [];
+  for (const raw of kinds) {
+    for (const part of String(raw).split(",")) {
+      const k = part.trim();
+      if (k && !out.includes(k)) out.push(k);
+    }
+  }
+  return out.length > 0 ? out : undefined;
+}
 
-  const worker = `job-worker-${process.pid}`;
-  let finalExit = 0;
+function extractTokens(result: unknown): number {
+  if (!result || typeof result !== "object") return 0;
+  const r = result as Record<string, unknown>;
+  if (typeof r.usageTokens === "number" && Number.isFinite(r.usageTokens)) return r.usageTokens;
+  const detail = r.detail;
+  if (detail && typeof detail === "object") {
+    const d = detail as Record<string, unknown>;
+    if (typeof d.usageTokens === "number" && Number.isFinite(d.usageTokens)) return d.usageTokens;
+    if (typeof d.tokens === "number" && Number.isFinite(d.tokens)) return d.tokens;
+  }
+  return 0;
+}
+
+function countRemainingQueued(
+  db: ReturnType<typeof getDb>,
+  resourceClass: ResourceClass | undefined,
+  kinds: string[] | undefined,
+): number {
+  try {
+    const conditions = ["status = 'queued'"];
+    const params: string[] = [];
+    if (resourceClass) {
+      conditions.push("resource_class = ?");
+      params.push(resourceClass);
+    }
+    if (kinds) {
+      conditions.push(`kind IN (${kinds.map(() => "?").join(",")})`);
+      params.push(...kinds);
+    }
+    const row = db.query(`SELECT COUNT(*) AS n FROM execution_job WHERE ${conditions.join(" AND ")}`).get(...params) as
+      | { n?: number }
+      | undefined;
+    return typeof row?.n === "number" ? row.n : 0;
+  } catch {
+    return 0;
+  }
+}
+
+const defaultLog = (message: string, level: "info" | "warn" | "error" = "info"): void => {
+  if (level === "error") console.error(message);
+  else if (level === "warn") console.warn(message);
+  else console.info(message);
+};
+
+/**
+ * Bounded execution-job drain loop. Shared by the CLI entry point and the
+ * `localization.drain` scheduler handler (in-process, same DB handle).
+ * Training profile suppresses everything before env loading / DB open / claim.
+ */
+export async function runJobWorker(opts: JobWorkerOptions = {}): Promise<WorkerRunSummary> {
+  const log = opts.log ?? defaultLog;
+  const loop = opts.loop === true;
+  const nowMs = opts.nowMs ?? (() => Date.now());
+  const startedAt = nowMs();
+  const staleReclaim = { requeued: 0, failed: 0 };
+  const jobs: WorkerJobOutcome[] = [];
+
+  if (isTrainingProfile()) {
+    log(
+      "[job-worker] training deployment profile active — execution job worker suppressed (training_profile_skipped)",
+      "warn",
+    );
+    return {
+      outcome: "training_profile_skipped",
+      exitCode: 0,
+      claimed: 0,
+      succeeded: 0,
+      failed: 0,
+      requeued: 0,
+      tokens: 0,
+      remainingQueued: 0,
+      stoppedBy: "training_profile_skipped",
+      elapsedMs: nowMs() - startedAt,
+      staleReclaim,
+      jobs,
+    };
+  }
+
+  const maxJobs = opts.maxJobs ?? DEFAULT_MAX_JOBS;
+  if (!Number.isInteger(maxJobs) || maxJobs < 1) {
+    throw new Error(`job-worker: invalid --max-jobs '${String(opts.maxJobs)}' (expected a positive integer)`);
+  }
+  const maxSeconds = opts.maxSeconds ?? DEFAULT_MAX_SECONDS;
+  if (typeof maxSeconds !== "number" || !Number.isFinite(maxSeconds) || maxSeconds <= 0) {
+    throw new Error(`job-worker: invalid --max-seconds '${String(opts.maxSeconds)}' (expected a positive number)`);
+  }
+  const staleSec = opts.staleReclaimSec ?? DEFAULT_STALE_RECLAIM_SEC;
+  if (!Number.isFinite(staleSec) || staleSec < 0) {
+    throw new Error(`job-worker: invalid --stale-reclaim '${String(opts.staleReclaimSec)}'`);
+  }
+  const kinds = normalizeKinds(opts.kinds);
+  const resourceClass = opts.resourceClass;
+
+  // Root .env pipeline keys (loader is idempotent; skipped for in-process handler).
+  if (opts.loadEnv !== false) loadRootEnvPipelineKeys();
+  // Dynamic module path is runtime-only; opt out of bundler analysis (Turbopack via the
+  // admin schedule-jobs route imports this module transitively through jobs/localization-drain.ts).
+  if (opts.handlersModule) await import(/* turbopackIgnore: true */ opts.handlersModule);
+
+  const db = opts.db ?? getDb();
+  const reclaimed = reclaimStaleJobs(db, { staleSec });
+  staleReclaim.requeued = reclaimed.requeued;
+  staleReclaim.failed = reclaimed.failed;
+
+  const worker = opts.workerId ?? `job-worker-${process.pid}`;
+  const resolveHandler = opts.getHandler ?? getExecutionJobHandler;
+  const jobLimit = loop ? maxJobs : 1;
+
+  let claimed = 0;
+  let succeeded = 0;
+  let failed = 0;
+  let requeued = 0;
+  let tokens = 0;
+  let exitCode = 0;
+  let stoppedBy: WorkerStoppedBy = "empty";
+
   for (;;) {
-    const job = claim(db, worker);
-    if (!job) break;
-    const handler = getExecutionJobHandler(job.kind);
-    console.info(`[job-worker] claimed ${job.id} kind=${job.kind} attempt=${job.attempt}`);
+    if (opts.signal?.aborted) {
+      stoppedBy = "aborted";
+      exitCode = 1;
+      break;
+    }
+    if (claimed >= jobLimit) {
+      stoppedBy = loop ? "max_jobs" : "single";
+      break;
+    }
+    if (nowMs() - startedAt >= maxSeconds * 1000) {
+      stoppedBy = "max_seconds";
+      break;
+    }
+
+    const job: ExecutionJobRow | null = opts.jobId
+      ? claimJobById(db, opts.jobId, { worker, kinds })
+      : claimNextJob(db, { resourceClass, kinds, worker });
+    if (!job) {
+      stoppedBy = claimed === 0 ? "empty" : loop ? "empty" : "single";
+      break;
+    }
+    claimed += 1;
+    const handler = resolveHandler(job.kind);
+    log(`[job-worker] claimed ${job.id} kind=${job.kind} attempt=${job.attempt}`);
     if (!handler) {
-      // 핸들러 부재는 결정적 설정 오류 — 재시도하지 않고 확정 실패.
-      failJob(db, job.id, `등록된 핸들러가 없음: ${job.kind} (--handlers로 확장 모듈을 로드했는지 확인)`, {
-        noRetry: true,
-      });
-      console.error(`[job-worker] failed ${job.id}: no handler for kind=${job.kind}`);
-      return 1;
+      const msg = `no registered handler for kind=${job.kind} (check --handlers module)`;
+      failJob(db, job.id, msg, { noRetry: true });
+      failed += 1;
+      exitCode = 1;
+      stoppedBy = "failed";
+      jobs.push({ id: job.id, kind: job.kind, outcome: "failed", error: msg });
+      log(`[job-worker] failed ${job.id}: no handler for kind=${job.kind}`, "error");
+      break;
     }
     const timeoutSec = handler.timeoutSec ?? job.timeout_sec;
     let timedOut = false;
@@ -87,30 +265,122 @@ async function main(): Promise<number> {
         new Promise<never>((_, reject) => {
           timer = setTimeout(() => {
             timedOut = true;
-            reject(new Error(`작업 시간 초과(${timeoutSec}초)`));
+            reject(new Error(`job timeout (${timeoutSec}s)`));
           }, timeoutSec * 1000);
         }),
       ]);
       completeJob(db, job.id, result);
-      console.info(`[job-worker] succeeded ${job.id}`);
+      succeeded += 1;
+      tokens += extractTokens(result);
+      jobs.push({ id: job.id, kind: job.kind, outcome: "succeeded" });
+      log(`[job-worker] succeeded ${job.id}`);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      // 결정적 실패(예: LLM 429 / 차단기 열림)는 재시도해도 같은 결과다 — 즉시 확정한다
-      // (재큐는 지연이 없어 곧바로 같은 429를 다시 맞는 것과 같다).
-      const { requeued } = failJob(db, job.id, timedOut ? `timeout: ${msg}` : msg, {
-        noRetry: isNonRetryableJobError(err),
-      });
-      console.error(
-        `[job-worker] failed ${job.id} attempt=${job.attempt} (${requeued ? "requeued" : "final"}): ${msg}`,
+      const message = timedOut ? `timeout: ${msg}` : msg;
+      const out = failJob(db, job.id, message, { noRetry: isNonRetryableJobError(err) });
+      log(
+        `[job-worker] failed ${job.id} attempt=${job.attempt} (${out.requeued ? "requeued" : "final"}): ${message}`,
+        "error",
       );
-      finalExit = 1;
-      if (!requeued) return 1;
+      if (out.requeued) {
+        requeued += 1;
+        exitCode = 1;
+        jobs.push({ id: job.id, kind: job.kind, outcome: "requeued", error: message });
+      } else {
+        failed += 1;
+        exitCode = 1;
+        stoppedBy = "failed";
+        jobs.push({ id: job.id, kind: job.kind, outcome: "failed", error: message });
+        break;
+      }
     } finally {
       if (timer) clearTimeout(timer);
     }
-    if (!LOOP) return finalExit;
+    if (!loop) {
+      stoppedBy = "single";
+      break;
+    }
   }
-  return finalExit;
+
+  const outcome = stoppedBy === "aborted" ? "aborted" : exitCode !== 0 ? "failed" : "completed";
+  return {
+    outcome,
+    exitCode,
+    claimed,
+    succeeded,
+    failed,
+    requeued,
+    tokens,
+    remainingQueued: countRemainingQueued(db, resourceClass, kinds),
+    stoppedBy,
+    elapsedMs: nowMs() - startedAt,
+    staleReclaim,
+    jobs,
+  };
 }
 
-process.exit(await main());
+function argValues(args: string[], name: string): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === name && i + 1 < args.length) out.push(args[i + 1]);
+  }
+  return out;
+}
+
+function argValue(args: string[], name: string): string | undefined {
+  const values = argValues(args, name);
+  return values.length > 0 ? values[values.length - 1] : undefined;
+}
+
+export function parseWorkerArgs(args: string[]): JobWorkerOptions {
+  const rawClass = argValue(args, "--class");
+  const kindValues = argValues(args, "--kind");
+  const rawMaxJobs = argValue(args, "--max-jobs");
+  const rawMaxSeconds = argValue(args, "--max-seconds");
+  const rawStale = argValue(args, "--stale-reclaim");
+  const maxJobs = rawMaxJobs === undefined ? undefined : Number(rawMaxJobs);
+  if (maxJobs !== undefined && (!Number.isInteger(maxJobs) || maxJobs < 1)) {
+    throw new Error(`job-worker: invalid --max-jobs '${rawMaxJobs}' (expected a positive integer)`);
+  }
+  const maxSeconds = rawMaxSeconds === undefined ? undefined : Number(rawMaxSeconds);
+  if (maxSeconds !== undefined && (!Number.isFinite(maxSeconds) || maxSeconds <= 0)) {
+    throw new Error(`job-worker: invalid --max-seconds '${rawMaxSeconds}' (expected a positive number)`);
+  }
+  const staleReclaimSec = rawStale === undefined ? undefined : Number(rawStale);
+  if (staleReclaimSec !== undefined && (!Number.isFinite(staleReclaimSec) || staleReclaimSec < 0)) {
+    throw new Error(`job-worker: invalid --stale-reclaim '${rawStale}' (expected a non-negative number)`);
+  }
+  return {
+    loop: args.includes("--loop"),
+    resourceClass: rawClass as ResourceClass | undefined,
+    kinds: kindValues.length > 0 ? normalizeKinds(kindValues) : undefined,
+    jobId: argValue(args, "--job"),
+    handlersModule: argValue(args, "--handlers"),
+    staleReclaimSec,
+    maxJobs,
+    maxSeconds,
+  };
+}
+
+if (import.meta.main) {
+  let options: JobWorkerOptions;
+  try {
+    options = parseWorkerArgs(process.argv.slice(2));
+  } catch (err) {
+    console.error(err instanceof Error ? err.message : String(err));
+    process.exit(2);
+  }
+  runJobWorker(options)
+    .then((summary) => {
+      if (summary.outcome === "training_profile_skipped") {
+        console.log(JSON.stringify({ outcome: "training_profile_skipped" }));
+      } else {
+        console.log(JSON.stringify(summary));
+      }
+      process.exit(summary.exitCode);
+    })
+    .catch((err) => {
+      console.error(`job-worker failed: ${err instanceof Error ? err.message : String(err)}`);
+      process.exit(1);
+    });
+}

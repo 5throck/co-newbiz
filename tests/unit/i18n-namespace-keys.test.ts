@@ -7,12 +7,13 @@
 import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { locales as registryLocales } from "../../app/web-next/i18n/config.ts";
+import { activeLocaleEntries, locales as registryLocales } from "../../app/web-next/i18n/config.ts";
 
 const ROOT = join(import.meta.dirname, "../../app/web-next");
-/** Every resolvable registry catalog (ADR-0230 §3.2) — adding a locale needs no edit here. */
-const catalogs = registryLocales.map(
-  (locale) => [locale, JSON.parse(readFileSync(join(ROOT, `locales/${locale}.json`), "utf8"))] as const,
+/** Active registry catalogs (ADR-0230 §3.2; preview locales may be partial, so
+ * statically-bound key resolution is enforced for active locales). */
+const catalogs = activeLocaleEntries.map(
+  (entry) => [entry.code, JSON.parse(readFileSync(join(ROOT, `locales/${entry.code}.json`), "utf8"))] as const,
 );
 
 const walk = (dir: string, out: string[] = []): string[] => {
@@ -94,6 +95,10 @@ export function scanNamespaceKeys(): { doubled: string[]; unresolved: string[] }
 
 describe("i18n namespace-scoped keys", () => {
   const r = scanNamespaceKeys();
+  test("registry locales include the preview entry (data-driven list)", () => {
+    expect(registryLocales).toContain("ja");
+    expect(catalogs.map(([locale]) => locale)).toEqual(["ko", "en"]);
+  });
   test("no translator is called with its own namespace prefix", () => {
     expect(r.doubled).toEqual([]);
   });
