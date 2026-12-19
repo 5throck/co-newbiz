@@ -1,6 +1,6 @@
 ---
 sync_version: 1
-content_hash: fd233fa3eaecd03382c15f3c78271e7120a5749944ea9d14ff65810f25b5aad0
+content_hash: 1af187d0e234ce6648b778456892ffe5969612bd5c43e92ba82efc7a546a614a
 ---
 
 # co-newbiz
@@ -75,7 +75,7 @@ Note: the database path is anchored to the repository (`<repo>/db/data/co-newbiz
 
 `bun run demo` starts the production build on a free port (never 7748 or 7749). It uses a throwaway SQLite database seeded with the S1–S12 brownfield demo deal (human decisions recorded) and the greenfield E2E deal. LLM, DART and web-research settings are blanked, so every executor runs its deterministic fallback. The command prints the URL and the run-only passwords for `analyst` (deal work) and `admin` (no deal data, ADR-0091). Each first login forces a password change. Ctrl-C stops the server and deletes the database. `bun run demo -- --capture` walks S1 to S12 headlessly and writes the numbered screenshots in [`docs/evidence/demo/`](docs/evidence/demo/). Requirements: `bun install` in the repository root and in `app/web-next`, plus a Chromium or an installed Chrome.
 
-**Approved design, implementation pending** — the demo is approved to expand into detailed Brown Field and Green Field training scenarios with practice checkpoints (ADR-0238, `docs/designs/2026-12-19-training-demo-scenarios-design.md`), applied and removed from the admin console (`/admin/training`), with training accounts/personas, ko/en/ja content, and separate setup/guidelines documentation under `docs/training/`. The existing `bun run demo` behavior above is unchanged until that design is implemented.
+**Training scenarios — initial showcase slice implemented** — on a dedicated training instance (`CO_NEWBIZ_DEPLOYMENT_PROFILE=training`, its own SQLite database and port), the admin console page `/admin/training` applies, removes and resets the two showcase scenarios `bf-s1-s12` and `gf-s1-s12` (ADR-0238, `docs/designs/2026-12-19-training-demo-scenarios-design.md`). Apply/remove/reset require current-admin-password re-authentication, take a pre-operation backup, run in one transaction, return one-time credentials for learner persona accounts plus a training admin account, and remove rows through an ownership ledger; retained immutable rows are excluded from gate-integrity KPIs. Setup and instructor documentation lives under [`docs/training/`](docs/training/README.md) and [`docs/runbooks/training-environment.md`](docs/runbooks/training-environment.md). Current limits: showcase scenarios only (practice checkpoints pending), ko/en UI only (localized scenario content and Japanese runtime pending), wiki training pages/projection pending, and scheduled jobs/integrations are not yet suppressed automatically in the training profile (manual isolation required). The existing `bun run demo` behavior above is unchanged.
 
 ```mermaid
 flowchart LR

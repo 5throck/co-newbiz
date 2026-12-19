@@ -24,6 +24,13 @@ export async function PUT(request: Request, { params }: { params: Promise<{ user
   } | null;
   const db = getDb();
   const now = new Date().toISOString();
+  const isTrainingOwned = (): boolean => {
+    try {
+      return !!db.query("SELECT 1 FROM training_scenario_account WHERE user_id = ? LIMIT 1").get(userId);
+    } catch {
+      return false;
+    }
+  };
 
   if (body?.action === "approve") {
     try {
@@ -35,6 +42,9 @@ export async function PUT(request: Request, { params }: { params: Promise<{ user
   }
 
   if (body?.action === "set_role") {
+    if (isTrainingOwned()) {
+      return badRequest("training_account_role_fixed", "A training scenario account's role is fixed by its scenario persona.");
+    }
     if (!body.role || !ACCOUNT_ROLES.has(body.role)) {
       return badRequest("invalid_request", `role must be one of ${[...ACCOUNT_ROLES].join("|")}.`);
     }
@@ -94,6 +104,13 @@ export async function PUT(request: Request, { params }: { params: Promise<{ user
   }
 
   if (body?.action === "delete") {
+    if (isTrainingOwned()) {
+      return fail(
+        409,
+        "training_account_disable_only",
+        "Training scenario accounts are never deleted; disable the account instead.",
+      );
+    }
     if (userId === ctx.userId) {
       return badRequest("self_delete_blocked", "An admin cannot delete their own account.");
     }

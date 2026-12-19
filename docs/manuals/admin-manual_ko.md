@@ -20,6 +20,7 @@ counterpart: admin-manual.md
 - **셀프 등록 → `pending` → 관리자 승인 → `active`.** 역할: `admin` / `analyst` / `viewer`.
 - **비밀번호 초기화**: 사용자가 요청 → 관리자가 임시 비밀번호 설정 → 사용자의 다음 로그인은 다른 어떤 작업보다 먼저 비밀번호 변경 화면을 강제한다(`must_change_password`) → 새 비밀번호는 `password_history`와 대조해 재사용을 차단한다.
 - **관리자는 사용자의 실제 비밀번호를 절대 볼 수 없다** — 해싱은 단방향이다(PBKDF2-HMAC-SHA256, 210,000회 반복, 워크스페이스에서 재사용한 `scripts/lib/auth.ts` 기준).
+- **훈련 소유 계정**(`/admin/training` 시나리오 적용으로 생성)은 같은 `/admin/users` 화면에서 관리하지만 `delete`는 `409 training_account_disable_only`로 거부되므로 비활성화를 사용하고 `set_role`은 `400 training_account_role_fixed`로 거부된다(역할은 시나리오 페르소나로 고정). 비활성화·활성화와 비밀번호 초기화는 정상 동작하며, 시나리오 제거는 계정을 비활성화하고 이력을 남긴다.
 
 ## 2. 접근 제어 — 관리자가 몸에 새겨야 할 단 하나의 규칙
 
@@ -166,11 +167,11 @@ sqlite3 db/data/co-newbiz.sqlite "SELECT started_at, status, \"trigger\", detail
 
 - `docs/governance/governance-operations.md` — waiver 및 해석 운영(compliance-officer의 도메인. 이 매뉴얼의 시스템 관리 범위와 인접하지만 별개다).
 - [`mcp-admin-guide_ko.md`](mcp-admin-guide_ko.md) — MCP 개인 토큰 정책, 패키지 릴리스, 90일마다 하는 `NPM_TOKEN` 순환. [`mcp-user-guide_ko.md`](mcp-user-guide_ko.md) — AI 클라이언트 연결의 사용자 쪽 안내.
-- **승인된 설계, 구현 예정** — 훈련 데모 시나리오와 전용 훈련 프로필(ADR-0238, `docs/designs/2026-12-19-training-demo-scenarios-design.md`): `/admin/training` 시나리오 적용/제거/초기화, 훈련 계정/페르소나, `/wiki/training/<locale>/...`로 연결되는 별도 `docs/training/**` 설정·강사 가이드라인.
+- **훈련 시나리오 콘솔(첫 쇼케이스 슬라이스 구현됨)** — 전용 훈련 프로필 가드와 두 쇼케이스 시나리오 `bf-s1-s12`·`gf-s1-s12`가 있는 `/admin/training`(계획 → 확인·재인증 → 적용, 일회용 자격 증명, 초기화·제거, 소유 원장, 잔존 이력, KPI 제외, 훈련 계정) — ADR-0238, [`docs/runbooks/training-environment.md`](../runbooks/training-environment.md), [`docs/training/`](../training/README.md)의 설정·강사 가이드라인 문서. 남은 설계 단계: 연습 체크포인트 시나리오, 현지화된 시나리오 콘텐츠·일본어 런타임, 위키 훈련 페이지와 `/wiki/training/<locale>/...` 투영, 훈련 프로필의 작업·연동 전체 차단(수동 격리 필요), 적용 관리자 감사 행위자 재작성·"Seeded" 배지.
 
 ## 10. 관련 화면
 
 - `/flows` — 스테이지 플로우 시각화 및 드라이런 레인 (ADR-0183).
 - UI 언어 전환 — 쿠키 기반 로케일 협상으로 ko/en 메시지 카탈로그 지원 (ADR-0184); 승인된 다국어 지원 설계는 일본어(`ja`)를 동등한 활성 로케일로 추가한다(ADR-0236/ADR-0237, 구현 예정).
 - `/wiki` — 사용자 안내서 위키의 인앱 뷰어.
-- `/admin/training` (승인된 설계, 구현 예정) — 시나리오 적용/제거/초기화와 훈련 계정 (ADR-0238, `docs/designs/2026-12-19-training-demo-scenarios-design.md`).
+- `/admin/training` (첫 쇼케이스 슬라이스 구현됨) — 전용 훈련 프로필 배지, `bf-s1-s12`·`gf-s1-s12` 시나리오 카드, 계획 미리보기, 일회용 자격 증명과 함께 적용, 초기화·제거, 잔존 이력 요약과 실행 이력. 시나리오 적용·제거·초기화는 `CO_NEWBIZ_DEPLOYMENT_PROFILE=training`과 현재 관리자 비밀번호 재인증을 요구한다(ADR-0238; [`docs/runbooks/training-environment.md`](../runbooks/training-environment.md) 참조).

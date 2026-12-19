@@ -61,4 +61,4 @@ counterpart: backup-restore.md
 - `db/migrations/0010_audit_log_created_at_index.sql` — 리허설에 사용된 마이그레이션(일회용이 아닌 실제로 유용한 인덱스)
 - `tests/unit/backup-restore.test.ts` — 이 동작에 대한 인코딩된 회귀 테스트
 - `skills/deployment-and-release/SKILL.md`, `skills/database-operations/SKILL.md` — 이 runbook이 구현하는 운영 규율
-- **승인된 설계, 구현 예정** — 훈련 시나리오 적용/제거는 적용 전 백업, 드라이런/계획 확인, 원장 기반 롤백을 요구한다(ADR-0238, `docs/designs/2026-12-19-training-demo-scenarios-design.md`). 다국어 스키마 마이그레이션/백필은 마이그레이션 백업 규율을 따른다(ADR-0014/ADR-0236, `docs/designs/2026-12-19-multilingual-coverage-design.md`).
+- **첫 훈련 쇼케이스 슬라이스 구현됨** — 전용 훈련 프로필의 훈련 시나리오 적용/제거/초기화는 이제 `scripts/co-newbiz/backup.ts`로 작업 전 백업을 만들고 계획 확인과 비밀번호 재인증을 요구하며 소유 원장을 통해 행을 제거한다. [`docs/runbooks/training-environment_ko.md`](training-environment_ko.md) 참조(ADR-0238, `docs/designs/2026-12-19-training-demo-scenarios-design.md`). 연습 체크포인트, 현지화된 시나리오 콘텐츠·일본어 런타임, 위키 훈련 투영, 훈련 프로필의 작업·연동 전체 차단은 예정이다. 다국어 스키마 마이그레이션/백필은 마이그레이션 백업 규율을 따른다(ADR-0014/ADR-0236, `docs/designs/2026-12-19-multilingual-coverage-design.md`).

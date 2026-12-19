@@ -122,7 +122,7 @@ bun scripts/co-newbiz/cleanup-demo-data.ts [--db-path <path>] [--apply] [--backu
 - **라이브 정리 기록.** 라이브 정리는 2026-12-15에 백업 `db/backups/co-newbiz.sqlite.2026-12-15T10-07-27-977Z.bak`과 함께 실행했다. `[시연] 발전소 OT 보안` 산업은 의도적으로 남겼다. 백업에서 되돌리는 절차는 백업·복원 런북(`docs/runbooks/backup-restore_ko.md`)을 따른다.
 - **시드 CLI 보호.** v1.17.3부터 `scripts/co-newbiz/seed-s1-s12-demo.ts`의 CLI는 `--db-path <path>` 또는 `--allow-live`를 주지 않으면 기본 라이브 데이터베이스에 시드하지 않도록 거부한다. 라이브러리 함수는 그대로다.
 
-**승인된 설계, 구현 예정** — `cleanup-demo-data.ts`는 훈련 시나리오 소유 원장(ownership ledger) 엔진과 `/admin/training` 적용/제거 설계(ADR-0238, `docs/designs/2026-12-19-training-demo-scenarios-design.md`)에 의해 대체될 예정이다. 새 방식은 전체 표 텍스트 스캔이 아니라 원장을 기준으로 행을 제거한다. 위 명령은 그 설계가 구현되기 전까지의 현재 동작을 설명한다.
+**훈련 시나리오 소유 원장 슬라이스 구현됨(쇼케이스 전용)** — `/admin/training`이 전용 훈련 프로필·데이터베이스(`CO_NEWBIZ_DEPLOYMENT_PROFILE=training`)에서 소유 원장 엔진(ADR-0238, `docs/designs/2026-12-19-training-demo-scenarios-design.md`)으로 쇼케이스 시나리오 `bf-s1-s12`·`gf-s1-s12`를 적용·제거·초기화한다. 표준·운영 인스턴스는 훈련 작업을 거부한다. 제거는 모든 텍스트 열을 스캔하지 않고 원장 소유 행을 대상으로 하며, 접근 행을 먼저 해지하고 불변 행은 잔존시킨다. 위 CLI 명령은 비훈련 개발 데이터베이스용 수동 정리 도구를 계속 설명한다. 연습 체크포인트 시나리오, 현지화된 시나리오 콘텐츠·일본어 런타임, 위키 훈련 투영, 훈련 프로필의 작업·연동 전체 차단(수동 격리 필요), "Seeded" 배지·적용 관리자 감사 행위자 재작성은 예정이다. 런북: [`docs/runbooks/training-environment.md`](../runbooks/training-environment.md); 설정·가이드라인: [`docs/training/`](../training/README.md).
 
 ### 3.6 S8 읽기 전용 검토 자동화
 

@@ -31,6 +31,7 @@ import {
   PanelLeftOpen,
   Inbox,
   Archive,
+  GraduationCap,
 } from "lucide-react";
 import { useAuth } from "../lib/auth-client.tsx";
 import { api, type NotificationRow } from "../lib/api.ts";
@@ -72,6 +73,7 @@ const ICON_BY_HREF: Record<string, ReactNode> = {
 const ADMIN_ICON_BY_HREF: Record<string, ReactNode> = {
   "/admin": <LayoutDashboard size={18} />,
   "/admin/users": <Users size={18} />,
+  "/admin/training": <GraduationCap size={18} />,
   "/admin/audit": <ScrollText size={18} />,
   "/admin/data-sources": <Database size={18} />,
   "/admin/source-domains": <Globe size={18} />,
