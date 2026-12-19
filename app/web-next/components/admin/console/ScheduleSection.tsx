@@ -24,9 +24,9 @@ import {
 import { ScheduleRunsDialog } from "./ScheduleRunsDialog.tsx";
 import { ListSearch, Pager, matchesQuery, useAdminLabel, usePaged } from "./admin-ui.tsx";
 
-// 스케줄 작업 6열 — 작업(이름·키·설명)이 가장 긴 텍스트라 40%로 넓히고, 스케줄(미리보기+raw cron)은
-// 16%로 줄여도 미리보기는 문장이라 줄바꿈된다(2026-11 사용자 결함 보고 1: 작업 열 협소 수정).
-const SCHEDULE_COL_PCT = [46, 13, 10, 10, 11, 10] as const;
+// 스케줄 작업 6열 — 이름·키·설명을 한 줄로 보여주는 작업 열이 가장 넓고(39%), 행 액션 열은
+// 이력·편집·비활성화/활성화 3개 버튼이 한 줄에 들어가도록 18%를 준다. 나머지 열은 합계 100 유지.
+const SCHEDULE_COL_PCT = [39, 12, 10, 10, 11, 18] as const;
 const SCHEDULE_PAGE_SIZE = 15;
 
 export function SchedulePanel({ ctx }: { ctx: AdminConsoleState }) {
@@ -194,13 +194,6 @@ function ScheduleScreen({ ctx }: { ctx: AdminConsoleState }) {
                               {/* Per-job health chips from the health payload (§4.2 list merge): overdue →
                           warning, 3+ consecutive failures → danger. Text + glyph, not colour alone. */}
                               <ScheduleJobHealthChips h={healthMap.get(j.job_key)} />
-                              <button
-                                type="button"
-                                className="btn-ghost"
-                                onClick={() => toggleJob(j.job_key, j.enabled !== 1)}
-                              >
-                                {j.enabled === 1 ? t("disable") : t("enable")}
-                              </button>
                             </div>
                           </td>
                           <td className="col-date cell-truncate">
@@ -231,7 +224,7 @@ function ScheduleScreen({ ctx }: { ctx: AdminConsoleState }) {
                             )}
                           </td>
                           <td className="sizing-actions-cell">
-                            <span className="actions-row">
+                            <span className="actions-row actions-nowrap">
                               <button
                                 type="button"
                                 className="btn-ghost btn-sm"
@@ -247,6 +240,13 @@ function ScheduleScreen({ ctx }: { ctx: AdminConsoleState }) {
                                 onClick={() => openEdit(j)}
                               >
                                 {t("editJob")}
+                              </button>
+                              <button
+                                type="button"
+                                className="btn-ghost btn-sm"
+                                onClick={() => toggleJob(j.job_key, j.enabled !== 1)}
+                              >
+                                {j.enabled === 1 ? t("disable") : t("enable")}
                               </button>
                             </span>
                           </td>

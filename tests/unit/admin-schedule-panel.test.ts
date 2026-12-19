@@ -114,14 +114,16 @@ describe("schedule list columns (§4.3)", () => {
   test("작업 column: widest share, one-line name·key·description, no line-clamp (2026-11 defect 1 + follow-up)", () => {
     // The job cell renders name + mono key + description INLINE on one line (2026-11
     // follow-up: "작업열을 더 크게, 한 줄로"); a 3-line clamp previously truncated the
-    // description. The column keeps the widest share (46%) and each fragment keeps
+    // description. The column keeps the widest share (39%) and each fragment keeps
     // whitespace-nowrap so a fragment never breaks mid-text — narrow widths wrap whole
-    // fragments instead.
+    // fragments instead. The actions column is 18% so its three buttons stay on one line.
     const m = PANEL.match(/const SCHEDULE_COL_PCT = \[([^\]]+)\]/);
     expect(m).toBeTruthy();
     const widths = m![1].split(",").map((x) => Number(x.trim()));
-    expect(widths[0]).toBe(46); // 작업 col — the widest text in the table
+    expect(widths[0]).toBe(39); // 작업 col — the widest text in the table
+    expect(widths[0]).toBe(Math.max(...widths)); // remains the widest column
     expect(widths[0]).toBeGreaterThan(widths[1]); // strictly wider than the 스케줄 column
+    expect(widths[5]).toBeGreaterThanOrEqual(18); // actions — three buttons side by side
     expect(PANEL).not.toContain("cell-clamp-3");
     expect(PANEL).toMatch(/whitespace-nowrap font-semibold/); // name fragment never breaks mid-text
     expect(PANEL).toMatch(/whitespace-nowrap font-mono/); // key fragment ditto
@@ -148,13 +150,29 @@ describe("schedule list columns (§4.3)", () => {
     expect(has("admin.ops.colCron", en as unknown as Record<string, unknown>)).toBe(true);
   });
 
-  test("상태 column keeps the existing chip and the btn-ghost two-state toggle (no switch component)", () => {
+  test("상태 column keeps the chip; toggle moves to actions row after 이력 and 편집 (no switch component)", () => {
     expect(PANEL).toContain("rounded-full text-[length:var(--fs-caption)] bg-[color:var(--green-bg)]");
-    expect(squash(PANEL)).toContain('className="btn-ghost" onClick={() => toggleJob(j.job_key, j.enabled !== 1)}');
     expect(PANEL).not.toMatch(/switch|Switch/);
-    // toggle and chip live in the 상태 cell; the actions column is 이력 + 편집 only
-    const statusCell = PANEL.slice(PANEL.indexOf('<div className="flex flex-col items-start gap-1">'));
-    expect(statusCell).toContain("toggleJob");
+    const flat = squash(PANEL);
+    // status cell holds the chip + health chips only — no toggle button
+    const statusStart = flat.indexOf('<div className="flex flex-col items-start gap-1">');
+    expect(statusStart).toBeGreaterThanOrEqual(0);
+    const statusCell = flat.slice(statusStart, flat.indexOf("</td>", statusStart));
+    expect(statusCell).not.toContain("toggleJob");
+    expect(flat).toContain("<ScheduleJobHealthChips h={healthMap.get(j.job_key)} />");
+    // actions row: 이력 → 편집 → 비활성화/활성화, all btn-ghost btn-sm in one nowrap row
+    const actionsStart = flat.indexOf('<span className="actions-row actions-nowrap">');
+    expect(actionsStart).toBeGreaterThanOrEqual(0);
+    const actionsRow = flat.slice(actionsStart, flat.indexOf("</span>", actionsStart));
+    expect(actionsRow).toContain('className="btn-ghost btn-sm"');
+    expect(actionsRow).toContain("onClick={() => toggleJob(j.job_key, j.enabled !== 1)}");
+    expect(actionsRow).toContain('{j.enabled === 1 ? t("disable") : t("enable")}');
+    const runsIdx = actionsRow.indexOf("setRunsJob(j)");
+    const editIdx = actionsRow.indexOf("openEdit(j)");
+    const toggleIdx = actionsRow.indexOf("toggleJob(j.job_key");
+    expect(runsIdx).toBeGreaterThanOrEqual(0);
+    expect(editIdx).toBeGreaterThan(runsIdx);
+    expect(toggleIdx).toBeGreaterThan(editIdx);
   });
 
   test("다음 실행 column: next_run_at absolute + relative, em dash when disabled", () => {
