@@ -30,9 +30,6 @@ export interface ComposedReport {
   stale: StaleReason | null;
 }
 
-const pct = (v: number | null | undefined): string => (typeof v === "number" ? formatPct(v) : "—");
-const num = (v: number | null | undefined): string => (typeof v === "number" ? formatInteger(Math.round(v)) : "—");
-
 export function composeProjectReport(
   db: Database,
   projectId: string,
@@ -41,6 +38,10 @@ export function composeProjectReport(
   locale?: string | null,
 ): ComposedReport {
   const loc = isLocale(locale) ? locale : defaultLocale;
+  // Numbers/percentages follow the compose locale's Intl tag (design §11.4).
+  const pct = (v: number | null | undefined): string => (typeof v === "number" ? formatPct(v, { locale: loc }) : "—");
+  const num = (v: number | null | undefined): string =>
+    typeof v === "number" ? formatInteger(Math.round(v), loc) : "—";
   const t = (suffix: string, params: Record<string, string | number | boolean> = {}): string =>
     translateProseRef(prose(`payload.report.${suffix}`, params), loc);
   const section = (key: string): string => t(`sections.${key}`);
@@ -99,7 +100,7 @@ export function composeProjectReport(
             variant: variantLabel(sibling.variant),
             siblingP50: num(sP50),
             diff: `${diff >= 0 ? "+" : ""}${num(diff)}`,
-            pct: formatPct(diff / Math.abs(aP50)),
+            pct: formatPct(diff / Math.abs(aP50), { locale: loc }),
           }),
         );
       }
@@ -123,7 +124,7 @@ export function composeProjectReport(
           name: l.name,
           amount: num(l.annual_amount_krw_m),
           startYear: l.start_year,
-          growth: l.growth_rate ? t("growth", { pct: formatPct(l.growth_rate) }) : "",
+          growth: l.growth_rate ? t("growth", { pct: formatPct(l.growth_rate, { locale: loc }) }) : "",
         }),
       );
     }
@@ -289,7 +290,10 @@ export function composeProjectReport(
           t("covenant_line", {
             key: c.covenant_key,
             status: c.status,
-            headroom: c.min_headroom_pct != null ? t("covenant_headroom", { pct: formatPct(c.min_headroom_pct) }) : "",
+            headroom:
+              c.min_headroom_pct != null
+                ? t("covenant_headroom", { pct: formatPct(c.min_headroom_pct, { locale: loc }) })
+                : "",
           }),
         );
     } else {

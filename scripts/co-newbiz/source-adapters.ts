@@ -40,6 +40,7 @@ import { parseCorpXml } from "../../app/web-next/lib/dart-client.ts";
 import type { Fetcher } from "../../db/repositories/observation.repository.ts";
 import { loadPipelineKeys } from "../lib/env-keys.ts";
 import { resolveKosisUnit } from "./kosis-units.ts";
+import { assertIntegrationAllowed } from "../../app/web-next/lib/training/profile.ts";
 
 // ── Shared types ────────────────────────────────────────────────────────────
 
@@ -126,6 +127,7 @@ export interface SourceAdapter {
 // ── HTTP helper (SSRF-guarded) ──────────────────────────────────────────────
 
 async function getJson(url: string): Promise<unknown> {
+  assertIntegrationAllowed();
   const { safeFetch } = await import("../lib/ssrf.ts");
   const res = await safeFetch(url, { signal: AbortSignal.timeout(30_000) });
   if (!res.ok) throw new Error(`HTTP ${res.status} from ${new URL(url).host}`);
@@ -557,6 +559,7 @@ export class KrxHttpError extends Error {
 }
 
 async function krxGetJson(url: string, apiKey: string): Promise<unknown> {
+  assertIntegrationAllowed();
   const res = await fetch(url, {
     headers: { AUTH_KEY: apiKey, accept: "application/json" },
     signal: AbortSignal.timeout(30_000),

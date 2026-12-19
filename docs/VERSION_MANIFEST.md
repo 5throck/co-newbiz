@@ -10,7 +10,7 @@
 
 - **Agents**: 45
 - **Skills**: 110
-- **Scripts**: 251 *(top-level CLI scripts; library/helper modules under `scripts/lib/`, `scripts/helpers/`, `scripts/hooks/`, and `scripts/validators/` plus experiment files under `scripts/experiments/` are excluded here — `scripts/SCRIPTS.md` is the full registry)*
+- **Scripts**: 253 *(top-level CLI scripts; library/helper modules under `scripts/lib/`, `scripts/helpers/`, `scripts/hooks/`, and `scripts/validators/` plus experiment files under `scripts/experiments/` are excluded here — `scripts/SCRIPTS.md` is the full registry)*
 - **Commands**: 7
 
 ---
@@ -205,14 +205,14 @@
 | apply-handbook-theme.ts | 1.3.0 | scripts/handbook/apply-handbook-theme.ts | fs, path |
 | archive-memory.ts | 1.3.0 | scripts/archive-memory.ts | fs, path |
 | assume.ts | 1.0.0 | scripts/co-newbiz/assume.ts | N/A |
-| audit-variant.ts | 1.14.0 | scripts/co-newbiz/audit-variant.ts | fs, path, url |
+| audit-variant.ts | 1.15.0 | scripts/co-newbiz/audit-variant.ts | fs, path, url |
 | audit.ts | 2.81.0 | scripts/audit.ts | bun, child_process, crypto, fs, os, path, url |
 | backfill-brownfield-financial-criteria.ts | 1.0.0 | scripts/co-newbiz/backfill-brownfield-financial-criteria.ts | N/A |
 | backfill-capability-gap.ts | 1.1.1 | scripts/co-newbiz/backfill-capability-gap.ts | N/A |
 | backfill-external-cagr-null.ts | 1.0.0 | scripts/co-newbiz/backfill-external-cagr-null.ts | bun:sqlite, fs, path |
 | backfill-hyd-brk-report.ts | 1.1.0 | scripts/co-newbiz/backfill-hyd-brk-report.ts | N/A |
 | backfill-industry-name-en.ts | 1.0.0 | scripts/co-newbiz/backfill-industry-name-en.ts | bun:sqlite, fs, path |
-| backfill-localized-source.ts | 1.1.0 | scripts/co-newbiz/backfill-localized-source.ts | bun:sqlite, fs, path |
+| backfill-localized-source.ts | 1.2.0 | scripts/co-newbiz/backfill-localized-source.ts | bun:sqlite, fs, path |
 | backup.ts | 1.0.1 | scripts/co-newbiz/backup.ts | fs, path |
 | battery.ts | 1.2.0 | scripts/battery.ts | crypto, fs, path |
 | beta-series-core.ts | 1.0.0 | scripts/co-newbiz/beta-series-core.ts | fs, path, url |
@@ -311,9 +311,9 @@
 | i18n-lint.ts | 1.3.1 | scripts/co-newbiz/i18n-lint.ts | fs, path |
 | import-base-rates.ts | 1.0.0 | scripts/co-newbiz/import-base-rates.ts | fs |
 | import-benchmark-cases.ts | 1.0.0 | scripts/co-newbiz/import-benchmark-cases.ts | fs |
-| index.ts | 1.3.0 | scripts/co-newbiz/jobs/index.ts | N/A |
+| index.ts | 1.4.0 | scripts/co-newbiz/jobs/index.ts | N/A |
 | inventory.ts | 1.0.0 | scripts/eval/inventory.ts | fs, js-yaml, path, zod |
-| job-worker.ts | 1.1.0 | scripts/co-newbiz/job-worker.ts | N/A |
+| job-worker.ts | 1.2.0 | scripts/co-newbiz/job-worker.ts | N/A |
 | kofia.ts | 1.0.0 | scripts/co-newbiz/jobs/collect/kofia.ts | N/A |
 | korean.ts | 1.0.0 | scripts/humanize/tests/fixtures/korean.ts | N/A |
 | kosis-units.ts | 1.0.2 | scripts/co-newbiz/kosis-units.ts | N/A |
@@ -330,6 +330,7 @@
 | locale-format-lint.ts | 1.0.0 | scripts/co-newbiz/locale-format-lint.ts | fs, path |
 | locale-jargon-lint.ts | 1.0.0 | scripts/co-newbiz/locale-jargon-lint.ts | fs, path |
 | locale-union-lint.ts | 1.0.0 | scripts/co-newbiz/locale-union-lint.ts | fs, path |
+| localization-drain.ts | 1.0.0 | scripts/co-newbiz/jobs/localization-drain.ts | N/A |
 | localize-backfill.ts | 1.0.0 | scripts/co-newbiz/localize-backfill.ts | bun:sqlite, path |
 | manual-capture.ts | 1.2.1 | scripts/co-newbiz/manual-capture.ts | fs, module, path |
 | mcp-coverage.ts | 1.0.0 | scripts/co-newbiz/mcp-coverage.ts | fs, js-yaml, path, url |
@@ -340,7 +341,7 @@
 | migrate-sidebar-drawer.ts | 1.0.0 | scripts/handbook/migrate-sidebar-drawer.ts | fs, path |
 | model.ts | 1.0.0 | scripts/co-newbiz/model.ts | N/A |
 | nav-utils.ts | 1.0.1 | scripts/handbook/nav-utils.ts | fs, path |
-| newbiz.ts | 1.26.0 | scripts/co-newbiz/newbiz.ts | path |
+| newbiz.ts | 1.27.0 | scripts/co-newbiz/newbiz.ts | path |
 | normalize-registry-provenance.ts | 1.2.2 | scripts/normalize-registry-provenance.ts | fs, path |
 | notify-deliver.ts | 1.2.0 | scripts/co-newbiz/jobs/notify-deliver.ts | N/A |
 | notify-digest.ts | 1.1.0 | scripts/co-newbiz/jobs/notify-digest.ts | N/A |
@@ -361,7 +362,7 @@
 | register-hydraulic-breaker-assumptions.ts | 1.0.0 | scripts/co-newbiz/register-hydraulic-breaker-assumptions.ts | N/A |
 | render-commands.ts | 1.1.0 | scripts/render-commands.ts | fs, path |
 | render-pdf-deck.ts | 1.0.2 | scripts/render-pdf-deck.ts | fs, path, url |
-| report.ts | 1.0.0 | scripts/co-newbiz/report.ts | child_process, fs, path |
+| report.ts | 1.1.0 | scripts/co-newbiz/report.ts | child_process, fs, path |
 | reset-ungrounded-s1.ts | 1.0.0 | scripts/co-newbiz/reset-ungrounded-s1.ts | bun:sqlite |
 | resolve-variants.ts | 1.0.3 | scripts/resolve-variants.ts | fs, js-yaml, path |
 | restore-capability-levels.ts | 1.0.1 | scripts/co-newbiz/restore-capability-levels.ts | bun:sqlite, fs |
@@ -404,6 +405,7 @@
 | sync-md.ts | 1.4.1 | scripts/sync-md.ts | N/A |
 | sync-skill-status.ts | 1.1.0 | scripts/sync-skill-status.ts | child_process, fs, path, process |
 | sync-skills.ts | 1.12.0 | scripts/sync-skills.ts | fs, path |
+| sync-training-docs-projection.ts | 1.0.0 | scripts/co-newbiz/sync-training-docs-projection.ts | fs, js-yaml, path |
 | sync-wiki-projection.ts | 1.0.0 | scripts/co-newbiz/sync-wiki-projection.ts | fs, js-yaml, path |
 | team-builder.ts | 1.5.0 | scripts/team-builder.ts | fs, path |
 | test-runner.ts | 1.26.2 | scripts/test-runner.ts | fs, os, path |

@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-// @version 1.0.0
+// @version 1.1.0
 /**
  * report — renders a Markdown deliverable to docx / pdf / hwpx through the
  * shared AST (python/report/), with the glossary appendix auto-appended
@@ -7,20 +7,26 @@
  * integration), 4-8 (document renderer + CLI command).
  *
  * All three renderers consume mdast.parse_markdown() so the formats cannot
- * drift apart in layout structure. The PDF side registers a Korean TTF pair
- * resolved by theme.py (Malgun Gothic on Windows, OFL drop-ins elsewhere).
+ * drift apart in layout structure. The PDF side registers the locale's TrueType
+ * pair resolved by theme.py from the registry reportFont map (Korean keeps its
+ * existing chain; Japanese resolves Noto Sans JP).
  *
  * Subprocess-safety pattern reused verbatim from driver-tree.ts /
  * fin-analyze.ts (Windows shell:true + winQuote() argument escaping).
  *
  * Usage:
  *   bun scripts/co-newbiz/report.ts <markdown-path> [--format docx,pdf,hwpx]
- *                                   [--out-dir <dir>] [--no-glossary]
+ *                                   [--out-dir <dir>] [--no-glossary] [--locale ko|en|ja]
+ *
+ * `--locale` (default ko) is passed to the Python renderers, which resolve the
+ * locale's report font from app/web-next/i18n/locales.json and localize the
+ * glossary appendix headings/columns (design §11.4 / §10).
  */
 
 import { spawn } from "node:child_process";
 import { resolve, dirname, join } from "node:path";
 import { existsSync } from "node:fs";
+import localeRegistry from "../../app/web-next/i18n/locales.json";
 
 export type ReportFormat = "docx" | "pdf" | "hwpx";
 
@@ -35,11 +41,28 @@ export interface RenderResult {
   validation?: string;
   font?: string;
   font_source?: string;
+  locale?: string;
 }
 
 export interface RenderOptions {
   outDir?: string;
   noGlossary?: boolean;
+  /** Report locale code from the locale registry (default: "ko"). */
+  locale?: string;
+}
+
+const REGISTRY_LOCALES = new Set(
+  ((localeRegistry as { locales?: Array<{ code: string; status?: string }> }).locales ?? [])
+    .filter((entry) => entry.status !== "retired")
+    .map((entry) => entry.code),
+);
+
+export function resolveReportLocale(locale: string | null | undefined): string {
+  const loc = typeof locale === "string" && locale.trim() ? locale.trim() : "ko";
+  if (!REGISTRY_LOCALES.has(loc)) {
+    throw new Error(`Unsupported report locale: ${locale} (registered: ${[...REGISTRY_LOCALES].join(", ")})`);
+  }
+  return loc;
 }
 
 const RENDER_SCRIPTS: Record<ReportFormat, string> = {
@@ -104,6 +127,7 @@ export async function renderReport(
     }
   }
 
+  const locale = resolveReportLocale(options.locale);
   const outDir = options.outDir ? resolve(options.outDir) : dirname(absInput);
   const baseName = markdownPath
     .replace(/[\\/]/g, "/")
@@ -114,7 +138,7 @@ export async function renderReport(
   const results: RenderResult[] = [];
   for (const fmt of formats) {
     const outputPath = join(outDir, `${baseName}.${fmt}`);
-    const args = [absInput, outputPath];
+    const args = [absInput, outputPath, "--locale", locale];
     if (options.noGlossary) {
       args.push("--no-glossary");
     }
@@ -137,7 +161,7 @@ if (import.meta.main) {
   const [markdownPath, ...rest] = process.argv.slice(2);
   if (!markdownPath) {
     console.error(
-      "Usage: bun scripts/co-newbiz/report.ts <markdown-path> [--format docx,pdf,hwpx] [--out-dir <dir>] [--no-glossary]",
+      "Usage: bun scripts/co-newbiz/report.ts <markdown-path> [--format docx,pdf,hwpx] [--out-dir <dir>] [--no-glossary] [--locale <code>]",
     );
     process.exit(1);
   }
@@ -146,9 +170,11 @@ if (import.meta.main) {
   const formats = (fmtIdx >= 0 ? rest[fmtIdx + 1] : "docx,pdf,hwpx").split(",").map((s) => s.trim()) as ReportFormat[];
   const outDir = outDirIdx >= 0 ? rest[outDirIdx + 1] : undefined;
   const noGlossary = rest.includes("--no-glossary");
+  const localeIdx = rest.indexOf("--locale");
+  const locale = localeIdx >= 0 ? rest[localeIdx + 1] : undefined;
 
   try {
-    const results = await renderReport(markdownPath, formats, { outDir, noGlossary });
+    const results = await renderReport(markdownPath, formats, { outDir, noGlossary, locale });
     console.log(JSON.stringify(results, null, 2));
   } catch (err) {
     console.error(`report failed: ${(err as Error).message}`);

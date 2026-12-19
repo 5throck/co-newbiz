@@ -79,37 +79,35 @@ describe("negotiateLocale Accept-Language parsing", () => {
   });
 });
 
-describe("negotiateLocale third-locale config seam (design §11.4)", () => {
-  const jaEntry: LocaleEntry = {
-    code: "ja",
-    status: "preview",
-    intlTag: "ja-JP",
-    direction: "ltr",
-    endonym: "日本語",
-    englishName: "Japanese",
-    llmLanguageName: "Japanese",
-    fallback: ["en", "ko"],
-    eagerLocalization: false,
-  };
+describe("preview vs active negotiation semantics (design §4.1.1) and fourth-locale seam", () => {
   const registry = registryJson as LocaleRegistry;
-  const injected = createLocaleConfig({
-    ...registry,
-    locales: [...registry.locales, jaEntry],
+
+  test("ja preview resolves only through explicit and reviewer cookie", () => {
+    expect(negotiateLocale({ explicit: "ja" })).toBe("ja");
+    expect(negotiateLocale({ cookie: "ja" })).toBe("ja");
+    expect(negotiateLocale({ explicit: "ja", cookie: "en", acceptLanguage: "ko" })).toBe("ja");
+    expect(negotiateLocale({ cookie: "ja", profile: "en", acceptLanguage: "ko" })).toBe("ja");
   });
 
-  test("cookie resolves ja in the injected registry", () => {
-    expect(negotiateLocale({ cookie: "ja" }, injected)).toBe("ja");
+  test("preview ja is ignored by Accept-Language and defaults to the default locale", () => {
+    expect(negotiateLocale({ acceptLanguage: "ja-JP,ja;q=0.9" })).toBe("ko");
+    expect(negotiateLocale({ acceptLanguage: "ja" })).toBe("ko");
+    expect(negotiateLocale({ acceptLanguage: "fr-FR,ja;q=0.8,en;q=0.4" })).toBe("en");
   });
 
-  test("Accept-Language resolves ja by exact tag and base language", () => {
-    expect(negotiateLocale({ acceptLanguage: "ja-JP,ja;q=0.9" }, injected)).toBe("ja");
-    expect(negotiateLocale({ acceptLanguage: "ja" }, injected)).toBe("ja");
+  test("a stored preview profile locale is treated as the default locale", () => {
+    expect(negotiateLocale({ profile: "ja" })).toBe("ko");
+    expect(negotiateLocale({ profile: "ja", acceptLanguage: "en-US,en;q=0.9" })).toBe("ko");
+    // An active profile still wins over Accept-Language.
+    expect(negotiateLocale({ profile: "en", acceptLanguage: "ko" })).toBe("en");
+    // A retired profile is ignored and falls through to Accept-Language.
+    expect(negotiateLocale({ profile: "xx", acceptLanguage: "en" })).toBe("en");
   });
 
-  test("preview locale is resolvable, default config does not know ja", () => {
-    expect(injected.isLocale("ja")).toBe(true);
-    expect(defaultLocaleConfig.isLocale("ja")).toBe(false);
-    expect(negotiateLocale({ cookie: "ja" })).toBe("ko");
+  test("preview is not an eager localization target", () => {
+    expect(defaultLocaleConfig.activeLocales).toEqual(["ko", "en"]);
+    expect(defaultLocaleConfig.eagerLocalizationLocales).toEqual(["ko", "en"]);
+    expect(defaultLocaleConfig.previewLocaleEntries.map((e) => e.code)).toEqual(["ja"]);
   });
 
   test("retired locale is skipped in negotiation", () => {
@@ -133,5 +131,35 @@ describe("negotiateLocale third-locale config seam (design §11.4)", () => {
     expect(retired.isLocale("de")).toBe(false);
     expect(retired.locales).not.toContain("de");
     expect(negotiateLocale({ cookie: "de", acceptLanguage: "en" }, retired)).toBe("en");
+  });
+
+  test("an injected fourth preview locale works as data; active flips eligibility", () => {
+    const fourth: LocaleEntry = {
+      code: "de",
+      status: "preview",
+      intlTag: "de-DE",
+      direction: "ltr",
+      endonym: "Deutsch",
+      englishName: "German",
+      llmLanguageName: "German",
+      fallback: ["en", "ko"],
+      eagerLocalization: false,
+    };
+    const previewConfig = createLocaleConfig({ ...registry, locales: [...registry.locales, fourth] });
+    expect(previewConfig.isLocale("de")).toBe(true);
+    expect(previewConfig.isActiveLocale("de")).toBe(false);
+    expect(negotiateLocale({ explicit: "de" }, previewConfig)).toBe("de");
+    expect(negotiateLocale({ cookie: "de" }, previewConfig)).toBe("de");
+    expect(negotiateLocale({ acceptLanguage: "de-DE,de;q=0.9" }, previewConfig)).toBe("ko");
+    expect(negotiateLocale({ profile: "de", acceptLanguage: "en" }, previewConfig)).toBe("ko");
+
+    const activeConfig = createLocaleConfig({
+      ...registry,
+      locales: [...registry.locales, { ...fourth, status: "active", eagerLocalization: true }],
+    });
+    expect(activeConfig.isActiveLocale("de")).toBe(true);
+    expect(negotiateLocale({ acceptLanguage: "de-DE,de;q=0.9" }, activeConfig)).toBe("de");
+    expect(negotiateLocale({ profile: "de" }, activeConfig)).toBe("de");
+    expect(activeConfig.eagerLocalizationLocales).toContain("de");
   });
 });

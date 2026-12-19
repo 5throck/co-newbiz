@@ -213,7 +213,7 @@ describe("parseNavSsot", () => {
   test("the real navigation SSOT parses to the three sections the shell renders", () => {
     expect(NAV.sections).toHaveLength(3);
     expect(NAV.sections.reduce((total, section) => total + section.items.length, 0)).toBe(10);
-    expect(NAV.admin.filter((entry) => entry.href.startsWith("/admin")).length).toBe(15);
+    expect(NAV.admin.filter((entry) => entry.href.startsWith("/admin")).length).toBe(16);
   });
 });
 
@@ -275,8 +275,15 @@ describe("analyze", () => {
 describe("the real tree", () => {
   test("the as-built spec matches the app it describes (0 findings)", () => {
     const { routes, stubs } = enumerateAppRoutes(join(ROOT, "app/web-next/app"));
-    expect(routes.length).toBe(82);
-    expect(stubs).toEqual(["/", "/admin/business-targets", "/pipeline", "/process/[stage]", "/settings"]);
+    expect(routes.length).toBe(85);
+    expect(stubs).toEqual([
+      "/",
+      "/admin/business-targets",
+      "/pipeline",
+      "/process/[stage]",
+      "/settings",
+      "/wiki/training",
+    ]);
 
     const report = analyze({
       appRoutes: routes,
@@ -287,8 +294,8 @@ describe("the real tree", () => {
       adminTable: adminRows(SPEC),
     });
     expect(report.findings).toEqual([]);
-    expect(report.documented.length).toBe(82);
-    expect(report.adminRoutes).toBe(16);
+    expect(report.documented.length).toBe(85);
+    expect(report.adminRoutes).toBe(17);
     expect(report.adminSectionCount).toBe(11);
     expect(informationArchitectureText(SPEC)).toContain("플로우 콘솔");
   });

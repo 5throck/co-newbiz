@@ -46,12 +46,12 @@ describe("locale smoke (design §5.4)", () => {
     const { page, context } = session;
 
     // 1. No cookie: negotiation resolves to the ko master (defaultLocale).
-    await expectLocaleUI(page, app, "ko", ko.nav.dealBoard);
+    await expectLocaleUI(page, app, "ko-KR", ko.nav.dealBoard);
 
     // 2. The D3 seam: cookie NEXT_LOCALE=en re-negotiates on the next request —
     //    same URL, no [locale] route segment.
     await context.addCookies([{ name: "NEXT_LOCALE", value: "en", url: app.baseUrl }]);
-    await expectLocaleUI(page, app, "en", en.nav.dealBoard);
+    await expectLocaleUI(page, app, "en-US", en.nav.dealBoard);
   }, 300_000);
 
   // Switcher form amendment 2026-10-24 (user-directed): the LocaleSwitcher is a
@@ -63,7 +63,7 @@ describe("locale smoke (design §5.4)", () => {
 
     // Test 1 leaves NEXT_LOCALE=en behind; start this scenario from the ko master.
     await context.addCookies([{ name: "NEXT_LOCALE", value: "ko", url: app.baseUrl }]);
-    await expectLocaleUI(page, app, "ko", ko.nav.dealBoard);
+    await expectLocaleUI(page, app, "ko-KR", ko.nav.dealBoard);
     const urlBefore = new URL(page.url());
 
     // Drive the real UI: disclosure trigger (aria-expanded) → menu → endonym item.
@@ -77,8 +77,8 @@ describe("locale smoke (design §5.4)", () => {
     await switcher.getByRole("menuitemradio", { name: "English" }).click();
 
     // select() wrote the NEXT_LOCALE cookie and refreshed; the server re-negotiates.
-    await page.locator('html[lang="en"]').waitFor({ timeout: 15_000 });
-    expect(await page.locator("html").getAttribute("lang")).toBe("en");
+    await page.locator('html[lang="en-US"]').waitFor({ timeout: 15_000 });
+    expect(await page.locator("html").getAttribute("lang")).toBe("en-US");
     // The trigger now carries the active endonym with the menu closed.
     const reopenedTrigger = switcher.getByRole("button", { name: en.common.languageSwitcher });
     await reopenedTrigger.waitFor({ state: "visible", timeout: 15_000 });

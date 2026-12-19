@@ -107,6 +107,8 @@ export const NON_MENU_ROUTES: string[] = [
   "/companies",
   "/companies/[companyId]",
   "/wiki/[slug]", // 2026-10-23: 위키 본문 — /wiki(메뉴 등록)에서 여정 목차로 진입
+  "/wiki/training", // 훈련 문서 색인 리다이렉트(한국어 마스터)
+  "/wiki/training/[locale]/[...slug]", // 훈련 문서 뷰어(docs/training 투영)
   "/process/[stage]",
   "/projects/[id]",
   "/projects/[id]/business-case",
@@ -180,6 +182,7 @@ export function isDealFlowFlatRoute(pathname: string): boolean {
 export const ADMIN_NAV: Array<{ href: string; label: string }> = [
   { href: "/admin", label: "nav.admin.dashboard" },
   { href: "/admin/users", label: "nav.admin.users" },
+  { href: "/admin/training", label: "nav.admin.training" },
   { href: "/admin/audit", label: "nav.admin.audit" },
   { href: "/admin/data-sources", label: "nav.admin.dataSources" },
   { href: "/admin/source-domains", label: "nav.admin.sourceDomains" },

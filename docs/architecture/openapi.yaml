@@ -3717,8 +3717,207 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-
-
+  /api/admin/training/scenarios:
+    get:
+      operationId: listTrainingScenarios
+      summary: "Training scenario catalog and run overview — profile (training|standard), is_training_profile, md_locale statuses, scenarios with active_run/latest_run/catalog_outdated/accounts/locales, recent_runs and accounts_summary. Admin role; never MCP-exposed; Cache-Control no-store. Readable in every profile; apply/remove/reset are refused unless CO_NEWBIZ_DEPLOYMENT_PROFILE=training. Current catalog holds only the showcase scenarios bf-s1-s12 and gf-s1-s12."
+      tags:
+        - Admin
+      responses:
+        '200':
+          $ref: '#/components/responses/Ok'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/admin/training/plan:
+    post:
+      operationId: planTrainingScenario
+      summary: "Read-only dry-run plan for applying a training scenario — returns scenario metadata, learners, locale/locale_registered, profile, allowed, blockers (training_profile_required, locale_not_registered, scenario_already_active, account_collision), warnings, next_run_seq, active/previous run, planned accounts with actions, rows_by_table (previous-run counts only), localized_rows (0 today), backup_required and plan_hash. Apply must echo plan_hash. Admin role; never MCP-exposed; no-store."
+      tags:
+        - Admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - scenarioId
+              properties:
+                scenarioId:
+                  type: string
+                  description: Scenario id (alias scenario_id accepted). Current catalog only bf-s1-s12 / gf-s1-s12.
+                scenario_id:
+                  type: string
+                learners:
+                  type: integer
+                  minimum: 1
+                  maximum: 8
+                  description: Forced to 1 for showcase scenarios.
+                locale:
+                  type: string
+                  description: Apply locale (default ko); must have an active md_locale row.
+      responses:
+        '200':
+          $ref: '#/components/responses/Ok'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/admin/training/apply:
+    post:
+      operationId: applyTrainingScenario
+      summary: "Apply a training showcase scenario in the dedicated training profile — requires scenarioId, matching confirm_scenario_id, planHash from the plan request and the current admin password (re-authentication; 5 failures/15 min returns 429 reauth_rate_limited; failures audited training.reauth_failed). Takes a pre-apply backup, runs one transaction (accounts, seeds with temporary ownership triggers, memberships/grants, verification, FK check), returns run summary and one-time credentials once (Cache-Control no-store; never stored or logged). Errors 403 training_profile_required, 404 scenario_not_found, 409 plan_stale / scenario_already_active / account_collision, 422 verification_failed, 500 backup_failed / apply_failed."
+      tags:
+        - Admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - scenarioId
+                - confirm_scenario_id
+                - planHash
+                - password
+              properties:
+                scenarioId:
+                  type: string
+                scenario_id:
+                  type: string
+                confirm_scenario_id:
+                  type: string
+                  description: Must equal scenarioId (alias confirm accepted).
+                planHash:
+                  type: string
+                  description: plan_hash returned by POST /api/admin/training/plan (alias plan_hash accepted).
+                plan_hash:
+                  type: string
+                password:
+                  type: string
+                  description: Current admin password for re-authentication.
+                learners:
+                  type: integer
+                  minimum: 1
+                  maximum: 8
+                locale:
+                  type: string
+      responses:
+        '200':
+          $ref: '#/components/responses/Ok'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /api/admin/training/remove:
+    post:
+      operationId: removeTrainingScenario
+      summary: "Remove an active training scenario run — accepts runId or scenarioId, matching confirm_scenario_id and current admin password. Revokes access rows first (revoked_retained), disables accounts (never deletes), deletes mutable ledger-owned rows child-first, retains immutable rows and FK parents (immutable_retained), tombstones the project, verifies foreign keys and audits. Idempotent no-op (noop true) for an already-removed run. Admin role, training profile only, never MCP-exposed, no-store."
+      tags:
+        - Admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - confirm_scenario_id
+                - password
+              properties:
+                runId:
+                  type: string
+                run_id:
+                  type: string
+                scenarioId:
+                  type: string
+                scenario_id:
+                  type: string
+                confirm_scenario_id:
+                  type: string
+                  description: Must equal the run's scenario id (alias confirm accepted).
+                password:
+                  type: string
+      responses:
+        '200':
+          $ref: '#/components/responses/Ok'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /api/admin/training/reset:
+    post:
+      operationId: resetTrainingScenario
+      summary: "Reset an active training scenario — remove the active run and apply a new run in one transaction with one backup; the new run takes the next run_seq and replaces_run_id. Requires runId or scenarioId, matching confirm_scenario_id and current admin password. Returns the new active run, one-time credentials (admin password rotated; earlier passwords invalid), replaces_run_id and the removed summary. Admin role, training profile only, never MCP-exposed, no-store."
+      tags:
+        - Admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - confirm_scenario_id
+                - password
+              properties:
+                runId:
+                  type: string
+                run_id:
+                  type: string
+                scenarioId:
+                  type: string
+                scenario_id:
+                  type: string
+                confirm_scenario_id:
+                  type: string
+                password:
+                  type: string
+                locale:
+                  type: string
+                learners:
+                  type: integer
+                  minimum: 1
+                  maximum: 8
+      responses:
+        '200':
+          $ref: '#/components/responses/Ok'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
 
   /api/market-overview:
     get:
@@ -3761,6 +3960,44 @@ paths:
           required: true
           schema:
             type: string
+      responses:
+        '200':
+          $ref: '#/components/responses/Ok'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/wiki/training:
+    get:
+      operationId: listTrainingDocs
+      summary: 'Training documentation index (read-only): projected locale list and page summaries from docs/training/{ko,en,ja}/** plus the root README (design 2026-12-19-training-demo-scenarios-design §12.5). Any authenticated role.'
+      tags:
+        - Reference
+      responses:
+        '200':
+          $ref: '#/components/responses/Ok'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /api/wiki/training/{locale}/{...slug}:
+    get:
+      operationId: getTrainingDoc
+      summary: Single projected training document (read-only). Locale and catch-all slug resolve only against the generated key sets (never raw filesystem paths); unknown locale/slug is 404.
+      tags:
+        - Reference
+      parameters:
+        - name: locale
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: array
+            items:
+              type: string
+          style: simple
       responses:
         '200':
           $ref: '#/components/responses/Ok'
@@ -10410,7 +10647,7 @@ paths:
   /api/projects/{id}/reports/{snapshotId}:
     get:
       operationId: getProjectReportSnapshot
-      summary: "One report snapshot's full markdown (archived snapshots stay readable)."
+      summary: "One report snapshot's full markdown (archived snapshots stay readable). Additive `locale` field: the stored compose locale, or `ko` (defaultLocale) for legacy rows whose locale is NULL (ADR-0236 migration 0231)."
       tags:
         - Deal Review
       responses:
@@ -12350,7 +12587,7 @@ paths:
   /api/projects/{id}/reports:
     get:
       operationId: listProjectReports
-      summary: List immutable report snapshots for a project.
+      summary: List immutable report snapshots for a project. Each row carries `locale` (stored compose locale; NULL legacy rows read as `ko`, defaultLocale).
       tags:
         - Analysis
       parameters:
@@ -12368,7 +12605,7 @@ paths:
           $ref: '#/components/responses/NotFound'
     post:
       operationId: createProjectReport
-      summary: Persist a report snapshot and optionally render docx/pdf/hwpx through python/report.
+      summary: "Persist a report snapshot and optionally render docx/pdf/hwpx through python/report. Body may carry `locale` (resolved through request locale negotiation otherwise) and the resolved compose locale is stored in report_snapshot.locale (nullable, legacy rows read as defaultLocale) and passed as `--locale` to the renderer; response snapshot carries the same `locale` field."
       tags:
         - Analysis
       parameters:
@@ -12915,7 +13152,7 @@ paths:
   /api/projects/{id}/reports/compose:
     post:
       operationId: composeProjectReport
-      summary: Build the IC-report Markdown draft (adopted case, DD summary, RAG proposal, gate history, dual-variant comparison). analyst+.
+      summary: Build the IC-report Markdown draft (adopted case, DD summary, RAG proposal, gate history, dual-variant comparison). analyst+. Additive response `locale` field carries the resolved output locale used for number formatting and the draft's locale.
       tags:
         - Deal Review
       parameters:

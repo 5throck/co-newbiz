@@ -18,10 +18,10 @@ import { join } from "node:path";
 
 const API_ROOT = join(import.meta.dirname, "..", "..", "..", "app", "web-next", "app", "api");
 
-type Handler = (request: Request, ctx: { params: Promise<Record<string, string>> }) => Promise<Response>;
+type Handler = (request: Request, ctx: { params: Promise<Record<string, string | string[]>> }) => Promise<Response>;
 
 interface RouteEntry {
-  segments: string[]; // e.g. ["projects", ":id", "runs"]
+  segments: string[]; // e.g. ["projects", ":id", "runs"]; catch-all uses ":...slug"
   modulePath: string;
 }
 
@@ -29,7 +29,9 @@ function walk(dir: string, segments: string[], out: RouteEntry[]): void {
   for (const entry of readdirSync(dir)) {
     const full = join(dir, entry);
     if (statSync(full).isDirectory()) {
-      const seg = entry.startsWith("[") && entry.endsWith("]") ? `:${entry.slice(1, -1)}` : entry;
+      const catchAll = entry.match(/^\[\.\.\.(.+)\]$/);
+      const dynamic = entry.match(/^\[(.+)\]$/);
+      const seg = catchAll ? `:...${catchAll[1]}` : dynamic ? `:${dynamic[1]}` : entry;
       walk(full, [...segments, seg], out);
     } else if (entry === "route.ts") {
       out.push({ segments, modulePath: full });
@@ -59,16 +61,33 @@ function getRouteTable(): RouteEntry[] {
   return routeTable;
 }
 
-function matchPath(pathname: string): { entry: RouteEntry; params: Record<string, string> } | null {
-  const pathSegments = pathname.replace(/^\/api\//, "").split("/").filter(Boolean);
+function safeDecode(segment: string): string {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return segment;
+  }
+}
+
+function matchPath(pathname: string): { entry: RouteEntry; params: Record<string, string | string[]> } | null {
+  const pathSegments = pathname
+    .replace(/^\/api\//, "")
+    .split("/")
+    .filter(Boolean);
   for (const entry of getRouteTable()) {
-    if (entry.segments.length !== pathSegments.length) continue;
-    const params: Record<string, string> = {};
+    const catchAll = entry.segments.at(-1)?.startsWith(":...") === true;
+    if (catchAll ? pathSegments.length < entry.segments.length : entry.segments.length !== pathSegments.length)
+      continue;
+    const params: Record<string, string | string[]> = {};
     let ok = true;
     for (let i = 0; i < entry.segments.length; i++) {
       const routeSeg = entry.segments[i];
+      if (routeSeg.startsWith(":...")) {
+        params[routeSeg.slice(4)] = pathSegments.slice(i).map(safeDecode);
+        break;
+      }
       if (routeSeg.startsWith(":")) {
-        params[routeSeg.slice(1)] = decodeURIComponent(pathSegments[i]);
+        params[routeSeg.slice(1)] = safeDecode(pathSegments[i]);
       } else if (routeSeg !== pathSegments[i]) {
         ok = false;
         break;
@@ -91,7 +110,14 @@ export async function nextRequest(path: string, init?: RequestInit): Promise<Res
   const method = (init?.method ?? "GET").toUpperCase();
   const match = matchPath(url.pathname);
   if (!match) {
-    return new Response(JSON.stringify({ data: null, meta: {}, error: { code: "not_found", message: `No route for ${method} ${url.pathname}` } }), { status: 404 });
+    return new Response(
+      JSON.stringify({
+        data: null,
+        meta: {},
+        error: { code: "not_found", message: `No route for ${method} ${url.pathname}` },
+      }),
+      { status: 404 },
+    );
   }
   let mod = moduleCache.get(match.entry.modulePath);
   if (!mod) {
@@ -100,7 +126,14 @@ export async function nextRequest(path: string, init?: RequestInit): Promise<Res
   }
   const handler = mod[method];
   if (!handler) {
-    return new Response(JSON.stringify({ data: null, meta: {}, error: { code: "method_not_allowed", message: `${method} not supported on ${url.pathname}` } }), { status: 405 });
+    return new Response(
+      JSON.stringify({
+        data: null,
+        meta: {},
+        error: { code: "method_not_allowed", message: `${method} not supported on ${url.pathname}` },
+      }),
+      { status: 405 },
+    );
   }
   const request = buildRequestWithCsrf(url, init, method);
   return handler(request, { params: Promise.resolve(match.params) });
@@ -140,7 +173,14 @@ export async function nextFetch(request: Request): Promise<Response> {
   const method = request.method.toUpperCase();
   const match = matchPath(url.pathname);
   if (!match) {
-    return new Response(JSON.stringify({ data: null, meta: {}, error: { code: "not_found", message: `No route for ${method} ${url.pathname}` } }), { status: 404 });
+    return new Response(
+      JSON.stringify({
+        data: null,
+        meta: {},
+        error: { code: "not_found", message: `No route for ${method} ${url.pathname}` },
+      }),
+      { status: 404 },
+    );
   }
   let mod = moduleCache.get(match.entry.modulePath);
   if (!mod) {
@@ -149,7 +189,14 @@ export async function nextFetch(request: Request): Promise<Response> {
   }
   const handler = mod[method];
   if (!handler) {
-    return new Response(JSON.stringify({ data: null, meta: {}, error: { code: "method_not_allowed", message: `${method} not supported on ${url.pathname}` } }), { status: 405 });
+    return new Response(
+      JSON.stringify({
+        data: null,
+        meta: {},
+        error: { code: "method_not_allowed", message: `${method} not supported on ${url.pathname}` },
+      }),
+      { status: 405 },
+    );
   }
   return handler(request, { params: Promise.resolve(match.params) });
 }

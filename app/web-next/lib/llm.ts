@@ -24,6 +24,7 @@ import { emitGenAiSpan } from "./llm-otel.ts";
 import { AGENT_KEYS } from "./agent-registry.generated.ts";
 import { loadRootEnvPipelineKeys } from "./root-env.ts";
 import { renderFragment } from "./prompts.ts";
+import { assertIntegrationAllowed } from "./training/profile.ts";
 
 export type { LlmUsage } from "./llm-usage.ts";
 
@@ -272,6 +273,8 @@ function httpErrorOf(status: number, bodyText: string, retryAfterHeader: string 
 
 /** Transport with the existing single retry (4x token budget bound to empty responses only — design §3.3). */
 async function runProvider(cfg: ProviderConfig, spec: CallSpec): Promise<ProviderReply> {
+  // Design §9.2 defense in depth: never issue an LLM network call in training.
+  assertIntegrationAllowed();
   const url = resolveUrl(cfg);
   const baseBudget = spec.maxTokens ?? defaultMaxTokens(cfg.provider);
   let lastError: unknown = null;
@@ -349,6 +352,7 @@ export async function completeDetailed(
     timeoutMs?: number;
   },
 ): Promise<CompleteDetailed> {
+  assertIntegrationAllowed();
   requireAgentMeta(opts.agent);
   const cfg = getProviderConfig();
   if (!cfg) throw new Error("LLM provider is not configured.");
@@ -465,6 +469,7 @@ function describeIssues(err: z.ZodError | null): string {
 export async function completeStructured<T>(
   opts: StructuredOptions<T>,
 ): Promise<StructuredResult<T> | SynthesisResult> {
+  assertIntegrationAllowed();
   requireAgentMeta(opts.agent);
   const cfg = getProviderConfig();
   if (!cfg) {
@@ -588,6 +593,7 @@ export async function* stream(opts: {
   agent: AgentCallMeta;
   signal?: AbortSignal;
 }): AsyncGenerator<LlmStreamEvent, void, void> {
+  assertIntegrationAllowed();
   requireAgentMeta(opts.agent);
   const cfg = getProviderConfig();
   if (!cfg) throw new Error("LLM provider is not configured.");
@@ -1149,6 +1155,7 @@ export async function completeOrFallback(
     timeoutMs?: number;
   },
 ): Promise<LlmOrFallback> {
+  assertIntegrationAllowed();
   requireAgentMeta(opts.agent);
   // §6.6 D5 — 오버라이드는 세션 스코프 값(dry_run_session)의 전달일 뿐이며,
   // SSOT을 읽거나 쓰지 않는다. agentOverride 교체 후에도 requireAgentMeta가

@@ -112,17 +112,31 @@ export function submitJob(
  *  잡고 SELECT→UPDATE를 한 트랜잭션으로 묶는다 — 두 워커가 같은 행을 잡는
  *  경합은 UPDATE ... WHERE status='queued'의 changes 검사로 판정한다.
  *  attempt는 "총 실행 횟수"로 선점 시점에 1씩 올린다(첫 실행 = 1). */
-export function claimNextJob(db: Db, opts: { resourceClass?: ResourceClass; worker: string }): ExecutionJobRow | null {
+export function claimNextJob(
+  db: Db,
+  opts: { resourceClass?: ResourceClass; kinds?: readonly string[]; worker: string },
+): ExecutionJobRow | null {
   const now = new Date().toISOString();
+  const kinds = opts.kinds && opts.kinds.length > 0 ? [...new Set(opts.kinds)] : null;
   try {
     // db.transaction(fn)은 트랜잭션 함수를 반환한다 — 즉시 호출해 실행한다.
     const claimed = db
       .transaction(() => {
+        const conditions = ["status = 'queued'"];
+        const params: string[] = [];
+        if (opts.resourceClass) {
+          conditions.push("resource_class = ?");
+          params.push(opts.resourceClass);
+        }
+        if (kinds) {
+          conditions.push(`kind IN (${kinds.map(() => "?").join(",")})`);
+          params.push(...kinds);
+        }
         const next = db
           .query(
-            `SELECT id FROM execution_job WHERE status = 'queued' ${opts.resourceClass ? "AND resource_class = ?" : ""} ORDER BY created_at ASC, id ASC LIMIT 1`,
+            `SELECT id FROM execution_job WHERE ${conditions.join(" AND ")} ORDER BY created_at ASC, id ASC LIMIT 1`,
           )
-          .get(...(opts.resourceClass ? [opts.resourceClass] : [])) as { id: string } | undefined;
+          .get(...params) as { id: string } | undefined;
         if (!next) return null;
         const res = db.run(
           `UPDATE execution_job SET status = 'running', attempt = attempt + 1, locked_by = ?, locked_at = ?, updated_at = ? WHERE id = ? AND status = 'queued'`,
@@ -142,14 +156,26 @@ export function claimNextJob(db: Db, opts: { resourceClass?: ResourceClass; work
   }
 }
 
-/** 특정 작업을 원자적으로 선점(디버그·재실행 경로). 대기 상태가 아니면 null. */
-export function claimJobById(db: Db, jobId: string, opts: { worker: string }): ExecutionJobRow | null {
+/** 특정 작업을 원자적으로 선점(디버그·재실행 경로). 대기 상태가 아니면 null.
+ *  `kinds`를 주면 해당 kind 작업만 선점한다(다른 kind는 건드리지 않는다). */
+export function claimJobById(
+  db: Db,
+  jobId: string,
+  opts: { worker: string; kinds?: readonly string[] },
+): ExecutionJobRow | null {
   const now = new Date().toISOString();
+  const kinds = opts.kinds && opts.kinds.length > 0 ? [...new Set(opts.kinds)] : null;
   try {
     const claimed = db.transaction(() => {
+      const conditions = ["id = ?", "status = 'queued'"];
+      const params: string[] = [jobId];
+      if (kinds) {
+        conditions.push(`kind IN (${kinds.map(() => "?").join(",")})`);
+        params.push(...kinds);
+      }
       const res = db.run(
-        `UPDATE execution_job SET status = 'running', attempt = attempt + 1, locked_by = ?, locked_at = ?, updated_at = ? WHERE id = ? AND status = 'queued'`,
-        [opts.worker, now, now, jobId],
+        `UPDATE execution_job SET status = 'running', attempt = attempt + 1, locked_by = ?, locked_at = ?, updated_at = ? WHERE ${conditions.join(" AND ")}`,
+        [opts.worker, now, now, ...params],
       );
       if (res.changes !== 1) return null;
       return db.query("SELECT * FROM execution_job WHERE id = ?").get(jobId) as ExecutionJobRow;

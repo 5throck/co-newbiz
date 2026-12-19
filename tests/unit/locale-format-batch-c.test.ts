@@ -51,11 +51,20 @@ describe("formatPct — locale-aware number formatting", () => {
     expect(pctPoints(-1.2345, { unit: "percent", signed: true, locale: "en" })).toBe("-1.23%p");
   });
 
-  test("a locale outside the registry fails closed to the default ko formatting", () => {
-    // The locale set lives in i18n/locales.json; an injected third locale is
-    // covered by i18n-parity.test.ts (createLocaleConfig), while formatters
-    // fail closed to ko for codes the active registry does not declare.
+  test("ja preview formats through its registry Intl tag (ja-JP)", () => {
     expect(formatPct(0.0584, { locale: "ja" })).toBe("5.84%");
+    expect(formatNumber(1234.5, "ja", { maximumFractionDigits: 1 })).toBe("1,234.5");
+    expect(formatInteger(1234, "ja")).toBe("1,234");
+    expect(formatDate("2026-10-23T12:00:00Z", "ja")).toBe("2026/10/23");
+    const iso = "2026-10-23T12:00:00Z";
+    expect(formatDateTime(iso, "ja")).toContain("2026");
+  });
+
+  test("a locale outside the registry fails closed to the default ko formatting", () => {
+    // The locale set lives in i18n/locales.json; an injected fourth locale is
+    // covered by i18n-parity.test.ts (createLocaleConfig), while formatters
+    // fail closed to ko for codes the registry does not declare.
+    expect(formatPct(0.0584, { locale: "xx" })).toBe("5.84%");
   });
 });
 
@@ -83,12 +92,14 @@ describe("explicit-locale number/date/currency helpers", () => {
     expect(formatDateTime(iso, "ko")).toContain("2026");
     expect(formatDateTime(iso, "en")).toContain("2026");
     // A code outside the registry falls back to ko instead of the host locale.
-    expect(formatDate(iso, "ja")).toBe("2026. 10. 23.");
+    expect(formatDate(iso, "xx")).toBe("2026. 10. 23.");
+    expect(formatDate(iso, "ja")).toBe("2026/10/23");
   });
 
-  test("the locale registry maps ko/en to their BCP 47 tags", () => {
+  test("the locale registry maps ko/en/ja to their BCP 47 tags", () => {
     expect(intlTag("ko")).toBe("ko-KR");
     expect(intlTag("en")).toBe("en-US");
+    expect(intlTag("ja")).toBe("ja-JP");
   });
 });
 

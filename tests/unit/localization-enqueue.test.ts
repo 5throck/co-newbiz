@@ -65,22 +65,16 @@ describe("eager localization jobs", () => {
     const base = JSON.parse(
       readFileSync(join(import.meta.dirname, "../../app/web-next/i18n/locales.json"), "utf8"),
     ) as LocaleRegistry;
-    const jaEntry = {
-      code: "ja",
-      status: "preview" as const,
-      intlTag: "ja-JP",
-      direction: "ltr" as const,
-      endonym: "日本語",
-      englishName: "Japanese",
-      llmLanguageName: "Japanese",
-      fallback: ["en", "ko"],
-      eagerLocalization: false,
-    };
-    const previewConfig = createLocaleConfig({ ...base, locales: [...base.locales, jaEntry] });
+    const jaEntry = base.locales.find((entry) => entry.code === "ja");
+    expect(jaEntry?.status).toBe("preview");
+    expect(jaEntry?.eagerLocalization).toBe(false);
+    const previewConfig = createLocaleConfig(base);
     expect(eagerLocalizationLocales("ko", previewConfig)).toEqual(["en"]);
     const activeConfig = createLocaleConfig({
       ...base,
-      locales: [...base.locales, { ...jaEntry, status: "active", eagerLocalization: true }],
+      locales: base.locales.map((entry) =>
+        entry.code === "ja" ? { ...entry, status: "active" as const, eagerLocalization: true } : entry,
+      ),
     });
     expect(eagerLocalizationLocales("ko", activeConfig)).toEqual(["en", "ja"]);
     const db = localizationMemoryDb();

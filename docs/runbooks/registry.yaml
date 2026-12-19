@@ -63,6 +63,17 @@ entries:
       ko: docs/runbooks/backup-restore_ko.md
     status: active
 
+  - id: rb-training-environment
+    layer: runbook
+    title: "Runbook — Training Environment (Dedicated Training Profile)"
+    audience: operators, instructors, release-engineer, sre
+    owner: platform-lead
+    screens: ["/admin/training"]
+    files:
+      en: docs/runbooks/training-environment.md
+      ko: docs/runbooks/training-environment_ko.md
+    status: active
+
   - id: rb-rag-host-scheduler
     layer: runbook
     title: "Runbook — RAG Staleness Recompute (Host Scheduler Handoff)"

@@ -1,0 +1,141 @@
+---
+lang: en
+counterpart: training-environment_ko.md
+---
+
+# Runbook — Training environment (dedicated training profile)
+
+**Owner**: platform-lead, release-engineer, sre
+**Design of record**: ADR-0238 (training demo scenarios and training profile), `docs/designs/2026-12-19-training-demo-scenarios-design.md`, `docs/training/README.md`
+**Status**: initial vertical slice implemented — dedicated training profile guard, `/admin/training`, showcase scenarios `bf-s1-s12` and `gf-s1-s12` (apply/remove/reset, ownership ledger, KPI exclusion, training accounts), and automatic training-profile suppression of scheduled jobs and outbound integrations (`training_profile_skipped` / `training_blocked`) with a startup warning naming configured integration env vars. Practice checkpoints, localized scenario content / Japanese runtime, wiki training pages, and applying-admin audit attribution rewrite are pending. **Manual isolation remains recommended defense in depth because a few indirect low-level surfaces are not guarded.**
+
+## 1. Scope and supported topology
+
+The only supported training setup is a **dedicated training instance on its own SQLite database**. Do not apply training scenarios to a shared development, staging or production database.
+
+| Item | Required value | Notes |
+|---|---|---|
+| `CO_NEWBIZ_DEPLOYMENT_PROFILE` | `training` | Read from the process environment (the repo-root `.env` loader does not load this key). Any other value or unset is `standard`. Restart after changing. |
+| `CO_NEWBIZ_DB_PATH` | dedicated file, recommended `db/data/co-newbiz-training.sqlite` | Never a shared/live database. Set explicitly in the launch environment. |
+| Port | recommended `7750` | Never `7748`/`7749`; keep the training instance on a separate host/port. |
+| `CO_NEWBIZ_BACKUP_DIR` | writable training backup directory, default `db/backups` | Where pre-operation backups are written. Set in the process environment. |
+| External integration keys | explicitly blank (recommended) | Outbound integration clients fail closed automatically with `training_blocked` in the training profile; blank values remain defense in depth and also prevent the repo-root `.env` loader from filling unset keys. |
+| Scheduler jobs / OS tick | disabled or not registered (recommended) | Scheduler ticks and job execution return `training_profile_skipped` without side effects in the training profile; still keep the OS scheduler tick unregistered on a training host and seeded `schedule_job` rows disabled on `/admin/schedule` as defense in depth. |
+
+**Guards enforced by the application:** training apply/remove/reset require `CO_NEWBIZ_DEPLOYMENT_PROFILE=training`; any standard/production profile is refused with `403 training_profile_required` regardless of `system_mode` or DB path. In the training profile `system_mode` is ignored for training operations and continues only to govern project/opportunity DELETE blocks. All `/api/admin/training/**` routes are admin-only (`authenticate` + `requireAdmin`), never exposed through MCP, return `Cache-Control: no-store`, require the current admin password for apply/remove/reset (5 failed attempts per 15 minutes per admin, in-memory; failures audited as `training.reauth_failed`), and require typed scenario-id confirmation plus the plan hash on apply. There is no shared-development apply path and no system-setting toggle.
+
+## 2. Set up a dedicated training instance
+
+1. **Choose a separate database path and backup directory** (for example `db/data/co-newbiz-training.sqlite` and `db/backups/training`). Never point `CO_NEWBIZ_DB_PATH` at the shared database.
+2. **Export the training environment in the launch shell** (explicit blanks are defense in depth against the repo-root `.env` loader, which only fills unset allowlisted keys; the runtime guards also fail closed):
+
+   ```bash
+   export CO_NEWBIZ_DEPLOYMENT_PROFILE=training
+   export CO_NEWBIZ_DB_PATH="$PWD/db/data/co-newbiz-training.sqlite"
+   export CO_NEWBIZ_BACKUP_DIR="$PWD/db/backups/training"
+   export CO_NEWBIZ_LLM_PROVIDER=none
+   export CO_NEWBIZ_LLM_API_KEY=
+   export CO_NEWBIZ_LLM_MODEL=
+   export DART_API_KEY=
+   export TAVILY_API_KEY=
+   export ECOS_API_KEY=
+   export KRX_API_KEY=
+   export KOSIS_API_KEY=
+   export LAW_API_OC=
+   export DATA_GO_KR_API_KEY=
+   # Also blank every NOTIFY_* transport variable in the shell.
+   ```
+
+3. **Start the app on the dedicated port** (Bun runtime; from `app/web-next` after `bun install`):
+
+   ```bash
+   BUN_OPTIONS="--preload ./lib/http-timeout-preload.cjs" bun --bun next dev -H 127.0.0.1 -p 7750
+   ```
+
+   For a production build on a dedicated training host, run `bun run build` in `app/web-next` and start with `BUN_OPTIONS="--preload ./lib/http-timeout-preload.cjs" bun --bun next start -p 7750` under the same environment.
+4. **First boot on a fresh database** applies migrations (`0230_training_scenarios.sql` is additive and `@reversible: true`) and creates the initial `admin` account; its random password is written once to a `0600` file beside the resolved database file (never to logs). The first login forces a password change. Do not reuse real operational credentials.
+5. **Confirm the profile**: open `/admin/training` as an admin. The profile badge must read "Training profile" (not "Standard profile"); scenario cards list `bf-s1-s12` and `gf-s1-s12`. In a standard profile the page shows a warning banner and mutation buttons are disabled.
+
+## 3. Runtime suppression and defense-in-depth isolation checklist
+
+Automatic training-profile suppression is **implemented**: in the training profile the scheduler tick (`schedule-tick.ts`) and job execution (`run-job.ts`, `job-worker.ts`) return `training_profile_skipped` and exit 0 before any heartbeat, claim, `job_run` write, lock or handler side effect, and outbound integration clients (LLM provider calls, OTel span export, web research/search/fetch, DART, public-data collectors, notification email/webhook) fail closed with `training_blocked` before any network call. Startup logs a warning naming configured external-integration env vars (names only, never values). Manual isolation remains recommended defense in depth because a few indirect low-level surfaces are not guarded (direct job-handler calls, the legacy `watch-run.ts`, low-level defaults). Perform the following before every training session and verify again after apply:
+
+- [ ] Launch process environment sets `CO_NEWBIZ_DEPLOYMENT_PROFILE=training`, `CO_NEWBIZ_DB_PATH` to the dedicated training DB and `CO_NEWBIZ_BACKUP_DIR` to a training backup directory.
+- [ ] Every external integration variable is explicitly exported blank in the launch environment as defense in depth: LLM provider/key/model, DART, Tavily/web-search (`TAVILY_API_KEY`, `BRAVE_SEARCH_API_KEY`, `SERPER_API_KEY`, `WEB_SEARCH_DDG_ENABLED=false`, `WEB_SEARCH_PLAYWRIGHT_ENABLED=false`), ECOS, KRX, KOSIS, LAW_API_OC, DATA_GO_KR, and all `NOTIFY_*` transport keys. Explicit blank values shadow repo-root `.env` values.
+- [ ] The OS scheduler tick is **not registered** on the training host. If `schedule_job` rows exist on the training DB, disable them on `/admin/schedule` and verify history has no recent runs.
+- [ ] `CO_NEWBIZ_KOFIA_COLLECT` is not `on`; no connected OAuth clients are registered on the training instance.
+- [ ] Confirm the startup log has no training-profile warning about configured integration env vars; after apply, confirm no `job_run` activity, no external notification delivery rows and no queued `localization.drain` / `localize_artifact` work was created.
+- [ ] The training instance uses its own port (`7750` recommended) and is not reachable as the normal dev/prod app.
+
+If any outbound activity occurs despite these guards and the checklist, stop the training server immediately, treat the instance as exposed, and recreate the dedicated training database.
+
+## 4. Admin console workflow (`/admin/training`)
+
+1. **Review cards.** Each scenario card shows title, track, mode, version, status (`Active` / `Removed` / `Never applied`), catalog-outdated chip, locale registrations (`ko`/`en` registered today; `ja` pending), active/latest run details, counts, retained counts, backup reference, and active accounts.
+2. **Preview plan.** Press **Preview plan** on `bf-s1-s12` or `gf-s1-s12`, choose the apply locale and `learners` (disabled and fixed to 1 for showcase), and press **Compute plan**. The read-only plan shows blockers (`training_profile_required`, `locale_not_registered`, `scenario_already_active`, `account_collision`, invalid learners), warnings, planned accounts with actions (`Create` / `Reset password` / `Reuse system fixture` / `Collision`), the next run sequence, and row counts from a previous run when one exists (none on first apply). `localized_rows` is `0` today.
+3. **Apply.** Type the exact scenario id and enter the current admin password; Apply sends the plan hash. If the DB/request changed, the response is `409 plan_stale` — recompute the plan. On success the response is no-store and opens the one-time credentials dialog.
+4. **Reset or remove.** On an active card press **Reset** (remove + apply in one transaction, one backup, new run with `replaces_run_id`) or **Remove** (delete mutable owned rows, retain immutable/revoked rows, idempotent no-op if already removed). Both require the exact scenario id and current admin password. Remove keeps the summary dialog open (deleted/retained/revoked counts, disabled accounts, grant/membership revocation, FK violations, backup reference); Reset opens the new credentials dialog and states that earlier training-admin passwords are invalid.
+5. **History and accounts.** The history panel lists recent runs and active-account summaries. Account actions reuse `/admin/users`: `reset_password`, `disable`, `enable` work normally; `delete` on a training-owned account returns `409 training_account_disable_only`; `set_role` returns `400 training_account_role_fixed`. Never edit ledger tables, audit rows or immutable gate rows.
+
+## 5. Training accounts and credential handling
+
+Applying a showcase scenario creates ten accounts: five learner personas (`trn-{scenario_id}-lead|analyst|viewer|entity-reviewer|group-reviewer`), one training admin (`trn-{scenario_id}-admin`) and four existing seed fixture accounts (`demo-seed`, `demo-entity-reviewer`, `demo-group-reviewer`, `demo-admin`) recorded as disabled, no-login system fixtures. Only the six learner/admin accounts receive one-time credentials; showcase `learners` is fixed to 1 and there are no per-learner deal copies.
+
+- Learner and training-admin accounts are active with `must_change_password = 1`, `preferred_locale` from the apply locale, and CSPRNG temporary passwords returned once in the credentials dialog (copy all / client-side CSV download). Closing the dialog discards them; nothing is stored in plaintext, logs, audit, ledger or browser persistent storage.
+- Credentials are distributed only through an approved secure channel, never pasted into tickets, chat logs, repository files or screenshots. Collect or delete the CSV at session end.
+- Lost credentials: enable the account if disabled and use `/admin/users` `reset_password`, or use scenario **Reset**, which issues a fresh set for all six accounts and rotates `trn-{scenario_id}-admin` (earlier admin passwords become invalid).
+- Admin separation (ADR-0146): `trn-{scenario_id}-admin` is for admin-console exercises only and cannot open business screens; learner personas use business screens. Never use a real operational account as a training persona.
+- Removal revokes active human-role grants and memberships first (`revoked_retained`), revokes sessions, API tokens, OAuth codes and share links, then disables accounts (never hard-deletes; history remains). Re-apply/reset re-enables accounts, resets passwords and re-issues missing grants/memberships.
+
+## 6. Backup, restore and rollback
+
+- **Automatic pre-operation backup:** every apply/remove/reset through `/admin/training` calls `scripts/co-newbiz/backup.ts` (WAL checkpoint + copy + row-count manifest) into `CO_NEWBIZ_BACKUP_DIR` before mutation. Failure aborts with `500 backup_failed` and no change; the file path is stored in `training_scenario_run.backup_ref` and shown on the card and credentials dialog.
+- **Manual backup:** `CO_NEWBIZ_DB_PATH=<training-db> bun scripts/co-newbiz/backup.ts --db-path <training-db> --backup-dir <dir>`.
+- **Automatic rollback:** a failed apply/remove/reset rolls back its SQLite transaction; no partial state commits and a failure audit row (`training.scenario.apply_failed` / `remove_failed` / `reset_failed`) is appended.
+- **Full restore (CLI):** stop the training server first, then run `bun scripts/co-newbiz/restore.ts <backup-file> --db-path <training-db>`. The matching `.manifest.json` is required; restore checkpoints the live WAL to neutralize post-backup frames, copies the backup over the database and verifies every table's row count against the manifest, failing loudly on mismatch. The admin console has no restore button while the server holds the DB open. Base procedure: `docs/runbooks/backup-restore.md`.
+- **Migration 0230 rollback:** `0230_training_scenarios.sql` is `@reversible: true`; rollback SQL drops `training_scenario_account`, `training_scenario_owned_row`, `training_scenario_run` (indexes and trigger drop with them). Official rollback remains pre-migration backup restore (ADR-0014). Ledger/run rows are retained indefinitely as the training audit trail (retention-excluded).
+- **Retained history:** removal retains protected immutable tables (audit, gate decisions/snapshots, waivers, conditions, archives, etc.) and their FK parents as `immutable_retained`, and access rows as `revoked_retained`; these rows are excluded from gate-integrity KPIs. Fixed-ID re-apply/reset copies retained ledger rows from the previous removed run and restores the tombstoned project. To discard retained history completely, restore a pre-apply backup or recreate the dedicated training database — do not manually delete ledger/audit/immutable rows.
+
+## 7. Troubleshooting
+
+| Symptom / code | Cause | Action |
+|---|---|---|
+| Buttons disabled; `403 training_profile_required` | Not running the training profile or env not set at startup | Export `CO_NEWBIZ_DEPLOYMENT_PROFILE=training` in the launch environment, point at the training DB, restart. `system_mode` does not enable training operations. |
+| `409 scenario_already_active` | Scenario already has an active run | Remove or Reset it first (one active run per scenario id). |
+| `409 plan_stale` | DB/request changed after planning | Recompute the plan and apply with the new hash. |
+| `403 reauth_failed` / `429 reauth_rate_limited` | Wrong current admin password; 5 failures in 15 minutes (in-memory) | Re-enter the current password; wait for the window/reset or use another admin. Check `training.reauth_failed` audit. |
+| `400 confirmation_mismatch` / `plan_hash_required` / `invalid_request` / `invalid_learners` | Typed id mismatch, missing plan hash, malformed body/learners | Type the exact scenario id, compute a plan first, send learners 1–8 (showcase 1). |
+| `404 scenario_not_found` / `run_not_found` | Unknown scenario or run id | Only `bf-s1-s12` and `gf-s1-s12` are in the catalog; practice ids are not implemented. |
+| `400 locale_not_registered` | Requested locale missing from `md_locale` | Use `ko` or `en`; `ja` requires the pending multilingual registry/`md_locale` row. |
+| `409 account_collision` | Planned `trn-...` or fixture id exists as a non-training account | Inspect `/admin/users`; never overwrite a real account. Use a fresh training DB or resolve outside the workflow. |
+| `409 run_not_active` | No active run for the scenario/run | Check card/history. Removing an already-removed run is a no-op. |
+| `422 verification_failed` | In-transaction verification failed; rolled back | Read the issues and `training.scenario.apply_failed` audit row; fix and retry. |
+| `500 backup_failed` | Backup dir unwritable or DB path missing | Fix `CO_NEWBIZ_BACKUP_DIR`/path permissions; no change was made. |
+| `500 apply_failed` / `remove_failed` / `reset_failed` | Unexpected transactional error; rolled back | Check failure audit row and server log (error code only). |
+| Credentials lost | Passwords shown once, never stored plaintext | `/admin/users` `reset_password` (enable first if disabled) or scenario Reset. |
+| Admin cannot open business screens | Admin blocked from business routes by ADR-0146 | Use learner personas for business screens; training admin for admin console only. |
+| Data remains after Remove | Immutable/access rows retained as history and excluded from KPIs | Expected. To discard, restore pre-apply backup or recreate the training DB. |
+| Unexpected outbound activity | Runtime guards should return `training_profile_skipped` / `training_blocked`; an unguarded indirect low-level surface or misconfigured profile may be involved | Stop the server; confirm `CO_NEWBIZ_DEPLOYMENT_PROFILE=training` at startup, check the startup warning and logs, verify explicit blank external env, disabled jobs and no OS tick; then recreate the training DB if needed. |
+| `409 training_account_disable_only` / `400 training_account_role_fixed` | Delete/role change attempted on a training-owned account | Disable the account instead; roles are fixed by persona. |
+
+## 8. Current limitations and gaps
+
+- **Showcase only:** `bf-s1-s12` and `gf-s1-s12`; no practice checkpoint scenarios (`bf-practice-*`, `gf-practice-*`), no per-learner deal copies, no cohorts; showcase `learners` fixed to 1.
+- **Localization:** scenario narrative is not seeded into `localized_content` (`localized_rows: 0`); UI catalogs are Korean and English only (no `ja` catalog, `ja` not active in `app/web-next/i18n/locales.json`); applying `locale=ja` is blocked until `md_locale` has a `ja` row. Japanese training documents in `docs/training/ja/` are target content; full Japanese runtime/wiki/report/notification localization is pending the multilingual design PR (ADR-0236/ADR-0237).
+- **Train-profile suppression implemented; indirect surfaces remain:** scheduler ticks and job execution return `training_profile_skipped` before side effects, outbound integration clients (LLM, OTel, web research/search/fetch, DART, public-data collectors, notification email/webhook) fail closed with `training_blocked`, and startup warns with configured integration env var names only. A few indirect low-level surfaces are not guarded (direct job-handler calls, the legacy `watch-run.ts`, low-level defaults), so manual isolation with explicit blank keys in section 3 remains recommended defense in depth.
+- **Seed provenance:** ledger ownership and gate-integrity KPI exclusion are implemented. Applying-admin audit attribution rewrite for seeded acts is pending (existing seed fixture actors such as `demo-seed` remain recorded); business API `seeded` flag / UI "Seeded" badge wiring is pending (`isSeededRow` helper exists).
+- **Wiki and projection:** `docs/training/**` is not yet projected into `/wiki/training/<locale>/...`; no training wiki pages exist in `docs/wiki`; wiki localization is not implemented (existing wiki is Korean-only). The admin page points to `docs/training/` as repository text.
+- **Fixed-ID reseed:** seeds use fixed IDs (`demo-s1-s12-*`, `demo-gf-*`); re-apply/reset copies retained ledger rows from the previous removed run and restores the tombstoned project rather than creating run-scoped `trn-<track>-r<seq>` IDs; retained immutable rows are reused.
+- **Exception and committee coverage:** Brown Field includes a secondary killed opportunity (`demo-s1-s12-killed-opportunity`), HOLD-before-GO on the main chain, an active waiver, a cleared condition precedent, and three turn-engine committee sessions (two S4 route-steering including one resumed two-sitting meeting; one S7 target-longlist-shortlist). Green Field seeds no committee sessions and no separate exception deals. IC committee sessions and the full exception-module catalog from the design are not implemented.
+- **Capture pipeline:** the scenario/locale-parameterized capture script and training capture manifests are not part of this slice; capture ids in the track docs are design targets.
+- **Post-apply writes:** ownership triggers are dropped after apply; learner edits after apply are outside the ledger and will not be removed by Remove. Treat showcase data as read-only and reset/restore between sessions.
+- **Other design surfaces not in this slice:** design-proposed training API routes beyond the five implemented flat routes (`/api/admin/training/scenarios|plan|apply|remove|reset`), the `/admin/training` overview/history endpoints, business-screen `seeded` flags/UI badge, training wiki/token resolver, and training capture pipeline.
+
+## 9. Related
+
+- `docs/training/README.md` and `docs/training/{ko,en,ja}/` — setup, instructor guidelines and track scenario companions.
+- `app/web-next/lib/training/` — profile guard, catalog, plan, accounts, ledger, rerun/removal/reset engine, row-ref provenance helpers.
+- `db/migrations/0230_training_scenarios.sql` — ownership ledger migration.
+- `docs/runbooks/backup-restore.md` — backup/restore and rollback discipline (ADR-0014/ADR-0015).
+- `docs/designs/2026-12-19-training-demo-scenarios-design.md`, `docs/adr/0238-training-demo-scenarios-and-training-profile.md` — design and decision record.
+- `docs/manuals/admin-manual.md`, `docs/manuals/operations-manual.md` — role manuals with training cross-links.
