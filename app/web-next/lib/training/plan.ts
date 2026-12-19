@@ -31,7 +31,7 @@ export function computeTrainingPlan(db: Database, opts: PlanOptions): TrainingPl
 
   const activeRun = getActiveRun(db, def.id);
   const previousRun = getLatestRun(db, def.id);
-  const checks = assessPlannedAccounts(db, def);
+  const checks = assessPlannedAccounts(db, def, learners);
   const planned: TrainingPlanAccount[] = checks.map((c) => ({
     user_id: c.user_id,
     persona_key: c.persona_key,

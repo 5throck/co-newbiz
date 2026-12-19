@@ -8,7 +8,7 @@ review_status: draft
 
 # 훈련 설정 안내 — 전용 훈련 환경
 
-> **현행 구현 안내(2026-12-19)** — 이 슬라이스는 훈련 프로필 가드, `/admin/training`, 두 쇼케이스 시나리오 `bf-s1-s12`·`gf-s1-s12`(적용·제거·초기화), 그리고 훈련 프로필 차단을 구현했습니다: 스케줄러 틱과 작업 실행은 `training_profile_skipped`를 반환하고, 외부 연동은 `training_blocked`로 자동 차단(fail closed)되며, 시작 시 설정된 연동 환경 변수 이름만 경고합니다. 연습 체크포인트 시나리오는 아직 구현되지 않았습니다. UI 카탈로그는 한국어와 영어만 지원하며, 일본어 훈련 문서는 다국어 설계 PR을 기다리는 완성된 목표 콘텐츠입니다. 시나리오 서술은 아직 `localized_content`에 시드되지 않았습니다. 일부 간접 저수준 표면은 보호되지 않으므로 7절의 수동 격리를 심층 방어로 계속 권장합니다.
+> **현행 구현 안내(2026-12-19)** — 이 슬라이스는 훈련 프로필 가드, `/admin/training`, 두 쇼케이스 시나리오 `bf-s1-s12`·`gf-s1-s12`(적용·제거·초기화), 그리고 훈련 프로필 차단을 구현했습니다: 스케줄러 틱과 작업 실행은 `training_profile_skipped`를 반환하고, 외부 연동은 `training_blocked`로 자동 차단(fail closed)되며, 시작 시 설정된 연동 환경 변수 이름만 경고합니다. 연습 체크포인트 4개(`bf-practice-s4`, `bf-practice-s11`, `gf-practice-s4`, `gf-practice-s11`)가 구현되었습니다. `bf-practice-s8`, `gf-practice-s5`, `gf-practice-s8`는 예정입니다. UI 카탈로그는 한국어와 영어만 지원하며, 일본어 훈련 문서는 다국어 설계 PR을 기다리는 완성된 목표 콘텐츠입니다. 시나리오 서술은 아직 `localized_content`에 시드되지 않았습니다. 일부 간접 저수준 표면은 보호되지 않으므로 7절의 수동 격리를 심층 방어로 계속 권장합니다.
 
 ## 1. 배포 프로필과 전용 데이터베이스
 
@@ -111,7 +111,7 @@ BUN_OPTIONS="--preload ./lib/http-timeout-preload.cjs" bun --bun next dev -H 127
 | `403 reauth_failed` | 현재 관리자 비밀번호가 틀림 | 현재 관리자 비밀번호를 다시 입력합니다. 예상치 못한 실패라면 `training.reauth_failed` 감사 행을 확인합니다. |
 | `429 reauth_rate_limited` | 이 관리자가 15분 안에 재인증에 5회 실패 | 재시도 창을 기다리거나(인메모리 카운터는 서버 재시작 시 초기화) 다른 관리자로 작업합니다. |
 | `400 confirmation_mismatch` / `400 plan_hash_required` / `400 invalid_request` / `400 invalid_learners` | 입력한 시나리오 ID 불일치, 계획 해시 누락, 잘못된 본문·learners | 시나리오 ID를 정확히 입력하고 먼저 계획을 계산하며 learners는 1~8(쇼케이스는 1)로 보냅니다. |
-| `404 scenario_not_found` / `404 run_not_found` | 알 수 없는 시나리오 ID 또는 실행 ID | 현재 카탈로그에는 `bf-s1-s12`와 `gf-s1-s12`만 있습니다. 연습 시나리오 ID는 아직 구현되지 않았습니다. |
+| `404 scenario_not_found` / `404 run_not_found` | 알 수 없는 시나리오 ID 또는 실행 ID | 현재 카탈로그에는 `bf-s1-s12`, `gf-s1-s12`와 구현된 연습 체크포인트 4개(`bf-practice-s4`, `bf-practice-s11`, `gf-practice-s4`, `gf-practice-s11`)가 있습니다. |
 | `400 locale_not_registered` | 요청 로케일에 활성 `md_locale` 행이 없음 | `ko` 또는 `en`을 사용합니다. 일본어(`ja`)는 예정된 다국어 레지스트리·`md_locale` 행이 필요하며 이 슬라이스의 활성 UI 로케일이 아닙니다. |
 | `409 account_collision` | 계획된 `trn-...` ID나 기존 픽스처 ID가 비훈련 계정으로 존재 | `/admin/users`를 확인합니다. 적용을 강제하려고 실제 계정을 덮어쓰거나 이름을 바꾸지 않습니다. 새 전용 훈련 데이터베이스를 쓰거나 훈련 절차 밖에서 충돌을 해소합니다. |
 | `409 run_not_active` | 시나리오·실행에 활성 실행이 없음(또는 제거된 실행에 초기화 호출) | 카드 상태와 실행 이력을 확인합니다. 이미 제거된 실행에 대한 제거는 오류가 아니라 무동작입니다. |
@@ -142,7 +142,7 @@ BUN_OPTIONS="--preload ./lib/http-timeout-preload.cjs" bun --bun next dev -H 127
 
 ## 8. 현재 한계와 예정 설계 단계
 
-- **쇼케이스 시나리오 전용.** `bf-s1-s12`와 `gf-s1-s12`만 사용할 수 있습니다. 연습 체크포인트 시나리오(`bf-practice-*`, `gf-practice-*`), 학습자별 딜 복사본(연습의 `learners` 1~8), 코호트는 구현되지 않았으며 쇼케이스 `learners`는 1로 고정됩니다.
+- **연습 범위.** `bf-practice-s4`, `bf-practice-s11`, `gf-practice-s4`, `gf-practice-s11`을 `learners` 1~8과 번호 학습자별 계정(`-01`..`-NN`)으로 사용할 수 있습니다. 학습자별 딜 복사본과 코호트는 미구현이며 연습 실행당 하나의 시나리오 접두사 딜 복사본을 번호 계정이 공유합니다. `bf-practice-s8`, `gf-practice-s5`, `gf-practice-s8`는 예정이고 쇼케이스 `learners`는 1로 고정됩니다.
 - **현지화된 시나리오 콘텐츠와 일본어 런타임.** 시나리오 서술은 `localized_content`에 시드되지 않았고(`localized_rows: 0`), `app/web-next/locales/`의 UI 카탈로그는 `ko`와 `en`만 있습니다(`ja` 카탈로그 없음, `app/web-next/i18n/locales.json`은 `ko`·`en` 등록). 시나리오 제목 메타데이터에는 `ja` 문자열이 있지만 활성 UI에 일본어 로케일이 없습니다. 이 디렉터리의 일본어 훈련 문서는 목표 콘텐츠이며, 일본어 런타임·위키·보고서/내보내기·알림 전면 현지화는 다국어 설계 PR(ADR-0236/ADR-0237)에서 진행 예정입니다. `md_locale`에 `ja` 행이 생기기 전까지 `locale=ja` 적용은 차단됩니다.
 - **훈련 프로필 차단 구현됨, 간접 표면 잔존.** 스케줄러 틱과 작업 실행은 부작용 전에 `training_profile_skipped`를 반환하고, 외부 연동 클라이언트(LLM, OTel, 웹 리서치/검색/가져오기, DART, 공공데이터 수집기, 알림 이메일·웹훅)는 `training_blocked`로 자동 차단(fail closed)되며, 시작 시 설정된 연동 환경 변수 이름만 경고합니다. 직접 작업 핸들러 호출, 레거시 `watch-run.ts`, 저수준 기본값 같은 일부 간접 저수준 표면은 보호되지 않으므로 7절의 수동 격리를 심층 방어로 계속 권장합니다.
 - **시드 출처.** 원장 소유권과 gate-integrity KPI 제외는 구현되었습니다. 시드 행위에 대한 적용 관리자 감사 귀속 재작성은 아직 남아 있고(현재 `demo-seed` 같은 기존 시드 픽스처 행위자가 기록됨), 업무 API `seeded` 플래그와 UI "Seeded" 배지도 연결되지 않았습니다.

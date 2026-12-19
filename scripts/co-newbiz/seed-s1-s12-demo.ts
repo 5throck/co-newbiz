@@ -1,4 +1,4 @@
-// @version 1.17.3
+// @version 1.18.0
 // Idempotent S1→S12 demo chain seeds — BROWNFIELD (seedS1ToS12Demo) and
 // GREENFIELD (seedGreenfieldS1ToS12Demo), one full lifecycle per track.
 //
@@ -20,6 +20,7 @@
 // v1.17.2 (design 2026-12-12-comp-parity-cost-direction-design): the two demo comp_benchmark rows carry per-side headcounts
 // (acquirer_headcount + target_headcount, migration 0207), and their gap_pct signs are corrected to compMedianGapPct's convention
 // (positive = the acquirer pays more) — the rows had stored the inverted sign since the demo chain was written.
+// v1.18.0 adds SeedOptions idPrefix + checkpoint ("S4" | "S11") for scenario-namespaced practice deals/checkpoint truncation and unique practice project_no/company names (defaults unchanged).
 // v1.17.3: CLI main() requires an explicit --db-path <path> or --allow-live flag before seeding the default live DB, so a bare
 // `bun run seed:s1-s12-demo` cannot accidentally reseed live operational data. Library functions are unchanged (tests/demo.ts
 // pass a temp dbPath).
@@ -38,44 +39,65 @@ import { SCREENING_CHECKLIST_ID, screeningItems } from "../../app/web-next/lib/b
 import { appendAudit } from "../../db/lib/access-control.ts";
 import * as contract from "./seed-demo-gate-contract.ts";
 
-const DEMO = {
-  /** Realistic job-spec snapshot so the S8 params panel shows the real
-   *  execution contract instead of a legacy placeholder. */
-  inputsSnapshot: {
-    job_id: "s8:demo-s1-s12-project:base:market_forward",
-    seed_policy: { base: "demo-s1-s12-project", hash: "fnv1a" },
-    device: "cpu",
-    iterations: 2000,
-    horizon_years: 5,
-    discount_rate: { value: 0.09, subject: "target", source: "user" },
-    cases: [
-      {
-        case_id: "base:market_forward",
-        drivers: {
-          revenue_y1: { dist: "constant", value: 15000, unit: "KRW_M", source: "시장규모 × 시장점유율 0.5%" },
-          ramp_up: { dist: "constant", value: [0.4, 0.7, 0.9, 1.0, 1.0], source: "기본값" },
-          revenue_growth: { dist: "normal", mean: 0.08, sigma: 0.05, unit: "ratio", source: "시장 성장률" },
-          opex_ratio: { dist: "constant", value: 0.6, unit: "ratio", source: "기본값" },
-          capex_ratio: { dist: "constant", value: 0.1, unit: "ratio", source: "기본값" },
-          initial_investment: { dist: "constant", value: 7500, unit: "KRW_M", source: "ADR-0106" },
-        },
-      },
-    ],
-  },
-  industryId: "demo-s1-s12-industry",
-  companyId: "demo-s1-s12-company",
-  oppId: "demo-s1-s12-opportunity",
-  projectId: "demo-s1-s12-project",
-  analysisId: "demo-s1-s12-analysis",
-  versionId: "demo-s1-s12-analysis-v1",
-  routeId: "demo-s1-s12-route",
-  modelId: "demo-s1-s12-business-case",
-  runId: "demo-s1-s12-run",
-  selectionRunId: "demo-s1-s12-selection-run",
-  targetId: "demo-s1-s12-target-1",
-  adoptionRunId: "demo-s1-s12-adoption-run",
-  structureId: "demo-s1-s12-structure",
+type DemoIds = {
+  prefix: string;
+  inputsSnapshot: Record<string, unknown>;
+  industryId: string;
+  companyId: string;
+  oppId: string;
+  projectId: string;
+  analysisId: string;
+  versionId: string;
+  routeId: string;
+  modelId: string;
+  runId: string;
+  selectionRunId: string;
+  targetId: string;
+  adoptionRunId: string;
+  structureId: string;
 };
+
+function brownfieldDemo(prefix = "demo-s1-s12"): DemoIds {
+  return {
+    prefix,
+    /** Realistic job-spec snapshot so the S8 params panel shows the real
+     *  execution contract instead of a legacy placeholder. */
+    inputsSnapshot: {
+      job_id: `s8:${prefix}-project:base:market_forward`,
+      seed_policy: { base: `${prefix}-project`, hash: "fnv1a" },
+      device: "cpu",
+      iterations: 2000,
+      horizon_years: 5,
+      discount_rate: { value: 0.09, subject: "target", source: "user" },
+      cases: [
+        {
+          case_id: "base:market_forward",
+          drivers: {
+            revenue_y1: { dist: "constant", value: 15000, unit: "KRW_M", source: "시장규모 × 시장점유율 0.5%" },
+            ramp_up: { dist: "constant", value: [0.4, 0.7, 0.9, 1.0, 1.0], source: "기본값" },
+            revenue_growth: { dist: "normal", mean: 0.08, sigma: 0.05, unit: "ratio", source: "시장 성장률" },
+            opex_ratio: { dist: "constant", value: 0.6, unit: "ratio", source: "기본값" },
+            capex_ratio: { dist: "constant", value: 0.1, unit: "ratio", source: "기본값" },
+            initial_investment: { dist: "constant", value: 7500, unit: "KRW_M", source: "ADR-0106" },
+          },
+        },
+      ],
+    },
+    industryId: `${prefix}-industry`,
+    companyId: `${prefix}-company`,
+    oppId: `${prefix}-opportunity`,
+    projectId: `${prefix}-project`,
+    analysisId: `${prefix}-analysis`,
+    versionId: `${prefix}-analysis-v1`,
+    routeId: `${prefix}-route`,
+    modelId: `${prefix}-business-case`,
+    runId: `${prefix}-run`,
+    selectionRunId: `${prefix}-selection-run`,
+    targetId: `${prefix}-target-1`,
+    adoptionRunId: `${prefix}-adoption-run`,
+    structureId: `${prefix}-structure`,
+  };
+}
 
 function argValue(args: string[], name: string): string | undefined {
   const i = args.indexOf(name);
@@ -201,6 +223,12 @@ export interface SeedOptions {
   /** Default true (with humanDecisions): record the gate ladder through the ADR-0186 contract (snapshots, acknowledgements,
    *  countersigns, validators, WACC, waiver, HOLD/KILL). Fixtures that need a deal with NO gate decisions pass false. */
   gateDecisions?: boolean;
+  /** Entity-id prefix override (defaults "demo-s1-s12" / "demo-gf"). Practice
+   *  scenarios pass their own scenario namespace so concurrent runs never collide. */
+  idPrefix?: string;
+  /** Practice checkpoint truncation: "S4" stops after S1-S3 artifacts (opportunity only);
+   *  "S11" seeds through S10 and records gates only through dd so IC acts stay open. */
+  checkpoint?: "S4" | "S11";
 }
 
 /** Small, clearly demo-labelled but structurally complete matrix: the S1 report UI dereferences every field below. */
@@ -300,6 +328,12 @@ export function seedS1ToS12Demo(dbPath?: string, opts: SeedOptions = {}): { oppo
   const humanDecisions = opts.humanDecisions ?? true;
   const contractOn = humanDecisions && (opts.gateDecisions ?? true);
   const subTrackDd = opts.subTrackDd ?? true;
+  const P = opts.idPrefix ?? "demo-s1-s12";
+  const DEMO = brownfieldDemo(P);
+  const projectNo = P === "demo-s1-s12" ? "DEMO-S1-S12" : P.toUpperCase();
+  const ksicCode = P === "demo-s1-s12" ? "DEMO-S1S12" : P.toUpperCase();
+  const targetCompanyName = P === "demo-s1-s12" ? "S1-S12 데모 대상회사" : `${P} 데모 대상회사`;
+  let stoppedAtS4 = false;
   runMigrations(dbPath);
   const db = getDb(dbPath);
   const now = nowIso();
@@ -309,17 +343,17 @@ export function seedS1ToS12Demo(dbPath?: string, opts: SeedOptions = {}): { oppo
     db.run(
       `INSERT OR IGNORE INTO md_industry (id, ksic_code, name_ko, name_en, created_at, pinned)
        VALUES (?, ?, ?, ?, ?, 1)`,
-      [DEMO.industryId, "DEMO-S1S12", "S1-S12 데모 산업", "S1-S12 Demo Industry", now],
+      [DEMO.industryId, ksicCode, "S1-S12 데모 산업", "S1-S12 Demo Industry", now],
     );
     db.run(
       `INSERT OR IGNORE INTO md_company (id, dart_corp_code, name_ko, name_en, created_at)
        VALUES (?, ?, ?, ?, ?)`,
-      [DEMO.companyId, null, "S1-S12 데모 대상회사", "S1-S12 Demo Target Co.", now],
+      [DEMO.companyId, null, targetCompanyName, "S1-S12 Demo Target Co.", now],
     );
     db.run(
       `INSERT OR IGNORE INTO market_sizing_analysis
        (id, industry_id, status, current_step, methodology_version, created_by, created_at, completed_at)
-       VALUES (?, ?, 'completed', 6, 'demo-s1-s12', ?, ?, ?)`,
+       VALUES (?, ?, 'completed', 6, '${P}', ?, ?, ?)`,
       [DEMO.analysisId, DEMO.industryId, actor, now, now],
     );
     db.run(
@@ -389,9 +423,10 @@ export function seedS1ToS12Demo(dbPath?: string, opts: SeedOptions = {}): { oppo
       `INSERT OR IGNORE INTO md_project
        (id, project_no, created_at, current_stage_gate, company_id, origin, source_opportunity_id, track,
         project_name, charter_json, charter_confirmed_at, status, subject_company_rationale)
-       VALUES (?, 'DEMO-S1-S12', ?, 'group_ic', ?, 'external', ?, 'brownfield', ?, ?, ?, 'open', ?)`,
+       VALUES (?, ?, ?, 'group_ic', ?, 'external', ?, 'brownfield', ?, ?, ?, 'open', ?)`,
       [
         DEMO.projectId,
+        projectNo,
         now,
         DEMO.companyId,
         DEMO.oppId,
@@ -406,7 +441,11 @@ export function seedS1ToS12Demo(dbPath?: string, opts: SeedOptions = {}): { oppo
       now,
       DEMO.oppId,
     ]);
-    seedSynergyAnalysis(db, "demo-s1-s12-synergy", DEMO.oppId, "S1-S12 데모 Brownfield 기회", 88, now, actor);
+    seedSynergyAnalysis(db, `${P}-synergy`, DEMO.oppId, "S1-S12 데모 Brownfield 기회", 88, now, actor);
+    if (opts.checkpoint === "S4") {
+      stoppedAtS4 = true;
+      return;
+    }
     seedStageSla(db, now, actor);
 
     db.run(
@@ -438,7 +477,7 @@ export function seedS1ToS12Demo(dbPath?: string, opts: SeedOptions = {}): { oppo
          (id, decision_id, intent, criterion, score, evidence_note, created_at)
          VALUES (?, ?, 'capability_access', ?, ?, ?, ?)`,
         [
-          `demo-s1-s12-route-score-${criterion}`,
+          `${P}-route-score-${criterion}`,
           DEMO.routeId,
           criterion,
           idx === 3 ? 2 : 3,
@@ -450,7 +489,7 @@ export function seedS1ToS12Demo(dbPath?: string, opts: SeedOptions = {}): { oppo
 
     seedDealShapeVerdicts(
       db,
-      "demo-s1-s12-dealshape",
+      `${P}-dealshape`,
       DEMO.oppId,
       [
         {
@@ -471,9 +510,9 @@ export function seedS1ToS12Demo(dbPath?: string, opts: SeedOptions = {}): { oppo
          (id, opportunity_id, company_name, dart_corp_code, universe_note, status, rank, exclusion_reason, screening_json, created_at, updated_at, discovery_source, proposal_accepted_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'manual', ?)`,
         [
-          `demo-s1-s12-target-${i}`,
+          `${P}-target-${i}`,
           DEMO.oppId,
-          i === 1 ? "S1-S12 데모 대상회사" : `S1-S12 대체 후보 ${i - 1}`,
+          i === 1 ? targetCompanyName : `S1-S12 대체 후보 ${i - 1}`,
           // 데모 대상(1번)에 가짜 DART 고유번호를 심지 않는다 — 코드가 있으면 상세
           // 화면의 DART 재무 자동동기화 POST가 발사되는데, 캡처 하네스의 읽기전용
           // 락(manual-capture.ts)이 이를 abort해 "Failed to fetch" 배너가 캡처에
@@ -495,13 +534,13 @@ export function seedS1ToS12Demo(dbPath?: string, opts: SeedOptions = {}): { oppo
       db.run(
         `INSERT OR IGNORE INTO brownfield_target_evidence (id, target_id, kind, title, detail, source_kind, created_by, created_at)
          VALUES (?, ?, 'discovery', '후보 등록 — 직접 등록', 'Target Universe 기준 충족', 'manual', ?, ?)`,
-        [`demo-s1-s12-target-${i}-discovery`, `demo-s1-s12-target-${i}`, actor, now],
+        [`${P}-target-${i}-discovery`, `${P}-target-${i}`, actor, now],
       );
       if (i === 1) {
         db.run(
           `INSERT OR IGNORE INTO brownfield_target_evidence (id, target_id, kind, title, detail, source_kind, created_by, created_at)
            VALUES (?, ?, 'screening', '스크리닝 판정 저장', 'S1-S12 demo knock-out checklist evidence', 'manual', ?, ?)`,
-          [`demo-s1-s12-target-${i}-screening`, `demo-s1-s12-target-${i}`, actor, now],
+          [`${P}-target-${i}-screening`, `${P}-target-${i}`, actor, now],
         );
       }
     }
@@ -534,7 +573,7 @@ export function seedS1ToS12Demo(dbPath?: string, opts: SeedOptions = {}): { oppo
         `INSERT OR IGNORE INTO business_case_line
          (id, model_id, category, name, annual_amount_krw_m, start_year, growth_rate, created_by, created_at)
          VALUES (?, ?, ?, ?, ?, 1, 0.08, ?, ?)`,
-        [`demo-s1-s12-bcl-${id}`, DEMO.modelId, category, name, amount, actor, now],
+        [`${P}-bcl-${id}`, DEMO.modelId, category, name, amount, actor, now],
       );
     }
     for (const [scenario, percentile, npv, irr] of [
@@ -547,7 +586,7 @@ export function seedS1ToS12Demo(dbPath?: string, opts: SeedOptions = {}): { oppo
          (id, project_id, model_id, scenario, percentile, npv_krw_m, irr, note, created_at, bep_year, payback_discounted_years)
          VALUES (?, ?, ?, ?, ?, ?, ?, 'S1-S12 demo valuation percentile', ?, ?, ?)`,
         [
-          `demo-s1-s12-val-${scenario}-${percentile}`,
+          `${P}-val-${scenario}-${percentile}`,
           DEMO.projectId,
           DEMO.modelId,
           scenario,
@@ -565,7 +604,7 @@ export function seedS1ToS12Demo(dbPath?: string, opts: SeedOptions = {}): { oppo
     db.run(
       `INSERT OR IGNORE INTO process_run
        (id, entity_type, entity_id, project_id, spec_version, stage, status, source, started_by, started_at, finished_at, meta_json)
-       VALUES (?, 'project', ?, ?, 'demo-s1-s12', 's8_target_select', 'done', 'human', ?, ?, ?, ?)`,
+       VALUES (?, 'project', ?, ?, '${P}', 's8_target_select', 'done', 'human', ?, ?, ?, ?)`,
       [
         DEMO.selectionRunId,
         DEMO.projectId,
@@ -579,7 +618,7 @@ export function seedS1ToS12Demo(dbPath?: string, opts: SeedOptions = {}): { oppo
     db.run(
       `INSERT OR IGNORE INTO process_run
        (id, entity_type, entity_id, project_id, spec_version, stage, status, source, started_by, started_at, finished_at, meta_json)
-       VALUES (?, 'project', ?, ?, 'demo-s1-s12', 's8_case_adopt', 'done', 'human', ?, ?, ?, ?)`,
+       VALUES (?, 'project', ?, ?, '${P}', 's8_case_adopt', 'done', 'human', ?, ?, ?, ?)`,
       [DEMO.adoptionRunId, DEMO.projectId, DEMO.projectId, actor, now, now, json({ model_id: DEMO.modelId })],
     );
 
@@ -587,7 +626,7 @@ export function seedS1ToS12Demo(dbPath?: string, opts: SeedOptions = {}): { oppo
     db.run(
       `INSERT OR IGNORE INTO process_run
        (id, entity_type, entity_id, project_id, spec_version, stage, status, source, started_by, started_at, finished_at, meta_json)
-       VALUES ('demo-s1-s12-pmi-kickoff', 'project', ?, ?, 'demo-s1-s12', 's11_pmi_kickoff', 'done', 'human', ?, ?, ?, ?)`,
+       VALUES ('${P}-pmi-kickoff', 'project', ?, ?, '${P}', 's11_pmi_kickoff', 'done', 'human', ?, ?, ?, ?)`,
       [
         DEMO.projectId,
         DEMO.projectId,
@@ -601,13 +640,13 @@ export function seedS1ToS12Demo(dbPath?: string, opts: SeedOptions = {}): { oppo
     db.run(
       `INSERT OR IGNORE INTO project_checklist_item_custom
        (id, project_id, domain, item_label, rationale, source_reliability, proposed_by_agent, status, approved_by, approved_at, created_at)
-       VALUES ('demo-s1-s12-dd-custom', ?, 'commercial', 'S1-S12 demo DD required item', 'Demo DD coverage', 'C', ?, 'approved', ?, ?, ?)`,
+       VALUES ('${P}-dd-custom', ?, 'commercial', 'S1-S12 demo DD required item', 'Demo DD coverage', 'C', ?, 'approved', ?, ?, ?)`,
       [DEMO.projectId, actor, actor, now, now],
     );
     db.run(
       `INSERT OR IGNORE INTO project_checklist_item_state
        (id, project_id, checklist_id, item_id, status, note, evidence_ref, assessed_by, assessed_at)
-       VALUES ('demo-s1-s12-dd-state', ?, 'custom:commercial', 'demo-s1-s12-dd-custom', 'pass', 'Demo DD completed', 'demo:s1-s12-dd', ?, ?)`,
+       VALUES ('${P}-dd-state', ?, 'custom:commercial', '${P}-dd-custom', 'pass', 'Demo DD completed', 'demo:s1-s12-dd', ?, ?)`,
       [DEMO.projectId, actor, now],
     );
     // ADR-0148: a fresh project completes S9 only when every standard DD item is judged.
@@ -637,7 +676,7 @@ export function seedS1ToS12Demo(dbPath?: string, opts: SeedOptions = {}): { oppo
            (id, project_id, checklist_id, item_id, status, note, assessed_by, assessed_at)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
           [
-            `demo-s1-s12-dd-${checklistId}-${item.id}`,
+            `${P}-dd-${checklistId}-${item.id}`,
             DEMO.projectId,
             checklistId,
             item.id,
@@ -695,25 +734,14 @@ export function seedS1ToS12Demo(dbPath?: string, opts: SeedOptions = {}): { oppo
         `INSERT OR IGNORE INTO dd_interview
          (id, project_id, interviewee, topic, response_summary, disagreement, follow_up, evidence_ref, claim, created_by, created_at, updated_at)
          VALUES (?, ?, ?, ?, ?, NULL, NULL, ?, ?, ?, ?, ?)`,
-        [
-          `demo-s1-s12-dd-interview-${idx + 1}`,
-          DEMO.projectId,
-          interviewee,
-          topic,
-          summary,
-          ref,
-          claim,
-          actor,
-          now,
-          now,
-        ],
+        [`${P}-dd-interview-${idx + 1}`, DEMO.projectId, interviewee, topic, summary, ref, claim, actor, now, now],
       );
     }
     // S9 tool card — customer/supplier contract change-of-control
     // (customer-retention). Row 1 plots on the card (concentration >= 30).
     for (const [id, counterparty, direction, coc, clause, conc, exitLoss, ref] of [
       [
-        "demo-s1-s12-coc-1",
+        `${P}-coc-1`,
         "데모 주요 고객사 A",
         "customer",
         1,
@@ -722,9 +750,9 @@ export function seedS1ToS12Demo(dbPath?: string, opts: SeedOptions = {}): { oppo
         1200,
         "demo:contract-coc:1",
       ],
-      ["demo-s1-s12-coc-2", "데모 주요 고객사 B", "customer", 0, null, 18, null, "demo:contract-coc:2"],
+      [`${P}-coc-2`, "데모 주요 고객사 B", "customer", 0, null, 18, null, "demo:contract-coc:2"],
       [
-        "demo-s1-s12-coc-3",
+        `${P}-coc-3`,
         "데모 주요 협력사 C",
         "supplier",
         1,
@@ -759,22 +787,9 @@ export function seedS1ToS12Demo(dbPath?: string, opts: SeedOptions = {}): { oppo
       flight,
       impact,
     ] of [
+      [`${P}-mgmt-1`, "TARGET-CEO-01", "대표이사 (데모)", 250000000, 1, 800000000, 0, 24, 1, 600000000, "high", 800],
       [
-        "demo-s1-s12-mgmt-1",
-        "TARGET-CEO-01",
-        "대표이사 (데모)",
-        250000000,
-        1,
-        800000000,
-        0,
-        24,
-        1,
-        600000000,
-        "high",
-        800,
-      ],
-      [
-        "demo-s1-s12-mgmt-2",
+        `${P}-mgmt-2`,
         "TARGET-CFO-01",
         "재무담당 임원 (데모)",
         180000000,
@@ -787,20 +802,7 @@ export function seedS1ToS12Demo(dbPath?: string, opts: SeedOptions = {}): { oppo
         "medium",
         400,
       ],
-      [
-        "demo-s1-s12-mgmt-3",
-        "TARGET-CTO-01",
-        "기술책임 임원 (데모)",
-        200000000,
-        0,
-        null,
-        0,
-        12,
-        0,
-        500000000,
-        "medium",
-        300,
-      ],
+      [`${P}-mgmt-3`, "TARGET-CTO-01", "기술책임 임원 (데모)", 200000000, 0, null, 0, 12, 0, 500000000, "medium", 300],
     ] as const) {
       db.run(
         `INSERT OR IGNORE INTO management_package
@@ -830,8 +832,8 @@ export function seedS1ToS12Demo(dbPath?: string, opts: SeedOptions = {}): { oppo
     // (the target pays more in each): 2026-12-13 corrects the inverted signs this seed had carried
     // since the demo chain was written.
     for (const [id, family, grade, acquirerHeadcount, targetHeadcount, targetMedian, acquirerMedian, gapPct, delta] of [
-      ["demo-s1-s12-comp-1", "생산운영", "P4", 12, 8, 85000000, 78000000, -8.97, 84000000],
-      ["demo-s1-s12-comp-2", "품질관리", "P3", 6, 8, 72000000, 70000000, -2.86, 12000000],
+      [`${P}-comp-1`, "생산운영", "P4", 12, 8, 85000000, 78000000, -8.97, 84000000],
+      [`${P}-comp-2`, "품질관리", "P3", 6, 8, 72000000, 70000000, -2.86, 12000000],
     ] as const) {
       db.run(
         `INSERT OR IGNORE INTO comp_benchmark
@@ -857,9 +859,9 @@ export function seedS1ToS12Demo(dbPath?: string, opts: SeedOptions = {}): { oppo
     // signed cost-synergy certifications (run_rate_bp is basis points of the
     // committed run-rate; certified_by is a person, as the API route enforces).
     for (const [id, roleRef, status, exitDate] of [
-      ["demo-s1-s12-talent-1", "C-OP-001", "active", null],
-      ["demo-s1-s12-talent-2", "C-FN-001", "active", null],
-      ["demo-s1-s12-talent-3", "T-RD-002", "departed_planned", "2027-06-30"],
+      [`${P}-talent-1`, "C-OP-001", "active", null],
+      [`${P}-talent-2`, "C-FN-001", "active", null],
+      [`${P}-talent-3`, "T-RD-002", "departed_planned", "2027-06-30"],
     ] as const) {
       db.run(
         `INSERT OR IGNORE INTO pmi_key_talent (id, project_id, role_ref, status, exit_date, locked_at, created_at)
@@ -868,8 +870,8 @@ export function seedS1ToS12Demo(dbPath?: string, opts: SeedOptions = {}): { oppo
       );
     }
     for (const [id, runRateBp, quarters] of [
-      ["demo-s1-s12-syn-cert-1", 7500, 2],
-      ["demo-s1-s12-syn-cert-2", 6000, 4],
+      [`${P}-syn-cert-1`, 7500, 2],
+      [`${P}-syn-cert-2`, 6000, 4],
     ] as const) {
       db.run(
         `INSERT OR IGNORE INTO pmi_synergy_certification (id, project_id, run_rate_bp, sustained_quarters, certified_by, baseline_locked_at, signed_at, created_at)
@@ -882,15 +884,15 @@ export function seedS1ToS12Demo(dbPath?: string, opts: SeedOptions = {}): { oppo
     // range. Status is computed from due_date/done_at and never stored.
     for (const [id, title, category, dueDate, doneAt, notes] of [
       [
-        "demo-s1-s12-milestone-loi",
+        `${P}-milestone-loi`,
         "LOI 체결 (데모)",
         "contract",
         "2027-03-31",
         now,
         "S1-S12 데모 차터 마일스톤 — 완료 상태 데모",
       ],
-      ["demo-s1-s12-milestone-spa", "SPA 체결 (데모)", "contract", "2027-06-30", null, "S1-S12 데모 차터 마일스톤"],
-      ["demo-s1-s12-milestone-pmi-day1", "PMI Day-1 (데모)", "custom", "2027-09-30", null, "S1-S12 데모 차터 마일스톤"],
+      [`${P}-milestone-spa`, "SPA 체결 (데모)", "contract", "2027-06-30", null, "S1-S12 데모 차터 마일스톤"],
+      [`${P}-milestone-pmi-day1`, "PMI Day-1 (데모)", "custom", "2027-09-30", null, "S1-S12 데모 차터 마일스톤"],
     ] as const) {
       db.run(
         `INSERT OR IGNORE INTO project_milestone (id, project_id, title, category, due_date, owner, source, done_at, notes, created_by, created_at)
@@ -903,7 +905,7 @@ export function seedS1ToS12Demo(dbPath?: string, opts: SeedOptions = {}): { oppo
     db.run(
       `INSERT OR IGNORE INTO run (id, project_id, label, input_hash, created_by, created_at)
        VALUES (?, ?, 'S1-S12 demo scorecard run', ?, ?, ?)`,
-      [DEMO.runId, DEMO.projectId, "demo-s1-s12-input-hash", actor, now],
+      [DEMO.runId, DEMO.projectId, `${P}-input-hash`, actor, now],
     );
     db.run(
       `INSERT OR IGNORE INTO deal_structure_hypothesis
@@ -936,7 +938,7 @@ export function seedS1ToS12Demo(dbPath?: string, opts: SeedOptions = {}): { oppo
          (id, project_id, kind, name, amount_krw_m, note, created_by, created_at, evidence_kind, evidence_ref)
          VALUES (?, ?, ?, ?, ?, 'S1-S12 demo balanced plan', ?, ?, ?, ?)`,
         [
-          `demo-s1-s12-fin-${id}`,
+          `${P}-fin-${id}`,
           DEMO.projectId,
           kind,
           name,
@@ -962,7 +964,7 @@ export function seedS1ToS12Demo(dbPath?: string, opts: SeedOptions = {}): { oppo
           target_value, actual_value, status, evidence_ref, observed_at, created_at)
          VALUES (?, ?, ?, 'portfolio-venture-monitoring', ?, 'driving', ?, ?, ?, ?, 'on_target', ?, ?, ?)`,
         [
-          `demo-s1-s12-score-${section}-${measure}`,
+          `${P}-score-${section}-${measure}`,
           DEMO.runId,
           DEMO.projectId,
           cycle,
@@ -988,7 +990,7 @@ export function seedS1ToS12Demo(dbPath?: string, opts: SeedOptions = {}): { oppo
          (id, run_id, project_id, review_cycle, decision, decided_by, decided_at, rationale, learning_capture, core_handoff, created_at)
        VALUES (?, ?, ?, ?, 'graduate_to_core', 'venture-portfolio-ic', ?, ?, ?, ?, ?)`,
         [
-          "demo-s1-s12-transition",
+          `${P}-transition`,
           DEMO.runId,
           DEMO.projectId,
           cycle,
@@ -1001,7 +1003,9 @@ export function seedS1ToS12Demo(dbPath?: string, opts: SeedOptions = {}): { oppo
       );
   })();
 
-  if (contractOn) seedBrownfieldGateContract(db);
+  if (stoppedAtS4) return { opportunityId: DEMO.oppId, projectId: DEMO.projectId };
+
+  if (contractOn) seedBrownfieldGateContract(db, DEMO, { stopAfterGate: opts.checkpoint === "S11" ? "dd" : undefined });
 
   return { opportunityId: DEMO.oppId, projectId: DEMO.projectId };
 }
@@ -1012,12 +1016,17 @@ export function seedS1ToS12Demo(dbPath?: string, opts: SeedOptions = {}): { oppo
  * countersigned by a second grant-holder, a condition precedent created and cleared, a HOLD before a GO, a waiver and a
  * KILL with learning capture on a second (demo) opportunity.
  */
-function seedBrownfieldGateContract(db: ReturnType<typeof getDb>): void {
+function seedBrownfieldGateContract(
+  db: ReturnType<typeof getDb>,
+  DEMO: DemoIds,
+  opts: { stopAfterGate?: "dd" } = {},
+): void {
+  const P = DEMO.prefix;
   const clock = contract.makeClock();
   contract.withEnforcedContract(() => {
     contract.ensureDemoReviewers(db, clock());
     const T = "opportunity" as const;
-    const P = "project" as const;
+    const PRJ = "project" as const;
     const step = (s: Parameters<typeof contract.recordStep>[1]) => contract.recordStep(db, s, clock);
     // Opportunity ladder: a HOLD precedes the screening GO.
     step({
@@ -1052,7 +1061,7 @@ function seedBrownfieldGateContract(db: ReturnType<typeof getDb>): void {
     // Project: the discount rate is human-confirmed before the fs GO; the six validators before the dd GO.
     contract.recordDemoWacc(db, DEMO.projectId, { subject: "target", subjectCompanyId: DEMO.companyId, clock });
     step({
-      entityType: P,
+      entityType: PRJ,
       entityId: DEMO.projectId,
       gate: "fs",
       decision: "go",
@@ -1065,7 +1074,7 @@ function seedBrownfieldGateContract(db: ReturnType<typeof getDb>): void {
     contract.recordHonestFeasibilityRows(db, DEMO.projectId, clock);
     contract.recordDemoWaiver(db, DEMO.projectId, DD_WORKSPACE_CHECKLISTS.commercial, clock);
     step({
-      entityType: P,
+      entityType: PRJ,
       entityId: DEMO.projectId,
       gate: "dd",
       decision: "hold",
@@ -1073,14 +1082,15 @@ function seedBrownfieldGateContract(db: ReturnType<typeof getDb>): void {
       missing: ["법무 DD 보고서"],
     });
     step({
-      entityType: P,
+      entityType: PRJ,
       entityId: DEMO.projectId,
       gate: "dd",
       decision: "go",
       rationale: "여섯 가지 M&A 검증이 모두 기록되었고 실사 결과가 허용 범위여서 투자심의 단계로 진행함",
     });
+    if (opts.stopAfterGate === "dd") return;
     const entity = step({
-      entityType: P,
+      entityType: PRJ,
       entityId: DEMO.projectId,
       gate: "entity_ic",
       decision: "go",
@@ -1099,7 +1109,7 @@ function seedBrownfieldGateContract(db: ReturnType<typeof getDb>): void {
     );
     contract.clearGroupIcConditions(db, DEMO.projectId, contract.DEMO_GROUP_REVIEWER, clock);
     const group = step({
-      entityType: P,
+      entityType: PRJ,
       entityId: DEMO.projectId,
       gate: "group_ic",
       decision: "go",
@@ -1114,10 +1124,10 @@ function seedBrownfieldGateContract(db: ReturnType<typeof getDb>): void {
       clock,
     );
     // KILL path (learning capture): a second demo opportunity stopped at screening.
-    contract.seedKilledOpportunity(db, "demo-s1-s12-killed-opportunity", "S1-S12 데모: 중단된 후보 기회", clock);
+    contract.seedKilledOpportunity(db, `${P}-killed-opportunity`, "S1-S12 데모: 중단된 후보 기회", clock);
     step({
       entityType: T,
-      entityId: "demo-s1-s12-killed-opportunity",
+      entityId: `${P}-killed-opportunity`,
       gate: "screening",
       decision: "kill",
       rationale: "시장 규모가 최소 기준에 못 미치고 진입 근거가 없어 이 기회는 중단함",
@@ -1135,19 +1145,37 @@ function seedBrownfieldGateContract(db: ReturnType<typeof getDb>): void {
 // S11 records the 설립 실행 5단계 instead of the brownfield PMI kickoff,
 // and the gate set drops target_screening (brownfield-only).
 
-const GF = {
-  industryId: "demo-gf-industry",
-  companyId: "demo-gf-company",
-  oppId: "demo-gf-opportunity",
-  projectId: "demo-gf-project",
-  analysisId: "demo-gf-analysis",
-  versionId: "demo-gf-analysis-v1",
-  routeId: "demo-gf-route",
-  assessmentId: "demo-gf-assessment",
-  adoptionRunId: "demo-gf-adoption-run",
-  runId: "demo-gf-run",
-  structureId: "demo-gf-structure",
-} as const;
+type GreenfieldIds = {
+  prefix: string;
+  industryId: string;
+  companyId: string;
+  oppId: string;
+  projectId: string;
+  analysisId: string;
+  versionId: string;
+  routeId: string;
+  assessmentId: string;
+  adoptionRunId: string;
+  runId: string;
+  structureId: string;
+};
+
+function greenfieldIds(prefix = "demo-gf"): GreenfieldIds {
+  return {
+    prefix,
+    industryId: `${prefix}-industry`,
+    companyId: `${prefix}-company`,
+    oppId: `${prefix}-opportunity`,
+    projectId: `${prefix}-project`,
+    analysisId: `${prefix}-analysis`,
+    versionId: `${prefix}-analysis-v1`,
+    routeId: `${prefix}-route`,
+    assessmentId: `${prefix}-assessment`,
+    adoptionRunId: `${prefix}-adoption-run`,
+    runId: `${prefix}-run`,
+    structureId: `${prefix}-structure`,
+  };
+}
 
 /** Full SizingMatrix — the S1 report UI dereferences every field below
  *  (the E2E greenfield fixture's compact payload is NOT enough for the demo). */
@@ -1232,6 +1260,11 @@ export async function seedGreenfieldS1ToS12Demo(
 ): Promise<{ opportunityId: string; projectId: string }> {
   const humanDecisions = opts.humanDecisions ?? true;
   const contractOn = humanDecisions && (opts.gateDecisions ?? true);
+  const P = opts.idPrefix ?? "demo-gf";
+  const GF = greenfieldIds(P);
+  const projectNo = P === "demo-gf" ? "DEMO-GF" : P.toUpperCase();
+  const ksicCode = P === "demo-gf" ? "DEMO-GF" : P.toUpperCase();
+  let stoppedAtS4 = false;
   runMigrations(dbPath);
   const db = getDb(dbPath);
   const now = nowIso();
@@ -1240,8 +1273,8 @@ export async function seedGreenfieldS1ToS12Demo(
   db.transaction(() => {
     db.run(
       `INSERT OR IGNORE INTO md_industry (id, ksic_code, name_ko, name_en, created_at, pinned)
-       VALUES (?, 'DEMO-GF', ?, ?, ?, 1)`,
-      [GF.industryId, "S1-S12 데모 신설 산업", "S1-S12 Demo Greenfield Industry", now],
+       VALUES (?, ?, ?, ?, ?, 1)`,
+      [GF.industryId, ksicCode, "S1-S12 데모 신설 산업", "S1-S12 Demo Greenfield Industry", now],
     );
     db.run(
       `INSERT OR IGNORE INTO md_company (id, dart_corp_code, name_ko, name_en, created_at)
@@ -1251,7 +1284,7 @@ export async function seedGreenfieldS1ToS12Demo(
     db.run(
       `INSERT OR IGNORE INTO market_sizing_analysis
        (id, industry_id, status, current_step, methodology_version, created_by, created_at, completed_at)
-       VALUES (?, ?, 'completed', 6, 'demo-gf', ?, ?, ?)`,
+       VALUES (?, ?, 'completed', 6, '${P}', ?, ?, ?)`,
       [GF.analysisId, GF.industryId, actor, now, now],
     );
     db.run(
@@ -1308,9 +1341,10 @@ export async function seedGreenfieldS1ToS12Demo(
       `INSERT OR IGNORE INTO md_project
        (id, project_no, created_at, current_stage_gate, company_id, origin, source_opportunity_id, track,
         project_name, charter_json, charter_confirmed_at, status, subject_company_rationale, establishment_mode)
-       VALUES (?, 'DEMO-GF', ?, 'group_ic', ?, 'internal', ?, 'greenfield', ?, ?, ?, 'open', ?, 'new_entity')`,
+       VALUES (?, ?, ?, 'group_ic', ?, 'internal', ?, 'greenfield', ?, ?, ?, 'open', ?, 'new_entity')`,
       [
         GF.projectId,
+        projectNo,
         now,
         GF.companyId,
         GF.oppId,
@@ -1329,7 +1363,11 @@ export async function seedGreenfieldS1ToS12Demo(
       now,
       GF.oppId,
     ]);
-    seedSynergyAnalysis(db, "demo-gf-synergy", GF.oppId, "S1-S12 데모 Greenfield 기회", 55, now, actor);
+    seedSynergyAnalysis(db, `${P}-synergy`, GF.oppId, "S1-S12 데모 Greenfield 기회", 55, now, actor);
+    if (opts.checkpoint === "S4") {
+      stoppedAtS4 = true;
+      return;
+    }
     seedStageSla(db, now, actor);
 
     db.run(
@@ -1360,7 +1398,7 @@ export async function seedGreenfieldS1ToS12Demo(
          (id, decision_id, intent, criterion, score, evidence_note, created_at)
          VALUES (?, ?, 'integration', ?, ?, ?, ?)`,
         [
-          `demo-gf-route-score-${criterion}`,
+          `${P}-route-score-${criterion}`,
           GF.routeId,
           criterion,
           idx === 3 ? 2 : 3,
@@ -1372,7 +1410,7 @@ export async function seedGreenfieldS1ToS12Demo(
 
     seedDealShapeVerdicts(
       db,
-      "demo-gf-dealshape",
+      `${P}-dealshape`,
       GF.oppId,
       [
         {
@@ -1422,13 +1460,13 @@ export async function seedGreenfieldS1ToS12Demo(
     db.run(
       `INSERT OR IGNORE INTO project_checklist_item_custom
        (id, project_id, domain, item_label, rationale, source_reliability, proposed_by_agent, status, approved_by, approved_at, created_at)
-       VALUES ('demo-gf-dd-custom', ?, 'technical', 'S1-S12 greenfield demo DD required item', 'Demo DD coverage', 'C', ?, 'approved', ?, ?, ?)`,
+       VALUES ('${P}-dd-custom', ?, 'technical', 'S1-S12 greenfield demo DD required item', 'Demo DD coverage', 'C', ?, 'approved', ?, ?, ?)`,
       [GF.projectId, actor, actor, now, now],
     );
     db.run(
       `INSERT OR IGNORE INTO project_checklist_item_state
        (id, project_id, checklist_id, item_id, status, note, evidence_ref, assessed_by, assessed_at)
-       VALUES ('demo-gf-dd-state', ?, 'custom:technical', 'demo-gf-dd-custom', 'pass', 'Demo DD completed', 'demo:gf-dd', ?, ?)`,
+       VALUES ('${P}-dd-state', ?, 'custom:technical', '${P}-dd-custom', 'pass', 'Demo DD completed', 'demo:gf-dd', ?, ?)`,
       [GF.projectId, actor, now],
     );
     // ADR-0187 P5 (M14): one optional technical item fails with its reason, one optional HR item is not applicable with a note.
@@ -1443,7 +1481,7 @@ export async function seedGreenfieldS1ToS12Demo(
            (id, project_id, checklist_id, item_id, status, note, assessed_by, assessed_at)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
           [
-            `demo-gf-dd-${checklistId}-${item.id}`,
+            `${P}-dd-${checklistId}-${item.id}`,
             GF.projectId,
             checklistId,
             item.id,
@@ -1459,10 +1497,10 @@ export async function seedGreenfieldS1ToS12Demo(
     // S10 — 투자 구조·자금조달 (greenfield: 자산 중심 build).
     db.run(
       `INSERT OR IGNORE INTO run (id, project_id, label, input_hash, created_by, created_at)
-       VALUES (?, ?, 'S1-S12 greenfield demo scorecard run', 'demo-gf-input-hash', ?, ?)`,
+       VALUES (?, ?, 'S1-S12 greenfield demo scorecard run', '${P}-input-hash', ?, ?)`,
       [GF.runId, GF.projectId, actor, now],
     );
-    seedSiteAnnouncementEvidence(db, now, actor);
+    seedSiteAnnouncementEvidence(db, now, actor, GF);
     db.run(
       `INSERT OR IGNORE INTO deal_structure_hypothesis
        (id, project_id, run_id, asset_or_stock, stake_type, instrument_mix, vehicle, commercialization_path,
@@ -1493,7 +1531,7 @@ export async function seedGreenfieldS1ToS12Demo(
          (id, project_id, kind, name, amount_krw_m, note, created_by, created_at, evidence_kind, evidence_ref)
          VALUES (?, ?, ?, ?, ?, 'S1-S12 greenfield demo balanced plan', ?, ?, ?, ?)`,
         [
-          `demo-gf-fin-${id}`,
+          `${P}-fin-${id}`,
           GF.projectId,
           kind,
           name,
@@ -1514,7 +1552,7 @@ export async function seedGreenfieldS1ToS12Demo(
          (id, opportunity_id, project_id, step_no, status, origin, checklist_item, evidence_url, note, owner, updated_at)
          VALUES (?, ?, ?, ?, 'done', 'internal', NULL, NULL, ?, ?, ?)`,
         [
-          `demo-gf-est-${stepNo}`,
+          `${P}-est-${stepNo}`,
           GF.oppId,
           GF.projectId,
           stepNo,
@@ -1532,23 +1570,16 @@ export async function seedGreenfieldS1ToS12Demo(
     // sanctioned writer for baseline-derived rows.
     for (const [id, title, category, dueDate, doneAt, notes] of [
       [
-        "demo-gf-milestone-establish",
+        `${P}-milestone-establish`,
         "법인 설립 완료 (데모)",
         "custom",
         "2027-03-31",
         now,
         "S1-S12 greenfield 데모 차터 마일스톤 — 설립 5단계 완료와 연동",
       ],
+      [`${P}-milestone-plant`, "설비 가동 (데모)", "capex", "2027-09-30", null, "S1-S12 greenfield 데모 차터 마일스톤"],
       [
-        "demo-gf-milestone-plant",
-        "설비 가동 (데모)",
-        "capex",
-        "2027-09-30",
-        null,
-        "S1-S12 greenfield 데모 차터 마일스톤",
-      ],
-      [
-        "demo-gf-milestone-breakeven",
+        `${P}-milestone-breakeven`,
         "흑자 전환 (데모)",
         "custom",
         "2028-06-30",
@@ -1575,7 +1606,7 @@ export async function seedGreenfieldS1ToS12Demo(
          (id, run_id, project_id, review_cycle, decision, decided_by, decided_at, rationale, learning_capture, core_handoff, created_at)
        VALUES (?, ?, ?, ?, 'graduate_to_core', 'venture-portfolio-ic', ?, ?, ?, ?, ?)`,
         [
-          "demo-gf-transition",
+          `${P}-transition`,
           GF.runId,
           GF.projectId,
           cycle,
@@ -1587,6 +1618,8 @@ export async function seedGreenfieldS1ToS12Demo(
         ],
       );
   })();
+
+  if (stoppedAtS4) return { opportunityId: GF.oppId, projectId: GF.projectId };
 
   // S8 — run the REAL generator (greenfield path: project-level subjects,
   // market-capture anchor, no target axis). Guarded for idempotency: only
@@ -1610,7 +1643,7 @@ export async function seedGreenfieldS1ToS12Demo(
       db.run(
         `INSERT OR IGNORE INTO process_run
          (id, entity_type, entity_id, project_id, spec_version, stage, status, source, started_by, started_at, finished_at, meta_json)
-         VALUES (?, 'project', ?, ?, 'demo-gf', 's8_case_adopt', 'done', 'human', ?, ?, ?, ?)`,
+         VALUES (?, 'project', ?, ?, '${P}', 's8_case_adopt', 'done', 'human', ?, ?, ?, ?)`,
         [GF.adoptionRunId, GF.projectId, GF.projectId, actor, now, now, json({ model_id: adopted.id })],
       );
 
@@ -1629,15 +1662,15 @@ export async function seedGreenfieldS1ToS12Demo(
           ["equity", equity],
           ["debt", r3(investment - equity)],
         ] as const) {
-          db.run("UPDATE financing_sources_uses SET amount_krw_m = ? WHERE id = ?", [amount, `demo-gf-fin-${id}`]);
+          db.run("UPDATE financing_sources_uses SET amount_krw_m = ? WHERE id = ?", [amount, `${P}-fin-${id}`]);
         }
       }
     }
   }
 
-  if (contractOn) seedGreenfieldGateContract(db);
+  if (contractOn) seedGreenfieldGateContract(db, GF, { stopAfterGate: opts.checkpoint === "S11" ? "dd" : undefined });
 
-  if (humanDecisions) {
+  if (humanDecisions && !stoppedAtS4) {
     // ── S12 — record the venture scorecard through the ONLY sanctioned write
     // path (the POST post-management/scorecard service, greenfield-only).
     const geo = await import("../../app/web-next/lib/greenfield-execution.ts");
@@ -1685,7 +1718,7 @@ export async function seedGreenfieldS1ToS12Demo(
       // ADR-0187 P5 (M14, H11): site assessment plus pre-IC permit / incentive candidates (stage_captured S5 / S8) exist
       // BEFORE the baseline; the S11 baseline below adopts them by id instead of re-entering them.
       const pre = await import("../../app/web-next/lib/pre-ic-capture.ts");
-      seedGreenfieldEvidence(db, pre, now);
+      seedGreenfieldEvidence(db, pre, now, GF);
       const recorded = geo.recordBaselineEntries(
         {
           projectId: GF.projectId,
@@ -1760,28 +1793,34 @@ export async function seedGreenfieldS1ToS12Demo(
  * criterion reads clean at fs. Dates are relative to the seed clock (past dates only, B-2). The assertion is recorded by the
  * demo actor and reviewed by the project lead (reviewer differs from asserter). Idempotent: fixed ids, INSERT OR IGNORE.
  */
-function seedSiteAnnouncementEvidence(db: ReturnType<typeof getDb>, now: string, actor: string): void {
+function seedSiteAnnouncementEvidence(
+  db: ReturnType<typeof getDb>,
+  now: string,
+  actor: string,
+  GF: GreenfieldIds,
+): void {
+  const P = GF.prefix;
   const dayOffset = (days: number) => new Date(Date.parse(now) - days * 86_400_000).toISOString().slice(0, 10);
   const announcedOn = dayOffset(60);
   const planEffectiveOn = dayOffset(90);
   const a = db.run(
     `INSERT OR IGNORE INTO site_announcement (id, project_id, site_id, announced_on, announcement_kind, evidence_ref, recorded_by, recorded_at, superseded_by)
-     VALUES (?, ?, NULL, ?, 'public_announcement', 'doc:demo-gf-site-announcement', ?, ?, NULL)`,
-    ["demo-gf-site-announcement", GF.projectId, announcedOn, actor, now],
+     VALUES (?, ?, NULL, ?, 'public_announcement', 'doc:${P}-site-announcement', ?, ?, NULL)`,
+    [`${P}-site-announcement`, GF.projectId, announcedOn, actor, now],
   );
   if (a.changes > 0)
     appendAudit(db, {
       actor,
       action: "project.site_announcement.record",
-      target: `${GF.projectId}:public_announcement:demo-gf-site-announcement announced_on=${announcedOn}`,
+      target: `${GF.projectId}:public_announcement:${P}-site-announcement announced_on=${announcedOn}`,
       now,
     });
   const p = db.run(
     `INSERT OR IGNORE INTO dimension_input
      (id, run_id, project_id, var_key, value_kind, value_text, value_num, unit, evidence_ref, asserted_by, reviewed_by, rationale, observed_at, effective_on, superseded_by)
-     VALUES (?, ?, ?, 'infra.plan_finalized', 'text', 'yes', NULL, NULL, 'doc:demo-gf-infra-plan', ?, 'admin', ?, ?, ?, NULL)`,
+     VALUES (?, ?, ?, 'infra.plan_finalized', 'text', 'yes', NULL, NULL, 'doc:${P}-infra-plan', ?, 'admin', ?, ?, ?, NULL)`,
     [
-      "demo-gf-infra-plan-finalized",
+      `${P}-infra-plan-finalized`,
       GF.runId,
       GF.projectId,
       actor,
@@ -1795,7 +1834,7 @@ function seedSiteAnnouncementEvidence(db: ReturnType<typeof getDb>, now: string,
     appendAudit(db, {
       actor: "admin",
       action: "dimension_input_reviewed",
-      target: `${GF.projectId}:infra.plan_finalized:demo-gf-infra-plan-finalized`,
+      target: `${GF.projectId}:infra.plan_finalized:${P}-infra-plan-finalized`,
       now,
     });
   }
@@ -1812,10 +1851,12 @@ function seedGreenfieldEvidence(
   db: ReturnType<typeof getDb>,
   pre: typeof import("../../app/web-next/lib/pre-ic-capture.ts"),
   now: string,
+  GF: GreenfieldIds,
 ): void {
+  const P = GF.prefix;
   const sites = [
     {
-      id: "demo-gf-site-1",
+      id: `${P}-site-1`,
       name: "S1-S12 데모 후보 부지 A (데모)",
       infra: 4,
       logistics: 4,
@@ -1827,7 +1868,7 @@ function seedGreenfieldEvidence(
       note: "데모: 산업단지 내 분양 부지 — 인프라 선정비",
     },
     {
-      id: "demo-gf-site-2",
+      id: `${P}-site-2`,
       name: "S1-S12 데모 후보 부지 B (데모)",
       infra: 3,
       logistics: 3,
@@ -1912,12 +1953,17 @@ function seedGreenfieldEvidence(
 }
 
 /** ADR-0186 O-5: the greenfield demo ladder through the gate contract (confirmed WACC, snapshots, two countersigns, a cleared condition). */
-function seedGreenfieldGateContract(db: ReturnType<typeof getDb>): void {
+function seedGreenfieldGateContract(
+  db: ReturnType<typeof getDb>,
+  GF: GreenfieldIds,
+  opts: { stopAfterGate?: "dd" } = {},
+): void {
+  const P = GF.prefix;
   const clock = contract.makeClock();
   contract.withEnforcedContract(() => {
     contract.ensureDemoReviewers(db, clock());
     const T = "opportunity" as const;
-    const P = "project" as const;
+    const PRJ = "project" as const;
     const step = (s: Parameters<typeof contract.recordStep>[1]) => contract.recordStep(db, s, clock);
     step({
       entityType: T,
@@ -1940,7 +1986,7 @@ function seedGreenfieldGateContract(db: ReturnType<typeof getDb>): void {
     db.run(
       `INSERT OR IGNORE INTO site_candidate (id, project_id, name, region_code, wastewater_capacity_sufficient, power_capacity_sufficient, industrial_water_sufficient, logistics_access_sufficient, infrastructure_mitigation_documented)
        VALUES (?,?,?,?,1,1,1,1,0)`,
-      ["demo-gf-site-candidate-1", GF.projectId, "S1-S12 데모 후보 부지 A 인프라 평가 (데모)", "KR"],
+      [`${P}-site-candidate-1`, GF.projectId, "S1-S12 데모 후보 부지 A 인프라 평가 (데모)", "KR"],
     );
     // The entity_ic exit kill criterion (origin_classification_missing_at_entity_ic_exit) needs a live classification.
     contract.ensureDemoMembers(db, GF.projectId, clock());
@@ -1960,21 +2006,22 @@ function seedGreenfieldGateContract(db: ReturnType<typeof getDb>): void {
       );
     }
     step({
-      entityType: P,
+      entityType: PRJ,
       entityId: GF.projectId,
       gate: "fs",
       decision: "go",
       rationale: "재무 타당성 검토에서 기본 시나리오의 수익성이 확정된 허들을 넘어 DD 단계로 진행함",
     });
     step({
-      entityType: P,
+      entityType: PRJ,
       entityId: GF.projectId,
       gate: "dd",
       decision: "go",
       rationale: "실사 결과와 인허가 경로가 허용 범위여서 투자심의 단계로 진행함",
     });
+    if (opts.stopAfterGate === "dd") return;
     const entity = step({
-      entityType: P,
+      entityType: PRJ,
       entityId: GF.projectId,
       gate: "entity_ic",
       decision: "go",
@@ -1991,7 +2038,7 @@ function seedGreenfieldGateContract(db: ReturnType<typeof getDb>): void {
     );
     contract.clearGroupIcConditions(db, GF.projectId, contract.DEMO_GROUP_REVIEWER, clock);
     const group = step({
-      entityType: P,
+      entityType: PRJ,
       entityId: GF.projectId,
       gate: "group_ic",
       decision: "go",

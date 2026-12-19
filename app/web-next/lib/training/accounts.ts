@@ -37,9 +37,13 @@ export interface PlannedAccountCheck extends PlannedAccount {
 }
 
 /** Decide collision/action for every planned account without mutating anything. */
-export function assessPlannedAccounts(db: Database, def: TrainingScenarioCatalogEntry): PlannedAccountCheck[] {
+export function assessPlannedAccounts(
+  db: Database,
+  def: TrainingScenarioCatalogEntry,
+  learners = 1,
+): PlannedAccountCheck[] {
   const legacy = legacyFixtureSet();
-  const planned = plannedAccounts(def);
+  const planned = plannedAccounts(def, learners);
   const out: PlannedAccountCheck[] = [];
   for (const account of planned) {
     const user = db.query("SELECT user_id, status FROM app_user WHERE user_id = ?").get(account.user_id) as {
