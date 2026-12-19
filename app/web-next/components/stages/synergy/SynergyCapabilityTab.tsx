@@ -20,6 +20,7 @@ import type { GapHeldStatus, GapNecessity } from "../../../lib/capability-gap.ts
 import { HELD_STATUS_CHIP, NECESSITY_NOTE_CAP, heldStatusLabel, necessityLabel } from "../../../lib/capability-gap.ts";
 import type { SynergyPayload } from "./types.ts";
 import { useLocale, useTranslations } from "next-intl";
+import { LocalizedContentStatus } from "../../LocalizedContentStatus.tsx";
 
 function MissingMark() {const t = useTranslations("stages.s3.synergyCapabilityTab");
   return <span className="status-chip status-amber mt-1" data-testid="missing-mark"><span aria-hidden="true">!</span> {t("missing")}</span>;
@@ -37,7 +38,7 @@ function DraftChip({ basis, sources }: { basis?: string; sources?: Array<{ title
 }
 
 export function SynergyCapabilityTab({ ctx, p: _p }: { ctx: SynergyResultState; p: SynergyPayload }) {const t = useTranslations("stages.s3.synergyCapabilityTab"); const tc = useTranslations("common"); const locale = useLocale();
-  const { tab, canCurate, opportunityId, gapRows, gapBusy, discardDrafts, dismissGapNote, draftGap, saveGap, gapNote, gapDrafts, gapDirty, holdBusy, checkHolding, includeGroup, setIncludeGroup, holdReasons, gapError, updateGapHeld, updateGapRow, setGapRows, newGapCap, setNewGapCap, addGapRow } = ctx;
+  const { tab, canCurate, opportunityId, gapRows, gapBusy, gap, discardDrafts, dismissGapNote, draftGap, saveGap, gapNote, gapDrafts, gapDirty, holdBusy, checkHolding, includeGroup, setIncludeGroup, holdReasons, gapError, updateGapHeld, updateGapRow, setGapRows, newGapCap, setNewGapCap, addGapRow } = ctx;
   const proposePrimary = !gapDirty && gapRows.length === 0;
   const missing = countMissingRequirement(gapRows);
   const draftCount = countDraftFields(gapDrafts);
@@ -57,6 +58,7 @@ export function SynergyCapabilityTab({ ctx, p: _p }: { ctx: SynergyResultState; 
                   <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-1">
                     {t("onlyRequiredCapabilitiesOfItems")}
                   </p>
+                  <LocalizedContentStatus localization={gap?._localization ?? null} />
                   <SectionToolbar
                     title={t("requiredCapabilityLevel")}
                     icon=""

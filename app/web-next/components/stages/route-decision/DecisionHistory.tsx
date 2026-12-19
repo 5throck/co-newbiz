@@ -13,6 +13,7 @@ import { CommitteeSessionRowSummary } from "../../CommitteeSessionRow.tsx";
 import { DECISION_COL_PCT } from "./constants.ts";
 import type { RouteDecisionStageState } from "./useRouteDecision.ts";
 import { useTranslations } from "next-intl";
+import { LocalizedContentStatus } from "../../LocalizedContentStatus.tsx";
 
 type HistoryCtx = Pick<
   RouteDecisionStageState,
@@ -212,6 +213,7 @@ export function DecisionHistory({ ctx, opportunityId }: { ctx: HistoryCtx; oppor
                       {open && (
                         <tr>
                           <td colSpan={8} id={panelId}>
+                            <LocalizedContentStatus localization={d._localization ?? null} />
                             <dl className="text-[length:var(--fs-caption)] space-y-2 m-0">
                               <div>
                                 <dt className="font-semibold">{t("evidenceFullText")}</dt>

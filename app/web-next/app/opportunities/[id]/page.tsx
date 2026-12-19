@@ -44,6 +44,13 @@ interface OpportunityRow {
   route_confirmed?: number | boolean | null;
   status: "identified" | "assessed" | "selected" | "dropped";
   rationale: string | null;
+  _localization?: {
+    requested?: string | null;
+    served?: Record<string, string>;
+    fallbacks?: string[];
+    stale?: string[];
+    provenance?: Record<string, string>;
+  } | null;
   created_by: string;
   created_at: string;
   /** ADR-0197 — the client-request intake linked at the creation seam (null when none). */
@@ -445,6 +452,7 @@ export function OpportunityDetail() {
             {renderMarkers(opp.rationale, trRoot)}
           </p>
         )}
+        <LocalizedContentStatus localization={opp._localization ?? null} />
         {/* 매력도 평가·재평가 컨트롤 — S2 퍼널 행과 공용 (AttractivenessReEvaluate) */}
         <AttractivenessReEvaluate
           opportunityId={id}

@@ -36,14 +36,12 @@ import {
 } from "../../../../../lib/entry-market.ts";
 import { compareAnchorScope, anchorScopeConfidenceNote } from "../../../../../lib/anchor-scope.ts";
 import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
-import { overlayEntryMarketRow, overlayEntryMarketStepRow } from "../../../../../lib/localization/s5-s7.ts";
+import { loadCurrentLocalizedRows, overlayLocalized } from "../../../../../lib/localization/read.ts";
 import {
   replaceLocalizedSourceRows,
   insertLocalizedSourceRows,
 } from "../../../../../lib/localization/source-writes.ts";
 import { enqueueEagerLocalizationJobs } from "../../../../../lib/localization/enqueue.ts";
-import type { LocalizationMetadata } from "../../../../../lib/localization/read.ts";
-import type { Locale } from "../../../../../i18n/config.ts";
 import { checkSegmentReferences } from "../../../../../lib/market-sizing.ts";
 import {
   readSizingEffectiveScope,
@@ -117,56 +115,6 @@ function lastValidSegmentVersion(
   return null;
 }
 
-type EntryMarketRowRef = { id: string; market_brief: string | null };
-
-function entryMarketRef(db: ReturnType<typeof getDb>, opportunityId: string): EntryMarketRowRef | undefined {
-  return db.query("SELECT id, market_brief FROM entry_market WHERE opportunity_id = ?").get(opportunityId) as
-    | EntryMarketRowRef
-    | undefined;
-}
-
-function stepRowsOf(db: ReturnType<typeof getDb>, entryMarketId: string): Array<{ id: string; note: string | null }> {
-  return db
-    .query("SELECT id, note FROM entry_market_step WHERE entry_market_id = ? ORDER BY seq")
-    .all(entryMarketId) as Array<{ id: string; note: string | null }>;
-}
-
-/** Overlay `entry_market.market_brief` and every `entry_market_step.note`
- * (table rows only; legacy frozen JSON chains have no row ids to overlay). */
-function overlayEntryMarketDerivation(
-  db: ReturnType<typeof getDb>,
-  opportunityId: string,
-  locale: Locale,
-  derivation: EntryMarketDerivation | null,
-  recordBrief: string | null | undefined,
-): {
-  marketBrief: string | null;
-  derivation: EntryMarketDerivation | null;
-  marketLocalization: LocalizationMetadata | undefined;
-} {
-  const ref = entryMarketRef(db, opportunityId);
-  let marketBrief = recordBrief ?? null;
-  let marketLocalization: LocalizationMetadata | undefined;
-  if (ref) {
-    const overlaid = overlayEntryMarketRow({ market_brief: ref.market_brief ?? null }, ref.id, locale, db);
-    marketBrief = overlaid.market_brief ?? null;
-    marketLocalization = overlaid._localization;
-  }
-  if (!derivation) return { marketBrief, derivation: null, marketLocalization };
-  const rows = ref ? stepRowsOf(db, ref.id) : [];
-  const steps = derivation.steps.map((step, index) => {
-    const row = rows[index];
-    if (!row || typeof step.note !== "string" || step.note.trim() === "") return step;
-    const overlaid = overlayEntryMarketStepRow({ note: step.note }, row.id, locale, db);
-    return {
-      ...step,
-      note: overlaid.note ?? step.note,
-      _localization: overlaid._localization,
-    } as EntryMarketDerivation["steps"][number] & { _localization?: LocalizationMetadata };
-  });
-  return { marketBrief, derivation: { ...derivation, steps }, marketLocalization };
-}
-
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
@@ -189,6 +137,31 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const legacyAnchor = { market_size_krw_m: row.market_size_krw_m ?? null, growth_rate: row.growth_rate ?? null };
   const record = readEntryMarketRecord(db, id);
   const fx = readFx(db, id);
+  // ADR-0230 / design 2026-12-19-multilingual-coverage §8 S2: overlay the
+  // entry-market aggregate brief from localized_content in the request locale.
+  const entryMarketRow = db.query("SELECT id, market_brief FROM entry_market WHERE opportunity_id = ?").get(id) as
+    | { id: string; market_brief: string | null }
+    | undefined;
+  // Manifest table_row entity id is entry_market.id; tolerate callers that keyed
+  // the localized rows by the owning opportunity id when the table row has none.
+  const entryMarketEntityId = entryMarketRow
+    ? loadCurrentLocalizedRows(db, "entry_market", entryMarketRow.id).length > 0 ||
+      loadCurrentLocalizedRows(db, "entry_market", id).length === 0
+      ? entryMarketRow.id
+      : id
+    : null;
+  const marketOverlay =
+    entryMarketRow && entryMarketEntityId
+      ? overlayLocalized(
+          { market_brief: entryMarketRow.market_brief },
+          "entry_market",
+          entryMarketEntityId,
+          outputLocale,
+          { db },
+        )
+      : null;
+  const localizedMarketBrief = marketOverlay?.market_brief ?? record?.market_brief ?? null;
+  const marketLocalization = marketOverlay?._localization ?? null;
   const additive = { scope_set: scopeSet, scope_unit_basis: scopeUnitBasis, legacy_anchor: legacyAnchor };
   const linked = readSizingLink(db, id);
   if (!linked?.link) {
@@ -199,14 +172,13 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     );
     try {
       const body = (await res.json()) as { data: unknown; error: unknown };
-      const overlaid = overlayEntryMarketDerivation(db, id, outputLocale as Locale, null, record?.market_brief ?? null);
       body.data = {
         ...additive,
-        market_brief: overlaid.marketBrief,
-        ...(overlaid.marketLocalization ? { _localization: overlaid.marketLocalization } : {}),
+        market_brief: localizedMarketBrief,
         currency: record?.currency ?? null,
         growth_rate: record?.growth_rate ?? null,
         fx,
+        ...(marketLocalization ? { _localization: marketLocalization } : {}),
       };
       return NextResponse.json(body, { status: 409 });
     } catch {
@@ -218,6 +190,37 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     derivation = readChain(db, id);
   } catch (_err) {
     derivation = null;
+  }
+  // Entry-market step rows carry their own ids (manifest table_row entity
+  // `entry_market_step`); overlay each step note and keep its metadata.
+  if (derivation) {
+    const stepIds = entryMarketRow
+      ? (db
+          .query("SELECT id FROM entry_market_step WHERE entry_market_id = ? ORDER BY seq")
+          .all(entryMarketRow.id) as Array<{ id: string }>)
+      : [];
+    derivation = {
+      ...derivation,
+      steps: derivation.steps.map((step, i) => {
+        const stepRow = stepIds[i];
+        if (!stepRow) return step;
+        const overlaidStep = overlayLocalized(
+          { note: (step as { note?: string | null }).note ?? null },
+          "entry_market_step",
+          stepRow.id,
+          outputLocale,
+          { db },
+        );
+        const note = typeof overlaidStep.note === "string" ? overlaidStep.note : (step as { note?: string }).note;
+        const meta = overlaidStep._localization;
+        const hasMeta = meta && (Object.keys(meta.served).length > 0 || meta.fallbacks.length > 0);
+        return {
+          ...step,
+          ...(note !== undefined ? { note } : {}),
+          ...(hasMeta ? { _localization: meta } : {}),
+        };
+      }),
+    };
   }
   let computed = null;
   if (derivation && linked.reference?.anchor_value_krw_m != null) {
@@ -305,21 +308,13 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
               : null,
         }
       : null;
-  const overlaid = overlayEntryMarketDerivation(
-    db,
-    id,
-    outputLocale as Locale,
-    derivation,
-    record?.market_brief ?? null,
-  );
   return ok(
     {
       link: linked.link,
       reference: linked.reference,
       link_provenance: linked.link_provenance,
       newer_version_available: linked.newer_version_available,
-      derivation: overlaid.derivation,
-      ...(overlaid.marketLocalization ? { _localization: overlaid.marketLocalization } : {}),
+      derivation,
       computed,
       scope_flag: scopeFlag,
       confidence: {
@@ -331,11 +326,12 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       scope_set: additive.scope_set,
       scope_unit_basis: additive.scope_unit_basis,
       legacy_anchor: additive.legacy_anchor,
-      // ADR-0181 additive record inputs:
-      market_brief: overlaid.marketBrief,
+      // ADR-0181 additive record inputs (narrative overlaid in request locale):
+      market_brief: localizedMarketBrief,
       currency: record?.currency ?? null,
       growth_rate: record?.growth_rate ?? null,
       fx,
+      ...(marketLocalization ? { _localization: marketLocalization } : {}),
       matrix_regions: readSizingRegions(payloadRow?.payload ?? null),
       matrix_segments: readSizingSegments(payloadRow?.payload ?? null),
       region_trends: regionTrends,
@@ -369,7 +365,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
   }
   const { id } = await params;
   const db = getDb();
-  const outputLocale = (await resolveRequestLocale(request, ctx, { db })) as Locale;
+  const outputLocale = await resolveRequestLocale(request, ctx, { db });
   const row = db.query("SELECT id FROM opportunity WHERE id = ?").get(id);
   if (!row) return notFound();
   const linked = readSizingLink(db, id);
@@ -526,19 +522,23 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     }
     if (Object.keys(meta).length > 0) writeEntryMarketMeta(db, id, meta, ctx.userId, at);
     if (fxRows) writeFx(db, id, fxRows, ctx.userId, at);
-    const ref = entryMarketRef(db, id);
-    if (ref && meta.market_brief !== undefined && meta.market_brief !== null) {
+    const emRef = db.query("SELECT id, market_brief FROM entry_market WHERE opportunity_id = ?").get(id) as
+      | { id: string; market_brief: string | null }
+      | undefined;
+    if (emRef && meta.market_brief !== undefined && meta.market_brief !== null) {
       replaceLocalizedSourceRows(db, {
         entityType: "entry_market",
-        entityId: ref.id,
+        entityId: emRef.id,
         payload: { market_brief: meta.market_brief },
         locale: outputLocale,
         createdBy: ctx.userId,
         createdAt: at,
       });
     }
-    if (touchesChain && steps !== null && ref) {
-      const rows = stepRowsOf(db, ref.id);
+    if (touchesChain && steps !== null && emRef) {
+      const rows = db
+        .query("SELECT id, note FROM entry_market_step WHERE entry_market_id = ? ORDER BY seq")
+        .all(emRef.id) as Array<{ id: string; note: string | null }>;
       for (const sr of rows) {
         if (typeof sr.note !== "string" || sr.note.trim() === "") continue;
         insertLocalizedSourceRows(db, {
@@ -560,11 +560,13 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     });
   })();
   try {
-    const ref = entryMarketRef(db, id);
-    if (ref && meta.market_brief) {
+    const emRef = db.query("SELECT id, market_brief FROM entry_market WHERE opportunity_id = ?").get(id) as
+      | { id: string; market_brief: string | null }
+      | undefined;
+    if (emRef && meta.market_brief) {
       enqueueEagerLocalizationJobs(db, {
         entityType: "entry_market",
-        entityId: ref.id,
+        entityId: emRef.id,
         sourceLocale: outputLocale,
         createdBy: ctx.userId,
       });
@@ -585,10 +587,9 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
   }
 
   const derivation = touchesChain ? readChain(db, id) : undefined;
-  const overlaidPut = overlayEntryMarketDerivation(db, id, outputLocale, derivation ?? null, null);
   const computed =
-    overlaidPut.derivation && linked.reference?.anchor_value_krw_m != null
-      ? computeEntryMarketChain(linked.reference.anchor_value_krw_m, overlaidPut.derivation.steps)
+    derivation && linked.reference?.anchor_value_krw_m != null
+      ? computeEntryMarketChain(linked.reference.anchor_value_krw_m, derivation.steps)
       : null;
-  return ok({ derivation: overlaidPut.derivation ?? null, computed }, 200);
+  return ok({ derivation: derivation ?? null, computed }, 200);
 }

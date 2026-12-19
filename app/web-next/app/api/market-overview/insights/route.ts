@@ -8,6 +8,10 @@ import { ok } from "../../../../lib/envelope.ts";
 import { acceptedCalibrationDrivers } from "../../../../lib/market-calibration.ts";
 import { isSyntheticSizing } from "../../../../lib/synthetic-value.ts";
 import { classifyStoredVersionGrounding } from "../../../../lib/s1-grounding.ts";
+import { resolveRequestLocale } from "../../../../lib/request-locale.ts";
+import { overlayLocalized } from "../../../../lib/localization/read.ts";
+import { localizeProseDeep } from "../../../../lib/localization/server-prose.ts";
+import type { Locale } from "../../../../i18n/config.ts";
 
 export async function GET(request: Request) {
   const auth = authenticate(request);
@@ -15,6 +19,7 @@ export async function GET(request: Request) {
   const denied = requireBusinessActor(auth.auth, "read");
   if (denied) return denied;
   const db = getDb();
+  const locale = await resolveRequestLocale(request, auth.auth, { db });
 
   // 산업당 최신 완료 analysis만 (가치사슬 연계 재분석이 analysis 행을 추가로
   // 만들어도 같은 산업이 중복 노출되지 않게 한다 — dedupe는 질의에서 하고,
@@ -23,7 +28,7 @@ export async function GET(request: Request) {
     .query(
       `SELECT a.id, a.completed_at,
               i.id AS industry_id, i.name_ko, i.ksic_code,
-              v.payload, v.version_no
+              v.id AS version_id, v.payload, v.version_no
        FROM market_sizing_analysis a
        JOIN md_industry i ON i.id = a.industry_id
        JOIN market_sizing_version v ON v.analysis_id = a.id
@@ -42,6 +47,7 @@ export async function GET(request: Request) {
     industry_id: string;
     name_ko: string;
     ksic_code: string | null;
+    version_id: string;
     payload: string;
     version_no: number;
   }>;
@@ -87,10 +93,18 @@ export async function GET(request: Request) {
     };
     let matrix: MatrixShape | null = null;
     let synthetic = false;
+    let localization: unknown = null;
     try {
       const parsed = JSON.parse(r.payload) as { matrix?: MatrixShape; stepSummaries?: Array<{ source?: string }> };
-      matrix = parsed.matrix ?? null;
-      synthetic = isSyntheticSizing(parsed.stepSummaries);
+      // ADR-0230 / design 2026-12-19-multilingual-coverage §8 S1: overlay the
+      // stored market_sizing_version narrative before projecting the insight.
+      const overlaid = localizeProseDeep(
+        overlayLocalized(parsed, "market_sizing_version", r.version_id, locale as Locale, { db }),
+        locale,
+      );
+      localization = (overlaid as { _localization?: unknown })._localization ?? null;
+      matrix = (overlaid.matrix as MatrixShape | undefined) ?? null;
+      synthetic = isSyntheticSizing(overlaid.stepSummaries);
     } catch {
       matrix = null;
     }
@@ -103,6 +117,7 @@ export async function GET(request: Request) {
       ksic_code: r.ksic_code,
       completed_at: r.completed_at,
       version_no: r.version_no,
+      ...(localization ? { _localization: localization } : {}),
       bottom_up_cagr_pct: bottomUp,
       synthetic,
       // escalated_cagr_pct 필드는 제거되었다 (design 2026-11-13-calibration-

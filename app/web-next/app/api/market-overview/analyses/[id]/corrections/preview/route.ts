@@ -9,13 +9,15 @@
 // 비활성화한다(§5.5 규칙 3).
 import { buildCorrection } from "../../../../../../../lib/sizing-correction.ts";
 import { prepareCorrection } from "../../../../../../../lib/sizing-correction-request.ts";
+import { resolveRequestLocale } from "../../../../../../../lib/request-locale.ts";
 import { fail, ok } from "../../../../../../../lib/envelope.ts";
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const prep = await prepareCorrection(request, params);
   if (!prep.ok) return prep.response;
+  const locale = await resolveRequestLocale(request, { userId: prep.base.userId }, { db: prep.base.db });
 
-  const result = buildCorrection(prep.base.payload, prep.base.request);
+  const result = buildCorrection(prep.base.payload, prep.base.request, locale);
   if (!result.ok) return fail(400, result.code, result.message, result.details);
 
   return ok(result.outcome.preview, 200, {

@@ -10,6 +10,7 @@ import { resolveRequestLocale } from "../../../lib/request-locale.ts";
 import { resolveOutputLocale, stageText } from "../../../lib/stage-prose.ts";
 import { replaceLocalizedSourceRows } from "../../../lib/localization/source-writes.ts";
 import { enqueueEagerLocalizationJobs } from "../../../lib/localization/enqueue.ts";
+import { overlayLocalized } from "../../../lib/localization/read.ts";
 
 import { ulid } from "../../../../../db/lib/ulid.ts";
 import { authenticate, requireBusinessActor } from "../../../lib/auth.ts";
@@ -43,7 +44,9 @@ export async function GET(request: Request) {
   // promotion (e.g. the S4 "검토/안건 선택" picker) — genuinely deleted
   // opportunities (no project_id) still never resurface anywhere.
   const includePromoted = url.searchParams.get("includePromoted") === "1";
-  const rows = getDb()
+  const db = getDb();
+  const locale = await resolveRequestLocale(request, auth.auth, { db });
+  const rows = db
     .query(
       `SELECT id, project_id, name, market_scope, industry_id, value_chain_node, market_size_krw_m,
               growth_rate, attractiveness_score, synergy_score, synergy_rationale, synergy_score_confirmed_at, status, rationale,
@@ -62,8 +65,14 @@ export async function GET(request: Request) {
          AND (? IS NULL OR project_id = ?)
        ORDER BY created_at DESC`,
     )
-    .all(includePromoted ? 1 : 0, status, status, projectId, projectId);
-  return ok(rows, 200, { count: (rows as unknown[]).length });
+    .all(includePromoted ? 1 : 0, status, status, projectId, projectId) as Array<Record<string, unknown>>;
+  // ADR-0230 / design 2026-19-multilingual-coverage §8 S2: overlay the
+  // opportunity narrative fields from localized_content in the request locale.
+  const localized = rows.map((row) => {
+    const overlaid = overlayLocalized(row, "opportunity", String(row.id), locale, { db });
+    return overlaid;
+  });
+  return ok(localized, 200, { count: localized.length });
 }
 
 export async function POST(request: Request) {

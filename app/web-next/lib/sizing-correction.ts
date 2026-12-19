@@ -121,14 +121,10 @@ export type CorrectionResult =
 
 const isFiniteNumber = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 
-const KIND_LABEL: Record<MatrixCorrectionChange["kind"], string> = {
-  anchor: catalogText("ko", "components.sizingCorrection.kind.anchor"),
-  weight: catalogText("ko", "components.sizingCorrection.kind.weight"),
-  mix: catalogText("ko", "components.sizingCorrection.kind.mix"),
-  cagr: catalogText("ko", "components.sizingCorrection.kind.cagr"),
-  band: catalogText("ko", "components.sizingCorrection.kind.band"),
-  band_remove: catalogText("ko", "components.sizingCorrection.kind.band_remove"),
-};
+/** Localized kind label (deterministic prose follows the request locale). */
+function kindLabel(kind: MatrixCorrectionChange["kind"], locale = "ko"): string {
+  return catalogText(locale, `components.sizingCorrection.kind.${kind}`);
+}
 
 /** English label for the developer-facing error prose (`errors.codes.*` localizes the copy). */
 const KIND_LABEL_EN: Record<MatrixCorrectionChange["kind"], string> = {
@@ -158,28 +154,28 @@ const shown = (v: number | undefined, kind: MatrixCorrectionChange["kind"]): str
 };
 
 /** 변경 하나를 사람이 읽는 한 조각으로 — changelog·권역 노트가 같은 표기를 쓴다. */
-function changePart(c: MatrixCorrectionChange): string {
+function changePart(c: MatrixCorrectionChange, locale = "ko"): string {
   // 제거는 "무엇이 없어졌나"를 적는다 — 뒤에 오는 값이 없으므로 화살표를 쓰지 않는다.
   if (c.kind === "band_remove" && c.band) {
-    return `${c.region}/${c.segment} ${KIND_LABEL.band_remove} ${rate(c.band.from.down)}~${rate(c.band.from.up)}`;
+    return `${c.region}/${c.segment} ${kindLabel("band_remove", locale)} ${rate(c.band.from.down)}~${rate(c.band.from.up)}`;
   }
   if (c.kind === "band" && c.band?.to) {
-    return `${c.region}/${c.segment} ${KIND_LABEL.band} ${rate(c.band.from.down)}~${rate(c.band.from.up)} → ${rate(c.band.to.down)}~${rate(c.band.to.up)}`;
+    return `${c.region}/${c.segment} ${kindLabel("band", locale)} ${rate(c.band.from.down)}~${rate(c.band.from.up)} → ${rate(c.band.to.down)}~${rate(c.band.to.up)}`;
   }
   const where =
     c.kind === "weight" ? `${c.region} ` : c.kind === "mix" || c.kind === "cagr" ? `${c.region}/${c.segment} ` : "";
-  return `${where}${KIND_LABEL[c.kind]} ${shown(c.from, c.kind)} → ${shown(c.to, c.kind)}`;
+  return `${where}${kindLabel(c.kind, locale)} ${shown(c.from, c.kind)} → ${shown(c.to, c.kind)}`;
 }
 
 /** 권역 근거 열에 붙는 조각 — 권역 이름은 그 행이 이미 말하므로 뺀다. */
-function notePart(c: MatrixCorrectionChange): string {
+function notePart(c: MatrixCorrectionChange, locale = "ko"): string {
   if (c.kind === "band_remove" && c.band) {
-    return `${KIND_LABEL.band_remove} ${c.segment} ${rate(c.band.from.down)}~${rate(c.band.from.up)}`;
+    return `${kindLabel("band_remove", locale)} ${c.segment} ${rate(c.band.from.down)}~${rate(c.band.from.up)}`;
   }
   if (c.kind === "band" && c.band?.to) {
-    return `${KIND_LABEL.band} ${c.segment} ${rate(c.band.from.down)}~${rate(c.band.from.up)} → ${rate(c.band.to.down)}~${rate(c.band.to.up)}`;
+    return `${kindLabel("band", locale)} ${c.segment} ${rate(c.band.from.down)}~${rate(c.band.from.up)} → ${rate(c.band.to.down)}~${rate(c.band.to.up)}`;
   }
-  return `${KIND_LABEL[c.kind]} ${c.segment ? `${c.segment} ` : ""}${shown(c.from, c.kind)} → ${shown(c.to, c.kind)}`;
+  return `${kindLabel(c.kind, locale)} ${c.segment ? `${c.segment} ` : ""}${shown(c.from, c.kind)} → ${shown(c.to, c.kind)}`;
 }
 
 /**
@@ -194,9 +190,17 @@ function notePart(c: MatrixCorrectionChange): string {
 function renormalizedPart(
   c: MatrixCorrectionChange,
   x: { region: string; segment?: string; from: number; to: number },
+  locale = "ko",
 ): string {
-  const label = c.kind === "mix" ? `${KIND_LABEL.mix} ${x.segment ?? ""}`.trim() : KIND_LABEL.weight;
-  return `재정규화로 ${label} ${shown(x.from, c.kind)} → ${shown(x.to, c.kind)} (${c.region} ${KIND_LABEL[c.kind]} 보정)`;
+  const label =
+    c.kind === "mix" ? `${kindLabel("mix", locale)} ${x.segment ?? ""}`.trim() : kindLabel("weight", locale);
+  return catalogText(locale, "components.sizingCorrection.prose.renormalizedNote", {
+    label,
+    from: shown(x.from, c.kind),
+    to: shown(x.to, c.kind),
+    region: c.region ?? "",
+    kind: kindLabel(c.kind, locale),
+  });
 }
 
 /**
@@ -584,9 +588,19 @@ function buildChangeRecord(
 
 /** §5.6 — 보정된 권역의 근거 열에 기계 노트를 덧붙인다. 문장이 보정 전 숫자를
  *  설명한 채 남으면 "텍스트와 숫자가 어긋나는" 결함이 한 층 위에서 재현된다. */
-function appendRegionNote(adjustment: ProseValue, parts: string[], date: string, reason: string): string {
+function appendRegionNote(
+  adjustment: ProseValue,
+  parts: string[],
+  date: string,
+  reason: string,
+  locale = "ko",
+): string {
   const base = typeof adjustment === "string" ? adjustment : legacyKoText(adjustment.code, adjustment.params);
-  return `${base} 사람 보정: ${parts.join(", ")} (${date}) — ${reason}`;
+  return `${base} ${catalogText(locale, "components.sizingCorrection.prose.appendRegionNote", {
+    parts: parts.join(", "),
+    date,
+    reason,
+  })}`;
 }
 
 const regionTotals = (
@@ -669,7 +683,7 @@ export function buildCorrection(payloadIn: CorrectionPayload, req: CorrectionReq
   for (const c of changeRecord) {
     for (const x of c.renormalized ?? []) {
       const list = movedNotes.get(x.region) ?? [];
-      list.push(renormalizedPart(c, x));
+      list.push(renormalizedPart(c, x, locale));
       movedNotes.set(x.region, list);
     }
   }
@@ -684,8 +698,11 @@ export function buildCorrection(payloadIn: CorrectionPayload, req: CorrectionReq
     };
     // §5.6 — 사람이 실제 수치를 넣은 권역은 더 폴백이 아니다("user").
     if (touched.has(r.code)) next.valueOrigin = "user";
-    const parts = [...changeRecord.filter((c) => c.region === r.code).map(notePart), ...(movedNotes.get(r.code) ?? [])];
-    if (parts.length) next.adjustment = appendRegionNote(r.adjustment ?? "", parts, date, req.reason);
+    const parts = [
+      ...changeRecord.filter((c) => c.region === r.code).map((c) => notePart(c, locale)),
+      ...(movedNotes.get(r.code) ?? []),
+    ];
+    if (parts.length) next.adjustment = appendRegionNote(r.adjustment ?? "", parts, date, req.reason, locale);
     return next;
   });
   // 3) 퇴화 재판정 — 파이프라인과 같은 입력(잔여 분배 앞의 도출값).
@@ -734,7 +751,10 @@ export function buildCorrection(payloadIn: CorrectionPayload, req: CorrectionReq
     } else {
       externalReferenceMatch = undefined;
       if (citedIndex >= 0) anchorSources.splice(citedIndex, 1);
-      citationNote = ` 보정: 외부 참조 인용 해제(규모 격차 ${formatPct(deviation, { unit: "percent" })} > ±${pctPoints(ANCHOR_CITATION_TOLERANCE_PCT, { unit: "percent" })})`;
+      citationNote = catalogText(locale, "components.sizingCorrection.prose.citationReleased", {
+        deviation: formatPct(deviation, { unit: "percent", locale }),
+        tolerance: pctPoints(ANCHOR_CITATION_TOLERANCE_PCT, { unit: "percent", locale }),
+      });
     }
   }
 
@@ -777,9 +797,13 @@ export function buildCorrection(payloadIn: CorrectionPayload, req: CorrectionReq
     changes: changeRecord,
   };
 
-  const changelog =
-    `v${req.new_version_no} — 사람 보정 ${changeRecord.length}건(by ${req.by}, ${date}): ` +
-    changeRecord.map(changePart).join("; ");
+  const changelog = catalogText(locale, "components.sizingCorrection.prose.changelog", {
+    version: req.new_version_no,
+    count: changeRecord.length,
+    by: req.by,
+    date,
+    changes: changeRecord.map((c) => changePart(c, locale)).join("; "),
+  });
 
   const anchorNext: SizingMatrix["anchor"] = { ...base.anchor, total: applied.anchorTotal, sources: anchorSources };
   if (externalReferenceMatch) anchorNext.externalReferenceMatch = externalReferenceMatch;
@@ -871,18 +895,24 @@ export function buildCorrection(payloadIn: CorrectionPayload, req: CorrectionReq
     };
   }
   const sections = sectionScope.sections;
-  const remedy = "입력(앵커·가중치·믹스·CAGR)을 조정해 다시 제출하세요 — 서버는 셀을 대신 고치지 않습니다.";
+  const remedy = catalogText(locale, "components.sizingCorrection.prose.remedy");
 
   // 7) 페이로드 — 요약·스코프는 유지하고 기계 사실만 덧붙인다(§5.3b).
   const stepSummaries = (payloadIn.stepSummaries ?? []).map((s) => ({ ...s }));
   if (unpinned) {
-    const fact = ` 사람 보정 v${req.new_version_no}: 고정 해제(unpin) — 사유: ${req.reason}`;
+    const fact = catalogText(locale, "components.sizingCorrection.prose.unpinFact", {
+      version: req.new_version_no,
+      reason: req.reason,
+    });
     for (const step of [3, 4, 5]) {
       const row = stepSummaries.find((s) => s.step === step);
       if (row) row.summary += fact;
     }
   }
-  const factSuffix = ` 사람 보정 v${req.new_version_no}: ${changeRecord.map(changePart).join("; ")} — 입력만 바꾸고 전부 재계산(정합 점검 통과 시 저장).`;
+  const factSuffix = catalogText(locale, "components.sizingCorrection.prose.factSuffix", {
+    version: req.new_version_no,
+    changes: changeRecord.map((c) => changePart(c, locale)).join("; "),
+  });
   for (const step of [3, 4, 5]) {
     const row = stepSummaries.find((s) => s.step === step);
     if (row) row.summary += factSuffix;
@@ -897,7 +927,7 @@ export function buildCorrection(payloadIn: CorrectionPayload, req: CorrectionReq
   // 정확한 필드만 담으므로 표시는 서술 옆에 둔다 — 재생성은 다음 재분석의 일).
   if (externalForecast && (externalForecast.gapAnalysis || externalForecast.newDrivers?.length)) {
     const row = stepSummaries.find((s) => s.step === 5);
-    if (row) row.summary += " 외부 격차 서술은 보정 전 생성 — 다음 재분석에서 다시 생성됩니다.";
+    if (row) row.summary += catalogText(locale, "components.sizingCorrection.prose.gapNarrativePreCorrection");
   }
   const scope = {
     regions: positiveWeightRegions(regions),
@@ -909,6 +939,11 @@ export function buildCorrection(payloadIn: CorrectionPayload, req: CorrectionReq
     matrix: { ...matrix, scope },
     stepSummaries,
     scope,
+    // Source locale of the new version — the requester's resolved locale.
+    meta: {
+      ...(payloadIn.meta && typeof payloadIn.meta === "object" ? (payloadIn.meta as Record<string, unknown>) : {}),
+      outputLocale: locale,
+    },
   };
 
   // 8) 미리보기 (§5.5) — 같은 계산에서 나온다.

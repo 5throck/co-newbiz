@@ -17,6 +17,10 @@ import { notSelectedResponse } from "../../../../../lib/selected-guard.ts";
 import { route } from "../../../../../lib/route.ts";
 import { recordHumanFinalForStageArtifacts } from "../../../../../lib/review/human-final.ts";
 import { resolveS1Reference, s1ReferenceSummary } from "../../../../../lib/s1-reference.ts";
+import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
+import { overlayLocalized } from "../../../../../lib/localization/read.ts";
+import type { RouteDecisionRead } from "../../../../../../../db/repositories/route-decision.repository.ts";
+import type { Locale } from "../../../../../i18n/config.ts";
 
 const TRACKS = ["greenfield", "brownfield"] as const;
 const GF_SUB = ["existing_business_rbd", "intra_venture"] as const;
@@ -78,6 +82,7 @@ export const GET = route(async (request: Request, { params }: { params: Promise<
   }
   const { id } = await params;
   const db = getDb();
+  const locale = await resolveRequestLocale(request, auth.auth, { db });
   const opp = db.query("SELECT id, name, status FROM opportunity WHERE id = ?").get(id) as {
     id: string;
     name: string;
@@ -86,10 +91,57 @@ export const GET = route(async (request: Request, { params }: { params: Promise<
   if (!opp) return notFound();
   const decisions = listRouteDecisionsWithScores(id);
   const draft = getDraftRouteDecision(id);
+  // ADR-0230 / design 2026-12-19-multilingual-coverage §8 S4: overlay the
+  // recorded decision rationale/alternatives and per-score evidence_note from
+  // localized_content in the request locale.
+  const localizeDecision = (decision: RouteDecisionRead) => {
+    const overlaid = overlayLocalized(
+      {
+        rationale: decision.rationale,
+        alternatives_considered: decision.alternatives_considered,
+      },
+      "route_decision",
+      decision.id,
+      locale as Locale,
+      { db },
+    );
+    const scores = decision.scores.map((score) => {
+      const overlaidScore = overlayLocalized(
+        { evidence_note: score.evidence_note },
+        "route_decision_score",
+        score.id,
+        locale as Locale,
+        { db },
+      );
+      const meta = overlaidScore._localization;
+      const hasMeta = meta && (Object.keys(meta.served).length > 0 || meta.fallbacks.length > 0);
+      return {
+        ...score,
+        evidence_note: overlaidScore.evidence_note,
+        ...(hasMeta ? { _localization: meta } : {}),
+      };
+    });
+    const decisionMeta = overlaid._localization;
+    const hasDecisionMeta =
+      decisionMeta && (Object.keys(decisionMeta.served).length > 0 || decisionMeta.fallbacks.length > 0);
+    return {
+      ...decision,
+      rationale: overlaid.rationale,
+      alternatives_considered: overlaid.alternatives_considered,
+      scores,
+      ...(hasDecisionMeta ? { _localization: decisionMeta } : {}),
+    };
+  };
+  const localizedDecisions = decisions.map(localizeDecision);
+  const localizedDraft = draft ? localizeDecision(draft) : null;
   const s1Ref = resolveS1Reference(db, id, { purpose: "industry_market" });
-  return ok({ opportunity: opp, decisions, draft, s1_reference: s1ReferenceSummary(s1Ref) }, 200, {
-    count: decisions.length,
-  });
+  return ok(
+    { opportunity: opp, decisions: localizedDecisions, draft: localizedDraft, s1_reference: s1ReferenceSummary(s1Ref) },
+    200,
+    {
+      count: localizedDecisions.length,
+    },
+  );
 });
 
 export const POST = route(async (request: Request, { params }: { params: Promise<{ id: string }> }) => {

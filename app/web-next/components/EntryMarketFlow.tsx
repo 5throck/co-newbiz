@@ -60,6 +60,10 @@ interface FlowStatusResponse {
   legacy_anchor: LegacyAnchor | null;
   // ADR-0181 additive record inputs:
   market_brief: string | null;
+  currency: string | null;
+  growth_rate: number | null;
+  fx: Array<{ currency: string; rate: number; volatility: number | null; set_by: string; set_at: string }>;
+  /** Read-path localization metadata for the entry-market aggregate brief / steps. */
   _localization?: {
     requested?: string | null;
     served?: Record<string, string>;
@@ -67,9 +71,6 @@ interface FlowStatusResponse {
     stale?: string[];
     provenance?: Record<string, string>;
   } | null;
-  currency: string | null;
-  growth_rate: number | null;
-  fx: Array<{ currency: string; rate: number; volatility: number | null; set_by: string; set_at: string }>;
   matrix_regions: Array<{ code: string; label: string; weight: number }>;
   matrix_segments: Array<{ code: string; label: string }>;
   region_trends: Array<{
@@ -350,8 +351,8 @@ export function EntryMarketFlow({ opportunityId, canAct }: { opportunityId: stri
       {/* S1 baseline status (design 2026-12-15-s2-s1-version-linkage-design D-5/D-11):
           Phase 1 read-only chip/stale banner/impact diff. */}
       <S1ReferenceBanner data={s1Reference} className="mb-2" />
+      <LocalizedContentStatus localization={flow?._localization ?? null} />
 
-      <LocalizedContentStatus localization={flow?._localization} />
       {/* Persistent card-header status strip (design §5.1/§5.5) - the single
           place the anchor-in-force appears; visible in every tab. */}
       <div

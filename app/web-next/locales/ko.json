@@ -4873,6 +4873,10 @@
         "synergy_area_out": "S3 시너지 영역에서 도출",
         "manual": "직접 입력"
       },
+      "seed": {
+        "requiredNote": "S2 비즈니스 모델 스케치 requiredCapabilities에서 도출",
+        "internalAssessmentNote": "내부(자사 단독) 역량 평가는 추후 보강 예정 — 현재 보유 판정 근거는 그룹/계열사 프로필 기준입니다."
+      },
       "coverage": {
         "note": "필요 역량 {total}건 중 판정 {evaluated}건 — 보유율 {coverage}, 필수 충족율 {essential}",
         "none": "필요 역량 {total, plural, other {#}}건 모두 미판정 — 충족도 팩터 미반영"
@@ -6306,6 +6310,16 @@
       "error": {
         "incompleteMatrix": "기준 버전의 매트릭스 구조가 온전하지 않습니다.",
         "invalidAnchor": "기준 버전의 앵커가 유효하지 않습니다."
+      },
+      "prose": {
+        "renormalizedNote": "재정규화로 {label} {from} → {to} ({region} {kind} 보정)",
+        "appendRegionNote": "사람 보정: {parts} ({date}) — {reason}",
+        "changelog": "v{version} — 사람 보정 {count}건(by {by}, {date}): {changes}",
+        "unpinFact": " 사람 보정 v{version}: 고정 해제(unpin) — 사유: {reason}",
+        "factSuffix": " 사람 보정 v{version}: {changes} — 입력만 바꾸고 전부 재계산(정합 점검 통과 시 저장).",
+        "citationReleased": " 보정: 외부 참조 인용 해제(규모 격차 {deviation} > ±{tolerance})",
+        "gapNarrativePreCorrection": " 외부 격차 서술은 보정 전 생성 — 다음 재분석에서 다시 생성됩니다.",
+        "remedy": "입력(앵커·가중치·믹스·CAGR)을 조정해 다시 제출하세요 — 서버는 셀을 대신 고치지 않습니다."
       }
     },
     "ddChecklistTailor": {
