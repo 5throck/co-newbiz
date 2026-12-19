@@ -12,6 +12,10 @@ lang_reason: source-material
 
 Korean appears only as UI labels and page names in backticks; prose is English. The wiki itself (`docs/wiki/ko/`) is a Korean locale zone.
 
+> **Amendment note (2026-12-19)**:
+> - **Multilingual locale trees**: the Korean-only locale zone is superseded by `docs/designs/2026-12-19-multilingual-coverage-design.md` / ADR-0236 — the wiki becomes checked-in locale trees `docs/wiki/{ko,en,ja}` with shared canonical ASCII page ids, locale-aware projection/API/viewer and localized labels; `docs/wiki/ko` stays the canonical original.
+> - **Sample-project / training policy (§8)**: amended for training wiki pages by `docs/designs/2026-12-19-training-demo-scenarios-design.md` / ADR-0238 — manual pages are built from scenario definitions via tokens and expected facts (scenario display names/codes replace hardcoded `DEMO-S1-S12`), unresolved tokens render safely outside training instances, and the read-only capture constraint remains for showcase captures. The user manual is the wiki (`docs/wiki/{ko,en,ja}` rendered at `/wiki`); `docs/manuals/*` remain role manuals; the separate `docs/training/**` set is projected into `/wiki/training/<locale>/...`, and the existing wiki content is the structural detail floor (§12.6 of the training design).
+
 ## 1. Goal and scope
 
 Build a repo-hosted Markdown wiki at `docs/wiki/ko/` that teaches each persona what to do, screen by screen, in the order the S1–S12 pipeline requires. The wiki is organised by the user journey, not by the code's route tree. It must be mirrorable 1:1 to a GitHub Wiki (flat-ish names, `Home.md`, `_Sidebar.md`, `_Footer.md`, relative links without `.md` suffix problems — see §7.4).

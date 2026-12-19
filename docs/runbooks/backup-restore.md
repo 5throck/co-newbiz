@@ -60,3 +60,4 @@ Fixed by checkpoint-truncating the live connection's own WAL in place (`PRAGMA w
 - `db/migrations/0010_audit_log_created_at_index.sql` — the migration used for the rehearsal (a genuine, useful index, not a throwaway)
 - `tests/unit/backup-restore.test.ts` — the encoded regression tests for this behavior
 - `skills/deployment-and-release/SKILL.md`, `skills/database-operations/SKILL.md` — the operational disciplines this runbook implements
+- **Approved design, implementation pending** — training scenario apply/remove requires a pre-apply backup, dry-run/plan confirmation and ledger-based rollback (ADR-0238, `docs/designs/2026-12-19-training-demo-scenarios-design.md`), and multilingual schema migration/backfill follows the migration backup discipline (ADR-0014/ADR-0236, `docs/designs/2026-12-19-multilingual-coverage-design.md`).

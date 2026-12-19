@@ -103,6 +103,8 @@ Check these once a day on `/admin/schedule` (the sre fetch-failure triage in the
    sqlite3 db/data/co-newbiz.sqlite "SELECT job_key, started_at, status, substr(COALESCE(error,''),1,120) FROM job_run WHERE env IS NOT NULL AND status <> 'success' ORDER BY started_at DESC LIMIT 20;"
    ```
 
+**Approved design, implementation pending** — the multilingual coverage design (ADR-0237, `docs/designs/2026-12-19-multilingual-coverage-design.md`) registers `localization.drain` as a `schedule_job` handler under the single ADR-0189 minute tick (dev seeded disabled). It is not implemented yet.
+
 ### 3.5 Demo data cleanup
 
 `scripts/co-newbiz/cleanup-demo-data.ts` (v1.0.0) removes the S1–S12 demo chain (`demo-s1-s12-*`) from a live database. Run it from the repository root:
@@ -118,6 +120,8 @@ bun scripts/co-newbiz/cleanup-demo-data.ts [--db-path <path>] [--apply] [--backu
 - **Verification and idempotency.** Before commit the script verifies `PRAGMA foreign_key_check` is empty and rolls back on any violation; it writes one `demo_cleanup` audit row. A second run finds nothing to change and exits as a no-op without another audit row.
 - **Live cleanup record.** The live cleanup was executed on 2026-12-15 with the sqlite backup `db/backups/co-newbiz.sqlite.2026-12-15T10-07-27-977Z.bak`. The `[시연] 발전소 OT 보안` industry was intentionally kept. For recovery from the backup, follow the backup and restore runbook (`docs/runbooks/backup-restore.md`).
 - **Seed CLI guard.** Since v1.17.3 the CLI of `scripts/co-newbiz/seed-s1-s12-demo.ts` refuses to seed the default live database unless `--db-path <path>` or `--allow-live` is passed; the library functions are unchanged.
+
+**Approved design, implementation pending** — `cleanup-demo-data.ts` is superseded by the training scenario ownership-ledger engine and the admin `/admin/training` apply/remove design (ADR-0238, `docs/designs/2026-12-19-training-demo-scenarios-design.md`), which removes rows from the ledger rather than by full-table text scan. The command above describes current behavior until that design is implemented.
 
 ### 3.6 Read-only S8 review automation
 

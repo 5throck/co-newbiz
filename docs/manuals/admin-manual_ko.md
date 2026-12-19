@@ -166,9 +166,11 @@ sqlite3 db/data/co-newbiz.sqlite "SELECT started_at, status, \"trigger\", detail
 
 - `docs/governance/governance-operations.md` — waiver 및 해석 운영(compliance-officer의 도메인. 이 매뉴얼의 시스템 관리 범위와 인접하지만 별개다).
 - [`mcp-admin-guide_ko.md`](mcp-admin-guide_ko.md) — MCP 개인 토큰 정책, 패키지 릴리스, 90일마다 하는 `NPM_TOKEN` 순환. [`mcp-user-guide_ko.md`](mcp-user-guide_ko.md) — AI 클라이언트 연결의 사용자 쪽 안내.
+- **승인된 설계, 구현 예정** — 훈련 데모 시나리오와 전용 훈련 프로필(ADR-0238, `docs/designs/2026-12-19-training-demo-scenarios-design.md`): `/admin/training` 시나리오 적용/제거/초기화, 훈련 계정/페르소나, `/wiki/training/<locale>/...`로 연결되는 별도 `docs/training/**` 설정·강사 가이드라인.
 
 ## 10. 관련 화면
 
 - `/flows` — 스테이지 플로우 시각화 및 드라이런 레인 (ADR-0183).
-- UI 언어 전환 — 쿠키 기반 로케일 협상으로 ko/en 메시지 카탈로그 지원 (ADR-0184).
+- UI 언어 전환 — 쿠키 기반 로케일 협상으로 ko/en 메시지 카탈로그 지원 (ADR-0184); 승인된 다국어 지원 설계는 일본어(`ja`)를 동등한 활성 로케일로 추가한다(ADR-0236/ADR-0237, 구현 예정).
 - `/wiki` — 사용자 안내서 위키의 인앱 뷰어.
+- `/admin/training` (승인된 설계, 구현 예정) — 시나리오 적용/제거/초기화와 훈련 계정 (ADR-0238, `docs/designs/2026-12-19-training-demo-scenarios-design.md`).

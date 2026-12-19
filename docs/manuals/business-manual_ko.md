@@ -238,5 +238,5 @@ S8 재무적 타당성 화면은 다음 입력과 표지를 쓴다(설계 `2026-
 - `/deals` — 9절의 검토/안건 보드.
 - `/flows` — 스테이지 플로우 시각화 및 드라이런 레인 (ADR-0183).
 - UI 언어 전환 — 쿠키 기반 로케일 협상으로 ko/en 메시지 카탈로그 지원 (ADR-0184).
-- `/wiki` — 사용자 안내서 위키의 인앱 뷰어.
+- `/wiki` — 사용자 안내서 위키의 인앱 뷰어. **승인된 설계, 구현 예정** — 사용자 안내서 `/wiki`는 훈련 데모 시나리오를 바탕으로 ko/en/ja로 작성되고 위키 구조적 상세 하한/무회귀(no-regression) 게이트를 적용할 예정이다(ADR-0236/ADR-0238, `docs/designs/2026-12-19-training-demo-scenarios-design.md`).
 - [`mcp-user-guide_ko.md`](mcp-user-guide_ko.md) — AI 클라이언트 연결(연결된 앱 화면, 개인 API 토큰).

@@ -13,6 +13,7 @@ spec: 2026-12-16-llm-output-locale
 # Locale-extensible analysis outputs
 
 - **Status**: approved (2026-12-16; ADR-0230 **Accepted** 2026-12-16 and the owner decided Q1–Q8 as recorded in §14). Design only: no application code, no migration and no database change is made by this document.
+- **Amendment note (2026-12-19)**: the S1-first waves scope and the Q8 document-body deferral are extended/superseded by `docs/designs/2026-12-19-multilingual-coverage-design.md` / ADR-0236 (with the localization worker drain in ADR-0237): all S1–S12 stages plus wiki, glossary and manuals are covered, and documents become multilingual. The architecture delivered here (locale registry, `localized_content` side table, code+params deterministic text, async `localize_artifact` job, badges) is retained; the §12 waves are superseded by the multilingual design's §14 PR plan.
 - **Trigger** (user requirement, 2026-12-16, plus three binding follow-ups the same day):
   1. All LLM prompts are written in English.
   2. Analysis results (the user's word: "deliverables") follow the languages the system supports — today Korean and English — and **the set of languages will grow**.

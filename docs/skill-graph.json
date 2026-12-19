@@ -1178,6 +1178,21 @@
       "layer": "L3"
     },
     {
+      "id": "adr:0236",
+      "type": "adr",
+      "layer": "L3"
+    },
+    {
+      "id": "adr:0237",
+      "type": "adr",
+      "layer": "L3"
+    },
+    {
+      "id": "adr:0238",
+      "type": "adr",
+      "layer": "L3"
+    },
+    {
       "id": "agent:root/antitrust-agent",
       "type": "agent",
       "layer": "L3",

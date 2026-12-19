@@ -61,3 +61,4 @@ counterpart: backup-restore.md
 - `db/migrations/0010_audit_log_created_at_index.sql` — 리허설에 사용된 마이그레이션(일회용이 아닌 실제로 유용한 인덱스)
 - `tests/unit/backup-restore.test.ts` — 이 동작에 대한 인코딩된 회귀 테스트
 - `skills/deployment-and-release/SKILL.md`, `skills/database-operations/SKILL.md` — 이 runbook이 구현하는 운영 규율
+- **승인된 설계, 구현 예정** — 훈련 시나리오 적용/제거는 적용 전 백업, 드라이런/계획 확인, 원장 기반 롤백을 요구한다(ADR-0238, `docs/designs/2026-12-19-training-demo-scenarios-design.md`). 다국어 스키마 마이그레이션/백필은 마이그레이션 백업 규율을 따른다(ADR-0014/ADR-0236, `docs/designs/2026-12-19-multilingual-coverage-design.md`).

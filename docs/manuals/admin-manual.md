@@ -165,9 +165,11 @@ There is **no hard delete**. To retire an entry, press `Deactivate`, which sets 
 
 - `docs/governance/governance-operations.md` — waiver and interpretation administration (compliance-officer's domain, adjacent to but distinct from this manual's system-admin scope).
 - [`mcp-admin-guide.md`](mcp-admin-guide.md) — MCP personal-token policy, package release, and the 90-day `NPM_TOKEN` rotation; [`mcp-user-guide.md`](mcp-user-guide.md) — the user-side guide to connecting an AI client.
+- **Approved design, implementation pending** — training demo scenarios and the dedicated training profile (ADR-0238, `docs/designs/2026-12-19-training-demo-scenarios-design.md`): `/admin/training` scenario apply/remove/reset, training accounts/personas, and separate `docs/training/**` setup and instructor guidelines projected at `/wiki/training/<locale>/...`.
 
 ## 10. Related Screens
 
 - `/flows` — stage-flow visualization with a dry-run lane (ADR-0183).
-- UI language switch — ko/en message catalogs behind cookie-based locale negotiation (ADR-0184).
+- UI language switch — ko/en message catalogs behind cookie-based locale negotiation (ADR-0184); the approved multilingual coverage design adds Japanese (`ja`) as a peer active locale (ADR-0236/ADR-0237, implementation pending).
 - `/wiki` — in-app viewer for the user-manual wiki.
+- `/admin/training` (approved design, implementation pending) — scenario apply/remove/reset and training accounts (ADR-0238, `docs/designs/2026-12-19-training-demo-scenarios-design.md`).
