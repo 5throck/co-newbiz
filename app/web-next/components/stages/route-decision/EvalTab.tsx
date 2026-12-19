@@ -9,6 +9,7 @@ import { formatPct } from "../../../lib/format.ts";
 import type { RouteDecisionStageState } from "./useRouteDecision.ts";
 import type { OpportunityRow } from "./types.ts";
 import { useLocale, useTranslations } from "next-intl";
+import { LocalizedContentStatus } from "../../LocalizedContentStatus.tsx";
 
 export function EvalTab({ ctx, selected }: { ctx: RouteDecisionStageState; selected: OpportunityRow }) {const tr = useTranslations(); const t = useTranslations("stages.s4.evalTab"); const tc = useTranslations("common"); const locale = useLocale();
   const { tab, advisory, opportunityId, intent, canAct, setIntent, scored, setScore, draftSaving, performSaveDraft, draftSavedAt, totalScore, setTab } = ctx;
@@ -59,6 +60,7 @@ export function EvalTab({ ctx, selected }: { ctx: RouteDecisionStageState; selec
 
                 {advisory.capabilityGap ? (
                   <>
+                    <LocalizedContentStatus localization={advisory.capabilityGap._localization ?? null} />
                     {/* 제목과 요약 칩을 한 줄에 나란히 배치 (2026-09-15 사용자 요구) */}
                     <div className="flex flex-wrap items-center gap-2 mb-2">
                       <h4 className="text-[length:var(--fs-body)] m-0">{t("requiredCapabilityLevel")}</h4>

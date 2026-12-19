@@ -38,6 +38,14 @@ export interface AdvisoryResponse {
     unmetRows: Array<{ capability: string; resolution: string | null }>;
     /** 필수 rows that are 부분 보유/미보유 (큰 격차 주의). */
     largeGapRows?: Array<{ capability: string; resolution: string | null }>;
+    /** Read-path localization metadata for the capability-gap register. */
+    _localization?: {
+      requested?: string | null;
+      served?: Record<string, string>;
+      fallbacks?: string[];
+      stale?: string[];
+      provenance?: Record<string, string>;
+    } | null;
     // S3에서 확정한 필요 역량 수준 전체 행 (역량 관련 5기준 채점 근거)
     rows?: Array<{
       capability: string;
@@ -64,11 +72,26 @@ export interface OpportunityRow {
   status: "identified" | "assessed" | "selected" | "dropped";
   project_id: string | null;
   deleted_at: string | null;
+  _localization?: {
+    requested?: string | null;
+    served?: Record<string, string>;
+    fallbacks?: string[];
+    stale?: string[];
+    provenance?: Record<string, string>;
+  } | null;
 }
 export interface ScoreRow {
+  id?: string;
   criterion: string;
   score: number;
   evidence_note: string;
+  _localization?: {
+    requested?: string | null;
+    served?: Record<string, string>;
+    fallbacks?: string[];
+    stale?: string[];
+    provenance?: Record<string, string>;
+  } | null;
 }
 export interface RouteDecision {
   id: string;
@@ -76,6 +99,13 @@ export interface RouteDecision {
   sub_track: string | null;
   rationale: string;
   alternatives_considered: string | null;
+  _localization?: {
+    requested?: string | null;
+    served?: Record<string, string>;
+    fallbacks?: string[];
+    stale?: string[];
+    provenance?: Record<string, string>;
+  } | null;
   decided_by: string;
   decided_at: string;
   intent: string | null;
@@ -97,6 +127,13 @@ export interface RouteDecisionDraft {
   intent: string | null;
   updated_at: string | null;
   scores: ScoreRow[];
+  _localization?: {
+    requested?: string | null;
+    served?: Record<string, string>;
+    fallbacks?: string[];
+    stale?: string[];
+    provenance?: Record<string, string>;
+  } | null;
 }
 // LLM 추천 (결정 지원) — POST /api/opportunities/[id]/route-recommendation 응답.
 // 제안일 뿐이며 source("llm"|"synthesis")로 출처를 화면에 명시한다.

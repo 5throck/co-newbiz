@@ -4873,6 +4873,10 @@
         "synergy_area_out": "Derived from S3 synergy area",
         "manual": "Manual entry"
       },
+      "seed": {
+        "requiredNote": "Derived from the requiredCapabilities of the S2 business model sketch",
+        "internalAssessmentNote": "Internal (own-company only) capability assessment will be added later — current holding judgements are based on group/affiliate profiles."
+      },
       "coverage": {
         "note": "{evaluated} of {total} required capabilities judged — held rate {coverage}, essential coverage {essential}",
         "none": "All {total, plural, one {# required capability is} other {# required capabilities are}} unjudged — coverage factor not applied"
@@ -6060,6 +6064,16 @@
       "error": {
         "incompleteMatrix": "The base version's matrix structure is incomplete.",
         "invalidAnchor": "The base version's anchor is not valid."
+      },
+      "prose": {
+        "renormalizedNote": "{label} {from} → {to} (renormalized; {region} {kind} correction)",
+        "appendRegionNote": "Human correction: {parts} ({date}) — {reason}",
+        "changelog": "v{version} — human corrections ({count}, by {by}, {date}): {changes}",
+        "unpinFact": " Human correction v{version}: unpinned — reason: {reason}",
+        "factSuffix": " Human correction v{version}: {changes} — inputs only, everything recomputed (saved when consistency passes).",
+        "citationReleased": " Correction: external reference citation removed (size gap {deviation} > ±{tolerance})",
+        "gapNarrativePreCorrection": " External gap narrative was generated before this correction — it regenerates on the next re-analysis.",
+        "remedy": "Adjust the inputs (anchor, weights, mix, CAGR) and submit again — the server does not edit cells for you."
       }
     },
     "ddChecklistTailor": {

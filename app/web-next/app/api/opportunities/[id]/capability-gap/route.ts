@@ -9,6 +9,11 @@ import { appendAudit } from "../../../../../../../db/lib/access-control.ts";
 import { persistGapRegister } from "../../../../../lib/capability-register-write.ts";
 import { authenticate, requireBusinessActor } from "../../../../../lib/auth.ts";
 import { badRequest, notFound, ok } from "../../../../../lib/envelope.ts";
+import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
+import { catalogText } from "../../../../../lib/localization/prose.ts";
+import { overlayLocalized } from "../../../../../lib/localization/read.ts";
+import { replaceLocalizedSourceRows } from "../../../../../lib/localization/source-writes.ts";
+import { enqueueEagerLocalizationJobs } from "../../../../../lib/localization/enqueue.ts";
 import {
   carryOverAttainability,
   normalizeGapRows,
@@ -28,12 +33,29 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   }
   const { id } = await params;
   const db = getDb();
+  const locale = await resolveRequestLocale(request, auth.auth, { db });
   const opp = db.query("SELECT id, name, capability_gap_json, sketch_json FROM opportunity WHERE id = ?").get(id) as
     | { id: string; name: string; capability_gap_json: string | null; sketch_json: string | null }
     | undefined;
   if (!opp) return notFound();
 
-  const stored = parseGapRegister(opp.capability_gap_json);
+  // ADR-0230 / design 2026-12-19-multilingual-coverage §8 S2/S3: overlay the
+  // model narrative register from localized_content in the request locale.
+  let overlaidGap: Record<string, unknown> | null = null;
+  let localizationMeta: unknown = null;
+  if (opp.capability_gap_json) {
+    try {
+      const raw = JSON.parse(opp.capability_gap_json) as unknown;
+      if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+        const overlaid = overlayLocalized(raw, "opportunity_capability_gap", id, locale, { db });
+        overlaidGap = overlaid as Record<string, unknown>;
+        localizationMeta = overlaid._localization ?? null;
+      }
+    } catch {
+      /* malformed stored JSON — fall back to the tolerant parse below */
+    }
+  }
+  const stored = parseGapRegister(overlaidGap ? JSON.stringify(overlaidGap) : opp.capability_gap_json);
   let sketchCapabilities: string[] = [];
   if (opp.sketch_json) {
     try {
@@ -62,7 +84,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       id: ulid(),
       capability: c,
       source: "s2_sketch" as const,
-      requiredNote: "S2 비즈니스 모델 스케치 requiredCapabilities에서 도출",
+      requiredNote: catalogText(locale, "components.capabilityGap.seed.requiredNote"),
       necessity: "" as const,
       necessityScopeNote: "",
       held: { status: "unevaluated" as const, holders: [], evidence: "" },
@@ -80,8 +102,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       sketchCapabilities,
       // 보유 판정 근거 한계 — 모든 소비 표면(기회 상세·S4·게이트 브리프)이 동일 문구를 쓴다.
       internalAssessmentPending: true,
-      internalAssessmentNote:
-        "내부(자사 단독) 역량 평가는 추후 보강 예정 — 현재 보유 판정 근거는 그룹/계열사 프로필 기준입니다.",
+      internalAssessmentNote: catalogText(locale, "components.capabilityGap.seed.internalAssessmentNote"),
+      ...(localizationMeta ? { _localization: localizationMeta } : {}),
     },
     200,
   );
@@ -101,6 +123,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
   if (!body || !Array.isArray(body.rows))
     return badRequest("invalid_request", "rows (the capability-level row array) is required.");
   const db = getDb();
+  const locale = await resolveRequestLocale(request, auth.auth, { db });
   if (!db.query("SELECT id FROM opportunity WHERE id = ?").get(id)) return notFound();
   // S8 판정(attainability, ADR-0168)은 저장돼 있던 값을 id로 이어 붙인다 — 클라이언트가
   // 보낸 판정·확정 필드는 신뢰하지 않는다(확정은 사람 전용 경로).
@@ -127,9 +150,31 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
       target: `${id}:${written.rows.length}rows`,
       now: at,
     });
+    try {
+      replaceLocalizedSourceRows(db, {
+        entityType: "opportunity_capability_gap",
+        entityId: id,
+        payload: JSON.parse(written.json) as unknown,
+        locale,
+        createdBy: auth.auth.userId,
+        createdAt: at,
+      });
+    } catch {
+      /* Honest degradation: the register write stays committed; on-demand localization remains available. */
+    }
     return written.rows;
   })();
   if (!rows) return badRequest("invalid_request", "No valid rows to save — capability is required.");
+  try {
+    enqueueEagerLocalizationJobs(db, {
+      entityType: "opportunity_capability_gap",
+      entityId: id,
+      sourceLocale: locale,
+      createdBy: auth.auth.userId,
+    });
+  } catch {
+    /* Honest degradation: on-demand localization remains available. */
+  }
   // GET과 동일한 소비 형태로 반환한다 — 클라이언트가 저장 직후 상태를 그대로 반영.
   return ok(
     {
@@ -137,8 +182,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
       updatedAt: at,
       stored: true,
       internalAssessmentPending: true,
-      internalAssessmentNote:
-        "내부(자사 단독) 역량 평가는 추후 보강 예정 — 현재 보유 판정 근거는 그룹/계열사 프로필 기준입니다.",
+      internalAssessmentNote: catalogText(locale, "components.capabilityGap.seed.internalAssessmentNote"),
     },
     200,
   );

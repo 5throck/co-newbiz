@@ -10,6 +10,7 @@ import { renderTextMarkers } from "../../../lib/localization/prose-ui.ts";
 import type { RouteDecisionStageState } from "./useRouteDecision.ts";
 import type { OpportunityRow } from "./types.ts";
 import { useLocale, useTranslations } from "next-intl";
+import { LocalizedContentStatus } from "../../LocalizedContentStatus.tsx";
 
 export function DecisionTab({ ctx, selected }: { ctx: RouteDecisionStageState; selected: OpportunityRow }) {
   const tr = useTranslations();
@@ -72,32 +73,39 @@ export function DecisionTab({ ctx, selected }: { ctx: RouteDecisionStageState; s
           />
 
           {recorded && (
-            <ParamTable
-              caption={tc("recordedDecision")}
-              labelHeader={tc("recordedDecision")}
-              valueAlign="start"
-              rows={[
-                { label: t("track"), value: recorded.track === "brownfield" ? "Brownfield" : "Greenfield" },
-                {
-                  label: tc("route"),
-                  value: recorded.sub_track
-                    ? resolveLabelTokens(SUB_TRACK_KEY[recorded.sub_track] ?? recorded.sub_track, tr)
-                    : "—",
-                },
-                {
-                  label: t("decisionEvidence"),
-                  value: recorded.rationale ? renderTextMarkers(recorded.rationale, tr) : "—",
-                },
-                {
-                  label: t("alternativesReviewed"),
-                  value: recorded.alternatives_considered
-                    ? renderTextMarkers(recorded.alternatives_considered, tr)
-                    : "—",
-                },
-                { label: t("deciderTimestamp"), value: `${recorded.decided_by} · ${recorded.decided_at.slice(0, 10)}` },
-              ]}
-            />
+            <>
+              <LocalizedContentStatus localization={recorded._localization ?? null} />
+              <ParamTable
+                caption={tc("recordedDecision")}
+                labelHeader={tc("recordedDecision")}
+                valueAlign="start"
+                rows={[
+                  { label: t("track"), value: recorded.track === "brownfield" ? "Brownfield" : "Greenfield" },
+                  {
+                    label: tc("route"),
+                    value: recorded.sub_track
+                      ? resolveLabelTokens(SUB_TRACK_KEY[recorded.sub_track] ?? recorded.sub_track, tr)
+                      : "—",
+                  },
+                  {
+                    label: t("decisionEvidence"),
+                    value: recorded.rationale ? renderTextMarkers(recorded.rationale, tr) : "—",
+                  },
+                  {
+                    label: t("alternativesReviewed"),
+                    value: recorded.alternatives_considered
+                      ? renderTextMarkers(recorded.alternatives_considered, tr)
+                      : "—",
+                  },
+                  {
+                    label: t("deciderTimestamp"),
+                    value: `${recorded.decided_by} · ${recorded.decided_at.slice(0, 10)}`,
+                  },
+                ]}
+              />
+            </>
           )}
+          <LocalizedContentStatus localization={selected._localization ?? null} />
           {recorded && (
             <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2">
               {t("theFormBelowIsFor")}

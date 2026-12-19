@@ -9,7 +9,7 @@
 import type { Database } from "bun:sqlite";
 import { getDb } from "../../../../db/client.ts";
 import { defaultLocale, defaultLocaleConfig, type Locale, type LocaleConfig } from "../../i18n/config.ts";
-import { localizedFields } from "./manifest.ts";
+import { manifestFor, localizedFields } from "./manifest.ts";
 
 export type LocalizedProvenance = "generated" | "machine_translated" | "human_edited";
 export type LocalizedStatus = "fresh" | "stale";
@@ -329,6 +329,40 @@ export function overlayLocalized<T>(
 
   (copy as OverlaidPayload<T>)._localization = metadata;
   return copy as OverlaidPayload<T>;
+}
+
+/** Load the owning table row for a `table_row` manifest entity (design
+ * 2026-12-19-multilingual-coverage §7.2). Manifest table/idField identifiers
+ * are compile-time constants, validated here before interpolation. */
+export function loadManifestEntityRow(
+  db: Database,
+  entityType: string,
+  entityId: string,
+): Record<string, unknown> | null {
+  const manifest = manifestFor(entityType);
+  if (!manifest?.table) return null;
+  if (manifest.storage !== undefined && manifest.storage !== "table_row") return null;
+  const table = manifest.table;
+  const idField = manifest.idField ?? "id";
+  if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(table) || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(idField)) return null;
+  const row = db.query(`SELECT * FROM ${table} WHERE ${idField} = ?`).get(entityId) as
+    | Record<string, unknown>
+    | undefined;
+  return row ?? null;
+}
+
+/** Overlay one `table_row` manifest entity loaded directly from its owning
+ * table. Returns null when the row does not exist. */
+export function overlayLocalizedRow(
+  db: Database,
+  entityType: string,
+  entityId: string,
+  locale: Locale,
+  opts: Omit<ReadLocalizationOptions, "db"> = {},
+): OverlaidPayload<Record<string, unknown>> | null {
+  const row = loadManifestEntityRow(db, entityType, entityId);
+  if (!row) return null;
+  return overlayLocalized(row, entityType, entityId, locale, { ...opts, db });
 }
 
 /** Resolve a single path for one explicit row map (used by tests/UI helpers). */
