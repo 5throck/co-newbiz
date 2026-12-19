@@ -20,6 +20,20 @@ export async function register() {
     // best-effort — lazy loaders remain as fallback
   }
 
+  // Training-profile startup warning (design §9.2): list configured external
+  // integration env names (never values); runtime guards still fail closed.
+  try {
+    const { trainingProfileConfiguredIntegrationKeys } = await import("./lib/training/profile.ts");
+    const keys = trainingProfileConfiguredIntegrationKeys();
+    if (keys.length > 0) {
+      console.warn(
+        `[bootstrap] training deployment profile active but external integration env vars are set: ${keys.join(", ")} — runtime guards fail closed (training_blocked)`,
+      );
+    }
+  } catch {
+    // diagnostics only
+  }
+
   // ADR-0193 (risk-officer B): fail closed - the server does not start with kill_binding=enforce while a carried kill criterion
   // has no data source at its re-evaluation scope. Deliberately NOT best-effort: a refused configuration must be visible.
   {

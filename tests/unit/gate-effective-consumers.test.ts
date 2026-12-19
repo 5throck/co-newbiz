@@ -79,6 +79,10 @@ const INVENTORY: Record<string, { disposition: Disposition; note: string }> = {
     disposition: "raw",
     note: "display-only historical base rate (entity_ic GO share by track); never gates",
   },
+  "app/web-next/lib/training/engine.ts": {
+    disposition: "n/a",
+    note: "training scenario seed verification only: existence check of the secondary opportunity's seeded KILL decision row (recorded-fixture provenance); process/gate status comes from evaluateProcess (effective)",
+  },
   "db/lib/human-roles.ts": {
     disposition: "raw",
     note: "pendingCountersignConflicts: the maker of the latest recorded GO (grant rule)",

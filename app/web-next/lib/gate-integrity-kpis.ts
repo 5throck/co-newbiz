@@ -15,6 +15,7 @@ import { buildBreach, familyStatus, type BreachItem, type FamilyStatus } from ".
 import { resolveWaccConfirmation } from "../../../db/lib/wacc-confirmation.ts";
 import { isMandatoryChecklistItem } from "./dd-checklist-tailor.ts";
 import { validateRationale } from "./rationale-check.ts";
+import { seededExclusionSql } from "./training/row-ref.ts";
 import { formatPct, pctPoints } from "./format.ts";
 import {
   CODE_FAMILY,
@@ -103,7 +104,14 @@ interface DecisionRow {
   snapshot_json: string | null;
 }
 
-function decisionsIn(db: Database, from: string, to: string, gate: string | null): DecisionRow[] {
+function decisionsIn(
+  db: Database,
+  from: string,
+  to: string,
+  gate: string | null,
+  hasTrainingLedger: boolean,
+): DecisionRow[] {
+  const excl = hasTrainingLedger ? ` AND ${seededExclusionSql("gate_decision", "g", ["id"])}` : "";
   return db
     .query(
       `SELECT g.id, g.entity_type, g.entity_id, g.gate, g.decision, g.decided_by, g.decided_at,
@@ -112,7 +120,7 @@ function decisionsIn(db: Database, from: string, to: string, gate: string | null
        FROM gate_decision g
        LEFT JOIN gate_decision_snapshot n ON n.decision_id = g.id
        WHERE g.decided_at >= ? AND g.decided_at < ? AND (? IS NULL OR g.gate = ?)
-         AND NOT EXISTS (SELECT 1 FROM gate_decision_stale s WHERE s.decision_id = g.id)
+         AND NOT EXISTS (SELECT 1 FROM gate_decision_stale s WHERE s.decision_id = g.id)${excl}
        ORDER BY g.decided_at, g.id`,
     )
     .all(from, to, gate, gate) as DecisionRow[];
@@ -174,8 +182,13 @@ export function buildGateIntegrityKpis(
       return v as T;
     };
   };
-  const curRows = lazy(() => decisionsIn(db, o.from, o.to, gate));
-  const priorRows = lazy(() => decisionsIn(db, priorFrom, priorTo, gate));
+  const hasTrainingLedger = !!db
+    .query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'training_scenario_owned_row'")
+    .get();
+  const excl = (table: string, alias: string, columns: readonly string[]) =>
+    hasTrainingLedger ? ` AND ${seededExclusionSql(table, alias, columns)}` : "";
+  const curRows = lazy(() => decisionsIn(db, o.from, o.to, gate, hasTrainingLedger));
+  const priorRows = lazy(() => decisionsIn(db, priorFrom, priorTo, gate, hasTrainingLedger));
   const kpis: Kpi[] = [];
   const add = (k: Omit<Kpi, "period" | "status"> & { period?: Kpi["period"] }) =>
     kpis.push({ period, status: "ok", ...k });
@@ -484,7 +497,8 @@ export function buildGateIntegrityKpis(
       const rows = db
         .query(
           `SELECT g.decided_at AS made, a.decided_at AS signed FROM approval_chain a JOIN gate_decision g ON g.id = a.gate_decision_id
-         WHERE a.status IN ('approved','conditional') AND a.decided_at >= ? AND a.decided_at < ? AND (? IS NULL OR g.gate = ?)`,
+         WHERE a.status IN ('approved','conditional') AND a.decided_at >= ? AND a.decided_at < ? AND (? IS NULL OR g.gate = ?)
+           ${excl("approval_chain", "a", ["id"])}${excl("gate_decision", "g", ["id"])}`,
         )
         .all(o.from, o.to, gate, gate) as Array<{ made: string; signed: string }>;
       const bd = rows.map((r) => businessDays(r.made, r.signed));
@@ -496,7 +510,7 @@ export function buildGateIntegrityKpis(
            AND g.rowid > COALESCE((SELECT max_decision_rowid FROM gate_integrity_cutoff WHERE name = 'maker_checker'), 0)
            AND NOT EXISTS (SELECT 1 FROM gate_decision_stale s WHERE s.decision_id = g.id)
            AND NOT EXISTS (SELECT 1 FROM gate_decision h WHERE h.entity_type = 'project' AND h.entity_id = g.entity_id AND h.gate = g.gate AND (h.decided_at > g.decided_at OR (h.decided_at = g.decided_at AND h.id > g.id)))
-           AND NOT EXISTS (SELECT 1 FROM approval_chain a WHERE a.gate_decision_id = g.id AND a.status IN ('approved','conditional','rejected','withdrawn_pending_resubmission'))`,
+           AND NOT EXISTS (SELECT 1 FROM approval_chain a WHERE a.gate_decision_id = g.id AND a.status IN ('approved','conditional','rejected','withdrawn_pending_resubmission'))${excl("gate_decision", "g", ["id"])}`,
         )
         .all(gate, gate) as Array<{ made: string }>;
       const pendingOld = pending.filter((p) => businessDays(p.made, now) > 5).length;
@@ -512,7 +526,7 @@ export function buildGateIntegrityKpis(
         found.push(["countersign_slow", { days: p90 }, `p90 countersign latency ${p90} business days exceeds 10`]);
       const holders = db
         .query(
-          "SELECT role_key, COUNT(DISTINCT user_id) c FROM app_user_human_role h WHERE revoked_at IS NULL GROUP BY role_key",
+          `SELECT role_key, COUNT(DISTINCT user_id) c FROM app_user_human_role h WHERE revoked_at IS NULL${excl("app_user_human_role", "h", ["id"])} GROUP BY role_key`,
         )
         .all() as Array<{ role_key: string; c: number }>;
       for (const r of ["entity-ic-reviewer", "group-ic-reviewer"])
@@ -543,7 +557,9 @@ export function buildGateIntegrityKpis(
   );
   section("G8", "Open condition precedents and age", false, [], [NEED.conditions], () => {
     const open = db
-      .query("SELECT id, project_id, gate, clear_by, created_at FROM condition_precedent WHERE status = 'open'")
+      .query(
+        `SELECT c.id, c.project_id, c.gate, c.clear_by, c.created_at FROM condition_precedent c WHERE c.status = 'open'${excl("condition_precedent", "c", ["id"])}`,
+      )
       .all() as Array<{ id: string; project_id: string; gate: string; clear_by: string; created_at: string }>;
     const older = open.filter((c) => Date.parse(now) - Date.parse(c.created_at) > 30 * DAY).length;
     const reached = open.filter(
@@ -551,7 +567,7 @@ export function buildGateIntegrityKpis(
         c.clear_by === "group_ic" &&
         db
           .query(
-            "SELECT 1 FROM gate_decision WHERE entity_type = 'project' AND entity_id = ? AND gate = 'group_ic' LIMIT 1",
+            `SELECT 1 FROM gate_decision g WHERE g.entity_type = 'project' AND g.entity_id = ? AND g.gate = 'group_ic'${excl("gate_decision", "g", ["id"])} LIMIT 1`,
           )
           .get(c.project_id),
     ).length;
@@ -583,7 +599,11 @@ export function buildGateIntegrityKpis(
     });
   });
   section("G9", "Waiver count and age", false, ["waiver"], [], () => {
-    const ws = db.query("SELECT clause_ref, status, approved_at, expires_at FROM waiver").all() as Array<{
+    const ws = db
+      .query(
+        `SELECT w.clause_ref, w.status, w.approved_at, w.expires_at FROM waiver w WHERE 1 = 1${excl("waiver", "w", ["id"])}`,
+      )
+      .all() as Array<{
       clause_ref: string;
       status: string;
       approved_at: string | null;
@@ -626,7 +646,7 @@ export function buildGateIntegrityKpis(
   section("G10", "na confirmation latency and backlog", true, ["waiver"], [NEED.naConfirm], () => {
     const rows = db
       .query(
-        `SELECT s.checklist_id, s.item_id, s.assessed_at, s.na_confirmed_by, s.na_confirmed_at FROM project_checklist_item_state s JOIN md_project p ON p.id = s.project_id WHERE s.status = 'na' AND p.deleted_at IS NULL`,
+        `SELECT s.checklist_id, s.item_id, s.assessed_at, s.na_confirmed_by, s.na_confirmed_at FROM project_checklist_item_state s JOIN md_project p ON p.id = s.project_id WHERE s.status = 'na' AND p.deleted_at IS NULL${excl("project_checklist_item_state", "s", ["id"])}${excl("md_project", "p", ["id"])}`,
       )
       .all() as Array<{
       checklist_id: string;
@@ -678,7 +698,7 @@ export function buildGateIntegrityKpis(
   section("G11", "WACC provisional share at S8+", true, ["wacc"], [], () => {
     const ps = db
       .query(
-        "SELECT p.id FROM md_project p WHERE p.status = 'open' AND p.deleted_at IS NULL AND EXISTS (SELECT 1 FROM business_case_model m WHERE m.project_id = p.id)",
+        `SELECT p.id FROM md_project p WHERE p.status = 'open' AND p.deleted_at IS NULL AND EXISTS (SELECT 1 FROM business_case_model m WHERE m.project_id = p.id)${excl("md_project", "p", ["id"])}`,
       )
       .all() as Array<{ id: string }>;
     const prov = ps.filter((p) => !resolveWaccConfirmation(db, p.id).confirmed).length;
@@ -716,7 +736,7 @@ export function buildGateIntegrityKpis(
       .all(horizonFrom, o.to) as Array<{ action: string; day: string }>;
     const writeRows = db
       .query(
-        "SELECT substr(decided_at,1,10) AS day, COUNT(*) c FROM gate_decision WHERE decided_at >= ? AND decided_at < ? GROUP BY 1",
+        `SELECT substr(g.decided_at,1,10) AS day, COUNT(*) c FROM gate_decision g WHERE g.decided_at >= ? AND g.decided_at < ?${excl("gate_decision", "g", ["id"])} GROUP BY 1`,
       )
       .all(horizonFrom, o.to) as Array<{ day: string; c: number }>;
     const out: Record<

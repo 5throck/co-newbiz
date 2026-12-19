@@ -1,6 +1,6 @@
 ---
 sync_version: 1
-translated_from_hash: fd233fa3eaecd03382c15f3c78271e7120a5749944ea9d14ff65810f25b5aad0
+translated_from_hash: 1af187d0e234ce6648b778456892ffe5969612bd5c43e92ba82efc7a546a614a
 lang: ko
 lang_reason: source-material
 ---
@@ -53,7 +53,7 @@ co-newbiz/
 
 `bun run demo`는 프로덕션 빌드를 빈 포트(7748·7749 제외)에서 시작하며, 버려지는 SQLite 데이터베이스에 S1~S12 Brownfield 데모 딜(사람 결정 기록 포함)과 Greenfield E2E 딜을 시드한다. LLM·DART·웹 검색 설정은 비워 두어 모든 실행기가 결정적 폴백으로 동작한다. 실행 전에 `bun install`을 저장소 루트와 `app/web-next`에서 실행해야 한다.
 
-**승인된 설계, 구현 예정** — 데모는 상세한 Brownfield·Greenfield 훈련 시나리오와 연습 체크포인트로 확장되고(ADR-0238, `docs/designs/2026-12-19-training-demo-scenarios-design.md`), 관리자 콘솔(`/admin/training`)에서 적용·제거하며, 훈련 계정/페르소나, ko/en/ja 콘텐츠, 별도 `docs/training/` 설정·가이드 문서를 갖출 예정이다. 위 현재 동작은 그 설계가 구현되기 전까지 유지된다.
+**훈련 시나리오 — 첫 쇼케이스 슬라이스 구현됨** — 전용 훈련 인스턴스(`CO_NEWBIZ_DEPLOYMENT_PROFILE=training`, 별도 SQLite 데이터베이스와 포트)에서 관리자 콘솔 `/admin/training`이 두 쇼케이스 시나리오 `bf-s1-s12`·`gf-s1-s12`를 적용·제거·초기화한다(ADR-0238, `docs/designs/2026-12-19-training-demo-scenarios-design.md`). 적용·제거·초기화는 현재 관리자 비밀번호 재인증을 요구하고 작업 전 백업을 만들며 한 트랜잭션으로 실행되고, 학습자 페르소나 계정과 훈련 관리자 계정의 일회용 자격 증명을 반환하며 소유 원장으로 행을 제거한다. 잔존 불변 행은 gate-integrity KPI에서 제외된다. 설정·강사 문서는 [`docs/training/`](docs/training/README.md)와 [`docs/runbooks/training-environment_ko.md`](docs/runbooks/training-environment_ko.md)에 있다. 현재 한계: 쇼케이스 전용(연습 체크포인트 예정), 한국어·영어 UI만(현지화된 시나리오 콘텐츠·일본어 런타임 예정), 위키 훈련 페이지·투영 예정, 훈련 프로필의 스케줄 작업·연동 자동 차단 미연결(수동 격리 필요). 위 `bun run demo` 동작은 그대로다.
 
 ## 팀 미션
 

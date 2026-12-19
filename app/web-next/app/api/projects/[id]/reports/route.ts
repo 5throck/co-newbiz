@@ -13,15 +13,31 @@ import { authenticate } from "../../../../../lib/auth.ts";
 import { badRequest, forbidden, notFound, ok } from "../../../../../lib/envelope.ts";
 import { visibleProject } from "../../../../../lib/project-visibility.ts";
 import { route } from "../../../../../lib/route.ts";
+import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
+import { defaultLocale } from "../../../../../i18n/config.ts";
 
 type ReportFormat = "docx" | "pdf" | "hwpx";
 const FORMATS = new Set(["docx", "pdf", "hwpx"]);
 
-async function renderSnapshotReport(markdownPath: string, formats: ReportFormat[], outDir: string): Promise<unknown[]> {
+async function renderSnapshotReport(
+  markdownPath: string,
+  formats: ReportFormat[],
+  outDir: string,
+  locale: string,
+): Promise<unknown[]> {
   return new Promise((resolve, reject) => {
     const proc = spawn(
       "bun",
-      ["../../scripts/co-newbiz/report.ts", markdownPath, "--format", formats.join(","), "--out-dir", outDir],
+      [
+        "../../scripts/co-newbiz/report.ts",
+        markdownPath,
+        "--format",
+        formats.join(","),
+        "--out-dir",
+        outDir,
+        "--locale",
+        locale,
+      ],
       {
         stdio: ["ignore", "pipe", "pipe"],
         env: { ...process.env },
@@ -65,13 +81,15 @@ export const GET = route(async (request: Request, { params }: { params: Promise<
   const db = getDb();
   // 2026-10-21: archived (soft-deleted) snapshots are hidden by default; ?archived=1 surfaces them.
   const includeArchived = new URL(request.url).searchParams.get("archived") === "1";
-  const rows = db
-    .query(
-      `SELECT id, project_id, title, content_md, created_by, created_at, archived_at
+  const rows = (
+    db
+      .query(
+        `SELECT id, project_id, title, content_md, created_by, created_at, archived_at, locale
      FROM report_snapshot WHERE project_id = ? ${includeArchived ? "" : "AND archived_at IS NULL"}
      ORDER BY created_at DESC, id DESC`,
-    )
-    .all(id) as Array<{ id: string }>;
+      )
+      .all(id) as Array<{ id: string; locale: string | null }>
+  ).map((row) => ({ ...row, locale: row.locale ?? defaultLocale }));
   // ADR-0116 Phase 6: rendered files are surfaced next to their snapshot so
   // the UI can offer downloads without touching the filesystem itself.
   const renders = db
@@ -99,6 +117,7 @@ export const POST = route(async (request: Request, { params }: { params: Promise
     title?: string;
     content_md?: string;
     formats?: string[];
+    locale?: string;
   } | null;
   const title = body?.title?.trim() || `${project.project_no} report`;
   const contentMd =
@@ -109,11 +128,14 @@ export const POST = route(async (request: Request, { params }: { params: Promise
     return badRequest("invalid_format", "formats accepts only docx/pdf/hwpx.");
 
   const db = getDb();
+  // ADR-0236: report_snapshot.locale records the resolved compose locale;
+  // legacy rows stay NULL and read as the default locale.
+  const locale = await resolveRequestLocale(request, auth.auth, { explicit: body?.locale ?? null, db });
   const now = new Date().toISOString();
   const snapshotId = ulid();
   db.run(
-    "INSERT INTO report_snapshot (id, project_id, title, content_md, created_by, created_at) VALUES (?,?,?,?,?,?)",
-    [snapshotId, id, title, contentMd, auth.auth.userId, now],
+    "INSERT INTO report_snapshot (id, project_id, title, content_md, created_by, created_at, locale) VALUES (?,?,?,?,?,?,?)",
+    [snapshotId, id, title, contentMd, auth.auth.userId, now, locale],
   );
   appendAudit(db, {
     actor: auth.auth.userId,
@@ -129,7 +151,10 @@ export const POST = route(async (request: Request, { params }: { params: Promise
     const mdPath = join(outDir, "snapshot.md");
     writeFileSync(mdPath, contentMd, "utf8");
     try {
-      const raw = (await renderSnapshotReport(mdPath, formats, outDir)) as Array<{ format: string; output: string }>;
+      const raw = (await renderSnapshotReport(mdPath, formats, outDir, locale)) as Array<{
+        format: string;
+        output: string;
+      }>;
       renders = raw;
       // Persist WHERE each rendered file lives — the download route serves
       // from these rows (path-containment-guarded), never from raw requests.
@@ -155,6 +180,7 @@ export const POST = route(async (request: Request, { params }: { params: Promise
         content_md: contentMd,
         created_by: auth.auth.userId,
         created_at: now,
+        locale,
       },
       renders,
     },
