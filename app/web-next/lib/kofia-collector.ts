@@ -37,6 +37,7 @@ import { ulid } from "../../../db/lib/ulid.ts";
 import { KOSIS_UNITS } from "../../../scripts/co-newbiz/kosis-units.ts";
 import { sha256Hex, upsertObservation, upsertPeriod } from "../../../scripts/co-newbiz/jobs/collect/fetch-source.ts";
 import { loadRootEnvPipelineKeys } from "./root-env.ts";
+import { assertIntegrationAllowed } from "./training/profile.ts";
 
 /** True when automated KOFIA collection is switched on (env CO_NEWBIZ_KOFIA_COLLECT === "on"). Default: off. */
 export function kofiaCollectEnabled(): boolean {
@@ -195,6 +196,7 @@ export async function collectKofiaGradeYields(
   deps: KofiaCollectorDeps = DEFAULT_KOFIA_DEPS,
   options: KofiaCollectOptions = {},
 ): Promise<KofiaCollectionResult> {
+  assertIntegrationAllowed();
   if (!kofiaCollectEnabled()) throw new KofiaCollectDisabledError();
   const aborted = () => {
     if (options.signal?.aborted) throw new Error("KOFIA collection aborted (timeout).");

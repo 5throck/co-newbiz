@@ -3,6 +3,7 @@
 // network). With it set, one `gen_ai.chat` span per call is POSTed as OTLP/HTTP
 // JSON. Prompt and completion CONTENT is never an input to this module (MNPI):
 // only the attribute names listed in SpanAttrs can ever leave the process.
+import { isTrainingProfile } from "./training/profile.ts";
 
 export interface SpanAttrs {
   system: string;
@@ -35,6 +36,8 @@ const iv = (key: string, v: number): { key: string; value: OtlpValue } => ({
 export function emitGenAiSpan(attrs: SpanAttrs, startMs: number, endMs: number, ok: boolean): void {
   const endpoint = process.env.OTEL_EXPORTER_OTLP_ENDPOINT?.trim();
   if (!endpoint) return;
+  // Design §9.2: no outbound telemetry POST in the training deployment profile.
+  if (isTrainingProfile()) return;
   try {
     const attributes = [
       sv("gen_ai.system", attrs.system),

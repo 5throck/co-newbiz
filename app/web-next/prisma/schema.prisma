@@ -135,33 +135,34 @@ model api_token {
 }
 
 model app_user {
-  id                                                                 String                @id
-  user_id                                                            String                @unique(map: "sqlite_autoindex_app_user_2")
+  id                                                                 String                      @id
+  user_id                                                            String                      @unique(map: "sqlite_autoindex_app_user_2")
   display_name                                                       String?
   role                                                               String
   status                                                             String
   password_salt                                                      String
   password_hash                                                      String
   password_iterations                                                Int
-  must_change_password                                               Int                   @default(0)
-  failed_attempts                                                    Int                   @default(0)
+  must_change_password                                               Int                         @default(0)
+  failed_attempts                                                    Int                         @default(0)
   locked_until                                                       String?
   wall_group                                                         String?
   created_at                                                         String
   approved_by                                                        String?
   approved_at                                                        String?
-  email                                                              String?               @unique(map: "idx_app_user_email", where: raw("email IS NOT NULL"))
+  email                                                              String?                     @unique(map: "idx_app_user_email", where: raw("email IS NOT NULL"))
   preferred_locale                                                   String?
   agent_position                                                     agent_position[]
   api_token                                                          api_token[]
-  md_locale                                                          md_locale?            @relation(fields: [preferred_locale], references: [code], onDelete: NoAction, onUpdate: NoAction)
+  md_locale                                                          md_locale?                  @relation(fields: [preferred_locale], references: [code], onDelete: NoAction, onUpdate: NoAction)
   app_user_human_role                                                app_user_human_role[]
-  decision_proposal_decision_proposal_confirmed_by_user_idToapp_user decision_proposal[]   @relation("decision_proposal_confirmed_by_user_idToapp_user")
-  decision_proposal_decision_proposal_proposed_by_user_idToapp_user  decision_proposal[]   @relation("decision_proposal_proposed_by_user_idToapp_user")
+  decision_proposal_decision_proposal_confirmed_by_user_idToapp_user decision_proposal[]         @relation("decision_proposal_confirmed_by_user_idToapp_user")
+  decision_proposal_decision_proposal_proposed_by_user_idToapp_user  decision_proposal[]         @relation("decision_proposal_proposed_by_user_idToapp_user")
   oauth_client                                                       oauth_client[]
   oauth_code                                                         oauth_code[]
   password_history                                                   password_history[]
   session                                                            session[]
+  training_scenario_account                                          training_scenario_account[]
 
   @@index([status, user_id], map: "idx_app_user_status")
 }
@@ -2544,6 +2545,7 @@ model md_locale {
   app_user               app_user[]
   localized_content      localized_content[]
   market_sizing_analysis market_sizing_analysis[]
+  training_scenario_run  training_scenario_run[]
 }
 
 model md_period {
@@ -4227,6 +4229,74 @@ model target_scope_segment {
   opportunity_target_scope opportunity_target_scope @relation(fields: [scope_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@unique([scope_id, code], map: "sqlite_autoindex_target_scope_segment_2")
+}
+
+model training_scenario_account {
+  run_id                String
+  user_id               String
+  persona_key           String
+  account_kind          String
+  role                  String
+  track                 String
+  scenario_id           String
+  learner_no            Int?
+  module_id             String
+  created_at            String
+  updated_at            String
+  app_user              app_user              @relation(fields: [user_id], references: [user_id], onDelete: NoAction, onUpdate: NoAction)
+  training_scenario_run training_scenario_run @relation(fields: [run_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([run_id, user_id])
+  @@index([user_id], map: "idx_training_account_user")
+}
+
+model training_scenario_owned_row {
+  run_id                String
+  table_name            String
+  pk_json               String
+  row_ref               String
+  module_id             String
+  disposition           String
+  created_at            String
+  updated_at            String
+  training_scenario_run training_scenario_run @relation(fields: [run_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([run_id, table_name, row_ref])
+  @@index([module_id, disposition], map: "idx_training_owned_module")
+  @@index([table_name, row_ref], map: "idx_training_owned_reverse")
+}
+
+model training_scenario_run {
+  id                          String                        @id
+  run_seq                     Int                           @unique(map: "sqlite_autoindex_training_scenario_run_2")
+  scenario_id                 String                        @unique(map: "ux_training_run_active", where: raw("ON training_scenario_run(scenario_id) WHERE status = 'active'"))
+  scenario_version            String
+  track                       String
+  learners                    Int                           @default(1)
+  mode                        String
+  checkpoint                  String?
+  status                      String
+  manifest_hash               String
+  plan_hash                   String
+  requested_locale            String
+  applied_by                  String
+  applied_at                  String
+  removed_by                  String?
+  removed_at                  String?
+  backup_ref                  String?
+  counts_json                 String                        @default("{}")
+  retained_json               String?
+  replaces_run_id             String?
+  created_at                  String
+  updated_at                  String
+  training_scenario_account   training_scenario_account[]
+  training_scenario_owned_row training_scenario_owned_row[]
+  training_scenario_run       training_scenario_run?        @relation("training_scenario_runTotraining_scenario_run", fields: [replaces_run_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  other_training_scenario_run training_scenario_run[]       @relation("training_scenario_runTotraining_scenario_run")
+  md_locale                   md_locale                     @relation(fields: [requested_locale], references: [code], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([track, status], map: "idx_training_run_track_status")
+  @@index([status, scenario_id], map: "idx_training_run_status_scenario")
 }
 
 model user_notification_pref {

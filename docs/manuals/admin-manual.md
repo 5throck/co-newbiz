@@ -19,6 +19,7 @@ Account management, regulation-version administration, master-data administratio
 - **Self-registration → `pending` → admin approval → `active`.** Roles: `admin` / `analyst` / `viewer`.
 - **Password reset**: user requests → admin sets a temporary password → user's next login forces a password-change screen before any other action is available (`must_change_password`) → new password checked against `password_history` to block reuse.
 - **The admin never sees a user's actual password** — hashing is one-way (PBKDF2-HMAC-SHA256, 210,000 iterations, per `scripts/lib/auth.ts` reused from the workspace).
+- **Training-owned accounts** (created by a `/admin/training` scenario apply) are managed on the same `/admin/users` page but refuse `delete` with `409 training_account_disable_only` (disable them instead) and refuse `set_role` with `400 training_account_role_fixed` (the role is fixed by the scenario persona). Disable/enable and password reset work normally; removal disables the accounts and keeps their history.
 
 ## 2. Access Control — The One Rule Admins Must Internalize
 
@@ -165,11 +166,11 @@ There is **no hard delete**. To retire an entry, press `Deactivate`, which sets 
 
 - `docs/governance/governance-operations.md` — waiver and interpretation administration (compliance-officer's domain, adjacent to but distinct from this manual's system-admin scope).
 - [`mcp-admin-guide.md`](mcp-admin-guide.md) — MCP personal-token policy, package release, and the 90-day `NPM_TOKEN` rotation; [`mcp-user-guide.md`](mcp-user-guide.md) — the user-side guide to connecting an AI client.
-- **Approved design, implementation pending** — training demo scenarios and the dedicated training profile (ADR-0238, `docs/designs/2026-12-19-training-demo-scenarios-design.md`): `/admin/training` scenario apply/remove/reset, training accounts/personas, and separate `docs/training/**` setup and instructor guidelines projected at `/wiki/training/<locale>/...`.
+- **Training scenario console (initial showcase slice implemented)** — `/admin/training` with the dedicated training profile guard and the two showcase scenarios `bf-s1-s12` and `gf-s1-s12` (plan → confirm/re-auth → apply, one-time credentials, reset/remove, ownership ledger, retained history, KPI exclusion, training accounts) — ADR-0238, [`docs/runbooks/training-environment.md`](../runbooks/training-environment.md), setup/guidelines/instructor docs under [`docs/training/`](../training/README.md). Training-profile suppression is implemented (scheduler ticks/jobs return `training_profile_skipped`, outbound integrations fail closed with `training_blocked`, startup warns with configured env var names only); manual isolation with blank keys remains recommended defense in depth for a few indirect low-level surfaces. Remaining design phases pending: practice checkpoint scenarios, localized scenario content/Japanese runtime, wiki training pages and `/wiki/training/<locale>/...` projection, and the applying-admin audit actor rewrite / "Seeded" badge.
 
 ## 10. Related Screens
 
 - `/flows` — stage-flow visualization with a dry-run lane (ADR-0183).
 - UI language switch — ko/en message catalogs behind cookie-based locale negotiation (ADR-0184); the approved multilingual coverage design adds Japanese (`ja`) as a peer active locale (ADR-0236/ADR-0237, implementation pending).
 - `/wiki` — in-app viewer for the user-manual wiki.
-- `/admin/training` (approved design, implementation pending) — scenario apply/remove/reset and training accounts (ADR-0238, `docs/designs/2026-12-19-training-demo-scenarios-design.md`).
+- `/admin/training` (implemented initial showcase slice) — dedicated training profile badge, scenario cards for `bf-s1-s12` and `gf-s1-s12`, plan preview, apply with one-time credentials, reset/remove, retained-history summary and run history; scenario apply/remove/reset require `CO_NEWBIZ_DEPLOYMENT_PROFILE=training` and current admin password re-authentication (ADR-0238; see [`docs/runbooks/training-environment.md`](../runbooks/training-environment.md)).

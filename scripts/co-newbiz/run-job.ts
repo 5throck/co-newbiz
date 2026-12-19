@@ -31,8 +31,10 @@ import { scrubSecrets } from "../../db/lib/secret-scrubber.ts";
 import { ulid } from "../../db/lib/ulid.ts";
 import { getJobHandler } from "./jobs/index.ts";
 import { RetryableJobError } from "./jobs/types.ts";
+import { isTrainingProfile } from "../../app/web-next/lib/training/profile.ts";
 
-export type RunJobOutcome = "success" | "skipped" | "failed" | "timeout" | "locked" | "no_handler" | "disabled";
+export type RunJobOutcome =
+  "success" | "skipped" | "failed" | "timeout" | "locked" | "no_handler" | "disabled" | "training_profile_skipped";
 
 export interface RunJobOptions {
   jobKey: string;
@@ -130,6 +132,9 @@ export function onJobFailure(
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 export async function runJob(db: any, opts: RunJobOptions): Promise<RunJobResult> {
+  // Design §9.2: training profile suppresses every scheduled/manual job before
+  // request validation, handler lookup, locks or any job_run write.
+  if (isTrainingProfile()) return { outcome: "training_profile_skipped", jobRunId: null, attempts: 0 };
   const clock = opts.clock ?? (() => new Date());
   const exit = opts.exit ?? ((c: number) => process.exit(c));
   if (opts.requestId) {
@@ -313,6 +318,15 @@ if (import.meta.main) {
       "usage: run-job.ts --job <job_key> [--trigger schedule|manual|catchup] [--actor <user>] [--request <id>] [--db-path <path>]",
     );
     process.exit(2);
+  }
+  // Training profile: suppress before scheduler-env validation, root .env key
+  // loading, DB open, request validation, lock or handler execution.
+  if (isTrainingProfile()) {
+    console.error(
+      `run-job: training deployment profile active — job '${scrubSecrets(jobKey, { maxLen: 120 })}' suppressed (training_profile_skipped)`,
+    );
+    console.log(JSON.stringify({ outcome: "training_profile_skipped", jobRunId: null, attempts: 0 }));
+    process.exit(0);
   }
   let env: SchedulerEnv;
   try {

@@ -16,6 +16,7 @@ import * as https from "node:https";
 import * as net from "node:net";
 import { validateUrl, type SSRFValidationResult } from "../../../scripts/lib/ssrf.ts";
 import { catalogText } from "./localization/prose.ts";
+import { isTrainingProfile } from "./training/profile.ts";
 
 function sf(locale: string, suffix: string, params: Record<string, string | number> = {}): string {
   return catalogText(locale, `components.safeFetchText.${suffix}`, params);
@@ -226,6 +227,8 @@ export async function fetchUserSourceText(
   deps: SafeFetchDeps = {},
   locale = "ko",
 ): Promise<FetchedUserSource> {
+  // Design §9.2: fail closed with training_blocked before DNS/network activity.
+  if (isTrainingProfile()) return failed(url, "training_blocked");
   const validate = deps.validate ?? validateUrl;
   const transport = deps.transport ?? defaultTransport;
   const controller = new AbortController();

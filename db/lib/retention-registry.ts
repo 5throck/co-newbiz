@@ -215,6 +215,16 @@ export const RETENTION_EXCLUDED_TABLES: Readonly<Record<string, string>> = {
   // their parent entity's retention/lifecycle rather than a standalone age policy.
   localized_content:
     "follows its parent entity's retention (polymorphic entity_type/entity_id, migration 0225, ADR-0230); no standalone policy",
+  // ADR-0238 / design 2026-12-19-training-demo-scenarios-design §6.2: training
+  // ledger rows are retained indefinitely as the training audit trail; the
+  // removal engine is the only lifecycle writer and acts by ledger disposition,
+  // never by age-based retention pruning.
+  training_scenario_run:
+    "training audit trail — runs are retained indefinitely (ADR-0238, migration 0230); ledger lifecycle is disposition/status, not age-based pruning",
+  training_scenario_owned_row:
+    "training ownership/provenance ledger — retained indefinitely as the training audit trail (ADR-0238, migration 0230)",
+  training_scenario_account:
+    "training account ownership ledger — retained indefinitely as the training audit trail (ADR-0238, migration 0230)",
 };
 
 const BY_TABLE = new Map(RETENTION_ELIGIBLE_TABLES.map((t) => [t.table, t]));

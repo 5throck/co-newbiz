@@ -69,6 +69,7 @@ import type { Database } from "bun:sqlite";
 import { ulid } from "../../../../db/lib/ulid.ts";
 import { KOSIS_UNITS } from "../../kosis-units.ts";
 import { KrxHttpError, SOURCE_ADAPTERS, upsertCatalog, type SourceAdapter } from "../../source-adapters.ts";
+import { assertIntegrationAllowed } from "../../../../app/web-next/lib/training/profile.ts";
 
 // ── Public types ────────────────────────────────────────────────────────────
 
@@ -343,6 +344,8 @@ export async function fetchSource(
   source: string,
   opts: FetchSourceOptions = {},
 ): Promise<FetchSourceResult> {
+  // Design §9.2: external public-data collection fails closed in training.
+  assertIntegrationAllowed();
   const registry = opts.adapters ?? SOURCE_ADAPTERS;
   const adapter = registry[source];
   if (!adapter) throw new Error(`fetchSource: no adapter registered for source '${source}'`);
