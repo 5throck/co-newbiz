@@ -600,7 +600,9 @@ export function buildGateIntegrityKpis(
   });
   section("G9", "Waiver count and age", false, ["waiver"], [], () => {
     const ws = db
-      .query(`SELECT w.clause_ref, w.status, w.approved_at, w.expires_at FROM waiver w WHERE 1 = 1${excl("waiver", "w", ["id"])}`)
+      .query(
+        `SELECT w.clause_ref, w.status, w.approved_at, w.expires_at FROM waiver w WHERE 1 = 1${excl("waiver", "w", ["id"])}`,
+      )
       .all() as Array<{
       clause_ref: string;
       status: string;

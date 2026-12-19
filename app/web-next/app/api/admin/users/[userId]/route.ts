@@ -43,7 +43,10 @@ export async function PUT(request: Request, { params }: { params: Promise<{ user
 
   if (body?.action === "set_role") {
     if (isTrainingOwned()) {
-      return badRequest("training_account_role_fixed", "A training scenario account's role is fixed by its scenario persona.");
+      return badRequest(
+        "training_account_role_fixed",
+        "A training scenario account's role is fixed by its scenario persona.",
+      );
     }
     if (!body.role || !ACCOUNT_ROLES.has(body.role)) {
       return badRequest("invalid_request", `role must be one of ${[...ACCOUNT_ROLES].join("|")}.`);

@@ -31,24 +31,56 @@ let runId: string;
 
 /** Decision 3's column set, in declaration order — the shape contract (+ effective_on appended by migration 0189, ADR-0194 item B). */
 const DIMENSION_INPUT_COLUMNS = [
-  "id", "run_id", "project_id", "var_key", "value_kind", "value_text",
-  "value_num", "unit", "evidence_ref", "asserted_by", "reviewed_by",
-  "rationale", "observed_at", "superseded_by", "effective_on",
+  "id",
+  "run_id",
+  "project_id",
+  "var_key",
+  "value_kind",
+  "value_text",
+  "value_num",
+  "unit",
+  "evidence_ref",
+  "asserted_by",
+  "reviewed_by",
+  "rationale",
+  "observed_at",
+  "superseded_by",
+  "effective_on",
 ] as const;
 
 /** Decision 5b's column set, in declaration order. */
 const CLASSIFICATION_COLUMNS = [
-  "id", "project_id", "case_type", "origin", "technology_track",
-  "classified_by", "approver_role", "approved_by", "approved_at",
-  "classified_at", "rationale", "superseded_by",
+  "id",
+  "project_id",
+  "case_type",
+  "origin",
+  "technology_track",
+  "classified_by",
+  "approver_role",
+  "approved_by",
+  "approved_at",
+  "classified_at",
+  "rationale",
+  "superseded_by",
 ] as const;
 
 const HYPOTHESIS_COLUMNS = [
-  "id", "project_id", "run_id", "asset_or_stock", "stake_type",
-  "instrument_mix", "vehicle", "commercialization_path",
-  "tax_structure_note", "liability_isolation_note",
-  "financing_leverage_note", "exit_structure_note",
-  "four_axis_review_completed", "hypothesized_by", "hypothesized_at", "rationale",
+  "id",
+  "project_id",
+  "run_id",
+  "asset_or_stock",
+  "stake_type",
+  "instrument_mix",
+  "vehicle",
+  "commercialization_path",
+  "tax_structure_note",
+  "liability_isolation_note",
+  "financing_leverage_note",
+  "exit_structure_note",
+  "four_axis_review_completed",
+  "hypothesized_by",
+  "hypothesized_at",
+  "rationale",
   "content_locale", // 0231 (ADR-0236): appended nullable authoring-locale metadata
 ] as const;
 
@@ -57,8 +89,18 @@ const HYPOTHESIS_COLUMNS = [
  * post-0016 live shape; the rebuild-preservation claim under test is that the
  * first ten columns and their order are untouched.) */
 const COMPLIANCE_CHECK_COLUMNS = [
-  "id", "project_id", "gate", "rule_key", "layer", "result", "detail",
-  "waiver_id", "detected_at", "resolved_at", "invalidated_at", "invalidated_by_classification",
+  "id",
+  "project_id",
+  "gate",
+  "rule_key",
+  "layer",
+  "result",
+  "detail",
+  "waiver_id",
+  "detected_at",
+  "resolved_at",
+  "invalidated_at",
+  "invalidated_by_classification",
 ] as const;
 
 function insertProject(currentStageGate?: string): string {
@@ -66,14 +108,25 @@ function insertProject(currentStageGate?: string): string {
   if (currentStageGate === undefined) {
     db.run("INSERT INTO md_project (id, project_no, created_at) VALUES (?,?,?)", [id, `NP-${id.slice(-6)}`, NOW]);
   } else {
-    db.run("INSERT INTO md_project (id, project_no, created_at, current_stage_gate) VALUES (?,?,?,?)", [id, `NP-${id.slice(-6)}`, NOW, currentStageGate]);
+    db.run("INSERT INTO md_project (id, project_no, created_at, current_stage_gate) VALUES (?,?,?,?)", [
+      id,
+      `NP-${id.slice(-6)}`,
+      NOW,
+      currentStageGate,
+    ]);
   }
   return id;
 }
 
 function insertRun(pid: string = projectId): string {
   const id = ulid();
-  db.run("INSERT INTO run (id, project_id, input_hash, created_by, created_at) VALUES (?,?,?,?,?)", [id, pid, `hash-${id.slice(-6)}`, "user-001", NOW]);
+  db.run("INSERT INTO run (id, project_id, input_hash, created_by, created_at) VALUES (?,?,?,?,?)", [
+    id,
+    pid,
+    `hash-${id.slice(-6)}`,
+    "user-001",
+    NOW,
+  ]);
   return id;
 }
 
@@ -179,7 +232,9 @@ function tableColumns(table: string): { name: string; type: string; dflt_value: 
 }
 
 function indexSql(table: string): { name: string; sql: string | null }[] {
-  return db.query(`SELECT name, sql FROM sqlite_master WHERE type = 'index' AND tbl_name = '${table}'`).all() as never[];
+  return db
+    .query(`SELECT name, sql FROM sqlite_master WHERE type = 'index' AND tbl_name = '${table}'`)
+    .all() as never[];
 }
 
 /**
@@ -268,21 +323,38 @@ describe("shape: four new tables + md_project.current_stage_gate", () => {
     // foundation). The 0013 contract being pinned here: current_stage_gate
     // lands fourth, in order.
     expect(tableColumns("md_project").map((c) => c.name)).toEqual([
-      "id", "project_no", "created_at", "current_stage_gate", "company_id",
-      "origin", "source_opportunity_id", "track",
+      "id",
+      "project_no",
+      "created_at",
+      "current_stage_gate",
+      "company_id",
+      "origin",
+      "source_opportunity_id",
+      "track",
       // 0074 (ADR-0104): charter columns appended.
-      "project_name", "charter_json", "charter_confirmed_at",
+      "project_name",
+      "charter_json",
+      "charter_confirmed_at",
       // 0076 (Wave B1): lifecycle columns appended; current_stage_gate stays fourth.
-      "status", "closed_at", "closure_reason",
+      "status",
+      "closed_at",
+      "closure_reason",
       // 0081 (deal-deletion-playbook): deletion-mark columns appended.
-      "deleted_at", "deleted_by", "delete_reason",
+      "deleted_at",
+      "deleted_by",
+      "delete_reason",
       // 0084 (ADR-0116): subject-company connect rationale appended.
       "subject_company_rationale",
       // 0114 (design 2026-09-18-s8-business-case-evaluation): WACC subject
       // decision columns appended (nullable; NULL = track default).
-      "wacc_subject", "wacc_subject_rationale", "wacc_subject_decided_by", "wacc_subject_decided_at", "closure_type",
+      "wacc_subject",
+      "wacc_subject_rationale",
+      "wacc_subject_decided_by",
+      "wacc_subject_decided_at",
+      "closure_type",
       // 0142 (ADR-0167): Green Field establishment mode + non-binding hint appended.
-      "establishment_mode", "establishment_mode_suggested",
+      "establishment_mode",
+      "establishment_mode_suggested",
       // 0155 (S9 정비, 2026-10-17): person-adoption sidecar for industry-tailored
       // domain adoption. The 0156 heatmap sidecar was migrated into
       // risk_assessment_ledger and dropped by 0164 (2026-10-21).
@@ -292,7 +364,9 @@ describe("shape: four new tables + md_project.current_stage_gate", () => {
 
   test("the three new indexes exist, live-row indexes are partial UNIQUE", () => {
     const di = indexSql("dimension_input");
-    expect(di.map((i) => i.name)).toEqual(expect.arrayContaining(["idx_dimension_input_live", "idx_dimension_input_project"]));
+    expect(di.map((i) => i.name)).toEqual(
+      expect.arrayContaining(["idx_dimension_input_live", "idx_dimension_input_project"]),
+    );
     const diLive = di.find((i) => i.name === "idx_dimension_input_live")!;
     expect(diLive.sql).toMatch(/UNIQUE INDEX/i);
     expect(diLive.sql).toMatch(/WHERE superseded_by IS NULL/i);
@@ -314,7 +388,12 @@ describe("shape: four new tables + md_project.current_stage_gate", () => {
 describe("dimension_input value-kind XOR CHECK", () => {
   test("a num row with value_text set is rejected", () => {
     expect(() =>
-      insertDimensionInput("market.competitive_intensity", { value_kind: "num", value_num: 0.42, value_text: "0.42", unit: "ratio" }),
+      insertDimensionInput("market.competitive_intensity", {
+        value_kind: "num",
+        value_num: 0.42,
+        value_text: "0.42",
+        unit: "ratio",
+      }),
     ).toThrow(/CHECK constraint failed/);
   });
 
@@ -331,7 +410,12 @@ describe("dimension_input value-kind XOR CHECK", () => {
   });
 
   test("all three valid forms insert (num / text / bool)", () => {
-    insertDimensionInput("market.competitive_intensity", { value_kind: "num", value_num: 0.42, value_text: null, unit: "ratio" });
+    insertDimensionInput("market.competitive_intensity", {
+      value_kind: "num",
+      value_num: 0.42,
+      value_text: null,
+      unit: "ratio",
+    });
     insertDimensionInput("market.entry_barrier_grade", { value_kind: "text", value_text: "high", value_num: null });
     insertDimensionInput("right_to_win.customer_overlap", { value_kind: "bool", value_text: "true", value_num: null });
   });
@@ -356,36 +440,68 @@ describe("dimension_input live-row partial unique index", () => {
     const newId = ulid();
     db.run(
       "INSERT INTO dimension_input (id, run_id, project_id, var_key, value_kind, value_text, evidence_ref, asserted_by, rationale, observed_at, superseded_by) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
-      [newId, runId, projectId, varKey, "text", "very high", "source.pdf#p7", "user-002", "revised after review", NOW, oldId],
+      [
+        newId,
+        runId,
+        projectId,
+        varKey,
+        "text",
+        "very high",
+        "source.pdf#p7",
+        "user-002",
+        "revised after review",
+        NOW,
+        oldId,
+      ],
     );
     supersede("dimension_input", oldId, newId);
     let live = db
       .query("SELECT id FROM dimension_input WHERE project_id = ? AND var_key = ? AND superseded_by IS NULL")
       .all(projectId, varKey) as { id: string }[];
     expect(live.map((r) => r.id)).toEqual([newId]);
-    expect((db.query("SELECT superseded_by FROM dimension_input WHERE id = ?").get(oldId) as { superseded_by: string }).superseded_by).toBe(newId);
+    expect(
+      (db.query("SELECT superseded_by FROM dimension_input WHERE id = ?").get(oldId) as { superseded_by: string })
+        .superseded_by,
+    ).toBe(newId);
 
     // a third assertion supersedes the second the same way — history rows
     // (superseded_by set) never block re-assertion
     const thirdId = ulid();
     db.run(
       "INSERT INTO dimension_input (id, run_id, project_id, var_key, value_kind, value_text, evidence_ref, asserted_by, rationale, observed_at, superseded_by) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
-      [thirdId, runId, projectId, varKey, "text", "moderate", "source.pdf#p9", "user-003", "second revision", NOW, newId],
+      [
+        thirdId,
+        runId,
+        projectId,
+        varKey,
+        "text",
+        "moderate",
+        "source.pdf#p9",
+        "user-003",
+        "second revision",
+        NOW,
+        newId,
+      ],
     );
     supersede("dimension_input", newId, thirdId);
     live = db
       .query("SELECT id FROM dimension_input WHERE project_id = ? AND var_key = ? AND superseded_by IS NULL")
       .all(projectId, varKey) as { id: string }[];
     expect(live.map((r) => r.id)).toEqual([thirdId]);
-    const total = (db.query("SELECT COUNT(*) AS c FROM dimension_input WHERE var_key = ?").get(varKey) as { c: number }).c;
+    const total = (db.query("SELECT COUNT(*) AS c FROM dimension_input WHERE var_key = ?").get(varKey) as { c: number })
+      .c;
     expect(total).toBe(3); // full history retained, exactly one live
   });
 });
 
 describe("dimension_input foreign keys", () => {
   test("run_id, project_id, var_key must all reference existing rows", () => {
-    expect(() => insertDimensionInput(freshVar(), { run_id: "01NOSUCHRUN00000000" })).toThrow(/FOREIGN KEY constraint failed/);
-    expect(() => insertDimensionInput(freshVar(), { project_id: "01NOSUCHPROJECT0001" })).toThrow(/FOREIGN KEY constraint failed/);
+    expect(() => insertDimensionInput(freshVar(), { run_id: "01NOSUCHRUN00000000" })).toThrow(
+      /FOREIGN KEY constraint failed/,
+    );
+    expect(() => insertDimensionInput(freshVar(), { project_id: "01NOSUCHPROJECT0001" })).toThrow(
+      /FOREIGN KEY constraint failed/,
+    );
     expect(() => insertDimensionInput("no_such_var")).toThrow(/FOREIGN KEY constraint failed/);
   });
 
@@ -406,16 +522,25 @@ describe("dimension_input foreign keys", () => {
 
 describe("project_case_classification enum CHECKs", () => {
   test("bad case_type / origin / technology_track are rejected", () => {
-    expect(() => insertClassification({ project_id: insertProject(), case_type: "bluefield" })).toThrow(/CHECK constraint failed/);
-    expect(() => insertClassification({ project_id: insertProject(), origin: "jv" })).toThrow(/CHECK constraint failed/); // 'joint' is the JV value (overturn 5)
-    expect(() => insertClassification({ project_id: insertProject(), technology_track: "rnd" })).toThrow(/CHECK constraint failed/);
+    expect(() => insertClassification({ project_id: insertProject(), case_type: "bluefield" })).toThrow(
+      /CHECK constraint failed/,
+    );
+    expect(() => insertClassification({ project_id: insertProject(), origin: "jv" })).toThrow(
+      /CHECK constraint failed/,
+    ); // 'joint' is the JV value (overturn 5)
+    expect(() => insertClassification({ project_id: insertProject(), technology_track: "rnd" })).toThrow(
+      /CHECK constraint failed/,
+    );
   });
 
   test("technology_track defaults to 'none' and all four origins insert", () => {
     for (const origin of ["internal", "external", "hybrid", "joint"]) {
       const pid = insertProject();
       const id = insertClassification({ project_id: pid, origin });
-      const row = db.query("SELECT origin, technology_track FROM project_case_classification WHERE id = ?").get(id) as { origin: string; technology_track: string };
+      const row = db.query("SELECT origin, technology_track FROM project_case_classification WHERE id = ?").get(id) as {
+        origin: string;
+        technology_track: string;
+      };
       expect(row.origin).toBe(origin);
       expect(row.technology_track).toBe("none");
     }
@@ -423,7 +548,9 @@ describe("project_case_classification enum CHECKs", () => {
 
   test("approver columns are nullable at DB level (origin-conditional approval is PR-5's gate)", () => {
     const id = insertClassification({ project_id: insertProject(), origin: "internal" });
-    const row = db.query("SELECT approver_role, approved_by, approved_at FROM project_case_classification WHERE id = ?").get(id) as Record<string, string | null>;
+    const row = db
+      .query("SELECT approver_role, approved_by, approved_at FROM project_case_classification WHERE id = ?")
+      .get(id) as Record<string, string | null>;
     expect(row.approver_role).toBeNull();
     expect(row.approved_by).toBeNull();
     expect(row.approved_at).toBeNull();
@@ -442,7 +569,9 @@ describe("project_case_classification live-row partial unique index", () => {
       [second, pid, "brownfield", "hybrid", "none", "user-002", NOW, "re-classified after DD", first],
     );
     supersede("project_case_classification", first, second);
-    const live = db.query("SELECT id, case_type FROM project_case_classification WHERE project_id = ? AND superseded_by IS NULL").get(pid) as { id: string; case_type: string };
+    const live = db
+      .query("SELECT id, case_type FROM project_case_classification WHERE project_id = ? AND superseded_by IS NULL")
+      .get(pid) as { id: string; case_type: string };
     expect(live).toEqual({ id: second, case_type: "brownfield" });
   });
 
@@ -464,7 +593,11 @@ describe("project_case_classification live-row partial unique index", () => {
 describe("deal_structure_hypothesis", () => {
   test("a minimal row (all five axis enums NULL) inserts; four_axis_review_completed defaults to 0", () => {
     const id = insertHypothesis();
-    const row = db.query("SELECT asset_or_stock, stake_type, instrument_mix, vehicle, commercialization_path, four_axis_review_completed FROM deal_structure_hypothesis WHERE id = ?").get(id) as Record<string, unknown>;
+    const row = db
+      .query(
+        "SELECT asset_or_stock, stake_type, instrument_mix, vehicle, commercialization_path, four_axis_review_completed FROM deal_structure_hypothesis WHERE id = ?",
+      )
+      .get(id) as Record<string, unknown>;
     expect(row.asset_or_stock).toBeNull();
     expect(row.stake_type).toBeNull();
     expect(row.instrument_mix).toBeNull();
@@ -482,7 +615,13 @@ describe("deal_structure_hypothesis", () => {
   });
 
   test("FR-RBD-07 / FR-RBD-12 enum members insert (internal_venture_spinoff, minority_venture_investment)", () => {
-    insertHypothesis({ vehicle: "internal_venture_spinoff", commercialization_path: "minority_venture_investment", asset_or_stock: "mixed", stake_type: "joint_control", instrument_mix: "mixed" });
+    insertHypothesis({
+      vehicle: "internal_venture_spinoff",
+      commercialization_path: "minority_venture_investment",
+      asset_or_stock: "mixed",
+      stake_type: "joint_control",
+      instrument_mix: "mixed",
+    });
   });
 
   test("four_axis_review_completed outside {0,1} is rejected; project/run FKs are enforced", () => {
@@ -507,7 +646,9 @@ describe("compliance_check result extension", () => {
 
   test("the layer CHECK and project FK survived the rebuild intact", () => {
     expect(() => insertComplianceCheck("pass", { layer: "statute" })).toThrow(/CHECK constraint failed/);
-    expect(() => insertComplianceCheck("pass", { project_id: "01NOSUCHPROJECT0003" })).toThrow(/FOREIGN KEY constraint failed/);
+    expect(() => insertComplianceCheck("pass", { project_id: "01NOSUCHPROJECT0003" })).toThrow(
+      /FOREIGN KEY constraint failed/,
+    );
   });
 
   test("a seeded pre-0013 row survives the rebuild byte-identical", () => {
@@ -528,7 +669,9 @@ describe("compliance_check result extension", () => {
         applied_at TEXT NOT NULL
       );
     `);
-    const files = readdirSync(MIGRATIONS_DIR).filter((f) => f.endsWith(".sql") && f < "0013").sort();
+    const files = readdirSync(MIGRATIONS_DIR)
+      .filter((f) => f.endsWith(".sql") && f < "0013")
+      .sort();
     for (const file of files) {
       sdb.run(readFileSync(join(MIGRATIONS_DIR, file), "utf-8"));
       sdb.run("INSERT INTO schema_migrations (id, filename, applied_at) VALUES (?, ?, ?)", [file, file, NOW]);
@@ -551,7 +694,18 @@ describe("compliance_check result extension", () => {
     };
     sdb.run(
       "INSERT INTO compliance_check (id, project_id, gate, rule_key, layer, result, detail, waiver_id, detected_at, resolved_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
-      [seed.id, seed.project_id, seed.gate, seed.rule_key, seed.layer, seed.result, seed.detail, seed.waiver_id, seed.detected_at, seed.resolved_at],
+      [
+        seed.id,
+        seed.project_id,
+        seed.gate,
+        seed.rule_key,
+        seed.layer,
+        seed.result,
+        seed.detail,
+        seed.waiver_id,
+        seed.detected_at,
+        seed.resolved_at,
+      ],
     );
     const before = sdb.query("SELECT * FROM compliance_check WHERE id = ?").get(seedId);
 
@@ -582,7 +736,13 @@ describe("compliance_check result extension", () => {
 describe("md_project.current_stage_gate", () => {
   test("NULL is allowed (pre-backfill state) and every named gate inserts", () => {
     const nullGate = insertProject();
-    expect((db.query("SELECT current_stage_gate FROM md_project WHERE id = ?").get(nullGate) as { current_stage_gate: string | null }).current_stage_gate).toBeNull();
+    expect(
+      (
+        db.query("SELECT current_stage_gate FROM md_project WHERE id = ?").get(nullGate) as {
+          current_stage_gate: string | null;
+        }
+      ).current_stage_gate,
+    ).toBeNull();
     for (const gate of ["screening", "pre_fs", "fs", "dd", "entity_ic", "group_ic"]) {
       insertProject(gate);
     }
