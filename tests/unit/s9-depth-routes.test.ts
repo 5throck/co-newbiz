@@ -894,6 +894,66 @@ describe("report snapshot lifecycle — body reopen + archive (2026-10-21 decide
     expect(archived.find((r) => r.id === sid)?.archived_at).toBeTruthy();
     expect(count("SELECT COUNT(*) AS c FROM audit_log WHERE action = 'report_snapshot.archived'")).toBe(1);
   });
+
+  test("snapshot locale persists the resolved compose locale; legacy NULL reads as defaultLocale", async () => {
+    const save = await req(
+      `/api/projects/${projectId}/reports`,
+      json(analystCookie, { title: "English draft", content_md: "# Draft\n\nBody", formats: [], locale: "en" }),
+    );
+    expect(save.status).toBe(201);
+    const saved = (await save.json()).data as { snapshot: { id: string; locale: string } };
+    expect(saved.snapshot.locale).toBe("en");
+    const enId = saved.snapshot.id;
+    expect(db.query("SELECT locale FROM report_snapshot WHERE id = ?").get(enId)).toEqual({ locale: "en" });
+
+    const one = await req(`/api/projects/${projectId}/reports/${enId}`, { headers: { cookie: analystCookie } });
+    expect(one.status).toBe(200);
+    expect(((await one.json()).data as { locale: string }).locale).toBe("en");
+    const list = await req(`/api/projects/${projectId}/reports`, { headers: { cookie: analystCookie } });
+    const rows = ((await list.json()).data as { reports: Array<{ id: string; locale: string }> }).reports;
+    expect(rows.find((r) => r.id === enId)?.locale).toBe("en");
+
+    // ?locale=ja resolves even though ja is preview; body locale wins explicit negotiation.
+    const saveJa = await req(
+      `/api/projects/${projectId}/reports`,
+      json(analystCookie, { title: "日本語ドラフト", content_md: "# 概要", formats: [], locale: "ja" }),
+    );
+    expect(saveJa.status).toBe(201);
+    const jaId = ((await saveJa.json()).data as { snapshot: { id: string; locale: string } }).snapshot.id;
+    expect(
+      (
+        (await req(`/api/projects/${projectId}/reports/${jaId}`, { headers: { cookie: analystCookie } }).then((r) =>
+          r.json(),
+        )) as { data: { locale: string } }
+      ).data.locale,
+    ).toBe("ja");
+
+    // Legacy rows stored before migration 0231 carry NULL and read as the default locale.
+    const legacyId = "legacy-report-locale-null";
+    db.run(
+      "INSERT INTO report_snapshot (id, project_id, title, content_md, created_by, created_at) VALUES (?,?,?,?,?,?)",
+      [legacyId, projectId, "Legacy", "# Legacy", ANALYST, NOW],
+    );
+    expect(db.query("SELECT locale FROM report_snapshot WHERE id = ?").get(legacyId)).toEqual({ locale: null });
+    const legacy = await req(`/api/projects/${projectId}/reports/${legacyId}`, { headers: { cookie: analystCookie } });
+    expect(((await legacy.json()).data as { locale: string; locale_stored?: unknown }).locale).toBe("ko");
+    const listLegacy = await req(`/api/projects/${projectId}/reports`, { headers: { cookie: analystCookie } });
+    const legacyRows = (
+      (await listLegacy.json()).data as {
+        reports: Array<{ id: string; locale: string }>;
+      }
+    ).reports;
+    expect(legacyRows.find((r) => r.id === legacyId)?.locale).toBe("ko");
+
+    const compose = await req(`/api/projects/${projectId}/reports/compose?locale=en`, {
+      method: "POST",
+      headers: { cookie: analystCookie },
+    });
+    expect(compose.status).toBe(200);
+    expect(((await compose.json()).data as { locale: string }).locale).toBe("en");
+
+    db.run("DELETE FROM report_snapshot WHERE id IN (?,?,?)", [enId, jaId, legacyId]);
+  });
 });
 
 describe("milestones — person-managed schedule (2026-10-21 decider)", () => {

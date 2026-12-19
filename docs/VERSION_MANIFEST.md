@@ -341,7 +341,7 @@
 | migrate-sidebar-drawer.ts | 1.0.0 | scripts/handbook/migrate-sidebar-drawer.ts | fs, path |
 | model.ts | 1.0.0 | scripts/co-newbiz/model.ts | N/A |
 | nav-utils.ts | 1.0.1 | scripts/handbook/nav-utils.ts | fs, path |
-| newbiz.ts | 1.26.0 | scripts/co-newbiz/newbiz.ts | path |
+| newbiz.ts | 1.27.0 | scripts/co-newbiz/newbiz.ts | path |
 | normalize-registry-provenance.ts | 1.2.2 | scripts/normalize-registry-provenance.ts | fs, path |
 | notify-deliver.ts | 1.2.0 | scripts/co-newbiz/jobs/notify-deliver.ts | N/A |
 | notify-digest.ts | 1.1.0 | scripts/co-newbiz/jobs/notify-digest.ts | N/A |
@@ -362,7 +362,7 @@
 | register-hydraulic-breaker-assumptions.ts | 1.0.0 | scripts/co-newbiz/register-hydraulic-breaker-assumptions.ts | N/A |
 | render-commands.ts | 1.1.0 | scripts/render-commands.ts | fs, path |
 | render-pdf-deck.ts | 1.0.2 | scripts/render-pdf-deck.ts | fs, path, url |
-| report.ts | 1.0.0 | scripts/co-newbiz/report.ts | child_process, fs, path |
+| report.ts | 1.1.0 | scripts/co-newbiz/report.ts | child_process, fs, path |
 | reset-ungrounded-s1.ts | 1.0.0 | scripts/co-newbiz/reset-ungrounded-s1.ts | bun:sqlite |
 | resolve-variants.ts | 1.0.3 | scripts/resolve-variants.ts | fs, js-yaml, path |
 | restore-capability-levels.ts | 1.0.1 | scripts/co-newbiz/restore-capability-levels.ts | bun:sqlite, fs |

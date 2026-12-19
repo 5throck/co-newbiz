@@ -10609,7 +10609,7 @@ paths:
   /api/projects/{id}/reports/{snapshotId}:
     get:
       operationId: getProjectReportSnapshot
-      summary: "One report snapshot's full markdown (archived snapshots stay readable)."
+      summary: "One report snapshot's full markdown (archived snapshots stay readable). Additive `locale` field: the stored compose locale, or `ko` (defaultLocale) for legacy rows whose locale is NULL (ADR-0236 migration 0231)."
       tags:
         - Deal Review
       responses:
@@ -12549,7 +12549,7 @@ paths:
   /api/projects/{id}/reports:
     get:
       operationId: listProjectReports
-      summary: List immutable report snapshots for a project.
+      summary: List immutable report snapshots for a project. Each row carries `locale` (stored compose locale; NULL legacy rows read as `ko`, defaultLocale).
       tags:
         - Analysis
       parameters:
@@ -12567,7 +12567,7 @@ paths:
           $ref: '#/components/responses/NotFound'
     post:
       operationId: createProjectReport
-      summary: Persist a report snapshot and optionally render docx/pdf/hwpx through python/report.
+      summary: "Persist a report snapshot and optionally render docx/pdf/hwpx through python/report. Body may carry `locale` (resolved through request locale negotiation otherwise) and the resolved compose locale is stored in report_snapshot.locale (nullable, legacy rows read as defaultLocale) and passed as `--locale` to the renderer; response snapshot carries the same `locale` field."
       tags:
         - Analysis
       parameters:
@@ -13114,7 +13114,7 @@ paths:
   /api/projects/{id}/reports/compose:
     post:
       operationId: composeProjectReport
-      summary: Build the IC-report Markdown draft (adopted case, DD summary, RAG proposal, gate history, dual-variant comparison). analyst+.
+      summary: Build the IC-report Markdown draft (adopted case, DD summary, RAG proposal, gate history, dual-variant comparison). analyst+. Additive response `locale` field carries the resolved output locale used for number formatting and the draft's locale.
       tags:
         - Deal Review
       parameters:

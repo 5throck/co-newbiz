@@ -1,5 +1,7 @@
 #!/usr/bin/env bun
-// @version 1.26.0
+// @version 1.27.0
+// 1.27.0: `report --locale <code>` threads the locale registry code into renderReport
+// (localized glossary appendix + registry report-font map, 2026-12-19).
 // 1.26.0: adds the read-only `kill:deal-shape-s7-listing [--json]` case (deal-shape-to-S7 ruling R-4, 2026-11-08).
 // 1.24.1: lint-gate cleanup only (biome whole-file scan on the changed file blocked the quality
 // gate) — `result.catalog` guards replace the `catalog!` non-null assertions in the fetch and
@@ -147,7 +149,7 @@ function emitFetchEvent(e: FetchSourceEvent): void {
 function printUsage(): void {
   console.log("Usage: bun scripts/co-newbiz/newbiz.ts <command>");
   console.log(
-    'Commands: db:migrate, status, db:export [--dialect postgres] [--out <file>] [--db-path <path>], proc:resolve --procedure <name> [--entity <code>] [--region <code>] [--json], graph [--check] [--no-consumes], context --skill <name> | --gate <Gate>, fetch --source <dart|ecos|krx|kosis|law|opendata> [--series <id>] [--list] [--from YYYY-MM] [--to YYYY-MM] [--all], md:sync --source <dart|law> [--all], calibrate --from-industry <id> --to-industry <id> --from-series <id> --to-series <id> --from YYYY-MM --to YYYY-MM, convert --value <n> (--from-unit <code> --to-unit <code> | --chain <id>), policy:sync, governance:sync [--dry-run|--check], policy:impact --policy <id-or-doc-path>, kill:legacy-ack-listing [--json], kill:deal-shape-s7-listing [--json], fin:project --project <id>, fin:analyze <canonical-model-json-path>, fin:pipeline <dart-json-path>, fin:driver-tree <canonical-model-json-path>, simulate <scenario-json-path>, rag <scenario-json-path> [--db-path <path>], watch:run [--rescenarios-dir <dir>] [--db-path <path>], model --project <id> --label <label> [--from-run <id>] [--set key=value ...] [--db-path <path>], diff <runA> <runB> [--db-path <path>], report <markdown-path> [--format docx,pdf,hwpx] [--out-dir <dir>] [--no-glossary], scorecard:rollup [--review-cycle <YYYY-Qn>] [--db-path <path>], user:create <user-id> --role <admin|analyst|viewer> [--display-name <name>] [--db-path <path>], user:approve <user-id> [--db-path <path>], user:list [--db-path <path>], user:reset-password <user-id> [--db-path <path>], assume --run <id> --key <key> --kind <live|user|derived|assumed> --value <n> [--rationale "..."] [--anchor-ref <ref>] [--ttl-days <N>] [--as-of YYYY-MM-DD] [--db-path <path>], wacc:derivation --project <id> [--db-path <path>], glossary:lint [--root <dir>]... [--quiet-known], adr:new --title "..." [--status <status>] [--date YYYY-MM-DD] [--dir <dir>]',
+    'Commands: db:migrate, status, db:export [--dialect postgres] [--out <file>] [--db-path <path>], proc:resolve --procedure <name> [--entity <code>] [--region <code>] [--json], graph [--check] [--no-consumes], context --skill <name> | --gate <Gate>, fetch --source <dart|ecos|krx|kosis|law|opendata> [--series <id>] [--list] [--from YYYY-MM] [--to YYYY-MM] [--all], md:sync --source <dart|law> [--all], calibrate --from-industry <id> --to-industry <id> --from-series <id> --to-series <id> --from YYYY-MM --to YYYY-MM, convert --value <n> (--from-unit <code> --to-unit <code> | --chain <id>), policy:sync, governance:sync [--dry-run|--check], policy:impact --policy <id-or-doc-path>, kill:legacy-ack-listing [--json], kill:deal-shape-s7-listing [--json], fin:project --project <id>, fin:analyze <canonical-model-json-path>, fin:pipeline <dart-json-path>, fin:driver-tree <canonical-model-json-path>, simulate <scenario-json-path>, rag <scenario-json-path> [--db-path <path>], watch:run [--rescenarios-dir <dir>] [--db-path <path>], model --project <id> --label <label> [--from-run <id>] [--set key=value ...] [--db-path <path>], diff <runA> <runB> [--db-path <path>], report <markdown-path> [--format docx,pdf,hwpx] [--out-dir <dir>] [--no-glossary] [--locale <code>], scorecard:rollup [--review-cycle <YYYY-Qn>] [--db-path <path>], user:create <user-id> --role <admin|analyst|viewer> [--display-name <name>] [--db-path <path>], user:approve <user-id> [--db-path <path>], user:list [--db-path <path>], user:reset-password <user-id> [--db-path <path>], assume --run <id> --key <key> --kind <live|user|derived|assumed> --value <n> [--rationale "..."] [--anchor-ref <ref>] [--ttl-days <N>] [--as-of YYYY-MM-DD] [--db-path <path>], wacc:derivation --project <id> [--db-path <path>], glossary:lint [--root <dir>]... [--quiet-known], adr:new --title "..." [--status <status>] [--date YYYY-MM-DD] [--dir <dir>]',
   );
 }
 
@@ -302,6 +304,7 @@ switch (command) {
     }
     const fmtIdx = rest.indexOf("--format");
     const outDirIdx = rest.indexOf("--out-dir");
+    const localeIdx = rest.indexOf("--locale");
     const formats = (fmtIdx >= 0 ? rest[fmtIdx + 1] : "docx,pdf,hwpx")
       .split(",")
       .map((s) => s.trim()) as ReportFormat[];
@@ -309,6 +312,7 @@ switch (command) {
       const results = await renderReport(markdownPath, formats, {
         outDir: outDirIdx >= 0 ? rest[outDirIdx + 1] : undefined,
         noGlossary: rest.includes("--no-glossary"),
+        locale: localeIdx >= 0 ? rest[localeIdx + 1] : undefined,
       });
       console.log(JSON.stringify(results, null, 2));
     } catch (err) {

@@ -3,7 +3,7 @@
 AST to .pdf renderer (reportlab) — design v1.0 section 4-8.
 
 Usage:
-    python render_pdf.py <input.md> <output.pdf> [--glossary <dir>]
+    python render_pdf.py <input.md> <output.pdf> [--glossary <dir>] [--locale <code>]
 
 Korean handling — the known hard part per the design note: reportlab has no
 built-in CJK font, so a real Korean .ttf pair is registered through
@@ -44,7 +44,7 @@ from theme import (
     KR_FONT_BOLD,
     KR_FONT_REGULAR,
     ROW_ALT_FILL_HEX,
-    resolve_korean_font,
+    resolve_report_font,
 )
 
 MARGIN_LR = 54  # ~1.9 cm
@@ -64,8 +64,8 @@ def _runs_to_markup(runs) -> str:
     return "".join(parts)
 
 
-def render(doc_ast: Document, out_path: Path) -> dict:
-    font = resolve_korean_font()
+def render(doc_ast: Document, out_path: Path, locale: str = "ko") -> tuple[dict, object]:
+    font = resolve_report_font(locale)
     pdfmetrics.registerFont(TTFont(KR_FONT_REGULAR, font.regular_path))
     pdfmetrics.registerFont(TTFont(KR_FONT_BOLD, font.bold_path))
     registerFontFamily(
@@ -138,7 +138,7 @@ def render(doc_ast: Document, out_path: Path) -> dict:
         title="co-newbiz report",
     )
     doc.build(story)
-    return doc_ast.counts()
+    return doc_ast.counts(), font
 
 
 def main() -> None:
@@ -147,6 +147,7 @@ def main() -> None:
     parser.add_argument("output", help="output .pdf path")
     parser.add_argument("--glossary", default=None, help="glossary directory (default: <repo>/glossary)")
     parser.add_argument("--no-glossary", action="store_true", help="skip glossary appendix generation")
+    parser.add_argument("--locale", default="ko", help="report locale code from the locale registry (default: ko)")
     args = parser.parse_args()
 
     md_path = Path(args.input)
@@ -158,14 +159,17 @@ def main() -> None:
     glossary_terms = 0
     if not args.no_glossary:
         glossary_dir = args.glossary or str(Path(__file__).parent.parent.parent / "glossary")
-        markdown, glossary_terms = append_glossary(markdown, glossary_dir)
+        markdown, glossary_terms = append_glossary(markdown, glossary_dir, locale=args.locale)
 
-    counts = render(parse_markdown(markdown), Path(args.output))
+    counts, font = render(parse_markdown(markdown), Path(args.output), locale=args.locale)
     print(json.dumps({
         "format": "pdf",
         "output": str(Path(args.output).resolve()),
         **counts,
         "glossary_terms": glossary_terms,
+        "locale": args.locale,
+        "font": font.family,
+        "font_source": font.source,
     }, ensure_ascii=False))
 
 

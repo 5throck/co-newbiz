@@ -3,7 +3,7 @@
 AST to .docx renderer (python-docx) — design v1.0 section 4-8.
 
 Usage:
-    python render_docx.py <input.md> <output.docx> [--glossary <dir>]
+    python render_docx.py <input.md> <output.docx> [--glossary <dir>] [--locale <code>]
 
 Korean handling: python-docx sets the Latin font name via style.font.name,
 but Korean glyphs come from the East Asian font attribute, which must be set
@@ -28,7 +28,7 @@ from docx.shared import Pt, RGBColor
 
 from glossary_appendix import append_glossary
 from mdast import BulletList, Document, Heading, Paragraph, Table, parse_markdown
-from theme import ACCENT_HEX, BODY_SIZE, HEADER_FILL_HEX, HEADING_SIZES, resolve_korean_font
+from theme import ACCENT_HEX, BODY_SIZE, HEADER_FILL_HEX, HEADING_SIZES, resolve_report_font
 
 
 def _set_east_asian(style, family: str) -> None:
@@ -105,6 +105,7 @@ def main() -> None:
     parser.add_argument("output", help="output .docx path")
     parser.add_argument("--glossary", default=None, help="glossary directory (default: <repo>/glossary)")
     parser.add_argument("--no-glossary", action="store_true", help="skip glossary appendix generation")
+    parser.add_argument("--locale", default="ko", help="report locale code from the locale registry (default: ko)")
     args = parser.parse_args()
 
     md_path = Path(args.input)
@@ -112,13 +113,13 @@ def main() -> None:
         print(f"Error: input Markdown file not found: {md_path}", file=sys.stderr)
         sys.exit(1)
 
-    font = resolve_korean_font()
+    font = resolve_report_font(args.locale)
     markdown = md_path.read_text(encoding="utf-8")
 
     glossary_terms = 0
     if not args.no_glossary:
         glossary_dir = args.glossary or str(Path(__file__).parent.parent.parent / "glossary")
-        markdown, glossary_terms = append_glossary(markdown, glossary_dir)
+        markdown, glossary_terms = append_glossary(markdown, glossary_dir, locale=args.locale)
 
     counts = render(parse_markdown(markdown), Path(args.output), font.family)
     print(json.dumps({
@@ -126,6 +127,7 @@ def main() -> None:
         "output": str(Path(args.output).resolve()),
         **counts,
         "glossary_terms": glossary_terms,
+        "locale": args.locale,
         "font": font.family,
         "font_source": font.source,
     }, ensure_ascii=False))

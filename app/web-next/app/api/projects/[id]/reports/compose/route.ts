@@ -66,6 +66,7 @@ export const POST = route(async (request: Request, { params }: { params: Promise
       content_md: contentMd,
       sections: composed.sections,
       stale: composed.stale,
+      locale: outputLocale,
       ai_summary: aiSummary,
       ai_note: aiNote,
     },
