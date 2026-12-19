@@ -3,7 +3,8 @@
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { StageTabs } from "../../../../components/StageTabs.tsx";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { LocalizedContentStatus } from "../../../../components/LocalizedContentStatus.tsx";
 import { api } from "../../../../lib/api.ts";
 import { ColGroup, PageState, useToast } from "../../../../components/ui.tsx";
 
@@ -25,6 +26,14 @@ interface Row {
   follow_up: string | null;
   evidence_ref: string;
   claim: string | null;
+  content_locale?: string | null;
+  _localization?: {
+    requested?: string | null;
+    served?: Record<string, string>;
+    fallbacks?: string[];
+    stale?: string[];
+    provenance?: Record<string, string>;
+  };
 }
 interface ClaimTri {
   claim: string;
@@ -46,6 +55,7 @@ const TRI_CATEGORY = "인터뷰 삼각검증";
 function InterviewsView() {
   const t = useTranslations("pages.projects.interviews");
   const tc = useTranslations("common");
+  const locale = useLocale();
   const { id } = useParams<{ id: string }>();
   const { toast } = useToast();
   const { me } = useAuth();
@@ -116,9 +126,14 @@ function InterviewsView() {
     try {
       await api.post(`/api/projects/${encodeURIComponent(id)}/dd/findings`, {
         category: TRI_CATEGORY,
-        description: `[cdd-07] ${c.claim} — 독립 출처 ${c.independent_sources}개(인터뷰 ${c.interview_count}건)로 삼각검증됨`,
+        description: t("pushClaimDescription", {
+          claim: c.claim,
+          sources: c.independent_sources,
+          interviews: c.interview_count,
+        }),
         value_impact: null,
         evidence_ref: c.evidence_refs.slice(0, 3).join(", ") || `interviews:${c.claim}`,
+        locale,
       });
       toast(t("pushDone"));
     } catch (e) {
@@ -218,7 +233,10 @@ function InterviewsView() {
                         <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">—</span>
                       )}
                     </td>
-                    <td className="text-[length:var(--fs-caption)]">{r.response_summary}</td>
+                    <td className="text-[length:var(--fs-caption)]">
+                      {r.response_summary}
+                      <LocalizedContentStatus localization={r._localization} />
+                    </td>
                     <td className="text-[length:var(--fs-caption)]">{r.disagreement ?? "—"}</td>
                     <td className="text-[length:var(--fs-caption)]">{r.follow_up ?? "—"}</td>
                     <td className="text-[length:var(--fs-caption)]">

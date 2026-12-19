@@ -22,6 +22,8 @@ import {
 import { AGENT_KEYS } from "../../../../../../lib/agent-registry.generated.ts";
 import { currentPrincipal } from "../../../../../../lib/mcp/principal-context.ts";
 import { badRequest, forbidden, notFound, ok } from "../../../../../../lib/envelope.ts";
+import { resolveRequestLocale } from "../../../../../../lib/request-locale.ts";
+import { getDb } from "../../../../../../../../db/client.ts";
 import { DdTargetError } from "../../../../../../lib/dd-target.ts";
 import { ddTargetErrorResponse, scopeOrResponse } from "../../../../../../lib/dd-target-http.ts";
 
@@ -48,6 +50,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     source_url?: string;
     source_reliability?: string;
     target_id?: string;
+    locale?: unknown;
   } | null;
   if (!body?.domain || !isDdDomain(body.domain)) {
     return badRequest("invalid_request", `domain must be one of: ${DD_DOMAINS.join(" | ")}.`);
@@ -69,6 +72,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   }
   const scope = scopeOrResponse(id, body.target_id);
   if ("response" in scope) return scope.response;
+  const contentLocale = await resolveRequestLocale(request, ctx, { db: getDb(), explicit: body?.locale ?? null });
   try {
     const result = createDdCustomItem(id, {
       domain: body.domain,
@@ -78,8 +82,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       sourceReliability: (body.source_reliability as (typeof RELIABILITY)[number] | undefined) ?? null,
       targetId: scope.targetId,
       actor: ctx.userId,
+      contentLocale,
     });
-    return ok(result, 201);
+    return ok({ ...result, content_locale: contentLocale }, 201);
   } catch (err) {
     if (err instanceof DdTargetError) return ddTargetErrorResponse(err);
     throw err;

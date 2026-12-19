@@ -82,14 +82,25 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   if (!visibleProject(auth.auth, id)) return notFound();
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   const db = getDb();
-  const outputLocale = resolveOutputLocale(await resolveRequestLocale(request, auth.auth, { db }));
+  const outputLocale = resolveOutputLocale(
+    await resolveRequestLocale(request, auth.auth, {
+      db,
+      explicit: typeof body?.locale === "string" ? body.locale : null,
+    }),
+  );
   try {
     if (body?.action === "snapshot_ic_memo") {
-      const row = snapshotIcMemo(db, id, auth.auth.userId, typeof body.note === "string" ? body.note : null);
+      const row = snapshotIcMemo(
+        db,
+        id,
+        auth.auth.userId,
+        typeof body.note === "string" ? body.note : null,
+        outputLocale,
+      );
       return ok(row, 201);
     }
     if (body?.action === "attach_decision_deck") {
-      const { row, pack, pack_hash } = attachDecisionDeck(db, id, auth.auth.userId);
+      const { row, pack, pack_hash } = attachDecisionDeck(db, id, auth.auth.userId, outputLocale);
       return ok({ record: row, pack_hash, pack }, 201);
     }
     if (body?.action === "draft_insight_review") {
@@ -145,6 +156,7 @@ export const POST = route(async (request: Request, { params }: { params: Promise
         payload,
         evidenceRef: typeof body.evidence_ref === "string" ? body.evidence_ref : null,
         by: auth.auth.userId,
+        contentLocale: outputLocale,
       });
       return ok(row, 201);
     }

@@ -21,6 +21,7 @@ import { createPortal } from "react-dom";
 import { useTranslations } from "next-intl";
 import { renderMarkers } from "../lib/markers.ts";
 import { ConditionsEditor, GateCountersign, KillOverridePanel } from "./GateIntegrity.tsx";
+import { LocalizedContentStatus } from "./LocalizedContentStatus.tsx";
 import { SeededBadge } from "./SeededBadge.tsx";
 import {
   KNOWN_HARD_BLOCKS,
@@ -72,6 +73,13 @@ interface GateLatest {
   /** ADR-0238 provenance: ledger-owned seeded training-scenario row. */
   seeded?: boolean;
   seeded_run_id?: string | null;
+  _localization?: {
+    requested?: string | null;
+    served?: Record<string, string>;
+    fallbacks?: string[];
+    stale?: string[];
+    provenance?: Record<string, string>;
+  };
 }
 interface GateHistoryRow extends Omit<GateLatest, "decision"> {
   decision: "go" | "hold" | "kill";
@@ -1039,6 +1047,7 @@ export function GateDecisionPanel({
               {d?.rationale && (
                 <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
                   — {renderMarkers(d.rationale, tr)}
+                  <LocalizedContentStatus localization={d._localization} />
                 </span>
               )}
             </p>
@@ -1085,6 +1094,7 @@ export function GateDecisionPanel({
                     </td>
                     <td className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
                       {d?.rationale ? renderMarkers(d.rationale, tr) : "—"}
+                      <LocalizedContentStatus localization={d?._localization} />
                     </td>
                   </tr>
                 );
@@ -1516,6 +1526,7 @@ export function GateDecisionPanel({
                             </td>
                             <td className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
                               {renderMarkers(h.rationale, tr)}
+                              <LocalizedContentStatus localization={h._localization} />
                               {h.gap_override && (
                                 <span className="block">
                                   {tc("missingArtifactExceptionColon")} {renderMarkers(h.gap_override.rationale, tr)}{" "}
@@ -1583,6 +1594,7 @@ export function GateDecisionPanel({
                     </td>
                     <td className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
                       {renderMarkers(h.rationale, tr)}
+                      <LocalizedContentStatus localization={h._localization} />
                       {h.gap_override && (
                         <span className="block">
                           {tc("missingArtifactExceptionColon")} {renderMarkers(h.gap_override.rationale, tr)}{" "}

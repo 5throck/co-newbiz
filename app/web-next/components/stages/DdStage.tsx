@@ -53,7 +53,7 @@ import { TabNav } from "../TabNav.tsx";
 import { GateDecisionJump, GateDecisionPanel } from "../GateDecisionPanel.tsx";
 import { CapabilityDdTab } from "./CapabilityDdTab.tsx";
 import { WaiverPanel, WaiverRequestForm } from "../WaiverPanel.tsx";
-import { koChecklistText, nonWaivableReason } from "../../lib/dd-checklist-ko.ts";
+import { checklistDisplayText, nonWaivableReason } from "../../lib/dd-checklist-ko.ts";
 import { ddItemDisplay, matchesFilter, type ItemFilter } from "../../lib/dd-item-display.ts";
 import { useModalFocus } from "../../lib/use-modal-focus.ts";
 import { ColGroup, useToast } from "../ui.tsx";
@@ -137,6 +137,14 @@ interface FindingRow {
   assumption_key: string | null;
   evidence_ref: string | null;
   created_at: string;
+  content_locale?: string | null;
+  _localization?: {
+    requested?: string | null;
+    served?: Record<string, string>;
+    fallbacks?: string[];
+    stale?: string[];
+    provenance?: Record<string, string>;
+  };
 }
 interface DomainView {
   domain: string;
@@ -1145,7 +1153,7 @@ export function DdStage({ projectId }: { projectId: string }) {
                         const display = ddItemDisplay(item.state);
                         if (!matchesFilter(filter, display)) return null;
                         const meta = stateMeta(display.status, tr);
-                        const ko = koChecklistText(domain.checklistId, item.id, item.text);
+                        const label = checklistDisplayText(domain.checklistId, item.id, item.text, locale);
                         return (
                           <tr key={item.id}>
                             <td data-label={tc("items")}>
@@ -1161,7 +1169,7 @@ export function DdStage({ projectId }: { projectId: string }) {
                               >
                                 {item.id}
                               </span>
-                              <span title={ko.translated ? item.text : undefined}>{ko.text}</span>
+                              <span title={label.translated ? item.text : undefined}>{label.text}</span>
                               {item.state?.waiver_id && (
                                 <span
                                   className="status-chip status-amber ml-1"
@@ -1206,7 +1214,7 @@ export function DdStage({ projectId }: { projectId: string }) {
                                     className="btn-ghost btn-sm"
                                     disabled={busy}
                                     title={t("metJudgement")}
-                                    aria-label={t("markP1Met", { item: ko.text })}
+                                    aria-label={t("markP1Met", { item: label.text })}
                                     onClick={() => void judge(domain.checklistId, item.id, "pass")}
                                   >
                                     {t("met2")}
@@ -1216,7 +1224,7 @@ export function DdStage({ projectId }: { projectId: string }) {
                                     className="btn-danger btn-sm"
                                     disabled={busy}
                                     title={t("judgementRequiredItemsCannotClose")}
-                                    aria-label={t("markP1NotMet", { item: ko.text })}
+                                    aria-label={t("markP1NotMet", { item: label.text })}
                                     onClick={() => void judge(domain.checklistId, item.id, "fail")}
                                   >
                                     {t("notMet3")}
@@ -1226,8 +1234,8 @@ export function DdStage({ projectId }: { projectId: string }) {
                                     className="btn-ghost btn-sm"
                                     disabled={busy}
                                     title={t("judgement")}
-                                    aria-label={t("markP1NotApplicable", { item: ko.text })}
-                                    onClick={() => requestNa(domain.checklistId, item.id, `${item.id} ${ko.text}`)}
+                                    aria-label={t("markP1NotApplicable", { item: label.text })}
+                                    onClick={() => requestNa(domain.checklistId, item.id, `${item.id} ${label.text}`)}
                                   >
                                     {t("notApplicable2")}
                                   </button>
@@ -1236,16 +1244,16 @@ export function DdStage({ projectId }: { projectId: string }) {
                                       type="button"
                                       className="btn-ghost btn-sm"
                                       disabled={busy}
-                                      aria-label={t("p1WaiverRequestAndLink", { item: ko.text })}
+                                      aria-label={t("p1WaiverRequestAndLink", { item: label.text })}
                                       onClick={() =>
-                                        openWaiverDialog(domain.checklistId, item.id, `${item.id} ${ko.text}`)
+                                        openWaiverDialog(domain.checklistId, item.id, `${item.id} ${label.text}`)
                                       }
                                     >
                                       {t("waiverRequestAndLink")}
                                     </button>
                                   ) : (
                                     <span className="dd-nowaive text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]">
-                                      {nonWaivableReason(domain.checklistId, item.id)}
+                                      {nonWaivableReason(domain.checklistId, item.id, locale)}
                                     </span>
                                   )}
                                 </span>
@@ -1359,13 +1367,13 @@ export function DdStage({ projectId }: { projectId: string }) {
                         {g.label && <p className="mt-2 text-[length:var(--fs-caption)] font-semibold">{g.label}</p>}
                         <ul className="sizing-note-list mt-2">
                           {g.items.map((item) => {
-                            const ko = koChecklistText(domain.checklistId, item.id, item.text);
+                            const label = checklistDisplayText(domain.checklistId, item.id, item.text, locale);
                             return (
                               <li key={item.id}>
                                 <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] tabular-nums mr-1">
                                   {item.id}
                                 </span>
-                                {ko.text}
+                                {label.text}
                                 {item.scope && <ScopeNote sc={item.scope} brownfield={!!bf} />}
                               </li>
                             );
@@ -1540,6 +1548,7 @@ export function DdStage({ projectId }: { projectId: string }) {
                     ) : (
                       <>
                         {f.description}
+                        <LocalizedContentStatus localization={f._localization} />
                         {f.value_impact != null && (
                           <span
                             className="status-chip status-info ml-1 tabular-nums"

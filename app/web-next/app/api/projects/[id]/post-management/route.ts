@@ -12,6 +12,7 @@ import { route } from "../../../../../lib/route.ts";
 import { getDb } from "../../../../../../../db/client.ts";
 import { requireInsiderIfMnpi } from "../../../../../../../db/lib/access-control.ts";
 import { baselineVariance } from "../../../../../lib/baseline-variance.ts";
+import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
 import {
   greenfieldRampUpView,
   integrationMonitoringView,
@@ -29,6 +30,7 @@ export const GET = route(async (request: Request, { params }: { params: Promise<
   } catch (e) {
     return forbidden("insider_required", (e as Error).message);
   }
+  const locale = await resolveRequestLocale(request, auth.auth, { db: getDb() });
   const applicability = postManagementApplicability(id);
   return ok(
     {
@@ -36,7 +38,7 @@ export const GET = route(async (request: Request, { params }: { params: Promise<
       greenfield_ramp_up: greenfieldRampUpView(id),
       // 2026-10-21 — flow.spec S12 output "실행 기준선 대비 차이 (greenfield)": the
       // confirmed S11 baseline vs the latest cycle's scorecard (derived, reference only).
-      baseline_variance: baselineVariance(getDb(), id),
+      baseline_variance: baselineVariance(getDb(), id, undefined, locale),
       integration_monitoring: applicability.integration_monitoring ? integrationMonitoringView(id) : null,
       partnership_monitoring: applicability.partnership_monitoring ? partnershipMonitoringView(id) : null,
     },

@@ -42,6 +42,8 @@ import { ddCompletionSummary } from "./dd-checklist-tailor.ts";
 import { establishmentProgress } from "./establishment.ts";
 import { latestGateDecisions } from "./process-flow.ts";
 import { buildRiskHeatmap, heatmapSnapshot } from "./risk-heatmap.ts";
+import { overlayIcReviewStepRow } from "./localization/s9-s12.ts";
+import type { LocalizationMetadata } from "./localization/read.ts";
 
 type Db = ReturnType<typeof getDb>;
 
@@ -214,6 +216,8 @@ export interface StepRecordRow {
   evidence_ref: string | null;
   recorded_by: string;
   recorded_at: string;
+  content_locale?: string | null;
+  _localization?: LocalizationMetadata;
 }
 
 export interface KillCriterionView {
@@ -342,7 +346,9 @@ export function icReviewStepsView(db: Db, projectId: string, locale?: string | n
 
   const entity: StepView[] = ENTITY_IC_STEPS.map((rawDef) => {
     const def = localizeStepDef(rawDef, "entity", locale);
-    const latest = def.source === "derived" ? null : latestRecord(db, projectId, "entity-ic-review", def.id);
+    const rawLatest = def.source === "derived" ? null : latestRecord(db, projectId, "entity-ic-review", def.id);
+    const latest =
+      rawLatest && locale ? (overlayIcReviewStepRow(db, rawLatest, locale as Locale) as StepRecordRow) : rawLatest;
     let status: StepStatus = latest ? "recorded" : "pending";
     const detail: Record<string, unknown> = {};
     switch (def.id) {
@@ -383,7 +389,9 @@ export function icReviewStepsView(db: Db, projectId: string, locale?: string | n
 
   const group: StepView[] = GROUP_IC_STEPS.map((rawDef) => {
     const def = localizeStepDef(rawDef, "group", locale);
-    const latest = def.source === "derived" ? null : latestRecord(db, projectId, "group-investment-review", def.id);
+    const rawLatest = def.source === "derived" ? null : latestRecord(db, projectId, "group-investment-review", def.id);
+    const latest =
+      rawLatest && locale ? (overlayIcReviewStepRow(db, rawLatest, locale as Locale) as StepRecordRow) : rawLatest;
     let status: StepStatus = latest ? "recorded" : "pending";
     const detail: Record<string, unknown> = {};
     if (def.id === "1") {
@@ -434,6 +442,8 @@ export interface RecordIcStepInput {
   evidenceRef?: string | null;
   by: string;
   at?: string;
+  /** Authoring locale of the human-entered step note (migration 0231). */
+  contentLocale?: string | null;
 }
 
 function insertRecord(
@@ -447,8 +457,8 @@ function insertRecord(
   const id = ulid();
   db.transaction(() => {
     db.run(
-      `INSERT INTO ic_review_step_record (id, project_id, procedure, step_id, output_type, status, payload_json, evidence_ref, recorded_by, recorded_at)
-       VALUES (?,?,?,?,?,?,?,?,?,?)`,
+      `INSERT INTO ic_review_step_record (id, project_id, procedure, step_id, output_type, status, payload_json, evidence_ref, recorded_by, recorded_at, content_locale)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
       [
         id,
         input.projectId,
@@ -460,6 +470,7 @@ function insertRecord(
         input.evidenceRef?.trim() || null,
         input.by,
         at,
+        input.contentLocale ?? null,
       ],
     );
     appendAudit(db, {
@@ -601,13 +612,25 @@ export function buildIcMemo(
 }
 
 /** Build the IC memo from the ledgers of record and record it as step 3 with a content hash. */
-export function snapshotIcMemo(db: Db, projectId: string, by: string, note?: string | null): StepRecordRow {
+export function snapshotIcMemo(
+  db: Db,
+  projectId: string,
+  by: string,
+  note?: string | null,
+  contentLocale?: string | null,
+): StepRecordRow {
   const { memo, snapshot_hash } = buildIcMemo(db, projectId, note);
   const def = requireEntityIcStepDef("3");
-  return insertRecord(db, { projectId, procedure: "entity-ic-review", stepId: "3", by }, def, "recorded", {
-    ...memo,
-    snapshot_hash,
-  });
+  return insertRecord(
+    db,
+    { projectId, procedure: "entity-ic-review", stepId: "3", by, contentLocale },
+    def,
+    "recorded",
+    {
+      ...memo,
+      snapshot_hash,
+    },
+  );
 }
 
 /**
@@ -620,13 +643,21 @@ export function attachDecisionDeck(
   db: Db,
   projectId: string,
   by: string,
+  contentLocale?: string | null,
 ): { row: StepRecordRow; pack: string; pack_hash: string } {
   const pack = buildBriefingPack(db, { type: "project", id: projectId });
   const pack_hash = createHash("sha256").update(pack).digest("hex").slice(0, 16);
   const def = requireEntityIcStepDef("4.6");
   const row = insertRecord(
     db,
-    { projectId, procedure: "entity-ic-review", stepId: "4.6", by, evidenceRef: `briefing-pack:${pack_hash}` },
+    {
+      projectId,
+      procedure: "entity-ic-review",
+      stepId: "4.6",
+      by,
+      evidenceRef: `briefing-pack:${pack_hash}`,
+      contentLocale,
+    },
     def,
     "recorded",
     { pack_hash, pack_chars: pack.length, generated_at: new Date().toISOString() },

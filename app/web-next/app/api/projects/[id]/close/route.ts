@@ -12,6 +12,7 @@ import { getDb } from "../../../../../../../db/client.ts";
 import { authenticate } from "../../../../../lib/auth.ts";
 import { buildDealManifest, recordDealArchive } from "../../../../../lib/deal-archive.ts";
 import { badRequest, fail, forbidden, notFound, ok } from "../../../../../lib/envelope.ts";
+import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
 import { isLead, visibleProject } from "../../../../../lib/project-visibility.ts";
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -22,7 +23,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!project) return notFound();
   if (!isLead(auth.auth, id)) return forbidden("role_required", "Only the project lead can close the project.");
 
-  const parsed = parseCloseBody(await request.json().catch(() => null), "project");
+  const rawBody = await request.json().catch(() => null);
+  const locale = await resolveRequestLocale(request, auth.auth, {
+    db: getDb(),
+    explicit: rawBody && typeof rawBody === "object" ? ((rawBody as Record<string, unknown>).locale ?? null) : null,
+  });
+  const parsed = parseCloseBody(rawBody, "project");
   if ("response" in parsed) return parsed.response;
   try {
     const record = closeEntity({
@@ -34,6 +40,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       learningCapture: parsed.body.learningCapture,
       closedBy: auth.auth.userId,
       agentIds: AGENT_IDS,
+      contentLocale: locale,
     });
     const db = getDb();
     const closed = db.query("SELECT * FROM md_project WHERE id = ?").get(id) as {

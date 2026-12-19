@@ -22,6 +22,7 @@ import { killedGateOf } from "../../lib/gate-kill-scope.ts";
 import { gateState } from "../../lib/gate-sequence-view.ts";
 import { WaccStatusBadge, type WaccStatusLike } from "../WaccStatusBadge.tsx";
 import { KillCarriesPanel, type KillCarriesView } from "../KillCarriesPanel.tsx";
+import { LocalizedContentStatus } from "../LocalizedContentStatus.tsx";
 import { ReviewBuckets } from "../ReviewBuckets.tsx";
 import { stageArtifactTabs } from "../../lib/review/stage-artifact-labels.ts";
 import { StageTabs } from "../StageTabs.tsx";
@@ -75,6 +76,13 @@ interface AdoptedCase {
   scenario: string | null;
   archived_at?: string | null;
   simulations: SimRow[];
+  _localization?: {
+    requested?: string | null;
+    served?: Record<string, string>;
+    fallbacks?: string[];
+    stale?: string[];
+    provenance?: Record<string, string>;
+  };
 }
 interface IcPackage {
   wacc_status?: WaccStatusLike;
@@ -94,6 +102,14 @@ interface IcPackage {
       description: string;
       value_impact: number | null;
       evidence_ref: string | null;
+      content_locale?: string | null;
+      _localization?: {
+        requested?: string | null;
+        served?: Record<string, string>;
+        fallbacks?: string[];
+        stale?: string[];
+        provenance?: Record<string, string>;
+      };
     }>;
     finding_count: number;
     review_status?: { in_scope: number; draft_ai: number };
@@ -409,6 +425,7 @@ export function IcReviewStage({ projectId }: { projectId: string }) {
             <>
               <p className="text-[length:var(--fs-caption)]">
                 {pkg.business_case.adopted.name}
+                <LocalizedContentStatus localization={pkg.business_case.adopted._localization} />
                 <span className="status-chip status-green ml-2">{t("adopted")}</span>
                 {pkg.business_case.adopted.archived_at && (
                   <span
@@ -556,6 +573,7 @@ export function IcReviewStage({ projectId }: { projectId: string }) {
               {pkg.dd.findings.map((f) => (
                 <li key={f.id}>
                   <strong>{tr(DD_DOMAIN_KEY[f.category] ?? f.category)}</strong>: {f.description}
+                  <LocalizedContentStatus localization={f._localization} />
                   {f.value_impact != null && (
                     <span className="ml-1 tabular-nums">
                       {t("valueImpact")} {f.value_impact})

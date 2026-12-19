@@ -11,6 +11,8 @@ import { scopeOrResponse } from "../../../../../../lib/dd-target-http.ts";
 import { badRequest, notFound, ok } from "../../../../../../lib/envelope.ts";
 import { visibleProject } from "../../../../../../lib/project-visibility.ts";
 import { route } from "../../../../../../lib/route.ts";
+import { resolveRequestLocale } from "../../../../../../lib/request-locale.ts";
+import { storedTextLocalization } from "../../../../../../lib/localization/stored-text.ts";
 
 export const POST = route(async (request: Request, { params }: { params: Promise<{ id: string }> }) => {
   const auth = authenticate(request);
@@ -29,6 +31,7 @@ export const POST = route(async (request: Request, { params }: { params: Promise
     assumption_key?: string;
     evidence_ref?: string;
     target_id?: string;
+    locale?: unknown;
   } | null;
   const category = body?.category?.trim();
   const description = body?.description?.trim();
@@ -47,9 +50,10 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   const db = getDb();
   const now = new Date().toISOString();
   const rowId = ulid();
+  const contentLocale = await resolveRequestLocale(request, ctx, { db, explicit: body?.locale ?? null });
   db.run(
-    `INSERT INTO dd_finding (id, project_id, category, description, value_impact, assumption_key, evidence_ref, created_at, target_id)
-     VALUES (?,?,?,?,?,?,?,?,?)`,
+    `INSERT INTO dd_finding (id, project_id, category, description, value_impact, assumption_key, evidence_ref, created_at, target_id, content_locale)
+     VALUES (?,?,?,?,?,?,?,?,?,?)`,
     [
       rowId,
       id,
@@ -60,6 +64,7 @@ export const POST = route(async (request: Request, { params }: { params: Promise
       body?.evidence_ref?.trim() || null,
       now,
       scope.targetId,
+      contentLocale,
     ],
   );
   appendAudit(db, { actor: ctx.userId, action: "dd_finding.create", target: `${id}:${rowId}`, now });
@@ -71,6 +76,8 @@ export const POST = route(async (request: Request, { params }: { params: Promise
       category,
       description,
       value_impact: body?.value_impact ?? null,
+      content_locale: contentLocale,
+      _localization: storedTextLocalization(contentLocale, contentLocale, ["/description"], "human_edited"),
     },
     201,
   );
@@ -94,6 +101,7 @@ export const PUT = route(async (request: Request, { params }: { params: Promise<
     description?: string;
     value_impact?: number | null;
     evidence_ref?: string;
+    locale?: unknown;
   } | null;
   const findingId = body?.finding_id?.trim();
   if (!findingId) return badRequest("invalid_request", "finding_id is required.");
@@ -108,15 +116,20 @@ export const PUT = route(async (request: Request, { params }: { params: Promise<
   }
   const db = getDb();
   const now = new Date().toISOString();
-  db.run("UPDATE dd_finding SET description = ?, value_impact = ?, evidence_ref = ? WHERE project_id = ? AND id = ?", [
-    description,
-    body?.value_impact ?? null,
-    body?.evidence_ref?.trim() || null,
-    id,
-    findingId,
-  ]);
+  const contentLocale = await resolveRequestLocale(request, auth.auth, { db, explicit: body?.locale ?? null });
+  db.run(
+    "UPDATE dd_finding SET description = ?, value_impact = ?, evidence_ref = ?, content_locale = ? WHERE project_id = ? AND id = ?",
+    [description, body?.value_impact ?? null, body?.evidence_ref?.trim() || null, contentLocale, id, findingId],
+  );
   appendAudit(db, { actor: auth.auth.userId, action: "dd_finding.update", target: `${id}:${findingId}`, now });
-  return ok({ id: findingId }, 200);
+  return ok(
+    {
+      id: findingId,
+      content_locale: contentLocale,
+      _localization: storedTextLocalization(contentLocale, contentLocale, ["/description"], "human_edited"),
+    },
+    200,
+  );
 });
 
 export const DELETE = route(async (request: Request, { params }: { params: Promise<{ id: string }> }) => {

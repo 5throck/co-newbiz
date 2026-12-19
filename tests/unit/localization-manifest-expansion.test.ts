@@ -53,8 +53,8 @@ const STAGE_MANIFESTS: Record<string, readonly string[]> = {
     "project_checklist_item_state",
     "brownfield_eval_draft_version",
   ],
-  S10: ["financing_sources_uses", "incentive", "site"],
-  S11: ["committee_minutes"],
+  S10: ["financing_sources_uses", "incentive", "site", "permit", "certification"],
+  S11: ["committee_minutes", "ic_review_step_record"],
   S12: ["venture_transition_decision"],
 };
 

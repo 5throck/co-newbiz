@@ -4,6 +4,8 @@ import { appendAudit } from "../../../../../../../../../../db/lib/access-control
 import { authenticate } from "../../../../../../../../lib/auth.ts";
 import { badRequest, forbidden, notFound, ok } from "../../../../../../../../lib/envelope.ts";
 import { route } from "../../../../../../../../lib/route.ts";
+import { resolveRequestLocale } from "../../../../../../../../lib/request-locale.ts";
+import { overlayPartnerFindingRow } from "../../../../../../../../lib/localization/s9-s12.ts";
 import { visibleProject } from "../../../../../../../../lib/project-visibility.ts";
 
 // 테이블 CHECK(마이그레이션 0031)와 같은 어휘 — severity red|amber|green,
@@ -29,6 +31,7 @@ export const PUT = route(
       workstream?: string;
       severity?: string;
       description?: string;
+      locale?: unknown;
     } | null;
     if (body?.workstream && !WORKSTREAMS.includes(body.workstream.trim())) {
       return badRequest("invalid_request", `workstream must be one of: ${WORKSTREAMS.join(" | ")}.`);
@@ -37,16 +40,25 @@ export const PUT = route(
       return badRequest("invalid_request", `severity must be one of: ${SEVERITIES.join(" | ")}.`);
     }
     const now = new Date().toISOString();
+    const contentLocale = await resolveRequestLocale(request, ctx, { db, explicit: body?.locale ?? null });
     db.run(
       `UPDATE partner_dd_finding SET
        workstream = COALESCE(?, workstream),
        severity = COALESCE(?, severity),
-       description = COALESCE(?, description)
+       description = COALESCE(?, description),
+       content_locale = ?
      WHERE id = ?`,
-      [body?.workstream?.trim() || null, body?.severity?.trim() || null, body?.description?.trim() || null, findingId],
+      [
+        body?.workstream?.trim() || null,
+        body?.severity?.trim() || null,
+        body?.description?.trim() || null,
+        contentLocale,
+        findingId,
+      ],
     );
     appendAudit(db, { actor: ctx.userId, action: "partner_dd_finding.update", target: `${id}:${findingId}`, now });
-    return ok(db.query("SELECT * FROM partner_dd_finding WHERE id = ?").get(findingId), 200);
+    const updated = db.query("SELECT * FROM partner_dd_finding WHERE id = ?").get(findingId) as Record<string, unknown>;
+    return ok(overlayPartnerFindingRow(db, updated, contentLocale), 200);
   },
 );
 

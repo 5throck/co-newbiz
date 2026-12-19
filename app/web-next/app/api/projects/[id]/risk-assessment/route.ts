@@ -11,6 +11,8 @@ import { authenticate, requireBusinessActor } from "../../../../../lib/auth.ts";
 import { visibleProject } from "../../../../../lib/project-visibility.ts";
 import { badRequest, fail, notFound, ok } from "../../../../../lib/envelope.ts";
 import { route } from "../../../../../lib/route.ts";
+import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
+import { overlayRiskAssessmentRow } from "../../../../../lib/localization/s9-s12.ts";
 import {
   latestRiskAssessments,
   recordRiskAssessment,
@@ -27,7 +29,22 @@ export const GET = route(async (request: Request, { params }: { params: Promise<
   const db = getDb();
   const url = new URL(request.url);
   const key = url.searchParams.get("key") ?? undefined;
-  return ok({ overrides: latestRiskAssessments(db, id), history: riskAssessmentHistory(db, id, key) }, 200);
+  const locale = await resolveRequestLocale(request, auth.auth, { db });
+  const history = riskAssessmentHistory(db, id, key).map((row) => overlayRiskAssessmentRow(db, row, locale));
+  const latestIdByKey = new Map<string, string>();
+  for (const row of history) {
+    if (!latestIdByKey.has(row.item_key)) latestIdByKey.set(row.item_key, row.id);
+  }
+  const rawOverrides = latestRiskAssessments(db, id);
+  const overrides = Object.fromEntries(
+    Object.entries(rawOverrides).map(([itemKey, rec]) => {
+      const rowId = latestIdByKey.get(itemKey);
+      if (!rowId) return [itemKey, rec];
+      const overlaid = overlayRiskAssessmentRow(db, { id: rowId, item_key: itemKey, ...rec }, locale);
+      return [itemKey, overlaid];
+    }),
+  );
+  return ok({ overrides, history }, 200);
 });
 
 export const PUT = route(async (request: Request, { params }: { params: Promise<{ id: string }> }) => {
@@ -44,6 +61,7 @@ export const PUT = route(async (request: Request, { params }: { params: Promise<
     likelihood?: unknown;
     impact?: unknown;
     mitigation?: unknown;
+    locale?: unknown;
   } | null;
   try {
     const v = validateRiskAssessmentInput({
@@ -60,6 +78,10 @@ export const PUT = route(async (request: Request, { params }: { params: Promise<
       mitigation: v.mitigation,
       by: auth.auth.userId,
     });
+    const locale = await resolveRequestLocale(request, auth.auth, {
+      db: getDb(),
+      explicit: body?.locale ?? null,
+    });
     return ok(
       {
         id: rec.id,
@@ -68,6 +90,19 @@ export const PUT = route(async (request: Request, { params }: { params: Promise<
         impact: v.impact,
         mitigation: v.mitigation,
         recorded_at: rec.at,
+        _localization: overlayRiskAssessmentRow(
+          getDb(),
+          {
+            id: rec.id,
+            item_key: v.key,
+            mitigation: v.mitigation,
+            likelihood: v.likelihood,
+            impact: v.impact,
+            recorded_by: auth.auth.userId,
+            recorded_at: rec.at,
+          },
+          locale,
+        )._localization,
       },
       201,
     );

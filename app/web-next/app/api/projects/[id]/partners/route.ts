@@ -8,6 +8,8 @@ import { ulid } from "../../../../../../../db/lib/ulid.ts";
 import { authenticate } from "../../../../../lib/auth.ts";
 import { badRequest, forbidden, notFound, ok } from "../../../../../lib/envelope.ts";
 import { route } from "../../../../../lib/route.ts";
+import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
+import { overlayPartnerFindingRow } from "../../../../../lib/localization/s9-s12.ts";
 import { visibleProject } from "../../../../../lib/project-visibility.ts";
 
 interface PartnerRow {
@@ -34,6 +36,8 @@ interface FindingRow {
   severity: string;
   description: string;
   created_at: string;
+  content_locale?: string | null;
+  _localization?: unknown;
 }
 
 export const GET = route(async (request: Request, { params }: { params: Promise<{ id: string }> }) => {
@@ -42,6 +46,7 @@ export const GET = route(async (request: Request, { params }: { params: Promise<
   const { id } = await params;
   if (!visibleProject(auth.auth, id, { includeClosed: true, includeDeleted: true })) return notFound();
   const db = getDb();
+  const locale = await resolveRequestLocale(request, auth.auth, { db });
   const partners = db
     .query(
       `SELECT id, name, partner_type, region_code, capability_score, capacity_score,
@@ -52,12 +57,13 @@ export const GET = route(async (request: Request, { params }: { params: Promise<
     .all(id) as PartnerRow[];
   const findings = db
     .query(
-      `SELECT id, partner_id, workstream, severity, description, created_at
+      `SELECT id, partner_id, workstream, severity, description, created_at, content_locale
        FROM partner_dd_finding WHERE project_id = ? ORDER BY created_at DESC`,
     )
     .all(id) as FindingRow[];
+  const findingsView = findings.map((f) => overlayPartnerFindingRow(db, f, locale) as FindingRow);
   const byPartner = new Map<string, FindingRow[]>();
-  for (const f of findings) {
+  for (const f of findingsView) {
     const list = byPartner.get(f.partner_id) ?? [];
     list.push(f);
     byPartner.set(f.partner_id, list);

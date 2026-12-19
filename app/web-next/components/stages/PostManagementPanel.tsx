@@ -11,6 +11,7 @@ import { api, ApiError } from "../../lib/api.ts";
 import { useAuth } from "../../lib/auth-client.tsx";
 import { canWriteProject } from "../../lib/project-write-access.ts";
 import { ColGroup, ParamTable } from "../ui.tsx";
+import { LocalizedContentStatus } from "../LocalizedContentStatus.tsx";
 import { TRANSITION_DECISION_KEY, TRANSITION_HELP_KEY } from "../../lib/label-keys.ts";
 import { baselineErrorText } from "../../lib/execution-baseline-view.ts";
 import { useLocale, useTranslations } from "next-intl";
@@ -132,6 +133,7 @@ export function PostManagementPanel({ projectId }: { projectId: string }) {
         {t("applicableItems2")}
       </h3>
       <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mb-2">{t("s12HasNoGatesSo")}</p>
+      <LocalizedContentStatus localization={view._localization} />
       {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a horizontally scrollable region must be keyboard-focusable */}
       {/* biome-ignore lint/a11y/useSemanticElements: the div is the styled keyboard-scroll container every table-scroll region uses (ADR-0088) */}
       <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>

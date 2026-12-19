@@ -14006,6 +14006,7 @@
         "chipSources": "출처 {n}/2",
         "claimMeta": "(인터뷰 {count, plural, other {#}}건 · 독립 출처 {sources, plural, other {#}}명)",
         "pushBtnTitle": "삼각검증된 주장을 조사내역(dd_finding)으로 등록합니다 — 카테고리 인터뷰 삼각검증",
+        "pushClaimDescription": "[cdd-07] {claim} — 독립 출처 {sources}개(인터뷰 {interviews}건)로 삼각검증됨",
         "pushBtn": "→ 조사내역",
         "pushDone": "조사내역(dd_finding)으로 등록했습니다 — 삼각검증 판정 근거로 S9 조사내역 탭에 반영됩니다.",
         "pushFailedWith": "등록 실패: {message}",
@@ -17484,6 +17485,9 @@
       }
     },
     "s12": {
+      "transition": {
+        "run_label": "venture-portfolio-ic 전환 결정 기록"
+      },
       "monitoring": {
         "manifest": {
           "scorecard": "포트폴리오 스코어카드",

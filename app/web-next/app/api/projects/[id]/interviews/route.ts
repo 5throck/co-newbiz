@@ -4,7 +4,9 @@ import { ulid } from "../../../../../../../db/lib/ulid.ts";
 import { authenticate } from "../../../../../lib/auth.ts";
 import { badRequest, forbidden, notFound, ok } from "../../../../../lib/envelope.ts";
 import { route } from "../../../../../lib/route.ts";
+import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
 import { summarizeTriangulation, type InterviewSourceRow } from "../../../../../lib/interview-triangulation.ts";
+import { overlayInterviewRow } from "../../../../../lib/localization/s9-s12.ts";
 import { visibleProject } from "../../../../../lib/project-visibility.ts";
 
 // GET/POST /api/projects/[id]/interviews — expert interviews / channel checks
@@ -17,9 +19,12 @@ export const GET = route(async (request: Request, { params }: { params: Promise<
   if (!auth.ok) return auth.response;
   const { id } = await params;
   if (!visibleProject(auth.auth, id, { includeClosed: true, includeDeleted: true })) return notFound();
-  const rows = getDb()
-    .query("SELECT * FROM dd_interview WHERE project_id = ? ORDER BY created_at DESC")
-    .all(id) as Array<InterviewSourceRow & Record<string, unknown>>;
+  const db = getDb();
+  const locale = await resolveRequestLocale(request, auth.auth, { db });
+  const rawRows = db.query("SELECT * FROM dd_interview WHERE project_id = ? ORDER BY created_at DESC").all(id) as Array<
+    InterviewSourceRow & Record<string, unknown>
+  >;
+  const rows = rawRows.map((row) => overlayInterviewRow(row, locale));
   return ok({ interviews: rows, triangulation: summarizeTriangulation(rows) }, 200, { count: rows.length });
 });
 
@@ -38,6 +43,7 @@ export const POST = route(async (request: Request, { params }: { params: Promise
     follow_up?: string | null;
     evidence_ref?: string;
     claim?: string | null;
+    locale?: unknown;
   } | null;
   if (!body?.interviewee?.trim() || !body?.topic?.trim() || !body?.response_summary?.trim()) {
     return badRequest("fields_required", "interviewee·topic·response_summary is required.");
@@ -47,9 +53,11 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   if (claim && claim.length > 300) return badRequest("invalid_request", "claim must be at most 300 characters.");
   const now = new Date().toISOString();
   const rid = ulid();
-  getDb().run(
-    `INSERT INTO dd_interview (id, project_id, interviewee, topic, response_summary, disagreement, follow_up, evidence_ref, claim, created_by, created_at, updated_at)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
+  const db = getDb();
+  const contentLocale = await resolveRequestLocale(request, auth.auth, { db, explicit: body?.locale ?? null });
+  db.run(
+    `INSERT INTO dd_interview (id, project_id, interviewee, topic, response_summary, disagreement, follow_up, evidence_ref, claim, created_by, created_at, updated_at, content_locale)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     [
       rid,
       id,
@@ -63,8 +71,9 @@ export const POST = route(async (request: Request, { params }: { params: Promise
       auth.auth.userId,
       now,
       now,
+      contentLocale,
     ],
   );
-  appendAudit(getDb(), { actor: auth.auth.userId, action: "dd_interview.create", target: `${id}:${rid}`, now });
-  return ok({ interview: { id: rid, claim } }, 201);
+  appendAudit(db, { actor: auth.auth.userId, action: "dd_interview.create", target: `${id}:${rid}`, now });
+  return ok({ interview: { id: rid, claim, content_locale: contentLocale } }, 201);
 });
