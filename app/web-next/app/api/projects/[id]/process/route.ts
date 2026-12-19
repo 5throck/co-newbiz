@@ -9,6 +9,7 @@ import { isLead, visibleProject } from "../../../../../lib/project-visibility.ts
 import { evaluateProcess } from "../../../../../lib/process-flow.ts";
 import { notFound, ok } from "../../../../../lib/envelope.ts";
 import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
+import { canonicalRowRef, isSeededRow } from "../../../../../lib/training/row-ref.ts";
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = authenticate(request);
@@ -38,6 +39,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       blockers: evaluation.blockers,
       requiredArtifacts: evaluation.requiredArtifacts,
       gateStatus: evaluation.gateStatus,
+      ...isSeededRow(getDb(), "md_project", canonicalRowRef([id])),
       // ADR-0186 D6: IC GOs recorded but still awaiting their second-reviewer countersign (gateStatus reads them as pending under maker_checker = enforce).
       awaitingCountersign: evaluation.awaitingCountersign ?? [],
       terminated: evaluation.terminated,

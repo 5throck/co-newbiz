@@ -88,6 +88,7 @@ import { SPEC_VERSION } from "./spec-activities.generated.ts";
 import { buildPreFsCommitteeBrief } from "./gate-brief.ts";
 import { replaceLocalizedSourceRows } from "./localization/source-writes.ts";
 import { enqueueEagerLocalizationJobs } from "./localization/enqueue.ts";
+import { canonicalRowRef, isSeededRow } from "./training/row-ref.ts";
 
 // ── Registry (procedures/_committees.yaml — governance data, ADR-0097 §3) ──
 
@@ -2170,6 +2171,9 @@ export interface CommitteeSessionListItem {
   turns: TurnView[];
   /** Turn engine: more turns exist after the last returned seq. */
   hasMoreTurns: boolean;
+  /** ADR-0238 provenance: session process_run row is training-scenario ledger-owned. */
+  seeded?: boolean;
+  seeded_run_id?: string | null;
 }
 
 function livePositions(runId: string): LivePosition[] {
@@ -2249,6 +2253,7 @@ export function listCommitteeSessions(
         }
       }
       const engine = sessionEngine(meta);
+      const seeded = isSeededRow(getDb(), "process_run", canonicalRowRef([r.id]));
       const phase = meta.progress?.phase;
       const live = meta.convening === true || phase === "failed" || phase === "awaiting_human";
       const wantsTurns = engine === "turns" && (live || opts.afterSeq !== undefined);
@@ -2269,6 +2274,7 @@ export function listCommitteeSessions(
           awaiting: meta.awaiting ?? null,
           turns: turnRead.turns,
           hasMoreTurns: turnRead.hasMore,
+          ...seeded,
         },
       ];
     } catch {

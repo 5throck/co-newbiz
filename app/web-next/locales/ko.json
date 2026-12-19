@@ -1693,6 +1693,8 @@
     }
   },
   "common": {
+    "seededBadge": "시드 데이터",
+    "seededBadgeHint": "트레이닝 시나리오가 시드한 행입니다. 게이트 무결성 KPI에서 제외됩니다.",
     "sketchCanvasRegion": "비즈니스 모델 캔버스",
     "accept": "수용",
     "acquisitionPrice": "인수가격",

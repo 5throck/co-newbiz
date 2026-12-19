@@ -1693,6 +1693,8 @@
     }
   },
   "common": {
+    "seededBadge": "Seeded",
+    "seededBadgeHint": "Seeded by a training scenario run. Excluded from gate-integrity KPIs.",
     "sketchCanvasRegion": "Business model canvas",
     "accept": "Accept",
     "acquisitionPrice": "Acquisition price",
