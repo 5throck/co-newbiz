@@ -20,6 +20,9 @@ import { route } from "../../../../../lib/route.ts";
 import { resolveS1Reference } from "../../../../../lib/s1-reference.ts";
 import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
 import { resolveOutputLocale } from "../../../../../lib/stage-prose.ts";
+import { overlayLocalized } from "../../../../../lib/localization/read.ts";
+import { localizeProseDeep } from "../../../../../lib/localization/server-prose.ts";
+import type { Locale } from "../../../../../i18n/config.ts";
 
 export const GET = route(async (request: Request, { params }: { params: Promise<{ id: string }> }) => {
   const auth = authenticate(request);
@@ -55,21 +58,26 @@ export const GET = route(async (request: Request, { params }: { params: Promise<
   } | null = null;
   if (version) {
     try {
-      const m =
-        (
-          JSON.parse(version.payload) as {
-            matrix?: {
-              anchor?: { total?: number };
-              consistency?: {
-                bottomUpCagr?: number;
-                bottomUpCagrBasis?: "single" | "last_leg";
-                bottomUpCagrBreakPeriod?: string;
-                bottomUpCagrLegs?: Array<{ fromPeriod: string; toPeriod: string; cagrPct: number | null }>;
-              };
-              competitive?: { structure?: string; players?: Array<{ name?: string; tier?: string; note?: string }> };
-            };
-          }
-        ).matrix ?? {};
+      const parsedVersion = JSON.parse(version.payload) as {
+        matrix?: {
+          anchor?: { total?: number };
+          consistency?: {
+            bottomUpCagr?: number;
+            bottomUpCagrBasis?: "single" | "last_leg";
+            bottomUpCagrBreakPeriod?: string;
+            bottomUpCagrLegs?: Array<{ fromPeriod: string; toPeriod: string; cagrPct: number | null }>;
+          };
+          competitive?: { structure?: string; players?: Array<{ name?: string; tier?: string; note?: string }> };
+        };
+      };
+      const localizedVersion =
+        ref.version_id != null
+          ? (localizeProseDeep(
+              overlayLocalized(parsedVersion, "market_sizing_version", ref.version_id, outputLocale as Locale, { db }),
+              outputLocale,
+            ) as typeof parsedVersion)
+          : parsedVersion;
+      const m = localizedVersion.matrix ?? {};
       const players = (m.competitive?.players ?? [])
         .map((p) => ({
           name: String(p?.name ?? "").trim(),
@@ -93,7 +101,23 @@ export const GET = route(async (request: Request, { params }: { params: Promise<
     }
   }
 
-  const gapReg = parseGapRegister(opp.capability_gap_json);
+  let localizedGapJson = opp.capability_gap_json;
+  let gapLocalization: unknown = null;
+  if (opp.capability_gap_json) {
+    try {
+      const rawGap = JSON.parse(opp.capability_gap_json) as unknown;
+      if (rawGap && typeof rawGap === "object" && !Array.isArray(rawGap)) {
+        const overlaidGap = overlayLocalized(rawGap, "opportunity_capability_gap", opp.id, outputLocale as Locale, {
+          db,
+        });
+        gapLocalization = overlaidGap._localization ?? null;
+        localizedGapJson = JSON.stringify(overlaidGap);
+      }
+    } catch {
+      /* malformed stored JSON — keep the tolerant parse below */
+    }
+  }
+  const gapReg = parseGapRegister(localizedGapJson);
   const gapSummary = { rows: gapReg.rows, ...summarizeGap(gapReg.rows) };
   const capabilityGap =
     gapReg.rows.length > 0
@@ -109,6 +133,7 @@ export const GET = route(async (request: Request, { params }: { params: Promise<
           unmet: gapSummary.none,
           coveragePct: gapSummary.coveragePct,
           essentialCoveragePct: gapSummary.essentialCoveragePct,
+          ...(gapLocalization ? { _localization: gapLocalization } : {}),
           unmetRows: gapReg.rows
             .filter((r: CapabilityGapRow) => r.held.status === "none")
             .map((r) => ({ capability: r.capability, resolution: r.resolution })),

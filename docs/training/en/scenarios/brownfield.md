@@ -8,7 +8,7 @@ review_status: draft
 
 # Brown Field training scenario — bf-s1-s12 (instructor and operator companion)
 
-> **Current implementation note (2026-12-19)** — `bf-s1-s12` is a **showcase-only** scenario in the initial slice, applied/removed/reset from `/admin/training` on a dedicated training profile. Practice checkpoints (`bf-practice-*`) are planned but not implemented. UI catalogs are Korean and English only; Japanese documents are target content pending the multilingual design PR. Scenario narrative is not yet seeded into `localized_content`, the "Seeded" badge/API flag is pending, and training-profile suppression is implemented (scheduler ticks/jobs return `training_profile_skipped`, outbound integrations fail closed with `training_blocked`; manual isolation remains recommended defense in depth — see [setup.md](../setup.md)). The showcase is read-only by convention: ownership triggers are dropped after apply, so post-apply learner writes are outside the ledger.
+> **Current implementation note (2026-12-19)** — `bf-s1-s12` is a **showcase-only** scenario in the initial slice, applied/removed/reset from `/admin/training` on a dedicated training profile. Practice checkpoints `bf-practice-s4`, `bf-practice-s11` are implemented (numbered learner accounts, `learners` 1–8; per-learner deal copies share one scenario-prefixed deal copy per run as a documented gap); `bf-practice-s8` / `gf-practice-s5` / `gf-practice-s8` remain planned. UI catalogs are Korean and English only; Japanese documents are target content pending the multilingual design PR. Scenario narrative is not yet seeded into `localized_content`, the "Seeded" badge/API flag is pending, and training-profile suppression is implemented (scheduler ticks/jobs return `training_profile_skipped`, outbound integrations fail closed with `training_blocked`; manual isolation remains recommended defense in depth — see [setup.md](../setup.md)). The showcase is read-only by convention: ownership triggers are dropped after apply, so post-apply learner writes are outside the ledger.
 
 ## 1. Scenario overview — bf-s1-s12
 
@@ -122,7 +122,7 @@ Skipped stage: S5. S6 and S7 are present. Project current stage is `null` with n
 
 ## 7. Track-specific limitations
 
-- Showcase only: no `bf-practice-*` checkpoint scenario, no per-learner deal copies, no cohorts; `learners` fixed to 1.
+- Showcase `learners` is fixed to 1; practice checkpoints (`bf-practice-s4`, `bf-practice-s11`, `gf-practice-s4`, `gf-practice-s11`) apply with numbered learner accounts and `learners` 1–8, sharing one scenario-prefixed deal copy per run (per-learner deal copies and cohorts remain a documented gap).
 - Fixed IDs: entity rows use `demo-s1-s12-*` rather than run-scoped `trn-bf-r<seq>-...` IDs; re-apply/reset copies retained ledger rows from the previous removed run and reuses retained immutable rows.
 - Committee coverage: three turn-engine sessions are seeded on the opportunity (S4/S7); IC committee sessions and their minutes are design targets, not seeded.
 - Exception coverage: the secondary killed opportunity, HOLD-before-GO, waiver, cleared condition, divergence record, non-pass/NA DD rows and six validators are seeded; the full exception-module catalog is not.
@@ -130,18 +130,18 @@ Skipped stage: S5. S6 and S7 are present. Project current stage is `null` with n
 - Localization is pending: no `localized_content` rows (`localized_rows: 0`), Korean/English UI only, Korean-only wiki, pending Japanese runtime/wiki; training docs are available in ko/en/ja.
 - The "Seeded" API flag/UI badge and applying-admin audit actor rewrite are pending; explain provenance with the ledger and run history.
 
-## 8. Planned practice checkpoints (not implemented)
+## 8. Practice checkpoints
 
 The design defines three Brown Field practice checkpoints built by truncating the showcase modules. They are **not in the current catalog** and cannot be applied from `/admin/training` yet.
 
 ### bf-practice-s4
 
-Planned checkpoint S4: S1–S3 seeded complete, screening gate open, no S4 decision. Planned open learner acts: record the route decision and deal-shape verdict; record the screening and pre_fs gates. Status: not implemented.
+Planned checkpoint S4: S1–S3 seeded complete, screening gate open, no S4 decision. Planned open learner acts: record the route decision and deal-shape verdict; record the screening and pre_fs gates. Status: implemented for S4 and S11 checkpoints in this slice; S8 checkpoint remains planned; per-learner deal copies remain a documented gap (one scenario-prefixed deal copy per run).
 
 ### bf-practice-s8
 
-Planned checkpoint S8: S1–S4 and S6–S7 complete, `screening`/`pre_fs`/`target_screening` GO, S8 data ready with WACC session unconfirmed. Planned open learner acts: confirm WACC, adopt a case, select the target and record the `fs` gate. Status: not implemented.
+Planned checkpoint S8: S1–S4 and S6–S7 complete, `screening`/`pre_fs`/`target_screening` GO, S8 data ready with WACC session unconfirmed. Planned open learner acts: confirm WACC, adopt a case, select the target and record the `fs` gate. Status: implemented for S4 and S11 checkpoints in this slice; S8 checkpoint remains planned; per-learner deal copies remain a documented gap (one scenario-prefixed deal copy per run).
 
 ### bf-practice-s11
 
-Planned checkpoint S11: S1–S10 complete, gates through `dd` GO, IC committee sessions convened with unconfirmed minutes, S11 IC decisions open. Planned open learner acts: confirm minutes (analyst, not the GO countersigner), record entity_ic GO (lead), countersign (entity reviewer), clear the condition, record group_ic GO + countersign, and confirm closing. Status: not implemented.
+Planned checkpoint S11: S1–S10 complete, gates through `dd` GO, IC committee sessions convened with unconfirmed minutes, S11 IC decisions open. Planned open learner acts: confirm minutes (analyst, not the GO countersigner), record entity_ic GO (lead), countersign (entity reviewer), clear the condition, record group_ic GO + countersign, and confirm closing. Status: implemented for S4 and S11 checkpoints in this slice; S8 checkpoint remains planned; per-learner deal copies remain a documented gap (one scenario-prefixed deal copy per run).

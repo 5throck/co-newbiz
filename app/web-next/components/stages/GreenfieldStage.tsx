@@ -138,6 +138,7 @@ import {
   stripManualRowIds,
 } from "../../lib/greenfield-manual-rows.ts";
 import { useLocale, useTranslations } from "next-intl";
+import { LocalizedContentStatus } from "../LocalizedContentStatus.tsx";
 
 type BcLine = ManualCostLine;
 interface Assessment {
@@ -146,6 +147,14 @@ interface Assessment {
   alternatives_considered: string | null;
   rationale: string | null;
   updated_at: string;
+  /** Read-path locale overlay metadata (ADR-0230 / design 2026-12-19 §8 S5). */
+  _localization?: {
+    requested?: string | null;
+    served?: Record<string, string>;
+    fallbacks?: string[];
+    stale?: string[];
+    provenance?: Record<string, string>;
+  } | null;
   /** Manual lines plus stored capability entries (source: "capability", ADR-0173). */
   business_case_lines: Array<BcLine | Record<string, unknown>> | null;
 }
@@ -1106,6 +1115,7 @@ export function GreenfieldStage({ opportunityId, onSaved }: { opportunityId: str
             </span>
           }
         />
+        <LocalizedContentStatus localization={selected.assessment?._localization} />
         {dirtyText && (
           <p className="status-chip status-amber mb-2" role="status" data-testid="gf-dirty-indicator">
             <span aria-hidden="true">!</span> {dirtyText} · {dirtyAgg.tabs.map((k) => tabsT(k)).join(", ")}

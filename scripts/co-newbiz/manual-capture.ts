@@ -1,4 +1,4 @@
-// @version 1.2.1
+// @version 1.3.0
 // User-manual screenshot capture. Boots the E2E harness (isolated production
 // build, throwaway SQLite DB, free port; never 7748/7749), seeds BOTH S1-S12
 // demo chains (Brown Field M&A + Green Field) into that one DB, plus finished turn-engine
@@ -17,86 +17,46 @@
 //   bun run manual:capture                  all feasible captures
 //   bun run manual:capture -- --list        print the manifest (id, status, url)
 //   bun run manual:capture -- --only s4     only ids starting with the prefix (repeatable, comma ok)
+//   bun run manual:capture -- --scenario bf-s1-s12 --locale en --out-dir docs/wiki/en
+//   bun run manual:capture -- --scenario bf-practice-s4 --locale ja --manifest <path> --metadata-out <path>
+// Scenario/locale metadata, configurable output/manifest paths and the locale
+// sidecar document are documented in scripts/co-newbiz/capture-training.ts.
+// With no flags the legacy behavior is unchanged (docs/wiki/ko, ko-KR, both
+// showcase chains seeded, docs/wiki/ko/capture-manifest.json).
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { REPO_ROOT, startApp } from "../../tests/scenarios/_support/harness.ts";
 import { grantProjectLead } from "../../tests/scenarios/_support/deals.ts";
 import { launchBrowser } from "../../tests/scenarios/_support/browser.ts";
 import type { BrowserContext, Page } from "../../tests/scenarios/_support/playwright.ts";
 import { seedGreenfieldS1ToS12Demo, seedS1ToS12Demo } from "./seed-s1-s12-demo.ts";
 import { seedCommitteeTurnDemo } from "./seed-committee-turn-demo.ts";
+import {
+  buildCaptureMetadataDocument,
+  localStorageManifest,
+  matchesOnly,
+  parseCaptureArgs,
+  resolveCaptureMetadata,
+  resolveCapturePaths,
+  scenarioCaptureSeedPlan,
+  type CaptureActor as Actor,
+  type CaptureEntry as Capture,
+  type CaptureManifest as Manifest,
+  type CaptureStep as Step,
+} from "./capture-training.ts";
 
-const WIKI_DIR = join(REPO_ROOT, "docs", "wiki", "ko");
-const IMAGES_DIR = join(WIKI_DIR, "images");
-const MANIFEST_PATH = join(WIKI_DIR, "capture-manifest.json");
 const VIEWPORT = { width: 1440, height: 900 };
 const MAX_BYTES = 250 * 1024;
 
-type Actor = "analyst" | "admin" | "anon" | "password-change";
-
-interface Step {
-  /** Playwright selector (text=..., role=..., css) to click. */
-  click?: string;
-  /** Click is allowed to hit a write-looking label because it only opens a dialog. */
-  openOnly?: boolean;
-  /** Type this text into the selector (client-side only — never submits; the
-   *  read-only route lock still blocks any non-GET the page might fire). */
-  fill?: { selector: string; text: string };
-  /** Wait for this selector to be visible after the step. */
-  waitFor?: string;
-  /** Scroll this selector into view. */
-  scrollTo?: string;
+function loadManifest(path: string): Manifest {
+  return JSON.parse(readFileSync(path, "utf8")) as Manifest;
 }
 
-interface Capture {
-  id: string;
-  /** Output file name inside images/ (always `${id}.png`). */
-  file: string;
-  /** URL pattern; tokens: {bfOpp} {bfProj} {bfTarget} {bfCompany} {gfOpp} {gfProj}. */
-  url: string;
-  as: Actor;
-  state: string;
-  waitFor?: string;
-  steps?: Step[];
-  /** Crop to this element's box (with 16px padding) instead of the viewport. */
-  crop?: string;
-  /** Draw a 3px outline on this element before the shot (manual annotation stays separate). */
-  highlight?: string;
-  fullPage?: boolean;
-  /** Selectors whose text is blurred before the shot (personal identifiers). */
-  blur?: string[];
-  page: string;
-  caption: string;
-  skip?: string;
-}
-
-interface Manifest {
-  generated_for: string;
-  viewport: { width: number; height: number };
-  captures: Capture[];
-}
-
-function loadManifest(): Manifest {
-  return JSON.parse(readFileSync(MANIFEST_PATH, "utf8")) as Manifest;
-}
-
-function parseArgs(argv: string[]): { list: boolean; only: string[] } {
-  const only: string[] = [];
-  for (let i = 0; i < argv.length; i++) {
-    if (argv[i] === "--only" && argv[i + 1])
-      only.push(
-        ...argv[++i]!.split(",")
-          .map((s) => s.trim())
-          .filter(Boolean),
-      );
-  }
-  return { list: argv.includes("--list"), only };
-}
-
-const WRITE_LABEL = /(저장|기록|확정|삭제|제출|승인|재분석|생성|등록|전송|적용|취소|종료)/;
+const WRITE_LABEL =
+  /(저장|기록|확정|삭제|제출|승인|재분석|생성|등록|전송|적용|취소|종료|\b(?:save|delete|submit|approve|apply|cancel|close|confirm|create|register|send|generate|rerun|re-run)\b|保存|削除|送信|承認|確定|適用|取消|登録|生成)/i;
 const ERROR_TEXT =
-  /Application error|This page could not be found|Internal Server Error|Failed to fetch|문제가 발생했습니다|오류가 발생했습니다|권한이 없습니다/;
+  /Application error|This page could not be found|Internal Server Error|Failed to fetch|문제가 발생했습니다|오류가 발생했습니다|권한이 없습니다|An unexpected error occurred|Something went wrong/;
 
 /** Injected before each shot: no personal identifiers, no animations. */
 const REDACT_CSS = `
@@ -130,7 +90,7 @@ async function settle(page: Page): Promise<void> {
     .waitForFunction(
       () =>
         !document.querySelector(".skeleton, [aria-busy='true']") &&
-        !/불러오는 중|로딩 중/.test(document.body.innerText),
+        !/불러오는 중|로딩 중|Loading\.\.\.|読み込み中/.test(document.body.innerText),
       undefined,
       {
         timeout: 20_000,
@@ -195,11 +155,14 @@ async function runStep(page: Page, step: Step, c: Capture): Promise<void> {
   if (step.scrollTo) await page.locator(step.scrollTo).first().scrollIntoViewIfNeeded();
 }
 
-async function newSession(browser: Awaited<ReturnType<typeof launchBrowser>>): Promise<BrowserContext> {
+async function newSession(
+  browser: Awaited<ReturnType<typeof launchBrowser>>,
+  intlTag: string,
+): Promise<BrowserContext> {
   const context = await browser.newContext({
     viewport: VIEWPORT,
     deviceScaleFactor: 1,
-    locale: "ko-KR",
+    locale: intlTag,
     colorScheme: "light",
   });
   await context.addInitScript(() => {
@@ -259,7 +222,7 @@ async function lockReadOnly(context: BrowserContext): Promise<void> {
   });
 }
 
-async function shoot(page: Page, c: Capture): Promise<number> {
+async function shoot(page: Page, c: Capture, imagesDir: string): Promise<number> {
   await redact(page);
   for (const sel of c.blur ?? []) {
     await page.addStyleTag({ content: `${sel}{filter:blur(6px) !important}` });
@@ -270,7 +233,7 @@ async function shoot(page: Page, c: Capture): Promise<number> {
       if (el) el.style.outline = "3px solid #d92d20";
     }, c.highlight);
   }
-  const file = join(IMAGES_DIR, c.file);
+  const file = join(imagesDir, c.file);
   if (c.crop) {
     const target = page.locator(c.crop).first();
     const box = await target.boundingBox();
@@ -304,25 +267,66 @@ async function shoot(page: Page, c: Capture): Promise<number> {
 }
 
 async function main(): Promise<void> {
-  const args = parseArgs(process.argv.slice(2));
-  const manifest = loadManifest();
-  const selected = manifest.captures.filter((c) => args.only.length === 0 || args.only.some((p) => c.id.startsWith(p)));
+  const args = parseCaptureArgs(process.argv.slice(2));
+  const paths = resolveCapturePaths(REPO_ROOT, args);
+  const manifest = loadManifest(paths.manifestPath);
+  if (paths.manifestFallback) {
+    console.warn(
+      `manifest fallback: ${paths.manifestPath} (no docs/wiki/${paths.locale}/capture-manifest.json; locale metadata overrides still apply)`,
+    );
+  }
+  const selected = manifest.captures.filter((c) => matchesOnly(c.id, args.only));
 
   if (args.list) {
-    for (const c of selected)
+    for (const c of selected) {
+      const meta = resolveCaptureMetadata(c, paths.locale);
       console.log(
-        `${c.skip ? "SKIP" : "    "} ${c.id.padEnd(26)} ${c.as.padEnd(8)} ${c.url}${c.skip ? `  -- ${c.skip}` : ""}`,
+        `${c.skip ? "SKIP" : "    "} ${c.id.padEnd(26)} ${c.as.padEnd(8)} ${c.url}${c.skip ? `  -- ${c.skip}` : ""}  [${paths.locale}] ${meta.caption}`,
       );
+    }
     console.log(`${selected.length} captures, ${selected.filter((c) => c.skip).length} skipped`);
     return;
   }
   const todo = selected.filter((c) => !c.skip);
   if (todo.length === 0) throw new Error("nothing to capture (check --only)");
-  mkdirSync(IMAGES_DIR, { recursive: true });
+  mkdirSync(paths.imagesDir, { recursive: true });
+
+  const scenarioPlan = args.scenario === "legacy" ? null : scenarioCaptureSeedPlan(args.scenario);
+  if (args.scenario !== "legacy" && !scenarioPlan) {
+    throw new Error(`Unknown training scenario '${args.scenario}'.`);
+  }
+  console.log(
+    `capture: scenario=${paths.scenario} locale=${paths.locale} (${paths.intlTag}) manifest=${paths.manifestPath} out=${paths.outDir}`,
+  );
 
   const ids: Record<string, string> = {};
   const app = await startApp("manual-capture", {
     seed: async ({ dbPath, analystId }) => {
+      if (scenarioPlan) {
+        const checkpoint =
+          scenarioPlan.checkpoint === "S4" || scenarioPlan.checkpoint === "S11"
+            ? (scenarioPlan.checkpoint as "S4" | "S11")
+            : undefined;
+        const seedOpts = {
+          humanDecisions: true,
+          gateDecisions: true,
+          subTrackDd: true,
+          ...(scenarioPlan.idPrefix ? { idPrefix: scenarioPlan.idPrefix } : {}),
+          ...(checkpoint ? { checkpoint } : {}),
+        };
+        if (scenarioPlan.track === "brownfield") {
+          const bf = seedS1ToS12Demo(dbPath, seedOpts);
+          if (checkpoint !== "S4") grantProjectLead(dbPath, bf.projectId, analystId);
+          if (scenarioPlan.committeeDemo) {
+            await seedCommitteeTurnDemo(dbPath, { opportunityId: bf.opportunityId });
+          }
+        } else {
+          const gf = await seedGreenfieldS1ToS12Demo(dbPath, seedOpts);
+          if (checkpoint !== "S4") grantProjectLead(dbPath, gf.projectId, analystId);
+        }
+        Object.assign(ids, scenarioPlan.tokens);
+        return;
+      }
       const bf = seedS1ToS12Demo(dbPath, { humanDecisions: true, subTrackDd: true });
       grantProjectLead(dbPath, bf.projectId, analystId);
       // Finished turn-engine committee meetings (ADR-0204): S4 route steering x2 (one resumed) + S7 shortlist, minutes v2 stored.
@@ -351,8 +355,8 @@ async function main(): Promise<void> {
     console.error(`FAIL ${id}: ${err instanceof Error ? err.message.split("\n")[0] : String(err)}`);
   };
   try {
-    const anonCtx = await newSession(browser);
-    const analystCtx = await newSession(browser);
+    const anonCtx = await newSession(browser, paths.intlTag);
+    const analystCtx = await newSession(browser, paths.intlTag);
 
     const guarded = async (page: Page, c: Capture, expectLogin = false): Promise<void> => {
       try {
@@ -362,7 +366,7 @@ async function main(): Promise<void> {
         if (c.waitFor) await page.locator(c.waitFor).first().waitFor({ state: "visible", timeout: 20_000 });
         for (const s of c.steps ?? []) await runStep(page, s, c);
         await settle(page);
-        record(c.id, await shoot(page, c));
+        record(c.id, await shoot(page, c, paths.imagesDir));
       } catch (err) {
         fail(c.id, err);
       }
@@ -379,7 +383,7 @@ async function main(): Promise<void> {
       for (const c of pwCaptures) {
         try {
           await assertHealthy(page, c, false);
-          record(c.id, await shoot(page, c));
+          record(c.id, await shoot(page, c, paths.imagesDir));
         } catch (err) {
           fail(c.id, err);
         }
@@ -390,7 +394,7 @@ async function main(): Promise<void> {
 
     // 3) admin screens
     if (todo.some((x) => x.as === "admin")) {
-      const adminCtx = await newSession(browser);
+      const adminCtx = await newSession(browser, paths.intlTag);
       const adminPage = await login(adminCtx, app.baseUrl, app.adminId, app.adminPassword);
       await lockReadOnly(adminCtx);
       for (const c of todo.filter((x) => x.as === "admin")) await guarded(adminPage, c);
@@ -413,8 +417,19 @@ async function main(): Promise<void> {
     console.error(`failed: ${failed.join(", ")}`);
     process.exit(1);
   }
+  if (paths.metadataOut) {
+    const doc = buildCaptureMetadataDocument({
+      scenario: paths.scenario,
+      locale: paths.locale,
+      manifestPath: paths.manifestPath,
+      manifest: localStorageManifest(manifest, paths.locale),
+    });
+    mkdirSync(dirname(paths.metadataOut), { recursive: true });
+    writeFileSync(paths.metadataOut, `${JSON.stringify(doc, null, 2)}\n`, "utf8");
+    console.log(`metadata: ${paths.metadataOut}`);
+  }
   for (const m of made) {
-    const f = join(IMAGES_DIR, `${m.id}.png`);
+    const f = join(paths.imagesDir, `${m.id}.png`);
     if (!existsSync(f) || statSync(f).size === 0) throw new Error(`missing output for ${m.id}`);
   }
 }

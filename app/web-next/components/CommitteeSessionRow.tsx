@@ -13,6 +13,7 @@ import type { ReactNode } from "react";
 import { formatDateTimeHm } from "../lib/format.ts";
 import { GATE_LABEL_KEY } from "../lib/label-keys.ts";
 import { committeeKeyLabel, type SessionHistoryRow, sessionDurationSeconds } from "../lib/committee-progress-view.ts";
+import { SeededBadge } from "./SeededBadge.tsx";
 
 const T = "common.committee.turns";
 
@@ -52,6 +53,7 @@ export function CommitteeSessionRowSummary({
         {session.engine === "turns" && (
           <span className="status-chip status-info">{tr(`${T}.history.engineTurns`)}</span>
         )}
+        {session.seeded && <SeededBadge />}
       </span>
       <span className="flex items-center gap-1">
         {rec && (

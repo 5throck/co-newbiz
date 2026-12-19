@@ -9,7 +9,7 @@ import {
   findDuplicateTarget,
   listTargets,
   longListCandidateGaps,
-  screeningItems,
+  screeningItemsForLocale,
   screeningSummary,
 } from "../../../../../lib/brownfield-targets.ts";
 import { buildEvalSummary, computeEvalScore, targetEvalStates } from "../../../../../lib/brownfield-eval-criteria.ts";
@@ -26,6 +26,7 @@ import { detectLegacyProse } from "../../../../../lib/localization/legacy-prose.
 import { replaceLocalizedSourceRows } from "../../../../../lib/localization/source-writes.ts";
 import { enqueueEagerLocalizationJobs } from "../../../../../lib/localization/enqueue.ts";
 import type { Locale } from "../../../../../i18n/config.ts";
+import { overlayBrownfieldTargetRow } from "../../../../../lib/localization/s5-s7.ts";
 
 export async function GET(request: Request, { params }: { params: Promise<{ oppId: string }> }) {
   const auth = authenticate(request);
@@ -80,7 +81,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ oppI
       universe,
       legacyProse,
       s1_reference: s1ReferenceSummary(s1Ref),
-      checklist: screeningItems().map((i) => ({
+      checklist: screeningItemsForLocale(locale).map((i) => ({
         id: i.id,
         text: i.text,
         mandatory: i.mandatory,
@@ -91,15 +92,19 @@ export async function GET(request: Request, { params }: { params: Promise<{ oppI
         // 체크리스트(screening_summary)는 위원회 심의의 판정 근거로 쓰고,
         // Long List 단계의 스코어·정렬에는 쓰지 않는다(사용자 요청, 2026-09-15).
         const evalScores = computeEvalScore(targetEvalStates(oppId, t.id, auth.auth.userId));
-        return {
-          ...t,
-          gaps: grandfathered ? [] : longListCandidateGaps(t),
-          screening_summary: screeningSummary(t),
-          // ADR-0200 §5.1/§8 A8: every origin counts; per-category `judged_by_source` + `unreviewed`, plus `unreviewed_total`.
-          eval_summary: buildEvalSummary(evalScores),
-          // ADR-0200 §8 A8: version history + run state only (no provisional score — verdicts are applied directly).
-          eval_draft: evalDraftView(db, t.id),
-        };
+        return overlayBrownfieldTargetRow(
+          {
+            ...t,
+            gaps: grandfathered ? [] : longListCandidateGaps(t),
+            screening_summary: screeningSummary(t),
+            // ADR-0200 §5.1/§8 A8: every origin counts; per-category `judged_by_source` + `unreviewed`, plus `unreviewed_total`.
+            eval_summary: buildEvalSummary(evalScores),
+            // ADR-0200 §8 A8: version history + run state only (no provisional score — verdicts are applied directly).
+            eval_draft: evalDraftView(db, t.id),
+          },
+          locale,
+          db,
+        );
       }),
     },
     200,
@@ -252,8 +257,25 @@ export async function POST(request: Request, { params }: { params: Promise<{ opp
     });
     return ok(dup, 200, { deduped: true });
   }
+  const locale = await resolveRequestLocale(request, auth.auth, { db });
   const target = createTarget(oppId, name, incomingCode, body?.universe_note?.trim() || null, {
     actorUserId: auth.auth.userId,
+    locale,
   });
-  return ok(target, 201);
+  if (target.universe_note) {
+    try {
+      enqueueEagerLocalizationJobs(db, {
+        entityType: "brownfield_target",
+        entityId: target.id,
+        sourceLocale: locale,
+        createdBy: auth.auth.userId,
+      });
+    } catch (err) {
+      console.warn(
+        `[targets] eager localization enqueue failed for ${target.id}:`,
+        err instanceof Error ? err.message : String(err),
+      );
+    }
+  }
+  return ok(overlayBrownfieldTargetRow(target as unknown as Record<string, unknown>, locale, db), 201);
 }

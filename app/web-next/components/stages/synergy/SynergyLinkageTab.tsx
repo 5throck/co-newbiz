@@ -10,6 +10,7 @@ import { ExpandableCell } from "./ExpandableCell.tsx";
 import { formatRange, mergeMarketSummaries } from "../../../lib/synergy-market-summary.ts";
 import { useTranslations } from "next-intl";
 import { renderTextMarkers } from "../../../lib/localization/prose-ui.ts";
+import { LocalizedContentStatus } from "../../LocalizedContentStatus.tsx";
 
 // 시너지 영역 6열 — 근거·기회·위험이 긴 문단 열.
 // 필요 역량 수준 8열 — 필요 역량·서술 열이 넓고 선택 열은 좁게.
@@ -169,6 +170,7 @@ export function SynergyLinkageTab({ ctx, p }: { ctx: SynergyResultState; p: Syne
                           </span>
                         )}
                       </ExpandableCell>
+                      <LocalizedContentStatus localization={a._localization ?? null} />
                     </td>
                     <td className="text-[length:var(--fs-body)] col-text">
                       <ExpandableCell>{a.opportunity}</ExpandableCell>

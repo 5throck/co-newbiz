@@ -60,6 +60,7 @@ import { ColGroup, useToast } from "../ui.tsx";
 import { useConfirm } from "../crud.tsx";
 import { canWriteProject } from "../../lib/project-write-access.ts";
 import { ReviewBadgeChip } from "../ReviewBadge.tsx";
+import { SeededBadge } from "../SeededBadge.tsx";
 import { LocalizedContentStatus } from "../LocalizedContentStatus.tsx";
 import { DRAFT_AI_MARKER, reviewBadge, type ReviewStatus } from "../../lib/checklist-review-status.ts";
 import TargetSelector, { type AnalysisTarget } from "../TargetSelector.tsx";
@@ -90,6 +91,9 @@ interface ItemState {
   assessed_at?: string | null;
   /** ADR-0186: taken from the validator engine, not set by hand (bf-01). */
   derived?: boolean;
+  /** ADR-0238 provenance: ledger-owned training scenario row. */
+  seeded?: boolean;
+  seeded_run_id?: string | null;
 }
 interface StdItem {
   scope?: WsItemScope;
@@ -1167,6 +1171,7 @@ export function DdStage({ projectId }: { projectId: string }) {
                                 </span>
                               )}
                               {reviewBadge(item).status !== "draft-AI" && <ReviewBadgeChip item={item} />}
+                              {item.state?.seeded && <SeededBadge className="ml-1" />}
                               {item.scope && <ScopeNote sc={item.scope} brownfield={!!bf} />}
                             </td>
                             <td data-label={tc("required")}>{item.mandatory ? t("required2") : tc("select")}</td>
@@ -1277,6 +1282,7 @@ export function DdStage({ projectId }: { projectId: string }) {
                                     ⚖ waiver
                                   </span>
                                 )}
+                                {c.state?.seeded && <SeededBadge className="ml-1" />}
                               </td>
                               <td data-label={tc("required")}>{t("requiredAddedOnApproval")}</td>
                               <td data-label={tc("judgement")}>

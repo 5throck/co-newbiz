@@ -17,7 +17,6 @@ import { catalogText, encodeProseRef, prose } from "../../../../../../lib/locali
 import { insertLocalizedSourceRows } from "../../../../../../lib/localization/source-writes.ts";
 import { enqueueEagerLocalizationJobs } from "../../../../../../lib/localization/enqueue.ts";
 import { resolveRequestLocale } from "../../../../../../lib/request-locale.ts";
-import { scheduledOutputLocale } from "../../../../../../lib/output-locale.ts";
 
 const TIERS = new Set(["leader", "challenger", "niche"]);
 
@@ -116,8 +115,17 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
   const confidence = deriveDataConfidence(db, analysis.industry_id, matrix.provenance, {
     synthesized: matrix.synthesized === true,
   });
-  const locale = scheduledOutputLocale(analysis.output_locale ?? (await resolveRequestLocale(request, ctx, { db })));
-  const payloadObject = { ...parsed, matrix };
+  const locale = await resolveRequestLocale(request, ctx, { db });
+  const payloadObject = {
+    ...parsed,
+    matrix,
+    meta: {
+      ...((parsed as { meta?: Record<string, unknown> }).meta && typeof (parsed as { meta?: unknown }).meta === "object"
+        ? ((parsed as { meta?: Record<string, unknown> }).meta as Record<string, unknown>)
+        : {}),
+      outputLocale: locale,
+    },
+  };
   const changelogRef = prose("payload.s1.changelog.competitive", { versionNo: nextVersionNo });
   const confidenceBasisRef = prose(confidence.basisCode, confidence.basisParams);
   db.transaction(() => {
@@ -145,6 +153,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
       createdBy: ctx.userId,
       createdAt: now,
     });
+    db.run("UPDATE market_sizing_analysis SET output_locale = ? WHERE id = ?", [locale, id]);
   })();
   try {
     enqueueEagerLocalizationJobs(db, {

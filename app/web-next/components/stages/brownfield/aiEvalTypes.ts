@@ -72,6 +72,14 @@ export interface DraftPayload {
   criteria_snapshot: Array<{ criterion_id: string; label: string; rubric?: Record<string, unknown> | null }>;
   items: DraftPayloadItem[];
   human_items: Array<{ criterion_id: string; status: string }>;
+  meta?: { outputLocale?: string };
+  _localization?: {
+    requested?: string | null;
+    served?: Record<string, string>;
+    fallbacks?: string[];
+    stale?: string[];
+    provenance?: Record<string, string>;
+  } | null;
 }
 
 /** A5 — one version row, with its payload when `include=payload` was requested. */

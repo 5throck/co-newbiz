@@ -1,0 +1,263 @@
+// @version 1.0.0
+// Practice checkpoint scenarios: catalog, numbered per-learner accounts,
+// scenario deal namespace isolation, apply/remove/re-apply and reset (temp DB,
+// training profile, offline). Per-learner deal copies remain a documented gap
+// (one scenario-prefixed deal copy shared per practice run; accounts isolated).
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { Database } from "bun:sqlite";
+
+const DIR = mkdtempSync(join(tmpdir(), "co-newbiz-training-practice-"));
+const DB_PATH = join(DIR, "training.sqlite");
+const BACKUP_DIR = join(DIR, "backups");
+const SAVED_DEPLOYMENT_PROFILE = process.env.CO_NEWBIZ_DEPLOYMENT_PROFILE;
+process.env.CO_NEWBIZ_DB_PATH = DB_PATH;
+process.env.CO_NEWBIZ_BACKUP_DIR = BACKUP_DIR;
+process.env.CO_NEWBIZ_LLM_PROVIDER = "none";
+process.env.CO_NEWBIZ_LLM_API_KEY = "";
+process.env.CO_NEWBIZ_LLM_MODEL = "";
+process.env.DART_API_KEY = "";
+process.env.TAVILY_API_KEY = "";
+process.env.ECOS_API_KEY = "";
+process.env.KRX_API_KEY = "";
+process.env.WEB_SEARCH_DDG_ENABLED = "false";
+
+const { resetDb, getDb } = await import("../../db/client.ts");
+const { runMigrations } = await import("../../db/migrate.ts");
+const { evaluateProcess } = await import("../../app/web-next/lib/process-flow.ts");
+const { computeTrainingPlan } = await import("../../app/web-next/lib/training/plan.ts");
+const { applyTrainingScenario, removeTrainingScenario, resetTrainingScenario } = await import(
+  "../../app/web-next/lib/training/engine.ts"
+);
+const { listScenarioDefs } = await import("../../app/web-next/lib/training/catalog.ts");
+
+const ACTOR = "train-admin-practice";
+let db: Database;
+
+function n(sql: string, ...params: (string | number)[]): number {
+  return Number((db.query(sql).get(...params) as { n: number }).n);
+}
+
+beforeEach(() => {
+  process.env.CO_NEWBIZ_DEPLOYMENT_PROFILE = "training";
+});
+
+afterEach(() => {
+  if (SAVED_DEPLOYMENT_PROFILE === undefined) delete process.env.CO_NEWBIZ_DEPLOYMENT_PROFILE;
+  else process.env.CO_NEWBIZ_DEPLOYMENT_PROFILE = SAVED_DEPLOYMENT_PROFILE;
+});
+
+beforeAll(() => {
+  resetDb();
+  runMigrations(DB_PATH);
+  db = getDb(DB_PATH);
+});
+
+afterAll(() => {
+  resetDb();
+  if (existsSync(DIR)) rmSync(DIR, { recursive: true, force: true });
+});
+
+describe("practice checkpoint scenarios", () => {
+  test("catalog exposes showcase + practice checkpoints with distinct idPrefix", () => {
+    const defs = listScenarioDefs();
+    const ids = defs.map((d) => d.id);
+    for (const id of [
+      "bf-s1-s12",
+      "gf-s1-s12",
+      "bf-practice-s4",
+      "bf-practice-s11",
+      "gf-practice-s4",
+      "gf-practice-s11",
+    ]) {
+      expect(ids).toContain(id);
+    }
+    const bf4 = defs.find((d) => d.id === "bf-practice-s4")!;
+    expect(bf4.mode).toBe("practice");
+    expect(bf4.checkpoint).toBe("S4");
+    expect(bf4.idPrefix).toBe("trn-bf-p4");
+    const gf4 = defs.find((d) => d.id === "gf-practice-s4")!;
+    expect(gf4.track).toBe("greenfield");
+    expect(gf4.idPrefix).toBe("trn-gf-p4");
+    const bf11 = defs.find((d) => d.id === "bf-practice-s11")!;
+    expect(bf11.checkpoint).toBe("S11");
+    expect(bf11.idPrefix).toBe("trn-bf-p11");
+  });
+
+  test("bf-practice-s4: plan/apply with 2 learners, isolated accounts + deal namespace, no S4 decision", async () => {
+    const plan = computeTrainingPlan(db, { scenarioId: "bf-practice-s4", locale: "ko", learners: 2 });
+    expect(plan.allowed).toBe(true);
+    expect(plan.learners).toBe(2);
+    expect(plan.scenario.mode).toBe("practice");
+    const learnerPlans = plan.accounts.planned.filter((a) => a.account_kind === "learner");
+    expect(learnerPlans).toHaveLength(10);
+    expect(learnerPlans.map((a) => a.user_id).sort()).toEqual(
+      [
+        "trn-bf-practice-s4-lead-01",
+        "trn-bf-practice-s4-lead-02",
+        "trn-bf-practice-s4-analyst-01",
+        "trn-bf-practice-s4-analyst-02",
+        "trn-bf-practice-s4-viewer-01",
+        "trn-bf-practice-s4-viewer-02",
+        "trn-bf-practice-s4-entity-reviewer-01",
+        "trn-bf-practice-s4-entity-reviewer-02",
+        "trn-bf-practice-s4-group-reviewer-01",
+        "trn-bf-practice-s4-group-reviewer-02",
+      ].sort(),
+    );
+    expect(new Set(learnerPlans.map((a) => a.learner_no))).toEqual(new Set([1, 2]));
+    expect(plan.accounts.planned.find((a) => a.account_kind === "admin")?.user_id).toBe("trn-bf-practice-s4-admin");
+
+    const res = await applyTrainingScenario({
+      scenarioId: "bf-practice-s4",
+      actor: ACTOR,
+      learners: 2,
+      locale: "ko",
+      planHash: plan.plan_hash,
+      backupDir: BACKUP_DIR,
+    });
+    expect(res.run.mode).toBe("practice");
+    expect(res.run.track).toBe("brownfield");
+    expect(res.run.checkpoint).toBe("S4");
+    expect(res.run.learners).toBe(2);
+    expect(res.run.status).toBe("active");
+    expect(res.credentials).toHaveLength(11); // 5 personas x 2 learners + training admin
+    expect(new Set(res.credentials.map((c) => c.temporary_password)).size).toBe(11);
+    expect(res.credentials.map((c) => c.user_id)).toContain("trn-bf-practice-s4-lead-02");
+    expect(res.credentials.map((c) => c.user_id)).not.toContain("trn-bf-practice-s4-lead");
+
+    // Scenario-prefixed deal namespace: opportunity exists, no S4/project artifacts yet.
+    expect(db.query("SELECT 1 FROM opportunity WHERE id = ?").get("trn-bf-p4-opportunity")).toBeTruthy();
+    expect(db.query("SELECT 1 FROM opportunity WHERE id = ?").get("demo-s1-s12-opportunity")).toBeNull();
+    expect(db.query("SELECT 1 FROM md_project WHERE id = ?").get("trn-bf-p4-project")).toBeTruthy();
+    expect(db.query("SELECT 1 FROM route_decision WHERE opportunity_id = ?").get("trn-bf-p4-opportunity")).toBeNull();
+    const opp = evaluateProcess({ type: "opportunity", id: "trn-bf-p4-opportunity" });
+    expect(opp.track).toBeNull(); // route decision is the open S4 learner act
+    expect(opp.gateStatus).toEqual({});
+    expect(res.verification.opportunity_gate_status).toEqual({});
+
+    // Numbered account rows are isolated per learner; credentials are never stored.
+    const accRows = db
+      .query(
+        "SELECT user_id, learner_no, persona_key FROM training_scenario_account WHERE run_id = ? AND account_kind = 'learner' ORDER BY user_id",
+      )
+      .all(res.run_id) as Array<{ user_id: string; learner_no: number; persona_key: string }>;
+    expect(accRows).toHaveLength(10);
+    expect(accRows.every((r) => r.learner_no === 1 || r.learner_no === 2)).toBe(true);
+    const learnerRow = db
+      .query("SELECT learner_no, scenario_id FROM training_scenario_account WHERE run_id = ? AND user_id = ?")
+      .get(res.run_id, "trn-bf-practice-s4-lead-01") as { learner_no: number; scenario_id: string };
+    expect(learnerRow).toEqual({ learner_no: 1, scenario_id: "bf-practice-s4" });
+    const user01 = db
+      .query("SELECT status, must_change_password FROM app_user WHERE user_id = ?")
+      .get("trn-bf-practice-s4-lead-01") as { status: string; must_change_password: number };
+    expect(user01).toEqual({ status: "active", must_change_password: 1 });
+    expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
+    expect(
+      n("SELECT COUNT(*) n FROM audit_log WHERE action = 'training.scenario.apply' AND actor_user_id = ?", ACTOR),
+    ).toBeGreaterThan(0);
+
+    // Another track's S4 practice checkpoint uses its own namespace and can be active at the same time.
+    const gfPlan = computeTrainingPlan(db, { scenarioId: "gf-practice-s4", locale: "ko", learners: 1 });
+    expect(gfPlan.allowed).toBe(true);
+    const gfRes = await applyTrainingScenario({
+      scenarioId: "gf-practice-s4",
+      actor: ACTOR,
+      locale: "ko",
+      planHash: gfPlan.plan_hash,
+    });
+    expect(gfRes.run.track).toBe("greenfield");
+    expect(gfRes.credentials).toHaveLength(6);
+    expect(db.query("SELECT 1 FROM opportunity WHERE id = ?").get("trn-gf-p4-opportunity")).toBeTruthy();
+    expect(evaluateProcess({ type: "opportunity", id: "trn-gf-p4-opportunity" }).gateStatus).toEqual({});
+    const gfRemove = removeTrainingScenario({ runId: gfRes.run_id, actor: ACTOR });
+    expect(gfRemove.status).toBe("removed");
+    expect(evaluateProcess({ type: "opportunity", id: "trn-bf-p4-opportunity" }).gateStatus).toEqual({});
+
+    // Remove, then re-apply: accounts are reset (not created), retained rows reused without collision.
+    const rem = removeTrainingScenario({ runId: res.run_id, actor: ACTOR });
+    expect(rem.status).toBe("removed");
+    expect(rem.accounts_disabled.length).toBe(11);
+    expect(rem.fk_violations).toBe(0);
+    expect(
+      (
+        db.query("SELECT status FROM app_user WHERE user_id = ?").get("trn-bf-practice-s4-lead-02") as {
+          status: string;
+        }
+      ).status,
+    ).toBe("disabled");
+    expect(
+      n("SELECT COUNT(*) n FROM app_user_human_role WHERE user_id LIKE 'trn-bf-practice-s4-%' AND revoked_at IS NULL"),
+    ).toBe(0);
+
+    const replan = computeTrainingPlan(db, { scenarioId: "bf-practice-s4", locale: "ko", learners: 2 });
+    expect(replan.allowed).toBe(true);
+    expect(replan.accounts.create_count).toBe(0);
+    expect(replan.accounts.reset_count).toBe(11);
+    const again = await applyTrainingScenario({
+      scenarioId: "bf-practice-s4",
+      actor: ACTOR,
+      learners: 2,
+      locale: "ko",
+      planHash: replan.plan_hash,
+    });
+    expect(again.run.replaces_run_id).toBe(res.run_id);
+    expect(again.run.status).toBe("active");
+    expect(again.credentials).toHaveLength(11);
+    expect(
+      (
+        db.query("SELECT status FROM app_user WHERE user_id = ?").get("trn-bf-practice-s4-lead-02") as {
+          status: string;
+        }
+      ).status,
+    ).toBe("active");
+
+    // Reset replaces atomically with a new run and applies the requested locale to accounts.
+    const reset = await resetTrainingScenario({ runId: again.run_id, actor: ACTOR, locale: "en", learners: 2 });
+    expect(reset.run.status).toBe("active");
+    expect(reset.run.requested_locale).toBe("en");
+    expect(reset.replaces_run_id).toBe(again.run_id);
+    expect(reset.removed.status).toBe("removed");
+    expect(
+      (
+        db.query("SELECT preferred_locale FROM app_user WHERE user_id = ?").get("trn-bf-practice-s4-lead-01") as {
+          preferred_locale: string;
+        }
+      ).preferred_locale,
+    ).toBe("en");
+    const finalRemove = removeTrainingScenario({ runId: reset.run_id, actor: ACTOR });
+    expect(finalRemove.status).toBe("removed");
+    expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
+  }, 240_000);
+
+  test("bf-practice-s11: gates seeded through dd, entity_ic/group_ic left open for learners", async () => {
+    const plan = computeTrainingPlan(db, { scenarioId: "bf-practice-s11", locale: "ko", learners: 1 });
+    expect(plan.allowed).toBe(true);
+    const res = await applyTrainingScenario({
+      scenarioId: "bf-practice-s11",
+      actor: ACTOR,
+      locale: "ko",
+      planHash: plan.plan_hash,
+    });
+    expect(res.run.mode).toBe("practice");
+    expect(res.run.checkpoint).toBe("S11");
+    expect(res.credentials).toHaveLength(6);
+    const opp = evaluateProcess({ type: "opportunity", id: "trn-bf-p11-opportunity" });
+    expect(opp.gateStatus).toEqual({ screening: "go", pre_fs: "go", target_screening: "go" });
+    const proj = evaluateProcess({ type: "project", id: "trn-bf-p11-project" });
+    expect(proj.gateStatus).toEqual({ fs: "go", dd: "go" });
+    expect(res.verification.project_gate_status).toEqual({ fs: "go", dd: "go" });
+    const entityDecision = db
+      .query("SELECT 1 FROM gate_decision WHERE entity_type = 'project' AND entity_id = ? AND gate = 'entity_ic'")
+      .get("trn-bf-p11-project");
+    expect(entityDecision).toBeNull();
+    expect(db.query("SELECT 1 FROM opportunity WHERE id = ?").get("demo-s1-s12-opportunity")).toBeNull();
+
+    const rem = removeTrainingScenario({ runId: res.run_id, actor: ACTOR });
+    expect(rem.status).toBe("removed");
+    expect(rem.fk_violations).toBe(0);
+    expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
+  }, 240_000);
+});

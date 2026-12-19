@@ -5,6 +5,9 @@
 | Date | Summary |
 |------|---------|
 | [2026-12-20](2026-12-20.md) | feat(i18n): localize S8 business-case and financial surfaces |
+| [2026-12-20](2026-12-20.md) | feat(i18n): localize S5-S7 narratives, checklists and badges |
+| [2026-12-20](2026-12-20.md) | fix(lint): resolve biome diagnostics in training provenance changes |
+| [2026-12-20](2026-12-20.md) | fix(memory): restore session block separator in 2026-12-19 log |
 | [2026-12-19](2026-12-19.md) | fix(security): exclude RSC prefetch from page limiter |
 | [2026-12-18](2026-12-18.md) | test(tests): workspace sync (56 files) |
 | [2026-12-17](2026-12-17.md) | feat(i18n): committee output locale, prompt registry and localized minutes rows (ADR-0230 PR 12) |

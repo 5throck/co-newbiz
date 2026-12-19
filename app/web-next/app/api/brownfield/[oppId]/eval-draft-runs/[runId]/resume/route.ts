@@ -16,6 +16,8 @@ import { promotedCarrierResponse, trackConflictResponse } from "../../../../../.
 import { fail, notFound, ok } from "../../../../../../../lib/envelope.ts";
 import { currentBudget, dartReserve } from "../../../../../../../lib/brownfield-eval-bulk.ts";
 import { isEngineActive, launchBulkEval } from "../../../../../../../lib/brownfield-eval-queue.ts";
+import { resolveRequestLocale } from "../../../../../../../lib/request-locale.ts";
+import { resolveOutputLocale } from "../../../../../../../lib/stage-prose.ts";
 
 export async function POST(request: Request, { params }: { params: Promise<{ oppId: string; runId: string }> }) {
   const auth = authenticate(request);
@@ -26,6 +28,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ opp
   if (denied) return denied;
   const { oppId, runId } = await params;
   const db = getDb();
+  const outputLocale = resolveOutputLocale(await resolveRequestLocale(request, auth.auth, { db }));
   let run = getRun(db, runId);
   if (!run || run.opportunity_id !== oppId) return notFound();
   const promoted = promotedCarrierResponse(
@@ -68,6 +71,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ opp
     target: `${oppId}:run:${runId}`,
     now,
   });
-  launchBulkEval(db, runId);
+  launchBulkEval(db, runId, { outputLocale });
   return ok({ run_id: run.id, status: run.status }, 202);
 }

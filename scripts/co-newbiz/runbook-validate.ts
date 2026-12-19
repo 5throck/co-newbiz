@@ -1,5 +1,9 @@
 #!/usr/bin/env bun
-// @version 1.0.0
+// @version 1.1.0
+// v1.1.0 (2026-12-19, manual-library-ja): validate every locale declared in the
+// registry files map (en/ko required, optional ja with counterpart = en source)
+// and the library projection entry for each registered file; unsupported
+// locale keys and mismatched frontmatter pairs fail.
 // runbook-validate — registry hygiene for the operational documentation set
 // (deal-deletion-playbook 관리 체계). Checks docs/runbooks/registry.yaml
 // against the filesystem and the library projection:
@@ -25,7 +29,7 @@ interface RegistryEntry {
   audience: string;
   owner: string;
   screens?: string[];
-  files: { en: string; ko: string };
+  files: { en: string; ko: string; ja?: string } & Record<string, string | undefined>;
   status: string;
   followups?: string;
 }
@@ -74,17 +78,24 @@ export function validateRunbookRegistry(root: string = ROOT): string[] {
 
   // 2/3. files exist + frontmatter pairs
   const registered = new Set<string>();
+  const SUPPORTED_FILE_LOCALES = ["en", "ko", "ja"] as const;
   for (const e of entries) {
-    const en = e.files?.en;
-    const ko = e.files?.ko;
-    for (const [lang, file] of [
-      ["en", en],
-      ["ko", ko],
-    ] as const) {
-      if (!file) {
-        issues.push(`${e.id}: missing ${lang} file`);
+    const declared: Array<[string, string]> = [];
+    for (const [lang, file] of Object.entries(e.files ?? {})) {
+      if (typeof file !== "string" || file === "") continue;
+      if (!(SUPPORTED_FILE_LOCALES as readonly string[]).includes(lang)) {
+        issues.push(`${e.id}: unsupported file locale '${lang}' in registry files`);
         continue;
       }
+      declared.push([lang, file]);
+    }
+    const fileByLocale = new Map(declared);
+    const en = fileByLocale.get("en");
+    const ko = fileByLocale.get("ko");
+    for (const lang of ["en", "ko"] as const) {
+      if (!fileByLocale.get(lang)) issues.push(`${e.id}: missing ${lang} file`);
+    }
+    for (const [lang, file] of declared) {
       registered.add(file);
       const abs = join(root, file);
       if (!existsSync(abs)) {
@@ -97,18 +108,30 @@ export function validateRunbookRegistry(root: string = ROOT): string[] {
         continue;
       }
       if (fm.lang !== lang) issues.push(`${file}: frontmatter lang '${fm.lang}' != registry lang '${lang}'`);
+      if (fm.counterpart) {
+        const targetName = fm.counterpart;
+        const declaredNames = new Set(declared.map(([, f]) => f.split("/").pop()));
+        if (!declaredNames.has(targetName)) {
+          issues.push(`${file}: counterpart '${targetName}' is not a file registered for ${e.id}`);
+        }
+      }
     }
-    if (en && ko) {
-      const enName = en.split("/").pop();
-      const koName = ko.split("/").pop();
-      const enFm = readFrontmatter(join(root, en));
-      const koFm = readFrontmatter(join(root, ko));
-      // verify only when declared — translation-zone files derive the pair
-      // from the registry instead of a counterpart field
-      if (enFm?.counterpart && enFm.counterpart !== koName)
-        issues.push(`${en}: counterpart '${enFm.counterpart}' != ${koName}`);
-      if (koFm?.counterpart && koFm.counterpart !== enName)
-        issues.push(`${ko}: counterpart '${koFm.counterpart}' != ${enName}`);
+    const enName = en?.split("/").pop();
+    const koName = ko?.split("/").pop();
+    // Verify only when declared — translation-zone files derive the pair from
+    // the registry instead of a counterpart field. en/ko keep their mutual
+    // counterpart convention; a Japanese counterpart points to its source (en).
+    const enFm = en ? readFrontmatter(join(root, en)) : null;
+    const koFm = ko ? readFrontmatter(join(root, ko)) : null;
+    if (enFm?.counterpart && koName && enFm.counterpart !== koName)
+      issues.push(`${en}: counterpart '${enFm.counterpart}' != ${koName}`);
+    if (koFm?.counterpart && enName && koFm.counterpart !== enName)
+      issues.push(`${ko}: counterpart '${koFm.counterpart}' != ${enName}`);
+    const ja = fileByLocale.get("ja");
+    if (ja) {
+      const jaFm = readFrontmatter(join(root, ja));
+      if (jaFm?.counterpart && enName && jaFm.counterpart !== enName)
+        issues.push(`${ja}: counterpart '${jaFm.counterpart}' != ${enName}`);
     }
   }
 

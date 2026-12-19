@@ -1110,7 +1110,7 @@ paths:
           $ref: '#/components/responses/Unauthorized'
     post:
       operationId: registerGlossaryTerm
-      summary: Register a glossary term — admin only. Appends the term to the category YAML file (glossary/*.yaml SSOT); why_it_matters_ko is mandatory (glossary/_schema.yaml), duplicates are rejected in favor of merging.
+      summary: Register a glossary term — admin only. Appends the term to the category YAML file (glossary/*.yaml SSOT); definition and why_it_matters are locale maps {ko, en, ja} (ADR-0236; required for all active locales), duplicates are rejected in favor of merging. Legacy singular definition_ko / why_it_matters_ko fields are accepted for one release as a ko-only compatibility map.
       tags:
         - Glossary
       requestBody:
@@ -1123,8 +1123,6 @@ paths:
                 - key
                 - ko
                 - en
-                - definition_ko
-                - why_it_matters_ko
                 - category
               properties:
                 key:
@@ -1133,10 +1131,22 @@ paths:
                   type: string
                 en:
                   type: string
+                definition:
+                  type: object
+                  additionalProperties:
+                    type: string
+                  description: Locale map of the plain-language definition (e.g. {ko, en, ja}); active locales required when supplied.
+                why_it_matters:
+                  type: object
+                  additionalProperties:
+                    type: string
+                  description: Locale map of the rationale (e.g. {ko, en, ja}); active locales required when supplied.
                 definition_ko:
                   type: string
+                  description: Legacy compatibility field (ko-only map when definition is absent).
                 why_it_matters_ko:
                   type: string
+                  description: Legacy compatibility field (ko-only map when why_it_matters is absent).
                 category:
                   type: string
                   enum:
@@ -1164,11 +1174,17 @@ paths:
   /api/glossary/{term}:
     get:
       operationId: lookupTerm
-      summary: Term lookup by key / ko / en / alias — backs the UI tooltip and MCP lookup_term.
+      summary: Term lookup by key / ko / en / alias — backs the UI tooltip and MCP lookup_term. Returns locale maps (definition / why_it_matters) plus compatibility fields (definition_ko / why_it_matters_ko) and additive `_locale` resolution metadata (requested locale and per-field resolved value/locale/isFallback) honoring explicit ?locale= (ADR-0236, design 2026-12-19-multilingual-coverage §10).
       tags:
         - Glossary
       parameters:
         - $ref: '#/components/parameters/GlossaryTerm'
+        - name: locale
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Optional output locale (e.g. ko, en, ja); overrides cookie/profile/Accept-Language for `_locale` resolution.
       responses:
         '200':
           $ref: '#/components/responses/Ok'

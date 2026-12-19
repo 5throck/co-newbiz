@@ -36,6 +36,12 @@ import {
 } from "../../../../../lib/entry-market.ts";
 import { compareAnchorScope, anchorScopeConfidenceNote } from "../../../../../lib/anchor-scope.ts";
 import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
+import { loadCurrentLocalizedRows, overlayLocalized } from "../../../../../lib/localization/read.ts";
+import {
+  replaceLocalizedSourceRows,
+  insertLocalizedSourceRows,
+} from "../../../../../lib/localization/source-writes.ts";
+import { enqueueEagerLocalizationJobs } from "../../../../../lib/localization/enqueue.ts";
 import { checkSegmentReferences } from "../../../../../lib/market-sizing.ts";
 import {
   readSizingEffectiveScope,
@@ -131,6 +137,31 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const legacyAnchor = { market_size_krw_m: row.market_size_krw_m ?? null, growth_rate: row.growth_rate ?? null };
   const record = readEntryMarketRecord(db, id);
   const fx = readFx(db, id);
+  // ADR-0230 / design 2026-12-19-multilingual-coverage §8 S2: overlay the
+  // entry-market aggregate brief from localized_content in the request locale.
+  const entryMarketRow = db.query("SELECT id, market_brief FROM entry_market WHERE opportunity_id = ?").get(id) as
+    | { id: string; market_brief: string | null }
+    | undefined;
+  // Manifest table_row entity id is entry_market.id; tolerate callers that keyed
+  // the localized rows by the owning opportunity id when the table row has none.
+  const entryMarketEntityId = entryMarketRow
+    ? loadCurrentLocalizedRows(db, "entry_market", entryMarketRow.id).length > 0 ||
+      loadCurrentLocalizedRows(db, "entry_market", id).length === 0
+      ? entryMarketRow.id
+      : id
+    : null;
+  const marketOverlay =
+    entryMarketRow && entryMarketEntityId
+      ? overlayLocalized(
+          { market_brief: entryMarketRow.market_brief },
+          "entry_market",
+          entryMarketEntityId,
+          outputLocale,
+          { db },
+        )
+      : null;
+  const localizedMarketBrief = marketOverlay?.market_brief ?? record?.market_brief ?? null;
+  const marketLocalization = marketOverlay?._localization ?? null;
   const additive = { scope_set: scopeSet, scope_unit_basis: scopeUnitBasis, legacy_anchor: legacyAnchor };
   const linked = readSizingLink(db, id);
   if (!linked?.link) {
@@ -143,10 +174,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       const body = (await res.json()) as { data: unknown; error: unknown };
       body.data = {
         ...additive,
-        market_brief: record?.market_brief ?? null,
+        market_brief: localizedMarketBrief,
         currency: record?.currency ?? null,
         growth_rate: record?.growth_rate ?? null,
         fx,
+        ...(marketLocalization ? { _localization: marketLocalization } : {}),
       };
       return NextResponse.json(body, { status: 409 });
     } catch {
@@ -158,6 +190,37 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     derivation = readChain(db, id);
   } catch (_err) {
     derivation = null;
+  }
+  // Entry-market step rows carry their own ids (manifest table_row entity
+  // `entry_market_step`); overlay each step note and keep its metadata.
+  if (derivation) {
+    const stepIds = entryMarketRow
+      ? (db
+          .query("SELECT id FROM entry_market_step WHERE entry_market_id = ? ORDER BY seq")
+          .all(entryMarketRow.id) as Array<{ id: string }>)
+      : [];
+    derivation = {
+      ...derivation,
+      steps: derivation.steps.map((step, i) => {
+        const stepRow = stepIds[i];
+        if (!stepRow) return step;
+        const overlaidStep = overlayLocalized(
+          { note: (step as { note?: string | null }).note ?? null },
+          "entry_market_step",
+          stepRow.id,
+          outputLocale,
+          { db },
+        );
+        const note = typeof overlaidStep.note === "string" ? overlaidStep.note : (step as { note?: string }).note;
+        const meta = overlaidStep._localization;
+        const hasMeta = meta && (Object.keys(meta.served).length > 0 || meta.fallbacks.length > 0);
+        return {
+          ...step,
+          ...(note !== undefined ? { note } : {}),
+          ...(hasMeta ? { _localization: meta } : {}),
+        };
+      }),
+    };
   }
   let computed = null;
   if (derivation && linked.reference?.anchor_value_krw_m != null) {
@@ -263,11 +326,12 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       scope_set: additive.scope_set,
       scope_unit_basis: additive.scope_unit_basis,
       legacy_anchor: additive.legacy_anchor,
-      // ADR-0181 additive record inputs:
-      market_brief: record?.market_brief ?? null,
+      // ADR-0181 additive record inputs (narrative overlaid in request locale):
+      market_brief: localizedMarketBrief,
       currency: record?.currency ?? null,
       growth_rate: record?.growth_rate ?? null,
       fx,
+      ...(marketLocalization ? { _localization: marketLocalization } : {}),
       matrix_regions: readSizingRegions(payloadRow?.payload ?? null),
       matrix_segments: readSizingSegments(payloadRow?.payload ?? null),
       region_trends: regionTrends,
@@ -301,6 +365,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
   }
   const { id } = await params;
   const db = getDb();
+  const outputLocale = await resolveRequestLocale(request, ctx, { db });
   const row = db.query("SELECT id FROM opportunity WHERE id = ?").get(id);
   if (!row) return notFound();
   const linked = readSizingLink(db, id);
@@ -447,6 +512,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
 
   // ── Apply (single audited transaction per concern; all human-only) ──
   const at = now;
+  const writtenStepIds: string[] = [];
   db.transaction(() => {
     // Only a request that actually carries `steps` may replace or clear the chain.
     // A meta/FX-only PUT omits `steps` and must leave the stored multipliers intact.
@@ -456,6 +522,36 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     }
     if (Object.keys(meta).length > 0) writeEntryMarketMeta(db, id, meta, ctx.userId, at);
     if (fxRows) writeFx(db, id, fxRows, ctx.userId, at);
+    const emRef = db.query("SELECT id, market_brief FROM entry_market WHERE opportunity_id = ?").get(id) as
+      | { id: string; market_brief: string | null }
+      | undefined;
+    if (emRef && meta.market_brief !== undefined && meta.market_brief !== null) {
+      replaceLocalizedSourceRows(db, {
+        entityType: "entry_market",
+        entityId: emRef.id,
+        payload: { market_brief: meta.market_brief },
+        locale: outputLocale,
+        createdBy: ctx.userId,
+        createdAt: at,
+      });
+    }
+    if (touchesChain && steps !== null && emRef) {
+      const rows = db
+        .query("SELECT id, note FROM entry_market_step WHERE entry_market_id = ? ORDER BY seq")
+        .all(emRef.id) as Array<{ id: string; note: string | null }>;
+      for (const sr of rows) {
+        if (typeof sr.note !== "string" || sr.note.trim() === "") continue;
+        insertLocalizedSourceRows(db, {
+          entityType: "entry_market_step",
+          entityId: sr.id,
+          payload: { note: sr.note },
+          locale: outputLocale,
+          createdBy: ctx.userId,
+          createdAt: at,
+        });
+        writtenStepIds.push(sr.id);
+      }
+    }
     appendAudit(db, {
       actor: ctx.userId,
       action: "opportunity_entry_market.write",
@@ -463,6 +559,32 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
       now: at,
     });
   })();
+  try {
+    const emRef = db.query("SELECT id, market_brief FROM entry_market WHERE opportunity_id = ?").get(id) as
+      | { id: string; market_brief: string | null }
+      | undefined;
+    if (emRef && meta.market_brief) {
+      enqueueEagerLocalizationJobs(db, {
+        entityType: "entry_market",
+        entityId: emRef.id,
+        sourceLocale: outputLocale,
+        createdBy: ctx.userId,
+      });
+    }
+    for (const stepId of writtenStepIds) {
+      enqueueEagerLocalizationJobs(db, {
+        entityType: "entry_market_step",
+        entityId: stepId,
+        sourceLocale: outputLocale,
+        createdBy: ctx.userId,
+      });
+    }
+  } catch (err) {
+    console.warn(
+      `[entry-market] eager localization enqueue failed for ${id}:`,
+      err instanceof Error ? err.message : String(err),
+    );
+  }
 
   const derivation = touchesChain ? readChain(db, id) : undefined;
   const computed =

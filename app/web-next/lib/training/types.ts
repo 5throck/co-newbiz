@@ -28,6 +28,8 @@ export interface TrainingScenarioDef {
   modules: string[];
   /** Ledger module_id attributed to rows captured during apply (pragmatic single-module attribution). */
   ledgerModuleId?: string;
+  /** Entity-id prefix override for practice scenario namespaces (defaults to the legacy showcase prefix). */
+  idPrefix?: string;
   /** Fixed entity IDs used by the existing proven seed function (pragmatic fixed-ID namespace). */
   seed: {
     industryId: string;

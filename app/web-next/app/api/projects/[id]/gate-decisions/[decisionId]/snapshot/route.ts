@@ -8,6 +8,7 @@ import { notFound, ok } from "../../../../../../../lib/envelope.ts";
 import { visibleProject } from "../../../../../../../lib/project-visibility.ts";
 import { normalizeStoredSnapshot, verifyStoredSnapshotHash } from "../../../../../../../lib/gate-snapshot.ts";
 import { route } from "../../../../../../../lib/route.ts";
+import { canonicalRowRef, isSeededRow } from "../../../../../../../lib/training/row-ref.ts";
 
 export const GET = route(
   async (request: Request, { params }: { params: Promise<{ id: string; decisionId: string }> }) => {
@@ -26,6 +27,7 @@ export const GET = route(
       gate: decision.gate,
       decision: decision.decision,
       legacy: snap === null,
+      ...isSeededRow(db, "gate_decision", canonicalRowRef([decision.id])),
       ...(snap
         ? {
             snapshot: normalizeStoredSnapshot(snap.snapshot),

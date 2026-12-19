@@ -40,8 +40,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const prep = await prepareCorrection(request, params);
   if (!prep.ok) return prep.response;
   const { db, analysisId, baseVersionNo, newVersionNo, payload, request: spec } = prep.base;
+  const locale = await resolveRequestLocale(request, { userId: spec.by }, { db });
 
-  const result = buildCorrection(payload, spec);
+  const result = buildCorrection(payload, spec, locale);
   if (!result.ok) {
     return fail(400, result.code, result.message, result.details);
   }
@@ -115,7 +116,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   // 흡수기로 쓴다 — INSERT가 0행을 바꾸면 다른 보정·재분석이 먼저 그 버전을 가져간
   // 것이므로 409 base_version_stale로 접는다(500으로 새면 안 된다). 감사는 그
   // 판정 **뒤에만** 쓴다.
-  const locale = await resolveRequestLocale(request, { userId: spec.by }, { db });
   const confidenceBasisRef = prose(confidence.basisCode, confidence.basisParams);
   const written = db.transaction((): boolean => {
     const res = db.run(
@@ -136,6 +136,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       ],
     );
     if (res.changes === 0) return false;
+    db.run("UPDATE market_sizing_analysis SET output_locale = ? WHERE id = ?", [locale, analysisId]);
     insertLocalizedSourceRows(db, {
       entityType: "market_sizing_version",
       entityId: versionId,

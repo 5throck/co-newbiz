@@ -22,13 +22,17 @@ export interface RouteDecisionRead {
   // ADR-0135: 권위 행 표시. is_current=1은 기회당 최대 1건(부분 유니크 인덱스).
   is_current: number;
   superseded_by: string | null;
-  scores: Array<{ intent: string | null; criterion: string; score: number; evidence_note: string }>;
+  scores: Array<{ id: string; intent: string | null; criterion: string; score: number; evidence_note: string }>;
 }
 
-function attachScores(decisions: Array<Record<string, unknown> & { id: string }>, opportunityId: string, db: Database): RouteDecisionRead[] {
+function attachScores(
+  decisions: Array<Record<string, unknown> & { id: string }>,
+  opportunityId: string,
+  db: Database,
+): RouteDecisionRead[] {
   const scores = db
     .query(
-      `SELECT s.decision_id, s.intent, s.criterion, s.score, s.evidence_note
+      `SELECT s.id, s.decision_id, s.intent, s.criterion, s.score, s.evidence_note
        FROM route_decision_score s
        JOIN route_decision d ON d.id = s.decision_id
        WHERE d.opportunity_id = ? ORDER BY s.created_at`,
@@ -42,8 +46,7 @@ function attachScores(decisions: Array<Record<string, unknown> & { id: string }>
   })) as RouteDecisionRead[];
 }
 
-const DECISION_COLUMNS =
-  `id, track, sub_track, rationale, alternatives_considered, decided_by, decided_at,
+const DECISION_COLUMNS = `id, track, sub_track, rationale, alternatives_considered, decided_by, decided_at,
    intent, override_flagged, staging_recommended, total_score, status, updated_at,
    is_current, superseded_by`;
 
@@ -88,19 +91,14 @@ export function finalizeRouteDecisionCurrency(
      WHERE opportunity_id = ? AND is_current = 1 AND id <> ?`,
     [newDecisionId, opportunityId, newDecisionId],
   );
-  db.run(
-    "UPDATE route_decision SET is_current = 1, superseded_by = NULL WHERE id = ?",
-    [newDecisionId],
-  );
+  db.run("UPDATE route_decision SET is_current = 1, superseded_by = NULL WHERE id = ?", [newDecisionId]);
 }
 
 // ADR-0124: 기회당 열린 초안은 최대 1건(부분 유니크 인덱스로 강제) — 있으면
 // 그 초안과 채점을 함께 돌려준다.
 export function getDraftRouteDecision(opportunityId: string, db: Database = getDb()): RouteDecisionRead | null {
   const row = db
-    .query(
-      `SELECT ${DECISION_COLUMNS} FROM route_decision WHERE opportunity_id = ? AND status = 'draft'`,
-    )
+    .query(`SELECT ${DECISION_COLUMNS} FROM route_decision WHERE opportunity_id = ? AND status = 'draft'`)
     .get(opportunityId) as (Record<string, unknown> & { id: string }) | null;
   if (!row) return null;
   return attachScores([row], opportunityId, db)[0];

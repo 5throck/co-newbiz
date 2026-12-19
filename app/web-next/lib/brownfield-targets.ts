@@ -10,6 +10,10 @@ import { listOrSeedCriteria } from "./brownfield-eval-criteria.ts";
 import { normalizeVerdict } from "./brownfield-precheck.ts";
 import { resolveS1Reference } from "./s1-reference.ts";
 import { catalogText } from "./localization/prose.ts";
+import { localizedChecklistItems } from "./localization/s5-s7.ts";
+import { insertLocalizedSourceRows } from "./localization/source-writes.ts";
+import { defaultLocale, isLocale } from "../i18n/config.ts";
+import type { ChecklistItemDef } from "./library.ts";
 
 // Library registry id for the S7 screening checklist (checklists/target-screening-checklist.yaml).
 // NOTE: the registry id is "chk-target-screening-checklist" — a previous
@@ -42,6 +46,13 @@ export interface TargetRow {
 
 export function screeningItems() {
   return getChecklistItems(SCREENING_CHECKLIST_ID) ?? [];
+}
+
+/** Screening checklist labels rendered in the viewer locale from the shared
+ * display catalog seam (ko/en; preview locales fall back through the registry
+ * chain). IDs, mandatory and waiver flags stay unchanged. */
+export function screeningItemsForLocale(locale: string | null | undefined): ChecklistItemDef[] {
+  return localizedChecklistItems(SCREENING_CHECKLIST_ID, screeningItems(), locale);
 }
 
 /** company_id는 저장된 컬럼이 아니라 조회 시점에 md_company를 찾아 붙인다
@@ -206,14 +217,14 @@ export function createTarget(
   // md_company.name_ko hold the canonical form; the raw glossed string stays
   // on the proposal card / evidence trail only.
   const canonical = canonicalCompanyName(companyName);
-  const locale = opts.locale ?? "ko";
+  const locale = opts.locale && isLocale(opts.locale) ? opts.locale : defaultLocale;
   // Design D-4/D-10: a brownfield target snapshots the opportunity's canonical
   // S1 pin at creation (never an implicit latest fallback).
   const s1VersionId = resolveS1Reference(db, opportunityId, { purpose: "industry_market" }).version_id ?? null;
   db.transaction(() => {
     db.run(
-      `INSERT INTO brownfield_target (id, opportunity_id, company_name, dart_corp_code, universe_note, discovery_source, proposal_accepted_at, status, created_at, updated_at, s1_sizing_version_id)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+      `INSERT INTO brownfield_target (id, opportunity_id, company_name, dart_corp_code, universe_note, discovery_source, proposal_accepted_at, status, content_locale, created_at, updated_at, s1_sizing_version_id)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
       [
         id,
         opportunityId,
@@ -223,12 +234,23 @@ export function createTarget(
         opts.discoverySource ?? "manual",
         opts.proposalAcceptedAt ?? null,
         "pending",
+        locale,
         now,
         now,
         s1VersionId,
       ],
     );
     resolveOrCreateCompany(db, canonical, dartCorpCode);
+    if (universeNote && universeNote.trim()) {
+      insertLocalizedSourceRows(db, {
+        entityType: "brownfield_target",
+        entityId: id,
+        payload: { universe_note: universeNote },
+        locale,
+        createdBy: opts.actorUserId,
+        createdAt: now,
+      });
+    }
     listOrSeedCriteria(opportunityId, opts.actorUserId, db);
     // 등록 시점 근거 — 발굴 경로·제안 사유·출처를 타임라인에 적립한다
     // (사용자 결정, 2026-09-16: 수집 정보를 후보 상세에서 나중에 참고).

@@ -8,7 +8,7 @@ review_status: draft
 
 # Instructor guidelines — facilitating the training demo scenarios
 
-> **Current implementation note (2026-12-19)** — The available scenarios are the two **showcase** scenarios `bf-s1-s12` and `gf-s1-s12` (apply / remove / reset from `/admin/training`). Practice checkpoint scenarios are **not implemented yet**, so current classes are read-only showcase walkthroughs; there are no learner write exercises on seeded showcase data. UI catalogs are Korean and English only (no Japanese catalog); Japanese training documents are target content pending the multilingual design PR. Scenario narrative is not yet seeded into `localized_content`. Training-profile suppression is implemented (scheduler ticks/jobs return `training_profile_skipped`, outbound integrations fail closed with `training_blocked`, startup warns with configured env var names only); the instructor still confirms defense-in-depth manual isolation (see [setup.md](setup.md) section 7).
+> **Current implementation note (2026-12-19)** — The available scenarios are the two **showcase** scenarios `bf-s1-s12` and `gf-s1-s12` (apply / remove / reset from `/admin/training`). Practice checkpoints `bf-practice-s4`, `bf-practice-s11`, `gf-practice-s4` and `gf-practice-s11` are **implemented** for numbered learner accounts (`learners` 1–8); showcase classes remain read-only walkthroughs. UI catalogs are Korean and English only (no Japanese catalog); Japanese training documents are target content pending the multilingual design PR. Scenario narrative is not yet seeded into `localized_content`. Training-profile suppression is implemented (scheduler ticks/jobs return `training_profile_skipped`, outbound integrations fail closed with `training_blocked`, startup warns with configured env var names only); the instructor still confirms defense-in-depth manual isolation (see [setup.md](setup.md) section 7).
 
 ## 1. Learning objectives
 
@@ -70,9 +70,9 @@ For operators and instructors who run the training instance; uses an admin accou
 | 1:05–1:20 | Backup, restore and troubleshooting | Pre-operation backup reference, CLI backup/restore, error codes and remedies, current gaps |
 | 1:20–1:30 | Exercise and Q&A | Instructor observes a supervised apply/reset on a disposable training database and walks the assessment checklist |
 
-### 3.3 Future practice checkpoint sessions (not implemented yet)
+### 3.3 Practice checkpoint sessions
 
-The design specifies shorter checkpoint sessions (`bf-practice-s4`, `bf-practice-s8`, `bf-practice-s11`, `gf-practice-s4`, `gf-practice-s5`, `gf-practice-s8`, `gf-practice-s11`, 20–50 minutes each) with open learner writes. They are not in the current catalog; do not schedule them until the practice scenarios are implemented and listed on `/admin/training`.
+Implemented checkpoints are `bf-practice-s4`, `bf-practice-s11`, `gf-practice-s4`, `gf-practice-s11`. Practice runs create numbered per-learner accounts (`-01`..`-NN`) and apply `learners` 1–8, but share one scenario-prefixed deal copy per run (per-learner deal copies remain a documented gap). `bf-practice-s8`, `gf-practice-s5`, `gf-practice-s8` remain planned.
 
 ## 4. Per-stage exercises and expected outcomes (showcase)
 
@@ -130,7 +130,7 @@ Use the checklist as an observation record per participant or cohort. A learner 
 - **Thinking the training profile is active without restarting.** `CO_NEWBIZ_DEPLOYMENT_PROFILE` is read from the process environment (not the repo-root `.env` loader); the server must be started with `training` in its environment. The `/admin/training` card buttons stay disabled with the Standard profile banner until then.
 - **Leaving `.env` keys to be loaded implicitly.** The repo-root `.env` loader fills unset allowlisted keys. Explicitly export blank values for external integration variables in the launch environment; do not rely on the absence of keys from the shell alone.
 - **Assuming runtime suppression replaces manual isolation.** The training profile already suppresses scheduler ticks/jobs (`training_profile_skipped`) and outbound integrations (`training_blocked`), but a few indirect low-level surfaces are unguarded (direct job-handler calls, legacy `watch-run.ts`, low-level defaults). Keep the defense-in-depth checklist in [setup.md](setup.md) section 7 (explicit blank keys, disabled/not-registered jobs).
-- **Expecting practice scenarios or per-learner copies.** Only showcase `bf-s1-s12` and `gf-s1-s12` exist; `learners` is fixed to 1 and there are no checkpoint practice runs or cohort labels yet.
+- **Expecting per-learner deal copies or cohort labels.** Four practice checkpoints exist with numbered learner accounts (`learners` 1–8), but they share one deal copy per run and have no cohort labels; showcase `learners` stays fixed to 1.
 - **Writing to the showcase deal.** Ownership triggers are dropped after apply; learner edits after apply are outside the ledger and can leave untracked rows after Remove. Treat showcase data as read-only and reset between sessions.
 - **Expecting row counts on the first plan or localized row counts.** The plan's row counts come from a previous run; a first apply has none. `localized_rows` is `0` because scenario narrative seeding into `localized_content` is not implemented yet.
 - **Losing one-time credentials.** Passwords are shown once and never stored in plaintext. Reset a password on `/admin/users` or Reset the scenario; never ask the server to reveal an existing password.

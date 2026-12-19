@@ -8,7 +8,7 @@ counterpart: training-environment.md
 
 **Owner**: platform-lead, release-engineer, sre
 **Design of record**: ADR-0238(훈련 데모 시나리오와 훈련 프로필), `docs/designs/2026-12-19-training-demo-scenarios-design.md`, `docs/training/README.md`
-**Status**: 첫 수직 슬라이스 구현됨 — 전용 훈련 프로필 가드, `/admin/training`, 쇼케이스 시나리오 `bf-s1-s12`·`gf-s1-s12`(적용·제거·초기화, 소유 원장, KPI 제외, 훈련 계정), 그리고 훈련 프로필의 스케줄 작업·외부 연동 자동 차단(`training_profile_skipped` / `training_blocked`)과 설정된 연동 환경 변수 이름을 알리는 시작 경고. 연습 체크포인트, 현지화된 시나리오 콘텐츠·일본어 런타임, 위키 훈련 페이지, 적용 관리자 감사 귀속 재작성은 예정. **우회 호출 같은 일부 간접 저수준 표면은 보호되지 않으므로 수동 격리를 심층 방어로 계속 권장합니다.**
+**Status**: 첫 수직 슬라이스 구현됨 — 전용 훈련 프로필 가드, `/admin/training`, 쇼케이스 시나리오 `bf-s1-s12`·`gf-s1-s12`(적용·제거·초기화, 소유 원장, KPI 제외, 훈련 계정), 그리고 훈련 프로필의 스케줄 작업·외부 연동 자동 차단(`training_profile_skipped` / `training_blocked`)과 설정된 연동 환경 변수 이름을 알리는 시작 경고. 연습 체크포인트 `bf-practice-s4`·`bf-practice-s11`·`gf-practice-s4`·`gf-practice-s11`가 구현됨(번호 학습자별 계정, `learners` 1~8; 학습자별 딜 복사본은 문서화된 격차로 연습 실행당 하나의 시나리오 접두사 딜 복사본을 공유). `bf-practice-s8`·`gf-practice-s5`·`gf-practice-s8`는 예정. 현지화된 시나리오 콘텐츠·일본어 런타임, 위키 훈련 페이지, 적용 관리자 감사 귀속 재작성은 예정. **우회 호출 같은 일부 간접 저수준 표면은 보호되지 않으므로 수동 격리를 심층 방어로 계속 권장합니다.**
 
 ## 1. 범위와 지원 토폴로지
 

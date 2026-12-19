@@ -33,6 +33,7 @@ import { parseConditionsInput } from "../../../../../lib/gate-conditions.ts";
 import { captureReviewSnapshot, recordHumanFinalReview } from "../../../../../lib/review/human-final.ts";
 import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
 import { resolveOutputLocale } from "../../../../../lib/stage-prose.ts";
+import { canonicalRowRef, isSeededRow } from "../../../../../lib/training/row-ref.ts";
 
 const GATES = new Set(["fs", "dd", "entity_ic", "group_ic"]);
 const DECISIONS = new Set(["go", "hold", "kill"]);
@@ -89,6 +90,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     awaiting_countersign: v.awaitingCountersign,
     ...parseRationale(v.rationale),
     missing_artifacts: v.missing,
+    ...isSeededRow(db, "gate_decision", canonicalRowRef([v.id])),
   }));
   // ADR-0186: a decision without a snapshot row is "legacy" (recorded before the acknowledged-GO contract; never rewritten).
   return ok(
@@ -116,6 +118,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
             legacy: h.snapshot_hash === null,
             acknowledgements: parseAcks(acknowledgements_json),
             countersign_state: state,
+            ...isSeededRow(db, "gate_decision", canonicalRowRef([h.id])),
             countersign: countersign_status
               ? {
                   status: countersign_status,
