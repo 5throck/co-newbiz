@@ -15216,6 +15216,10 @@
       "tocAria": "Guide journey table of contents",
       "home": "Home",
       "missing": "That page was not found. Pick a page from the list on the left.",
+      "sourcePath": "Source folder: docs/wiki/{locale}/",
+      "orphanGroup": "Other",
+      "fallbackNotice": "The {requested} translation is not available yet — showing the {served} version.",
+      "draftBadge": "Draft translation",
       "training": {
         "navAria": "Training document navigation",
         "backToWiki": "User guide home",

@@ -10,7 +10,7 @@
 
 - **Agents**: 45
 - **Skills**: 110
-- **Scripts**: 254 *(top-level CLI scripts; library/helper modules under `scripts/lib/`, `scripts/helpers/`, `scripts/hooks/`, and `scripts/validators/` plus experiment files under `scripts/experiments/` are excluded here — `scripts/SCRIPTS.md` is the full registry)*
+- **Scripts**: 255 *(top-level CLI scripts; library/helper modules under `scripts/lib/`, `scripts/helpers/`, `scripts/hooks/`, and `scripts/validators/` plus experiment files under `scripts/experiments/` are excluded here — `scripts/SCRIPTS.md` is the full registry)*
 - **Commands**: 7
 
 ---
@@ -20,18 +20,18 @@
 | Name | File | Tier | Model | Last Modified |
 |------|------|------|-------|---------------|
 | antitrust-agent | agents/antitrust-agent.md | high | claude-opus-5-5 | 2026-12-17 |
-| automation-engineer | agents/automation-engineer.md | medium | claude-sonnet-5-5 | 2026-12-16 |
+| automation-engineer | agents/automation-engineer.md | medium | claude-sonnet-5-5 | 2026-11-18 |
 | backend-engineer | agents/backend-engineer.md | medium | claude-sonnet-5-5 | 2026-12-17 |
 | brownfield-agent | agents/brownfield-agent.md | high | claude-opus-5-5 | 2026-12-17 |
 | certification-agent | agents/certification-agent.md | high | claude-opus-5-5 | 2026-12-17 |
 | commercial-dd-agent | agents/commercial-dd-agent.md | medium | claude-sonnet-5-5 | 2026-12-17 |
 | compliance-officer | agents/compliance-officer.md | high | claude-opus-5-5 | 2026-12-17 |
-| contract-gate-engineer | agents/contract-gate-engineer.md | medium | claude-sonnet-5-5 | 2026-12-16 |
+| contract-gate-engineer | agents/contract-gate-engineer.md | medium | claude-sonnet-5-5 | 2026-11-18 |
 | customer-retention-agent | agents/customer-retention-agent.md | medium | claude-sonnet-5-5 | 2026-12-17 |
 | data-architect | agents/data-architect.md | high | claude-opus-5-5 | 2026-12-17 |
 | dba | agents/dba.md | medium | claude-sonnet-5-5 | 2026-12-17 |
 | design-system-agent | agents/design-system-agent.md | medium | claude-sonnet-5-5 | 2026-12-17 |
-| design-system-lead | agents/design-system-lead.md | medium | claude-sonnet-5-5 | 2026-12-16 |
+| design-system-lead | agents/design-system-lead.md | medium | claude-sonnet-5-5 | 2026-11-18 |
 | docs-writer | agents/docs-writer.md | medium | claude-sonnet-5-5 | 2026-12-17 |
 | financial-analyst | agents/financial-analyst.md | high | claude-opus-5-5 | 2026-12-17 |
 | financing-agent | agents/financing-agent.md | medium | claude-sonnet-5-5 | 2026-12-17 |
@@ -40,7 +40,7 @@
 | greenfield-agent | agents/greenfield-agent.md | high | claude-opus-5-5 | 2026-12-17 |
 | group-review-agent | agents/group-review-agent.md | high | claude-opus-5-5 | 2026-12-17 |
 | hr-integration-agent | agents/hr-integration-agent.md | high | claude-opus-5-5 | 2026-12-17 |
-| i18n-specialist | agents/i18n-specialist.md | medium | claude-sonnet-5-5 | 2026-12-16 |
+| i18n-specialist | agents/i18n-specialist.md | medium | claude-sonnet-5-5 | 2026-11-10 |
 | incentive-agent | agents/incentive-agent.md | medium | claude-sonnet-5-5 | 2026-12-17 |
 | industry-lead | agents/industry-lead.md | high | claude-opus-5-5 | 2026-12-17 |
 | infra-automation-engineer | agents/infra-automation-engineer.md | medium | claude-sonnet-5-5 | 2026-12-17 |
@@ -53,7 +53,7 @@
 | pm | agents/pm.md | medium | claude-sonnet-5-5 | 2026-12-17 |
 | pmi-agent | agents/pmi-agent.md | medium | claude-sonnet-5-5 | 2026-12-17 |
 | process-governance-manager | agents/process-governance-manager.md | high | claude-opus-5-5 | 2026-12-17 |
-| public-data-analyst | agents/public-data-analyst.md | medium | claude-sonnet-5-5 | 2026-12-16 |
+| public-data-analyst | agents/public-data-analyst.md | medium | claude-sonnet-5-5 | 2026-11-18 |
 | quant-methodologist | agents/quant-methodologist.md | high | claude-opus-5-5 | 2026-12-17 |
 | region-lead | agents/region-lead.md | high | claude-opus-5-5 | 2026-12-17 |
 | release-engineer | agents/release-engineer.md | medium | claude-sonnet-5-5 | 2026-12-17 |
@@ -407,7 +407,7 @@
 | sync-skill-status.ts | 1.1.0 | scripts/sync-skill-status.ts | child_process, fs, path, process |
 | sync-skills.ts | 1.12.0 | scripts/sync-skills.ts | fs, path |
 | sync-training-docs-projection.ts | 1.0.0 | scripts/co-newbiz/sync-training-docs-projection.ts | fs, js-yaml, path |
-| sync-wiki-projection.ts | 1.0.0 | scripts/co-newbiz/sync-wiki-projection.ts | fs, js-yaml, path |
+| sync-wiki-projection.ts | 2.0.0 | scripts/co-newbiz/sync-wiki-projection.ts | fs, js-yaml, path |
 | team-builder.ts | 1.5.0 | scripts/team-builder.ts | fs, path |
 | test-runner.ts | 1.26.2 | scripts/test-runner.ts | fs, os, path |
 | toolchain-check.ts | 2.3.0 | scripts/toolchain-check.ts | fs, path |
@@ -445,6 +445,7 @@
 | wacc-tax-check.ts | 1.0.0 | scripts/co-newbiz/wacc-tax-check.ts | util |
 | watch-evaluate.ts | 1.0.0 | scripts/co-newbiz/jobs/watch-evaluate.ts | N/A |
 | watch-run.ts | 1.1.1 | scripts/co-newbiz/watch-run.ts | bun:sqlite, fs, path |
+| wiki-baseline.ts | 1.0.0 | scripts/co-newbiz/wiki-baseline.ts | fs, path |
 
 ---
 

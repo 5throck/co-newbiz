@@ -1,48 +1,52 @@
 #!/usr/bin/env bun
 /**
- * @version 1.0.0
+ * @version 2.0.0
  */
-// sync-wiki-projection.ts — 전면 재생성 생성기: docs/wiki/ko/ 의 사용자 안내서
-// 위키를 app/web-next/lib/wiki.generated.ts 로 투영한다(2026-10-23 위키 인앱
-// 뷰어 설계 D2/§5). 라이브러리 생성기(sync-library-projection.ts)와 달리
-// 기존 항목 갱신이 아니라 파일 집합 전체를 다시 만든다 — 페이지 추가/삭제가
-// 기계적으로 반영된다. SSOT는 원본 마크다운이며 이 스크립트는 docs/wiki/ko/에
-// 아무것도 쓰지 않는다(읽기만).
+// sync-wiki-projection.ts — full regeneration generator for the user-guide wiki
+// locale source trees under docs/wiki/<locale>/ (multilingual coverage design
+// 2026-12-19 §9). Locales come from app/web-next/i18n/locales.json: every
+// non-retired registry locale whose docs/wiki/<locale>/ directory exists is
+// projected into app/web-next/lib/wiki.generated.ts; absent optional locale
+// trees are reported and fall back at runtime to the registry fallback chain.
 //
-// 내장 검증(설계 §5): (a) 폴더 안 .md 링크가 투영 페이지를 가리키는지,
-// (b) images/ 참조가 이미지 파일 목록에 있는지, (c) 페이지 내 앵커 링크가
-// 렌더러가 만들 헤딩 슬러그(lib/wiki-heading-slug.ts — 렌더러와 공유)와
-// 일치하는지. 어기면 파일·줄을 밝히고 실패한다 — 렌더러를 원본에 맞추는 게
-// 아니라 원본 링크를 고치는 것이 SSOT 규율이다.
+// The generator is data-driven: no hardcoded `ko` locale directory. Each tree
+// is validated independently (internal .md links, images against the shared
+// image allowlist, anchors against the renderer's heading slugs, H1 contract,
+// sidebar/footer parsing, frontmatter `id`/`lang`/`counterpart` coherence).
+// Shared canonical ASCII `id` frontmatter is supported for all trees: a page
+// whose filename slug differs from `id` is indexed by `id` and the old slug is
+// emitted as a legacy alias. Existing ko pages without `id` keep their current
+// slugs and URLs unchanged.
 //
-// 폴더 밖 링크(../../manuals/*.md)는 app/web-next/lib/library.generated.ts의
-// LIBRARY_DOCS file 경로로 매칭해 /library?doc=<id> 매핑을 투영에 기록한다
-// (설계 D5 규칙 4 — 렌더 시 추측 없음). 매칭 실패는 null로 기록되고 렌더에서
-// 평문으로 강등된다.
+// Out-of-folder manual links (../../manuals/*.md) resolve against
+// app/web-next/lib/library.generated.ts LIBRARY_DOCS file paths to a
+// /library?doc=<id> mapping per locale (en maps to the English manual, ja to
+// the Japanese counterpart, falling back to the Korean manual).
 //
 // Usage:
 //   bun scripts/co-newbiz/sync-wiki-projection.ts           # regenerate the projection
 //   bun scripts/co-newbiz/sync-wiki-projection.ts --check   # exit 1 if it is stale
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import * as yaml from "js-yaml";
 import { wikiHeadingSlugs } from "../../app/web-next/lib/wiki-heading-slug.ts";
 import type { WikiPageContent, WikiPageSummary, WikiSidebarGroup } from "../../app/web-next/lib/wiki.ts";
 
 const ROOT = join(import.meta.dir, "..", "..");
-const WIKI_DIR = join(ROOT, "docs", "wiki", "ko");
-const IMAGES_DIR = join(WIKI_DIR, "images");
+const WIKI_ROOT = join(ROOT, "docs", "wiki");
+const REGISTRY_PATH = join(ROOT, "app", "web-next", "i18n", "locales.json");
+const LOCALES_DIR = join(ROOT, "app", "web-next", "locales");
 const OUT = join(ROOT, "app", "web-next", "lib", "wiki.generated.ts");
 const CHECK = process.argv.includes("--check");
 
-// ── 순수 헬퍼(단위 테스트 대상 — tests/unit/wiki-projection-sync.test.ts) ──
+// ── Pure helpers (unit-tested — tests/unit/wiki-projection-sync.test.ts) ──
 
 export interface WikiFrontmatter {
   attrs: Record<string, unknown>;
   body: string;
 }
 
-/** 문서 앞부분의 `--- ... ---` frontmatter를 js-yaml(JSON_SCHEMA — 날짜를 문자열로 유지)로 벗긴다. */
+/** Strip the leading `--- ... ---` frontmatter with js-yaml (JSON_SCHEMA keeps dates as strings). */
 export function parseFrontmatter(raw: string): WikiFrontmatter {
   const normalized = raw.replace(/\r\n/g, "\n");
   if (!normalized.startsWith("---\n")) return { attrs: {}, body: normalized };
@@ -54,27 +58,52 @@ export function parseFrontmatter(raw: string): WikiFrontmatter {
   return { attrs, body };
 }
 
-/** 숫자 접두 slug(예: `31-공통-S9-실사`) → order. Home은 인덱스로 0. */
+function headField(field: unknown): string | undefined {
+  const v = typeof field === "string" ? field.trim() : undefined;
+  return v === "" ? undefined : v;
+}
+
+/** Numeric prefix slug (e.g. `31-공통-S9-실사`) → order. Home is index 0. */
 export function pageOrder(slug: string): number {
   if (slug === "Home") return 0;
   const m = slug.match(/^(\d+)/);
   return m ? Number.parseInt(m[1], 10) : Number.MAX_SAFE_INTEGER;
 }
 
+export interface PageIdentity {
+  /** Canonical route slug: frontmatter `id` when present, else the filename slug. */
+  slug: string;
+  /** Legacy filename slug (always kept as an alias when it differs from `slug`). */
+  fileSlug: string;
+  /** True when frontmatter `id` differs from the filename slug. */
+  aliased: boolean;
+}
+
+/** Resolve a page's canonical identity from its filename slug and frontmatter. */
+export function pageIdentity(fileSlug: string, attrs: Record<string, unknown>): PageIdentity {
+  const id = headField(attrs.id);
+  if (id === undefined) return { slug: fileSlug, fileSlug, aliased: false };
+  return { slug: id, fileSlug, aliased: id !== fileSlug };
+}
+
 export interface SidebarParseResult {
   groups: WikiSidebarGroup[];
-  /** 사이드바 어느 그룹에도 없는 투영 페이지(slug) — 생성기가 말미 `기타` 그룹으로 붙인다. */
+  /** Projected pages (canonical slugs) absent from every sidebar group; generator appends an orphan group. */
   orphans: string[];
-  /** 사이드바가 존재하지 않는 페이지를 가리키는 등의 위반 메시지(비어 있으면 통과). */
+  /** Violations (empty = pass). */
   errors: string[];
 }
 
 /**
- * _Sidebar.md 파싱: 굵은 줄(`**1. 공통 단계 (S1~S4)**`)이 그룹, 리스트 항목
- * `- [라벨](대상.md)`이 페이지. 첫 줄의 `**[홈](Home.md)**`처럼 굵은 줄 통째가
- * 단일 링크면 그룹이 아니라 홈 링크 크롬으로 보고 건너뛴다.
+ * Parse _Sidebar.md: bold lines are groups, list items `- [label](target.md)` are pages.
+ * A bold line that is itself a single link (home chrome) is skipped. `resolveSlug`
+ * maps a raw link target (e.g. a legacy filename slug) to its canonical page slug.
  */
-export function parseSidebarGroups(sidebar: string, pageSlugs: ReadonlySet<string>): SidebarParseResult {
+export function parseSidebarGroups(
+  sidebar: string,
+  pageSlugs: ReadonlySet<string>,
+  resolveSlug: (slug: string) => string = (slug) => slug,
+): SidebarParseResult {
   const groups: WikiSidebarGroup[] = [];
   const referenced = new Set<string>();
   const errors: string[] = [];
@@ -85,7 +114,6 @@ export function parseSidebarGroups(sidebar: string, pageSlugs: ReadonlySet<strin
     if (line === "") continue;
     const bold = line.match(/^\*\*(.+)\*\*$/);
     if (bold) {
-      // 굵은 줄이 단일 링크면(홈 링크) 그룹으로 세지 않는다.
       if (/^\[[^\]]*\]\([^)]+\)$/.test(bold[1])) continue;
       current = { group: bold[1], items: [] };
       groups.push(current);
@@ -93,29 +121,27 @@ export function parseSidebarGroups(sidebar: string, pageSlugs: ReadonlySet<strin
     }
     const item = line.match(/^-\s+\[([^\]]*)\]\(([^)]+)\)$/);
     if (item) {
-      const slug = item[2].replace(/\.md$/, "");
+      const rawSlug = item[2].replace(/\.md$/, "");
+      const slug = resolveSlug(rawSlug);
       if (!pageSlugs.has(slug)) {
-        errors.push(`_Sidebar.md:${idx + 1} — 사이드바 링크가 투영 페이지가 아닙니다: ${item[2]}`);
+        errors.push(`_Sidebar.md:${idx + 1} — sidebar link is not a projected page: ${item[2]}`);
         continue;
       }
       referenced.add(slug);
       current?.items.push({ slug, title: item[1] });
     }
   }
-  // Home은 인덱스(/wiki)로 특수 취급(설계 D1) — 목록 그룹에 속하지 않아도 고아가 아니다.
+  // Home is special-cased as the index (/wiki) and is not an orphan without a group entry.
   const orphans = [...pageSlugs].filter((s) => s !== "Home" && !referenced.has(s)).sort();
   return { groups, orphans, errors };
 }
 
 /**
- * 본문 헤딩 텍스트(마크다운 인라인 포함)를 위에서 아래 순으로 모은다.
- * 펜스(``` 또는 ~~~) 안의 `#` 줄은 코드 블록이지 헤딩이 아니므로 건너뛴다 —
- * marked도 CommonMark 펜스 규칙으로 코드 블록을 먼저 인식하므로, 생성기의
- * 앵커 검증 대상을 렌더러와 맞추려면 펜스를 추적해야 한다(2차 검토).
+ * Collect heading texts top-to-bottom. Lines inside fenced code blocks are skipped
+ * (parity with marked's CommonMark fence handling).
  */
 export function extractHeadings(body: string): string[] {
   const out: string[] = [];
-  // 열린 펜스의 문자(` 또는 ~)와 최소 길이 — 닫는 펜스는 같은 문자로 더 길거나 같아야 한다(CommonMark).
   let fence: { char: string; len: number } | null = null;
   for (const line of body.replace(/\r\n/g, "\n").split("\n")) {
     const fenceMark = line.match(/^ {0,3}(`{3,}|~{3,})/);
@@ -135,19 +161,14 @@ export function extractHeadings(body: string): string[] {
 const LINK_RE = /(!?)\[([^\]\n]*)\]\(([^()\s]*)(?:\s+"[^"]*")?\)/g;
 
 export interface PageLinkReport {
-  /** 폴더 안 .md 대상(해시 제거, `./` 정규화) — 투영 페이지 집합에 있어야 한다. */
   internalMd: string[];
-  /** 폴더 밖 대상(`../` 시작, 해시 제거) — 투영의 library 링크 매핑 대상. */
   outsideMd: string[];
-  /** images/ 대상의 파일명 — 이미지 허용목록에 있어야 한다. */
   images: string[];
-  /** 페이지 내 순수 앵커(`#...`). */
   anchors: Array<{ anchor: string; line: number }>;
-  /** `X.md#anchor` 형태의 교차 페이지 앵커. */
   crossAnchors: Array<{ target: string; anchor: string; line: number }>;
 }
 
-/** 본문의 모든 인라인 링크/이미지 대상을 분류한다. */
+/** Classify every inline link/image target in a page body. */
 export function classifyPageLinks(body: string): PageLinkReport {
   const report: PageLinkReport = { internalMd: [], outsideMd: [], images: [], anchors: [], crossAnchors: [] };
   for (const [idx, line] of body.replace(/\r\n/g, "\n").split("\n").entries()) {
@@ -181,27 +202,29 @@ export function classifyPageLinks(body: string): PageLinkReport {
 export interface VerifyContext {
   slugs: ReadonlySet<string>;
   imageFiles: ReadonlySet<string>;
-  /** slug → 그 문서의 헤딩 슬러그 목록(렌더러 규칙, 중복 접미사 포함). */
   headingSlugs: ReadonlyMap<string, string[]>;
+  /** Source locale tree label for error messages (defaults to "ko"). */
+  locale?: string;
 }
 
-/** 설계 §5의 생성기 내장 검증 — 위반 메시지 배열(비어 있으면 통과). */
+/** Built-in generator validation — violation messages (empty = pass). */
 export function verifyPageBody(slug: string, body: string, ctx: VerifyContext): string[] {
+  const locale = ctx.locale ?? "ko";
   const errors: string[] = [];
   const report = classifyPageLinks(body);
   for (const target of report.internalMd) {
     if (!ctx.slugs.has(target))
-      errors.push(`docs/wiki/ko/${slug}.md — 폴더 안 링크가 투영 페이지가 아닙니다: ${target}.md`);
+      errors.push(`docs/wiki/${locale}/${slug}.md — in-folder link is not a projected page: ${target}.md`);
   }
   for (const file of report.images) {
     if (!ctx.imageFiles.has(file))
-      errors.push(`docs/wiki/ko/${slug}.md — 이미지 참조가 파일 목록에 없습니다: images/${file}`);
+      errors.push(`docs/wiki/${locale}/${slug}.md — image reference is not in the allowlist: images/${file}`);
   }
   const own = ctx.headingSlugs.get(slug) ?? [];
   for (const { anchor, line } of report.anchors) {
     if (!own.includes(anchor)) {
       errors.push(
-        `docs/wiki/ko/${slug}.md:${line} — 페이지 내 앵커 #${anchor} 이(가) 이 문서의 헤딩 슬러그가 아닙니다. 렌더러가 아니라 원본 링크를 고치세요 (헤딩 슬러그: ${own.join(", ") || "없음"})`,
+        `docs/wiki/${locale}/${slug}.md:${line} — in-page anchor #${anchor} is not a heading slug of this page; 렌더러가 아니라 원본 링크를 고치세요 (heading slugs: ${own.join(", ") || "none"})`,
       );
     }
   }
@@ -209,137 +232,384 @@ export function verifyPageBody(slug: string, body: string, ctx: VerifyContext): 
     const targetSlugs = ctx.headingSlugs.get(target) ?? [];
     if (targetSlugs.length > 0 && !targetSlugs.includes(anchor)) {
       errors.push(
-        `docs/wiki/ko/${slug}.md:${line} — 교차 페이지 앵커 ${target}.md#${anchor} 이(가) 대상 문서의 헤딩 슬러그가 아닙니다`,
+        `docs/wiki/${locale}/${slug}.md:${line} — cross-page anchor ${target}.md#${anchor} is not a heading slug of the target page`,
       );
     }
   }
   return errors;
 }
 
-/** 폴더 밖 링크 대상 → library.generated.ts의 LIBRARY_DOCS file 경로 매칭(id, 없으면 null). */
+/**
+ * Resolve out-of-folder manual link targets to library.generated.ts LIBRARY_DOCS
+ * ids. When a non-master locale tree links to the master manual (`*_ko.md`), map
+ * to that locale's counterpart (`*_<locale>.md`, or the unprefixed English manual)
+ * and fall back to the master manual when no counterpart exists.
+ */
 export function buildLibraryLinks(
   outsideTargets: string[],
-  libraryDocs: ReadonlyArray<{ id: string; file: string }>,
+  libraryDocs: ReadonlyArray<{ id: string; file: string; lang?: string }>,
+  locale = "ko",
+  masterLocale = "ko",
 ): Record<string, string | null> {
   const out: Record<string, string | null> = {};
-  for (const target of [...outsideTargets].sort()) {
-    // 대상은 docs/wiki/ko/ 기준 상대경로(../../manuals/…) — 세그먼트 순회로 실제 파일 경로로 환산한다.
-    const segs = `docs/wiki/ko/${target}`.split("/");
+  const findDoc = (file: string) => libraryDocs.find((d) => d.file === file);
+  const resolveRepoPath = (target: string): string => {
+    const segs = `docs/wiki/${locale}/${target}`.split("/");
     const stack: string[] = [];
     for (const seg of segs) {
       if (seg === "" || seg === ".") continue;
       if (seg === "..") stack.pop();
       else stack.push(seg);
     }
-    const resolved = stack.join("/");
-    const doc = libraryDocs.find((d) => d.file === resolved);
-    out[target] = doc ? doc.id : null;
+    return stack.join("/");
+  };
+  for (const target of [...outsideTargets].sort()) {
+    const resolved = resolveRepoPath(target);
+    const direct = findDoc(resolved);
+    if (!direct) {
+      out[target] = null;
+      continue;
+    }
+    if (locale === masterLocale || !resolved.endsWith(`_${masterLocale}.md`)) {
+      out[target] = direct.id;
+      continue;
+    }
+    const stem = resolved.slice(0, -`_${masterLocale}.md`.length);
+    const candidates = [`${stem}_${locale}.md`, `${stem}.md`];
+    let mapped: { id: string; lang?: string } | undefined;
+    for (const candidate of candidates) {
+      const doc = findDoc(candidate);
+      if (doc && (doc.lang === undefined || doc.lang === locale)) {
+        mapped = doc;
+        break;
+      }
+    }
+    out[target] = (mapped ?? direct).id;
   }
   return out;
 }
 
-// ── 메인 ─────────────────────────────────────────────────────────────────────
-
-function head(field: string | undefined): string | undefined {
-  const v = typeof field === "string" ? field.trim() : undefined;
-  return v === "" ? undefined : v;
+/** Resolve a dotted catalog key along a locale fallback chain (ko/en/ja JSON files). */
+function resolveCatalogMessage(key: string, chain: readonly string[]): string | undefined {
+  for (const code of chain) {
+    const file = join(LOCALES_DIR, `${code}.json`);
+    if (!existsSync(file)) continue;
+    try {
+      const catalog = JSON.parse(readFileSync(file, "utf-8")) as Record<string, unknown>;
+      let cur: unknown = catalog;
+      let ok = true;
+      for (const seg of key.split(".")) {
+        if (cur !== null && typeof cur === "object" && Object.hasOwn(cur, seg)) {
+          cur = (cur as Record<string, unknown>)[seg];
+        } else {
+          ok = false;
+          break;
+        }
+      }
+      if (ok && typeof cur === "string") return cur;
+    } catch {
+      // malformed catalog — fall through to the next chain entry
+    }
+  }
+  return undefined;
 }
+
+interface RegistryEntry {
+  code: string;
+  status?: string;
+  fallback?: string[];
+}
+
+interface RegistryFile {
+  defaultLocale?: string;
+  masterLocale?: string;
+  locales: RegistryEntry[];
+}
+
+function localeChain(requested: string, registry: RegistryFile): string[] {
+  const entries = registry.locales.filter((entry) => entry.status !== "retired");
+  const byCode = new Map(entries.map((entry) => [entry.code, entry]));
+  const active = new Set(entries.filter((entry) => entry.status === "active").map((entry) => entry.code));
+  const chain: string[] = [];
+  const add = (code: string | undefined): void => {
+    if (typeof code !== "string" || !byCode.has(code) || chain.includes(code)) return;
+    chain.push(code);
+  };
+  add(requested);
+  for (const fb of byCode.get(requested)?.fallback ?? []) {
+    if (active.has(fb)) add(fb);
+  }
+  add(registry.defaultLocale);
+  add(registry.masterLocale);
+  for (const entry of entries) add(entry.code);
+  return chain;
+}
+
+// ── Main ─────────────────────────────────────────────────────────────────────
 
 async function buildProjection(): Promise<string> {
   const mod = await import(join(ROOT, "app", "web-next", "lib", "library.generated.ts"));
-  const LIBRARY_DOCS: Array<{ id: string; file: string }> = mod.LIBRARY_DOCS;
+  const LIBRARY_DOCS: Array<{ id: string; file: string; lang?: string }> = mod.LIBRARY_DOCS;
 
-  const allFiles = readdirSync(WIKI_DIR)
-    .filter((f) => f.endsWith(".md"))
-    .sort();
-  const pageFiles = allFiles.filter((f) => !f.startsWith("_"));
-  const imageFiles = readdirSync(IMAGES_DIR).sort();
+  const registry = JSON.parse(readFileSync(REGISTRY_PATH, "utf-8")) as RegistryFile;
+  const masterLocale = registry.masterLocale ?? "ko";
+  const defaultLocale = registry.defaultLocale ?? masterLocale;
+  const registryCodes = registry.locales.filter((entry) => entry.status !== "retired").map((entry) => entry.code);
 
-  interface Page {
-    summary: WikiPageSummary;
-    body: string;
+  const isDir = (path: string): boolean => existsSync(path) && statSync(path).isDirectory();
+  const treeDir = (locale: string): string => join(WIKI_ROOT, locale);
+  const availableLocales = registryCodes.filter((code) => isDir(treeDir(code)));
+  if (!availableLocales.includes(masterLocale)) {
+    throw new Error(`docs/wiki/${masterLocale}/ — master locale source tree is missing`);
   }
-  const pages: Page[] = [];
-  const headings = new Map<string, string[]>();
-
-  for (const file of pageFiles) {
-    const slug = file.replace(/\.md$/, "");
-    const { attrs, body } = parseFrontmatter(readFileSync(join(WIKI_DIR, file), "utf-8"));
-    const titleMatch = body.match(/^#\s+(.+?)\s*$/m);
-    if (!titleMatch) throw new Error(`docs/wiki/ko/${file} — 첫 줄 수준의 # 헤딩이 없습니다(페이지 제목 계약 위반)`);
-    const tracks = Array.isArray(attrs.tracks) ? (attrs.tracks as string[]) : undefined;
-    const personas = Array.isArray(attrs.personas) ? (attrs.personas as string[]) : undefined;
-    const summary: WikiPageSummary = {
-      slug,
-      title: titleMatch[1],
-      order: pageOrder(slug),
-      doc_type: head(attrs.doc_type as string | undefined) ?? "explanation",
-      ...(head(attrs.stage as string | undefined) !== undefined
-        ? { stage: head(attrs.stage as string | undefined) }
-        : {}),
-      ...(tracks !== undefined ? { tracks } : {}),
-      ...(personas !== undefined ? { personas } : {}),
-      verified_on: head(attrs.verified_on as string | undefined) ?? "",
-    };
-    pages.push({ summary, body });
-    headings.set(slug, wikiHeadingSlugs(extractHeadings(body)));
+  for (const code of registryCodes) {
+    if (!availableLocales.includes(code)) {
+      console.warn(
+        `[sync-wiki-projection] no source tree for locale "${code}" (docs/wiki/${code}/ absent) — runtime falls back`,
+      );
+    }
   }
 
-  pages.sort((a, b) => a.summary.order - b.summary.order || a.summary.slug.localeCompare(b.summary.slug));
-  const slugs = new Set(pages.map((p) => p.summary.slug));
-  const imageSet = new Set(imageFiles);
-  const ctx: VerifyContext = { slugs, imageFiles: imageSet, headingSlugs: headings };
+  // Shared image allowlist: union of every locale tree's images/ directory (ko holds
+  // the existing shared captures; future locale trees may add their own files).
+  const imageSet = new Set<string>();
+  for (const locale of availableLocales) {
+    const dir = join(treeDir(locale), "images");
+    if (!isDir(dir)) continue;
+    for (const file of readdirSync(dir)) if (file.endsWith(".png")) imageSet.add(file);
+  }
+  const imageFiles = [...imageSet].sort();
+  const sharedImages = new Set(imageFiles);
 
-  // 생성기 내장 검증 — 하나라도 어기면 생성 중단(설계 §5).
+  interface BuiltLocale {
+    pages: WikiPageSummary[];
+    content: Record<string, WikiPageContent>;
+    sidebarGroups: WikiSidebarGroup[];
+    footer: string;
+    libraryLinks: Record<string, string | null>;
+    aliases: Record<string, string>;
+    headingSlugs: Map<string, string[]>;
+  }
+
+  const built = new Map<string, BuiltLocale>();
   const errors: string[] = [];
-  const outsideTargets: string[] = [];
-  for (const page of pages) {
-    errors.push(...verifyPageBody(page.summary.slug, page.body, ctx));
-    outsideTargets.push(...classifyPageLinks(page.body).outsideMd);
-  }
 
-  const sidebarRaw = readFileSync(join(WIKI_DIR, "_Sidebar.md"), "utf-8");
-  const sidebar = parseSidebarGroups(sidebarRaw, slugs);
-  errors.push(...sidebar.errors);
-  if (sidebar.orphans.length > 0) {
-    sidebar.groups.push({
-      group: "기타",
-      items: sidebar.orphans.map((slug) => ({
+  for (const locale of availableLocales) {
+    const wikiDir = treeDir(locale);
+    const pageFiles = readdirSync(wikiDir)
+      .filter((f) => f.endsWith(".md") && !f.startsWith("_"))
+      .sort();
+
+    interface Page {
+      summary: WikiPageSummary;
+      body: string;
+    }
+    const pages: Page[] = [];
+    const headings = new Map<string, string[]>();
+    const aliases: Record<string, string> = {};
+    const canonicalSet = new Set<string>();
+    const acceptedSlugs = new Set<string>();
+
+    for (const file of pageFiles) {
+      const raw = readFileSync(join(wikiDir, file), "utf-8");
+      let parsed: WikiFrontmatter;
+      try {
+        parsed = parseFrontmatter(raw);
+      } catch (error) {
+        errors.push(
+          `docs/wiki/${locale}/${file} — invalid frontmatter YAML: ${error instanceof Error ? error.message : String(error)}`,
+        );
+        continue;
+      }
+      const { attrs, body } = parsed;
+      const fileSlug = file.replace(/\.md$/, "");
+      const identity = pageIdentity(fileSlug, attrs);
+      if (headField(attrs.id) !== undefined && !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(identity.slug)) {
+        errors.push(
+          `docs/wiki/${locale}/${file} — frontmatter id "${identity.slug}" must be a shared ASCII slug ([A-Za-z0-9._-], starting alphanumeric)`,
+        );
+        continue;
+      }
+      if (canonicalSet.has(identity.slug)) {
+        errors.push(`docs/wiki/${locale}/${file} — duplicate page id/slug "${identity.slug}" within the locale tree`);
+        continue;
+      }
+      canonicalSet.add(identity.slug);
+      acceptedSlugs.add(identity.slug);
+      if (identity.aliased) {
+        aliases[fileSlug] = identity.slug;
+        acceptedSlugs.add(fileSlug);
+      }
+      const lang = headField(attrs.lang);
+      if (lang !== undefined && lang !== locale) {
+        errors.push(
+          `docs/wiki/${locale}/${file} — frontmatter lang "${lang}" does not match locale directory "${locale}"`,
+        );
+      }
+      const titleMatch = body.match(/^#\s+(.+?)\s*$/m);
+      if (!titleMatch) {
+        errors.push(`docs/wiki/${locale}/${file} — missing a leading level-1 "# " heading (page title contract)`);
+        continue;
+      }
+      const tracks = Array.isArray(attrs.tracks) ? (attrs.tracks as string[]) : undefined;
+      const personas = Array.isArray(attrs.personas) ? (attrs.personas as string[]) : undefined;
+      const captureIds = Array.isArray(attrs.capture_ids) ? (attrs.capture_ids as string[]) : undefined;
+      const slug = identity.slug;
+      const canonicalOrder = pageOrder(slug);
+      const summary: WikiPageSummary = {
         slug,
-        title: pages.find((p) => p.summary.slug === slug)?.summary.title ?? slug,
-      })),
+        id: slug,
+        title: titleMatch[1],
+        order: canonicalOrder === Number.MAX_SAFE_INTEGER ? pageOrder(fileSlug) : canonicalOrder,
+        doc_type: headField(attrs.doc_type) ?? "explanation",
+        ...(headField(attrs.stage) !== undefined ? { stage: headField(attrs.stage) } : {}),
+        ...(tracks !== undefined ? { tracks } : {}),
+        ...(personas !== undefined ? { personas } : {}),
+        verified_on: headField(attrs.verified_on) ?? "",
+        lang: lang ?? locale,
+        ...(headField(attrs.counterpart) !== undefined ? { counterpart: headField(attrs.counterpart) } : {}),
+        ...(headField(attrs.review_status) !== undefined ? { review_status: headField(attrs.review_status) } : {}),
+        ...(headField(attrs.source_verified_on) !== undefined
+          ? { source_verified_on: headField(attrs.source_verified_on) }
+          : {}),
+        ...(headField(attrs.verified_build) !== undefined ? { verified_build: headField(attrs.verified_build) } : {}),
+        ...(headField(attrs.translator) !== undefined ? { translator: headField(attrs.translator) } : {}),
+        ...(headField(attrs.scenario) !== undefined ? { scenario: headField(attrs.scenario) } : {}),
+        ...(captureIds !== undefined ? { capture_ids: captureIds } : {}),
+      };
+      pages.push({ summary, body });
+      const slugsForPage = wikiHeadingSlugs(extractHeadings(body));
+      headings.set(slug, slugsForPage);
+      if (identity.aliased) headings.set(fileSlug, slugsForPage);
+    }
+
+    pages.sort((a, b) => a.summary.order - b.summary.order || a.summary.slug.localeCompare(b.summary.slug));
+    const ctx: VerifyContext = { slugs: acceptedSlugs, imageFiles: sharedImages, headingSlugs: headings, locale };
+    const outsideTargets: string[] = [];
+    for (const page of pages) {
+      errors.push(...verifyPageBody(page.summary.slug, page.body, ctx));
+      outsideTargets.push(...classifyPageLinks(page.body).outsideMd);
+    }
+
+    const sidebarPath = join(wikiDir, "_Sidebar.md");
+    if (!existsSync(sidebarPath)) {
+      errors.push(`docs/wiki/${locale}/_Sidebar.md — missing sidebar source`);
+    }
+    const sidebarRaw = existsSync(sidebarPath) ? readFileSync(sidebarPath, "utf-8") : "";
+    const sidebar = parseSidebarGroups(sidebarRaw, canonicalSet, (rawSlug) => aliases[rawSlug] ?? rawSlug);
+    errors.push(...sidebar.errors);
+    if (sidebar.orphans.length > 0) {
+      const chain = localeChain(locale, registry);
+      const orphanLabel = resolveCatalogMessage("pages.wiki.orphanGroup", chain) ?? "Other";
+      sidebar.groups.push({
+        group: orphanLabel,
+        items: sidebar.orphans.map((slug) => ({
+          slug,
+          title: pages.find((p) => p.summary.slug === slug)?.summary.title ?? slug,
+        })),
+      });
+    }
+
+    const footerPath = join(wikiDir, "_Footer.md");
+    if (!existsSync(footerPath)) {
+      errors.push(`docs/wiki/${locale}/_Footer.md — missing footer source`);
+    }
+    const footerRaw = existsSync(footerPath) ? parseFrontmatter(readFileSync(footerPath, "utf-8")).body : "";
+    const libraryLinks = buildLibraryLinks(outsideTargets, LIBRARY_DOCS, locale, masterLocale);
+
+    const content: Record<string, WikiPageContent> = {};
+    for (const p of pages) content[p.summary.slug] = { ...p.summary, body: p.body };
+
+    built.set(locale, {
+      pages: pages.map((p) => p.summary),
+      content,
+      sidebarGroups: sidebar.groups,
+      footer: footerRaw,
+      libraryLinks,
+      aliases,
+      headingSlugs: headings,
     });
   }
 
-  const footerRaw = parseFrontmatter(readFileSync(join(WIKI_DIR, "_Footer.md"), "utf-8")).body;
-  const libraryLinks = buildLibraryLinks(outsideTargets, LIBRARY_DOCS);
+  // Counterpart validation: a translated page's `counterpart` must resolve in the master tree.
+  const masterBuilt = built.get(masterLocale);
+  if (masterBuilt) {
+    const masterAccepted = new Set<string>([...Object.keys(masterBuilt.content), ...Object.keys(masterBuilt.aliases)]);
+    for (const [locale, projection] of built) {
+      if (locale === masterLocale) continue;
+      for (const page of projection.pages) {
+        if (!page.counterpart) continue;
+        if (!masterAccepted.has(page.counterpart)) {
+          errors.push(
+            `docs/wiki/${locale}/${page.slug}.md — counterpart "${page.counterpart}" does not exist in docs/wiki/${masterLocale}/`,
+          );
+        }
+      }
+    }
+  }
 
   if (errors.length > 0) {
-    console.error(
-      `[sync-wiki-projection] 위키 원본 링크 검증 실패 ${errors.length}건 — 원본(docs/wiki/ko/)을 고친 뒤 다시 실행하세요:`,
-    );
+    console.error(`[sync-wiki-projection] wiki source validation failed (${errors.length}):`);
     for (const e of errors) console.error(`  - ${e}`);
     process.exit(1);
   }
 
-  const content: Record<string, WikiPageContent> = {};
-  for (const p of pages) content[p.summary.slug] = { ...p.summary, body: p.body };
+  const byLocale: Record<string, Record<string, unknown>> = {};
+  for (const locale of availableLocales) {
+    const projection = built.get(locale);
+    if (!projection) continue;
+    byLocale[locale] = {
+      pages: projection.pages,
+      content: projection.content,
+      sidebarGroups: projection.sidebarGroups,
+      footer: projection.footer,
+      imageFiles,
+      libraryLinks: projection.libraryLinks,
+      aliases: projection.aliases,
+    };
+  }
+
+  // Shared page index by canonical id across locale trees.
+  const pageIndex: Record<string, { id: string; locales: string[]; slugs: Record<string, string> }> = {};
+  for (const locale of availableLocales) {
+    const projection = built.get(locale);
+    if (!projection) continue;
+    for (const page of projection.pages) {
+      const id = page.id ?? page.slug;
+      if (!Object.hasOwn(pageIndex, id)) pageIndex[id] = { id, locales: [], slugs: {} };
+      pageIndex[id].locales.push(locale);
+      pageIndex[id].slugs[locale] = page.slug;
+    }
+  }
+
+  const fallbackProjection = built.get(masterLocale) ?? built.get(defaultLocale);
+  const defaultPages = fallbackProjection?.pages ?? [];
+  const defaultContent = fallbackProjection?.content ?? {};
+  const defaultGroups = fallbackProjection?.sidebarGroups ?? [];
+  const defaultFooter = fallbackProjection?.footer ?? "";
+  const defaultLinks = fallbackProjection?.libraryLinks ?? {};
+  const defaultAliases = fallbackProjection?.aliases ?? {};
 
   return (
-    `// Generated from docs/wiki/ko/ by scripts/co-newbiz/sync-wiki-projection.ts (full regeneration).\n` +
+    `// Generated from docs/wiki/<locale>/ (${availableLocales.join(", ")}) by scripts/co-newbiz/sync-wiki-projection.ts (full regeneration).\n` +
     `// Do not edit by hand; fix the wiki source and re-run the generator (--check guards drift).\n` +
-    `import type { WikiPageContent, WikiPageSummary, WikiSidebarGroup } from "./wiki.ts";\n\n` +
-    `export const WIKI_PAGES: WikiPageSummary[] = ${JSON.stringify(
-      pages.map((p) => p.summary),
+    `import type { WikiLocaleProjection, WikiPageContent, WikiPageSummary, WikiSidebarGroup } from "./wiki.ts";\n\n` +
+    `export const WIKI_LOCALES: string[] = ${JSON.stringify(availableLocales)};\n` +
+    `export const WIKI_DEFAULT_LOCALE: string = ${JSON.stringify(masterLocale)};\n\n` +
+    `export const WIKI_BY_LOCALE: Record<string, WikiLocaleProjection> = ${JSON.stringify(byLocale, null, 2)};\n\n` +
+    `export const WIKI_PAGE_INDEX: Record<string, { id: string; locales: string[]; slugs: Record<string, string> }> = ${JSON.stringify(
+      pageIndex,
       null,
       2,
     )};\n\n` +
-    `export const WIKI_CONTENT: Record<string, WikiPageContent> = ${JSON.stringify(content, null, 2)};\n\n` +
-    `export const WIKI_SIDEBAR_GROUPS: WikiSidebarGroup[] = ${JSON.stringify(sidebar.groups, null, 2)};\n\n` +
-    `export const WIKI_FOOTER: string = ${JSON.stringify(footerRaw)};\n\n` +
+    `// Backward-compatible default (master) locale exports.\n` +
+    `export const WIKI_PAGES: WikiPageSummary[] = ${JSON.stringify(defaultPages, null, 2)};\n\n` +
+    `export const WIKI_CONTENT: Record<string, WikiPageContent> = ${JSON.stringify(defaultContent, null, 2)};\n\n` +
+    `export const WIKI_SIDEBAR_GROUPS: WikiSidebarGroup[] = ${JSON.stringify(defaultGroups, null, 2)};\n\n` +
+    `export const WIKI_FOOTER: string = ${JSON.stringify(defaultFooter)};\n\n` +
     `export const WIKI_IMAGE_FILES: string[] = ${JSON.stringify(imageFiles, null, 2)};\n\n` +
-    `// 폴더 밖 링크(../../manuals/*.md) → /library?doc=<id> 매핑(설계 D5 규칙 4). null = 매칭 실패(렌더에서 평문 강등).\n` +
-    `export const WIKI_LIBRARY_LINKS: Record<string, string | null> = ${JSON.stringify(libraryLinks, null, 2)};\n`
+    `export const WIKI_LIBRARY_LINKS: Record<string, string | null> = ${JSON.stringify(defaultLinks, null, 2)};\n\n` +
+    `export const WIKI_ALIASES: Record<string, string> = ${JSON.stringify(defaultAliases, null, 2)};\n`
   );
 }
 
