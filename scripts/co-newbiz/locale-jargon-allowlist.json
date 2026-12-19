@@ -28,5 +28,15 @@
     "locale": "en",
     "path": "components.s5LinkageLabels.reason.sigma",
     "reason": "English counterpart of the existing S5 linkage contract wording preserved verbatim for parity."
+  },
+  {
+    "locale": "ko",
+    "path": "pages.projects.interviews.pushClaimDescription",
+    "reason": "Preserves the checklist item id cdd-07 in the finding description prefix produced by the triangulation push action."
+  },
+  {
+    "locale": "en",
+    "path": "pages.projects.interviews.pushClaimDescription",
+    "reason": "English counterpart of the triangulation push finding description; keeps the checklist item id prefix."
   }
 ]

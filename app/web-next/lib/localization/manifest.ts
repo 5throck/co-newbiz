@@ -537,6 +537,38 @@ const SITE_MANIFEST: EntityManifest = {
   legacyProseFields: ["/note", "/infra_notes", "/labor_notes"],
 };
 
+/** S10 permit register (`permit`): name and agency text are narrative display
+ * fields; status, statutory days and ids stay as stored. Model-only manifest
+ * per design §8 S10 (no content_locale column). */
+const PERMIT_MANIFEST: EntityManifest = {
+  storage: "table_row",
+  table: "permit",
+  idField: "id",
+  narrativeFields: ["/name", "/agency"],
+  legacyProseFields: ["/name", "/agency"],
+};
+
+/** S10 certification register (`certification`) alongside permits; kept
+ * separate because permits and certifications are tracked separately. */
+const CERTIFICATION_MANIFEST: EntityManifest = {
+  storage: "table_row",
+  table: "certification",
+  idField: "id",
+  narrativeFields: ["/name", "/agency"],
+  legacyProseFields: ["/name", "/agency"],
+};
+
+/** S11 IC review step payload note (parsed from payload_json on read). Only
+ * the model/human note text is listed; statuses, verdict maps and refs stay
+ * as stored. */
+const IC_REVIEW_STEP_RECORD_MANIFEST: EntityManifest = {
+  storage: "table_row",
+  table: "ic_review_step_record",
+  idField: "id",
+  narrativeFields: ["/payload/note", "/note"],
+  legacyProseFields: ["/payload/note", "/note"],
+};
+
 /** S12 transition decision (`venture_transition_decision`): rationale and the
  * transition-specific records are narrative per design §8 S12 (model-only M;
  * no content_locale column); decision vocabulary, cycle, decider and timestamps
@@ -580,6 +612,9 @@ export const LOCALIZATION_MANIFEST: Readonly<Record<string, EntityManifest>> = {
   financing_sources_uses: FINANCING_SOURCES_USES_MANIFEST,
   incentive: INCENTIVE_MANIFEST,
   site: SITE_MANIFEST,
+  permit: PERMIT_MANIFEST,
+  certification: CERTIFICATION_MANIFEST,
+  ic_review_step_record: IC_REVIEW_STEP_RECORD_MANIFEST,
   venture_transition_decision: VENTURE_TRANSITION_DECISION_MANIFEST,
 };
 

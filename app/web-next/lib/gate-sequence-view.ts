@@ -2,6 +2,7 @@
 // (entity investment committee -> group investment committee). Client-safe. Only the
 // presentation sequence is modelled here; the server gate rules are unchanged.
 
+import { defaultLocale, isLocale } from "../i18n/config.ts";
 import { catalogText } from "./localization/prose.ts";
 
 export const IC_SEQUENCE = ["entity_ic", "group_ic"] as const;
@@ -14,6 +15,16 @@ export const IC_STEP_LABEL: Record<IcGate, string> = {
   entity_ic: catalogText("ko", "components.gateSequenceView.icStep.entity_ic"),
   group_ic: catalogText("ko", "components.gateSequenceView.icStep.group_ic"),
 };
+
+/** Gate display label in the requested locale (deterministic catalog text). */
+export function icStepLabel(gate: string, locale?: string | null): string {
+  const loc = isLocale(locale) ? locale : defaultLocale;
+  if (gate === "entity_ic" || gate === "group_ic") {
+    const text = catalogText(loc, `components.gateSequenceView.icStep.${gate}`);
+    if (text !== `components.gateSequenceView.icStep.${gate}`) return text;
+  }
+  return gate;
+}
 
 export type GateState = "pending" | "go" | "hold" | "kill";
 

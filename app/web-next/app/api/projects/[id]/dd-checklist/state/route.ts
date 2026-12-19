@@ -22,6 +22,8 @@ import { validateRationale } from "../../../../../../lib/rationale-check.ts";
 import { DdTargetError } from "../../../../../../lib/dd-target.ts";
 import { ddTargetErrorResponse, scopeOrResponse } from "../../../../../../lib/dd-target-http.ts";
 import { recordHumanFinalForStageArtifacts } from "../../../../../../lib/review/human-final.ts";
+import { resolveRequestLocale } from "../../../../../../lib/request-locale.ts";
+import { getDb } from "../../../../../../../../db/client.ts";
 import { naRequiresReason } from "../../../../../../lib/greenfield-subtrack.ts";
 import { brownfieldNaRequiresReason } from "../../../../../../lib/brownfield-subtrack.ts";
 
@@ -41,6 +43,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     evidence_ref?: string;
     waiver_id?: string;
     target_id?: string;
+    locale?: unknown;
   } | null;
   if (!body?.checklist_id?.trim() || !body.item_id?.trim()) {
     return badRequest("invalid_request", "Both checklist_id and item_id are required.");
@@ -120,6 +123,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     }
   }
   let result: { id: string } | null;
+  const contentLocale = await resolveRequestLocale(request, ctx, { db: getDb(), explicit: body?.locale ?? null });
   try {
     result = upsertChecklistState(
       id,
@@ -132,6 +136,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
         evidenceRef: body.evidence_ref,
         waiverId: body.waiver_id,
         targetId: scope.targetId,
+        contentLocale,
       },
     );
   } catch (err) {
@@ -141,5 +146,5 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
   // ADR-0153: the human's checklist judgment is the human_final review of the S9 artifact.
   recordHumanFinalForStageArtifacts("S9", id, ctx.userId, "dd_checklist_judgment");
   if (!result) return notFound();
-  return ok(result, 200);
+  return ok({ ...result, content_locale: contentLocale }, 200);
 }

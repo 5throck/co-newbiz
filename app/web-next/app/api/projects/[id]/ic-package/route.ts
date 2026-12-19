@@ -52,6 +52,13 @@ import { listConditions } from "../../../../../../../db/repositories/condition-p
 import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
 import { resolveOutputLocale } from "../../../../../lib/stage-prose.ts";
 import { catalogText } from "../../../../../lib/localization/prose.ts";
+import { overlayBusinessCaseView } from "../../../../../lib/localization/s8-overlays.ts";
+import {
+  overlayDealStructureHypothesis,
+  overlayDdFindingRow,
+  overlayFinancingEntry,
+  overlayGateDecisionRow,
+} from "../../../../../lib/localization/s9-s12.ts";
 
 const IC_GATES: GateId[] = ["entity_ic", "group_ic"];
 const TOP_FINDINGS = 10;
@@ -115,12 +122,13 @@ export const GET = route(async (request: Request, { params }: { params: Promise<
   // DD summary — completion counts + top findings (IC needs the risk surface,
   // not the full checklist; the S9 workspace route is the full read).
   const completion: DdCompletionSummary = ddCompletionSummary(id);
-  const findings = db
+  const rawFindings = db
     .query(
-      `SELECT id, category, description, value_impact, assumption_key, evidence_ref, created_at
+      `SELECT id, category, description, value_impact, assumption_key, evidence_ref, created_at, content_locale
        FROM dd_finding WHERE project_id = ? AND target_id IS NULL ORDER BY created_at DESC, id LIMIT ?`,
     )
     .all(id, TOP_FINDINGS) as unknown as FindingRow[];
+  const findings = rawFindings.map((f) => overlayDdFindingRow(db, f, outputLocale) as FindingRow);
 
   // RAG — the AI-proposed overall grade, labeled a proposal, with the
   // data_confidence grade that caps it (boundary #4: a capped estimate can
@@ -140,7 +148,7 @@ export const GET = route(async (request: Request, { params }: { params: Promise<
   const latest = latestGateDecisions("project", id);
   const history = db
     .query(
-      `SELECT id, gate, decision, rationale, missing_artifacts_json, decided_by, decided_at
+      `SELECT id, gate, decision, rationale, missing_artifacts_json, decided_by, decided_at, content_locale, learning_capture
        FROM gate_decision
        WHERE entity_type = 'project' AND entity_id = ? AND gate IN ('entity_ic', 'group_ic')
        ORDER BY decided_at DESC, id DESC`,
@@ -153,7 +161,20 @@ export const GET = route(async (request: Request, { params }: { params: Promise<
     missing_artifacts_json: string | null;
     decided_by: string;
     decided_at: string;
+    content_locale: string | null;
+    learning_capture: string | null;
   }>;
+  const gateMetaById = new Map<string, ReturnType<typeof overlayGateDecisionRow>>();
+  const historyView = history.map((h) => {
+    const parsed = parseRationale(h.rationale);
+    const base = { ...h, ...parsed, rationale: parsed.rationale ?? h.rationale };
+    const overlaid = overlayGateDecisionRow(base, outputLocale);
+    gateMetaById.set(h.id, overlaid);
+    return {
+      ...overlaid,
+      countersign_state: countersignState(db, id, h),
+    };
+  });
 
   // ADR-0193 (risk-officer E): carried kill criteria that were evaluated but are still unassessed (closure "open"), and the S12
   // criteria that stay open_monitoring, are listed BY NAME for the committee. Read-only (the preview runs in a rolled-back
@@ -205,7 +226,7 @@ export const GET = route(async (request: Request, { params }: { params: Promise<
       staleness,
       business_case: adoptedCase
         ? {
-            adopted: adoptedCase,
+            adopted: overlayBusinessCaseView(db, adoptedCase, outputLocale),
             adoption,
             // ADR-0117 — the adopted variant next to its sibling perspective
             // (market_forward vs historical), so the IC sees how much the
@@ -220,7 +241,7 @@ export const GET = route(async (request: Request, { params }: { params: Promise<
               )
               .map((c) => ({
                 variant: c.variant,
-                name: c.name,
+                name: overlayBusinessCaseView(db, c, outputLocale).name,
                 p50: c.simulations.find((x) => x.percentile === "p50")?.npv_krw_m ?? null,
                 p05: c.simulations.find((x) => x.percentile === "p05")?.npv_krw_m ?? null,
               })),
@@ -271,6 +292,7 @@ export const GET = route(async (request: Request, { params }: { params: Promise<
         latest: IC_GATES.map((g) => {
           const v = latest.get(g);
           const parsed = v ? parseRationale(v.rationale) : null;
+          const meta = v ? gateMetaById.get(v.id) : undefined;
           // ADR-0186 D6: `decision` is the EFFECTIVE verdict (an IC GO awaiting its countersign reads `pending` under maker_checker = enforce); recorded_decision is what was recorded.
           return {
             gate: g,
@@ -281,13 +303,10 @@ export const GET = route(async (request: Request, { params }: { params: Promise<
             rationale: parsed?.rationale ?? null,
             gap_override: parsed?.gap_override ?? null,
             missing_artifacts: v?.missing ?? null,
+            ...(meta?._localization ? { _localization: meta._localization } : {}),
           };
         }),
-        history: history.map((h) => ({
-          ...h,
-          ...parseRationale(h.rationale),
-          countersign_state: countersignState(db, id, h),
-        })),
+        history: historyView,
         // ADR-0186 D4: every condition precedent of the IC decisions (open ones first); the committee sees what is still owed.
         conditions: listConditions(id, { db }).sort((a, b) =>
           a.status === b.status
@@ -311,10 +330,16 @@ export const GET = route(async (request: Request, { params }: { params: Promise<
         const latestHypothesis = hypotheses[0] ?? null;
         const totals = financingTotals(id, db);
         return {
-          latest_hypothesis: latestHypothesis,
+          latest_hypothesis: latestHypothesis
+            ? overlayDealStructureHypothesis(db, latestHypothesis, outputLocale)
+            : null,
           hypothesis_count: hypotheses.length,
           four_axis_review_completed: latestHypothesis?.four_axis_review_completed === 1,
-          financing: { entries: listFinancingEntries(id, db), totals, certainty: financingCertainty(id, db) },
+          financing: {
+            entries: listFinancingEntries(id, db).map((entry) => overlayFinancingEntry(db, entry, outputLocale)),
+            totals,
+            certainty: financingCertainty(id, db),
+          },
           balanced: totals.balanced,
           // S10 financing-plan output "커버넌트 여력" (fin-03) — latest simulation's covenant headroom.
           covenant_headroom: covenantHeadroom(db, id),

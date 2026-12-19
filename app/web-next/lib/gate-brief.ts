@@ -33,6 +33,8 @@ import { gateRecommendation } from "./opportunity-screening.ts";
 import { computeTrackAdvisory, type TrackAdvisory } from "./track-advisory.ts";
 import { buildSubjectMarketContext } from "./entry-market-context.ts";
 import { resolveS1Reference, type S1Reference } from "./s1-reference.ts";
+import { overlayBusinessCaseView } from "./localization/s8-overlays.ts";
+import { overlayDdFindingRow, overlayDealStructureHypothesis } from "./localization/s9-s12.ts";
 
 export const OPPORTUNITY_GATE_BRIEFS = ["screening", "pre_fs", "target_screening"] as const;
 export const PROJECT_GATE_BRIEFS = ["fs", "dd", "entity_ic", "group_ic"] as const;
@@ -540,8 +542,9 @@ function s8Summary(projectId: string, locale?: string | null): string {
       const p50 = c.simulations?.find((s) => s.percentile === "p50") ?? null;
       const band = irrGuardBand(p50?.irr, bc?.irrFlagThreshold, bc?.irrCautionThreshold);
       const guard = band ? ` [IRR ${(irrGuardLabels as Record<string, string>)[band]}]` : "";
+      const loc = isLocale(locale) ? locale : defaultLocale;
       return gateText(locale, "s8.case_line", {
-        name: c.name,
+        name: overlayBusinessCaseView(db, c, loc).name,
         kind: c.kind,
         scenario: c.scenario ? `, ${c.scenario}` : "",
         variant: c.variant ? `, ${c.variant}` : "",
@@ -602,12 +605,23 @@ function technicalLensLine(db: Database, projectId: string, locale?: string | nu
 
 function ddSummary(db: Database, projectId: string, locale?: string | null): string {
   try {
+    const loc = isLocale(locale) ? locale : defaultLocale;
     const s = ddCompletionSummary(projectId);
-    const findings = db
+    const rawFindings = db
       .query(
-        "SELECT category, description, value_impact FROM dd_finding WHERE project_id = ? AND target_id IS NULL ORDER BY created_at DESC LIMIT 8",
+        "SELECT id, category, description, value_impact, content_locale FROM dd_finding WHERE project_id = ? AND target_id IS NULL ORDER BY created_at DESC LIMIT 8",
       )
-      .all(projectId) as Array<{ category: string; description: string; value_impact: string | null }>;
+      .all(projectId) as Array<{
+      id: string;
+      category: string;
+      description: string;
+      value_impact: string | null;
+      content_locale?: string | null;
+    }>;
+    const findings = rawFindings.map((f) => {
+      const overlaid = overlayDdFindingRow(db, f, loc);
+      return { ...f, description: typeof overlaid.description === "string" ? overlaid.description : f.description };
+    });
     const waiverCount = db
       .query("SELECT COUNT(*) c FROM waiver WHERE project_id = ? AND target_id IS NULL")
       .get(projectId) as unknown as { c: number };
@@ -636,11 +650,13 @@ function ddSummary(db: Database, projectId: string, locale?: string | null): str
 }
 
 function dealSummary(db: Database, projectId: string, locale?: string | null): string {
-  const rows = db
+  const loc = isLocale(locale) ? locale : defaultLocale;
+  const rawRows = db
     .query(
-      "SELECT vehicle, stake_type, instrument_mix, tax_structure_note, liability_isolation_note, financing_leverage_note, exit_structure_note, four_axis_review_completed, rationale FROM deal_structure_hypothesis WHERE project_id = ? ORDER BY hypothesized_at DESC, id DESC LIMIT 3",
+      "SELECT id, vehicle, stake_type, instrument_mix, tax_structure_note, liability_isolation_note, financing_leverage_note, exit_structure_note, four_axis_review_completed, rationale, content_locale FROM deal_structure_hypothesis WHERE project_id = ? ORDER BY hypothesized_at DESC, id DESC LIMIT 3",
     )
     .all(projectId) as Array<Record<string, string | number | null>>;
+  const rows = rawRows.map((r) => overlayDealStructureHypothesis(db, r, loc));
   if (rows.length === 0) return gateText(locale, "s10.none");
   return rows
     .map((r) =>

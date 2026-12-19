@@ -43,6 +43,7 @@ export interface MilestoneRow {
   created_at: string;
   updated_by: string | null;
   updated_at: string | null;
+  content_locale?: string | null;
 }
 
 export interface MilestoneView extends MilestoneRow {
@@ -109,6 +110,7 @@ export interface CreateMilestoneInput {
   source?: "manual" | "execution_baseline";
   by: string;
   now?: string;
+  contentLocale?: string | null;
 }
 
 function validDate(v: string): boolean {
@@ -124,8 +126,8 @@ export function createMilestone(db: Db, input: CreateMilestoneInput): MilestoneR
   const id = ulid();
   db.transaction(() => {
     db.run(
-      `INSERT INTO project_milestone (id, project_id, title, category, due_date, owner, source, done_at, notes, created_by, created_at)
-       VALUES (?,?,?,?,?,?,?,NULL,?,?,?)`,
+      `INSERT INTO project_milestone (id, project_id, title, category, due_date, owner, source, done_at, notes, created_by, created_at, content_locale)
+       VALUES (?,?,?,?,?,?,?,NULL,?,?,?,?)`,
       [
         id,
         input.projectId,
@@ -137,6 +139,7 @@ export function createMilestone(db: Db, input: CreateMilestoneInput): MilestoneR
         input.notes?.trim() || null,
         input.by,
         now,
+        input.contentLocale ?? null,
       ],
     );
     appendAudit(db, {
@@ -160,6 +163,7 @@ export interface UpdateMilestoneInput {
   notes?: string | null;
   by: string;
   now?: string;
+  contentLocale?: string | null;
 }
 
 export function updateMilestone(db: Db, input: UpdateMilestoneInput): MilestoneRow {
@@ -193,6 +197,10 @@ export function updateMilestone(db: Db, input: UpdateMilestoneInput): MilestoneR
   if (input.notes !== undefined) {
     sets.push("notes = ?");
     params.push(input.notes?.trim() || null);
+  }
+  if (input.contentLocale !== undefined) {
+    sets.push("content_locale = ?");
+    params.push(input.contentLocale);
   }
   if (input.done !== undefined) {
     sets.push("done_at = ?");

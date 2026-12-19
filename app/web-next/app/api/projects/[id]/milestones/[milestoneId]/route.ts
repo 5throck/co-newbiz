@@ -13,6 +13,8 @@ import {
 } from "../../../../../../lib/milestones.ts";
 import { visibleProject } from "../../../../../../lib/project-visibility.ts";
 import { route } from "../../../../../../lib/route.ts";
+import { resolveRequestLocale } from "../../../../../../lib/request-locale.ts";
+import { overlayMilestoneRow } from "../../../../../../lib/localization/s9-s12.ts";
 
 export const PUT = route(
   async (request: Request, { params }: { params: Promise<{ id: string; milestoneId: string }> }) => {
@@ -31,9 +33,15 @@ export const PUT = route(
       owner?: unknown;
       notes?: unknown;
       done?: unknown;
+      locale?: unknown;
     } | null;
     try {
-      const row = updateMilestone(getDb(), {
+      const db = getDb();
+      const contentLocale = await resolveRequestLocale(request, auth.auth, {
+        db,
+        explicit: body?.locale ?? null,
+      });
+      const row = updateMilestone(db, {
         projectId: id,
         milestoneId,
         title: typeof body?.title === "string" ? body.title : undefined,
@@ -46,8 +54,9 @@ export const PUT = route(
         notes: typeof body?.notes === "string" ? body.notes : undefined,
         done: typeof body?.done === "boolean" ? body.done : undefined,
         by: auth.auth.userId,
+        contentLocale: body?.title !== undefined || body?.notes !== undefined ? contentLocale : undefined,
       });
-      return ok(row, 200);
+      return ok(overlayMilestoneRow(db, row, contentLocale), 200);
     } catch (err) {
       if (err instanceof Error && err.message === "milestone not found") return notFound();
       return badRequest("invalid_request", err instanceof Error ? err.message : "Milestone update failed.");

@@ -94,6 +94,13 @@ export interface PartnershipMonitoring {
 }
 export interface PostManagementView {
   applicability: PostManagementApplicability;
+  _localization?: {
+    requested?: string | null;
+    served?: Record<string, string>;
+    fallbacks?: string[];
+    stale?: string[];
+    provenance?: Record<string, string>;
+  };
   greenfield_ramp_up: GreenfieldRampUp | null;
   /** 2026-10-21 — S12 "실행 기준선 대비 차이" (greenfield; reference only, never gating). */
   baseline_variance?: BaselineVarianceView | null;

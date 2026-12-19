@@ -16,6 +16,8 @@ import {
 } from "../../../../../lib/milestones.ts";
 import { visibleProject } from "../../../../../lib/project-visibility.ts";
 import { route } from "../../../../../lib/route.ts";
+import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
+import { overlayMilestoneRow } from "../../../../../lib/localization/s9-s12.ts";
 
 export const GET = route(async (request: Request, { params }: { params: Promise<{ id: string }> }) => {
   const auth = authenticate(request);
@@ -26,7 +28,8 @@ export const GET = route(async (request: Request, { params }: { params: Promise<
   if (new URL(request.url).searchParams.get("summary") === "1") {
     return ok({ summary: milestoneSummary(db, id) }, 200);
   }
-  const milestones = listMilestones(db, id);
+  const locale = await resolveRequestLocale(request, auth.auth, { db });
+  const milestones = listMilestones(db, id).map((row) => overlayMilestoneRow(db, row, locale));
   return ok({ milestones, summary: milestoneSummary(db, id) }, 200, { count: milestones.length });
 });
 
@@ -45,6 +48,7 @@ export const POST = route(async (request: Request, { params }: { params: Promise
     due_date?: unknown;
     owner?: unknown;
     notes?: unknown;
+    locale?: unknown;
   } | null;
   const category = (
     typeof body?.category === "string" && (MILESTONE_CATEGORIES as readonly string[]).includes(body.category)
@@ -52,7 +56,12 @@ export const POST = route(async (request: Request, { params }: { params: Promise
       : "custom"
   ) as MilestoneCategory;
   try {
-    const row = createMilestone(getDb(), {
+    const db = getDb();
+    const contentLocale = await resolveRequestLocale(request, auth.auth, {
+      db,
+      explicit: body?.locale ?? null,
+    });
+    const row = createMilestone(db, {
       projectId: id,
       title: typeof body?.title === "string" ? body.title : "",
       category,
@@ -60,8 +69,9 @@ export const POST = route(async (request: Request, { params }: { params: Promise
       owner: typeof body?.owner === "string" ? body.owner : null,
       notes: typeof body?.notes === "string" ? body.notes : null,
       by: auth.auth.userId,
+      contentLocale,
     });
-    return ok(row, 201);
+    return ok(overlayMilestoneRow(db, row, contentLocale), 201);
   } catch (err) {
     return badRequest("invalid_request", err instanceof Error ? err.message : "Milestone registration failed.");
   }

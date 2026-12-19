@@ -16,6 +16,7 @@ import { StageTabs } from "../StageTabs.tsx";
 import { api } from "../../lib/api.ts";
 import { useAuth } from "../../lib/auth-client.tsx";
 import { StageFrame } from "../StageFrame.tsx";
+import { LocalizedContentStatus } from "../LocalizedContentStatus.tsx";
 import { PrimaryAction, useToast } from "../ui.tsx";
 import { TabNav } from "../TabNav.tsx";
 import { KO_GF_FUNDING_SOURCE_PRESETS, KO_GF_FUNDING_USE_PRESETS } from "../../lib/ko-data-values.ts";
@@ -47,8 +48,16 @@ import {
 // 그리고 자금조달 자금 조달·사용 균형을 다룬다. 4축 검토 완료는 근거 아티팩트
 // 참조가 필수인 별도 행위이고, 완료 술어는 "최신 가설 완료 + 조달=사용>0"이다.
 
+interface LocalizationLike {
+  requested?: string | null;
+  served?: Record<string, string>;
+  fallbacks?: string[];
+  stale?: string[];
+  provenance?: Record<string, string>;
+}
 interface HypothesisRow {
   id: string;
+  _localization?: LocalizationLike;
   asset_or_stock: string | null;
   stake_type: string | null;
   instrument_mix: string | null;
@@ -75,6 +84,7 @@ interface FinancingEntry {
   evidence_kind: string | null;
   evidence_ref: string | null;
   created_by: string;
+  _localization?: LocalizationLike;
 }
 interface FinancingCertainty {
   source_lines: number;
@@ -671,6 +681,7 @@ export function DealStructureStage({ projectId, embedded }: { projectId: string;
                 <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] mt-1">
                   {tc("evidenceColon")} {renderMarkers(h.rationale, tr)}
                 </p>
+                <LocalizedContentStatus localization={h._localization} />
                 {canAct &&
                   h.four_axis_review_completed !== 1 &&
                   (() => {
@@ -954,6 +965,7 @@ export function DealStructureStage({ projectId, embedded }: { projectId: string;
                             </span>
                           ))}
                         {e.note ?? (e.kind === "source" ? "" : "—")}
+                        <LocalizedContentStatus localization={e._localization} />
                       </td>
                       <td>
                         {canAct && (

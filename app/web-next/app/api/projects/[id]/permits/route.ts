@@ -3,6 +3,8 @@ import { appendAudit } from "../../../../../../../db/lib/access-control.ts";
 import { ulid } from "../../../../../../../db/lib/ulid.ts";
 import { authenticate } from "../../../../../lib/auth.ts";
 import { badRequest, forbidden, notFound, ok } from "../../../../../lib/envelope.ts";
+import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
+import { overlayCertification, overlayPermit } from "../../../../../lib/localization/s9-s12.ts";
 import { visibleProject } from "../../../../../lib/project-visibility.ts";
 
 // GET/POST /api/projects/[id]/permits — permits and certifications tracked
@@ -14,8 +16,13 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const { id } = await params;
   if (!visibleProject(auth.auth, id, { includeClosed: true, includeDeleted: true })) return notFound();
   const db = getDb();
-  const permits = db.query("SELECT * FROM permit WHERE project_id = ? ORDER BY rowid").all(id);
-  const certifications = db.query("SELECT * FROM certification WHERE project_id = ? ORDER BY rowid").all(id);
+  const locale = await resolveRequestLocale(request, auth.auth, { db });
+  const permits = (
+    db.query("SELECT * FROM permit WHERE project_id = ? ORDER BY rowid").all(id) as Record<string, unknown>[]
+  ).map((row) => overlayPermit(db, row, locale));
+  const certifications = (
+    db.query("SELECT * FROM certification WHERE project_id = ? ORDER BY rowid").all(id) as Record<string, unknown>[]
+  ).map((row) => overlayCertification(db, row, locale));
   return ok({ permits, certifications }, 200, { permits: permits.length, certifications: certifications.length });
 }
 
@@ -33,6 +40,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     statutory_days?: number | null;
     transferable_on_coc?: string | null;
     status?: string;
+    locale?: unknown;
   } | null;
   if (body?.kind !== "permit" && body?.kind !== "certification") {
     return badRequest("kind_required", "kind must be permit or certification.");
@@ -69,7 +77,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     target: `${id}:${rid}`,
     now: new Date().toISOString(),
   });
-  return ok({ id: rid, kind: body.kind }, 201);
+  const locale = await resolveRequestLocale(request, auth.auth, { db: getDb(), explicit: body.locale ?? null });
+  const created = getDb().query(`SELECT * FROM ${body.kind} WHERE id = ?`).get(rid) as Record<string, unknown>;
+  return ok(
+    body.kind === "permit"
+      ? { id: rid, kind: body.kind, permit: overlayPermit(getDb(), created, locale) }
+      : { id: rid, kind: body.kind, certification: overlayCertification(getDb(), created, locale) },
+    201,
+  );
 }
 
 const STATUS_ALLOWED = new Set(["not_started", "in_progress", "granted", "denied", "withdrawn"]);

@@ -49,6 +49,8 @@ export interface HypothesisRow {
   four_axis_artifact_ref?: string | null;
   four_axis_reviewed_by?: string | null;
   four_axis_reviewed_at?: string | null;
+  /** Authoring locale of the human-entered notes (migration 0231). */
+  content_locale?: string | null;
 }
 
 /** ADR-0045's four mandatory axes — each note must be present before the review can be completed. */
@@ -60,7 +62,12 @@ export const FOUR_AXIS_NOTE_FIELDS = [
 ] as const;
 
 /** Axis notes still empty on a hypothesis (empty array = all four written). */
-export function missingFourAxisNotes(row: Pick<HypothesisRow, "tax_structure_note" | "liability_isolation_note" | "financing_leverage_note" | "exit_structure_note">): string[] {
+export function missingFourAxisNotes(
+  row: Pick<
+    HypothesisRow,
+    "tax_structure_note" | "liability_isolation_note" | "financing_leverage_note" | "exit_structure_note"
+  >,
+): string[] {
   return FOUR_AXIS_NOTE_FIELDS.filter(([field]) => !row[field]?.trim()).map(([field]) => field);
 }
 
@@ -80,6 +87,8 @@ export interface HypothesizeInput {
   hypothesized_by: string;
   rationale: string;
   now?: string;
+  /** Authoring locale of the human-entered rationale/axis notes (migration 0231). */
+  contentLocale?: string | null;
   // NOTE: deliberately no four_axis_review_completed field — completion is
   // a separate deliberate act (completeFourAxisReview), never an insert-time
   // default carried by the hypothesis author.
@@ -97,7 +106,7 @@ export interface CompleteFourAxisReviewInput {
 
 const SELECT_BY_ID = `SELECT id, project_id, run_id, asset_or_stock, stake_type, instrument_mix, vehicle,
   commercialization_path, tax_structure_note, liability_isolation_note, financing_leverage_note,
-  exit_structure_note, four_axis_review_completed, hypothesized_by, hypothesized_at, rationale
+  exit_structure_note, four_axis_review_completed, hypothesized_by, hypothesized_at, rationale, content_locale
   FROM deal_structure_hypothesis WHERE id = ?`;
 
 export function getHypotheses(projectId: string, db: ReturnType<typeof getDb> = getDb()): HypothesisRow[] {
@@ -105,15 +114,17 @@ export function getHypotheses(projectId: string, db: ReturnType<typeof getDb> = 
     .query(
       `SELECT id, project_id, run_id, asset_or_stock, stake_type, instrument_mix, vehicle,
        commercialization_path, tax_structure_note, liability_isolation_note, financing_leverage_note,
-       exit_structure_note, four_axis_review_completed, hypothesized_by, hypothesized_at, rationale
-       FROM deal_structure_hypothesis WHERE project_id = ? ORDER BY hypothesized_at DESC, id DESC`
+       exit_structure_note, four_axis_review_completed, hypothesized_by, hypothesized_at, rationale, content_locale
+       FROM deal_structure_hypothesis WHERE project_id = ? ORDER BY hypothesized_at DESC, id DESC`,
     )
     .all(projectId) as HypothesisRow[];
   // 2026-10-21: surface the completion's artifact reference from the audit trail
   // (its only home by design) so the IC reader sees the evidence, not just a flag.
   for (const row of rows) {
     if (row.four_axis_review_completed !== 1) {
-      row.four_axis_artifact_ref = null; row.four_axis_reviewed_by = null; row.four_axis_reviewed_at = null;
+      row.four_axis_artifact_ref = null;
+      row.four_axis_reviewed_by = null;
+      row.four_axis_reviewed_at = null;
       continue;
     }
     const audit = db
@@ -170,8 +181,8 @@ export function hypothesize(input: HypothesizeInput, db: ReturnType<typeof getDb
          (id, project_id, run_id, asset_or_stock, stake_type, instrument_mix, vehicle,
           commercialization_path, tax_structure_note, liability_isolation_note,
           financing_leverage_note, exit_structure_note, four_axis_review_completed,
-          hypothesized_by, hypothesized_at, rationale)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,0,?,?,?)`,
+          hypothesized_by, hypothesized_at, rationale, content_locale)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,0,?,?,?,?)`,
       [
         id,
         input.project_id,
@@ -188,7 +199,8 @@ export function hypothesize(input: HypothesizeInput, db: ReturnType<typeof getDb
         input.hypothesized_by,
         now,
         input.rationale,
-      ]
+        input.contentLocale ?? null,
+      ],
     );
     logDataAccess(db, {
       userId: input.hypothesized_by,
@@ -219,7 +231,7 @@ export function hypothesize(input: HypothesizeInput, db: ReturnType<typeof getDb
  */
 export function completeFourAxisReview(
   input: CompleteFourAxisReviewInput,
-  db: ReturnType<typeof getDb> = getDb()
+  db: ReturnType<typeof getDb> = getDb(),
 ): HypothesisRow {
   const now = input.now ?? new Date().toISOString();
   const row = db.query(SELECT_BY_ID).get(input.hypothesis_id) as HypothesisRow | undefined;
@@ -253,7 +265,7 @@ export function completeFourAxisReview(
   db.transaction(() => {
     db.run(
       "UPDATE deal_structure_hypothesis SET four_axis_review_completed = 1 WHERE id = ? AND four_axis_review_completed = 0",
-      [input.hypothesis_id]
+      [input.hypothesis_id],
     );
     logDataAccess(db, {
       userId: input.reviewed_by,

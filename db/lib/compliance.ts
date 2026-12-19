@@ -97,9 +97,15 @@ export function checkGate(db: Database, options: CheckGateOptions): GateCheckRes
     }
 
     const waiverEligible = req.waiverEligible ?? true;
-    const activeWaiver = waiverEligible && req.governanceDocId && req.clauseRef
-      ? findActiveWaiver(db, { projectId: options.projectId, governanceDocId: req.governanceDocId, clauseRef: req.clauseRef, now: options.now })
-      : null;
+    const activeWaiver =
+      waiverEligible && req.governanceDocId && req.clauseRef
+        ? findActiveWaiver(db, {
+            projectId: options.projectId,
+            governanceDocId: req.governanceDocId,
+            clauseRef: req.clauseRef,
+            now: options.now,
+          })
+        : null;
 
     if (activeWaiver) {
       rows.push({
@@ -124,7 +130,17 @@ export function checkGate(db: Database, options: CheckGateOptions): GateCheckRes
   for (const row of rows) {
     db.run(
       "INSERT INTO compliance_check (id, project_id, gate, rule_key, layer, result, detail, waiver_id, detected_at) VALUES (?,?,?,?,?,?,?,?,?)",
-      [ulid(), options.projectId, options.gate, row.ruleKey, options.requirements.find((r) => r.ruleKey === row.ruleKey)!.layer, row.result, row.detail, row.waiverId, options.now],
+      [
+        ulid(),
+        options.projectId,
+        options.gate,
+        row.ruleKey,
+        options.requirements.find((r) => r.ruleKey === row.ruleKey)!.layer,
+        row.result,
+        row.detail,
+        row.waiverId,
+        options.now,
+      ],
     );
   }
 
@@ -149,6 +165,8 @@ export interface IssueWaiverOptions {
   approvedAt?: string;
   /** ADR-0157: DD scope — NULL/omitted = the selected/legacy scope; an opened comparison target id otherwise. */
   targetId?: string | null;
+  /** Authoring locale of the human-entered reason (migration 0231). */
+  contentLocale?: string | null;
   now: string;
 }
 
@@ -161,12 +179,14 @@ export interface IssueWaiverOptions {
  */
 export function issueWaiver(db: Database, options: IssueWaiverOptions): string {
   if (!options.expiresAt) {
-    throw new Error("Waiver without expires_at refused — an indefinite waiver is a de facto repeal of its clause (ADR-0036).");
+    throw new Error(
+      "Waiver without expires_at refused — an indefinite waiver is a de facto repeal of its clause (ADR-0036).",
+    );
   }
   const id = ulid();
   const approved = options.approvedBy !== undefined;
   db.run(
-    "INSERT INTO waiver (id, project_id, governance_doc_id, clause_ref, reason, requested_by, approver_role, approved_by, approved_at, expires_at, status, created_at, target_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+    "INSERT INTO waiver (id, project_id, governance_doc_id, clause_ref, reason, requested_by, approver_role, approved_by, approved_at, expires_at, status, created_at, target_id, content_locale) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
     [
       id,
       options.projectId,
@@ -183,6 +203,7 @@ export function issueWaiver(db: Database, options: IssueWaiverOptions): string {
       approved ? "active" : "pending",
       options.now,
       options.targetId ?? null,
+      options.contentLocale ?? null,
     ],
   );
   return id;
@@ -253,6 +274,7 @@ export interface WaiverRow {
   created_at: string;
   /** ADR-0157: NULL = selected/legacy DD scope. */
   target_id: string | null;
+  content_locale?: string | null;
 }
 
 export interface WaiverView extends WaiverRow {
@@ -264,12 +286,17 @@ export interface WaiverView extends WaiverRow {
   effective_status: "pending" | "active" | "expired" | "rejected" | "revoked";
 }
 
-export function listProjectWaivers(db: Database, options: { projectId: string; now: string; targetId?: string | null }): WaiverView[] {
+export function listProjectWaivers(
+  db: Database,
+  options: { projectId: string; now: string; targetId?: string | null },
+): WaiverView[] {
   // targetId undefined = every scope (admin/legacy callers); null = the selected/legacy scope; id = one comparison target.
   const rows = (
     options.targetId === undefined
       ? db.query("SELECT * FROM waiver WHERE project_id = ? ORDER BY created_at DESC, id DESC").all(options.projectId)
-      : db.query("SELECT * FROM waiver WHERE project_id = ? AND target_id IS ? ORDER BY created_at DESC, id DESC").all(options.projectId, options.targetId)
+      : db
+          .query("SELECT * FROM waiver WHERE project_id = ? AND target_id IS ? ORDER BY created_at DESC, id DESC")
+          .all(options.projectId, options.targetId)
   ) as WaiverRow[];
   return rows.map((row) => {
     const dateExpired = row.expires_at <= options.now;
@@ -302,18 +329,22 @@ export function decideWaiver(db: Database, options: DecideWaiverOptions): Waiver
   if (!row) throw new Error(`waiver ${options.id} not found`);
 
   if (options.decision === "approve") {
-    if (row.status !== "pending") throw new Error(`waiver ${options.id} is '${row.status}' — only a pending request can be approved`);
-    if (row.expires_at <= options.now) throw new Error(`waiver ${options.id} expires_at already passed — approve a re-filed request instead`);
+    if (row.status !== "pending")
+      throw new Error(`waiver ${options.id} is '${row.status}' — only a pending request can be approved`);
+    if (row.expires_at <= options.now)
+      throw new Error(`waiver ${options.id} expires_at already passed — approve a re-filed request instead`);
     db.run("UPDATE waiver SET status = 'active', approved_by = ?, approved_at = ? WHERE id = ?", [
       options.decidedBy,
       options.now,
       options.id,
     ]);
   } else if (options.decision === "reject") {
-    if (row.status !== "pending") throw new Error(`waiver ${options.id} is '${row.status}' — only a pending request can be rejected`);
+    if (row.status !== "pending")
+      throw new Error(`waiver ${options.id} is '${row.status}' — only a pending request can be rejected`);
     db.run("UPDATE waiver SET status = 'rejected' WHERE id = ?", [options.id]);
   } else {
-    if (row.status !== "active") throw new Error(`waiver ${options.id} is '${row.status}' — only an active waiver can be revoked`);
+    if (row.status !== "active")
+      throw new Error(`waiver ${options.id} is '${row.status}' — only an active waiver can be revoked`);
     db.run("UPDATE waiver SET status = 'revoked' WHERE id = ?", [options.id]);
   }
   return db.query("SELECT * FROM waiver WHERE id = ?").get(options.id) as WaiverRow;

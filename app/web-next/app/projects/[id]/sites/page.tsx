@@ -8,6 +8,7 @@ import { api } from "../../../../lib/api.ts";
 import { renderTextMarkers } from "../../../../lib/localization/prose-ui.ts";
 import Link from "next/link";
 import { ColGroup, PageState, useToast } from "../../../../components/ui.tsx";
+import { LocalizedContentStatus } from "../../../../components/LocalizedContentStatus.tsx";
 import { useConfirm } from "../../../../components/crud.tsx";
 
 // 부지 비교 8열 — 부지명·지역에 여유, 점수 열은 균등하게 좁게.
@@ -30,6 +31,13 @@ interface Row {
   address: string | null;
   infra_notes: string | null;
   labor_notes: string | null;
+  _localization?: {
+    requested?: string | null;
+    served?: Record<string, string>;
+    fallbacks?: string[];
+    stale?: string[];
+    provenance?: Record<string, string>;
+  };
 }
 
 function SitesView() {
@@ -163,6 +171,7 @@ function SitesView() {
                   <tr key={r.id}>
                     <td className="font-semibold">
                       {r.name}
+                      <LocalizedContentStatus localization={r._localization} />
                       {r.address && (
                         <div className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]" title={r.address}>
                           {r.address}

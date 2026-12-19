@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { api } from "../../../../lib/api.ts";
 import { PageState, useToast } from "../../../../components/ui.tsx";
+import { LocalizedContentStatus } from "../../../../components/LocalizedContentStatus.tsx";
 import { useAuth } from "../../../../lib/auth-client.tsx";
 import { canWriteProject } from "../../../../lib/project-write-access.ts";
 
@@ -28,6 +29,13 @@ interface Item {
   assessed: boolean;
   assessed_at: string | null;
   mitigation: string | null;
+  _localization?: {
+    requested?: string | null;
+    served?: Record<string, string>;
+    fallbacks?: string[];
+    stale?: string[];
+    provenance?: Record<string, string>;
+  };
 }
 interface SourceStatus {
   source: "dd" | "coc" | "inc" | "cov";
@@ -291,6 +299,7 @@ function HeatmapView() {
                     {it.mitigation && !canAct && (
                       <span className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] block ml-1">
                         {t("mitigationLine", { value: it.mitigation })}
+                        <LocalizedContentStatus localization={it._localization} />
                       </span>
                     )}
                     {canAct && (

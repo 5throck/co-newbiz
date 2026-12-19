@@ -11,14 +11,16 @@ import { resolveTrack } from "./project-track.ts";
 import { applyFamily, recordWouldBlock, type IntegrityContext, type IntegrityFailure } from "./gate-integrity.ts";
 import { gateIntegrityMode } from "./gate-integrity-flags.ts";
 import { ladderBlock } from "./gate-ladder.ts";
-import { IC_STEP_LABEL } from "./gate-sequence-view.ts";
+import { IC_STEP_LABEL, icStepLabel } from "./gate-sequence-view.ts";
 import { parseRationale } from "./ic-gap-override.ts";
 import { validateRationale, type RationaleProfile } from "./rationale-check.ts";
 
-function ladderFailure(ctx: IntegrityContext): IntegrityFailure | null {
+function ladderFailure(ctx: IntegrityContext, locale?: string | null): IntegrityFailure | null {
   const block = ladderBlock(ctx.entityType, ctx.entityId, ctx.gate);
   if (!block) return null;
-  const label = IC_STEP_LABEL[block.blocker as keyof typeof IC_STEP_LABEL] ?? block.blocker;
+  const label = locale
+    ? icStepLabel(block.blocker, locale)
+    : (IC_STEP_LABEL[block.blocker as keyof typeof IC_STEP_LABEL] ?? block.blocker);
   return {
     status: 409,
     code: "ladder_prerequisite_missing",
@@ -52,8 +54,8 @@ function rationaleFailure(
   };
 }
 
-export function goLadderCheck(ctx: IntegrityContext): Response | null {
-  const denied = applyFamily("ladder", ctx, () => ladderFailure(ctx));
+export function goLadderCheck(ctx: IntegrityContext, locale?: string | null): Response | null {
+  const denied = applyFamily("ladder", ctx, () => ladderFailure(ctx, locale));
   // ADR-0186 D6, family `maker_checker` in shadow: the recorded-but-uncountersigned predecessor counts as GO today;
   // audit the would-block (de-duplicated per entity, gate, code, day) so the flip to enforce is informed.
   if (
