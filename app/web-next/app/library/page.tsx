@@ -9,7 +9,8 @@ import { SectionToolbar } from "../../components/layout.tsx";
 import { ReviewBadgeChip } from "../../components/ReviewBadge.tsx";
 import type { ReviewStatus } from "../../lib/checklist-review-status.ts";
 import type { LibraryDocSummary } from "../../lib/library.ts";
-import { defaultLocale } from "../../i18n/config.ts";
+import { counterpartViewLabel, libraryLocaleOptions, type LibraryLangFilter } from "../../lib/library-locales.ts";
+import type { Locale } from "../../i18n/config.ts";
 
 // 문서 허브 — 정책집·절차서·체크리스트·매뉴얼·참고문서·템플릿·디자인·DD 실사
 // 문서 전체를 저장소 원본에서 실시간으로 읽어 열람하는 단일 화면(ADR-0108).
@@ -51,6 +52,12 @@ interface DocContent {
   enforceability?: string;
   owner_agent?: string;
   review_items?: Array<{ id: string; review_status?: ReviewStatus; reviewer?: string; verified_on?: string }>;
+  counterparts?: Array<{ id: string; lang: Locale; title: string }>;
+}
+
+function catalogLabel(t: ReturnType<typeof useTranslations>, key: string, fallback: string): string {
+  if (!key) return fallback;
+  return t.has(key as never) ? t(key as never) : fallback;
 }
 
 // ── 문서 열람 탭 ─────────────────────────────────────────────────────────
@@ -67,15 +74,7 @@ function MarkdownView({ text }: { text: string }) {
   return <div className="library-doc-body" dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
-function DocViewer({
-  docs,
-  allDocs,
-  initialDocId,
-}: {
-  docs: DocSummary[];
-  allDocs: DocSummary[];
-  initialDocId?: string | null;
-}) {
+function DocViewer({ docs, initialDocId }: { docs: DocSummary[]; initialDocId?: string | null }) {
   // initialDocId — /wiki 등 다른 화면의 딥링크(?doc=<id>)로 특정 문서를 연 채로
   // 시작하는 마운트 훅(2026-10-23 위키 인앱 뷰어 설계 D5 규칙 4). 이후 전환은
   // 기존대로 이 화면 안에서만 일어난다.
@@ -96,15 +95,6 @@ function DocViewer({
       .then((r) => setDetail(r.data))
       .catch((err) => setError(err instanceof Error ? err.message : tc("errors.loadFailed")));
   }, [selectedId, tc]);
-
-  // 페어 문서 전환 — frontmatter의 `counterpart:` 파일을 같은 카테고리 목록에서 찾는다.
-  const counterpartDoc = useMemo(() => {
-    if (!detail) return null;
-    const m = detail.content.match(/^counterpart:\s*(\S+)\s*$/m);
-    if (!m) return null;
-    const targetFile = detail.file.replace(/[^/]+$/, m[1]);
-    return allDocs.find((d) => d.file === targetFile) ?? null;
-  }, [detail, allDocs]);
 
   return (
     <div className="library-layout">
@@ -139,11 +129,19 @@ function DocViewer({
           <>
             <div className="library-content-head">
               <h2 className="library-content-title">{detail.title}</h2>
-              {counterpartDoc && (
-                <button type="button" className="library-tab" onClick={() => setSelectedId(counterpartDoc.id)}>
-                  {counterpartDoc.lang === defaultLocale ? t("viewInKorean") : t("viewInEnglish")}
-                </button>
-              )}
+              {detail.counterparts?.map((counterpart) => {
+                const label = counterpartViewLabel(counterpart.lang);
+                return (
+                  <button
+                    key={counterpart.id}
+                    type="button"
+                    className="library-tab"
+                    onClick={() => setSelectedId(counterpart.id)}
+                  >
+                    {catalogLabel(t, label.key, label.fallback)}
+                  </button>
+                );
+              })}
               <code className="library-doc-path">{detail.file}</code>
             </div>
             {detail.review_items && detail.review_items.length > 0 && (
@@ -182,14 +180,9 @@ const CATEGORY_TABS: Array<{ category: Category; key: string }> = [
   { category: "dd", key: "catDd" },
 ];
 
-// 언어 필터 — 기본값은 전체. 문서는 ko/en 페어 파일로 관리되고 언어가 섞인
-// 문서는 없으므로 필터는 ko/en만 좁혀 본다.
-type LangFilter = LibraryDocSummary["lang"] | "all";
-const LANG_OPTIONS: Array<{ value: LangFilter; key: string }> = [
-  { value: "all", key: "langAll" },
-  { value: "ko", key: "langKo" },
-  { value: "en", key: "langEn" },
-];
+// 언어 필터 — `all` + 레지스트리의 비-retired 로케일(ko/en/ja). 옵션과 라벨 키는
+// i18n/locales.json 에서 파생되며, 새 로케일은 레지스트리와 카탈로그 키 추가만으로 붙는다.
+const LANG_OPTIONS = libraryLocaleOptions();
 
 // ── 페이지 ─────────────────────────────────────────────────────────────────
 export function LibraryView() {
@@ -198,7 +191,7 @@ export function LibraryView() {
   const [docs, setDocs] = useState<DocSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [docCategory, setDocCategory] = useState<Category>("policy");
-  const [langFilter, setLangFilter] = useState<LangFilter>("all");
+  const [langFilter, setLangFilter] = useState<LibraryLangFilter>("all");
   // ?doc=<id> 딥링크 — 위키의 폴더 밖 매뉴얼 링크가 이 표면으로 온다(설계 D5-4/D7a).
   const deepLinkDocId = useSearchParams().get("doc");
 
@@ -261,20 +254,20 @@ export function LibraryView() {
                 {t("langLabel")}{" "}
                 <select
                   value={langFilter}
-                  onChange={(e) => setLangFilter(e.target.value as LangFilter)}
+                  onChange={(e) => setLangFilter(e.target.value as LibraryLangFilter)}
                   className="sizing-new-input sizing-new-input-sm"
                   aria-label={t("langFilterAria")}
                 >
-                  {LANG_OPTIONS.map(({ value, key }) => (
+                  {LANG_OPTIONS.map(({ value, key, fallback }) => (
                     <option key={value} value={value}>
-                      {t(key)}
+                      {catalogLabel(t, key, fallback)}
                     </option>
                   ))}
                 </select>
               </label>
             }
           />
-          <DocViewer docs={docList} allDocs={docs} initialDocId={deepLinkDocId} />
+          <DocViewer docs={docList} initialDocId={deepLinkDocId} />
         </>
       )}
     </main>

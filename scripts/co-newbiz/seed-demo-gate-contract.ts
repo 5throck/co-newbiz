@@ -328,10 +328,23 @@ export function recordDemoWaiver(
       now: clock(),
     });
   }
-  upsertChecklistState(projectId, checklistId, item.id, "waived", DEMO_MAKER, {
+  const hadState = !!db
+    .query(
+      "SELECT 1 FROM project_checklist_item_state WHERE project_id = ? AND target_id IS NULL AND checklist_id = ? AND item_id = ?",
+    )
+    .get(projectId, checklistId, item.id);
+  const recorded = upsertChecklistState(projectId, checklistId, item.id, "waived", DEMO_MAKER, {
     note: "면제(데모): 승인된 기한부 면제",
     waiverId,
   });
+  if (recorded && !hadState) {
+    appendAudit(db, {
+      actor: DEMO_MAKER,
+      action: "dd_checklist_state.record",
+      target: `${projectId}:${checklistId}:${item.id}`,
+      now: clock(),
+    });
+  }
   return { itemId: item.id, waiverId };
 }
 
@@ -351,12 +364,24 @@ export function recordHonestFeasibilityRows(db: Database, projectId: string, clo
     ["bf-03", "Certification transferability recorded; confirmed against the certifying body's rules (demo seed)."],
   ];
   for (const [itemId, note] of rows) {
-    upsertChecklistState(projectId, BF_FEASIBILITY_CHECKLIST_ID, itemId, "pass", DEMO_MAKER, {
+    const hadState = !!db
+      .query(
+        "SELECT 1 FROM project_checklist_item_state WHERE project_id = ? AND target_id IS NULL AND checklist_id = ? AND item_id = ?",
+      )
+      .get(projectId, BF_FEASIBILITY_CHECKLIST_ID, itemId);
+    const recorded = upsertChecklistState(projectId, BF_FEASIBILITY_CHECKLIST_ID, itemId, "pass", DEMO_MAKER, {
       note,
       evidenceRef: "demo:gate-contract",
     });
+    if (recorded && !hadState) {
+      appendAudit(db, {
+        actor: DEMO_MAKER,
+        action: "dd_checklist_state.record",
+        target: `${projectId}:${BF_FEASIBILITY_CHECKLIST_ID}:${itemId}`,
+        now: clock(),
+      });
+    }
   }
-  void clock;
 }
 
 /** A minimal, clearly labelled opportunity that the KILL path stops at screening. */

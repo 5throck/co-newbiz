@@ -19,6 +19,7 @@
 //
 // Usage (library): await seedCommitteeTurnDemo(dbPath, { opportunityId });
 import { getDb } from "../../db/client.ts";
+import { appendAudit } from "../../db/lib/access-control.ts";
 import { runMigrations } from "../../db/migrate.ts";
 
 const MIN = 60_000;
@@ -107,10 +108,22 @@ export async function seedCommitteeTurnDemo(
 
   // S4 #1 — a single sitting.
   const s4a = convene(S4_COMMITTEE, "pre_fs", S4_AGENDA, { track: "brownfield" });
+  appendAudit(db, {
+    actor: ACTOR,
+    action: "committee_session.convene",
+    target: `${opts.opportunityId}:${s4a}:${S4_COMMITTEE}`,
+    now: new Date().toISOString(),
+  });
   await session.runCommitteeSession(s4a, { callTurn: det });
 
   // S4 #2 — stops at issue 2 (provider failure), then resumed: two sittings.
   const s4b = convene(S4_COMMITTEE, "pre_fs", S4_AGENDA, { track: "brownfield" });
+  appendAudit(db, {
+    actor: ACTOR,
+    action: "committee_session.convene",
+    target: `${opts.opportunityId}:${s4b}:${S4_COMMITTEE}`,
+    now: new Date().toISOString(),
+  });
   const flaky: import("../../app/web-next/lib/committee-turns.ts").CallTurn = async (req) => {
     if (req.issueIndex === 2 && req.kind === "turn") throw new Error("provider overloaded");
     return det(req);
@@ -125,11 +138,23 @@ export async function seedCommitteeTurnDemo(
   );
   const resumed = await session.advanceCommitteeSession(s4b, { actor: ACTOR, callTurn: det });
   if (resumed.status !== "synthesized") throw new Error(`seed: the resumed meeting did not finish (${resumed.status})`);
+  appendAudit(db, {
+    actor: ACTOR,
+    action: `committee_session.${resumed.status}`,
+    target: `${opts.opportunityId}:${s4b}`,
+    now: new Date().toISOString(),
+  });
 
   // S6/S7 shortlist committee — a single sitting.
   const s7 = convene(S7_COMMITTEE, "target_screening", S7_AGENDA, {
     briefMd:
       "S1-S12 데모 대상회사 — 스크리닝 점검표 판정을 근거로 최종 후보 목록 편입 여부를 심의합니다. (데모 데이터)",
+  });
+  appendAudit(db, {
+    actor: ACTOR,
+    action: "committee_session.convene",
+    target: `${opts.opportunityId}:${s7}:${S7_COMMITTEE}`,
+    now: new Date().toISOString(),
   });
   await session.runCommitteeSession(s7, { callTurn: det });
 
@@ -162,17 +187,18 @@ async function backdate(sessionId: string, nowMs: number, timing: Timing): Promi
   if ((meta.attempts?.length ?? 0) !== sittings.length) {
     throw new Error(`seed: session has ${meta.attempts?.length ?? 0} sittings, timing has ${sittings.length}`);
   }
-  const attempts = (meta.attempts ?? []).map((a, i) => ({
-    ...a,
-    started_at: iso(sittings[i]!.start),
-    ended_at: iso(sittings[i]!.end),
-  }));
+  const attempts = (meta.attempts ?? []).map((a, i) => {
+    const sitting = sittings[i];
+    if (!sitting) throw new Error(`seed: session sitting ${i + 1} is missing from timing`);
+    return { ...a, started_at: iso(sitting.start), ended_at: iso(sitting.end) };
+  });
 
   // Turn rows: spread evenly across their own sitting (attempt), in seq order.
   const records = turns.loadTurnRecords(sessionId);
   for (let i = 0; i < sittings.length; i++) {
     const rows = records.filter((r) => r.attempt === i + 1).sort((a, b) => a.seq - b.seq);
-    const w = sittings[i]!;
+    const w = sittings[i];
+    if (!w) continue;
     rows.forEach((r, k) => {
       db.run("UPDATE agent_position SET created_at = ? WHERE id = ?", [
         iso(w.start + Math.floor(((w.end - w.start) * (k + 1)) / (rows.length + 1))),
@@ -203,8 +229,9 @@ if (import.meta.main) {
   const i = process.argv.indexOf("--db-path");
   const dbPath = i >= 0 ? process.argv[i + 1] : undefined;
   const opp = process.argv.indexOf("--opportunity");
-  if (opp < 0 || !process.argv[opp + 1])
+  const opportunityId = process.argv[opp + 1];
+  if (opp < 0 || !opportunityId)
     throw new Error("usage: seed-committee-turn-demo.ts --opportunity <id> [--db-path <path>]");
-  const r = await seedCommitteeTurnDemo(dbPath, { opportunityId: process.argv[opp + 1]! });
+  const r = await seedCommitteeTurnDemo(dbPath, { opportunityId });
   console.log(`committee turn demo ready: s4=${r.s4SessionIds.join(",")} s7=${r.s7SessionId}`);
 }

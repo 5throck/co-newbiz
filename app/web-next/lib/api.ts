@@ -224,9 +224,19 @@ export interface GlossaryTermSummary {
 }
 
 export interface GlossaryTerm extends GlossaryTermSummary {
+  /** Locale map ({ko, en, ja, ...}) from glossary/*.yaml. */
+  definition?: Record<string, string>;
+  why_it_matters?: Record<string, string>;
+  /** Compatibility fields derived from definition.ko / why_it_matters.ko. */
   definition_ko: string;
   why_it_matters_ko: string;
   related?: string[];
+  /** Additive resolution metadata returned by GET /api/glossary/[term]. */
+  _locale?: {
+    requested: string;
+    definition: { value: string; locale: string; isFallback: boolean };
+    why_it_matters: { value: string; locale: string; isFallback: boolean };
+  };
 }
 
 export interface ProcedureStep {

@@ -570,6 +570,9 @@ export interface SessionHistoryRow {
     attempts?: HistoryAttempt[];
   } | null;
   progress?: { phase?: string; started_at?: string; updated_at?: string } | null;
+  /** ADR-0238 provenance: seeded training-scenario committee session. */
+  seeded?: boolean;
+  seeded_run_id?: string | null;
 }
 
 /** The slice of a sitting (meta.attempts[]) the duration needs. */

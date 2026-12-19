@@ -166,7 +166,7 @@ print(json.dumps({
   expect(data.default).toContain("| 용어 | 영문명 | 정의 | 왜 중요한가 |");
 });
 
-test("glossary appendix localizes en/ja headings and shows an explicit Korean fallback note", () => {
+test("glossary appendix localizes en/ja headings and definitions with no fallback note when translations exist", () => {
   const data = JSON.parse(
     runPython(`
 import json, sys
@@ -185,23 +185,23 @@ print(json.dumps({
   expect(data.en).toContain(
     "Definitions for the 4 glossary term(s) referenced in this document. For the full glossary, see the system glossary lookup.",
   );
-  expect(data.en).toContain(
-    "Note: Glossary definitions are shown in Korean because the English translation is not available yet.",
-  );
+  expect(data.en).not.toContain("shown in Korean");
   expect(data.en).toContain("| Term | English name | Definition | Why it matters |");
   for (const key of ["Covenant", "DSCR", "Proxy Chain", "WACC"]) {
     expect(data.en).toContain(`| ${key}`);
   }
   expect(data.en).toContain("Weighted Average Cost of Capital");
+  expect(data.en).toContain("The discount rate formed by the weighted average of debt and equity funding costs.");
   expect(data.en.split("\n| ")[0]).not.toMatch(/[\uac00-\ud7af]/);
 
   expect(data.ja).toContain("## 用語集 (Glossary)");
   expect(data.ja).toContain("本文書で参照された用語 4件の定義です。全用語集はシステムの用語集参照をご覧ください。");
-  expect(data.ja).toContain("注記: 用語集の定義は日本語の翻訳がまだないため韓国語で表示しています。");
+  expect(data.ja).not.toContain("注記:");
   expect(data.ja).toContain("| 用語 | 英語名 | 定義 | 重要な理由 |");
   for (const key of ["Covenant", "DSCR", "Proxy Chain", "WACC"]) {
     expect(data.ja).toContain(`| ${key}`);
   }
+  expect(data.ja).toContain("負債と資本の調達コストを加重平均した割引率です。");
   expect(data.ja.split("\n| ")[0]).not.toMatch(/[\uac00-\ud7af]/);
   expect(data.ja.split("\n| ")[0]).toMatch(/[\u3040-\u30ff]/);
 });
@@ -278,8 +278,8 @@ test("ja report renders use the registry Noto Sans JP pair in PDF, docx and hwpx
 
   const documentXml = readZipEntry(docx.output, "word/document.xml");
   expect(documentXml).toContain("用語集 (Glossary)");
-  expect(documentXml).toContain("注記:");
-  expect(documentXml).toContain("韓国語");
+  expect(documentXml).not.toContain("注記:");
+  expect(documentXml).toContain("負債と資本の調達コストを加重平均した割引率です。");
   expect(readZipEntry(docx.output, "word/styles.xml")).toContain('w:eastAsia="Noto Sans JP"');
   expect(readZipEntry(hwpx.output, "Contents/header.xml")).toContain('face="Noto Sans JP"');
   expect(hwpx.validation).toBe("PASS");
@@ -296,8 +296,9 @@ test("en report renders localized glossary headings without Korean heading chrom
   const documentXml = readZipEntry(docx.output, "word/document.xml");
   expect(documentXml).toContain("Glossary");
   expect(documentXml).toContain("Definitions for the 4 glossary term(s) referenced in this document.");
-  expect(documentXml).toContain("shown in Korean because the English translation is not available yet.");
+  expect(documentXml).not.toContain("shown in Korean because the English translation is not available yet.");
   expect(documentXml).toContain("Why it matters");
+  expect(documentXml).toContain("The discount rate formed by the weighted average of debt and equity funding costs.");
 }, 30000);
 
 test("missing Japanese font fails loudly naming every tried path (no silent Korean fallback)", () => {

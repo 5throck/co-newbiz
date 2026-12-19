@@ -14,7 +14,7 @@
 #   audience  who executes/reads it
 #   owner     accountable agent/role
 #   screens   app routes the doc governs (optional)
-#   files     en/ko language pair (paths relative to repo root)
+#   files     locale -> path (en/ko required; ja where a Japanese counterpart exists)
 #   status    active | draft
 #   followups planned work that extends this doc (optional)
 
@@ -168,6 +168,7 @@ entries:
     files:
       en: docs/manuals/archive-manual.md
       ko: docs/manuals/archive-manual_ko.md
+      ja: docs/manuals/archive-manual_ja.md
     status: active
 
   - id: man-admin-manual
@@ -178,6 +179,7 @@ entries:
     files:
       en: docs/manuals/admin-manual.md
       ko: docs/manuals/admin-manual_ko.md
+      ja: docs/manuals/admin-manual_ja.md
     status: active
 
   - id: man-business-manual
@@ -188,6 +190,7 @@ entries:
     files:
       en: docs/manuals/business-manual.md
       ko: docs/manuals/business-manual_ko.md
+      ja: docs/manuals/business-manual_ja.md
     status: active
 
   - id: man-mcp-user-guide
@@ -198,6 +201,7 @@ entries:
     files:
       en: docs/manuals/mcp-user-guide.md
       ko: docs/manuals/mcp-user-guide_ko.md
+      ja: docs/manuals/mcp-user-guide_ja.md
     status: active
 
   - id: man-mcp-admin-guide
@@ -208,6 +212,7 @@ entries:
     files:
       en: docs/manuals/mcp-admin-guide.md
       ko: docs/manuals/mcp-admin-guide_ko.md
+      ja: docs/manuals/mcp-admin-guide_ja.md
     status: active
 
   - id: man-operations-manual
@@ -218,4 +223,5 @@ entries:
     files:
       en: docs/manuals/operations-manual.md
       ko: docs/manuals/operations-manual_ko.md
+      ja: docs/manuals/operations-manual_ja.md
     status: active

@@ -573,6 +573,7 @@
       "formNote": "A definition alone does not say why a term matters in this project, so \"Why it matters\" is required.",
       "groupIdentity": "Identity",
       "groupDefinition": "Definition",
+      "localeMapNote": "Korean and English (active locales) are required; Japanese (preview) is optional.",
       "labelKey": "Key *",
       "labelKo": "Korean term *",
       "labelEn": "English term *",
@@ -580,7 +581,16 @@
       "labelOwner": "Owner",
       "labelAliases": "Aliases",
       "labelDefinition": "Definition *",
+      "labelDefinitionKo": "Definition (Korean) *",
+      "labelDefinitionEn": "Definition (English) *",
+      "labelDefinitionJa": "Definition (Japanese, optional)",
       "labelWhy": "Why it matters *",
+      "labelWhyKo": "Why it matters (Korean) *",
+      "labelWhyEn": "Why it matters (English) *",
+      "labelWhyJa": "Why it matters (Japanese, optional)",
+      "localeKo": "Korean",
+      "localeEn": "English",
+      "localeJa": "Japanese",
       "submitting": "Registering...",
       "submitButton": "Register term",
       "searchAria": "Search terms",
@@ -676,8 +686,9 @@
       "testSendQueued": "Test notification accepted."
     },
     "data": {
-      "errRequiredFields": "Key, Korean term, English term, and definition are required.",
-      "errWhyRequired": "why_it_matters_ko is required — a definition alone does not convey 'why it matters' (glossary/_schema.yaml).",
+      "errRequiredFields": "Key, Korean term, English term, and Korean/English definitions are required.",
+      "errWhyRequired": "Korean and English 'Why it matters' are required — a definition alone does not convey 'why it matters' (glossary/_schema.yaml).",
+      "errFieldTooLong": "Each field must be at most {max} characters.",
       "termCreatedNotice": "Term registered: {key} ({file})",
       "termCreateFailed": "Failed to register the term.",
       "auditStatsFailed": "Failed to load audit statistics",
@@ -1682,6 +1693,8 @@
     }
   },
   "common": {
+    "seededBadge": "Seeded",
+    "seededBadgeHint": "Seeded by a training scenario run. Excluded from gate-integrity KPIs.",
     "sketchCanvasRegion": "Business model canvas",
     "accept": "Accept",
     "acquisitionPrice": "Acquisition price",
@@ -6050,7 +6063,7 @@
           "cdd-01": "Customer concentration analysis (revenue share of top N customers) — the single calculation owner for the concentration figure; market DD mdd-06 consumes this value for market-side validation",
           "cdd-02": "Customer churn history review — the single calculation owner for the churn rate figure; market DD mdd-07 consumes this value for market-side validation",
           "cdd-03": "Pricing power assessment (ability to pass through cost increases)",
-          "cdd-04": "Win/loss analysis against key competitors",
+          "cdd-04": "Win/loss and order intake analysis against key competitors",
           "cdd-05": "Distribution and reseller channel check (where applicable)",
           "cdd-06": "Every material finding is linked to an assumption_key or DD finding value_impact — narrative-only findings are prohibited",
           "cdd-07": "Expert interview triangulation is observed (2–3 independent sources per key claim)",
@@ -6115,16 +6128,16 @@
           "ef-17": "Joint venture only: confirm single-window management — instructions to the JV flow only through board decisions and the CEO, with a written delegation table (permitted variances, emergency limits)",
           "ef-18": "Joint venture only: where parents compete in adjacent markets, establish firewall and clean-team procedures",
           "ef-19": "Korea note (company split as formation route only): a split requires a special shareholder resolution on the split plan (Commercial Act art. 530-3); creditor protection procedures apply to a split-merger (art. 530-11(2)) and a simple split excluding joint liability (art. 530-9(2),(4)) — individual notice to known creditors and public notice with a one-month objection period (art. 527-5 applied); verify the latest statutory text before relying on it (verified 2026-10-13 via law.go.kr Open API, Commercial Act MST 273629)",
-          "gx-01": "Green Field only: link the capex tranche schedule to the project's capex_tranche rows and S10 deal-structure execution conditions and reconcile against the adopted S8 capex; record every difference as a finding and never auto-adjust",
-          "gx-02": "Green Field only: set ramp-up key performance targets (first revenue, utilization, break-even month, revenue/EBITDA versus the adopted S8 case) and reference S8 business goals as non-blocking evidence",
-          "gx-03": "Green Field only: a named person (entity IC chair or delegate) confirms the execution baseline with non-empty evidence; agent confirmation is not accepted"
+          "gx-01": "New business (Green Field) only: link the capex tranche schedule to the project's capex_tranche rows and S10 deal-structure execution conditions and reconcile against the adopted S8 capex; record every difference as a finding and never auto-adjust",
+          "gx-02": "New business (Green Field) only: set ramp-up key performance targets (first revenue, utilization, break-even month, revenue/EBITDA versus the adopted S8 case) and reference S8 business goals as non-blocking evidence",
+          "gx-03": "New business (Green Field) only: a named person (entity IC chair or delegate) confirms the execution baseline with non-empty evidence; agent confirmation is not accepted"
         },
         "chk-financial-dd-checklist": {
           "fdd-01": "Quality of earnings — review revenue recognition policy, identify and normalize one-off and non-recurring items",
           "fdd-02": "Complete working-capital analysis — normal net working capital, seasonality pattern and minimum cash requirement quantified",
-          "fdd-03": "Confirm debt schedule — list all borrowings, lease liabilities, contingent liabilities and off-balance-sheet items with rates and maturities",
+          "fdd-03": "Confirm debt schedule (confirmed status) — list all borrowings, lease liabilities, contingent liabilities and off-balance-sheet items with rates and maturities",
           "fdd-04": "Review tax position — effective versus statutory rate, open audits, NOLs and transfer-pricing exposure",
-          "fdd-05": "Verify cash-flow quality — reconcile operating cash flow to EBITDA, separate maintenance and growth capex, and trend DSO/DPO (provide customer-level DSO, ageing and margins to the revenue-quality review where performed)",
+          "fdd-05": "Verify cash-flow quality — reconcile operating cash flow to EBITDA, separate maintenance and growth capex, and trend DSO/DPO (provide customer-level DSO, ageing and margins to the revenue quality review where performed)",
           "fdd-06": "Identify and assess related-party transactions — pricing fairness, necessity and post-closing treatment",
           "fdd-07": "Reconcile management accounts to audited financial statements — explain material differences and verify adjustments",
           "fdd-08": "Assess financial forecasts (budget/plan) — compare assumptions with historical results and market benchmarks and run sensitivities"
@@ -6151,7 +6164,7 @@
           "gf-08": "Build certification lead time into the ramp-up curve — recognize no revenue before mandatory certifications are obtained",
           "gf-09": "Review competitor capacity-expansion plans to test pricing-assumption risk",
           "gf-10": "Consider real options and staged investment structures as alternatives to a single lump-sum commitment",
-          "gf-11": "Review the legal-entity structure (including holding company/SPV) across all four the investment-vehicle structuring rule axes — tax structure, liability isolation, financing leverage and exit structure — without defaulting to direct incorporation or a local holding subsidiary",
+          "gf-11": "Review the establishment entity form (legal-entity structure, including holding company/SPV) across all four investment vehicle structuring rule axes — tax structure, liability isolation, financing leverage and exit structure — without defaulting to direct incorporation or a local holding subsidiary",
           "gf-12": "Confirm and record the entity to which WACC applies (promoter/target/project_newco) — any deviation from the track default (greenfield=promoter) records the re-levering basis in the session"
         },
         "chk-hr-dd-checklist": {
@@ -6203,7 +6216,7 @@
         "chk-market-dd-checklist": {
           "mdd-01": "Triangulate TAM/SAM with at least two independent methods (top-down industry data, bottom-up build, demand/supply-side checks) and confirm agreement within a stated tolerance — including reconciliation with the proxy-industry-chain estimate from screening/pre-FS",
           "mdd-02": "State market growth drivers and disruptors and test management's growth assumptions against independent market forecasts",
-          "mdd-03": "Build the competitive landscape from the customer's explanation rather than management's — understand win/loss dynamics ('chosen as best' vs 'cheapest/first/already integrated')",
+          "mdd-03": "Build the competitive landscape from the customer's explanation rather than management's — understand win/loss and order intake dynamics ('chosen as best' vs 'cheapest/first/already integrated')",
           "mdd-04": "Estimate market share and concentration; classify each competitor's pricing power",
           "mdd-05": "Rate the target's moat on a standard scale — proprietary data (strong) > integration depth (medium) > brand/relationships (weak) > price (weakest)",
           "mdd-06": "Validate customer concentration from the market side — use the the commercial DD concentration item figure for top-10 customer share (do not recompute; if the commercial DD concentration item was waived or incomplete, compute here and record that fact), compare with industry/peer benchmarks where available (industry profile revenue_quality_norms else peer-benchmarking) and assess relationship depth and switching costs from customer evidence; raise a finding on material differences with the commercial DD concentration item",
@@ -6257,7 +6270,7 @@
         },
         "chk-strategic-fit-screening-checklist": {
           "sf-01": "Cite strategic fit by name — quote or reference at least one named goal of the current corporate/business-unit strategy with an identifier and show how this opportunity advances it (abstract 'fits the strategy' statements are not acceptable)",
-          "sf-02": "Portfolio/hunt-zone fit — inside a pre-declared investment thesis area, or a portfolio-lead exception approval is recorded before screening ends",
+          "sf-02": "Portfolio and priority investment area (hunt zone) fit — inside a pre-declared investment thesis area, or a portfolio-lead exception approval is recorded before screening ends",
           "sf-03": "No disqualifying blockers — no known fatal safety, environmental, regulatory, sanctions or reputational barrier",
           "sf-04": "Declare the strategic-intent category (core strengthen / adjacent expand / transformational challenge) and confirm the sponsoring executive acknowledges that category's risk appetite",
           "sf-05": "Named executive sponsor — one executive owns the opportunity through the next gate and controls the initial budget",
@@ -6266,8 +6279,8 @@
           "sf-08": "Score and record the synergy case — identify synergies with existing businesses (channels, plants, technology, customer base) that exceed standalone value",
           "sf-09": "Score and record the capability-fit gap narrative — assess required versus current capabilities and name a candidate closure option (build / partner / acquire) for each material gap",
           "sf-10": "Score and record preliminary feasibility — no known insurmountable technical or operational obstacle, and an approximate time-to-market acceptable for the declared intent category",
-          "sf-11": "Score and record risk-adjusted reward size — the preliminary size of the prize is meaningful relative to effort and risk for the category",
-          "sf-12": "Option discipline — the proposal is one of at least two routes to the goal, and a do-minimum alternative is recorded for comparison"
+          "sf-11": "Score and record risk-adjusted reward size — the preliminary opportunity size (size of the prize) is meaningful relative to effort and risk for the category",
+          "sf-12": "Option discipline — the proposal is one of at least two routes to the goal, and a status quo option (do-minimum) is recorded for comparison"
         },
         "chk-target-screening-checklist": {
           "t-01": "Equity acquisition feasibility — a seller or partner exists, no undisclosed lock-up, ROFR or other constraint blocks the route, and a contact channel is identified (recorded per candidate)",
@@ -14985,6 +14998,7 @@
       "selectPrompt": "Select a document on the left to see its content.",
       "viewInKorean": "View in Korean",
       "viewInEnglish": "Read in English",
+      "viewInJapanese": "Read in Japanese",
       "reviewStatusAria": "Per-item review status",
       "heading": "Document hub",
       "intro": "Reads policies, procedures, checklists, manuals, reference docs, templates, design guides, and DD documents live from the repository originals. (Per-deal checklist verdicts arrive with the post-S4 flow rebuild.)",
@@ -15002,6 +15016,7 @@
       "langAll": "All",
       "langKo": "한국어",
       "langEn": "English",
+      "langJa": "日本語",
       "langLabel": "Language",
       "langFilterAria": "Document language filter"
     },

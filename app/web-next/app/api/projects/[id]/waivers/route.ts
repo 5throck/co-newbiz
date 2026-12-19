@@ -16,6 +16,7 @@ import { badRequest, fail, forbidden, notFound, ok } from "../../../../../lib/en
 import { scopeOrResponse } from "../../../../../lib/dd-target-http.ts";
 import { catalogText } from "../../../../../lib/localization/prose.ts";
 import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
+import { canonicalRowRef, isSeededRow } from "../../../../../lib/training/row-ref.ts";
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = authenticate(request);
@@ -26,7 +27,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   // ADR-0157: ?target_id= selects a comparison target; omitted = the selected/legacy scope.
   const scope = scopeOrResponse(id, new URL(request.url).searchParams.get("target_id"));
   if ("response" in scope) return scope.response;
-  const waivers = listProjectWaivers(db, { projectId: id, now: new Date().toISOString(), targetId: scope.targetId });
+  const waivers = listProjectWaivers(db, {
+    projectId: id,
+    now: new Date().toISOString(),
+    targetId: scope.targetId,
+  }).map((w) => ({ ...w, ...isSeededRow(db, "waiver", canonicalRowRef([w.id])) }));
   // Reference list for the request form's doc select — policy documents are
   // not MNPI; the admin console stays the full management surface.
   const governanceDocs = db

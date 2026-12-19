@@ -20,18 +20,18 @@
 | Name | File | Tier | Model | Last Modified |
 |------|------|------|-------|---------------|
 | antitrust-agent | agents/antitrust-agent.md | high | claude-opus-5-5 | 2026-12-17 |
-| automation-engineer | agents/automation-engineer.md | medium | claude-sonnet-5-5 | 2026-11-18 |
+| automation-engineer | agents/automation-engineer.md | medium | claude-sonnet-5-5 | 2026-12-16 |
 | backend-engineer | agents/backend-engineer.md | medium | claude-sonnet-5-5 | 2026-12-17 |
 | brownfield-agent | agents/brownfield-agent.md | high | claude-opus-5-5 | 2026-12-17 |
 | certification-agent | agents/certification-agent.md | high | claude-opus-5-5 | 2026-12-17 |
 | commercial-dd-agent | agents/commercial-dd-agent.md | medium | claude-sonnet-5-5 | 2026-12-17 |
 | compliance-officer | agents/compliance-officer.md | high | claude-opus-5-5 | 2026-12-17 |
-| contract-gate-engineer | agents/contract-gate-engineer.md | medium | claude-sonnet-5-5 | 2026-11-18 |
+| contract-gate-engineer | agents/contract-gate-engineer.md | medium | claude-sonnet-5-5 | 2026-12-16 |
 | customer-retention-agent | agents/customer-retention-agent.md | medium | claude-sonnet-5-5 | 2026-12-17 |
 | data-architect | agents/data-architect.md | high | claude-opus-5-5 | 2026-12-17 |
 | dba | agents/dba.md | medium | claude-sonnet-5-5 | 2026-12-17 |
 | design-system-agent | agents/design-system-agent.md | medium | claude-sonnet-5-5 | 2026-12-17 |
-| design-system-lead | agents/design-system-lead.md | medium | claude-sonnet-5-5 | 2026-11-18 |
+| design-system-lead | agents/design-system-lead.md | medium | claude-sonnet-5-5 | 2026-12-16 |
 | docs-writer | agents/docs-writer.md | medium | claude-sonnet-5-5 | 2026-12-17 |
 | financial-analyst | agents/financial-analyst.md | high | claude-opus-5-5 | 2026-12-17 |
 | financing-agent | agents/financing-agent.md | medium | claude-sonnet-5-5 | 2026-12-17 |
@@ -40,7 +40,7 @@
 | greenfield-agent | agents/greenfield-agent.md | high | claude-opus-5-5 | 2026-12-17 |
 | group-review-agent | agents/group-review-agent.md | high | claude-opus-5-5 | 2026-12-17 |
 | hr-integration-agent | agents/hr-integration-agent.md | high | claude-opus-5-5 | 2026-12-17 |
-| i18n-specialist | agents/i18n-specialist.md | medium | claude-sonnet-5-5 | 2026-11-10 |
+| i18n-specialist | agents/i18n-specialist.md | medium | claude-sonnet-5-5 | 2026-12-16 |
 | incentive-agent | agents/incentive-agent.md | medium | claude-sonnet-5-5 | 2026-12-17 |
 | industry-lead | agents/industry-lead.md | high | claude-opus-5-5 | 2026-12-17 |
 | infra-automation-engineer | agents/infra-automation-engineer.md | medium | claude-sonnet-5-5 | 2026-12-17 |
@@ -53,7 +53,7 @@
 | pm | agents/pm.md | medium | claude-sonnet-5-5 | 2026-12-17 |
 | pmi-agent | agents/pmi-agent.md | medium | claude-sonnet-5-5 | 2026-12-17 |
 | process-governance-manager | agents/process-governance-manager.md | high | claude-opus-5-5 | 2026-12-17 |
-| public-data-analyst | agents/public-data-analyst.md | medium | claude-sonnet-5-5 | 2026-11-18 |
+| public-data-analyst | agents/public-data-analyst.md | medium | claude-sonnet-5-5 | 2026-12-16 |
 | quant-methodologist | agents/quant-methodologist.md | high | claude-opus-5-5 | 2026-12-17 |
 | region-lead | agents/region-lead.md | high | claude-opus-5-5 | 2026-12-17 |
 | release-engineer | agents/release-engineer.md | medium | claude-sonnet-5-5 | 2026-12-17 |
@@ -373,7 +373,7 @@
 | route-audit-scan.ts | 1.0.1 | scripts/route-audit-scan.ts | fs, path |
 | run-job.ts | 1.1.0 | scripts/co-newbiz/run-job.ts | path |
 | run.ts | 1.1.0 | scripts/eval/run.ts | child_process, fs, path |
-| runbook-validate.ts | 1.0.0 | scripts/co-newbiz/runbook-validate.ts | fs, js-yaml, path |
+| runbook-validate.ts | 1.1.0 | scripts/co-newbiz/runbook-validate.ts | fs, js-yaml, path |
 | s5-staffing-check.ts | 1.0.0 | scripts/co-newbiz/s5-staffing-check.ts | util |
 | s8-compare.ts | 1.1.0 | scripts/co-newbiz/s8-compare.ts | util |
 | scaffold-handbook.ts | 1.4.0 | scripts/handbook/scaffold-handbook.ts | fs, path |

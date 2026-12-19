@@ -42,6 +42,7 @@ import {
   type ChecklistItemDef,
 } from "./library.ts";
 import { WAVE_F_PREDICATE_DATE } from "./wave-f-date.ts";
+import { canonicalRowRef, isSeededRow } from "./training/row-ref.ts";
 import { KO_DATA } from "./ko-data-values.ts";
 import {
   greenfieldSelection,
@@ -1515,6 +1516,9 @@ export interface DdItemState {
   assessed_at: string | null;
   /** ADR-0186 D4: true when the state is the validator engine's read-only verdict (bf-01), not a hand-set judgement. */
   derived?: boolean;
+  /** ADR-0238 provenance: row is owned by a training scenario run's ownership ledger. */
+  seeded?: boolean;
+  seeded_run_id?: string | null;
 }
 
 export interface CustomItemRow {
@@ -1558,9 +1562,10 @@ export function listDdWorkspace(
   const states = new Map<string, DdItemState>();
   for (const s of db
     .query(
-      "SELECT checklist_id, item_id, status, note, evidence_ref, waiver_id, assessed_by, assessed_at FROM project_checklist_item_state WHERE project_id = ? AND target_id IS ?",
+      "SELECT id, checklist_id, item_id, status, note, evidence_ref, waiver_id, assessed_by, assessed_at FROM project_checklist_item_state WHERE project_id = ? AND target_id IS ?",
     )
     .all(projectId, targetId) as Array<{
+    id: string;
     checklist_id: string;
     item_id: string;
     status: ChecklistStateStatus;
@@ -1577,6 +1582,7 @@ export function listDdWorkspace(
       waiver_id: s.waiver_id,
       assessed_by: s.assessed_by,
       assessed_at: s.assessed_at,
+      ...isSeededRow(db, "project_checklist_item_state", canonicalRowRef([s.id])),
     });
   }
   // ADR-0186 D4: bf-01 is the validator engine's read-only verdict (gate scope only).
