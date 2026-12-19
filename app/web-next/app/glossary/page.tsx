@@ -191,11 +191,7 @@ function GlossaryPreview({ termKey, locale }: { termKey: string; locale: string 
         </p>
       )}
       {preview.isFallback && (
-        <LocaleFallbackBadge
-          isFallback
-          requestedLocale={preview.requestedLocale}
-          servedLocale={preview.servedLocale}
-        />
+        <LocaleFallbackBadge isFallback requestedLocale={preview.requestedLocale} servedLocale={preview.servedLocale} />
       )}
     </>
   );
@@ -249,11 +245,7 @@ export function GlossaryDetailPanel({
       <section aria-label={t("secDefinition")}>
         <h3>{t("secDefinition")}</h3>
         {definition.isFallback && definition.locale !== resolved.requested && (
-          <LocaleFallbackBadge
-            isFallback
-            requestedLocale={resolved.requested}
-            servedLocale={definition.locale}
-          />
+          <LocaleFallbackBadge isFallback requestedLocale={resolved.requested} servedLocale={definition.locale} />
         )}
         <p lang={definition.value ? definition.locale : undefined}>{definition.value || "—"}</p>
       </section>

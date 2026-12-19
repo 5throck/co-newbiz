@@ -20,15 +20,23 @@ const REPO = resolve(import.meta.dirname, "../..");
 
 describe("glossary-data.generated.ts matches glossary/*.yaml", () => {
   test("generator --check exits 0 (byte-identical projection)", () => {
-    const proc = Bun.spawnSync(["bun", "scripts/co-newbiz/generate-glossary-data.ts", "--check"], { cwd: REPO, stdout: "pipe", stderr: "pipe" });
+    const proc = Bun.spawnSync(["bun", "scripts/co-newbiz/generate-glossary-data.ts", "--check"], {
+      cwd: REPO,
+      stdout: "pipe",
+      stderr: "pipe",
+    });
     const out = new TextDecoder().decode(proc.stdout) + new TextDecoder().decode(proc.stderr);
     expect(proc.exitCode, out).toBe(0);
   });
 
   test("every YAML term is projected with identical fields (plus derived compat fields), and nothing extra", () => {
     const expected: Array<Record<string, unknown>> = [];
-    for (const f of readdirSync(join(REPO, "glossary")).filter((n) => n.endsWith(".yaml") && !n.startsWith("_")).sort()) {
-      const doc = yaml.load(readFileSync(join(REPO, "glossary", f), "utf8"), { schema: yaml.JSON_SCHEMA }) as { terms: Record<string, Record<string, unknown>> };
+    for (const f of readdirSync(join(REPO, "glossary"))
+      .filter((n) => n.endsWith(".yaml") && !n.startsWith("_"))
+      .sort()) {
+      const doc = yaml.load(readFileSync(join(REPO, "glossary", f), "utf8"), { schema: yaml.JSON_SCHEMA }) as {
+        terms: Record<string, Record<string, unknown>>;
+      };
       for (const [key, entry] of Object.entries(doc.terms)) expected.push(normalizeGlossaryTerm({ key, ...entry }));
     }
     expect(GLOSSARY_TERMS.length).toBe(expected.length);

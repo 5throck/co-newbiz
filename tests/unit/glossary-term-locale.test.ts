@@ -77,7 +77,11 @@ const SAME_NAME: TermData = {
   en: "DSCR",
   category: "financial",
   definition: { ko: "원리금 상환 능력 비율.", en: "Debt service coverage ratio.", ja: "元利金返済能力比率。" },
-  why_it_matters: { ko: "대출 약정의 기준 지표다.", en: "It is the covenant benchmark.", ja: "ローン契約の基準指標です。" },
+  why_it_matters: {
+    ko: "대출 약정의 기준 지표다.",
+    en: "It is the covenant benchmark.",
+    ja: "ローン契約の基準指標です。",
+  },
   definition_ko: "원리금 상환 능력 비율.",
   why_it_matters_ko: "대출 약정의 기준 지표다.",
 };

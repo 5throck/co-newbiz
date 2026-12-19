@@ -28,7 +28,9 @@ interface RawTerm {
 
 function loadAllTerms(): Array<{ key: string; file: string; term: RawTerm }> {
   const out: Array<{ key: string; file: string; term: RawTerm }> = [];
-  for (const f of readdirSync(join(REPO, "glossary")).filter((n) => n.endsWith(".yaml") && !n.startsWith("_")).sort()) {
+  for (const f of readdirSync(join(REPO, "glossary"))
+    .filter((n) => n.endsWith(".yaml") && !n.startsWith("_"))
+    .sort()) {
     const doc = yaml.load(readFileSync(join(REPO, "glossary", f), "utf8"), { schema: yaml.JSON_SCHEMA }) as {
       terms: Record<string, RawTerm>;
     };
@@ -79,7 +81,9 @@ describe("glossary locale map data", () => {
 });
 
 describe("glossary validator locale rules", () => {
-  const req = localeRequirements(locales as { masterLocale?: string; locales?: Array<{ code?: string; status?: string }> });
+  const req = localeRequirements(
+    locales as { masterLocale?: string; locales?: Array<{ code?: string; status?: string }> },
+  );
 
   const base = {
     ko: "테스트",
@@ -96,29 +100,54 @@ describe("glossary validator locale rules", () => {
   });
 
   test("missing preview locale is only a warning (does not fail)", () => {
-    const issues = validateTerm("business.yaml", "Test", { ...base, definition: { ko: "정의", en: "Def" }, why_it_matters: { ko: "중요", en: "Why" } }, req);
+    const issues = validateTerm(
+      "business.yaml",
+      "Test",
+      { ...base, definition: { ko: "정의", en: "Def" }, why_it_matters: { ko: "중요", en: "Why" } },
+      req,
+    );
     expect(issues.filter((i) => i.severity === "error")).toEqual([]);
-    expect(issues.filter((i) => i.severity === "warn").map((i) => i.field)).toEqual(["definition.ja", "why_it_matters.ja"]);
+    expect(issues.filter((i) => i.severity === "warn").map((i) => i.field)).toEqual([
+      "definition.ja",
+      "why_it_matters.ja",
+    ]);
   });
 
   test("missing active locale is an error", () => {
-    const issues = validateTerm("business.yaml", "Test", { ...base, definition: { ko: "정의" }, why_it_matters: { ko: "중요", en: "Why", ja: "理由" } }, req);
+    const issues = validateTerm(
+      "business.yaml",
+      "Test",
+      { ...base, definition: { ko: "정의" }, why_it_matters: { ko: "중요", en: "Why", ja: "理由" } },
+      req,
+    );
     expect(issues.some((i) => i.severity === "error" && i.field === "definition.en")).toBe(true);
   });
 
   test("unknown locale code and empty present preview value are errors", () => {
-    const issues = validateTerm("business.yaml", "Test", {
-      ...base,
-      definition: { ko: "정의", en: "Def", ja: "", "xx-XX": "Unknown" },
-      why_it_matters: { ko: "중요", en: "Why", ja: "理由" },
-    }, req);
+    const issues = validateTerm(
+      "business.yaml",
+      "Test",
+      {
+        ...base,
+        definition: { ko: "정의", en: "Def", ja: "", "xx-XX": "Unknown" },
+        why_it_matters: { ko: "중요", en: "Why", ja: "理由" },
+      },
+      req,
+    );
     const errors = issues.filter((i) => i.severity === "error");
     expect(errors.some((i) => i.field === "definition.xx-XX")).toBe(true);
     expect(errors.some((i) => i.field === "definition.ja")).toBe(true);
   });
 
   test("legacy _ko fields are rejected with a conversion hint", () => {
-    const legacy = { ko: "테스트", en: "Test", definition_ko: "정의", why_it_matters_ko: "중요", category: "business", owner: "glossary-curator" };
+    const legacy = {
+      ko: "테스트",
+      en: "Test",
+      definition_ko: "정의",
+      why_it_matters_ko: "중요",
+      category: "business",
+      owner: "glossary-curator",
+    };
     const issues = validateTerm("business.yaml", "Test", legacy, req);
     expect(issues.some((i) => i.severity === "error" && i.field === "definition")).toBe(true);
     expect(issues.some((i) => i.severity === "error" && i.field === "definition_ko")).toBe(true);
@@ -149,7 +178,10 @@ describe("glossary locale resolution", () => {
   test("walks ja -> en -> ko fallback and marks isFallback", () => {
     const noJa = resolveGlossaryTerm({ ...term, definition: { ko: "한국어 정의", en: "English definition" } }, "ja");
     expect(noJa.definition).toEqual({ value: "English definition", locale: "en", isFallback: true });
-    const onlyKo = resolveGlossaryTerm({ ...term, definition: { ko: "한국어 정의" }, why_it_matters: { ko: "한국어 이유" } }, "ja");
+    const onlyKo = resolveGlossaryTerm(
+      { ...term, definition: { ko: "한국어 정의" }, why_it_matters: { ko: "한국어 이유" } },
+      "ja",
+    );
     expect(onlyKo.definition).toEqual({ value: "한국어 정의", locale: "ko", isFallback: true });
     expect(onlyKo.why_it_matters.locale).toBe("ko");
   });
@@ -166,7 +198,13 @@ describe("glossary locale resolution", () => {
 });
 
 describe("glossary write input accepts locale maps and legacy fields", () => {
-  const base = { key: "Test Term", ko: "테스트 용어", en: "Test Term", category: "business", owner: "glossary-curator" };
+  const base = {
+    key: "Test Term",
+    ko: "테스트 용어",
+    en: "Test Term",
+    category: "business",
+    owner: "glossary-curator",
+  };
 
   test("locale maps normalize into maps and compatibility fields", () => {
     const { entry, maps } = normalizeTermInput({

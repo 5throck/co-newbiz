@@ -47,11 +47,7 @@ const CATEGORY_FILE: Record<string, string> = {
 
 type LocaleMapInput = Record<string, unknown> | undefined;
 
-function normalizeMapInput(
-  map: LocaleMapInput,
-  legacy: string | undefined,
-  field: string,
-): Record<string, string> {
+function normalizeMapInput(map: LocaleMapInput, legacy: string | undefined, field: string): Record<string, string> {
   const out: Record<string, string> = {};
   const known = new Set(defaultLocaleConfig.locales);
   const mapProvided = map !== undefined && map !== null;
@@ -79,10 +75,7 @@ function normalizeMapInput(
     // Locale maps must cover every active locale (master + active).
     for (const code of defaultLocaleConfig.activeLocales) {
       if (!out[code]) {
-        throw new GlossaryWriteError(
-          "invalid_request",
-          `${field}.${code} is required (active locale).`,
-        );
+        throw new GlossaryWriteError("invalid_request", `${field}.${code} is required (active locale).`);
       }
     }
   } else {
@@ -94,10 +87,7 @@ function normalizeMapInput(
     if (legacyTrimmed && !out.ko) out.ko = legacyTrimmed;
   }
   if (!out.ko) {
-    throw new GlossaryWriteError(
-      "invalid_request",
-      `${field}.ko is required.`,
-    );
+    throw new GlossaryWriteError("invalid_request", `${field}.ko is required.`);
   }
   return out;
 }

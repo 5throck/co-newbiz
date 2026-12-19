@@ -40,7 +40,6 @@ const GLOSSARY_FORM_LOCALES = [
   },
 ] as const;
 
-
 interface TermDraft {
   key: string;
   ko: string;

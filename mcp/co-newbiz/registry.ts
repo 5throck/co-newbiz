@@ -489,7 +489,8 @@ export function buildMcpServer(opts: BuildServerOptions): Server {
     } catch {
       scopes = extra.authInfo?.scopes;
     }
-    const scoped = scopes ? tools.filter((t) => scopes!.includes(t.scope)) : tools;
+    const activeScopes = scopes;
+    const scoped = activeScopes ? tools.filter((t) => activeScopes.includes(t.scope)) : tools;
     const visible = filterToolsForProfile(scoped, resolveMcpProfile());
     return { tools: visible.map(toToolDefinition) };
   });

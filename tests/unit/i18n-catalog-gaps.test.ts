@@ -33,7 +33,13 @@ const glossarySource = readFileSync(new URL("../../app/web-next/app/glossary/pag
 // t("key") resolves against the pages.glossary namespace. tc("...") (common)
 // cannot match: the pattern requires "(" immediately after the single-t call.
 // Section headings are used twice (aria-label + h3) — dedupe before comparing.
-const glossaryKeys = [...new Set([...glossarySource.matchAll(/(?<![\w$.])t\("([^"]+)"/g)].map((m) => m[1]!))];
+const glossaryKeys = [
+  ...new Set(
+    [...glossarySource.matchAll(/(?<![\w$.])t\("([^"]+)"/g)]
+      .map((m) => m[1])
+      .filter((k): k is string => k !== undefined),
+  ),
+];
 
 const GLOSSARY_COMPONENT_KEYS = [
   "heading",

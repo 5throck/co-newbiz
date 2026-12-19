@@ -26,9 +26,7 @@ export function GlossaryTermPopover({ data }: { data: GlossaryTermData }) {
   const why = resolved.why_it_matters;
   const primary = names.primary || data.ko;
   const showWhyBadge =
-    why.isFallback &&
-    why.locale !== resolved.requested &&
-    (!definition.isFallback || why.locale !== definition.locale);
+    why.isFallback && why.locale !== resolved.requested && (!definition.isFallback || why.locale !== definition.locale);
   return (
     <>
       <strong>
@@ -42,11 +40,7 @@ export function GlossaryTermPopover({ data }: { data: GlossaryTermData }) {
         ) : null}
       </strong>
       {definition.isFallback && definition.locale !== resolved.requested && (
-        <LocaleFallbackBadge
-          isFallback
-          requestedLocale={resolved.requested}
-          servedLocale={definition.locale}
-        />
+        <LocaleFallbackBadge isFallback requestedLocale={resolved.requested} servedLocale={definition.locale} />
       )}
       <p lang={definition.value ? definition.locale : undefined}>{definition.value}</p>
       {showWhyBadge && (

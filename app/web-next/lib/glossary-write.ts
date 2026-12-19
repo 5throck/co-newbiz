@@ -62,7 +62,6 @@ function normalizeLocaleMapInput(
   field: "definition" | "why_it_matters",
 ): Record<string, string> {
   const out: Record<string, string> = {};
-  const missingErrorCode = field === "why_it_matters" ? "why_it_matters_required" : "invalid_request";
   if (map !== undefined && map !== null) {
     if (typeof map !== "object" || Array.isArray(map)) {
       throw new GlossaryWriteError("invalid_request", `${field} must be a locale map (e.g. {ko, en}).`);
@@ -80,7 +79,10 @@ function normalizeLocaleMapInput(
       }
       const trimmed = raw.trim();
       if (trimmed.length > MAX_FIELD_LENGTH) {
-        throw new GlossaryWriteError("invalid_request", `${field}.${code} must be at most ${MAX_FIELD_LENGTH} characters.`);
+        throw new GlossaryWriteError(
+          "invalid_request",
+          `${field}.${code} must be at most ${MAX_FIELD_LENGTH} characters.`,
+        );
       }
       if (trimmed) out[code] = trimmed;
     }
@@ -183,7 +185,11 @@ export function registerTerm(input: RegisterTermInput): { key: string; file: str
     );
   } else {
     // First term in a new category file — create it with the standard header.
-    const header = { version: "1.0.0", last_updated: new Date().toISOString().slice(0, 10), terms: { [key]: yamlEntry } };
+    const header = {
+      version: "1.0.0",
+      last_updated: new Date().toISOString().slice(0, 10),
+      terms: { [key]: yamlEntry },
+    };
     appendFileSync(path, yaml.dump(header, { lineWidth: 120, schema: yaml.JSON_SCHEMA }), "utf8");
   }
   const projected = normalizeGlossaryTerm({ key, ...entry }) as unknown as GlossaryTerm;

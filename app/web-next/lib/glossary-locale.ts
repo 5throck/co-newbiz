@@ -47,10 +47,7 @@ function normalizedLocale(requested: string): string {
  * Values are never fabricated: if no locale map entry exists the final result
  * is an empty value tagged with the last locale tried.
  */
-export function resolveLocalizedValue(
-  map: GlossaryLocaleMap | undefined,
-  requested: string,
-): ResolvedLocaleValue {
+export function resolveLocalizedValue(map: GlossaryLocaleMap | undefined, requested: string): ResolvedLocaleValue {
   const locale = normalizedLocale(requested);
   const entry = defaultLocaleConfig.getLocaleEntry(locale);
   const order: string[] = [];
@@ -79,10 +76,7 @@ function mapOrLegacy(map: GlossaryLocaleMap | undefined, legacy: string | undefi
 }
 
 /** Resolves a term's definition and why-it-matters for a requested locale. */
-export function resolveGlossaryTerm(
-  term: GlossaryLocalizableTerm,
-  requested: string,
-): ResolvedGlossaryLocaleMeta {
+export function resolveGlossaryTerm(term: GlossaryLocalizableTerm, requested: string): ResolvedGlossaryLocaleMeta {
   const locale = normalizedLocale(requested);
   return {
     requested: locale,
@@ -97,10 +91,7 @@ export function resolveGlossaryTerm(
  * locales lead with the English name when present (falling back to Korean) and
  * show the Korean name as secondary. `dedupTermNames` prevents "WACC (WACC)".
  */
-export function localizedTermNames(
-  term: { ko?: string; en?: string },
-  requested: string,
-): LocalizedTermNames {
+export function localizedTermNames(term: { ko?: string; en?: string }, requested: string): LocalizedTermNames {
   const locale = normalizedLocale(requested);
   const koName = (term.ko ?? "").trim();
   const enName = (term.en ?? "").trim();
