@@ -1,0 +1,67 @@
+[
+  {
+    "id": "bf-s1-s12",
+    "version": "1.0.0",
+    "title": {
+      "ko": "브라운필드 S1–S12 쇼케이스",
+      "en": "Brown Field S1–S12 showcase",
+      "ja": "ブラウンフィールド S1–S12 ショーケース"
+    },
+    "description": {
+      "ko": "브라운필드 트랙의 S1–S4, S6–S12 전체 수명주기(7개 게이트 GO, 위원회 세션 포함)를 시드합니다.",
+      "en": "Seeds the complete Brown Field lifecycle S1–S4, S6–S12 (seven gates GO, including committee sessions).",
+      "ja": "ブラウンフィールドのライフサイクル S1–S4、S6–S12 全体（7 ゲート GO、委員会セッションを含む）をシードします。"
+    },
+    "track": "brownfield",
+    "mode": "showcase",
+    "checkpoint": null,
+    "modules": ["global-base", "bf-showcase", "bf-exceptions"],
+    "ledgerModuleId": "bf-showcase",
+    "seed": {
+      "industryId": "demo-s1-s12-industry",
+      "companyId": "demo-s1-s12-company",
+      "analysisId": "demo-s1-s12-analysis",
+      "versionId": "demo-s1-s12-analysis-v1",
+      "opportunityId": "demo-s1-s12-opportunity",
+      "projectId": "demo-s1-s12-project",
+      "killedOpportunityId": "demo-s1-s12-killed-opportunity"
+    },
+    "expectedGates": {
+      "opportunity": { "screening": "go", "pre_fs": "go", "target_screening": "go" },
+      "project": { "fs": "go", "dd": "go", "entity_ic": "go", "group_ic": "go" }
+    },
+    "committeeDemo": true
+  },
+  {
+    "id": "gf-s1-s12",
+    "version": "1.0.0",
+    "title": {
+      "ko": "그린필드 S1–S12 쇼케이스",
+      "en": "Green Field S1–S12 showcase",
+      "ja": "グリーンフィールド S1–S12 ショーケース"
+    },
+    "description": {
+      "ko": "그린필드 트랙의 S1–S5, S8–S12 전체 수명주기(S6/S7 건너뜀, 6개 게이트 GO)를 시드합니다.",
+      "en": "Seeds the complete Green Field lifecycle S1–S5, S8–S12 (S6/S7 skipped, six gates GO).",
+      "ja": "グリーンフィールドのライフサイクル S1–S5、S8–S12 全体（S6/S7 スキップ、6 ゲート GO）をシードします。"
+    },
+    "track": "greenfield",
+    "mode": "showcase",
+    "checkpoint": null,
+    "modules": ["global-base", "gf-showcase", "gf-exceptions"],
+    "ledgerModuleId": "gf-showcase",
+    "seed": {
+      "industryId": "demo-gf-industry",
+      "companyId": "demo-gf-company",
+      "analysisId": "demo-gf-analysis",
+      "versionId": "demo-gf-analysis-v1",
+      "opportunityId": "demo-gf-opportunity",
+      "projectId": "demo-gf-project"
+    },
+    "expectedGates": {
+      "opportunity": { "screening": "go", "pre_fs": "go" },
+      "project": { "fs": "go", "dd": "go", "entity_ic": "go", "group_ic": "go" }
+    },
+    "committeeDemo": false
+  }
+]

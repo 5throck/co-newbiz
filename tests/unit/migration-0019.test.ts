@@ -45,11 +45,87 @@ let industryB: string;
 
 /** Column names of each rebuilt table, declaration order — must equal the 0011/0012 shape. */
 const TABLE_COLUMNS: Record<string, string[]> = {
-  value_chain_link: ["id", "project_id", "from_industry_id", "to_industry_id", "direction", "elasticity", "lag_months", "correlation", "r2", "pass_through_rate", "pass_through_lag_months", "concentration_hhi", "switching_cost_grade", "substitution_threat", "evidence_ref", "assessed_at", "superseded_by", "superseded_at", "superseded_actor", "supersede_reason", "assessed_by" /* ADR-0210 / migration 0206: appended nullable supersede and provenance columns */],
-  dd_finding: ["id", "project_id", "category", "description", "value_impact", "assumption_key", "evidence_ref", "trl_grade", "ip_ownership_status", "commercialization_path", "parent_relationship_json", "rbd_source", "created_at", "target_id" /* ADR-0157 / migration 0132: appended nullable DD scope axis */],
-  certification: ["id", "project_id", "name", "agency", "statutory_days", "status", "transferability_basis", "transferable_on_coc", "transferability_evidence_ref", "load_bearing", "confirmed_at"],
-  permit: ["id", "project_id", "name", "agency", "statutory_days", "status", "stage_captured", "captured_by", "captured_at" /* ADR-0187 D4 / migration 0182: appended nullable pre-IC capture columns */],
-  partner_candidate: ["id", "project_id", "name", "partner_type", "region_code", "capability_score", "capacity_score", "financial_score", "compliance_risk", "customer_base_fit", "dependency_risk", "status", "contacted_at", "nda_signed", "evidence_ref"],
+  value_chain_link: [
+    "id",
+    "project_id",
+    "from_industry_id",
+    "to_industry_id",
+    "direction",
+    "elasticity",
+    "lag_months",
+    "correlation",
+    "r2",
+    "pass_through_rate",
+    "pass_through_lag_months",
+    "concentration_hhi",
+    "switching_cost_grade",
+    "substitution_threat",
+    "evidence_ref",
+    "assessed_at",
+    "superseded_by",
+    "superseded_at",
+    "superseded_actor",
+    "supersede_reason",
+    "assessed_by" /* ADR-0210 / migration 0206: appended nullable supersede and provenance columns */,
+  ],
+  dd_finding: [
+    "id",
+    "project_id",
+    "category",
+    "description",
+    "value_impact",
+    "assumption_key",
+    "evidence_ref",
+    "trl_grade",
+    "ip_ownership_status",
+    "commercialization_path",
+    "parent_relationship_json",
+    "rbd_source",
+    "created_at",
+    "target_id",
+    "content_locale" /* ADR-0157 / migration 0132: appended nullable DD scope axis; migration 0231 (ADR-0236): appended nullable authoring-locale metadata */,
+  ],
+  certification: [
+    "id",
+    "project_id",
+    "name",
+    "agency",
+    "statutory_days",
+    "status",
+    "transferability_basis",
+    "transferable_on_coc",
+    "transferability_evidence_ref",
+    "load_bearing",
+    "confirmed_at",
+  ],
+  permit: [
+    "id",
+    "project_id",
+    "name",
+    "agency",
+    "statutory_days",
+    "status",
+    "stage_captured",
+    "captured_by",
+    "captured_at" /* ADR-0187 D4 / migration 0182: appended nullable pre-IC capture columns */,
+  ],
+  partner_candidate: [
+    "id",
+    "project_id",
+    "name",
+    "partner_type",
+    "region_code",
+    "capability_score",
+    "capacity_score",
+    "financial_score",
+    "compliance_risk",
+    "customer_base_fit",
+    "dependency_risk",
+    "status",
+    "contacted_at",
+    "nda_signed",
+    "evidence_ref",
+  ],
 };
 
 /** The rebuilt tables' project-scoped indexes, recreated verbatim from 0011. */
@@ -72,27 +148,122 @@ const TRL_MEMBERS = ["TRL1", "TRL2", "TRL3", "TRL4", "TRL5", "TRL6", "TRL7", "TR
  */
 const FINAL_RULES: Record<string, { gate: string; grade: string; priority: number; expr: string }> = {
   // market — D-M-MKT-9/10 + final mapping table
-  "market-dd-bargaining-power": { gate: "dd", grade: "amber", priority: 1, expr: '{"op":"all_of","of":[{"op":"cmp","var":"market.bargaining_power_hhi","cmp":"gte","value":0.25},{"op":"cmp","var":"market.link_fit_quality","cmp":"gte","value":0.6}]}' },
-  "market-dd-competitive-demerit": { gate: "dd", grade: "amber", priority: 2, expr: '{"op":"all_of","of":[{"op":"cmp","var":"market.growth_rate","cmp":"lt","value":0.05},{"op":"in","var":"market.entry_barrier","values":["none","low"]},{"op":"cmp","var":"market.top3_share","cmp":"gte","value":0.5}]}' },
-  "market-dd-switching-cost": { gate: "dd", grade: "amber", priority: 3, expr: '{"op":"in","var":"market.switching_cost_grade","values":["negligible","low"]}' },
-  "market-dd-tam-growth": { gate: "dd", grade: "amber", priority: 4, expr: '{"op":"any_of","of":[{"op":"cmp","var":"market.tam","cmp":"lt","value":100000000000,"unit":"krw"},{"op":"cmp","var":"market.growth_rate","cmp":"lt","value":0.02,"unit":"ratio"}]}' },
-  "market-dd-right-to-win": { gate: "dd", grade: "green", priority: 5, expr: '{"op":"at_least","k":2,"of":[{"op":"cmp","var":"right_to_win.customer_overlap","cmp":"gte","value":3},{"op":"cmp","var":"right_to_win.tech_overlap","cmp":"gte","value":3},{"op":"cmp","var":"right_to_win.brand_transferability","cmp":"gte","value":3}]}' },
-  "market-screening-tam-growth": { gate: "screening", grade: "amber", priority: 1, expr: '{"op":"any_of","of":[{"op":"cmp","var":"market.tam","cmp":"lt","value":100000000000,"unit":"krw"},{"op":"cmp","var":"market.growth_rate","cmp":"lt","value":0.02,"unit":"ratio"}]}' },
-  "market-pre-fs-tam-growth": { gate: "pre_fs", grade: "amber", priority: 1, expr: '{"op":"any_of","of":[{"op":"cmp","var":"market.tam","cmp":"lt","value":100000000000,"unit":"krw"},{"op":"cmp","var":"market.growth_rate","cmp":"lt","value":0.02,"unit":"ratio"}]}' },
-  "market-dd-right-to-win-absent": { gate: "dd", grade: "amber", priority: 6, expr: '{"op":"all_of","of":[{"op":"cmp","var":"right_to_win.customer_overlap","cmp":"lt","value":2},{"op":"cmp","var":"right_to_win.tech_overlap","cmp":"lt","value":2},{"op":"cmp","var":"right_to_win.brand_transferability","cmp":"lt","value":2}]}' },
+  "market-dd-bargaining-power": {
+    gate: "dd",
+    grade: "amber",
+    priority: 1,
+    expr: '{"op":"all_of","of":[{"op":"cmp","var":"market.bargaining_power_hhi","cmp":"gte","value":0.25},{"op":"cmp","var":"market.link_fit_quality","cmp":"gte","value":0.6}]}',
+  },
+  "market-dd-competitive-demerit": {
+    gate: "dd",
+    grade: "amber",
+    priority: 2,
+    expr: '{"op":"all_of","of":[{"op":"cmp","var":"market.growth_rate","cmp":"lt","value":0.05},{"op":"in","var":"market.entry_barrier","values":["none","low"]},{"op":"cmp","var":"market.top3_share","cmp":"gte","value":0.5}]}',
+  },
+  "market-dd-switching-cost": {
+    gate: "dd",
+    grade: "amber",
+    priority: 3,
+    expr: '{"op":"in","var":"market.switching_cost_grade","values":["negligible","low"]}',
+  },
+  "market-dd-tam-growth": {
+    gate: "dd",
+    grade: "amber",
+    priority: 4,
+    expr: '{"op":"any_of","of":[{"op":"cmp","var":"market.tam","cmp":"lt","value":100000000000,"unit":"krw"},{"op":"cmp","var":"market.growth_rate","cmp":"lt","value":0.02,"unit":"ratio"}]}',
+  },
+  "market-dd-right-to-win": {
+    gate: "dd",
+    grade: "green",
+    priority: 5,
+    expr: '{"op":"at_least","k":2,"of":[{"op":"cmp","var":"right_to_win.customer_overlap","cmp":"gte","value":3},{"op":"cmp","var":"right_to_win.tech_overlap","cmp":"gte","value":3},{"op":"cmp","var":"right_to_win.brand_transferability","cmp":"gte","value":3}]}',
+  },
+  "market-screening-tam-growth": {
+    gate: "screening",
+    grade: "amber",
+    priority: 1,
+    expr: '{"op":"any_of","of":[{"op":"cmp","var":"market.tam","cmp":"lt","value":100000000000,"unit":"krw"},{"op":"cmp","var":"market.growth_rate","cmp":"lt","value":0.02,"unit":"ratio"}]}',
+  },
+  "market-pre-fs-tam-growth": {
+    gate: "pre_fs",
+    grade: "amber",
+    priority: 1,
+    expr: '{"op":"any_of","of":[{"op":"cmp","var":"market.tam","cmp":"lt","value":100000000000,"unit":"krw"},{"op":"cmp","var":"market.growth_rate","cmp":"lt","value":0.02,"unit":"ratio"}]}',
+  },
+  "market-dd-right-to-win-absent": {
+    gate: "dd",
+    grade: "amber",
+    priority: 6,
+    expr: '{"op":"all_of","of":[{"op":"cmp","var":"right_to_win.customer_overlap","cmp":"lt","value":2},{"op":"cmp","var":"right_to_win.tech_overlap","cmp":"lt","value":2},{"op":"cmp","var":"right_to_win.brand_transferability","cmp":"lt","value":2}]}',
+  },
   // risk — D-M-RISK-6/7 (D-M-RISK-4 layer 2: covenant Red = priority 5)
-  "risk-dd-covenant-breach": { gate: "dd", grade: "red", priority: 5, expr: '{"op":"count","var":"risk.covenants_breached","cmp":"gte","value":1}' },
-  "risk-dd-contingent-expected-value": { gate: "dd", grade: "amber", priority: 6, expr: '{"op":"cmp","var":"risk.contingent_expected_value","cmp":"gte","value":10000000000,"unit":"krw"}' },
-  "risk-dd-contingent-two-factor": { gate: "dd", grade: "amber", priority: 7, expr: '{"op":"all_of","of":[{"op":"cmp","var":"risk.contingent_max_amount","cmp":"gte","value":30000000000,"unit":"krw"},{"op":"cmp","var":"risk.contingent_max_probability","cmp":"gte","value":0.5,"unit":"ratio"}]}' },
-  "risk-dd-partner-sourcing": { gate: "pre_fs", grade: "amber", priority: 8, expr: '{"op":"all_of","of":[{"op":"count","var":"risk.partner_candidates_active","cmp":"lte","value":1},{"op":"in","var":"risk.partner_dependency_risk","values":["high"]}]}' },
+  "risk-dd-covenant-breach": {
+    gate: "dd",
+    grade: "red",
+    priority: 5,
+    expr: '{"op":"count","var":"risk.covenants_breached","cmp":"gte","value":1}',
+  },
+  "risk-dd-contingent-expected-value": {
+    gate: "dd",
+    grade: "amber",
+    priority: 6,
+    expr: '{"op":"cmp","var":"risk.contingent_expected_value","cmp":"gte","value":10000000000,"unit":"krw"}',
+  },
+  "risk-dd-contingent-two-factor": {
+    gate: "dd",
+    grade: "amber",
+    priority: 7,
+    expr: '{"op":"all_of","of":[{"op":"cmp","var":"risk.contingent_max_amount","cmp":"gte","value":30000000000,"unit":"krw"},{"op":"cmp","var":"risk.contingent_max_probability","cmp":"gte","value":0.5,"unit":"ratio"}]}',
+  },
+  "risk-dd-partner-sourcing": {
+    gate: "pre_fs",
+    grade: "amber",
+    priority: 8,
+    expr: '{"op":"all_of","of":[{"op":"count","var":"risk.partner_candidates_active","cmp":"lte","value":1},{"op":"in","var":"risk.partner_dependency_risk","values":["high"]}]}',
+  },
   // technical_execution — D-M-TE-8 rows 1–7
-  "tech-dd-trl-pre-validation": { gate: "dd", grade: "red", priority: 1, expr: '{"op":"in","var":"tech.trl_grade","values":["TRL1","TRL2","TRL3"]}' },
-  "tech-dd-trl-grade": { gate: "dd", grade: "amber", priority: 2, expr: '{"op":"in","var":"tech.trl_grade","values":["TRL4","TRL5"]}' },
-  "tech-dd-ip-disputed": { gate: "dd", grade: "red", priority: 3, expr: '{"op":"in","var":"tech.ip_ownership_status","values":["disputed"]}' },
-  "tech-dd-ip-clarity": { gate: "dd", grade: "amber", priority: 4, expr: '{"op":"any_of","of":[{"op":"in","var":"tech.ip_ownership_status","values":["owned_by_originator","licensed_in","jointly_owned"]},{"op":"is_null","var":"tech.ip_ownership_status"}]}' },
-  "tech-dd-cert-load-bearing-loss": { gate: "dd", grade: "red", priority: 5, expr: '{"op":"count","var":"cert.load_bearing_non_transferable_on_coc","cmp":"gte","value":1}' },
-  "tech-dd-cert-transferability": { gate: "dd", grade: "amber", priority: 6, expr: '{"op":"count","var":"cert.non_transferable_on_coc","cmp":"gte","value":1}' },
-  "tech-dd-permit-critical-path": { gate: "dd", grade: "amber", priority: 7, expr: '{"op":"any_of","of":[{"op":"cmp","var":"permit.critical_path_duration","cmp":"gt","value":18,"unit":"months"},{"op":"count","var":"permit.unresolved_on_critical_path","cmp":"gte","value":1}]}' },
+  "tech-dd-trl-pre-validation": {
+    gate: "dd",
+    grade: "red",
+    priority: 1,
+    expr: '{"op":"in","var":"tech.trl_grade","values":["TRL1","TRL2","TRL3"]}',
+  },
+  "tech-dd-trl-grade": {
+    gate: "dd",
+    grade: "amber",
+    priority: 2,
+    expr: '{"op":"in","var":"tech.trl_grade","values":["TRL4","TRL5"]}',
+  },
+  "tech-dd-ip-disputed": {
+    gate: "dd",
+    grade: "red",
+    priority: 3,
+    expr: '{"op":"in","var":"tech.ip_ownership_status","values":["disputed"]}',
+  },
+  "tech-dd-ip-clarity": {
+    gate: "dd",
+    grade: "amber",
+    priority: 4,
+    expr: '{"op":"any_of","of":[{"op":"in","var":"tech.ip_ownership_status","values":["owned_by_originator","licensed_in","jointly_owned"]},{"op":"is_null","var":"tech.ip_ownership_status"}]}',
+  },
+  "tech-dd-cert-load-bearing-loss": {
+    gate: "dd",
+    grade: "red",
+    priority: 5,
+    expr: '{"op":"count","var":"cert.load_bearing_non_transferable_on_coc","cmp":"gte","value":1}',
+  },
+  "tech-dd-cert-transferability": {
+    gate: "dd",
+    grade: "amber",
+    priority: 6,
+    expr: '{"op":"count","var":"cert.non_transferable_on_coc","cmp":"gte","value":1}',
+  },
+  "tech-dd-permit-critical-path": {
+    gate: "dd",
+    grade: "amber",
+    priority: 7,
+    expr: '{"op":"any_of","of":[{"op":"cmp","var":"permit.critical_path_duration","cmp":"gt","value":18,"unit":"months"},{"op":"count","var":"permit.unresolved_on_critical_path","cmp":"gte","value":1}]}',
+  },
 };
 
 const NEW_RULE_KEYS = new Set([
@@ -120,7 +291,9 @@ interface RuleRow {
 
 function ruleRow(ruleKey: string): RuleRow {
   return db
-    .query("SELECT id, rule_key, version, stage_gate, dimension, grade, condition_expr, priority, enabled, policy_id, thresholds_source FROM rag_rule WHERE rule_key = ?")
+    .query(
+      "SELECT id, rule_key, version, stage_gate, dimension, grade, condition_expr, priority, enabled, policy_id, thresholds_source FROM rag_rule WHERE rule_key = ?",
+    )
     .get(ruleKey) as never;
 }
 
@@ -130,7 +303,13 @@ function ruleRow(ruleKey: string): RuleRow {
 let linkTargetSeq = 0;
 function freshLinkTarget(): string {
   const id = ulid();
-  db.run("INSERT INTO md_industry (id, ksic_code, name_ko, name_en, created_at) VALUES (?,?,?,?,?)", [id, `91${String(++linkTargetSeq).padStart(3, "0")}`, "링크 대상 업종", "Link target industry", NOW]);
+  db.run("INSERT INTO md_industry (id, ksic_code, name_ko, name_en, created_at) VALUES (?,?,?,?,?)", [
+    id,
+    `91${String(++linkTargetSeq).padStart(3, "0")}`,
+    "링크 대상 업종",
+    "Link target industry",
+    NOW,
+  ]);
   return id;
 }
 
@@ -148,10 +327,24 @@ function insertPartner(opts: { dependencyRisk?: string | null; status?: string }
   );
 }
 
-function insertDdFinding(opts: { trl?: string | null; ipStatus?: string | null; rbdSource?: string | null; category?: string }): void {
+function insertDdFinding(opts: {
+  trl?: string | null;
+  ipStatus?: string | null;
+  rbdSource?: string | null;
+  category?: string;
+}): void {
   db.run(
     "INSERT INTO dd_finding (id, project_id, category, description, trl_grade, ip_ownership_status, rbd_source, created_at) VALUES (?,?,?,?,?,?,?,?)",
-    [ulid(), projectId, opts.category ?? "technical", "Test finding", opts.trl ?? null, opts.ipStatus ?? null, opts.rbdSource ?? null, NOW],
+    [
+      ulid(),
+      projectId,
+      opts.category ?? "technical",
+      "Test finding",
+      opts.trl ?? null,
+      opts.ipStatus ?? null,
+      opts.rbdSource ?? null,
+      NOW,
+    ],
   );
 }
 
@@ -174,7 +367,15 @@ function tableColumns(table: string): { name: string; type: string; notnull: num
 }
 
 function indexExists(table: string, indexName: string): boolean {
-  return (db.query(`SELECT COUNT(*) AS c FROM sqlite_master WHERE type = 'index' AND tbl_name = '${table}' AND name = '${indexName}'`).get() as { c: number }).c === 1;
+  return (
+    (
+      db
+        .query(
+          `SELECT COUNT(*) AS c FROM sqlite_master WHERE type = 'index' AND tbl_name = '${table}' AND name = '${indexName}'`,
+        )
+        .get() as { c: number }
+    ).c === 1
+  );
 }
 
 /** The 0017 walker, reused verbatim in shape — value slots only. */
@@ -204,11 +405,27 @@ beforeAll(() => {
   db = getDb(TEST_DB_PATH);
 
   projectId = ulid();
-  db.run("INSERT INTO md_project (id, project_no, created_at) VALUES (?,?,?)", [projectId, `NP-${projectId.slice(-6)}`, NOW]);
+  db.run("INSERT INTO md_project (id, project_no, created_at) VALUES (?,?,?)", [
+    projectId,
+    `NP-${projectId.slice(-6)}`,
+    NOW,
+  ]);
   industryA = ulid();
   industryB = ulid();
-  db.run("INSERT INTO md_industry (id, ksic_code, name_ko, name_en, created_at) VALUES (?,?,?,?,?)", [industryA, "30110", "선박용 엔진", "Marine engines", NOW]);
-  db.run("INSERT INTO md_industry (id, ksic_code, name_ko, name_en, created_at) VALUES (?,?,?,?,?)", [industryB, "31111", "조선업", "Shipbuilding", NOW]);
+  db.run("INSERT INTO md_industry (id, ksic_code, name_ko, name_en, created_at) VALUES (?,?,?,?,?)", [
+    industryA,
+    "30110",
+    "선박용 엔진",
+    "Marine engines",
+    NOW,
+  ]);
+  db.run("INSERT INTO md_industry (id, ksic_code, name_ko, name_en, created_at) VALUES (?,?,?,?,?)", [
+    industryB,
+    "31111",
+    "조선업",
+    "Shipbuilding",
+    NOW,
+  ]);
 });
 
 afterAll(() => {
@@ -238,7 +455,10 @@ describe("rebuild: shape preservation", () => {
 
   test("every rebuilt table keeps the exact 0011/0012 column list (order included)", () => {
     for (const [table, cols] of Object.entries(TABLE_COLUMNS)) {
-      expect(tableColumns(table).map((c) => c.name), table).toEqual(cols);
+      expect(
+        tableColumns(table).map((c) => c.name),
+        table,
+      ).toEqual(cols);
     }
   });
 
@@ -252,35 +472,88 @@ describe("rebuild: shape preservation", () => {
     // value_chain_link.direction (0011)
     expect(() => insertValueChainLink(null)).not.toThrow();
     expect(() =>
-      db.run("INSERT INTO value_chain_link (id, project_id, from_industry_id, to_industry_id, direction, assessed_at) VALUES (?,?,?,?,?,?)", [ulid(), projectId, industryA, freshLinkTarget(), "sideways", NOW]),
+      db.run(
+        "INSERT INTO value_chain_link (id, project_id, from_industry_id, to_industry_id, direction, assessed_at) VALUES (?,?,?,?,?,?)",
+        [ulid(), projectId, industryA, freshLinkTarget(), "sideways", NOW],
+      ),
     ).toThrow(/CHECK constraint failed/);
     // dd_finding rbd_source CHECK + the category/rbd table-level CHECK (0011)
     expect(() => insertDdFinding({ rbdSource: "internal_only", category: "rbd" })).not.toThrow();
     expect(() => insertDdFinding({ rbdSource: "teleported", category: "rbd" })).toThrow(/CHECK constraint failed/);
     expect(() => insertDdFinding({ category: "rbd" })).toThrow(/CHECK constraint failed/); // rbd without rbd_source
     // certification transferability_basis + load_bearing CHECKs (0012)
-    expect(() => db.run("INSERT INTO certification (id, project_id, name, transferability_basis) VALUES (?,?,?,?)", [ulid(), projectId, "C", "verified"])).not.toThrow();
-    expect(() => db.run("INSERT INTO certification (id, project_id, name, transferability_basis) VALUES (?,?,?,?)", [ulid(), projectId, "C", "guessed"])).toThrow(/CHECK constraint failed/);
-    expect(() => db.run("INSERT INTO certification (id, project_id, name, load_bearing) VALUES (?,?,?,?)", [ulid(), projectId, "C", 2])).toThrow(/CHECK constraint failed/);
+    expect(() =>
+      db.run("INSERT INTO certification (id, project_id, name, transferability_basis) VALUES (?,?,?,?)", [
+        ulid(),
+        projectId,
+        "C",
+        "verified",
+      ]),
+    ).not.toThrow();
+    expect(() =>
+      db.run("INSERT INTO certification (id, project_id, name, transferability_basis) VALUES (?,?,?,?)", [
+        ulid(),
+        projectId,
+        "C",
+        "guessed",
+      ]),
+    ).toThrow(/CHECK constraint failed/);
+    expect(() =>
+      db.run("INSERT INTO certification (id, project_id, name, load_bearing) VALUES (?,?,?,?)", [
+        ulid(),
+        projectId,
+        "C",
+        2,
+      ]),
+    ).toThrow(/CHECK constraint failed/);
   });
 
   test("the FK graph survived — foreign_key_check is empty and child tables still enforce", () => {
     expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
     // jv_term -> rebuilt partner_candidate
     const partnerId = ulid();
-    db.run("INSERT INTO partner_candidate (id, project_id, name, partner_type) VALUES (?,?,?,?)", [partnerId, projectId, "JV Partner", "supplier"]);
-    db.run("INSERT INTO jv_term (id, project_id, partner_id, equity_split) VALUES (?,?,?,?)", [ulid(), projectId, partnerId, "50:50"]);
-    expect(() => db.run("INSERT INTO jv_term (id, project_id, partner_id) VALUES (?,?,?)", [ulid(), projectId, "01NOSUCHPARTNER000000001"])).toThrow(/FOREIGN KEY constraint failed/);
+    db.run("INSERT INTO partner_candidate (id, project_id, name, partner_type) VALUES (?,?,?,?)", [
+      partnerId,
+      projectId,
+      "JV Partner",
+      "supplier",
+    ]);
+    db.run("INSERT INTO jv_term (id, project_id, partner_id, equity_split) VALUES (?,?,?,?)", [
+      ulid(),
+      projectId,
+      partnerId,
+      "50:50",
+    ]);
+    expect(() =>
+      db.run("INSERT INTO jv_term (id, project_id, partner_id) VALUES (?,?,?)", [
+        ulid(),
+        projectId,
+        "01NOSUCHPARTNER000000001",
+      ]),
+    ).toThrow(/FOREIGN KEY constraint failed/);
     // permit_edge -> rebuilt permit
     const permitId = ulid();
     db.run("INSERT INTO permit (id, project_id, name) VALUES (?,?,?)", [permitId, projectId, "P"]);
     db.run("INSERT INTO permit_edge (from_permit_id, to_permit_id) VALUES (?,?)", [permitId, permitId]);
-    expect(() => db.run("INSERT INTO permit_edge (from_permit_id, to_permit_id) VALUES (?,?)", [permitId, "01NOSUCHPERMIT0000000001"])).toThrow(/FOREIGN KEY constraint failed/);
+    expect(() =>
+      db.run("INSERT INTO permit_edge (from_permit_id, to_permit_id) VALUES (?,?)", [
+        permitId,
+        "01NOSUCHPERMIT0000000001",
+      ]),
+    ).toThrow(/FOREIGN KEY constraint failed/);
     // certification_edge -> rebuilt certification
     const certId = ulid();
     db.run("INSERT INTO certification (id, project_id, name) VALUES (?,?,?)", [certId, projectId, "C2"]);
-    db.run("INSERT INTO certification_edge (from_certification_id, to_certification_id) VALUES (?,?)", [certId, certId]);
-    expect(() => db.run("INSERT INTO certification_edge (from_certification_id, to_certification_id) VALUES (?,?)", [certId, "01NOSUCHCERT00000000001"])).toThrow(/FOREIGN KEY constraint failed/);
+    db.run("INSERT INTO certification_edge (from_certification_id, to_certification_id) VALUES (?,?)", [
+      certId,
+      certId,
+    ]);
+    expect(() =>
+      db.run("INSERT INTO certification_edge (from_certification_id, to_certification_id) VALUES (?,?)", [
+        certId,
+        "01NOSUCHCERT00000000001",
+      ]),
+    ).toThrow(/FOREIGN KEY constraint failed/);
   });
 });
 
@@ -304,8 +577,15 @@ describe("new CHECK enums", () => {
     }
     expect(() => insertPartner({ status: "married" })).toThrow(/CHECK constraint failed/);
     // the default survives the rebuild (a longlist entry, not the active set)
-    db.run("INSERT INTO partner_candidate (id, project_id, name, partner_type) VALUES (?,?,?,?)", [ulid(), projectId, "Defaults", "supplier"]);
-    const defaulted = db.query("SELECT status FROM partner_candidate WHERE name = 'Defaults'").get() as { status: string };
+    db.run("INSERT INTO partner_candidate (id, project_id, name, partner_type) VALUES (?,?,?,?)", [
+      ulid(),
+      projectId,
+      "Defaults",
+      "supplier",
+    ]);
+    const defaulted = db.query("SELECT status FROM partner_candidate WHERE name = 'Defaults'").get() as {
+      status: string;
+    };
     expect(defaulted.status).toBe("sourcing");
     for (const risk of ["high", "medium", "low", "none"]) {
       expect(() => insertPartner({ dependencyRisk: risk }), risk).not.toThrow();
@@ -359,8 +639,17 @@ describe("new CHECK enums", () => {
 describe("evidence_var seed (D-M-TE-8)", () => {
   test("cert.load_bearing_non_transferable_on_coc is seeded with the record's exact attributes", () => {
     const row = db
-      .query("SELECT var_key, value_type, unit, source_kind, requires_evidence_ref, created_at FROM evidence_var WHERE var_key = 'cert.load_bearing_non_transferable_on_coc'")
-      .get() as { var_key: string; value_type: string; unit: string; source_kind: string; requires_evidence_ref: number; created_at: string };
+      .query(
+        "SELECT var_key, value_type, unit, source_kind, requires_evidence_ref, created_at FROM evidence_var WHERE var_key = 'cert.load_bearing_non_transferable_on_coc'",
+      )
+      .get() as {
+      var_key: string;
+      value_type: string;
+      unit: string;
+      source_kind: string;
+      requires_evidence_ref: number;
+      created_at: string;
+    };
     expect(row).toMatchObject({
       var_key: "cert.load_bearing_non_transferable_on_coc",
       value_type: "number",
@@ -374,7 +663,11 @@ describe("evidence_var seed (D-M-TE-8)", () => {
   test("the cert.% prefix holds the two count vars this migration seeded — plus ADR-0064's tripwire additions", () => {
     // 0027 (ADR-0064) added two more cert.% tripwires under the shared
     // prefix; this file pins its OWN seeds exactly and acknowledges the rest.
-    const keys = (db.query("SELECT var_key FROM evidence_var WHERE var_key LIKE 'cert.%' ORDER BY var_key").all() as { var_key: string }[]).map((r) => r.var_key);
+    const keys = (
+      db.query("SELECT var_key FROM evidence_var WHERE var_key LIKE 'cert.%' ORDER BY var_key").all() as {
+        var_key: string;
+      }[]
+    ).map((r) => r.var_key);
     expect(keys).toEqual([
       "cert.load_bearing_non_transferable_on_coc",
       "cert.load_bearing_unconfirmed",
@@ -400,7 +693,9 @@ describe("rag_rule finalization — the three records' mapping tables", () => {
 
   test("dimension assignment: market×8, technical_execution×7, risk×4", () => {
     const rows = db
-      .query("SELECT dimension, COUNT(*) AS c FROM rag_rule WHERE dimension IN ('market','technical_execution','risk') GROUP BY dimension")
+      .query(
+        "SELECT dimension, COUNT(*) AS c FROM rag_rule WHERE dimension IN ('market','technical_execution','risk') GROUP BY dimension",
+      )
       .all() as { dimension: string; c: number }[];
     expect(Object.fromEntries(rows.map((r) => [r.dimension, r.c]))).toEqual({
       market: 8,
@@ -413,10 +708,25 @@ describe("rag_rule finalization — the three records' mapping tables", () => {
     for (const ruleKey of NEW_RULE_KEYS) {
       expect(ruleRow(ruleKey).id, ruleKey).toBe(`rule-0019-${ruleKey}`);
     }
-    for (const ruleKey of ["market-dd-bargaining-power", "market-dd-competitive-demerit", "market-dd-switching-cost", "market-dd-tam-growth", "market-dd-right-to-win"]) {
+    for (const ruleKey of [
+      "market-dd-bargaining-power",
+      "market-dd-competitive-demerit",
+      "market-dd-switching-cost",
+      "market-dd-tam-growth",
+      "market-dd-right-to-win",
+    ]) {
       expect(ruleRow(ruleKey).id, ruleKey).toMatch(/^rule-0017-/);
     }
-    for (const ruleKey of ["risk-dd-covenant-breach", "risk-dd-contingent-expected-value", "risk-dd-contingent-two-factor", "risk-dd-partner-sourcing", "tech-dd-trl-grade", "tech-dd-ip-clarity", "tech-dd-cert-transferability", "tech-dd-permit-critical-path"]) {
+    for (const ruleKey of [
+      "risk-dd-covenant-breach",
+      "risk-dd-contingent-expected-value",
+      "risk-dd-contingent-two-factor",
+      "risk-dd-partner-sourcing",
+      "tech-dd-trl-grade",
+      "tech-dd-ip-clarity",
+      "tech-dd-cert-transferability",
+      "tech-dd-permit-critical-path",
+    ]) {
       expect(ruleRow(ruleKey).id, ruleKey).toMatch(/^rule-0018-/);
     }
   });
@@ -437,13 +747,19 @@ describe("rag_rule finalization — the three records' mapping tables", () => {
   });
 
   test("the re-graded green right-to-win still cannot be enabled without the anchors (Decision 9 cap holds)", () => {
-    expect(() =>
-      db.run("UPDATE rag_rule SET enabled = 1 WHERE rule_key = 'market-dd-right-to-win'"),
-    ).toThrow(/CHECK constraint failed/);
+    expect(() => db.run("UPDATE rag_rule SET enabled = 1 WHERE rule_key = 'market-dd-right-to-win'")).toThrow(
+      /CHECK constraint failed/,
+    );
   });
 
   test("no _threshold_placeholder remains anywhere in rag_rule", () => {
-    expect((db.query("SELECT COUNT(*) AS c FROM rag_rule WHERE condition_expr LIKE '%_threshold_placeholder%'").get() as { c: number }).c).toBe(0);
+    expect(
+      (
+        db.query("SELECT COUNT(*) AS c FROM rag_rule WHERE condition_expr LIKE '%_threshold_placeholder%'").get() as {
+          c: number;
+        }
+      ).c,
+    ).toBe(0);
     for (const ruleKey of Object.keys(FINAL_RULES)) {
       expect(countPlaceholderLeaves(parsePredicate(JSON.parse(ruleRow(ruleKey).condition_expr))), ruleKey).toBe(0);
     }
@@ -465,7 +781,9 @@ describe("condition_expr parseability and join wiring", () => {
     for (const ruleKey of NEW_RULE_KEYS) {
       const row = ruleRow(ruleKey);
       const joined = new Set(
-        (db.query("SELECT var_key FROM rag_rule_variable WHERE rule_id = ?").all(row.id) as { var_key: string }[]).map((r) => r.var_key),
+        (db.query("SELECT var_key FROM rag_rule_variable WHERE rule_id = ?").all(row.id) as { var_key: string }[]).map(
+          (r) => r.var_key,
+        ),
       );
       const parsed = collectPredicateVars(parsePredicate(JSON.parse(row.condition_expr)));
       expect([...joined].sort(), ruleKey).toEqual([...parsed].sort());
@@ -473,7 +791,9 @@ describe("condition_expr parseability and join wiring", () => {
   });
 
   test("the record-mandated var references are all registered vars (FK holds; asserted anyway)", () => {
-    const seeded = new Set((db.query("SELECT var_key FROM evidence_var").all() as { var_key: string }[]).map((r) => r.var_key));
+    const seeded = new Set(
+      (db.query("SELECT var_key FROM evidence_var").all() as { var_key: string }[]).map((r) => r.var_key),
+    );
     for (const ruleKey of Object.keys(FINAL_RULES)) {
       const row = ruleRow(ruleKey);
       for (const v of collectPredicateVars(parsePredicate(JSON.parse(row.condition_expr)))) {
@@ -483,15 +803,19 @@ describe("condition_expr parseability and join wiring", () => {
   });
 
   test("market.growth_rate is wired to exactly the four tam-growth/demerit rules after the two gate-split rows", () => {
-    const rules = (db
-      .query("SELECT rule_id FROM rag_rule_variable WHERE var_key = 'market.growth_rate'")
-      .all() as { rule_id: string }[]).map((r) => r.rule_id);
-    expect(rules.sort()).toEqual([
-      "rule-0017-market-dd-competitive-demerit",
-      "rule-0017-market-dd-tam-growth",
-      "rule-0019-market-pre-fs-tam-growth",
-      "rule-0019-market-screening-tam-growth",
-    ].sort());
+    const rules = (
+      db.query("SELECT rule_id FROM rag_rule_variable WHERE var_key = 'market.growth_rate'").all() as {
+        rule_id: string;
+      }[]
+    ).map((r) => r.rule_id);
+    expect(rules.sort()).toEqual(
+      [
+        "rule-0017-market-dd-competitive-demerit",
+        "rule-0017-market-dd-tam-growth",
+        "rule-0019-market-pre-fs-tam-growth",
+        "rule-0019-market-screening-tam-growth",
+      ].sort(),
+    );
   });
 });
 
@@ -506,9 +830,17 @@ describe("migration idempotence", () => {
     expect(skipped).toContain("0019_enum_constraints_and_rule_finalization.sql");
     expect(skipped.length).toBe(readdirSync(MIGRATIONS_DIR).filter((f) => f.endsWith(".sql")).length);
 
-    expect((db.query("SELECT COUNT(*) AS c FROM rag_rule WHERE dimension IN ('market','technical_execution','risk')").get() as { c: number }).c).toBe(19);
+    expect(
+      (
+        db
+          .query("SELECT COUNT(*) AS c FROM rag_rule WHERE dimension IN ('market','technical_execution','risk')")
+          .get() as { c: number }
+      ).c,
+    ).toBe(19);
     // 0022 (PR-9) activated 18 rows; right-to-win stays disabled under the cap
     expect((db.query("SELECT COUNT(*) AS c FROM rag_rule WHERE enabled = 1").get() as { c: number }).c).toBe(18);
-    expect((db.query("SELECT COUNT(*) AS c FROM evidence_var WHERE var_key LIKE 'cert.%'").get() as { c: number }).c).toBe(4); // 0018+0019's two, + ADR-0064's two tripwires (0027)
+    expect(
+      (db.query("SELECT COUNT(*) AS c FROM evidence_var WHERE var_key LIKE 'cert.%'").get() as { c: number }).c,
+    ).toBe(4); // 0018+0019's two, + ADR-0064's two tripwires (0027)
   });
 });

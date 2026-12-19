@@ -28,6 +28,7 @@ import {
 } from "../../../db/lib/fsc-bond-evidence.ts";
 import { seoulToday } from "../../../db/lib/iso-date.ts";
 import { loadPipelineKeys } from "../../../scripts/lib/env-keys.ts";
+import { assertIntegrationAllowed } from "./training/profile.ts";
 
 export class FscKeyMissingError extends Error {
   constructor() {
@@ -85,6 +86,7 @@ export async function fetchBondEvidence(
   now: Date = new Date(),
   deps: FscBondDeps = DEFAULT_FSC_DEPS,
 ): Promise<BondEvidence> {
+  assertIntegrationAllowed();
   loadPipelineKeys();
   const rawKey = process.env.DATA_GO_KR_API_KEY?.trim();
   if (!rawKey) throw new FscKeyMissingError();

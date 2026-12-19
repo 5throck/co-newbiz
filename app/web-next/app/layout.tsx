@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { NextIntlClientProvider } from "next-intl";
+import type { CSSProperties } from "react";
 import { getLocale, getMessages, getTranslations } from "next-intl/server";
-import { defaultLocale, isLocale, localeDirection } from "../i18n/config.ts";
+import { defaultLocale, getLocaleEntry, intlTag, isLocale, localeDirection, typographyStyle } from "../i18n/config.ts";
 import { AuthProvider } from "../lib/auth-client.tsx";
 import { GlossaryProvider } from "../lib/glossary-provider.tsx";
 import { ToastProvider } from "../components/ui.tsx";
@@ -25,15 +26,28 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
+// Registry typography hints (design 2026-12-19-multilingual-coverage §11.4) are
+// applied inline on <html> from i18n/locales.json: font stack via --font-sans,
+// line-break/word-break per script. Korean keeps its existing keep-all prose rules.
+
 // Pre-paint theme restore: light is the default; a stored dark preference is
 // applied before first paint to avoid a flash. Keep in sync with
 // components/ThemeToggle.tsx ("cn-theme" localStorage key).
 const THEME_INIT = `(function(){try{var t=localStorage.getItem("cn-theme");if(t==="dark"||t==="light"){document.documentElement.dataset.theme=t;}}catch(e){}})();`;
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
-  const locale = await getLocale();
+  const resolved = await getLocale();
+  const locale = isLocale(resolved) ? resolved : defaultLocale;
+  const entry = getLocaleEntry(locale);
+  const style = typographyStyle(locale) as CSSProperties;
   return (
-    <html lang={locale} dir={localeDirection(isLocale(locale) ? locale : defaultLocale)} suppressHydrationWarning>
+    <html
+      lang={entry?.intlTag ?? intlTag(locale)}
+      dir={localeDirection(locale)}
+      data-locale={locale}
+      style={Object.keys(style).length > 0 ? style : undefined}
+      suppressHydrationWarning
+    >
       <head>
         {/* biome-ignore lint/security/noDangerouslySetInnerHtml: THEME_INIT is a static module constant with no interpolation or user input */}
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT }} />

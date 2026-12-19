@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-// @version 1.1.0
+// @version 1.2.0
 /**
  * Backfill Korean source rows into localized_content for existing immutable
  * versions (ADR-0230 / design 2026-12-16-llm-output-locale §7.7, §12 row 10).
@@ -17,6 +17,11 @@
  * written by the committee write path) are excluded from the default backfill
  * and refused with a clear message when passed explicitly, so the preconditions
  * no longer demand a non-existent backing table.
+ * v1.2.0 (2026-12-19, ADR-0236 / design 2026-12-19-multilingual-coverage §7.2):
+ * manifest entity types with `storage: "table_row"` (row-backed S1–S12 tables
+ * added by the manifest expansion) are likewise excluded from the default
+ * version-payload backfill and refused explicitly when requested; the default
+ * set remains the five immutable version tables.
  *
  * - For every table-backed manifest entity type (currently market_sizing_version), scans existing rows and
  *   extracts manifest fields via localizedFields() plus legacy pre-PR-7 prose via
@@ -59,7 +64,7 @@ import {
 import { sha256Hex } from "../../app/web-next/lib/localization/source-writes.ts";
 import { runBackup } from "./backup.ts";
 
-export const SCRIPT_VERSION = "1.1.0";
+export const SCRIPT_VERSION = "1.2.0";
 export const BACKFILL_LOCALE = "ko";
 export const BACKFILL_CREATED_BY = "backfill:llm-output-locale";
 export const BACKFILL_ACTOR = "script:backfill-localized-source";
@@ -187,9 +192,15 @@ export function backfillEntityTypes(entityType?: string): string[] {
     .sort();
   if (entityType === undefined) return all;
   if (!all.includes(entityType)) {
-    if (LOCALIZATION_MANIFEST[entityType]?.storage === "inline") {
+    const storage = LOCALIZATION_MANIFEST[entityType]?.storage;
+    if (storage === "inline") {
       throw new BackfillPreconditionError(
         `manifest entity type '${entityType}' is stored inline (process_run.meta_json) and is not backfilled by this script`,
+      );
+    }
+    if (storage === "table_row") {
+      throw new BackfillPreconditionError(
+        `manifest entity type '${entityType}' is a row-backed table entity and is not backfilled by the version-payload script`,
       );
     }
     throw new BackfillPreconditionError(`unknown manifest entity type '${entityType}'`);

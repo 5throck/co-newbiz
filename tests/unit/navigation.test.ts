@@ -148,6 +148,7 @@ describe("navigation SSOT (ADR-0105)", () => {
     expect(ADMIN_NAV.map((i: { href: string }) => i.href)).toEqual([
       "/admin",
       "/admin/users",
+      "/admin/training",
       "/admin/audit",
       "/admin/data-sources",
       "/admin/source-domains",

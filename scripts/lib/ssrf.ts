@@ -57,6 +57,7 @@ import * as net from "node:net";
 import * as URL from "node:url";
 import * as http from "node:http";
 import * as https from "node:https";
+import { assertIntegrationAllowed } from "../../db/lib/deployment-profile.ts";
 
 // ============================================================================
 // CONSTANTS
@@ -310,6 +311,8 @@ export async function fetchPinned(
   portOverride?: number,
   init: SafeFetchInit = {},
 ): Promise<Response> {
+  // Design §9.2: no direct pinned HTTP call in the training profile either.
+  assertIntegrationAllowed();
   const parsed = new URL.URL(targetUrl);
   const isHttps = parsed.protocol === "https:";
   const requestFn = isHttps ? https.request : http.request;
@@ -414,6 +417,8 @@ export async function fetchPinned(
  * @throws {SSRFBlockedError} if validateUrl() rejects the target.
  */
 export async function safeFetch(targetUrl: string, init: SafeFetchInit = {}): Promise<Response> {
+  // Design §9.2: fail closed before DNS resolution or any network activity.
+  assertIntegrationAllowed();
   resolveSafeHeaders(init.headers); // fail fast, before any DNS/network
   const check = await validateUrl(targetUrl);
   if (!check.allowed) {

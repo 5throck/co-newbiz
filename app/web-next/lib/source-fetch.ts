@@ -28,6 +28,7 @@ import {
   stripControlChars,
   type Transport,
 } from "./safe-fetch-text.ts";
+import { isTrainingProfile } from "./training/profile.ts";
 
 export const SOURCE_FETCH_USER_AGENT =
   "co-newbiz-source-fetcher/1.0 (+S1 source research; public pages only; respects robots.txt)";
@@ -60,7 +61,8 @@ export type SourceFetchFailureReason =
   | "pdf_extractor_unavailable"
   | "pdf_text_empty"
   | "pdf_extract_failed"
-  | "connection_failed";
+  | "connection_failed"
+  | "training_blocked";
 
 export interface SourceLink {
   href: string;
@@ -572,6 +574,8 @@ export async function fetchSource(url: string, deps: SourceFetchDeps = {}): Prom
   if (typeof url !== "string" || !isAllowedUrlShape(url)) {
     return failedResult(url, fetchedAt, "invalid_url");
   }
+  // Design §9.2: fail closed with training_blocked before DNS/network activity.
+  if (isTrainingProfile()) return failedResult(url, fetchedAt, "training_blocked");
   const validate = deps.validate ?? validateUrl;
   const transport = deps.transport ?? defaultTransport;
   const maxRedirects = deps.maxRedirects ?? MAX_REDIRECTS;

@@ -28,7 +28,7 @@ import * as yaml from "js-yaml";
 // app/web-next/node_modules only; a path import is the established pattern
 // (tests/scenarios/_support/browser.ts resolves axe-core the same way).
 import { IntlMessageFormat } from "../../app/web-next/node_modules/intl-messageformat";
-import { locales, masterLocale } from "../../app/web-next/i18n/config.ts";
+import { defaultLocaleConfig, locales, masterLocale } from "../../app/web-next/i18n/config.ts";
 
 type Catalog = Record<string, unknown>;
 
@@ -213,29 +213,35 @@ const catalogs = new Map<string, Catalog>(
 );
 
 describe("i18n audit (skills/i18n-audit, project-runnable form)", () => {
-  test("step 1+2 — every declared locale's key tree exactly mirrors the master", () => {
+  test("step 1+2 — active locales mirror the master key tree; preview locales are subsets", () => {
     expect(locales.length).toBeGreaterThanOrEqual(2);
     const masterKeys = leaves(master)
       .map(([k]) => k)
       .sort();
     for (const [locale, catalog] of catalogs) {
-      expect(
-        leaves(catalog)
-          .map(([k]) => k)
-          .sort(),
-        `locales/${locale}.json key tree`,
-      ).toEqual(masterKeys);
+      const keys = leaves(catalog)
+        .map(([k]) => k)
+        .sort();
+      const active = defaultLocaleConfig.isActiveLocale(locale);
+      if (active) {
+        expect(keys, `locales/${locale}.json key tree`).toEqual(masterKeys);
+      } else {
+        // Preview subset rule (design §4.1.1 / §4.5): missing keys are allowed,
+        // every present key must exist in the master tree.
+        const extra = keys.filter((key) => !masterKeys.includes(key));
+        expect(extra, `locales/${locale}.json extra keys`).toEqual([]);
+      }
     }
   });
 
-  test("ICU param parity — every locale's {param} set per key equals the master's", () => {
+  test("ICU param parity — every present locale value's {param} set per key equals the master's", () => {
     const masterParams = new Map(leaves(master).map(([k, v]) => [k, icuParams(v)]));
-    for (const [key, params] of [...masterParams.entries()].sort(([a], [b]) => a.localeCompare(b))) {
-      const expected = [...params].sort().join(",");
+    for (const key of masterParams.keys()) {
+      const expected = [...(masterParams.get(key) ?? [])].sort().join(",");
       for (const [locale, catalog] of catalogs) {
-        const actual = icuParams(dotValue(catalog, key) as string)
-          .sort()
-          .join(",");
+        const value = dotValue(catalog, key);
+        if (typeof value !== "string") continue; // missing preview key allowed
+        const actual = icuParams(value).sort().join(",");
         expect(actual, `${locale}.${key}`).toBe(expected);
       }
     }

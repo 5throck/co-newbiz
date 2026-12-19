@@ -73,7 +73,7 @@ describe("locale jargon lint (real tree, F-17)", () => {
   test("scanLocales over app/web-next/locales finds zero jargon honoring the allowlist", () => {
     const result = lintLocaleJargon();
     expect(result.allowlistErrors).toEqual([]);
-    expect(result.scannedLocales).toEqual(["en", "ko"]);
+    expect(result.scannedLocales).toEqual(["en", "ja", "ko"]);
     if (result.findings.length > 0) {
       // Fail with the findings visible — an opaque [] mismatch is unreadable.
       console.error(
