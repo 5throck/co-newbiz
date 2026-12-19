@@ -373,7 +373,7 @@
 | route-audit-scan.ts | 1.0.1 | scripts/route-audit-scan.ts | fs, path |
 | run-job.ts | 1.1.0 | scripts/co-newbiz/run-job.ts | path |
 | run.ts | 1.1.0 | scripts/eval/run.ts | child_process, fs, path |
-| runbook-validate.ts | 1.0.0 | scripts/co-newbiz/runbook-validate.ts | fs, js-yaml, path |
+| runbook-validate.ts | 1.1.0 | scripts/co-newbiz/runbook-validate.ts | fs, js-yaml, path |
 | s5-staffing-check.ts | 1.0.0 | scripts/co-newbiz/s5-staffing-check.ts | util |
 | s8-compare.ts | 1.1.0 | scripts/co-newbiz/s8-compare.ts | util |
 | scaffold-handbook.ts | 1.4.0 | scripts/handbook/scaffold-handbook.ts | fs, path |

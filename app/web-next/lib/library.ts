@@ -2,6 +2,7 @@
 // Source documents still live under policies/, procedures/, checklists/, docs/,
 // and templates/. The generated module keeps server routes from performing broad
 // filesystem traversal during `next build` NFT tracing.
+import { localeEntries, type Locale } from "../i18n/config.ts";
 import {
   LIBRARY_BROWNFIELD_WORKSPACE_OVERLAY,
   LIBRARY_CHECKLIST_ITEMS,
@@ -32,12 +33,20 @@ export interface LibraryDocSummary {
   version?: string;
   owner_agent?: string;
   item_count?: number;
-  // 단일 파일 문서는 그 내용 언어를, md 문서는 ko/en 페어 중 자기 파일의 언어를 표시한다.
-  lang: "en" | "ko";
+  // 문서 내용의 언어(제목 언어가 아니다) — Locale is an open registry-validated
+  // string, not a closed ko/en union (ADR-0230 decision 1); the library's
+  // language filter derives its options from the registry.
+  lang: Locale;
 }
 
 export interface LibraryDocContent extends LibraryDocSummary {
   content: string;
+}
+
+export interface LibraryCounterpart {
+  id: string;
+  lang: Locale;
+  title: string;
 }
 
 const CATEGORIES: LibraryCategory[] = [
@@ -59,6 +68,68 @@ export function listLibrary(): LibraryDocSummary[] {
 
 export function getLibraryDoc(id: string): LibraryDocContent | null {
   return LIBRARY_CONTENT[id] ?? null;
+}
+
+const COUNTERPART_LINE = /^counterpart:\s*(\S+)\s*$/m;
+let counterpartGraphCache: Map<string, Set<string>> | null = null;
+
+function resolveCounterpartFile(file: string, counterpart: string): string {
+  const slash = file.lastIndexOf("/");
+  return (slash >= 0 ? file.slice(0, slash + 1) : "") + counterpart;
+}
+
+/** Undirected counterpart graph built from each doc's frontmatter
+ * `counterpart:` filename. A 3-locale pair family (en↔ko, ja→en) becomes one
+ * connected component, so every counterpart is reachable without hardcoded
+ * per-locale branches. */
+function counterpartGraph(): Map<string, Set<string>> {
+  if (counterpartGraphCache) return counterpartGraphCache;
+  const idByFile = new Map<string, string>();
+  for (const [id, doc] of Object.entries(LIBRARY_CONTENT)) idByFile.set(doc.file, id);
+  const graph = new Map<string, Set<string>>();
+  const connect = (a: string, b: string): void => {
+    if (a === b) return;
+    if (!graph.has(a)) graph.set(a, new Set());
+    if (!graph.has(b)) graph.set(b, new Set());
+    graph.get(a)?.add(b);
+    graph.get(b)?.add(a);
+  };
+  for (const [id, doc] of Object.entries(LIBRARY_CONTENT)) {
+    const counterpart = doc.content.match(COUNTERPART_LINE)?.[1];
+    if (!counterpart) continue;
+    const targetId = idByFile.get(resolveCounterpartFile(doc.file, counterpart));
+    if (targetId) connect(id, targetId);
+  }
+  counterpartGraphCache = graph;
+  return graph;
+}
+
+/** All other locale versions in the same counterpart family, in registry order. */
+export function getLibraryCounterparts(docId: string): LibraryCounterpart[] {
+  if (!Object.hasOwn(LIBRARY_CONTENT, docId)) return [];
+  const graph = counterpartGraph();
+  const seen = new Set<string>([docId]);
+  const queue = [docId];
+  while (queue.length > 0) {
+    const current = queue.shift();
+    if (current === undefined) break;
+    for (const next of graph.get(current) ?? []) {
+      if (seen.has(next)) continue;
+      seen.add(next);
+      queue.push(next);
+    }
+  }
+  const localeOrder = new Map(localeEntries.map((entry, index) => [entry.code, index]));
+  return [...seen]
+    .filter((id) => id !== docId)
+    .map((id) => LIBRARY_CONTENT[id])
+    .filter((doc): doc is LibraryDocContent => doc !== undefined)
+    .map((doc) => ({ id: doc.id, lang: doc.lang, title: doc.title }))
+    .sort(
+      (a, b) =>
+        (localeOrder.get(a.lang) ?? localeEntries.length) - (localeOrder.get(b.lang) ?? localeEntries.length) ||
+        a.title.localeCompare(b.title),
+    );
 }
 
 export function isLibraryCategory(value: string): value is LibraryCategory {
