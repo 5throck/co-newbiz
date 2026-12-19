@@ -1,12 +1,13 @@
 // Training scenario catalog: two showcase scenarios (bf-s1-s12, gf-s1-s12) and
-// four practice checkpoint scenarios (bf/gf-practice-s4, bf/gf-practice-s11).
-// Practice runs use scenario-prefixed deal IDs and numbered per-learner accounts;
-// per-learner deal copies are a documented gap (single deal copy shared per run).
+// seven practice checkpoint scenarios (bf-practice-s4/s8/s11, gf-practice-s4/s5/s8/s11).
+// Showcase runs seed one shared showcase deal (read-only by convention). Practice
+// runs seed one independent deal copy per learner with IDs `{idPrefix}-l<nn>-...`
+// and scope that learner's numbered persona memberships to their own copy.
 import { canonicalJson, sha256Hex } from "../gate-canonical.ts";
 // Scenario definitions (including ko/en/ja catalog prose) live in a data file so
 // the source-code Korean-literal baseline does not grow (i18n-lint, ADR-0230).
 import scenarioData from "./scenarios.json";
-import type { PlannedAccount, TrainingScenarioDef, TrainingScenarioPublic } from "./types.ts";
+import type { PlannedAccount, TrainingScenarioDef, TrainingScenarioPublic, TrainingScenarioSeed } from "./types.ts";
 
 const SCENARIOS: readonly TrainingScenarioDef[] = scenarioData as readonly TrainingScenarioDef[];
 
@@ -38,6 +39,60 @@ export function listScenarioDefs(): TrainingScenarioCatalogEntry[] {
 export function getScenarioDef(scenarioId: string): TrainingScenarioCatalogEntry | null {
   const def = SCENARIOS.find((s) => s.id === scenarioId);
   return def ? { ...def, manifest_hash: manifestHash(def) } : null;
+}
+
+export interface TrainingDealCopy {
+  /** 1-based learner number for practice copies; null for the shared showcase deal. */
+  learnerNo: number | null;
+  /** Seed idPrefix passed to the existing seed functions (undefined = legacy showcase default). */
+  idPrefix?: string;
+  seed: TrainingScenarioSeed;
+}
+
+function copyId(id: string | undefined, basePrefix: string, copyPrefix: string): string | undefined {
+  if (id === undefined) return undefined;
+  return id.startsWith(basePrefix) ? `${copyPrefix}${id.slice(basePrefix.length)}` : id;
+}
+
+/** Deal-copy id prefix: `{idPrefix}-l<nn>` for practice, base/legacy prefix for showcase. */
+export function dealCopyPrefix(def: TrainingScenarioDef, learnerNo: number | null): string | undefined {
+  if (def.mode !== "practice" || learnerNo === null) return def.idPrefix;
+  const base = def.idPrefix ?? def.id;
+  return `${base}-l${String(learnerNo).padStart(2, "0")}`;
+}
+
+/** Derive the per-learner seed IDs from the scenario's canonical seed template. */
+export function dealCopySeed(def: TrainingScenarioDef, learnerNo: number | null): TrainingScenarioSeed {
+  if (def.mode !== "practice" || learnerNo === null) return def.seed;
+  const base = def.idPrefix ?? def.id;
+  const copy = dealCopyPrefix(def, learnerNo) as string;
+  return {
+    industryId: copyId(def.seed.industryId, base, copy) as string,
+    companyId: copyId(def.seed.companyId, base, copy) as string,
+    analysisId: copyId(def.seed.analysisId, base, copy) as string,
+    versionId: copyId(def.seed.versionId, base, copy) as string,
+    opportunityId: copyId(def.seed.opportunityId, base, copy) as string,
+    projectId: copyId(def.seed.projectId, base, copy) as string,
+    ...(def.seed.killedOpportunityId
+      ? { killedOpportunityId: copyId(def.seed.killedOpportunityId, base, copy) as string }
+      : {}),
+  };
+}
+
+/** Ordered deal copies for a run: one shared copy for showcase, N copies for practice. */
+export function scenarioDealCopies(def: TrainingScenarioDef, learners = 1): TrainingDealCopy[] {
+  if (def.mode !== "practice") {
+    return [{ learnerNo: null, ...(def.idPrefix ? { idPrefix: def.idPrefix } : {}), seed: def.seed }];
+  }
+  const count = Math.max(1, Math.min(8, Math.trunc(learners)));
+  return Array.from({ length: count }, (_, index) => {
+    const learnerNo = index + 1;
+    return {
+      learnerNo,
+      idPrefix: dealCopyPrefix(def, learnerNo),
+      seed: dealCopySeed(def, learnerNo),
+    };
+  });
 }
 
 export function scenarioPublic(def: TrainingScenarioCatalogEntry): TrainingScenarioPublic {
@@ -98,6 +153,17 @@ export function legacyFixtureSet(): ReadonlySet<string> {
   return new Set(LEGACY_FIXTURE_USER_IDS);
 }
 
+/** Deterministic account id for a scenario persona (practice has one set per learner number). */
+export function trainingAccountIdForPersona(
+  def: Pick<TrainingScenarioDef, "id" | "mode">,
+  personaKey: string,
+  learnerNo = 1,
+): string {
+  if (personaKey === "admin") return `trn-${def.id}-admin`;
+  const suffix = def.mode === "practice" ? `-${String(learnerNo).padStart(2, "0")}` : "";
+  return `trn-${def.id}-${personaKey}${suffix}`;
+}
+
 /**
  * Planned accounts: 5 learner personas per learner + training admin + 4 seed
  * fixture accounts. Showcase uses one unsuffixed persona set; practice runs
@@ -110,7 +176,7 @@ export function plannedAccounts(def: TrainingScenarioCatalogEntry, learners = 1)
       const suffix = String(nn).padStart(2, "0");
       for (const p of LEARNER_PERSONAS) {
         out.push({
-          user_id: `trn-${def.id}-${p.key}-${suffix}`,
+          user_id: trainingAccountIdForPersona(def, p.key, nn),
           persona_key: p.key,
           account_kind: "learner",
           role: p.role,
@@ -124,7 +190,7 @@ export function plannedAccounts(def: TrainingScenarioCatalogEntry, learners = 1)
   } else {
     for (const p of LEARNER_PERSONAS) {
       out.push({
-        user_id: `trn-${def.id}-${p.key}`,
+        user_id: trainingAccountIdForPersona(def, p.key),
         persona_key: p.key,
         account_kind: "learner",
         role: p.role,
@@ -136,7 +202,7 @@ export function plannedAccounts(def: TrainingScenarioCatalogEntry, learners = 1)
     }
   }
   out.push({
-    user_id: `trn-${def.id}-admin`,
+    user_id: trainingAccountIdForPersona(def, "admin"),
     persona_key: "admin",
     account_kind: "admin",
     role: "admin",

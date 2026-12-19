@@ -2,13 +2,13 @@
 title: "그린필드 훈련 시나리오 — gf-s1-s12 (강사·운영자 안내서)"
 lang: ko
 doc_type: training-scenario
-updated: "2026-12-19"
+updated: "2026-12-20"
 review_status: draft
 ---
 
 # 그린필드 훈련 시나리오 — gf-s1-s12 (강사·운영자 안내서)
 
-> **현행 구현 안내(2026-12-19)** — `gf-s1-s12`는 첫 슬라이스의 **쇼케이스 전용** 시나리오이며 전용 훈련 프로필에서 `/admin/training`으로 적용·제거·초기화합니다. 연습 체크포인트 `bf-practice-s4`, `bf-practice-s11`, `gf-practice-s4`, `gf-practice-s11`가 구현되었습니다(번호 학습자별 계정, `learners` 1~8; 학습자별 딜 복사본은 문서화된 격차로 실행당 하나의 시나리오 접두사 딜 복사본을 공유). `bf-practice-s8`·`gf-practice-s5`·`gf-practice-s8`는 예정입니다. UI 카탈로그는 한국어·영어만 지원하고 일본어 문서는 다국어 설계 PR을 기다리는 목표 콘텐츠입니다. 시나리오 서술은 아직 `localized_content`에 시드되지 않았고 "Seeded" 배지·API 플래그는 예정이며 훈련 프로필 차단은 구현되었습니다(스케줄러 틱·작업은 `training_profile_skipped` 반환, 외부 연동은 `training_blocked`로 자동 차단; 수동 격리는 심층 방어로 계속 권장 — [setup.md](../setup.md) 참조). 쇼케이스는 관례상 읽기 전용입니다. 소유 트리거는 적용 후 제거되므로 적용 후 학습자 쓰기는 원장 밖입니다.
+> **현행 구현 안내(2026-12-20)** — 전용 훈련 배포 프로필 가드(`CO_NEWBIZ_DEPLOYMENT_PROFILE=training`), `/admin/training`, 두 **쇼케이스** 시나리오 `bf-s1-s12`·`gf-s1-s12`, 그리고 **연습 체크포인트** 시나리오 7개(`bf-practice-s4`, `bf-practice-s8`, `bf-practice-s11`, `gf-practice-s4`, `gf-practice-s5`, `gf-practice-s8`, `gf-practice-s11`)가 구현되었습니다. 쇼케이스 실행은 `learners`를 1로 고정하고 공유 읽기 전용 쇼케이스 딜 하나를 시드합니다. 연습 실행은 `learners` 1~8로 번호가 붙은 학습자별 계정과 학습자별 독립 딜 복사본(`{idPrefix}-l<nn>-...`, 예: `trn-bf-p4-l01-opportunity`)을 만들며, 멤버십은 각 학습자의 복사본에만 한정됩니다(교차 학습자 접근 없음). 제거·재적용·초기화는 모든 복사본을 정리합니다. 훈련 프로필 차단은 구현되었습니다(스케줄러 틱·작업은 `training_profile_skipped` 반환, 외부 연동은 `training_blocked`로 자동 차단, 시작 시 설정된 연동 환경 변수 이름만 경고). 캡처 파이프라인은 `--scenario`, `--locale`, `--out-dir`, `--manifest`, `--metadata-out`, 반복 가능한 `--actor`를 지원하며, 훈련 엔진을 통해 시나리오를 시드하고 시나리오 페르소나 계정(기본 `analyst`→`lead`, `admin`→훈련 관리자)으로 로그인하며 항목별·매니페스트 수준 `locales` 메타데이터를 적용하고 기존 기본값을 유지합니다. 훈련 캡처 매니페스트는 `training/captures/`에 있습니다. UI 카탈로그는 현재 한국어와 영어만 지원하며(`ja` UI 로케일 비활성) 시나리오 서술은 아직 `localized_content`에 시드되지 않았습니다. 일부 간접 저수준 표면은 보호되지 않으므로 수동 격리를 심층 방어로 계속 권장합니다([setup.md](../setup.md) 참조).
 
 ## 1. 시나리오 개요 — gf-s1-s12
 
@@ -16,7 +16,7 @@ review_status: draft
 |---|---|
 | 시나리오 ID | `gf-s1-s12` |
 | 트랙 | 그린필드(`greenfield`) |
-| 모드 | `showcase`(첫 슬라이스: 쇼케이스 전용, 연습 체크포인트 없음) |
+| 모드 | `showcase`(연습 체크포인트는 별도 시나리오로 제공) |
 | 버전 | `1.0.0`(카탈로그: `app/web-next/lib/training/catalog.ts`) |
 | 체크포인트 | 없음(쇼케이스) |
 | 시드 수명주기 | 그린필드 S1–S5, S8–S12 완료, S6·S7 건너뜀 |
@@ -113,12 +113,12 @@ review_status: draft
 ## 6. 매뉴얼·캡처·문서 링크
 
 - **기존 위키 페이지(사용 안내서 목표, 현재 한국어 전용):** 단계 표가 S1–S4, S5, S8–S12, 그린필드·공통 페이지의 기존 한국어 위키 페이지로 연결하며 용어집·홈 진입점은 [`docs/wiki/ko/Home.md`](../../../wiki/ko/Home.md)입니다. 훈련 전용 위키 페이지, 토큰 링크, `/wiki/training/<locale>/...` 투영은 아직 구현되지 않았고 관리자 페이지는 `docs/training/`을 저장소 문서 텍스트로 안내합니다.
-- **캡처 참조:** 단계 표의 캡처 ID(`s1-01..04`, `s4-01..03`, `s5-01..03`, `s8-gf-01`, `s9-gf-01`, `gf-sites`, `gf-permits`, `gf-incentives`, `s10-gf-01..03`, `s11-gf-01`, `s12-gf-01`와 관련 `common-*`·`reports`·`share`·`agent-runs`·`charter` 목표)는 설계의 매뉴얼 매핑에서 온 것입니다. 시나리오·로케일 매개변수 캡처 파이프라인(`capture-training.ts`)과 훈련 캡처 매니페스트는 이 첫 슬라이스에 포함되지 않습니다.
+- **캡처 참조:** 단계 표의 캡처 ID(`s1-01..04`, `s4-01..03`, `s5-01..03`, `s8-gf-01`, `s9-gf-01`, `gf-sites`, `gf-permits`, `gf-incentives`, `s10-gf-01..03`, `s11-gf-01`, `s12-gf-01`와 관련 `common-*`·`reports`·`share`·`agent-runs`·`charter` 목표)는 설계의 매뉴얼 매핑에서 온 것입니다. 시나리오·로케일 매개변수 캡처 파이프라인(`capture-training.ts`)과 훈련 매니페스트 해석이 구현되었으며, 훈련 캡처 매니페스트는 `training/captures/`에 있고 기존 `docs/wiki/ko/capture-manifest.json`도 계속 지원됩니다.
 - **관련 훈련 문서:** [setup.md](../setup.md), [guidelines.md](../guidelines.md), [브라운필드 시나리오](brownfield.md), [훈련 문서 색인](../../README.md) / [로케일 색인](../README.md), [런북](../../../runbooks/training-environment.md), [설계](../../../designs/2026-12-19-training-demo-scenarios-design.md), [ADR-0238](../../../adr/0238-training-demo-scenarios-and-training-profile.md), [관리자 매뉴얼](../../../manuals/admin-manual.md).
 
 ## 7. 트랙별 한계
 
-- 쇼케이스 전용: `gf-practice-*` 체크포인트 시나리오, 학습자별 딜 복사본, 코호트가 없으며 `learners`는 1로 고정됩니다.
+- 연습 체크포인트가 있으며(8절 참조) 학습자별 독립 딜 복사본(`{idPrefix}-l<nn>-...`)과 한정된 멤버십을 제공합니다. 코호트는 제외되었고 쇼케이스 `learners`는 1로 고정됩니다.
 - 고정 ID: 엔티티 행은 실행 범위 `trn-gf-r<seq>-...` ID가 아니라 `demo-gf-*`를 씁니다. 재적용·초기화는 이전 제거 실행의 잔존 원장 행을 복사하고 잔존 불변 행을 재사용합니다.
 - 위원회 범위: 그린필드는 이 슬라이스에서 위원회 세션을 시드하지 않습니다(카탈로그 `committeeDemo: false`). 시드된 위원회 세션 3개가 있는 트랙은 브라운필드뿐입니다.
 - 예외 범위: 해제된 선행 조건, 작성자·확인자 연서 IC 결정, 해제된 인프라 후보, 기록된 분류, 미통과·NA 실사 행, 부지·인허가·인센티브 근거가 시드됩니다. 중단 보조 기회, waiver, GO 전 HOLD, 전체 예외 모듈 딜, 위원회 세션은 없습니다.
@@ -128,20 +128,20 @@ review_status: draft
 
 ## 8. 연습 체크포인트
 
-설계는 쇼케이스 모듈을 체크포인트에서 잘라 만드는 그린필드 연습 체크포인트 4개를 정의합니다. **현재 카탈로그에 없으며** 아직 `/admin/training`에서 적용할 수 없습니다.
+그린필드 연습 체크포인트 4개가 카탈로그에 구현되어 `/admin/training`에서 적용할 수 있으며, 각각 학습자별 딜 복사본(`{idPrefix}-l<nn>-...`)과 한정된 멤버십을 시드합니다.
 
 ### gf-practice-s4
 
-예정 체크포인트 S4: S1–S3가 완료로 시드되고 screening 관문이 열려 있으며 S4 결정이 없습니다. 예정된 학습자 개방 행위: 진출방식 결정(그린필드/통합) 기록, screening·pre_fs 관문 기록. 상태: 이 슬라이스에서 S4·S11 체크포인트는 구현됨, S8 체크포인트는 예정, 학습자별 딜 복사본은 문서화된 미구현 격차(실행당 하나의 시나리오 접두사 딜 복사본 공유).
+체크포인트 S4: S1–S3가 완료로 시드되고 screening 관문이 열려 있으며 S4 결정이 없습니다. 학습자 개방 행위: 진출방식 결정(그린필드/통합) 기록, screening·pre_fs 관문 기록. 상태: 학습자별 딜 복사본(`{idPrefix}-l<nn>-...`)과 함께 구현됨.
 
 ### gf-practice-s5
 
-예정 체크포인트 S5: S1–S4 완료, `screening` GO, S5 평가 열림. 예정된 학습자 개방 행위: 그린필드 평가 완료, `pre_fs` 관문 기록. 상태: 이 슬라이스에서 S4·S11 체크포인트는 구현됨, S8 체크포인트는 예정, 학습자별 딜 복사본은 문서화된 미구현 격차(실행당 하나의 시나리오 접두사 딜 복사본 공유).
+체크포인트 S5: S1–S4 완료, `screening` GO, S5 평가 열림. 학습자 개방 행위: 그린필드 평가 완료, `pre_fs` 관문 기록. 상태: 학습자별 딜 복사본(`{idPrefix}-l<nn>-...`)과 함께 구현됨.
 
 ### gf-practice-s8
 
-예정 체크포인트 S8: S1–S5 완료, `pre_fs` GO, S8 데이터 준비 완료·WACC 세션 미확정. 예정된 학습자 개방 행위: WACC 확정, 사례 채택, `fs` 관문 기록. 상태: 이 슬라이스에서 S4·S11 체크포인트는 구현됨, S8 체크포인트는 예정, 학습자별 딜 복사본은 문서화된 미구현 격차(실행당 하나의 시나리오 접두사 딜 복사본 공유).
+체크포인트 S8: S1–S5 완료, `pre_fs` GO, S8 데이터 준비 완료·WACC 세션 미확정. 학습자 개방 행위: WACC 확정, 사례 채택, `fs` 관문 기록. 상태: 학습자별 딜 복사본(`{idPrefix}-l<nn>-...`)과 함께 구현됨.
 
 ### gf-practice-s11
 
-예정 체크포인트 S11: S1–S10 완료(S10 기준선 항목 기록, 기준선 확정 대기), `dd`까지 관문 GO, IC 세션이 미확정 회의록으로 소집됨, S11 IC 결정 열림. 예정된 학습자 개방 행위: 실행 기준선 확인(리드), 회의록 확인(분석가), 법인 IC·그룹 IC 결정과 연서 기록, 설립 단계 확인. 상태: 이 슬라이스에서 S4·S11 체크포인트는 구현됨, S8 체크포인트는 예정, 학습자별 딜 복사본은 문서화된 미구현 격차(실행당 하나의 시나리오 접두사 딜 복사본 공유).
+체크포인트 S11: S1–S10 완료(S10 기준선 항목 기록, 기준선 확정 대기), `dd`까지 관문 GO, IC 세션이 미확정 회의록으로 소집됨, S11 IC 결정 열림. 학습자 개방 행위: 실행 기준선 확인(리드), 회의록 확인(분석가), 법인 IC·그룹 IC 결정과 연서 기록, 설립 단계 확인. 상태: 학습자별 딜 복사본(`{idPrefix}-l<nn>-...`)과 함께 구현됨.

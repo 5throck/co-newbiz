@@ -17,6 +17,16 @@ export interface LocalizedText {
   ja?: string;
 }
 
+export interface TrainingScenarioSeed {
+  industryId: string;
+  companyId: string;
+  analysisId: string;
+  versionId: string;
+  opportunityId: string;
+  projectId: string;
+  killedOpportunityId?: string;
+}
+
 export interface TrainingScenarioDef {
   id: string;
   version: string;
@@ -28,18 +38,10 @@ export interface TrainingScenarioDef {
   modules: string[];
   /** Ledger module_id attributed to rows captured during apply (pragmatic single-module attribution). */
   ledgerModuleId?: string;
-  /** Entity-id prefix override for practice scenario namespaces (defaults to the legacy showcase prefix). */
+  /** Base entity-id prefix for practice scenario namespaces (per learner copies append `-l<nn>`). */
   idPrefix?: string;
-  /** Fixed entity IDs used by the existing proven seed function (pragmatic fixed-ID namespace). */
-  seed: {
-    industryId: string;
-    companyId: string;
-    analysisId: string;
-    versionId: string;
-    opportunityId: string;
-    projectId: string;
-    killedOpportunityId?: string;
-  };
+  /** Canonical entity IDs for showcase scenarios and the base template for practice copy derivation. */
+  seed: TrainingScenarioSeed;
   expectedGates: {
     opportunity: Record<string, string>;
     project: Record<string, string>;
@@ -162,6 +164,12 @@ export interface TrainingVerificationSummary {
   ledger_rows: number;
   fk_violations: 0;
   accounts_active: number;
+  /** Verified deal copies: one shared showcase copy or one independent copy per practice learner. */
+  deal_copies: Array<{
+    learner_no: number | null;
+    opportunity_id: string;
+    project_id: string;
+  }>;
 }
 
 export interface TrainingRemoveSummary {

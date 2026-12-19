@@ -1,0 +1,38 @@
+{
+  "generated_for": "training/captures/gf-practice-s5 — greenfield S5 practice checkpoint (l01)",
+  "viewport": {
+    "width": 1440,
+    "height": 900
+  },
+  "locales": {
+    "en": {
+      "generated_for": "training/captures/gf-practice-s5 — greenfield S5 practice checkpoint (l01, en captions)",
+      "captures": {
+        "s5-01-capability-gap": {
+          "caption": "S5 greenfield assessment and capability gap (practice)",
+          "state": "gf-practice-s5 applied (learner l01); screening GO, S5 assessment open"
+        }
+      }
+    },
+    "ja": {
+      "generated_for": "training/captures/gf-practice-s5 — greenfield S5 practice checkpoint (l01, ja captions)",
+      "captures": {
+        "s5-01-capability-gap": {
+          "caption": "S5 グリーンフィールド評価と能力ギャップ（実習）",
+          "state": "gf-practice-s5 適用済み（学習者 l01）、screening GO、S5 評価は未作成"
+        }
+      }
+    }
+  },
+  "captures": [
+    {
+      "id": "s5-01-capability-gap",
+      "file": "s5-01-capability-gap.png",
+      "url": "/deals/{gfOpp}/s5",
+      "as": "lead",
+      "state": "gf-practice-s5 applied (learner l01); screening GO, S5 assessment open",
+      "page": "40-그린필드-S5-자체-진출.md",
+      "caption": "S5 그린필드 진출 평가 (실습)"
+    }
+  ]
+}

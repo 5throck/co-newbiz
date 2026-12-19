@@ -2,13 +2,13 @@
 title: "Instructor guidelines — facilitating the training demo scenarios"
 lang: en
 doc_type: training-guidelines
-updated: "2026-12-19"
+updated: "2026-12-20"
 review_status: draft
 ---
 
 # Instructor guidelines — facilitating the training demo scenarios
 
-> **Current implementation note (2026-12-19)** — The available scenarios are the two **showcase** scenarios `bf-s1-s12` and `gf-s1-s12` (apply / remove / reset from `/admin/training`). Practice checkpoints `bf-practice-s4`, `bf-practice-s11`, `gf-practice-s4` and `gf-practice-s11` are **implemented** for numbered learner accounts (`learners` 1–8); showcase classes remain read-only walkthroughs. UI catalogs are Korean and English only (no Japanese catalog); Japanese training documents are target content pending the multilingual design PR. Scenario narrative is not yet seeded into `localized_content`. Training-profile suppression is implemented (scheduler ticks/jobs return `training_profile_skipped`, outbound integrations fail closed with `training_blocked`, startup warns with configured env var names only); the instructor still confirms defense-in-depth manual isolation (see [setup.md](setup.md) section 7).
+> **Current implementation note (2026-12-20)** — Practice checkpoints `bf-practice-s4`, `bf-practice-s8`, `bf-practice-s11`, `gf-practice-s4`, `gf-practice-s5`, `gf-practice-s8` and `gf-practice-s11` are implemented for numbered learner accounts (`learners` 1–8). Each learner gets an independent deal copy (`{idPrefix}-l<nn>-...`) with memberships scoped to that copy; showcase classes remain read-only walkthroughs with `learners` fixed to 1. Training-profile suppression is implemented; UI catalogs are Korean and English only and scenario narrative is not yet seeded into `localized_content`.
 
 ## 1. Learning objectives
 
@@ -38,7 +38,7 @@ By the end of a session, participants can:
 Instructor notes:
 
 - **Pair accounts, never merge them.** Because admin is blocked from business routes by design (ADR-0146), demonstrate admin-console exercises with `trn-{scenario}-admin` and business-screen exercises with a learner persona. One person holding two accounts for training is fine; using a single account for both is not possible.
-- **One persona set per scenario.** Showcase scenarios seed one set (no learner numbers); `learners` is fixed to 1 and there are no per-learner deal copies in this slice. Parallel classes on one training database must run sequentially (Reset) or use separate training databases/instances.
+- **One persona set per learner in practice.** Showcase scenarios seed one unsuffixed set with `learners` fixed to 1; practice scenarios seed numbered sets (`-01`..`-NN`) and one independent deal copy per learner, with each learner's memberships scoped to their own copy. Parallel classes on one training database must run sequentially (Reset) or use separate training databases/instances.
 - **Fixture accounts are not personas.** `demo-seed`, `demo-entity-reviewer`, `demo-group-reviewer` and `demo-admin` are disabled, no-login system fixtures used by the existing seeds. Learners never receive their credentials.
 
 ## 3. Session formats and agenda (timeboxes)
@@ -72,7 +72,7 @@ For operators and instructors who run the training instance; uses an admin accou
 
 ### 3.3 Practice checkpoint sessions
 
-Implemented checkpoints are `bf-practice-s4`, `bf-practice-s11`, `gf-practice-s4`, `gf-practice-s11`. Practice runs create numbered per-learner accounts (`-01`..`-NN`) and apply `learners` 1–8, but share one scenario-prefixed deal copy per run (per-learner deal copies remain a documented gap). `bf-practice-s8`, `gf-practice-s5`, `gf-practice-s8` remain planned.
+Implemented checkpoints are `bf-practice-s4`, `bf-practice-s8`, `bf-practice-s11`, `gf-practice-s4`, `gf-practice-s5`, `gf-practice-s8` and `gf-practice-s11`. Practice runs apply `learners` 1–8, create numbered per-learner accounts (`-01`..`-NN`) and seed one independent deal copy per learner (`{idPrefix}-l<nn>-...`, e.g. `trn-bf-p4-l01-opportunity`). Learner accounts are members only of their own copy, so learners never collide on decisions, gates or WACC; showcase stays one shared read-only deal.
 
 ## 4. Per-stage exercises and expected outcomes (showcase)
 
@@ -130,7 +130,7 @@ Use the checklist as an observation record per participant or cohort. A learner 
 - **Thinking the training profile is active without restarting.** `CO_NEWBIZ_DEPLOYMENT_PROFILE` is read from the process environment (not the repo-root `.env` loader); the server must be started with `training` in its environment. The `/admin/training` card buttons stay disabled with the Standard profile banner until then.
 - **Leaving `.env` keys to be loaded implicitly.** The repo-root `.env` loader fills unset allowlisted keys. Explicitly export blank values for external integration variables in the launch environment; do not rely on the absence of keys from the shell alone.
 - **Assuming runtime suppression replaces manual isolation.** The training profile already suppresses scheduler ticks/jobs (`training_profile_skipped`) and outbound integrations (`training_blocked`), but a few indirect low-level surfaces are unguarded (direct job-handler calls, legacy `watch-run.ts`, low-level defaults). Keep the defense-in-depth checklist in [setup.md](setup.md) section 7 (explicit blank keys, disabled/not-registered jobs).
-- **Expecting per-learner deal copies or cohort labels.** Four practice checkpoints exist with numbered learner accounts (`learners` 1–8), but they share one deal copy per run and have no cohort labels; showcase `learners` stays fixed to 1.
+- **Expecting cohort labels or shared practice deals.** Seven practice checkpoints exist with numbered learner accounts (`learners` 1–8) and independent per-learner deal copies; cohorts are dropped and showcase `learners` stays fixed to 1.
 - **Writing to the showcase deal.** Ownership triggers are dropped after apply; learner edits after apply are outside the ledger and can leave untracked rows after Remove. Treat showcase data as read-only and reset between sessions.
 - **Expecting row counts on the first plan or localized row counts.** The plan's row counts come from a previous run; a first apply has none. `localized_rows` is `0` because scenario narrative seeding into `localized_content` is not implemented yet.
 - **Losing one-time credentials.** Passwords are shown once and never stored in plaintext. Reset a password on `/admin/users` or Reset the scenario; never ask the server to reveal an existing password.

@@ -1,4 +1,4 @@
-// @version 1.3.0
+// @version 1.4.0
 // User-manual screenshot capture. Boots the E2E harness (isolated production
 // build, throwaway SQLite DB, free port; never 7748/7749), seeds BOTH S1-S12
 // demo chains (Brown Field M&A + Green Field) into that one DB, plus finished turn-engine
@@ -30,6 +30,10 @@ import { REPO_ROOT, startApp } from "../../tests/scenarios/_support/harness.ts";
 import { grantProjectLead } from "../../tests/scenarios/_support/deals.ts";
 import { launchBrowser } from "../../tests/scenarios/_support/browser.ts";
 import type { BrowserContext, Page } from "../../tests/scenarios/_support/playwright.ts";
+import { getDb } from "../../db/client.ts";
+import { applyTrainingScenario } from "../../app/web-next/lib/training/engine.ts";
+import { computeTrainingPlan } from "../../app/web-next/lib/training/plan.ts";
+import { isLocaleRegistered } from "../../app/web-next/lib/training/runs.ts";
 import { seedGreenfieldS1ToS12Demo, seedS1ToS12Demo } from "./seed-s1-s12-demo.ts";
 import { seedCommitteeTurnDemo } from "./seed-committee-turn-demo.ts";
 import {
@@ -39,11 +43,14 @@ import {
   parseCaptureArgs,
   resolveCaptureMetadata,
   resolveCapturePaths,
+  resolveTrainingCapturePersona,
+  scenarioCaptureAccountId,
   scenarioCaptureSeedPlan,
   type CaptureActor as Actor,
   type CaptureEntry as Capture,
   type CaptureManifest as Manifest,
   type CaptureStep as Step,
+  type TrainingCapturePersona,
 } from "./capture-training.ts";
 
 const VIEWPORT = { width: 1440, height: 900 };
@@ -279,7 +286,7 @@ async function main(): Promise<void> {
 
   if (args.list) {
     for (const c of selected) {
-      const meta = resolveCaptureMetadata(c, paths.locale);
+      const meta = resolveCaptureMetadata(c, paths.locale, manifest);
       console.log(
         `${c.skip ? "SKIP" : "    "} ${c.id.padEnd(26)} ${c.as.padEnd(8)} ${c.url}${c.skip ? `  -- ${c.skip}` : ""}  [${paths.locale}] ${meta.caption}`,
       );
@@ -300,29 +307,36 @@ async function main(): Promise<void> {
   );
 
   const ids: Record<string, string> = {};
+  const trainingPasswords = new Map<string, string>();
   const app = await startApp("manual-capture", {
     seed: async ({ dbPath, analystId }) => {
       if (scenarioPlan) {
-        const checkpoint =
-          scenarioPlan.checkpoint === "S4" || scenarioPlan.checkpoint === "S11"
-            ? (scenarioPlan.checkpoint as "S4" | "S11")
-            : undefined;
-        const seedOpts = {
-          humanDecisions: true,
-          gateDecisions: true,
-          subTrackDd: true,
-          ...(scenarioPlan.idPrefix ? { idPrefix: scenarioPlan.idPrefix } : {}),
-          ...(checkpoint ? { checkpoint } : {}),
-        };
-        if (scenarioPlan.track === "brownfield") {
-          const bf = seedS1ToS12Demo(dbPath, seedOpts);
-          if (checkpoint !== "S4") grantProjectLead(dbPath, bf.projectId, analystId);
-          if (scenarioPlan.committeeDemo) {
-            await seedCommitteeTurnDemo(dbPath, { opportunityId: bf.opportunityId });
+        // Scenario captures seed through the training engine so persona accounts,
+        // scoped memberships and verification match a real /admin/training apply.
+        const savedProfile = process.env.CO_NEWBIZ_DEPLOYMENT_PROFILE;
+        process.env.CO_NEWBIZ_DEPLOYMENT_PROFILE = "training";
+        try {
+          const db = getDb(dbPath);
+          const applyLocale = isLocaleRegistered(db, paths.locale) ? paths.locale : "ko";
+          const plan = computeTrainingPlan(db, {
+            scenarioId: scenarioPlan.scenarioId,
+            learners: 1,
+            locale: applyLocale,
+          });
+          const applied = await applyTrainingScenario({
+            scenarioId: scenarioPlan.scenarioId,
+            actor: "manual-capture",
+            learners: 1,
+            locale: applyLocale,
+            planHash: plan.plan_hash,
+            dbPath,
+          });
+          for (const cred of applied.credentials) {
+            trainingPasswords.set(cred.user_id, cred.temporary_password);
           }
-        } else {
-          const gf = await seedGreenfieldS1ToS12Demo(dbPath, seedOpts);
-          if (checkpoint !== "S4") grantProjectLead(dbPath, gf.projectId, analystId);
+        } finally {
+          if (savedProfile === undefined) delete process.env.CO_NEWBIZ_DEPLOYMENT_PROFILE;
+          else process.env.CO_NEWBIZ_DEPLOYMENT_PROFILE = savedProfile;
         }
         Object.assign(ids, scenarioPlan.tokens);
         return;
@@ -355,9 +369,6 @@ async function main(): Promise<void> {
     console.error(`FAIL ${id}: ${err instanceof Error ? err.message.split("\n")[0] : String(err)}`);
   };
   try {
-    const anonCtx = await newSession(browser, paths.intlTag);
-    const analystCtx = await newSession(browser, paths.intlTag);
-
     const guarded = async (page: Page, c: Capture, expectLogin = false): Promise<void> => {
       try {
         await page.goto(`${app.baseUrl}${resolveUrl(c.url, ids)}`, { waitUntil: "domcontentloaded" });
@@ -372,32 +383,69 @@ async function main(): Promise<void> {
       }
     };
 
-    // 1) anonymous: login page
-    const anonPage = await anonCtx.newPage();
-    for (const c of todo.filter((x) => x.as === "anon")) await guarded(anonPage, c, true);
-
-    // 2) analyst login; the forced password-change page is captured on the way.
-    const pwCaptures = todo.filter((x) => x.as === "password-change");
-    const analystPage = await login(analystCtx, app.baseUrl, app.analystId, app.analystPassword, async (page) => {
-      await settle(page);
-      for (const c of pwCaptures) {
-        try {
-          await assertHealthy(page, c, false);
-          record(c.id, await shoot(page, c, paths.imagesDir));
-        } catch (err) {
-          fail(c.id, err);
-        }
+    const credentialFor = (
+      actor: Actor,
+    ): { userId: string; password: string; persona: TrainingCapturePersona | null } => {
+      if (scenarioPlan) {
+        const persona = resolveTrainingCapturePersona(actor, args.actorMap);
+        if (!persona) throw new Error(`capture actor '${actor}' has no training persona mapping`);
+        const userId = scenarioCaptureAccountId(scenarioPlan.scenarioId, persona);
+        if (!userId) throw new Error(`no training account for scenario '${scenarioPlan.scenarioId}'`);
+        const password = trainingPasswords.get(userId);
+        if (!password) throw new Error(`no temporary password captured for training account '${userId}'`);
+        return { userId, password, persona };
       }
-    });
-    await lockReadOnly(analystCtx);
-    for (const c of todo.filter((x) => x.as === "analyst")) await guarded(analystPage, c);
+      const isAdmin = actor === "admin";
+      return {
+        userId: isAdmin ? app.adminId : app.analystId,
+        password: isAdmin ? app.adminPassword : app.analystPassword,
+        persona: null,
+      };
+    };
 
-    // 3) admin screens
-    if (todo.some((x) => x.as === "admin")) {
-      const adminCtx = await newSession(browser, paths.intlTag);
-      const adminPage = await login(adminCtx, app.baseUrl, app.adminId, app.adminPassword);
-      await lockReadOnly(adminCtx);
-      for (const c of todo.filter((x) => x.as === "admin")) await guarded(adminPage, c);
+    const pagesByUser = new Map<string, Page>();
+    const loginAs = async (actor: Actor, onPasswordChange?: (page: Page) => Promise<void>): Promise<Page> => {
+      const { userId, password } = credentialFor(actor);
+      const existing = pagesByUser.get(userId);
+      if (existing) return existing;
+      const context = await newSession(browser, paths.intlTag);
+      const page = await login(context, app.baseUrl, userId, password, onPasswordChange);
+      await lockReadOnly(context);
+      pagesByUser.set(userId, page);
+      return page;
+    };
+
+    // 1) anonymous: login page
+    const anonCaptures = todo.filter((x) => x.as === "anon");
+    if (anonCaptures.length > 0) {
+      const anonCtx = await newSession(browser, paths.intlTag);
+      const anonPage = await anonCtx.newPage();
+      for (const c of anonCaptures) await guarded(anonPage, c, true);
+    }
+
+    // 2) forced password-change page captured on the mapped persona's first login.
+    const pwCaptures = todo.filter((x) => x.as === "password-change");
+    if (pwCaptures.length > 0) {
+      await loginAs("password-change", async (page) => {
+        await settle(page);
+        for (const c of pwCaptures) {
+          try {
+            await assertHealthy(page, c, false);
+            record(c.id, await shoot(page, c, paths.imagesDir));
+          } catch (err) {
+            fail(c.id, err);
+          }
+        }
+      });
+    }
+
+    // 3) remaining logged-in captures grouped by manifest actor (scenario personas or legacy harness).
+    const loginActors = [
+      ...new Set(todo.map((x) => x.as).filter((a): a is Actor => a !== "anon" && a !== "password-change")),
+    ];
+    for (const actor of loginActors) {
+      const page = await loginAs(actor);
+      for (const c of todo.filter((x) => x.as === actor)) await guarded(page, c);
     }
   } finally {
     await browser.close();

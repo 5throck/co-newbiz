@@ -15,7 +15,11 @@
     "track": "brownfield",
     "mode": "showcase",
     "checkpoint": null,
-    "modules": ["global-base", "bf-showcase", "bf-exceptions"],
+    "modules": [
+      "global-base",
+      "bf-showcase",
+      "bf-exceptions"
+    ],
     "ledgerModuleId": "bf-showcase",
     "seed": {
       "industryId": "demo-s1-s12-industry",
@@ -57,7 +61,11 @@
     "track": "greenfield",
     "mode": "showcase",
     "checkpoint": null,
-    "modules": ["global-base", "gf-showcase", "gf-exceptions"],
+    "modules": [
+      "global-base",
+      "gf-showcase",
+      "gf-exceptions"
+    ],
     "ledgerModuleId": "gf-showcase",
     "seed": {
       "industryId": "demo-gf-industry",
@@ -97,7 +105,10 @@
     "track": "brownfield",
     "mode": "practice",
     "checkpoint": "S4",
-    "modules": ["global-base", "bf-practice-s4"],
+    "modules": [
+      "global-base",
+      "bf-practice-s4"
+    ],
     "ledgerModuleId": "bf-practice-s4",
     "idPrefix": "trn-bf-p4",
     "seed": {
@@ -110,6 +121,46 @@
     },
     "expectedGates": {
       "opportunity": {},
+      "project": {}
+    },
+    "committeeDemo": false
+  },
+  {
+    "id": "bf-practice-s8",
+    "version": "1.0.0",
+    "title": {
+      "ko": "브라운필드 실습 S8 (사업성·WACC·fs 게이트)",
+      "en": "Brown Field practice S8 (business case, WACC and fs gate)",
+      "ja": "ブラウンフィールド実習 S8（事業性・WACC・fs ゲート）"
+    },
+    "description": {
+      "ko": "S1–S4, S6–S7 산출물과 screening/pre_fs/target_screening 게이트를 시드합니다. S8 데이터는 준비되지만 WACC 확정, 사례 채택, 대상 선정, fs 게이트는 학습자가 기록합니다.",
+      "en": "Seeds S1–S4 and S6–S7 artifacts with screening/pre_fs/target_screening gates. S8 data is ready, while WACC confirmation, case adoption, target selection and the fs gate are left for learners.",
+      "ja": "S1–S4、S6–S7 の成果物と screening/pre_fs/target_screening ゲートをシードします。S8 データは準備済みですが、WACC 確定・ケース採用・対象選定・fs ゲートは学習者が記録します。"
+    },
+    "track": "brownfield",
+    "mode": "practice",
+    "checkpoint": "S8",
+    "modules": [
+      "global-base",
+      "bf-practice-s8"
+    ],
+    "ledgerModuleId": "bf-practice-s8",
+    "idPrefix": "trn-bf-p8",
+    "seed": {
+      "industryId": "trn-bf-p8-industry",
+      "companyId": "trn-bf-p8-company",
+      "analysisId": "trn-bf-p8-analysis",
+      "versionId": "trn-bf-p8-analysis-v1",
+      "opportunityId": "trn-bf-p8-opportunity",
+      "projectId": "trn-bf-p8-project"
+    },
+    "expectedGates": {
+      "opportunity": {
+        "screening": "go",
+        "pre_fs": "go",
+        "target_screening": "go"
+      },
       "project": {}
     },
     "committeeDemo": false
@@ -130,7 +181,10 @@
     "track": "brownfield",
     "mode": "practice",
     "checkpoint": "S11",
-    "modules": ["global-base", "bf-practice-s11"],
+    "modules": [
+      "global-base",
+      "bf-practice-s11"
+    ],
     "ledgerModuleId": "bf-practice-s11",
     "idPrefix": "trn-bf-p11",
     "seed": {
@@ -170,7 +224,10 @@
     "track": "greenfield",
     "mode": "practice",
     "checkpoint": "S4",
-    "modules": ["global-base", "gf-practice-s4"],
+    "modules": [
+      "global-base",
+      "gf-practice-s4"
+    ],
     "ledgerModuleId": "gf-practice-s4",
     "idPrefix": "trn-gf-p4",
     "seed": {
@@ -183,6 +240,83 @@
     },
     "expectedGates": {
       "opportunity": {},
+      "project": {}
+    },
+    "committeeDemo": false
+  },
+  {
+    "id": "gf-practice-s5",
+    "version": "1.0.0",
+    "title": {
+      "ko": "그린필드 실습 S5 (진출 평가·pre_fs 게이트)",
+      "en": "Green Field practice S5 (assessment and pre_fs gate)",
+      "ja": "グリーンフィールド実習 S5（進出評価・pre_fs ゲート）"
+    },
+    "description": {
+      "ko": "S1–S4 산출물과 screening 게이트를 시드합니다. 그린필드 진출 평가와 pre_fs 게이트는 학습자가 작성·기록합니다.",
+      "en": "Seeds S1–S4 artifacts with the screening gate. The greenfield assessment and pre_fs gate are left for learners.",
+      "ja": "S1–S4 の成果物と screening ゲートをシードします。グリーンフィールド進出評価と pre_fs ゲートは学習者が作成・記録します。"
+    },
+    "track": "greenfield",
+    "mode": "practice",
+    "checkpoint": "S5",
+    "modules": [
+      "global-base",
+      "gf-practice-s5"
+    ],
+    "ledgerModuleId": "gf-practice-s5",
+    "idPrefix": "trn-gf-p5",
+    "seed": {
+      "industryId": "trn-gf-p5-industry",
+      "companyId": "trn-gf-p5-company",
+      "analysisId": "trn-gf-p5-analysis",
+      "versionId": "trn-gf-p5-analysis-v1",
+      "opportunityId": "trn-gf-p5-opportunity",
+      "projectId": "trn-gf-p5-project"
+    },
+    "expectedGates": {
+      "opportunity": {
+        "screening": "go"
+      },
+      "project": {}
+    },
+    "committeeDemo": false
+  },
+  {
+    "id": "gf-practice-s8",
+    "version": "1.0.0",
+    "title": {
+      "ko": "그린필드 실습 S8 (사업성·WACC·fs 게이트)",
+      "en": "Green Field practice S8 (business case, WACC and fs gate)",
+      "ja": "グリーンフィールド実習 S8（事業性・WACC・fs ゲート）"
+    },
+    "description": {
+      "ko": "S1–S5 산출물과 screening/pre_fs 게이트를 시드합니다. S8 데이터는 준비되지만 WACC 확정, 사례 채택, fs 게이트는 학습자가 기록합니다.",
+      "en": "Seeds S1–S5 artifacts with screening/pre_fs gates. S8 data is ready, while WACC confirmation, case adoption and the fs gate are left for learners.",
+      "ja": "S1–S5 の成果物と screening/pre_fs ゲートをシードします。S8 データは準備済みですが、WACC 確定・ケース採用・fs ゲートは学習者が記録します。"
+    },
+    "track": "greenfield",
+    "mode": "practice",
+    "checkpoint": "S8",
+    "modules": [
+      "global-base",
+      "gf-practice-s8"
+    ],
+    "ledgerModuleId": "gf-practice-s8",
+    "idPrefix": "trn-gf-p8",
+    "seed": {
+      "industryId": "trn-gf-p8-industry",
+      "companyId": "trn-gf-p8-company",
+      "analysisId": "trn-gf-p8-analysis",
+      "versionId": "trn-gf-p8-analysis-v1",
+      "opportunityId": "trn-gf-p8-opportunity",
+      "projectId": "trn-gf-p8-project"
+    },
+    "expectedGates": {
+      "opportunity": {
+        "screening": "go",
+        "pre_fs": "go"
+      },
       "project": {}
     },
     "committeeDemo": false
@@ -203,7 +337,10 @@
     "track": "greenfield",
     "mode": "practice",
     "checkpoint": "S11",
-    "modules": ["global-base", "gf-practice-s11"],
+    "modules": [
+      "global-base",
+      "gf-practice-s11"
+    ],
     "ledgerModuleId": "gf-practice-s11",
     "idPrefix": "trn-gf-p11",
     "seed": {

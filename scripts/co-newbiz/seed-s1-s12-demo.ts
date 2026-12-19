@@ -1,4 +1,4 @@
-// @version 1.18.0
+// @version 1.19.0
 // Idempotent S1→S12 demo chain seeds — BROWNFIELD (seedS1ToS12Demo) and
 // GREENFIELD (seedGreenfieldS1ToS12Demo), one full lifecycle per track.
 //
@@ -21,6 +21,7 @@
 // (acquirer_headcount + target_headcount, migration 0207), and their gap_pct signs are corrected to compMedianGapPct's convention
 // (positive = the acquirer pays more) — the rows had stored the inverted sign since the demo chain was written.
 // v1.18.0 adds SeedOptions idPrefix + checkpoint ("S4" | "S11") for scenario-namespaced practice deals/checkpoint truncation and unique practice project_no/company names (defaults unchanged).
+// v1.19.0 adds practice checkpoint truncation "S5" (greenfield assessment open) and "S8" (WACC unconfirmed) plus the per-copy prefixes callers derive for per-learner deal copies.
 // v1.17.3: CLI main() requires an explicit --db-path <path> or --allow-live flag before seeding the default live DB, so a bare
 // `bun run seed:s1-s12-demo` cannot accidentally reseed live operational data. Library functions are unchanged (tests/demo.ts
 // pass a temp dbPath).
@@ -227,8 +228,10 @@ export interface SeedOptions {
    *  scenarios pass their own scenario namespace so concurrent runs never collide. */
   idPrefix?: string;
   /** Practice checkpoint truncation: "S4" stops after S1-S3 artifacts (opportunity only);
+   *  "S5" (greenfield) stops before the S5 assessment and records the screening gate only;
+   *  "S8" seeds S8 data but leaves WACC confirmation and the fs gate open;
    *  "S11" seeds through S10 and records gates only through dd so IC acts stay open. */
-  checkpoint?: "S4" | "S11";
+  checkpoint?: "S4" | "S5" | "S8" | "S11";
 }
 
 /** Small, clearly demo-labelled but structurally complete matrix: the S1 report UI dereferences every field below. */
@@ -601,26 +604,29 @@ export function seedS1ToS12Demo(dbPath?: string, opts: SeedOptions = {}): { oppo
     }
     // ADR-0143: brownfield S8 requires the human target-selection record
     // BEFORE case adoption (adoption is constrained to the selected target).
-    db.run(
-      `INSERT OR IGNORE INTO process_run
-       (id, entity_type, entity_id, project_id, spec_version, stage, status, source, started_by, started_at, finished_at, meta_json)
-       VALUES (?, 'project', ?, ?, '${P}', 's8_target_select', 'done', 'human', ?, ?, ?, ?)`,
-      [
-        DEMO.selectionRunId,
-        DEMO.projectId,
-        DEMO.projectId,
-        actor,
-        now,
-        now,
-        json({ target_id: DEMO.targetId, rationale: "S1-S12 demo — 유일한 Short List 생존 대상 선정" }),
-      ],
-    );
-    db.run(
-      `INSERT OR IGNORE INTO process_run
-       (id, entity_type, entity_id, project_id, spec_version, stage, status, source, started_by, started_at, finished_at, meta_json)
-       VALUES (?, 'project', ?, ?, '${P}', 's8_case_adopt', 'done', 'human', ?, ?, ?, ?)`,
-      [DEMO.adoptionRunId, DEMO.projectId, DEMO.projectId, actor, now, now, json({ model_id: DEMO.modelId })],
-    );
+    // The S8 practice checkpoint leaves target selection and adoption open.
+    if (opts.checkpoint !== "S8") {
+      db.run(
+        `INSERT OR IGNORE INTO process_run
+         (id, entity_type, entity_id, project_id, spec_version, stage, status, source, started_by, started_at, finished_at, meta_json)
+         VALUES (?, 'project', ?, ?, '${P}', 's8_target_select', 'done', 'human', ?, ?, ?, ?)`,
+        [
+          DEMO.selectionRunId,
+          DEMO.projectId,
+          DEMO.projectId,
+          actor,
+          now,
+          now,
+          json({ target_id: DEMO.targetId, rationale: "S1-S12 demo — 유일한 Short List 생존 대상 선정" }),
+        ],
+      );
+      db.run(
+        `INSERT OR IGNORE INTO process_run
+         (id, entity_type, entity_id, project_id, spec_version, stage, status, source, started_by, started_at, finished_at, meta_json)
+         VALUES (?, 'project', ?, ?, '${P}', 's8_case_adopt', 'done', 'human', ?, ?, ?, ?)`,
+        [DEMO.adoptionRunId, DEMO.projectId, DEMO.projectId, actor, now, now, json({ model_id: DEMO.modelId })],
+      );
+    }
 
     // Wave F-6: brownfield M&A S11 requires the human-recorded PMI kickoff.
     db.run(
@@ -1021,7 +1027,8 @@ export function seedS1ToS12Demo(dbPath?: string, opts: SeedOptions = {}): { oppo
 
   if (stoppedAtS4) return { opportunityId: DEMO.oppId, projectId: DEMO.projectId };
 
-  if (contractOn) seedBrownfieldGateContract(db, DEMO, { stopAfterGate: opts.checkpoint === "S11" ? "dd" : undefined });
+  const bfStopAfterGate = opts.checkpoint === "S8" ? "target_screening" : opts.checkpoint === "S11" ? "dd" : undefined;
+  if (contractOn) seedBrownfieldGateContract(db, DEMO, { stopAfterGate: bfStopAfterGate });
 
   return { opportunityId: DEMO.oppId, projectId: DEMO.projectId };
 }
@@ -1035,7 +1042,7 @@ export function seedS1ToS12Demo(dbPath?: string, opts: SeedOptions = {}): { oppo
 function seedBrownfieldGateContract(
   db: ReturnType<typeof getDb>,
   DEMO: DemoIds,
-  opts: { stopAfterGate?: "dd" } = {},
+  opts: { stopAfterGate?: "target_screening" | "dd" } = {},
 ): void {
   const P = DEMO.prefix;
   const clock = contract.makeClock();
@@ -1074,6 +1081,7 @@ function seedBrownfieldGateContract(
       decision: "go",
       rationale: "후보 대상 스크리닝에서 유일한 생존 대상이 확인되어 본 타당성 검토로 진행함",
     });
+    if (opts.stopAfterGate === "target_screening") return;
     // Project: the discount rate is human-confirmed before the fs GO; the six validators before the dd GO.
     contract.recordDemoWacc(db, DEMO.projectId, { subject: "target", subjectCompanyId: DEMO.companyId, clock });
     step({
@@ -1281,6 +1289,7 @@ export async function seedGreenfieldS1ToS12Demo(
   const projectNo = P === "demo-gf" ? "DEMO-GF" : P.toUpperCase();
   const ksicCode = P === "demo-gf" ? "DEMO-GF" : P.toUpperCase();
   let stoppedAtS4 = false;
+  let stoppedAtS5 = false;
   runMigrations(dbPath);
   const db = getDb(dbPath);
   const now = nowIso();
@@ -1439,6 +1448,11 @@ export async function seedGreenfieldS1ToS12Demo(
       now,
       actor,
     );
+
+    if (opts.checkpoint === "S5") {
+      stoppedAtS5 = true;
+      return;
+    }
 
     // S5 — 역량 격차 평가 + 진출전략 (greenfield 전용 단계의 필수 산출물).
     db.run(
@@ -1652,6 +1666,10 @@ export async function seedGreenfieldS1ToS12Demo(
   })();
 
   if (stoppedAtS4) return { opportunityId: GF.oppId, projectId: GF.projectId };
+  if (stoppedAtS5) {
+    if (contractOn) seedGreenfieldGateContract(db, GF, { stopAfterGate: "screening" });
+    return { opportunityId: GF.oppId, projectId: GF.projectId };
+  }
 
   // S8 — run the REAL generator (greenfield path: project-level subjects,
   // market-capture anchor, no target axis). Guarded for idempotency: only
@@ -1700,9 +1718,10 @@ export async function seedGreenfieldS1ToS12Demo(
     }
   }
 
-  if (contractOn) seedGreenfieldGateContract(db, GF, { stopAfterGate: opts.checkpoint === "S11" ? "dd" : undefined });
+  const gfStopAfterGate = opts.checkpoint === "S8" ? "pre_fs" : opts.checkpoint === "S11" ? "dd" : undefined;
+  if (contractOn) seedGreenfieldGateContract(db, GF, { stopAfterGate: gfStopAfterGate });
 
-  if (humanDecisions && !stoppedAtS4) {
+  if (humanDecisions && opts.checkpoint !== "S8") {
     // ── S12 — record the venture scorecard through the ONLY sanctioned write
     // path (the POST post-management/scorecard service, greenfield-only).
     const geo = await import("../../app/web-next/lib/greenfield-execution.ts");
@@ -1988,7 +2007,7 @@ function seedGreenfieldEvidence(
 function seedGreenfieldGateContract(
   db: ReturnType<typeof getDb>,
   GF: GreenfieldIds,
-  opts: { stopAfterGate?: "dd" } = {},
+  opts: { stopAfterGate?: "screening" | "pre_fs" | "dd" } = {},
 ): void {
   const P = GF.prefix;
   const clock = contract.makeClock();
@@ -2004,6 +2023,7 @@ function seedGreenfieldGateContract(
       decision: "go",
       rationale: "신설 후보 기회의 시장 규모와 전략 적합성이 확인되어 사전 타당성 단계로 진행함",
     });
+    if (opts.stopAfterGate === "screening") return;
     step({
       entityType: T,
       entityId: GF.oppId,
@@ -2011,6 +2031,7 @@ function seedGreenfieldGateContract(
       decision: "go",
       rationale: "사전 타당성 검토에서 진입 전략과 역량 격차 해소 방안이 정리되어 본 타당성 검토로 진행함",
     });
+    if (opts.stopAfterGate === "pre_fs") return;
     contract.recordDemoWacc(db, GF.projectId, { subject: "project_newco", subjectCompanyId: null, clock });
     // ADR-0193 14.1: zero_site_clears_infrastructure_minimums is carried from Screening and re-evaluated at fs, the first
     // project gate; its source is site_candidate with a complete four-flag infrastructure assessment (a carried halt that is

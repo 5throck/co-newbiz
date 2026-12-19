@@ -2,13 +2,13 @@
 title: "Green Field training scenario — gf-s1-s12 (instructor and operator companion)"
 lang: en
 doc_type: training-scenario
-updated: "2026-12-19"
+updated: "2026-12-20"
 review_status: draft
 ---
 
 # Green Field training scenario — gf-s1-s12 (instructor and operator companion)
 
-> **Current implementation note (2026-12-19)** — `gf-s1-s12` is a **showcase-only** scenario in the initial slice, applied/removed/reset from `/admin/training` on a dedicated training profile. Practice checkpoints `bf-practice-s4`, `bf-practice-s11`, `gf-practice-s4`, `gf-practice-s11` are implemented (numbered learner accounts, `learners` 1–8; per-learner deal copies share one scenario-prefixed deal copy per run as a documented gap); `bf-practice-s8` / `gf-practice-s5` / `gf-practice-s8` remain planned. UI catalogs are Korean and English only; Japanese documents are target content pending the multilingual design PR. Scenario narrative is not yet seeded into `localized_content`, the "Seeded" badge/API flag is pending, and training-profile suppression is implemented (scheduler ticks/jobs return `training_profile_skipped`, outbound integrations fail closed with `training_blocked`; manual isolation remains recommended defense in depth — see [setup.md](../setup.md)). The showcase is read-only by convention: ownership triggers are dropped after apply, so post-apply learner writes are outside the ledger.
+> **Current implementation note (2026-12-20)** — Brown Field practice checkpoints (`bf-practice-s4`, `bf-practice-s8`, `bf-practice-s11`) and Green Field practice checkpoints (`gf-practice-s4`, `gf-practice-s5`, `gf-practice-s8`, `gf-practice-s11`) are implemented. Practice runs seed one independent deal copy per learner (`{idPrefix}-l<nn>-...`) with memberships scoped to that copy; showcase runs seed one shared read-only deal with `learners` fixed to 1. The capture pipeline is parameterized by scenario and locale, uses training persona logins, and supports per-entry and manifest-level locale metadata; training capture manifests live under `training/captures/`. Training-profile suppression is implemented; UI catalogs are Korean and English only and scenario narrative is not yet seeded into `localized_content`. Manual isolation remains recommended defense in depth — see [setup.md](../setup.md). The showcase is read-only by convention: ownership triggers are dropped after apply, so post-apply learner writes are outside the ledger.
 
 ## 1. Scenario overview — gf-s1-s12
 
@@ -16,7 +16,7 @@ review_status: draft
 |---|---|
 | Scenario id | `gf-s1-s12` |
 | Track | Green Field (`greenfield`) |
-| Mode | `showcase` (initial slice: showcase only; no practice checkpoints) |
+| Mode | `showcase` (practice checkpoints also available as separate scenarios) |
 | Version | `1.0.0` (catalog: `app/web-next/lib/training/catalog.ts`) |
 | Checkpoint | none (showcase) |
 | Seeded lifecycle | Green Field S1–S5 and S8–S12 complete; S6 and S7 skipped |
@@ -113,12 +113,12 @@ Skipped stages: S6 and S7. Project current stage is `null` with no blockers.
 ## 6. Manual, capture and documentation links
 
 - **Existing wiki pages (user-manual target, currently Korean-only):** the stage table links the existing Korean wiki pages for S1–S4, S5, S8–S12, the Green Field and common pages, and the glossary/home entry is [`docs/wiki/ko/Home.md`](../../../wiki/ko/Home.md). Training-specific wiki pages, tokenized links and the `/wiki/training/<locale>/...` projection are not implemented yet; the admin page points to `docs/training/` as repository text.
-- **Capture references:** the capture IDs in the stage table (`s1-01..04`, `s4-01..03`, `s5-01..03`, `s8-gf-01`, `s9-gf-01`, `gf-sites`, `gf-permits`, `gf-incentives`, `s10-gf-01..03`, `s11-gf-01`, `s12-gf-01`, and related `common-*` / `reports` / `share` / `agent-runs` / `charter` targets) come from the design's manual map. The scenario-parameterized capture pipeline (`capture-training.ts`) and training capture manifests are not part of this initial slice.
+- **Capture references:** the capture IDs in the stage table (`s1-01..04`, `s4-01..03`, `s5-01..03`, `s8-gf-01`, `s9-gf-01`, `gf-sites`, `gf-permits`, `gf-incentives`, `s10-gf-01..03`, `s11-gf-01`, `s12-gf-01`, and related `common-*` / `reports` / `share` / `agent-runs` / `charter` targets) come from the design's manual map. The scenario-parameterized capture pipeline (`capture-training.ts`) and training manifest resolution are implemented; training capture manifests live under `training/captures/` and the legacy `docs/wiki/ko/capture-manifest.json` remains supported.
 - **Related training documents:** [setup.md](../setup.md), [guidelines.md](../guidelines.md), [Brown Field scenarios](brownfield.md), [training index](../../README.md) / [locale index](../README.md), [runbook](../../../runbooks/training-environment.md), [design](../../../designs/2026-12-19-training-demo-scenarios-design.md), [ADR-0238](../../../adr/0238-training-demo-scenarios-and-training-profile.md), [Admin manual](../../../manuals/admin-manual.md).
 
 ## 7. Track-specific limitations
 
-- Showcase only: no `gf-practice-*` checkpoint scenario, no per-learner deal copies, no cohorts; `learners` fixed to 1.
+- Practice checkpoints exist (see section 8) with one independent deal copy per learner (`{idPrefix}-l<nn>-...`) and scoped memberships; cohorts are dropped and showcase `learners` is fixed to 1.
 - Fixed IDs: entity rows use `demo-gf-*` rather than run-scoped `trn-gf-r<seq>-...` IDs; re-apply/reset copies retained ledger rows from the previous removed run and reuses retained immutable rows.
 - Committee coverage: Green Field seeds no committee sessions in this slice (the catalog sets `committeeDemo: false`); Brown Field is the only track with the three seeded committee sessions.
 - Exception coverage: the cleared condition precedent, maker/checker countersigned IC decisions, cleared infrastructure candidate, recorded classification, non-pass/NA DD rows, and site/permit/incentive evidence are seeded; there is no killed secondary opportunity, waiver, HOLD-before-GO, full exception-module deal or committee session.
@@ -128,20 +128,20 @@ Skipped stages: S6 and S7. Project current stage is `null` with no blockers.
 
 ## 8. Practice checkpoints
 
-The design defines four Green Field practice checkpoints built by truncating the showcase modules. They are **not in the current catalog** and cannot be applied from `/admin/training` yet.
+All four Green Field practice checkpoints are implemented in the catalog and can be applied from `/admin/training`; each seeds per-learner deal copies (`{idPrefix}-l<nn>-...`) with scoped memberships.
 
 ### gf-practice-s4
 
-Planned checkpoint S4: S1–S3 seeded complete, screening gate open, no S4 decision. Planned open learner acts: record the route decision (greenfield/integration) and record the screening and pre_fs gates. Status: implemented for S4 and S11 checkpoints in this slice; S8 checkpoint remains planned; per-learner deal copies remain a documented gap (one scenario-prefixed deal copy per run).
+Checkpoint S4: S1–S3 seeded complete, screening gate open, no S4 decision. Open learner acts: record the route decision (greenfield/integration) and record the screening and pre_fs gates. Status: implemented with per-learner deal copies (`{idPrefix}-l<nn>-...`).
 
 ### gf-practice-s5
 
-Planned checkpoint S5: S1–S4 complete, `screening` GO, S5 assessment open. Planned open learner acts: complete the greenfield assessment and record the `pre_fs` gate. Status: implemented for S4 and S11 checkpoints in this slice; S8 checkpoint remains planned; per-learner deal copies remain a documented gap (one scenario-prefixed deal copy per run).
+Checkpoint S5: S1–S4 complete, `screening` GO, S5 assessment open. Open learner acts: complete the greenfield assessment and record the `pre_fs` gate. Status: implemented with per-learner deal copies (`{idPrefix}-l<nn>-...`).
 
 ### gf-practice-s8
 
-Planned checkpoint S8: S1–S5 complete, `pre_fs` GO, S8 data ready with WACC session unconfirmed. Planned open learner acts: confirm WACC, adopt a case and record the `fs` gate. Status: implemented for S4 and S11 checkpoints in this slice; S8 checkpoint remains planned; per-learner deal copies remain a documented gap (one scenario-prefixed deal copy per run).
+Checkpoint S8: S1–S5 complete, `pre_fs` GO, S8 data ready with WACC session unconfirmed. Open learner acts: confirm WACC, adopt a case and record the `fs` gate. Status: implemented with per-learner deal copies (`{idPrefix}-l<nn>-...`).
 
 ### gf-practice-s11
 
-Planned checkpoint S11: S1–S10 complete (S10 baseline entries recorded, confirmation open), gates through `dd` GO, IC sessions convened with unconfirmed minutes, S11 IC decisions open. Planned open learner acts: confirm the execution baseline (lead), confirm minutes (analyst), record entity_ic/group_ic decisions and countersigns, and confirm establishment steps. Status: implemented for S4 and S11 checkpoints in this slice; S8 checkpoint remains planned; per-learner deal copies remain a documented gap (one scenario-prefixed deal copy per run).
+Checkpoint S11: S1–S10 complete (S10 baseline entries recorded, confirmation open), gates through `dd` GO, IC sessions convened with unconfirmed minutes, S11 IC decisions open. Open learner acts: confirm the execution baseline (lead), confirm minutes (analyst), record entity_ic/group_ic decisions and countersigns, and confirm establishment steps. Status: implemented with per-learner deal copies (`{idPrefix}-l<nn>-...`).

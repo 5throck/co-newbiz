@@ -1,0 +1,81 @@
+{
+  "generated_for": "training/captures/bf-practice-s4 — brownfield S4 practice checkpoint (l01)",
+  "viewport": {
+    "width": 1440,
+    "height": 900
+  },
+  "locales": {
+    "en": {
+      "generated_for": "training/captures/bf-practice-s4 — brownfield S4 practice checkpoint (l01, en captions)",
+      "captures": {
+        "s4-01-route-advisory": {
+          "caption": "S4 route decision and advisory (practice)",
+          "state": "bf-practice-s4 applied (learner l01); screening gate open"
+        },
+        "admin-training": {
+          "caption": "Admin training console",
+          "state": "Training profile; bf-practice-s4 active"
+        }
+      }
+    },
+    "ja": {
+      "generated_for": "training/captures/bf-practice-s4 — brownfield S4 practice checkpoint (l01, ja captions)",
+      "captures": {
+        "s4-01-route-advisory": {
+          "caption": "S4 進出方式の決定とアドバイス（実習）",
+          "state": "bf-practice-s4 適用済み（学習者 l01）、screening ゲートが未記録"
+        },
+        "admin-training": {
+          "caption": "管理者トレーニングコンソール",
+          "state": "トレーニングプロファイル、bf-practice-s4 が有効"
+        }
+      }
+    }
+  },
+  "captures": [
+    {
+      "id": "common-01-login",
+      "file": "common-01-login.png",
+      "url": "/login",
+      "as": "anon",
+      "state": "bf-practice-s4 applied; login page",
+      "page": "01-시작하기.md",
+      "caption": "로그인 화면",
+      "locales": {
+        "en": { "caption": "Login screen", "state": "bf-practice-s4 applied; login page", "page": "01-시작하기.md" },
+        "ja": { "caption": "ログイン画面", "state": "bf-practice-s4 適用済み、ログイン画面", "page": "01-시작하기.md" }
+      }
+    },
+    {
+      "id": "common-02-password-change",
+      "file": "common-02-password-change.png",
+      "url": "/password-change",
+      "as": "password-change",
+      "state": "bf-practice-s4 applied; first login of a training persona",
+      "page": "01-시작하기.md",
+      "caption": "첫 로그인 후 비밀번호 변경 화면",
+      "locales": {
+        "en": { "caption": "Forced password-change screen after first login" },
+        "ja": { "caption": "初回ログイン後のパスワード変更画面" }
+      }
+    },
+    {
+      "id": "s4-01-route-advisory",
+      "file": "s4-01-route-advisory.png",
+      "url": "/deals/{bfOpp}/s4",
+      "as": "analyst",
+      "state": "bf-practice-s4 applied (learner l01); screening gate open",
+      "page": "23-공통-S4-진출방식-결정.md",
+      "caption": "S4 진출방식 자문 (실습)"
+    },
+    {
+      "id": "admin-training",
+      "file": "admin-training.png",
+      "url": "/admin/training",
+      "as": "admin",
+      "state": "Training profile; bf-practice-s4 active",
+      "page": "70-관리자-화면-안내.md",
+      "caption": "훈련 시나리오 관리"
+    }
+  ]
+}
