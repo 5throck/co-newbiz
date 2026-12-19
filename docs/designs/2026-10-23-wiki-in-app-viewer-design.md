@@ -12,6 +12,7 @@ lang_reason: source-material
 
 - **Spec ID**: `2026-10-23-wiki-in-app-viewer-design`
 - **상태**: implemented — D1~D8대로 구현됐다(생성기 `scripts/co-newbiz/sync-wiki-projection.ts` → `app/web-next/lib/wiki.generated.ts`, `/api/wiki`·`/api/wiki/[slug]`·`/api/wiki/images/[file]`, `/wiki`·`/wiki/[slug]` 화면, 내비 등록·드리프트·뷰어 단위 시험). 본문의 "승인 단계" 서술은 승인 시점의 기록으로 남긴다.
+- **개정(2026-12-19)**: D8(한국어 전용 로케일 존)은 다국어 설계(`docs/designs/2026-12-19-multilingual-coverage-design.md`)와 ADR-0236로 대체(superseded)된다 — 위키는 ko/en/ja 로케일 트리와 로케일 인식 투영·API·뷰어·라벨을 지원한다. D1~D7의 메커니즘(단일 `/wiki` 경로, `[locale]` 세그먼트 없음, 정적 투영, 인증, 경로 허용목록)은 로케일 축이 더해진 채 그대로 유지된다. §8의 "영어판 위키(`docs/wiki/en/`) — 존재하지 않는다" 항목도 대체되며, `capture-manifest.json` 소비 항목은 선택적 `locale` 메타데이터와 공유 한국어 캡처의 로컬라이즈 캡션으로 개정된다(training/매뉴얼 캡처는 ADR-0238이 별도로 개정).
 - **관련 문서**: `docs/designs/2026-10-13-user-manual-wiki-design.md`(위키 자체 설계), ADR-0105(내비게이션 SSOT), ADR-0108(문서 허브 단일 표면), `docs/context.md`(언어 정책)
 
 ## 1. 배경과 문제

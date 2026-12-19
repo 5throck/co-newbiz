@@ -8,6 +8,8 @@ lang: en
 
 # Locale batch D — bilingual glossary fallback and recipient-locale notifications
 
+> **Amendment note (2026-12-19)**: the glossary deferral in this design ("do not translate glossary content", Korean-only glossary data and the Python glossary appendix deferral) is superseded by `docs/designs/2026-12-19-multilingual-coverage-design.md` / ADR-0236 — the glossary moves to locale maps with all 118 terms translated and reviewed for en/ja and the Python glossary appendix is localized. The recipient-locale notification work in this design stands unchanged.
+
 ## Requirements
 
 - Implement batch D of the i18n audit under ADR-0230 / design `2026-12-16-llm-output-locale`: Q7 default `ko`, Q8 reports built from stage payloads follow the output locale, document bodies stay under ADR-0108.

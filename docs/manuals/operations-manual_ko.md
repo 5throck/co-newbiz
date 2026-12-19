@@ -104,6 +104,8 @@ S8 몬테카를로 엔진(`python/sim_engine`)은 언제나 CPU(numpy)로 돌아
    sqlite3 db/data/co-newbiz.sqlite "SELECT job_key, started_at, status, substr(COALESCE(error,''),1,120) FROM job_run WHERE env IS NOT NULL AND status <> 'success' ORDER BY started_at DESC LIMIT 20;"
    ```
 
+**승인된 설계, 구현 예정** — 다국어 지원 설계(ADR-0237, `docs/designs/2026-12-19-multilingual-coverage-design.md`)는 `localization.drain`을 단일 ADR-0189 분 tick 아래 `schedule_job` 핸들러로 등록한다(개발 환경에는 비활성으로 시드). 아직 구현되지 않았다.
+
 ### 3.5 데모 데이터 정리
 
 `scripts/co-newbiz/cleanup-demo-data.ts`(v1.0.0)는 라이브 데이터베이스에서 S1~S12 데모 체인(`demo-s1-s12-*`)을 정리한다. 저장소 맨 위에서 실행한다.
@@ -119,6 +121,8 @@ bun scripts/co-newbiz/cleanup-demo-data.ts [--db-path <path>] [--apply] [--backu
 - **검증과 멱등성.** 커밋 전에 `PRAGMA foreign_key_check`가 비어 있는지 확인하고 위반이 있으면 롤백한다. 감사 로그에 `demo_cleanup` 한 행을 남긴다. 두 번째 실행은 바꿀 것이 없어 감사 행을 더 남기지 않고 빈 동작으로 끝난다.
 - **라이브 정리 기록.** 라이브 정리는 2026-12-15에 백업 `db/backups/co-newbiz.sqlite.2026-12-15T10-07-27-977Z.bak`과 함께 실행했다. `[시연] 발전소 OT 보안` 산업은 의도적으로 남겼다. 백업에서 되돌리는 절차는 백업·복원 런북(`docs/runbooks/backup-restore_ko.md`)을 따른다.
 - **시드 CLI 보호.** v1.17.3부터 `scripts/co-newbiz/seed-s1-s12-demo.ts`의 CLI는 `--db-path <path>` 또는 `--allow-live`를 주지 않으면 기본 라이브 데이터베이스에 시드하지 않도록 거부한다. 라이브러리 함수는 그대로다.
+
+**승인된 설계, 구현 예정** — `cleanup-demo-data.ts`는 훈련 시나리오 소유 원장(ownership ledger) 엔진과 `/admin/training` 적용/제거 설계(ADR-0238, `docs/designs/2026-12-19-training-demo-scenarios-design.md`)에 의해 대체될 예정이다. 새 방식은 전체 표 텍스트 스캔이 아니라 원장을 기준으로 행을 제거한다. 위 명령은 그 설계가 구현되기 전까지의 현재 동작을 설명한다.
 
 ### 3.6 S8 읽기 전용 검토 자동화
 

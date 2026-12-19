@@ -1,6 +1,6 @@
 ---
 sync_version: 1
-translated_from_hash: 16fdeeeef213b4d0586dce8cbcf745a87a79ddd9ee1c1aa430b5b1e7a0dfe7db
+translated_from_hash: fd233fa3eaecd03382c15f3c78271e7120a5749944ea9d14ff65810f25b5aad0
 lang: ko
 lang_reason: source-material
 ---
@@ -48,6 +48,12 @@ co-newbiz/
 ### Gemini CLI 사용자:
 
 자세한 지침은 `GEMINI.md`를 참고하세요.
+
+### 내부 데모
+
+`bun run demo`는 프로덕션 빌드를 빈 포트(7748·7749 제외)에서 시작하며, 버려지는 SQLite 데이터베이스에 S1~S12 Brownfield 데모 딜(사람 결정 기록 포함)과 Greenfield E2E 딜을 시드한다. LLM·DART·웹 검색 설정은 비워 두어 모든 실행기가 결정적 폴백으로 동작한다. 실행 전에 `bun install`을 저장소 루트와 `app/web-next`에서 실행해야 한다.
+
+**승인된 설계, 구현 예정** — 데모는 상세한 Brownfield·Greenfield 훈련 시나리오와 연습 체크포인트로 확장되고(ADR-0238, `docs/designs/2026-12-19-training-demo-scenarios-design.md`), 관리자 콘솔(`/admin/training`)에서 적용·제거하며, 훈련 계정/페르소나, ko/en/ja 콘텐츠, 별도 `docs/training/` 설정·가이드 문서를 갖출 예정이다. 위 현재 동작은 그 설계가 구현되기 전까지 유지된다.
 
 ## 팀 미션
 
@@ -154,4 +160,4 @@ stdio MCP 서버는 npm 패키지 `@co-newbiz/co-newbiz-mcp`로도 배포합니�
 ---
 
 *최근 업데이트: 2026-08-24*
-*Last Updated: 2026-11-19*
+*Last Updated: 2026-12-19*

@@ -435,5 +435,5 @@ The S8 financial lens reads the case with the following inputs and labels (desig
 - `/deals` — the deals board described in section 9.
 - `/flows` — stage-flow visualization with a dry-run lane (ADR-0183).
 - UI language switch — ko/en message catalogs behind cookie-based locale negotiation (ADR-0184).
-- `/wiki` — in-app viewer for the user-manual wiki.
+- `/wiki` — in-app viewer for the user-manual wiki. **Approved design, implementation pending** — the user manual `/wiki` is to be based on the training demo scenarios in ko/en/ja, subject to the wiki structural detail-floor/no-regression gate (ADR-0236/ADR-0238, `docs/designs/2026-12-19-training-demo-scenarios-design.md`).
 - [`mcp-user-guide.md`](mcp-user-guide.md) — connecting an AI client (Connected Apps screen, personal API token).

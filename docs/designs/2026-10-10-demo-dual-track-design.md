@@ -7,6 +7,7 @@ lang_reason: source-material
 
 - Date: 2026-10-10
 - Status: Implemented (사용자 요청, 2026-10-10 대화)
+- **개정(2026-12-19)**: `docs/designs/2026-12-19-training-demo-scenarios-design.md` / ADR-0238가 이 설계를 확장한다(역전 아님) — 두 트랙 체인·트랙 분기·페이로드는 기준으로 유지되고, 시드가 런 스코프 ID·소유권 원장·학습자 계정·fixture 행위자 출처를 갖는 시나리오 모듈로 정리된다. `cleanup-demo-data.ts`는 소유권 원장 제거 엔진으로 대체(superseded)되고, `manual-capture.ts`는 시나리오·로케일 파라미터 파이프라인으로 개정(amended)된다.
 - Related: `scripts/co-newbiz/demo.ts`, `scripts/co-newbiz/seed-s1-s12-demo.ts`,
   `tests/scenarios/_support/deals.ts`, ADR-0094/0095 (승격), ADR-0085 (설립
   5단계), ADR-0143 (대상 축 — brownfield 전용), flow.spec v2.5.0 applicableTracks
