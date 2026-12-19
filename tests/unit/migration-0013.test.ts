@@ -49,6 +49,7 @@ const HYPOTHESIS_COLUMNS = [
   "tax_structure_note", "liability_isolation_note",
   "financing_leverage_note", "exit_structure_note",
   "four_axis_review_completed", "hypothesized_by", "hypothesized_at", "rationale",
+  "content_locale", // 0231 (ADR-0236): appended nullable authoring-locale metadata
 ] as const;
 
 /** Migration 0006's column set — the (e) rebuild must preserve it exactly.
