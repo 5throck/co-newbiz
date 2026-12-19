@@ -4,6 +4,7 @@
 // locales tree stays clean (contrast: tests/unit/i18n-lint.test.ts runs the
 // real tree).
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   buildRules,
@@ -88,12 +89,16 @@ describe("locale jargon lint (real tree, F-17)", () => {
     // regression only when the key it names reappears. The reverse rot (entry
     // whose path no longer exists) is invisible to the scan, so pin it here.
     const allowlist = loadAllowlist(join(PROJECT_ROOT, "scripts/co-newbiz/locale-jargon-allowlist.json"));
+    const registry = JSON.parse(readFileSync(join(PROJECT_ROOT, "app/web-next/i18n/locales.json"), "utf8")) as {
+      locales: Array<{ code: string }>;
+    };
+    const registered = registry.locales.map((l) => l.code);
     const result = lintLocaleJargon();
     expect(result.allowlistErrors).toEqual([]);
     for (const entry of allowlist) {
       expect(
-        ["en", "ko"].includes(entry.locale),
-        `allowlist entry locale "${entry.locale}" is not a shipped locale`,
+        registered.includes(entry.locale),
+        `allowlist entry locale "${entry.locale}" is not a registered locale`,
       ).toBe(true);
     }
   });
