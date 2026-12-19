@@ -15,11 +15,7 @@
     "track": "brownfield",
     "mode": "showcase",
     "checkpoint": null,
-    "modules": [
-      "global-base",
-      "bf-showcase",
-      "bf-exceptions"
-    ],
+    "modules": ["global-base", "bf-showcase", "bf-exceptions"],
     "ledgerModuleId": "bf-showcase",
     "seed": {
       "industryId": "demo-s1-s12-industry",
@@ -61,11 +57,7 @@
     "track": "greenfield",
     "mode": "showcase",
     "checkpoint": null,
-    "modules": [
-      "global-base",
-      "gf-showcase",
-      "gf-exceptions"
-    ],
+    "modules": ["global-base", "gf-showcase", "gf-exceptions"],
     "ledgerModuleId": "gf-showcase",
     "seed": {
       "industryId": "demo-gf-industry",
@@ -105,10 +97,7 @@
     "track": "brownfield",
     "mode": "practice",
     "checkpoint": "S4",
-    "modules": [
-      "global-base",
-      "bf-practice-s4"
-    ],
+    "modules": ["global-base", "bf-practice-s4"],
     "ledgerModuleId": "bf-practice-s4",
     "idPrefix": "trn-bf-p4",
     "seed": {
@@ -141,10 +130,7 @@
     "track": "brownfield",
     "mode": "practice",
     "checkpoint": "S8",
-    "modules": [
-      "global-base",
-      "bf-practice-s8"
-    ],
+    "modules": ["global-base", "bf-practice-s8"],
     "ledgerModuleId": "bf-practice-s8",
     "idPrefix": "trn-bf-p8",
     "seed": {
@@ -181,10 +167,7 @@
     "track": "brownfield",
     "mode": "practice",
     "checkpoint": "S11",
-    "modules": [
-      "global-base",
-      "bf-practice-s11"
-    ],
+    "modules": ["global-base", "bf-practice-s11"],
     "ledgerModuleId": "bf-practice-s11",
     "idPrefix": "trn-bf-p11",
     "seed": {
@@ -224,10 +207,7 @@
     "track": "greenfield",
     "mode": "practice",
     "checkpoint": "S4",
-    "modules": [
-      "global-base",
-      "gf-practice-s4"
-    ],
+    "modules": ["global-base", "gf-practice-s4"],
     "ledgerModuleId": "gf-practice-s4",
     "idPrefix": "trn-gf-p4",
     "seed": {
@@ -260,10 +240,7 @@
     "track": "greenfield",
     "mode": "practice",
     "checkpoint": "S5",
-    "modules": [
-      "global-base",
-      "gf-practice-s5"
-    ],
+    "modules": ["global-base", "gf-practice-s5"],
     "ledgerModuleId": "gf-practice-s5",
     "idPrefix": "trn-gf-p5",
     "seed": {
@@ -298,10 +275,7 @@
     "track": "greenfield",
     "mode": "practice",
     "checkpoint": "S8",
-    "modules": [
-      "global-base",
-      "gf-practice-s8"
-    ],
+    "modules": ["global-base", "gf-practice-s8"],
     "ledgerModuleId": "gf-practice-s8",
     "idPrefix": "trn-gf-p8",
     "seed": {
@@ -337,10 +311,7 @@
     "track": "greenfield",
     "mode": "practice",
     "checkpoint": "S11",
-    "modules": [
-      "global-base",
-      "gf-practice-s11"
-    ],
+    "modules": ["global-base", "gf-practice-s11"],
     "ledgerModuleId": "gf-practice-s11",
     "idPrefix": "trn-gf-p11",
     "seed": {
