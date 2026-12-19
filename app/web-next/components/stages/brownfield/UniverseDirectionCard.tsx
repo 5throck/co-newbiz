@@ -12,13 +12,16 @@ export function UniverseDirectionCard({ universe }: { universe: NonNullable<OppD
   const tu = useTranslations("stages.s67.universeSection");
   if (universe.direction_version === 1 && universe.direction) {
     return (
-      <UniverseDirectionView
-        direction={universe.direction}
-        evidence={universe.evidence ?? []}
-        origin={universe.origin}
-        drafted={universe.drafted}
-        minLongList={universe.min_long_list}
-      />
+      <>
+        <LocalizedContentStatus localization={universe._localization} />
+        <UniverseDirectionView
+          direction={universe.direction}
+          evidence={universe.evidence ?? []}
+          origin={universe.origin}
+          drafted={universe.drafted}
+          minLongList={universe.min_long_list}
+        />
+      </>
     );
   }
   return (

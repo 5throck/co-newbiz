@@ -36,6 +36,14 @@ import {
 } from "../../../../../lib/entry-market.ts";
 import { compareAnchorScope, anchorScopeConfidenceNote } from "../../../../../lib/anchor-scope.ts";
 import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
+import { overlayEntryMarketRow, overlayEntryMarketStepRow } from "../../../../../lib/localization/s5-s7.ts";
+import {
+  replaceLocalizedSourceRows,
+  insertLocalizedSourceRows,
+} from "../../../../../lib/localization/source-writes.ts";
+import { enqueueEagerLocalizationJobs } from "../../../../../lib/localization/enqueue.ts";
+import type { LocalizationMetadata } from "../../../../../lib/localization/read.ts";
+import type { Locale } from "../../../../../i18n/config.ts";
 import { checkSegmentReferences } from "../../../../../lib/market-sizing.ts";
 import {
   readSizingEffectiveScope,
@@ -109,6 +117,56 @@ function lastValidSegmentVersion(
   return null;
 }
 
+type EntryMarketRowRef = { id: string; market_brief: string | null };
+
+function entryMarketRef(db: ReturnType<typeof getDb>, opportunityId: string): EntryMarketRowRef | undefined {
+  return db.query("SELECT id, market_brief FROM entry_market WHERE opportunity_id = ?").get(opportunityId) as
+    | EntryMarketRowRef
+    | undefined;
+}
+
+function stepRowsOf(db: ReturnType<typeof getDb>, entryMarketId: string): Array<{ id: string; note: string | null }> {
+  return db
+    .query("SELECT id, note FROM entry_market_step WHERE entry_market_id = ? ORDER BY seq")
+    .all(entryMarketId) as Array<{ id: string; note: string | null }>;
+}
+
+/** Overlay `entry_market.market_brief` and every `entry_market_step.note`
+ * (table rows only; legacy frozen JSON chains have no row ids to overlay). */
+function overlayEntryMarketDerivation(
+  db: ReturnType<typeof getDb>,
+  opportunityId: string,
+  locale: Locale,
+  derivation: EntryMarketDerivation | null,
+  recordBrief: string | null | undefined,
+): {
+  marketBrief: string | null;
+  derivation: EntryMarketDerivation | null;
+  marketLocalization: LocalizationMetadata | undefined;
+} {
+  const ref = entryMarketRef(db, opportunityId);
+  let marketBrief = recordBrief ?? null;
+  let marketLocalization: LocalizationMetadata | undefined;
+  if (ref) {
+    const overlaid = overlayEntryMarketRow({ market_brief: ref.market_brief ?? null }, ref.id, locale, db);
+    marketBrief = overlaid.market_brief ?? null;
+    marketLocalization = overlaid._localization;
+  }
+  if (!derivation) return { marketBrief, derivation: null, marketLocalization };
+  const rows = ref ? stepRowsOf(db, ref.id) : [];
+  const steps = derivation.steps.map((step, index) => {
+    const row = rows[index];
+    if (!row || typeof step.note !== "string" || step.note.trim() === "") return step;
+    const overlaid = overlayEntryMarketStepRow({ note: step.note }, row.id, locale, db);
+    return {
+      ...step,
+      note: overlaid.note ?? step.note,
+      _localization: overlaid._localization,
+    } as EntryMarketDerivation["steps"][number] & { _localization?: LocalizationMetadata };
+  });
+  return { marketBrief, derivation: { ...derivation, steps }, marketLocalization };
+}
+
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
@@ -141,9 +199,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     );
     try {
       const body = (await res.json()) as { data: unknown; error: unknown };
+      const overlaid = overlayEntryMarketDerivation(db, id, outputLocale as Locale, null, record?.market_brief ?? null);
       body.data = {
         ...additive,
-        market_brief: record?.market_brief ?? null,
+        market_brief: overlaid.marketBrief,
+        ...(overlaid.marketLocalization ? { _localization: overlaid.marketLocalization } : {}),
         currency: record?.currency ?? null,
         growth_rate: record?.growth_rate ?? null,
         fx,
@@ -245,13 +305,21 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
               : null,
         }
       : null;
+  const overlaid = overlayEntryMarketDerivation(
+    db,
+    id,
+    outputLocale as Locale,
+    derivation,
+    record?.market_brief ?? null,
+  );
   return ok(
     {
       link: linked.link,
       reference: linked.reference,
       link_provenance: linked.link_provenance,
       newer_version_available: linked.newer_version_available,
-      derivation,
+      derivation: overlaid.derivation,
+      ...(overlaid.marketLocalization ? { _localization: overlaid.marketLocalization } : {}),
       computed,
       scope_flag: scopeFlag,
       confidence: {
@@ -264,7 +332,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       scope_unit_basis: additive.scope_unit_basis,
       legacy_anchor: additive.legacy_anchor,
       // ADR-0181 additive record inputs:
-      market_brief: record?.market_brief ?? null,
+      market_brief: overlaid.marketBrief,
       currency: record?.currency ?? null,
       growth_rate: record?.growth_rate ?? null,
       fx,
@@ -301,6 +369,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
   }
   const { id } = await params;
   const db = getDb();
+  const outputLocale = (await resolveRequestLocale(request, ctx, { db })) as Locale;
   const row = db.query("SELECT id FROM opportunity WHERE id = ?").get(id);
   if (!row) return notFound();
   const linked = readSizingLink(db, id);
@@ -447,6 +516,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
 
   // ── Apply (single audited transaction per concern; all human-only) ──
   const at = now;
+  const writtenStepIds: string[] = [];
   db.transaction(() => {
     // Only a request that actually carries `steps` may replace or clear the chain.
     // A meta/FX-only PUT omits `steps` and must leave the stored multipliers intact.
@@ -456,6 +526,32 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     }
     if (Object.keys(meta).length > 0) writeEntryMarketMeta(db, id, meta, ctx.userId, at);
     if (fxRows) writeFx(db, id, fxRows, ctx.userId, at);
+    const ref = entryMarketRef(db, id);
+    if (ref && meta.market_brief !== undefined && meta.market_brief !== null) {
+      replaceLocalizedSourceRows(db, {
+        entityType: "entry_market",
+        entityId: ref.id,
+        payload: { market_brief: meta.market_brief },
+        locale: outputLocale,
+        createdBy: ctx.userId,
+        createdAt: at,
+      });
+    }
+    if (touchesChain && steps !== null && ref) {
+      const rows = stepRowsOf(db, ref.id);
+      for (const sr of rows) {
+        if (typeof sr.note !== "string" || sr.note.trim() === "") continue;
+        insertLocalizedSourceRows(db, {
+          entityType: "entry_market_step",
+          entityId: sr.id,
+          payload: { note: sr.note },
+          locale: outputLocale,
+          createdBy: ctx.userId,
+          createdAt: at,
+        });
+        writtenStepIds.push(sr.id);
+      }
+    }
     appendAudit(db, {
       actor: ctx.userId,
       action: "opportunity_entry_market.write",
@@ -463,11 +559,36 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
       now: at,
     });
   })();
+  try {
+    const ref = entryMarketRef(db, id);
+    if (ref && meta.market_brief) {
+      enqueueEagerLocalizationJobs(db, {
+        entityType: "entry_market",
+        entityId: ref.id,
+        sourceLocale: outputLocale,
+        createdBy: ctx.userId,
+      });
+    }
+    for (const stepId of writtenStepIds) {
+      enqueueEagerLocalizationJobs(db, {
+        entityType: "entry_market_step",
+        entityId: stepId,
+        sourceLocale: outputLocale,
+        createdBy: ctx.userId,
+      });
+    }
+  } catch (err) {
+    console.warn(
+      `[entry-market] eager localization enqueue failed for ${id}:`,
+      err instanceof Error ? err.message : String(err),
+    );
+  }
 
   const derivation = touchesChain ? readChain(db, id) : undefined;
+  const overlaidPut = overlayEntryMarketDerivation(db, id, outputLocale, derivation ?? null, null);
   const computed =
-    derivation && linked.reference?.anchor_value_krw_m != null
-      ? computeEntryMarketChain(linked.reference.anchor_value_krw_m, derivation.steps)
+    overlaidPut.derivation && linked.reference?.anchor_value_krw_m != null
+      ? computeEntryMarketChain(linked.reference.anchor_value_krw_m, overlaidPut.derivation.steps)
       : null;
-  return ok({ derivation: derivation ?? null, computed }, 200);
+  return ok({ derivation: overlaidPut.derivation ?? null, computed }, 200);
 }

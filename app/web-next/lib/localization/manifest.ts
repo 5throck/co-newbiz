@@ -394,15 +394,27 @@ const GREENFIELD_ASSESSMENT_MANIFEST: EntityManifest = {
   legacyProseFields: ["/entry_strategy", "/rationale", "/alternatives_considered", "/capability_gaps/*/note"],
 };
 
-/** S6/S7 brownfield target (`brownfield_target`). The universe fit note and
- * exclusion reason are the narrative columns; screening verdict enums and
- * identifiers stay as stored. */
+/** S6/S7 brownfield target (`brownfield_target`). The universe fit note,
+ * exclusion reason and per-item screening evidence rationales are the
+ * narrative text; screening verdict enums, source URLs and identifiers stay
+ * as stored. `screening_evidence` is the parsed view of the JSON column (the
+ * read path builds it before overlay). */
 const BROWNFIELD_TARGET_MANIFEST: EntityManifest = {
   storage: "table_row",
   table: "brownfield_target",
   idField: "id",
-  narrativeFields: ["/universe_note", "/exclusion_reason"],
-  legacyProseFields: ["/universe_note", "/exclusion_reason"],
+  narrativeFields: [
+    "/universe_note",
+    "/exclusion_reason",
+    "/screening_evidence/*/rationale",
+    "/screening_json/*/rationale",
+  ],
+  legacyProseFields: [
+    "/universe_note",
+    "/exclusion_reason",
+    "/screening_evidence/*/rationale",
+    "/screening_json/*/rationale",
+  ],
 };
 
 /** S8 business-case model (`business_case_model`). The generated scenario

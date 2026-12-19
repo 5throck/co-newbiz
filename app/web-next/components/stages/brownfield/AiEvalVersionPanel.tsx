@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "../../../lib/api.ts";
 import { rubricChanged, rubricLine } from "./aiEvalRules.ts";
 import { buildComparison, type CompareCell, type DraftCategory, type VersionRow } from "./aiEvalTypes.ts";
+import { LocalizedContentStatus } from "../../LocalizedContentStatus.tsx";
 
 const CATEGORIES: DraftCategory[] = ["financial", "technical"];
 
@@ -54,6 +55,7 @@ export function VersionTable({ category, versions }: { category: DraftCategory; 
             {columns.map((v) => (
               <th key={v.id} scope="col">
                 v{v.version_no}
+                <LocalizedContentStatus localization={v.payload?._localization} />
                 <span className="block text-[length:var(--fs-caption)] font-normal">
                   {t("appliedReviewed", { k: v.applied_count, r: v.reviewed_count })}
                 </span>

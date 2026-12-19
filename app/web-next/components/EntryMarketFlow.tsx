@@ -32,6 +32,7 @@ import { SegmentRemapDialog } from "./SegmentRemapDialog.tsx";
 import { EntryMarketDerivationPanel } from "./EntryMarketDerivationPanel.tsx";
 import { S1ReferenceBanner, type S1ReferenceData } from "./S1ReferenceBanner.tsx";
 import { renderMarkers } from "../lib/markers.ts";
+import { LocalizedContentStatus } from "./LocalizedContentStatus.tsx";
 
 interface FlowStatusResponse {
   link: { analysis_id: string; version_id: string } | null;
@@ -59,6 +60,13 @@ interface FlowStatusResponse {
   legacy_anchor: LegacyAnchor | null;
   // ADR-0181 additive record inputs:
   market_brief: string | null;
+  _localization?: {
+    requested?: string | null;
+    served?: Record<string, string>;
+    fallbacks?: string[];
+    stale?: string[];
+    provenance?: Record<string, string>;
+  } | null;
   currency: string | null;
   growth_rate: number | null;
   fx: Array<{ currency: string; rate: number; volatility: number | null; set_by: string; set_at: string }>;
@@ -343,6 +351,7 @@ export function EntryMarketFlow({ opportunityId, canAct }: { opportunityId: stri
           Phase 1 read-only chip/stale banner/impact diff. */}
       <S1ReferenceBanner data={s1Reference} className="mb-2" />
 
+      <LocalizedContentStatus localization={flow?._localization} />
       {/* Persistent card-header status strip (design §5.1/§5.5) - the single
           place the anchor-in-force appears; visible in every tab. */}
       <div

@@ -11,6 +11,15 @@ export interface TargetDetail {
   exclusion_reason: string | null;
   screening_json: string | null;
   screening_evidence_json: string | null;
+  screening_evidence?: Record<string, ScreeningItemEvidence> | null;
+  content_locale?: string | null;
+  _localization?: {
+    requested?: string | null;
+    served?: Record<string, string>;
+    fallbacks?: string[];
+    stale?: string[];
+    provenance?: Record<string, string>;
+  } | null;
   company_id: string | null;
   // design 2026-11-21-s67-completion-visibility §API B — the detail GET returns
   // `bt.*`, so the discovery provenance columns ride along; typed optional so an

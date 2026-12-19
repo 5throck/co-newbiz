@@ -17,7 +17,7 @@ import { notFound, ok } from "../../../../../../../lib/envelope.ts";
 import { notSelectedResponse } from "../../../../../../../lib/selected-guard.ts";
 import { completeOrFallback, type LlmOrFallback } from "../../../../../../../lib/llm.ts";
 import { isWebResearchConfigured, researchSources, type WebSource } from "../../../../../../../lib/web-research.ts";
-import { screeningItems, insertTargetEvidence } from "../../../../../../../lib/brownfield-targets.ts";
+import { screeningItemsForLocale, insertTargetEvidence } from "../../../../../../../lib/brownfield-targets.ts";
 import { targetEvalStates } from "../../../../../../../lib/brownfield-eval-criteria.ts";
 import { parseGapRegister } from "../../../../../../../lib/capability-gap.ts";
 import { renderPrompt } from "../../../../../../../lib/prompts.ts";
@@ -124,7 +124,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ opp
   const selectionDenied = notSelectedResponse(db, oppId);
   if (selectionDenied) return selectionDenied;
 
-  const items = screeningItems();
+  const items = screeningItemsForLocale(outputLocale);
   if (items.length === 0) return notFound();
   // 이미 사람이 판정한 항목은 초안 대상에서 제외한다 — 초안은 미판정만 채운다.
   const saved = target.screening_json ? (JSON.parse(target.screening_json) as Record<string, string>) : {};
