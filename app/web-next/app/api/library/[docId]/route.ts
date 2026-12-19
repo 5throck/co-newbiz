@@ -2,7 +2,7 @@
 // lib/library.ts (chk-*, man-*, pol-*), never raw paths, so there is no
 // client-controlled path component reaching the filesystem.
 import { authenticate } from "../../../../lib/auth.ts";
-import { getChecklistItems, getLibraryDoc } from "../../../../lib/library.ts";
+import { getChecklistItems, getLibraryCounterparts, getLibraryDoc } from "../../../../lib/library.ts";
 import { notFound, ok } from "../../../../lib/envelope.ts";
 
 export async function GET(request: Request, { params }: { params: Promise<{ docId: string }> }) {
@@ -19,5 +19,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ docI
     reviewer: i.reviewer,
     verified_on: i.verified_on,
   }));
-  return ok(review_items ? { ...doc, review_items } : doc, 200);
+  // Other locale versions in the same counterpart family (registry-ordered),
+  // so the viewer renders one toggle per available locale without embedding
+  // locale-specific branches in the client.
+  const counterparts = getLibraryCounterparts(docId);
+  return ok({ ...doc, ...(review_items ? { review_items } : {}), counterparts }, 200);
 }

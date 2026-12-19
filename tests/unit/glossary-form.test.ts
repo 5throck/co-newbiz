@@ -9,7 +9,9 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   addAliases,
+  buildGlossaryLocaleMap,
   findGlossaryDuplicates,
+  GLOSSARY_FIELD_MAX_LENGTH,
   GLOSSARY_OWNER_KEYS,
   isGlossaryWriteBlocked,
   suggestKey,
@@ -33,7 +35,11 @@ describe("suggestKey", () => {
 
 describe("addAliases", () => {
   test("splits on commas/newlines, trims, de-duplicates case-insensitively", () => {
-    expect(addAliases(["게이트"], "스테이지 게이트, 게이트 ,\n  Stage gate, stage GATE")).toEqual(["게이트", "스테이지 게이트", "Stage gate"]);
+    expect(addAliases(["게이트"], "스테이지 게이트, 게이트 ,\n  Stage gate, stage GATE")).toEqual([
+      "게이트",
+      "스테이지 게이트",
+      "Stage gate",
+    ]);
   });
   test("blank input changes nothing", () => {
     expect(addAliases(["a"], " , ")).toEqual(["a"]);
@@ -46,18 +52,44 @@ describe("findGlossaryDuplicates", () => {
     { key: "CGT", ko: "표준화물선환산톤수", en: "Compensated Gross Tonnage" },
   ];
   test("no clash for a new term", () => {
-    expect(findGlossaryDuplicates({ key: "Hysteresis", ko: "이력 현상", en: "Hysteresis", aliases: [] }, existing)).toEqual([]);
+    expect(
+      findGlossaryDuplicates({ key: "Hysteresis", ko: "이력 현상", en: "Hysteresis", aliases: [] }, existing),
+    ).toEqual([]);
   });
   test("reports which entry and field clash, case- and space-insensitively", () => {
     const hits = findGlossaryDuplicates({ key: "stage  gate", ko: "새 용어", en: "Other", aliases: [] }, existing);
     expect(hits).toEqual([{ field: "key", value: "stage  gate", entryKey: "Stage Gate", entryField: "key" }]);
   });
   test("an alias clashing with another entry's ko/alias is reported", () => {
-    const hits = findGlossaryDuplicates({ key: "X", ko: "엑스", en: "X", aliases: ["게이트", "표준화물선환산톤수"] }, existing);
-    expect(hits.map((h) => `${h.field}:${h.entryKey}.${h.entryField}`)).toEqual(["alias:Stage Gate.alias", "alias:CGT.ko"]);
+    const hits = findGlossaryDuplicates(
+      { key: "X", ko: "엑스", en: "X", aliases: ["게이트", "표준화물선환산톤수"] },
+      existing,
+    );
+    expect(hits.map((h) => `${h.field}:${h.entryKey}.${h.entryField}`)).toEqual([
+      "alias:Stage Gate.alias",
+      "alias:CGT.ko",
+    ]);
   });
   test("empty candidate fields never match", () => {
     expect(findGlossaryDuplicates({ key: "", ko: "", en: "", aliases: [""] }, existing)).toEqual([]);
+  });
+});
+
+describe("buildGlossaryLocaleMap", () => {
+  test("trims values, drops empty preview locales, and keeps ko/en/ja order", () => {
+    expect(buildGlossaryLocaleMap({ ja: "  定義  ", ko: " 정의 ", en: " Definition ", unknown: "x" })).toEqual({
+      ko: "정의",
+      en: "Definition",
+      ja: "定義",
+    });
+    expect(buildGlossaryLocaleMap({ ko: " 정의 ", en: " Definition ", ja: "   " })).toEqual({
+      ko: "정의",
+      en: "Definition",
+    });
+    expect(buildGlossaryLocaleMap({})).toEqual({});
+  });
+  test("field cap matches the backend write route limit", () => {
+    expect(GLOSSARY_FIELD_MAX_LENGTH).toBe(2000);
   });
 });
 
@@ -79,7 +111,10 @@ describe("registration surface", () => {
     for (const key of GLOSSARY_OWNER_KEYS) expect(labels[key.replace(/-/g, "_")], key).toBeTruthy();
   });
   test("generator output is the exact projection committed to the repo", () => {
-    const committed = readFileSync(join(import.meta.dirname, "../../app/web-next/lib/glossary-data.generated.ts"), "utf8");
+    const committed = readFileSync(
+      join(import.meta.dirname, "../../app/web-next/lib/glossary-data.generated.ts"),
+      "utf8",
+    );
     expect(renderGlossaryDataModule(GLOSSARY_TERMS as unknown as Array<Record<string, unknown>>)).toBe(committed);
   });
   test("인도 (Delivery) carries a disambiguation and the country/currency names are restored", () => {

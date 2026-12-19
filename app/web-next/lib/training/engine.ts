@@ -8,6 +8,7 @@ import { appendAudit, revokeProjectMembership } from "../../../../db/lib/access-
 import { hasHumanRole, revokeHumanRoleGrant } from "../../../../db/lib/human-roles.ts";
 import { ulid } from "../../../../db/lib/ulid.ts";
 import { hashPassword } from "../../../../scripts/lib/auth.ts";
+import { withSeedAuditContext } from "../../../../db/lib/seed-audit.ts";
 import { runBackup } from "../../../../scripts/co-newbiz/backup.ts";
 import { seedGreenfieldS1ToS12Demo, seedS1ToS12Demo } from "../../../../scripts/co-newbiz/seed-s1-s12-demo.ts";
 import { seedCommitteeTurnDemo } from "../../../../scripts/co-newbiz/seed-committee-turn-demo.ts";
@@ -37,7 +38,6 @@ import {
   loadTables,
   topoDeleteOrder,
 } from "./ledger.ts";
-import type { TableMeta } from "./ledger.ts";
 import { assertTrainingProfile } from "./profile.ts";
 import { getActiveRun, getLatestRemovedRun, getLatestRun, getRunById, nextRunSeq } from "./runs.ts";
 import type {
@@ -396,20 +396,30 @@ async function applyInTransaction(db: Database, args: ApplyInternalArgs): Promis
       ...(def.idPrefix ? { idPrefix: def.idPrefix } : {}),
       ...(seedCheckpoint ? { checkpoint: seedCheckpoint } : {}),
     };
-    if (def.track === "brownfield") {
-      const seeded = seedS1ToS12Demo(dbPath, seedCommon);
-      if (seeded.opportunityId !== def.seed.opportunityId || seeded.projectId !== def.seed.projectId) {
-        throw new Error("brownfield seed returned unexpected entity ids");
+    // ADR-0238 provenance: seeded gate/committee/waiver/checklist audit rows
+    // are attributed to the applying admin with `training.seed.<original>` and
+    // a `<run_id>:` target prefix; row actor columns remain fixture actors.
+    const seedAudit = {
+      actor,
+      actionPrefix: "training.seed.",
+      targetPrefix: `${runId}:`,
+    };
+    await withSeedAuditContext(seedAudit, async () => {
+      if (def.track === "brownfield") {
+        const seeded = seedS1ToS12Demo(dbPath, seedCommon);
+        if (seeded.opportunityId !== def.seed.opportunityId || seeded.projectId !== def.seed.projectId) {
+          throw new Error("brownfield seed returned unexpected entity ids");
+        }
+        if (def.committeeDemo) {
+          await seedCommitteeTurnDemo(dbPath, { opportunityId: def.seed.opportunityId });
+        }
+      } else {
+        const seeded = await seedGreenfieldS1ToS12Demo(dbPath, seedCommon);
+        if (seeded.opportunityId !== def.seed.opportunityId || seeded.projectId !== def.seed.projectId) {
+          throw new Error("greenfield seed returned unexpected entity ids");
+        }
       }
-      if (def.committeeDemo) {
-        await seedCommitteeTurnDemo(dbPath, { opportunityId: def.seed.opportunityId });
-      }
-    } else {
-      const seeded = await seedGreenfieldS1ToS12Demo(dbPath, seedCommon);
-      if (seeded.opportunityId !== def.seed.opportunityId || seeded.projectId !== def.seed.projectId) {
-        throw new Error("greenfield seed returned unexpected entity ids");
-      }
-    }
+    });
 
     ensurePlannedAccess(db, {
       def,
@@ -833,7 +843,8 @@ function removeInTransaction(
     return full ?? null;
   };
   while (retainedQueue.length > 0) {
-    const row = retainedQueue.shift()!;
+    const row = retainedQueue.shift();
+    if (!row) break;
     const tableMeta = meta.get(row.table);
     if (!tableMeta) continue;
     // FK child values live in non-PK columns too (pk_json carries only the PK).
@@ -1025,7 +1036,7 @@ export function removeTrainingScenario(opts: RemoveTrainingScenarioOptions): Tra
   db.run("PRAGMA defer_foreign_keys = ON");
   try {
     const fresh = getRunById(db, run.id);
-    if (!fresh || fresh.status !== "active") {
+    if (fresh?.status !== "active") {
       throw new TrainingError("run_not_active", 409, "Run is no longer active.");
     }
     const summary = removeInTransaction(db, { run: fresh, actor: opts.actor, now });
@@ -1119,7 +1130,7 @@ export async function resetTrainingScenario(opts: ResetTrainingScenarioOptions):
   db.run("PRAGMA defer_foreign_keys = ON");
   try {
     const fresh = getRunById(db, oldRun.id);
-    if (!fresh || fresh.status !== "active") {
+    if (fresh?.status !== "active") {
       throw new TrainingError("run_not_active", 409, "Run is no longer active.");
     }
     const removed = removeInTransaction(db, { run: fresh, actor: opts.actor, now });

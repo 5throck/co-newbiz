@@ -9,6 +9,22 @@ export interface GlossaryIdentity {
   aliases?: string[];
 }
 
+/** Backend payload cap per definition / why-it-matters field (glossary-write.ts MAX_FIELD_LENGTH). */
+export const GLOSSARY_FIELD_MAX_LENGTH = 2000;
+
+/** Locale columns edited by the admin form; active locales (ko, en) are required, ja is preview-optional. */
+export const GLOSSARY_FORM_LOCALE_CODES = ["ko", "en", "ja"] as const;
+
+/** Trim and drop empty entries, preserving the editor locale order, for POSTing locale maps. */
+export function buildGlossaryLocaleMap(values: Partial<Record<string, string>>): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const code of GLOSSARY_FORM_LOCALE_CODES) {
+    const value = (values[code] ?? "").trim();
+    if (value) out[code] = value;
+  }
+  return out;
+}
+
 export type GlossaryIdentityField = "key" | "ko" | "en" | "alias";
 
 export interface GlossaryDuplicateHit {

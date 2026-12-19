@@ -35,7 +35,7 @@ import { runMigrations } from "../../db/migrate.ts";
 import { ulid } from "../../db/lib/ulid.ts";
 import { DD_WORKSPACE_CHECKLISTS, SUB_TRACK_DD_CHECKLISTS, getChecklistItems } from "../../app/web-next/lib/library.ts";
 import { currentReviewCycle } from "../../app/web-next/lib/portfolio.ts";
-import { SCREENING_CHECKLIST_ID, screeningItems } from "../../app/web-next/lib/brownfield-targets.ts";
+import { screeningItems } from "../../app/web-next/lib/brownfield-targets.ts";
 import { appendAudit } from "../../db/lib/access-control.ts";
 import * as contract from "./seed-demo-gate-contract.ts";
 
@@ -643,12 +643,20 @@ export function seedS1ToS12Demo(dbPath?: string, opts: SeedOptions = {}): { oppo
        VALUES ('${P}-dd-custom', ?, 'commercial', 'S1-S12 demo DD required item', 'Demo DD coverage', 'C', ?, 'approved', ?, ?, ?)`,
       [DEMO.projectId, actor, actor, now, now],
     );
-    db.run(
+    const bfCustomState = db.run(
       `INSERT OR IGNORE INTO project_checklist_item_state
        (id, project_id, checklist_id, item_id, status, note, evidence_ref, assessed_by, assessed_at)
        VALUES ('${P}-dd-state', ?, 'custom:commercial', '${P}-dd-custom', 'pass', 'Demo DD completed', 'demo:s1-s12-dd', ?, ?)`,
       [DEMO.projectId, actor, now],
     );
+    if (bfCustomState.changes > 0) {
+      appendAudit(db, {
+        actor,
+        action: "dd_checklist_state.record",
+        target: `${DEMO.projectId}:custom:commercial:demo-s1-s12-dd-custom`,
+        now,
+      });
+    }
     // ADR-0148: a fresh project completes S9 only when every standard DD item is judged.
     // ADR-0186 O-5: with the human decisions on, the validator-derived / WACC / certification items (bf-01..bf-03) are NOT
     // blanket-passed - they are written after the underlying records exist (see seed-demo-gate-contract.ts) - and one
@@ -671,7 +679,7 @@ export function seedS1ToS12Demo(dbPath?: string, opts: SeedOptions = {}): { oppo
         )
           continue;
         const np = nonPass.get(`${checklistId}:${item.id}`);
-        db.run(
+        const inserted = db.run(
           `INSERT OR IGNORE INTO project_checklist_item_state
            (id, project_id, checklist_id, item_id, status, note, assessed_by, assessed_at)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -686,6 +694,14 @@ export function seedS1ToS12Demo(dbPath?: string, opts: SeedOptions = {}): { oppo
             now,
           ],
         );
+        if (inserted.changes > 0) {
+          appendAudit(db, {
+            actor,
+            action: "dd_checklist_state.record",
+            target: `${DEMO.projectId}:${checklistId}:${item.id}`,
+            now,
+          });
+        }
       }
     }
 
@@ -1463,12 +1479,20 @@ export async function seedGreenfieldS1ToS12Demo(
        VALUES ('${P}-dd-custom', ?, 'technical', 'S1-S12 greenfield demo DD required item', 'Demo DD coverage', 'C', ?, 'approved', ?, ?, ?)`,
       [GF.projectId, actor, actor, now, now],
     );
-    db.run(
+    const gfCustomState = db.run(
       `INSERT OR IGNORE INTO project_checklist_item_state
        (id, project_id, checklist_id, item_id, status, note, evidence_ref, assessed_by, assessed_at)
        VALUES ('${P}-dd-state', ?, 'custom:technical', '${P}-dd-custom', 'pass', 'Demo DD completed', 'demo:gf-dd', ?, ?)`,
       [GF.projectId, actor, now],
     );
+    if (gfCustomState.changes > 0) {
+      appendAudit(db, {
+        actor,
+        action: "dd_checklist_state.record",
+        target: `${GF.projectId}:custom:technical:demo-gf-dd-custom`,
+        now,
+      });
+    }
     // ADR-0187 P5 (M14): one optional technical item fails with its reason, one optional HR item is not applicable with a note.
     const gfNonPass = humanDecisions
       ? nonPassDdRows(DD_WORKSPACE_CHECKLISTS.technical, DD_WORKSPACE_CHECKLISTS.hr)
@@ -1476,7 +1500,7 @@ export async function seedGreenfieldS1ToS12Demo(
     for (const checklistId of Object.values(DD_WORKSPACE_CHECKLISTS)) {
       for (const item of getChecklistItems(checklistId) ?? []) {
         const np = gfNonPass.get(`${checklistId}:${item.id}`);
-        db.run(
+        const inserted = db.run(
           `INSERT OR IGNORE INTO project_checklist_item_state
            (id, project_id, checklist_id, item_id, status, note, assessed_by, assessed_at)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -1491,6 +1515,14 @@ export async function seedGreenfieldS1ToS12Demo(
             now,
           ],
         );
+        if (inserted.changes > 0) {
+          appendAudit(db, {
+            actor,
+            action: "dd_checklist_state.record",
+            target: `${GF.projectId}:${checklistId}:${item.id}`,
+            now,
+          });
+        }
       }
     }
 

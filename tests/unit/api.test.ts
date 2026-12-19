@@ -247,6 +247,25 @@ describe("glossary and procedures", () => {
     expect((await res.json()).data.key).toBe("CGT");
   });
 
+  test("glossary lookup returns locale maps, compat fields, and additive _locale resolution", async () => {
+    const enRes = await req("/api/glossary/WACC?locale=en", { headers: { cookie: aliceCookie } });
+    expect(enRes.status).toBe(200);
+    const en = (await enRes.json()).data;
+    expect(en.definition.en).toContain("discount rate");
+    expect(en.definition.ja.length).toBeGreaterThan(0);
+    expect(en.definition_ko).toBe(en.definition.ko);
+    expect(en.why_it_matters_ko).toBe(en.why_it_matters.ko);
+    expect(en._locale.requested).toBe("en");
+    expect(en._locale.definition).toEqual({ value: en.definition.en, locale: "en", isFallback: false });
+
+    const jaRes = await req("/api/glossary/WACC?locale=ja", { headers: { cookie: aliceCookie } });
+    expect(jaRes.status).toBe(200);
+    const ja = (await jaRes.json()).data;
+    expect(ja._locale.requested).toBe("ja");
+    expect(ja._locale.definition.locale).toBe("ja");
+    expect(ja._locale.definition.value).toBe(ja.definition.ja);
+  });
+
   test("procedure resolve returns merged steps with source layers", async () => {
     const res = await req("/api/procedures/resolve?procedure=brownfield-screening", {
       headers: { cookie: aliceCookie },

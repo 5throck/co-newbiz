@@ -4,8 +4,9 @@ import { getDb } from "../../../../../db/client.ts";
 import { authenticate } from "../../../lib/auth.ts";
 import { badRequest, forbidden, ok } from "../../../lib/envelope.ts";
 import { addGlossaryTermToCache, loadGlossary, type GlossaryTerm } from "../../../lib/glossary.ts";
-import { renderGlossaryDataModule } from "../../../lib/glossary-generate.ts";
+import { normalizeGlossaryTerm, renderGlossaryDataModule } from "../../../lib/glossary-generate.ts";
 import { findGlossaryDuplicates, isGlossaryWriteBlocked } from "../../../lib/glossary-form.ts";
+import { defaultLocaleConfig } from "../../../i18n/config.ts";
 
 interface RuntimeFsModule {
   existsSync(path: string): boolean;
@@ -44,12 +45,61 @@ const CATEGORY_FILE: Record<string, string> = {
   unit: "technical.yaml",
 };
 
+type LocaleMapInput = Record<string, unknown> | undefined;
+
+function normalizeMapInput(map: LocaleMapInput, legacy: string | undefined, field: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  const known = new Set(defaultLocaleConfig.locales);
+  const mapProvided = map !== undefined && map !== null;
+  if (mapProvided) {
+    if (typeof map !== "object" || Array.isArray(map)) {
+      throw new GlossaryWriteError("invalid_request", `${field} must be a locale map (e.g. {ko, en}).`);
+    }
+    for (const [code, raw] of Object.entries(map)) {
+      if (!known.has(code)) {
+        throw new GlossaryWriteError(
+          "invalid_locale",
+          `${field}.${code} is not a supported locale in app/web-next/i18n/locales.json.`,
+        );
+      }
+      if (raw === undefined || raw === null) continue;
+      if (typeof raw !== "string") {
+        throw new GlossaryWriteError("invalid_request", `${field}.${code} must be a string.`);
+      }
+      const trimmed = raw.trim();
+      if (trimmed.length > 2000) {
+        throw new GlossaryWriteError("invalid_request", `${field}.${code} must be at most 2000 characters.`);
+      }
+      if (trimmed) out[code] = trimmed;
+    }
+    // Locale maps must cover every active locale (master + active).
+    for (const code of defaultLocaleConfig.activeLocales) {
+      if (!out[code]) {
+        throw new GlossaryWriteError("invalid_request", `${field}.${code} is required (active locale).`);
+      }
+    }
+  } else {
+    // Legacy compatibility: old admin UI posts `<field>_ko` only.
+    const legacyTrimmed = typeof legacy === "string" ? legacy.trim() : "";
+    if (legacyTrimmed.length > 2000) {
+      throw new GlossaryWriteError("invalid_request", `${field}_ko must be at most 2000 characters.`);
+    }
+    if (legacyTrimmed && !out.ko) out.ko = legacyTrimmed;
+  }
+  if (!out.ko) {
+    throw new GlossaryWriteError("invalid_request", `${field}.ko is required.`);
+  }
+  return out;
+}
+
 async function registerTermRuntime(input: {
   key: string;
   ko: string;
   en: string;
-  definition_ko: string;
-  why_it_matters_ko: string;
+  definition?: LocaleMapInput;
+  why_it_matters?: LocaleMapInput;
+  definition_ko?: string;
+  why_it_matters_ko?: string;
   category: string;
   owner: string;
   aliases?: string[];
@@ -70,8 +120,6 @@ async function registerTermRuntime(input: {
   for (const [field, value] of Object.entries({
     ko: input.ko,
     en: input.en,
-    definition_ko: input.definition_ko,
-    why_it_matters_ko: input.why_it_matters_ko,
     owner: input.owner,
   })) {
     if (value.length > MAX_FIELD_LENGTH) {
@@ -81,13 +129,23 @@ async function registerTermRuntime(input: {
   if ((input.aliases?.length ?? 0) > 20) {
     throw new GlossaryWriteError("invalid_request", "at most 20 aliases are allowed.");
   }
-  if (!input.ko.trim() || !input.en.trim() || !input.definition_ko.trim()) {
-    throw new GlossaryWriteError("invalid_request", "ko, en, and definition_ko are required.");
+  if (!input.ko.trim() || !input.en.trim()) {
+    throw new GlossaryWriteError("invalid_request", "ko and en are required.");
   }
-  if (!input.why_it_matters_ko.trim()) {
+  const definition = normalizeMapInput(input.definition, input.definition_ko, "definition");
+  const whyMapProvided = input.why_it_matters !== undefined && input.why_it_matters !== null;
+  const whyEmptyLegacy = !String(input.why_it_matters_ko ?? "").trim();
+  if (!whyMapProvided && whyEmptyLegacy) {
     throw new GlossaryWriteError(
       "why_it_matters_required",
-      "why_it_matters_ko is required (a definition alone does not say why the term matters here).",
+      "why_it_matters is required (a definition alone does not say why the term matters here).",
+    );
+  }
+  const why_it_matters = normalizeMapInput(input.why_it_matters, input.why_it_matters_ko, "why_it_matters");
+  if (Object.keys(why_it_matters).length === 0) {
+    throw new GlossaryWriteError(
+      "why_it_matters_required",
+      "why_it_matters is required (a definition alone does not say why the term matters here).",
     );
   }
   const file = CATEGORY_FILE[input.category.trim()];
@@ -135,11 +193,22 @@ async function registerTermRuntime(input: {
   const entry: Omit<GlossaryTerm, "key"> = {
     ko: input.ko.trim(),
     en: input.en.trim(),
-    definition_ko: input.definition_ko.trim(),
-    why_it_matters_ko: input.why_it_matters_ko.trim(),
+    definition,
+    why_it_matters,
+    definition_ko: definition.ko ?? "",
+    why_it_matters_ko: why_it_matters.ko ?? "",
     category: input.category.trim(),
     owner: input.owner.trim() || "glossary-curator",
     ...(input.aliases?.length ? { aliases: input.aliases.map((a) => a.trim()).filter(Boolean) } : {}),
+  };
+  const yamlEntry: Record<string, unknown> = {
+    ko: entry.ko,
+    en: entry.en,
+    definition: entry.definition,
+    why_it_matters: entry.why_it_matters,
+    category: entry.category,
+    owner: entry.owner,
+    ...(entry.aliases?.length ? { aliases: entry.aliases } : {}),
   };
   const fullPath = path.join(dir, file);
   if (fs.existsSync(fullPath)) {
@@ -156,7 +225,7 @@ async function registerTermRuntime(input: {
         {
           ...(doc ?? {}),
           last_updated: new Date().toISOString().slice(0, 10),
-          terms: { ...(doc?.terms ?? {}), [key]: entry },
+          terms: { ...(doc?.terms ?? {}), [key]: yamlEntry },
         },
         { lineWidth: 120, schema: yaml.JSON_SCHEMA },
       ),
@@ -166,13 +235,13 @@ async function registerTermRuntime(input: {
     fs.appendFileSync(
       fullPath,
       yaml.dump(
-        { version: "1.0.0", last_updated: new Date().toISOString().slice(0, 10), terms: { [key]: entry } },
+        { version: "1.0.0", last_updated: new Date().toISOString().slice(0, 10), terms: { [key]: yamlEntry } },
         { lineWidth: 120, schema: yaml.JSON_SCHEMA },
       ),
       "utf8",
     );
   }
-  addGlossaryTermToCache({ key, ...entry });
+  addGlossaryTermToCache(normalizeGlossaryTerm({ key, ...entry }) as unknown as GlossaryTerm);
 
   // Regenerate the static projection (same output as `bun run glossary:generate`)
   // so the UI tooltip, /api/glossary and MCP lookup_term pick the term up. Only
@@ -235,6 +304,8 @@ export async function POST(request: Request) {
     key?: string;
     ko?: string;
     en?: string;
+    definition?: LocaleMapInput;
+    why_it_matters?: LocaleMapInput;
     definition_ko?: string;
     why_it_matters_ko?: string;
     category?: string;
@@ -246,8 +317,10 @@ export async function POST(request: Request) {
       key: body?.key ?? "",
       ko: body?.ko ?? "",
       en: body?.en ?? "",
-      definition_ko: body?.definition_ko ?? "",
-      why_it_matters_ko: body?.why_it_matters_ko ?? "",
+      definition: body?.definition,
+      why_it_matters: body?.why_it_matters,
+      definition_ko: body?.definition_ko,
+      why_it_matters_ko: body?.why_it_matters_ko,
       category: body?.category ?? "",
       owner: body?.owner ?? "",
       aliases: Array.isArray(body?.aliases) ? body.aliases : undefined,

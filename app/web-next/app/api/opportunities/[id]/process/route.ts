@@ -4,6 +4,7 @@ import { authenticate, requireBusinessActor } from "../../../../../lib/auth.ts";
 import { notFound, ok } from "../../../../../lib/envelope.ts";
 import { evaluateProcess } from "../../../../../lib/process-flow.ts";
 import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
+import { canonicalRowRef, isSeededRow } from "../../../../../lib/training/row-ref.ts";
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = authenticate(request);
@@ -16,5 +17,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const exists = getDb().query("SELECT id FROM opportunity WHERE id = ?").get(id);
   if (!exists) return notFound();
   const locale = await resolveRequestLocale(request, auth.auth, { db: getDb() });
-  return ok(evaluateProcess({ type: "opportunity", id }, locale), 200);
+  return ok(
+    {
+      ...evaluateProcess({ type: "opportunity", id }, locale),
+      ...isSeededRow(getDb(), "opportunity", canonicalRowRef([id])),
+    },
+    200,
+  );
 }

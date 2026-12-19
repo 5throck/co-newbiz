@@ -34,9 +34,30 @@ const { applyTrainingScenario, removeTrainingScenario, resetTrainingScenario } =
   "../../app/web-next/lib/training/engine.ts"
 );
 const { canonicalRowRef, isSeededRow } = await import("../../app/web-next/lib/training/row-ref.ts");
+const { buildGateIntegrityKpis } = await import("../../app/web-next/lib/gate-integrity-kpis.ts");
+const { listDdWorkspace } = await import("../../app/web-next/lib/dd-checklist-tailor.ts");
 
 const ACTOR = "train-admin-1";
 let db: Database;
+const KPI_PERIOD = {
+  from: "2020-01-01T00:00:00.000Z",
+  to: "2030-01-01T00:00:00.000Z",
+  now: new Date().toISOString(),
+};
+function kpiSnapshot(database: Database) {
+  const res = buildGateIntegrityKpis(database, KPI_PERIOD);
+  return res.kpis.map((k) => ({
+    id: k.id,
+    status: k.status,
+    value: k.value,
+    numerator: k.numerator,
+    denominator: k.denominator,
+    rate: k.rate,
+    breached: k.breach.breached,
+    reasons: k.breach.reasons,
+  }));
+}
+let baselineKpis: ReturnType<typeof kpiSnapshot> = [];
 
 function n(sql: string, ...params: (string | number)[]): number {
   return Number((db.query(sql).get(...params) as { n: number }).n);
@@ -84,6 +105,7 @@ beforeAll(() => {
   resetDb();
   runMigrations(DB_PATH);
   db = getDb(DB_PATH);
+  baselineKpis = kpiSnapshot(db);
 });
 
 afterAll(() => {
@@ -157,7 +179,9 @@ describe("training scenario engine", () => {
     expect(lead.role).toBe("analyst");
     expect(lead.preferred_locale).toBe("ko");
     expect(lead.must_change_password).toBe(1);
-    const leadCred = res.credentials.find((c) => c.user_id === "trn-bf-s1-s12-lead")!;
+    const leadCred = res.credentials.find((c) => c.user_id === "trn-bf-s1-s12-lead");
+    expect(leadCred).toBeDefined();
+    if (!leadCred) throw new Error("lead credentials missing");
     expect(
       await verifyPassword(leadCred.temporary_password, {
         salt: lead.password_salt,
@@ -253,6 +277,66 @@ describe("training scenario engine", () => {
       n("SELECT COUNT(*) n FROM training_scenario_owned_row WHERE run_id = ? AND disposition = 'active'", bfRunId),
     ).toBe(res.counts.rows_total);
     expect(hasAudit("training.scenario.apply", ACTOR)).toBe(true);
+
+    // ADR-0238 audit attribution: seeded acts carry the applying admin as
+    // actor, `training.seed.<original>` action and `<run_id>:` target prefix;
+    // row actors stay fixture actors and no legacy fixture actor appears in audit.
+    const seededAudits = db
+      .query("SELECT action, actor_user_id, target FROM audit_log WHERE action LIKE 'training.seed.%'")
+      .all() as Array<{ action: string; actor_user_id: string; target: string }>;
+    expect(seededAudits.length).toBeGreaterThan(0);
+    for (const a of seededAudits) {
+      expect(a.actor_user_id).toBe(ACTOR);
+      expect(a.target.startsWith(`${bfRunId}:`)).toBe(true);
+    }
+    const seededActions = new Set(seededAudits.map((a) => a.action));
+    for (const expected of [
+      "training.seed.gate_decision.record",
+      "training.seed.gate_snapshot.record",
+      "training.seed.gate_decision.countersign",
+      "training.seed.condition.create",
+      "training.seed.condition.clear",
+      "training.seed.waiver.request",
+      "training.seed.waiver.approve",
+      "training.seed.committee_session.convene",
+      "training.seed.committee_session.synthesized",
+      "training.seed.dd_checklist_state.record",
+    ]) {
+      expect([expected, seededActions.has(expected)]).toEqual([expected, true]);
+    }
+    expect(n("SELECT COUNT(*) n FROM audit_log WHERE action = 'gate_decision.record'")).toBe(0);
+    expect(
+      n(
+        "SELECT COUNT(*) n FROM audit_log WHERE actor_user_id IN ('demo-seed','demo-entity-reviewer','demo-group-reviewer','demo-admin')",
+      ),
+    ).toBe(0);
+    // row actors remain the labeled fixture actors (not the applying admin or learner personas)
+    const waiverRow = db.query("SELECT requested_by, approved_by FROM waiver LIMIT 1").get() as {
+      requested_by: string;
+      approved_by: string;
+    };
+    expect(waiverRow.requested_by).toBe("demo-seed");
+    expect(waiverRow.approved_by).toBe("demo-entity-reviewer");
+
+    // seeded provenance flags on key read surfaces
+    const waiverId = (db.query("SELECT id FROM waiver LIMIT 1").get() as { id: string }).id;
+    expect(isSeededRow(db, "waiver", canonicalRowRef([waiverId]))).toEqual({
+      seeded: true,
+      seeded_run_id: bfRunId,
+    });
+    const sessions = listCommitteeSessions("demo-s1-s12-opportunity");
+    expect(sessions.length).toBeGreaterThanOrEqual(3);
+    for (const session of sessions) {
+      expect(session.seeded).toBe(true);
+      expect(session.seeded_run_id).toBe(bfRunId);
+    }
+    const dd = listDdWorkspace("demo-s1-s12-project");
+    const seededItems = dd.domains.flatMap((d) => d.items).filter((i) => i.state?.seeded);
+    expect(seededItems.length).toBeGreaterThan(0);
+    expect(seededItems.every((i) => i.state?.seeded_run_id === bfRunId)).toBe(true);
+
+    // KPI exclusion: seeded DB KPIs equal the pre-apply baseline DB
+    expect(kpiSnapshot(db)).toEqual(baselineKpis);
   }, 180_000);
 
   test("plan conflict: active run blocks a second apply with scenario_already_active", async () => {
