@@ -30,6 +30,7 @@ import { TargetEvalTab } from "../../../../components/brownfield-target/TargetEv
 import { STATUS_KEY, PROFILE_TABS } from "../../../../components/brownfield-target/constants.ts";
 import type { ScreeningItemEvidence } from "../../../../components/brownfield-target/types.ts";
 import type { StageMetaId } from "../../../../lib/stage-meta.ts";
+import { LocalizedContentStatus } from "../../../../components/LocalizedContentStatus.tsx";
 
 export default function BrownfieldTargetPage() {
   return (
@@ -97,9 +98,9 @@ export function TargetDetailView() {
   // 사전 검토 확정 판정 + 항목별 근거(위원회 추천 검토에서 수집·저장된 것).
   const savedVerdicts = t.screening_json ? (JSON.parse(t.screening_json) as Record<string, string>) : {};
 
-  const itemEvidence = t.screening_evidence_json
-    ? (JSON.parse(t.screening_evidence_json) as Record<string, ScreeningItemEvidence>)
-    : {};
+  const itemEvidence =
+    t.screening_evidence ??
+    (t.screening_evidence_json ? (JSON.parse(t.screening_evidence_json) as Record<string, ScreeningItemEvidence>) : {});
 
   const hasPrecheckData = evidence.length > 0 || screening_summary.assessed > 0;
 
@@ -136,6 +137,7 @@ export function TargetDetailView() {
       {/* ── 헤더 카드 — 상태·점수 요약 + 목록 복귀 ── */}
       <section aria-label={tr("summarySectionAria")} className="market-section">
         <div className="card">
+          <LocalizedContentStatus localization={t._localization} />
           <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
             <div className="flex items-center gap-2">
               <h2 className="text-[1rem] mb-0">{t.company_name}</h2>

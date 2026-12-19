@@ -8,6 +8,12 @@ import { resolveOrCreateCompany, type TargetRow } from "../../../../../../../lib
 import { computeEvalScore, targetEvalStates } from "../../../../../../../lib/brownfield-eval-criteria.ts";
 import { countUnreviewedVerdicts } from "../../../../../../../../../db/repositories/brownfield-eval-draft.repository.ts";
 import { promotedCarrierResponse } from "../../../../../../../lib/route-track-guard.ts";
+import { resolveRequestLocale } from "../../../../../../../lib/request-locale.ts";
+import {
+  overlayBrownfieldTargetRow,
+  replaceBrownfieldTargetLocalizedSource,
+} from "../../../../../../../lib/localization/s5-s7.ts";
+import { enqueueEagerLocalizationJobs } from "../../../../../../../lib/localization/enqueue.ts";
 
 const now = () => new Date().toISOString();
 
@@ -29,6 +35,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ opp
     gate_evaluation_id?: string;
   } | null;
   const db = getDb();
+  const locale = await resolveRequestLocale(request, auth.auth, { db });
   // ADR-0097 back-compat: optional provenance link to the S6/S7 committee
   // deliberation that proposed this promotion (0066 nullable column).
   const gateEvaluationId = body?.gate_evaluation_id?.trim() || null;
@@ -80,10 +87,33 @@ export async function POST(request: Request, { params }: { params: Promise<{ opp
     .query("SELECT COALESCE(MAX(rank),0) m FROM brownfield_target WHERE opportunity_id = ? AND status='shortlisted'")
     .get(oppId) as { m: number };
   const rank = body?.rank ?? row.m + 1;
-  db.run(
-    "UPDATE brownfield_target SET status = 'shortlisted', rank = ?, exclusion_reason = NULL, gate_evaluation_id = COALESCE(?, gate_evaluation_id), updated_at = ? WHERE id = ?",
-    [rank, gateEvaluationId, now(), targetId],
-  );
+  const nowIso = now();
+  db.transaction(() => {
+    db.run(
+      "UPDATE brownfield_target SET status = 'shortlisted', rank = ?, exclusion_reason = NULL, gate_evaluation_id = COALESCE(?, gate_evaluation_id), content_locale = ?, updated_at = ? WHERE id = ?",
+      [rank, gateEvaluationId, locale, nowIso, targetId],
+    );
+    const saved = db.query("SELECT * FROM brownfield_target WHERE id = ?").get(targetId) as
+      | Record<string, unknown>
+      | undefined;
+    if (saved) {
+      saved.content_locale = locale;
+      replaceBrownfieldTargetLocalizedSource(db, saved, locale, auth.auth.userId, nowIso);
+    }
+  })();
+  try {
+    enqueueEagerLocalizationJobs(db, {
+      entityType: "brownfield_target",
+      entityId: targetId,
+      sourceLocale: locale,
+      createdBy: auth.auth.userId,
+    });
+  } catch (err) {
+    console.warn(
+      `[targets] eager localization enqueue failed for ${targetId}:`,
+      err instanceof Error ? err.message : String(err),
+    );
+  }
 
   // S7 → 시너지 정합성 자동 연결 — 대상 회사를 md_company에 등록/재사용하고
   // synergy_analysis를 in_progress로 준비해 시너지 정합성 화면에서 바로 심층 분석이 가능하게 한다.
@@ -110,9 +140,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ opp
     now: new Date().toISOString(),
   });
 
+  const savedRow = db.query("SELECT * FROM brownfield_target WHERE id = ?").get(targetId) as
+    | Record<string, unknown>
+    | undefined;
   return ok(
     {
-      ...db.query("SELECT * FROM brownfield_target WHERE id = ?").get(targetId),
+      ...(savedRow ? overlayBrownfieldTargetRow(savedRow, locale, db) : {}),
       company_id,
       synergy_linked: synergyLinked,
       unreviewed: unreviewed.total,

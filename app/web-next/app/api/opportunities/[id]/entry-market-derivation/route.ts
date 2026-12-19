@@ -37,6 +37,11 @@ import {
 import { compareAnchorScope, anchorScopeConfidenceNote } from "../../../../../lib/anchor-scope.ts";
 import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
 import { loadCurrentLocalizedRows, overlayLocalized } from "../../../../../lib/localization/read.ts";
+import {
+  replaceLocalizedSourceRows,
+  insertLocalizedSourceRows,
+} from "../../../../../lib/localization/source-writes.ts";
+import { enqueueEagerLocalizationJobs } from "../../../../../lib/localization/enqueue.ts";
 import { checkSegmentReferences } from "../../../../../lib/market-sizing.ts";
 import {
   readSizingEffectiveScope,
@@ -360,6 +365,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
   }
   const { id } = await params;
   const db = getDb();
+  const outputLocale = await resolveRequestLocale(request, ctx, { db });
   const row = db.query("SELECT id FROM opportunity WHERE id = ?").get(id);
   if (!row) return notFound();
   const linked = readSizingLink(db, id);
@@ -506,6 +512,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
 
   // ── Apply (single audited transaction per concern; all human-only) ──
   const at = now;
+  const writtenStepIds: string[] = [];
   db.transaction(() => {
     // Only a request that actually carries `steps` may replace or clear the chain.
     // A meta/FX-only PUT omits `steps` and must leave the stored multipliers intact.
@@ -515,6 +522,36 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     }
     if (Object.keys(meta).length > 0) writeEntryMarketMeta(db, id, meta, ctx.userId, at);
     if (fxRows) writeFx(db, id, fxRows, ctx.userId, at);
+    const emRef = db.query("SELECT id, market_brief FROM entry_market WHERE opportunity_id = ?").get(id) as
+      | { id: string; market_brief: string | null }
+      | undefined;
+    if (emRef && meta.market_brief !== undefined && meta.market_brief !== null) {
+      replaceLocalizedSourceRows(db, {
+        entityType: "entry_market",
+        entityId: emRef.id,
+        payload: { market_brief: meta.market_brief },
+        locale: outputLocale,
+        createdBy: ctx.userId,
+        createdAt: at,
+      });
+    }
+    if (touchesChain && steps !== null && emRef) {
+      const rows = db
+        .query("SELECT id, note FROM entry_market_step WHERE entry_market_id = ? ORDER BY seq")
+        .all(emRef.id) as Array<{ id: string; note: string | null }>;
+      for (const sr of rows) {
+        if (typeof sr.note !== "string" || sr.note.trim() === "") continue;
+        insertLocalizedSourceRows(db, {
+          entityType: "entry_market_step",
+          entityId: sr.id,
+          payload: { note: sr.note },
+          locale: outputLocale,
+          createdBy: ctx.userId,
+          createdAt: at,
+        });
+        writtenStepIds.push(sr.id);
+      }
+    }
     appendAudit(db, {
       actor: ctx.userId,
       action: "opportunity_entry_market.write",
@@ -522,6 +559,32 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
       now: at,
     });
   })();
+  try {
+    const emRef = db.query("SELECT id, market_brief FROM entry_market WHERE opportunity_id = ?").get(id) as
+      | { id: string; market_brief: string | null }
+      | undefined;
+    if (emRef && meta.market_brief) {
+      enqueueEagerLocalizationJobs(db, {
+        entityType: "entry_market",
+        entityId: emRef.id,
+        sourceLocale: outputLocale,
+        createdBy: ctx.userId,
+      });
+    }
+    for (const stepId of writtenStepIds) {
+      enqueueEagerLocalizationJobs(db, {
+        entityType: "entry_market_step",
+        entityId: stepId,
+        sourceLocale: outputLocale,
+        createdBy: ctx.userId,
+      });
+    }
+  } catch (err) {
+    console.warn(
+      `[entry-market] eager localization enqueue failed for ${id}:`,
+      err instanceof Error ? err.message : String(err),
+    );
+  }
 
   const derivation = touchesChain ? readChain(db, id) : undefined;
   const computed =

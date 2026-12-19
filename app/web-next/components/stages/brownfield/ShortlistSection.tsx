@@ -17,7 +17,8 @@ import { buildEvalBriefMd } from "./evalBrief.ts";
 import { S7DecisionTabs } from "./S7DecisionTabs.tsx";
 import type { BrownfieldStageState } from "./useBrownfieldTargets.ts";
 import { renderMarkersPlain } from "../../../lib/markers.ts";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { checklistDisplayText } from "../../../lib/dd-checklist-ko.ts";
 
 /** S7-only (ADR-0205): the 9-item pre-check + committee, the deal-shape / approval tabs and the S7→S8 promotion.
  * On S6 this renders nothing — the S6 body ends with the Pre-FS gate decision panel (BrownfieldStage). */
@@ -25,6 +26,9 @@ export function ShortlistSection({ ctx, stage }: { ctx: BrownfieldStageState; st
   const tr = useTranslations();
   const t = useTranslations("stages.s67.shortlistSection");
   const tc = useTranslations("common");
+  const locale = useLocale();
+  const checklistLabel = (it: { id: string; text: string }) =>
+    checklistDisplayText("chk-target-screening-checklist", it.id, it.text, locale).text;
   const {
     selected,
     precheckOpen,
@@ -142,10 +146,13 @@ export function ShortlistSection({ ctx, stage }: { ctx: BrownfieldStageState; st
                               <th
                                 key={it.id}
                                 scope="col"
-                                title={t("p1P2", { item: it.text, required: it.mandatory ? tc("requiredSuffix") : "" })}
+                                title={t("p1P2", {
+                                  item: checklistLabel(it),
+                                  required: it.mandatory ? tc("requiredSuffix") : "",
+                                })}
                               >
                                 <code className="dd-item-id mr-1">{it.id}</code>
-                                {it.text.split(" — ")[0]}
+                                {checklistLabel(it).split(" — ")[0]}
                               </th>
                             ))}
                           </tr>
@@ -238,7 +245,7 @@ export function ShortlistSection({ ctx, stage }: { ctx: BrownfieldStageState; st
                                   // (사용자 UI 리포트, 2026-09-16). 전체 근거는 후보 상세
                                   // '사전 검토 근거' 탭에서 본다.
                                   const tip = [
-                                    it.text,
+                                    checklistLabel(it),
                                     meta?.rationale ? t("proposalReasonP1", { reason: meta.rationale }) : null,
                                     meta?.source_url ? t("sourceP1", { source: meta.source_url }) : null,
                                   ]

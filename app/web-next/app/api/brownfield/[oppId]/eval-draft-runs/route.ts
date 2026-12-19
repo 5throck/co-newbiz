@@ -22,6 +22,8 @@ import { listTargets } from "../../../../../lib/brownfield-targets.ts";
 import { classifyStartTarget, noteRunStart, startCooldownRemaining } from "../../../../../lib/brownfield-eval-bulk.ts";
 import { launchBulkEval } from "../../../../../lib/brownfield-eval-queue.ts";
 import { promotedCarrierResponse, trackConflictResponse } from "../../../../../lib/route-track-guard.ts";
+import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
+import { resolveOutputLocale } from "../../../../../lib/stage-prose.ts";
 
 export async function POST(request: Request, { params }: { params: Promise<{ oppId: string }> }) {
   const auth = authenticate(request);
@@ -33,6 +35,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ opp
   if (denied) return denied;
   const { oppId } = await params;
   const db = getDb();
+  const outputLocale = resolveOutputLocale(await resolveRequestLocale(request, ctx, { db }));
   if (!db.query("SELECT id FROM opportunity WHERE id = ?").get(oppId)) return notFound();
   // N2 (owner decision 2026-11-17): S6 writes presuppose a selected opportunity.
   const selectionDenied = notSelectedResponse(db, oppId);
@@ -136,7 +139,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ opp
   }
   if (!created.reused) {
     noteRunStart(ctx.userId, single ? ids[0] : undefined);
-    launchBulkEval(db, created.run.id);
+    launchBulkEval(db, created.run.id, { outputLocale });
   }
   return ok(
     {

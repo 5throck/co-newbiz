@@ -12,6 +12,11 @@ import {
 } from "../../../../../../lib/brownfield-targets.ts";
 import { catalogText } from "../../../../../../lib/localization/prose.ts";
 import { resolveRequestLocale } from "../../../../../../lib/request-locale.ts";
+import {
+  overlayBrownfieldTargetRow,
+  replaceBrownfieldTargetLocalizedSource,
+} from "../../../../../../lib/localization/s5-s7.ts";
+import { enqueueEagerLocalizationJobs } from "../../../../../../lib/localization/enqueue.ts";
 
 const now = () => new Date().toISOString();
 
@@ -29,6 +34,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ op
     universe_note?: string | null;
   } | null;
   const db = getDb();
+  const locale = await resolveRequestLocale(request, auth.auth, { db });
   const existing = db
     .query("SELECT id FROM brownfield_target WHERE id = ? AND opportunity_id = ?")
     .get(targetId, oppId) as { id: string } | undefined;
@@ -49,8 +55,32 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ op
   }
   // D4 — one unified update path (canonicalize → update → always re-link
   // md_company → one audit shape); explicit null clears a code.
-  const updated = updateTargetFields(db, targetId, body ?? {}, { actorUserId: auth.auth.userId });
-  return ok(updated, 200);
+  const updated = db.transaction(() => {
+    updateTargetFields(db, targetId, body ?? {}, { actorUserId: auth.auth.userId });
+    db.run("UPDATE brownfield_target SET content_locale = ? WHERE id = ?", [locale, targetId]);
+    const saved = db.query("SELECT * FROM brownfield_target WHERE id = ?").get(targetId) as
+      | Record<string, unknown>
+      | undefined;
+    if (saved) {
+      saved.content_locale = locale;
+      replaceBrownfieldTargetLocalizedSource(db, saved, locale, auth.auth.userId, now());
+    }
+    return saved;
+  })();
+  try {
+    enqueueEagerLocalizationJobs(db, {
+      entityType: "brownfield_target",
+      entityId: targetId,
+      sourceLocale: locale,
+      createdBy: auth.auth.userId,
+    });
+  } catch (err) {
+    console.warn(
+      `[targets] eager localization enqueue failed for ${targetId}:`,
+      err instanceof Error ? err.message : String(err),
+    );
+  }
+  return ok(updated ? overlayBrownfieldTargetRow(updated, locale, db) : updated, 200);
 }
 
 export async function POST(request: Request, { params }: { params: Promise<{ oppId: string; targetId: string }> }) {
@@ -113,10 +143,33 @@ export async function POST(request: Request, { params }: { params: Promise<{ opp
       "gate_evaluation_id does not exist — check the gate_evaluation of the committee session.",
     );
   }
-  db.run(
-    "UPDATE brownfield_target SET screening_json = ?, screening_evidence_json = COALESCE(?, screening_evidence_json), gate_evaluation_id = COALESCE(?, gate_evaluation_id), updated_at = ? WHERE id = ?",
-    [JSON.stringify(merged), evidenceJson, gateEvaluationId, now(), targetId],
-  );
+  const nowIso = now();
+  db.transaction(() => {
+    db.run(
+      "UPDATE brownfield_target SET screening_json = ?, screening_evidence_json = COALESCE(?, screening_evidence_json), gate_evaluation_id = COALESCE(?, gate_evaluation_id), content_locale = ?, updated_at = ? WHERE id = ?",
+      [JSON.stringify(merged), evidenceJson, gateEvaluationId, locale, nowIso, targetId],
+    );
+    const saved = db.query("SELECT * FROM brownfield_target WHERE id = ?").get(targetId) as
+      | Record<string, unknown>
+      | undefined;
+    if (saved) {
+      saved.content_locale = locale;
+      replaceBrownfieldTargetLocalizedSource(db, saved, locale, auth.auth.userId, nowIso);
+    }
+  })();
+  try {
+    enqueueEagerLocalizationJobs(db, {
+      entityType: "brownfield_target",
+      entityId: targetId,
+      sourceLocale: locale,
+      createdBy: auth.auth.userId,
+    });
+  } catch (err) {
+    console.warn(
+      `[targets] eager localization enqueue failed for ${targetId}:`,
+      err instanceof Error ? err.message : String(err),
+    );
+  }
   appendAudit(db, {
     actor: auth.auth.userId,
     action: "brownfield_target.screening",
@@ -136,7 +189,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ opp
     createdBy: auth.auth.userId,
   });
   const updated = db.query("SELECT * FROM brownfield_target WHERE id = ?").get(targetId) as unknown as TargetRow;
+  const overlaid = overlayBrownfieldTargetRow(
+    { ...updated, screening_summary: screeningSummary(updated) } as Record<string, unknown>,
+    locale,
+    db,
+  );
   // GET .../targets와 동일한 형태(summary가 행에 포함)로 반환한다 — 클라이언트가
   // { ...t, ...target }로 병합할 때 summary가 undefined로 덮여 쓰이지 않도록.
-  return ok({ target: { ...updated, screening_summary: screeningSummary(updated) } }, 200);
+  return ok({ target: overlaid }, 200);
 }

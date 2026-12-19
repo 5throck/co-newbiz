@@ -731,6 +731,7 @@ async function financialDraft(
       const payload: EvalDraftPayload = {
         schema: 1,
         category: "financial",
+        meta: { outputLocale: deps.outputLocale ?? defaultLocale },
         criteria_snapshot: criteriaSnapshot(catItems),
         items,
         human_items: humanItems(catItems),
@@ -977,6 +978,7 @@ async function technicalDraft(
       const payload: EvalDraftPayload = {
         schema: 1,
         category: "technical",
+        meta: { outputLocale: deps.outputLocale ?? defaultLocale },
         criteria_snapshot: criteriaSnapshot(catItems),
         items,
         human_items: humanItems(catItems),

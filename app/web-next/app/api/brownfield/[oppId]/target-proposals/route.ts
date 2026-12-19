@@ -6,6 +6,7 @@ import { createTarget, findDuplicateTarget } from "../../../../../lib/brownfield
 import { trackConflictResponse } from "../../../../../lib/route-track-guard.ts";
 import { companyKey } from "../../../../../lib/name-similarity.ts";
 import { suppressedProposalKeys } from "../../../../../lib/brownfield-proposal-ignore.ts";
+import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
 
 // GET/POST /api/brownfield/[oppId]/target-proposals — S6 candidate discovery.
 // Keyed by OPPORTUNITY id: the /brownfield screen works pre-promotion (a
@@ -92,6 +93,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ opp
     return badRequest("invalid_source", "discovery_source must be one of: manual | master_proposal | web_proposal.");
   }
   const db = getDb();
+  const locale = await resolveRequestLocale(request, auth.auth, { db });
   if (!db.query("SELECT id FROM opportunity WHERE id = ?").get(oppId)) return notFound();
   // T-20261022-038: S6 proposal acceptance is a brownfield-only write surface. The
   // client gates it with TrackGate, but the server must not trust that — a greenfield
@@ -125,6 +127,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ opp
     discoverySource: source as "manual" | "master_proposal" | "web_proposal",
     proposalAcceptedAt: now,
     actorUserId: auth.auth.userId,
+    locale,
   });
   appendAudit(db, { actor: auth.auth.userId, action: "target_proposal.accept", target: `${oppId}:${target.id}`, now });
   return ok({ id: target.id, discovery_source: source }, 201);
