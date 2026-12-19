@@ -199,7 +199,9 @@ export async function runJobWorker(opts: JobWorkerOptions = {}): Promise<WorkerR
 
   // Root .env pipeline keys (loader is idempotent; skipped for in-process handler).
   if (opts.loadEnv !== false) loadRootEnvPipelineKeys();
-  if (opts.handlersModule) await import(opts.handlersModule);
+  // Dynamic module path is runtime-only; opt out of bundler analysis (Turbopack via the
+  // admin schedule-jobs route imports this module transitively through jobs/localization-drain.ts).
+  if (opts.handlersModule) await import(/* turbopackIgnore: true */ opts.handlersModule);
 
   const db = opts.db ?? getDb();
   const reclaimed = reclaimStaleJobs(db, { staleSec });
