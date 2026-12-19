@@ -13,6 +13,7 @@ import { canWriteProject } from "../lib/project-write-access.ts";
 import { useConfirm } from "./crud.tsx";
 import { ColGroup } from "./ui.tsx";
 import { useTranslations } from "next-intl";
+import { SeededBadge } from "./SeededBadge.tsx";
 
 // waiver 목록 — 규정·조항/사유/요청·승인이 긴 텍스트라 고정 비율 유지 (작업 열은 canAct일 때만).
 const WAIVER_COL_PCT = [22, 12, 26, 20, 10, 10] as const;
@@ -31,6 +32,9 @@ interface WaiverRow {
   status: string;
   created_at: string;
   effective_status: "pending" | "active" | "expired" | "rejected" | "revoked";
+  /** ADR-0238 provenance: ledger-owned seeded training-scenario waiver. */
+  seeded?: boolean;
+  seeded_run_id?: string | null;
 }
 interface GovernanceDocRef {
   id: string;
@@ -334,6 +338,7 @@ export function WaiverPanel({
                       <span className={`status-chip ${meta.cls}`}>
                         {meta.icon} {meta.label}
                       </span>
+                      {w.seeded && <SeededBadge className="ml-1" />}
                     </td>
                     <td className="col-text">{w.reason}</td>
                     <td>

@@ -20,6 +20,7 @@
  */
 
 import type { Database } from "bun:sqlite";
+import { applySeedAuditContext } from "./seed-audit.ts";
 import { ulid } from "./ulid.ts";
 
 export interface AuditEntry {
@@ -36,9 +37,10 @@ export interface AuditEntry {
  */
 export function appendAudit(db: Database, entry: AuditEntry): string {
   const id = ulid();
+  const attributed = applySeedAuditContext(entry);
   db.run(
     "INSERT INTO audit_log (id, actor_user_id, action, target, created_at) VALUES (?,?,?,?,?)",
-    [id, entry.actor, entry.action, entry.target, entry.now],
+    [id, attributed.actor, attributed.action, attributed.target, entry.now],
   );
   return id;
 }

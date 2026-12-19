@@ -68,6 +68,10 @@ export function isSeededRow(
   rowRef: string,
   runId?: string,
 ): { seeded: boolean; seeded_run_id: string | null } {
+  const hasLedger = db
+    .query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'training_scenario_owned_row'")
+    .get();
+  if (!hasLedger) return { seeded: false, seeded_run_id: null };
   const row = (
     runId
       ? db

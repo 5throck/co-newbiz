@@ -8,6 +8,7 @@ import { appendAudit, revokeProjectMembership } from "../../../../db/lib/access-
 import { hasHumanRole, revokeHumanRoleGrant } from "../../../../db/lib/human-roles.ts";
 import { ulid } from "../../../../db/lib/ulid.ts";
 import { hashPassword } from "../../../../scripts/lib/auth.ts";
+import { withSeedAuditContext } from "../../../../db/lib/seed-audit.ts";
 import { runBackup } from "../../../../scripts/co-newbiz/backup.ts";
 import { seedGreenfieldS1ToS12Demo, seedS1ToS12Demo } from "../../../../scripts/co-newbiz/seed-s1-s12-demo.ts";
 import { seedCommitteeTurnDemo } from "../../../../scripts/co-newbiz/seed-committee-turn-demo.ts";
@@ -368,24 +369,34 @@ async function applyInTransaction(db: Database, args: ApplyInternalArgs): Promis
 
     // Existing proven seeds (deterministic, offline). Async awaits are awaited
     // inside the open transaction on the single bun:sqlite connection.
-    if (def.track === "brownfield") {
-      const seeded = seedS1ToS12Demo(dbPath, { humanDecisions: true, gateDecisions: true, subTrackDd: true });
-      if (seeded.opportunityId !== def.seed.opportunityId || seeded.projectId !== def.seed.projectId) {
-        throw new Error("brownfield seed returned unexpected entity ids");
+    // ADR-0238 provenance: seeded gate/committee/waiver/checklist audit rows
+    // are attributed to the applying admin with `training.seed.<original>` and
+    // a `<run_id>:` target prefix; row actor columns remain fixture actors.
+    const seedAudit = {
+      actor,
+      actionPrefix: "training.seed.",
+      targetPrefix: `${runId}:`,
+    };
+    await withSeedAuditContext(seedAudit, async () => {
+      if (def.track === "brownfield") {
+        const seeded = seedS1ToS12Demo(dbPath, { humanDecisions: true, gateDecisions: true, subTrackDd: true });
+        if (seeded.opportunityId !== def.seed.opportunityId || seeded.projectId !== def.seed.projectId) {
+          throw new Error("brownfield seed returned unexpected entity ids");
+        }
+        if (def.committeeDemo) {
+          await seedCommitteeTurnDemo(dbPath, { opportunityId: def.seed.opportunityId });
+        }
+      } else {
+        const seeded = await seedGreenfieldS1ToS12Demo(dbPath, {
+          humanDecisions: true,
+          gateDecisions: true,
+          subTrackDd: true,
+        });
+        if (seeded.opportunityId !== def.seed.opportunityId || seeded.projectId !== def.seed.projectId) {
+          throw new Error("greenfield seed returned unexpected entity ids");
+        }
       }
-      if (def.committeeDemo) {
-        await seedCommitteeTurnDemo(dbPath, { opportunityId: def.seed.opportunityId });
-      }
-    } else {
-      const seeded = await seedGreenfieldS1ToS12Demo(dbPath, {
-        humanDecisions: true,
-        gateDecisions: true,
-        subTrackDd: true,
-      });
-      if (seeded.opportunityId !== def.seed.opportunityId || seeded.projectId !== def.seed.projectId) {
-        throw new Error("greenfield seed returned unexpected entity ids");
-      }
-    }
+    });
 
     ensurePlannedAccess(db, {
       def,

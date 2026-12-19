@@ -21,6 +21,7 @@ import {
 } from "../../../../../lib/gate-decision-contract.ts";
 import { primeSnapshotCache } from "../../../../../lib/gate-snapshot.ts";
 import { captureReviewSnapshot, recordHumanFinalReview } from "../../../../../lib/review/human-final.ts";
+import { canonicalRowRef, isSeededRow } from "../../../../../lib/training/row-ref.ts";
 
 // Gate placement (2026-09-12): the opportunity is the S1–S7 carrier, so only
 // the S1–S7 gates are recordable here — fs/dd/entity_ic/group_ic belong to the
@@ -93,6 +94,7 @@ export const GET = route(async (request: Request, { params }: { params: Promise<
       acknowledgements,
       ai_recommended_decision: v.ai_recommended_decision,
       divergence_reason: v.divergence_reason,
+      ...isSeededRow(db, "gate_decision", canonicalRowRef([v.id])),
     };
   });
   // Latest decision per gate — same helper as the process engine (ADR-0094),
@@ -106,6 +108,7 @@ export const GET = route(async (request: Request, { params }: { params: Promise<
     // ADR-0182 §5 — the 판단 필요 claims the human confirmed with this decision,
     // so the buckets can render the saved state instead of pending checkboxes.
     judgement_confirmations: v.judgementConfirmations,
+    ...isSeededRow(db, "gate_decision", canonicalRowRef([v.id])),
   }));
   return ok({ latest, history }, 200, { count: history.length });
 });

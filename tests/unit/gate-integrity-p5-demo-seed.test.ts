@@ -44,6 +44,21 @@ describe("S1-S12 demo seed through the gate contract (O-5)", () => {
         ).c,
       ).toBe(0);
       expect(first.validators).toBe(6);
+      // Legacy direct seed (no training seed-audit context): audit entries keep the fixture actor,
+      // original action and original target — unchanged attribution.
+      const legacyAudits = d.query("SELECT action, actor_user_id, target FROM audit_log").all() as Array<{
+        action: string;
+        actor_user_id: string;
+        target: string;
+      }>;
+      const gateAudit = legacyAudits.find((a) => a.action === "gate_decision.record");
+      expect(gateAudit?.actor_user_id).toBe("demo-seed");
+      expect(gateAudit?.target.startsWith("demo-s1-s12-opportunity:")).toBe(true);
+      expect(legacyAudits.some((a) => a.action === "waiver.request" && a.actor_user_id === "demo-seed")).toBe(true);
+      expect(
+        legacyAudits.some((a) => a.action === "dd_checklist_state.record" && a.actor_user_id === "demo-seed"),
+      ).toBe(true);
+      expect(legacyAudits.some((a) => a.action.startsWith("training.seed."))).toBe(false);
       // WACC confirmed kind=user with the subject set (brownfield per-target scope, greenfield project scope)
       const { resolveWaccConfirmation } = await import("../../db/lib/wacc-confirmation.ts");
       expect(resolveWaccConfirmation(d, "demo-s1-s12-project")).toMatchObject({ confirmed: true, subject: "target" });

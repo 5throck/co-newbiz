@@ -21,6 +21,7 @@ import { createPortal } from "react-dom";
 import { useTranslations } from "next-intl";
 import { renderMarkers } from "../lib/markers.ts";
 import { ConditionsEditor, GateCountersign, KillOverridePanel } from "./GateIntegrity.tsx";
+import { SeededBadge } from "./SeededBadge.tsx";
 import {
   KNOWN_HARD_BLOCKS,
   conditionsPayload,
@@ -68,6 +69,9 @@ interface GateLatest {
   gap_override?: { items: string[]; rationale: string } | null;
   /** ADR-0182 §5 — 판단 필요 claims confirmed with this decision. */
   judgement_confirmations?: string[];
+  /** ADR-0238 provenance: ledger-owned seeded training-scenario row. */
+  seeded?: boolean;
+  seeded_run_id?: string | null;
 }
 interface GateHistoryRow extends Omit<GateLatest, "decision"> {
   decision: "go" | "hold" | "kill";
@@ -1528,7 +1532,9 @@ export function GateDecisionPanel({
                               )}
                               {snapshotCell(h)}
                             </td>
-                            <td className="text-[length:var(--fs-caption)]">{h.decided_by}</td>
+                            <td className="text-[length:var(--fs-caption)]">
+                              {h.decided_by} {h.seeded && <SeededBadge className="ml-1" />}
+                            </td>
                             <td className="text-[length:var(--fs-caption)] tabular-nums">
                               {h.decided_at.slice(0, 10)}
                             </td>
@@ -1593,7 +1599,9 @@ export function GateDecisionPanel({
                       )}
                       {snapshotCell(h)}
                     </td>
-                    <td className="text-[length:var(--fs-caption)]">{h.decided_by}</td>
+                    <td className="text-[length:var(--fs-caption)]">
+                      {h.decided_by} {h.seeded && <SeededBadge className="ml-1" />}
+                    </td>
                     <td className="text-[length:var(--fs-caption)] tabular-nums">{h.decided_at.slice(0, 10)}</td>
                   </tr>
                 ))}

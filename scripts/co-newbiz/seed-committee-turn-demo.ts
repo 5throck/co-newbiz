@@ -19,6 +19,7 @@
 //
 // Usage (library): await seedCommitteeTurnDemo(dbPath, { opportunityId });
 import { getDb } from "../../db/client.ts";
+import { appendAudit } from "../../db/lib/access-control.ts";
 import { runMigrations } from "../../db/migrate.ts";
 
 const MIN = 60_000;
@@ -107,10 +108,22 @@ export async function seedCommitteeTurnDemo(
 
   // S4 #1 — a single sitting.
   const s4a = convene(S4_COMMITTEE, "pre_fs", S4_AGENDA, { track: "brownfield" });
+  appendAudit(db, {
+    actor: ACTOR,
+    action: "committee_session.convene",
+    target: `${opts.opportunityId}:${s4a}:${S4_COMMITTEE}`,
+    now: new Date().toISOString(),
+  });
   await session.runCommitteeSession(s4a, { callTurn: det });
 
   // S4 #2 — stops at issue 2 (provider failure), then resumed: two sittings.
   const s4b = convene(S4_COMMITTEE, "pre_fs", S4_AGENDA, { track: "brownfield" });
+  appendAudit(db, {
+    actor: ACTOR,
+    action: "committee_session.convene",
+    target: `${opts.opportunityId}:${s4b}:${S4_COMMITTEE}`,
+    now: new Date().toISOString(),
+  });
   const flaky: import("../../app/web-next/lib/committee-turns.ts").CallTurn = async (req) => {
     if (req.issueIndex === 2 && req.kind === "turn") throw new Error("provider overloaded");
     return det(req);
@@ -125,11 +138,23 @@ export async function seedCommitteeTurnDemo(
   );
   const resumed = await session.advanceCommitteeSession(s4b, { actor: ACTOR, callTurn: det });
   if (resumed.status !== "synthesized") throw new Error(`seed: the resumed meeting did not finish (${resumed.status})`);
+  appendAudit(db, {
+    actor: ACTOR,
+    action: `committee_session.${resumed.status}`,
+    target: `${opts.opportunityId}:${s4b}`,
+    now: new Date().toISOString(),
+  });
 
   // S6/S7 shortlist committee — a single sitting.
   const s7 = convene(S7_COMMITTEE, "target_screening", S7_AGENDA, {
     briefMd:
       "S1-S12 데모 대상회사 — 스크리닝 점검표 판정을 근거로 최종 후보 목록 편입 여부를 심의합니다. (데모 데이터)",
+  });
+  appendAudit(db, {
+    actor: ACTOR,
+    action: "committee_session.convene",
+    target: `${opts.opportunityId}:${s7}:${S7_COMMITTEE}`,
+    now: new Date().toISOString(),
   });
   await session.runCommitteeSession(s7, { callTurn: det });
 
