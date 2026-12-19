@@ -18,9 +18,7 @@ const MIGRATION_SQL = readFileSync(MIGRATION_PATH, "utf8");
 const { resetDb, getDb } = await import("../../db/client.ts");
 const { runMigrations } = await import("../../db/migrate.ts");
 const { RETENTION_EXCLUDED_TABLES } = await import("../../db/lib/retention-registry.ts");
-const { canonicalRowRef, rowRefSql, pkColumns } = await import(
-  "../../app/web-next/lib/training/row-ref.ts"
-);
+const { canonicalRowRef, rowRefSql, pkColumns } = await import("../../app/web-next/lib/training/row-ref.ts");
 const { computeTrainingPlan } = await import("../../app/web-next/lib/training/plan.ts");
 const { applyTrainingScenario } = await import("../../app/web-next/lib/training/engine.ts");
 const { TrainingProfileRequiredError } = await import("../../app/web-next/lib/training/profile.ts");
@@ -199,9 +197,9 @@ describe("plan hash stability, dry-run purity and profile guard", () => {
         "trn-bf-s1-s12-group-reviewer",
       ]),
     );
-    const ja = computeTrainingPlan(db, { scenarioId: "gf-s1-s12", locale: "ja" });
-    expect(ja.locale_registered).toBe(false);
-    expect(ja.blockers.map((b) => b.code)).toContain("locale_not_registered");
+    const unregistered = computeTrainingPlan(db, { scenarioId: "gf-s1-s12", locale: "xx" });
+    expect(unregistered.locale_registered).toBe(false);
+    expect(unregistered.blockers.map((b) => b.code)).toContain("locale_not_registered");
     const after = {
       runs: (db.query("SELECT COUNT(*) n FROM training_scenario_run").get() as { n: number }).n,
       ledger: (db.query("SELECT COUNT(*) n FROM training_scenario_owned_row").get() as { n: number }).n,

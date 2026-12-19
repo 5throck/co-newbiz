@@ -1,4 +1,5 @@
-// @version 1.3.0
+// @version 1.4.0
+// 1.4.0: ADR-0237 — localization.drain registers here (seeded disabled by schedule-seed.ts, D3).
 // 1.3.0: collect.kofia (ADR-0208 slice 4) - a dedicated handler (the KOFIA collector is deliberately not a SOURCE_ADAPTERS entry);
 // weekday 18:45 KST, gated by CO_NEWBIZ_KOFIA_COLLECT (off: the run ends skipped).
 // 1.2.0: ADR-0189 phase P6 — retention.cleanup registers here, which makes schedule-seed create its
@@ -20,6 +21,7 @@ import { collectKrx } from "./collect/krx.ts";
 import { collectKosis } from "./collect/kosis.ts";
 import { collectLaw } from "./collect/law.ts";
 import { retentionCleanup } from "./retention-cleanup.ts";
+import { localizationDrain } from "./localization-drain.ts";
 import type { JobHandler } from "./types.ts";
 
 const HANDLERS = new Map<string, JobHandler>();
@@ -49,3 +51,4 @@ registerJobHandler(collectKrx);
 registerJobHandler(collectKosis);
 registerJobHandler(collectLaw);
 registerJobHandler(retentionCleanup);
+registerJobHandler(localizationDrain);

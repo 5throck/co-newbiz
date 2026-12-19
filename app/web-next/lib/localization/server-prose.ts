@@ -5,7 +5,8 @@
 import { createTranslator } from "next-intl";
 import ko from "../../locales/ko.json";
 import en from "../../locales/en.json";
-import { defaultLocale, isLocale, type Locale } from "../../i18n/config.ts";
+import ja from "../../locales/ja.json";
+import { defaultLocale, defaultLocaleConfig, isLocale, masterLocale, type Locale } from "../../i18n/config.ts";
 import {
   isProseRef,
   parseStoredProseRef,
@@ -20,6 +21,7 @@ type Messages = Record<string, unknown>;
 const CATALOGS: Record<string, Messages> = {
   ko: ko as Messages,
   en: en as Messages,
+  ja: ja as Messages,
 };
 
 function isPlainObject(v: unknown): v is Record<string, unknown> {
@@ -47,9 +49,24 @@ export function createProseTranslator(locale?: string | null): ProseTranslator {
   const loc = resolveProseLocale(locale);
   const cached = translatorCache.get(loc);
   if (cached) return cached;
-  const master = CATALOGS[defaultLocale] ?? {};
-  const selected = CATALOGS[loc] ?? {};
-  const messages = loc === defaultLocale ? master : deepMerge(master, selected);
+  // Registry fallback chain (requested -> active fallbacks -> default/master),
+  // so a partial preview catalog resolves each missing key from en then ko.
+  const chain: string[] = [];
+  const add = (code: string | null | undefined): void => {
+    if (typeof code === "string" && defaultLocaleConfig.isLocale(code) && !chain.includes(code)) chain.push(code);
+  };
+  add(loc);
+  const entry = defaultLocaleConfig.getLocaleEntry(loc);
+  for (const fb of entry?.fallback ?? []) {
+    if (defaultLocaleConfig.isActiveLocale(fb)) add(fb);
+  }
+  add(defaultLocale);
+  add(masterLocale);
+  let messages: Messages = {};
+  for (const code of [...chain].reverse()) {
+    const catalog = CATALOGS[code];
+    if (catalog) messages = deepMerge(messages, catalog);
+  }
   const t = createTranslator({ locale: loc, messages }) as unknown as (
     key: string,
     params?: Record<string, unknown>,
