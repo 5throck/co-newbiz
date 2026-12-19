@@ -759,7 +759,7 @@ Sources: design `2026-12-12-s1-consistency` (§5.2 보정, §5.4 이력, §5.7 �
 
 ## As-built 2026-12-14 — 화면 인벤토리 (전 화면, 현행)
 
-**검증 방법**: `app/web-next/app/**/page.tsx` 83개 파일을 전수 열거하고(아래 집계), 각 화면의 실제 렌더 코드·컴포넌트를 읽어 섹션·표 열·행동·상태를 기록했다 — 파일 이름이나 과거 문서에서 추정하지 않았다. 정보구조의 SSOT는 `lib/navigation.ts`(NAV_SECTIONS/ADMIN_NAV/NON_MENU_ROUTES)와 `lib/stage-tabs.ts`(STAGE_TAB_GROUPS/PROJECT_COMMON_TABS/MAX_PRIMARY_TABS=6), 표시 문안의 SSOT는 `locales/ko.json`·`en.json`(next-intl)이다. 셸은 4개 layout(`app/layout.tsx` = AuthProvider › GlossaryProvider › AppShell, `app/admin/layout.tsx` = 관리자 게이트, `app/projects/[id]/layout.tsx` = `ProjectAccessGuard`, `app/deals/[id]/layout.tsx` = 제목만)이다. 기준 커밋 `45a87594`.
+**검증 방법**: `app/web-next/app/**/page.tsx` 85개 파일을 전수 열거하고(아래 집계), 각 화면의 실제 렌더 코드·컴포넌트를 읽어 섹션·표 열·행동·상태를 기록했다 — 파일 이름이나 과거 문서에서 추정하지 않았다. 정보구조의 SSOT는 `lib/navigation.ts`(NAV_SECTIONS/ADMIN_NAV/NON_MENU_ROUTES)와 `lib/stage-tabs.ts`(STAGE_TAB_GROUPS/PROJECT_COMMON_TABS/MAX_PRIMARY_TABS=6), 표시 문안의 SSOT는 `locales/ko.json`·`en.json`(next-intl)이다. 셸은 4개 layout(`app/layout.tsx` = AuthProvider › GlossaryProvider › AppShell, `app/admin/layout.tsx` = 관리자 게이트, `app/projects/[id]/layout.tsx` = `ProjectAccessGuard`, `app/deals/[id]/layout.tsx` = 제목만)이다. 기준 커밋 `45a87594`.
 
 ### 집계
 
@@ -768,12 +768,12 @@ Sources: design `2026-12-12-s1-consistency` (§5.2 보정, §5.4 이력, §5.7 �
 | 업무 화면 | 18 | `/deals`, `/deals/[id]`, `/deals/[id]/[stage]`, `/inbox`, `/portfolio-view`, `/projects`, `/projects/archives`, `/onboarding`, `/opportunities/[id]`, `/brownfield/targets/[targetId]`, `/companies`, `/companies/[companyId]`, `/our-company`, `/agents`, `/flows`, `/flows/dry-run`, `/flows/dry-run/[sessionId]`, `/settings/connected-apps` |
 | 프로젝트 하위 | 27 | `/projects/[id]` + 26개 세그먼트(§6 표) |
 | 관리자 | 17 | `/admin` + 16개 하위(§10) |
-| 참조 | 6 | `/library`, `/wiki`, `/wiki/[slug]`, `/glossary`, `/benchmarks`, `/strategy` |
+| 참조 | 7 | `/library`, `/wiki`, `/wiki/[slug]`, `/wiki/training/[locale]/[...slug]`, `/glossary`, `/benchmarks`, `/strategy` |
 | 레거시 플랫 셸 | 5 | `/market`, `/opportunities`, `/synergy`, `/greenfield`, `/brownfield` |
 | 인증·동의 | 4 | `/login`, `/password-change`, `/oauth/authorize`, `/proposals/[id]/confirm` |
 | 계정 발급 중지 안내 | 1 | `/register` (자가 등록 폐지 — 관리자 발급, 2026-11-02 소유자 결정) |
-| 리다이렉트 전용 | 5 | `/` → `/deals`(관리자는 `/admin`), `/pipeline` → `/deals?moved=pipeline`, `/settings` → `/settings/connected-apps`, `/process/[stage]` → `/deals?moved=process`, `/admin/business-targets` → `/our-company` |
-| **합계** | **83** | |
+| 리다이렉트 전용 | 6 | `/` → `/deals`(관리자는 `/admin`), `/pipeline` → `/deals?moved=pipeline`, `/settings` → `/settings/connected-apps`, `/process/[stage]` → `/deals?moved=process`, `/admin/business-targets` → `/our-company`, `/wiki/training` → `/wiki/training/ko/readme` |
+| **합계** | **85** | |
 
 ### 1. 셸과 공통 규약
 
@@ -861,6 +861,7 @@ Sources: design `2026-12-12-s1-consistency` (§5.2 보정, §5.4 이력, §5.7 �
 
 - `/library`(문서 허브): 저장소 원본을 실시간으로 읽는 단일 화면 — 분류(정책·절차·체크리스트·매뉴얼·참고·템플릿·디자인·DD·런북·가이드라인) 목록 + `ReviewBadgeChip`(AI 작성·법무 검토·확정) + 마크다운 본문 뷰어 + 클라이언트 검색, 본문은 `?doc=<id>` 딥링크.
 - `/wiki`, `/wiki/[slug]`: 사용자 안내서 — `docs/wiki/ko`의 생성 투영을 API로만 읽고, 좌측 열은 `_Sidebar` 투영의 여정 그룹(모바일에서는 본문 위). 3단계 내비에 넣지 않고 화면 안 좌측 열로 낸다.
+- `/wiki/training/[locale]/[...slug]`: 훈련 문서 뷰어 — `docs/training/{ko,en,ja}/**`와 루트 `docs/training/README.md`의 생성 투영(`training-docs.generated.ts`)을 훈련 문서 API(경로 /api/wiki/training 및 /api/wiki/training/[locale]/[...slug])로만 읽고, 마크다운 상대 링크는 투영 시 트레이닝 위키 경로·사용 안내서 위키 경로·`/library?doc=...`로 재작성된다. 좌측 열에 사용 안내서 복귀 링크와 같은 슬러그의 문서 로케일 전환을 두며, `/admin/training`의 문서 안내가 이 화면으로 연결된다. `wiki/training` 인덱스는 한국어 마스터 색인으로 리다이렉트한다.
 - `/glossary`: 용어 카드 목록(정의 미리보기) + 클릭 시 상세 사이드 패널(정의·중요성·별칭·관련 용어·사용 절차/스킬·소유 에이전트) + 클라이언트 검색(key/ko/en/category, 별칭 검색 불가 — 목록 API에 별칭이 없다).
 - `/benchmarks`: 외부 유사 사례 라이브러리(산업·지역·거래유형·연도·규모·요약·핵심 지표·출처) — 등록·수정은 관리자 몫.
 - `/strategy`: 모듈별 시장성 매트릭스(모듈·설명·라이선스·가격 전략).

@@ -3967,6 +3967,44 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+  /api/wiki/training:
+    get:
+      operationId: listTrainingDocs
+      summary: 'Training documentation index (read-only): projected locale list and page summaries from docs/training/{ko,en,ja}/** plus the root README (design 2026-12-19-training-demo-scenarios-design §12.5). Any authenticated role.'
+      tags:
+        - Reference
+      responses:
+        '200':
+          $ref: '#/components/responses/Ok'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /api/wiki/training/{locale}/{...slug}:
+    get:
+      operationId: getTrainingDoc
+      summary: Single projected training document (read-only). Locale and catch-all slug resolve only against the generated key sets (never raw filesystem paths); unknown locale/slug is 404.
+      tags:
+        - Reference
+      parameters:
+        - name: locale
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: array
+            items:
+              type: string
+          style: simple
+      responses:
+        '200':
+          $ref: '#/components/responses/Ok'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /api/wiki/images/{file}:
     get:
       operationId: getWikiImage

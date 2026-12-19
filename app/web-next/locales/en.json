@@ -1456,7 +1456,9 @@
     "training": {
       "title": "Training scenarios",
       "intro": "Plan, apply, reset and remove the Brown Field and Green Field S1–S12 showcase scenarios. Apply, reset and removal require admin password re-authentication.",
-      "docsNote": "For environment setup and instructor guidance, see the docs/training/ documents in the repository.",
+      "docsNote": "For environment setup and instructor guidance, open the in-app training documents.",
+      "docsSetupLink": "Open setup guide",
+      "docsGuidelinesLink": "Open instructor guidelines",
       "refreshButton": "Refresh",
       "loadFailed": "Failed to load training status.",
       "profile": {
@@ -14878,7 +14880,20 @@
       "verifiedSuffix": "{date} verified",
       "tocAria": "Guide journey table of contents",
       "home": "Home",
-      "missing": "That page was not found. Pick a page from the list on the left."
+      "missing": "That page was not found. Pick a page from the list on the left.",
+      "training": {
+        "navAria": "Training document navigation",
+        "backToWiki": "User guide home",
+        "localesHeading": "Document language",
+        "locales": {
+          "ko": "Korean (ko)",
+          "en": "English (en)",
+          "ja": "Japanese (ja)"
+        },
+        "intro": "Read-only view of the repository's docs/training/ training documents.",
+        "updated": "Updated {date}",
+        "missing": "That training document was not found."
+      }
     }
   },
   "processBlockers": {
