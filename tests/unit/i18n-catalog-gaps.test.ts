@@ -5,6 +5,8 @@
 //      keys.
 //   2. app/glossary/page.tsx used 15 pages.glossary.* keys — the extraction
 //      during the locale restructure dropped the whole block.
+//   (The old pages.glossary.koreanOnlyNotice key was retired when glossary
+//   locale maps shipped; fallback notices now use common.localeFallback.)
 // The glossary key list is extracted from the component source at test time, so
 // removing a catalog key or adding a t() key without a catalog entry fails here.
 import { describe, expect, test } from "bun:test";
@@ -31,7 +33,13 @@ const glossarySource = readFileSync(new URL("../../app/web-next/app/glossary/pag
 // t("key") resolves against the pages.glossary namespace. tc("...") (common)
 // cannot match: the pattern requires "(" immediately after the single-t call.
 // Section headings are used twice (aria-label + h3) — dedupe before comparing.
-const glossaryKeys = [...new Set([...glossarySource.matchAll(/(?<![\w$.])t\("([^"]+)"/g)].map((m) => m[1]!))];
+const glossaryKeys = [
+  ...new Set(
+    [...glossarySource.matchAll(/(?<![\w$.])t\("([^"]+)"/g)]
+      .map((m) => m[1])
+      .filter((k): k is string => k !== undefined),
+  ),
+];
 
 const GLOSSARY_COMPONENT_KEYS = [
   "heading",
@@ -44,7 +52,6 @@ const GLOSSARY_COMPONENT_KEYS = [
   "detailAria",
   "closeAria",
   "secDefinition",
-  "koreanOnlyNotice",
   "secWhy",
   "secAliases",
   "secRelated",
