@@ -1,14 +1,23 @@
 #!/usr/bin/env bun
-// @version 1.0.0
+// @version 1.1.0
 /**
  * Glossary Term Validator — co-newbiz
  *
  * Validates all glossary/*.yaml against the contract in glossary/_schema.yaml.
  *
- * Design of record: docs/designs/2026-08-19-co-newbiz-design_ko.md section 7.
- * Enforces the one rule that matters most here: a term with a definition but no
- * rationale (why_it_matters_ko) still leaves a newcomer asking "so what?" — that
- * field is mandatory, not decoration.
+ * Design of record: docs/designs/2026-08-19-co-newbiz-design_ko.md section 7;
+ * multilingual locale maps: docs/designs/2026-12-19-multilingual-coverage-design.md
+ * §4.5, §10 (ADR-0236).
+ *
+ * Rules that matter most:
+ *   - a definition without a project-specific rationale still leaves a newcomer
+ *     asking "so what?" — why_it_matters is mandatory for every required locale;
+ *   - required locales = registry masterLocale + every `status: "active"` locale
+ *     (missing/empty = error);
+ *   - a `status: "preview"` locale may be missing (warning), but any value that
+ *     IS present must be a non-empty string;
+ *   - every key in a locale map must be a locale code from
+ *     app/web-next/i18n/locales.json (retired codes are rejected).
  *
  * Usage:
  *   bun glossary/_validate.ts
@@ -17,12 +26,14 @@
 
 import * as yaml from "js-yaml";
 import { readdir, readFile } from "node:fs/promises";
-import { join, resolve, basename } from "node:path";
+import { join, resolve } from "node:path";
 
 const GLOSSARY_DIR = resolve(import.meta.dirname);
+const LOCALES_FILE = resolve(import.meta.dirname, "../app/web-next/i18n/locales.json");
 const VERBOSE = process.argv.includes("--verbose");
 
-const REQUIRED_FIELDS = ["ko", "en", "definition_ko", "why_it_matters_ko", "category", "owner"] as const;
+const REQUIRED_FIELDS = ["ko", "en", "category", "owner"] as const;
+const LOCALE_MAP_FIELDS = ["definition", "why_it_matters"] as const;
 const VALID_CATEGORIES = new Set(["business", "financial", "legal", "technical", "unit", "industry"]);
 
 interface TermIssue {
@@ -33,7 +44,41 @@ interface TermIssue {
   severity: "error" | "warn";
 }
 
-function validateTerm(file: string, key: string, entry: unknown): TermIssue[] {
+interface LocaleRegistryShape {
+  masterLocale?: string;
+  locales?: Array<{ code?: string; status?: string }>;
+}
+
+export interface LocaleRequirements {
+  known: Set<string>;
+  required: Set<string>;
+  preview: Set<string>;
+}
+
+/** Reads the locale registry SSOT and derives required/preview/known code sets. */
+export function localeRequirements(registry: LocaleRegistryShape): LocaleRequirements {
+  const known = new Set<string>();
+  const required = new Set<string>();
+  const preview = new Set<string>();
+  const master = typeof registry.masterLocale === "string" ? registry.masterLocale : "ko";
+  if (master) required.add(master);
+  for (const entry of registry.locales ?? []) {
+    if (typeof entry?.code !== "string" || entry.code.trim() === "") continue;
+    const code = entry.code;
+    known.add(code);
+    if (entry.status === "active") required.add(code);
+    else if (entry.status === "preview") preview.add(code);
+  }
+  for (const code of required) known.add(code);
+  return { known, required, preview };
+}
+
+export function validateTerm(
+  file: string,
+  key: string,
+  entry: unknown,
+  req: LocaleRequirements,
+): TermIssue[] {
   const issues: TermIssue[] = [];
 
   if (typeof entry !== "object" || entry === null) {
@@ -53,6 +98,78 @@ function validateTerm(file: string, key: string, entry: unknown): TermIssue[] {
         severity: "error",
       });
     }
+  }
+
+  for (const field of LOCALE_MAP_FIELDS) {
+    const value = term[field];
+    if (typeof value !== "object" || value === null || Array.isArray(value)) {
+      issues.push({
+        file,
+        term: key,
+        field,
+        message: `Field '${field}' must be a locale map (e.g. {ko, en, ja})`,
+        severity: "error",
+      });
+      continue;
+    }
+    const map = value as Record<string, unknown>;
+    for (const [code, raw] of Object.entries(map)) {
+      if (!req.known.has(code)) {
+        issues.push({
+          file,
+          term: key,
+          field: `${field}.${code}`,
+          message: `Unknown locale code '${code}' — expected a code from app/web-next/i18n/locales.json`,
+          severity: "error",
+        });
+        continue;
+      }
+      if (typeof raw !== "string" || raw.trim().length === 0) {
+        issues.push({
+          file,
+          term: key,
+          field: `${field}.${code}`,
+          message: `Locale value '${code}' is present but empty`,
+          severity: "error",
+        });
+      }
+    }
+    for (const code of req.required) {
+      const raw = map[code];
+      if (typeof raw !== "string" || raw.trim().length === 0) {
+        issues.push({
+          file,
+          term: key,
+          field: `${field}.${code}`,
+          message: `Missing required locale '${code}' (master/active locale)`,
+          severity: "error",
+        });
+      }
+    }
+    for (const code of req.preview) {
+      if (req.required.has(code)) continue;
+      const raw = map[code];
+      if (raw === undefined || (typeof raw === "string" && raw.trim().length === 0)) {
+        issues.push({
+          file,
+          term: key,
+          field: `${field}.${code}`,
+          message: `Preview locale '${code}' is missing (warning only until activation)`,
+          severity: "warn",
+        });
+      }
+    }
+  }
+
+  const legacyFields = ["definition_ko", "why_it_matters_ko"].filter((f) => term[f] !== undefined);
+  for (const field of legacyFields) {
+    issues.push({
+      file,
+      term: key,
+      field,
+      message: `Legacy field '${field}' — convert to the locale-map form (${field.replace(/_ko$/, "")}: {ko, ...})`,
+      severity: "error",
+    });
   }
 
   const category = term.category;
@@ -83,7 +200,16 @@ function validateTerm(file: string, key: string, entry: unknown): TermIssue[] {
 }
 
 async function main() {
-  const files = (await readdir(GLOSSARY_DIR)).filter((f) => f.endsWith(".yaml") && !f.startsWith("_"));
+  let registry: LocaleRegistryShape;
+  try {
+    registry = JSON.parse(await readFile(LOCALES_FILE, "utf-8")) as LocaleRegistryShape;
+  } catch (e) {
+    console.error(`Could not read locale registry ${LOCALES_FILE}: ${(e as Error).message}`);
+    process.exit(1);
+  }
+  const req = localeRequirements(registry);
+
+  const files = (await readdir(GLOSSARY_DIR)).filter((f) => f.endsWith(".yaml") && !f.startsWith("_")).sort();
 
   if (files.length === 0) {
     console.error("No glossary/*.yaml files found (excluding _schema.yaml).");
@@ -117,7 +243,7 @@ async function main() {
 
     for (const [key, entry] of Object.entries(terms as Record<string, unknown>)) {
       totalTerms++;
-      allIssues.push(...validateTerm(file, key, entry));
+      allIssues.push(...validateTerm(file, key, entry, req));
 
       const dupSource = seenTerms.get(key);
       if (dupSource && dupSource !== file) {
@@ -153,4 +279,6 @@ async function main() {
   console.log("✅ Glossary validation passed.");
 }
 
-main();
+if (import.meta.main) {
+  main();
+}

@@ -93,11 +93,19 @@ const BASE_TOOLS: readonly RegistryTool[] = [
   }),
   defineTool({
     name: "lookup_term",
-    description: "Glossary term lookup — the same source that backs the web UI's tooltip.",
+    description:
+      "Glossary term lookup — the same source that backs the web UI's tooltip. Returns locale maps (definition / why_it_matters for ko, en, ja) with compatibility fields and `_locale` resolution metadata for the requested/explicit locale.",
     scope: "read",
     kind: "read",
     stageActivities: [],
-    inputSchema: { type: "object", properties: { term: { type: "string" } }, required: ["term"] },
+    inputSchema: {
+      type: "object",
+      properties: {
+        term: { type: "string" },
+        locale: { type: "string", description: LOCALE_ARG_DESCRIPTION },
+      },
+      required: ["term"],
+    },
     args: z.object({ term: requiredString }),
     handler: (ctx, a) => lookupTerm(ctx.port, a.term),
   }),

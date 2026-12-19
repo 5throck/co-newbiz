@@ -81,8 +81,8 @@ export function useAdminData({ section }: { section: Section }) {
     key: string;
     ko: string;
     en: string;
-    definition_ko: string;
-    why_it_matters_ko: string;
+    definition: Record<string, string>;
+    why_it_matters: Record<string, string>;
     category: string;
     owner: string;
     aliases: string[];

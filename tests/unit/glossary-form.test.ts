@@ -9,7 +9,9 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   addAliases,
+  buildGlossaryLocaleMap,
   findGlossaryDuplicates,
+  GLOSSARY_FIELD_MAX_LENGTH,
   GLOSSARY_OWNER_KEYS,
   isGlossaryWriteBlocked,
   suggestKey,
@@ -58,6 +60,22 @@ describe("findGlossaryDuplicates", () => {
   });
   test("empty candidate fields never match", () => {
     expect(findGlossaryDuplicates({ key: "", ko: "", en: "", aliases: [""] }, existing)).toEqual([]);
+  });
+});
+
+describe("buildGlossaryLocaleMap", () => {
+  test("trims values, drops empty preview locales, and keeps ko/en/ja order", () => {
+    expect(
+      buildGlossaryLocaleMap({ ja: "  定義  ", ko: " 정의 ", en: " Definition ", unknown: "x" }),
+    ).toEqual({ ko: "정의", en: "Definition", ja: "定義" });
+    expect(buildGlossaryLocaleMap({ ko: " 정의 ", en: " Definition ", ja: "   " })).toEqual({
+      ko: "정의",
+      en: "Definition",
+    });
+    expect(buildGlossaryLocaleMap({})).toEqual({});
+  });
+  test("field cap matches the backend write route limit", () => {
+    expect(GLOSSARY_FIELD_MAX_LENGTH).toBe(2000);
   });
 });
 

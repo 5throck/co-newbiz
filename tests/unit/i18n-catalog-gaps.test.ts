@@ -5,6 +5,8 @@
 //      keys.
 //   2. app/glossary/page.tsx used 15 pages.glossary.* keys — the extraction
 //      during the locale restructure dropped the whole block.
+//   (The old pages.glossary.koreanOnlyNotice key was retired when glossary
+//   locale maps shipped; fallback notices now use common.localeFallback.)
 // The glossary key list is extracted from the component source at test time, so
 // removing a catalog key or adding a t() key without a catalog entry fails here.
 import { describe, expect, test } from "bun:test";
@@ -44,7 +46,6 @@ const GLOSSARY_COMPONENT_KEYS = [
   "detailAria",
   "closeAria",
   "secDefinition",
-  "koreanOnlyNotice",
   "secWhy",
   "secAliases",
   "secRelated",

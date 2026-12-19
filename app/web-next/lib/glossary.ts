@@ -1,13 +1,34 @@
 // Port of app/server/glossary.ts's load/find logic (unchanged) — separated
 // from the route handlers so both app/api/glossary/route.ts and
 // app/api/glossary/[term]/route.ts share the same in-memory cache.
+//
+// Locale maps (design 2026-12-19-multilingual-coverage §10, ADR-0236):
+// definition / why_it_matters are locale maps. definition_ko /
+// why_it_matters_ko stay as derived compatibility fields for the current UI
+// (one-release bridge; generated from the map's `ko` value).
 import { GLOSSARY_TERMS } from "./glossary-data.generated.ts";
+import { normalizeGlossaryTerm } from "./glossary-generate.ts";
+import {
+  resolveGlossaryTerm,
+  resolveLocalizedValue,
+  type GlossaryLocaleMap,
+  type ResolvedGlossaryLocaleMeta,
+  type ResolvedLocaleValue,
+} from "./glossary-locale.ts";
+
+export type GlossLocaleMap = GlossaryLocaleMap;
+export type { ResolvedGlossaryLocaleMeta, ResolvedLocaleValue };
+export { resolveGlossaryTerm, resolveLocalizedValue };
 
 export interface GlossaryTerm {
   key: string;
   ko: string;
   en: string;
+  definition: GlossLocaleMap;
+  why_it_matters: GlossLocaleMap;
+  /** Compatibility alias for definition.ko (derived projection field). */
   definition_ko: string;
+  /** Compatibility alias for why_it_matters.ko (derived projection field). */
   why_it_matters_ko: string;
   category: string;
   aliases?: string[];
@@ -41,6 +62,11 @@ export function findTerm(query: string): GlossaryTerm | null {
     terms.find((t) => t.aliases?.some((a) => a.toLowerCase() === needle)) ??
     null
   );
+}
+
+/** Compatibility-normalized term (maps + derived `_ko` fields) for API output. */
+export function projectGlossaryTerm(term: GlossaryTerm): GlossaryTerm {
+  return normalizeGlossaryTerm(term as unknown as Record<string, unknown>) as unknown as GlossaryTerm;
 }
 
 /** Drop the in-memory cache so the next loadGlossary() re-reads the YAML files

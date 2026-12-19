@@ -3,16 +3,20 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { api, type GlossaryTermSummary } from "../../lib/api.ts";
-import { dedupTermNames, glossaryCategoryLabel } from "../../lib/labels.ts";
-import { masterLocale } from "../../i18n/config.ts";
+import { glossaryCategoryLabel } from "../../lib/labels.ts";
+import { localizedTermNames, resolveGlossaryTerm } from "../../lib/glossary-locale.ts";
+import { LocaleFallbackBadge } from "../../components/LocaleFallbackBadge.tsx";
 
 // 용어집 (Glossary) — 목록 카드(정의 미리보기 포함) + 클릭 시 상세 사이드
 // 패널(정의·중요성·별칭·관련 용어·사용 프로시저/스킬·소유 에이전트). 상세는
-// GET /api/glossary/:term의 전체 레코드를 사용한다.
+// GET /api/glossary/:term의 전체 레코드를 사용하며, 정의·중요성은 로케일 맵을
+// 레지스트리 폴백 체인으로 해석해 현재 UI 로케일로 표시한다.
 
 interface GlossaryTermDetail extends GlossaryTermSummary {
-  definition_ko: string;
-  why_it_matters_ko: string;
+  definition?: Record<string, string>;
+  why_it_matters?: Record<string, string>;
+  definition_ko?: string;
+  why_it_matters_ko?: string;
   aliases?: string[];
   related?: string[];
   used_in?: string[];
@@ -22,6 +26,7 @@ interface GlossaryTermDetail extends GlossaryTermSummary {
 export function GlossaryView() {
   const t = useTranslations("pages.glossary");
   const tc = useTranslations("common");
+  const locale = useLocale();
   const [terms, setTerms] = useState<GlossaryTermSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -35,13 +40,16 @@ export function GlossaryView() {
       .catch((e) => setError(e instanceof Error ? e.message : tc("errors.loadFailed")));
   }, [tc]);
 
-  const loadDetail = useCallback((key: string) => {
-    setSelectedKey(key);
-    api
-      .get<GlossaryTermDetail>(`/api/glossary/${encodeURIComponent(key)}`)
-      .then((r) => setDetail(r.data))
-      .catch(() => setDetail(null));
-  }, []);
+  const loadDetail = useCallback(
+    (key: string) => {
+      setSelectedKey(key);
+      api
+        .get<GlossaryTermDetail>(`/api/glossary/${encodeURIComponent(key)}?locale=${encodeURIComponent(locale)}`)
+        .then((r) => setDetail(r.data))
+        .catch(() => setDetail(null));
+    },
+    [locale],
+  );
 
   const filtered = useMemo(() => {
     if (terms === null) return null;
@@ -78,27 +86,39 @@ export function GlossaryView() {
           </p>
           <div className="glossary-split">
             <ul className="glossary-grid">
-              {filtered.map((term) => (
-                <li key={term.key} className="glossary-card">
-                  <button
-                    type="button"
-                    className={`glossary-card-open ${selectedKey === term.key ? "glossary-card-active" : ""}`}
-                    onClick={() => loadDetail(term.key)}
-                  >
-                    <div className="glossary-card-head">
-                      <strong>{dedupTermNames(term.ko, term.en).primary}</strong>
-                      {term.category && (
-                        <span className="dd-category-badge">{glossaryCategoryLabel(term.category).label}</span>
-                      )}
-                    </div>
-                    <p className="mt-[0.15rem] mb-0 text-[color:var(--muted-fg)] text-[length:var(--fs-body)]">
-                      {dedupTermNames(term.ko, term.en).secondary && `${dedupTermNames(term.ko, term.en).secondary} · `}
-                      <code>{term.key}</code>
-                    </p>
-                    <GlossaryPreview termKey={term.key} />
-                  </button>
-                </li>
-              ))}
+              {filtered.map((term) => {
+                const names = localizedTermNames(term, locale);
+                return (
+                  <li key={term.key} className="glossary-card">
+                    <button
+                      type="button"
+                      className={`glossary-card-open ${selectedKey === term.key ? "glossary-card-active" : ""}`}
+                      onClick={() => loadDetail(term.key)}
+                    >
+                      <div className="glossary-card-head">
+                        <strong lang={names.primaryLocale !== locale ? names.primaryLocale : undefined}>
+                          {names.primary}
+                        </strong>
+                        {term.category && (
+                          <span className="dd-category-badge">
+                            {glossaryCategoryLabel(term.category, locale).label}
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-[0.15rem] mb-0 text-[color:var(--muted-fg)] text-[length:var(--fs-body)]">
+                        {names.secondary && (
+                          <>
+                            <span lang={names.secondaryLocale ?? undefined}>{names.secondary}</span>
+                            {" · "}
+                          </>
+                        )}
+                        <code>{term.key}</code>
+                      </p>
+                      <GlossaryPreview termKey={term.key} locale={locale} />
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
             <GlossaryDetailPanel
               detail={detail}
@@ -117,33 +137,71 @@ export function GlossaryView() {
 }
 
 // 목록 카드의 정의 미리보기 — 상세 로딩 없이 목록 API 범위에서 첫 줄만 노출.
-// (목록 페이로드에 정의가 없으므로 상세를 한 번 가져와 캐시한다.)
-const previewCache = new Map<string, string>();
+// (목록 페이로드에 정의가 없으므로 상세를 한 번 가져와 로케일별로 캐시한다.)
+interface PreviewState {
+  value: string;
+  requestedLocale: string;
+  servedLocale: string;
+  isFallback: boolean;
+}
 
-function GlossaryPreview({ termKey }: { termKey: string }) {
-  const [preview, setPreview] = useState<string | null>(previewCache.get(termKey) ?? null);
+const previewCache = new Map<string, PreviewState>();
+
+function previewFromDetail(detail: GlossaryTermDetail, locale: string): PreviewState {
+  const resolved = resolveGlossaryTerm(detail, locale);
+  const definition = resolved.definition;
+  const line = (definition.value || "").split(/[.。]/)[0].trim();
+  return {
+    value: line,
+    requestedLocale: resolved.requested,
+    servedLocale: definition.locale,
+    isFallback: definition.isFallback && definition.locale !== resolved.requested,
+  };
+}
+
+function GlossaryPreview({ termKey, locale }: { termKey: string; locale: string }) {
+  const cacheKey = `${termKey}\u0000${locale}`;
+  const [preview, setPreview] = useState<PreviewState | null>(() => previewCache.get(cacheKey) ?? null);
   useEffect(() => {
-    if (previewCache.has(termKey)) {
-      setPreview(previewCache.get(termKey) ?? null);
+    const cached = previewCache.get(cacheKey);
+    if (cached) {
+      setPreview(cached);
       return;
     }
+    setPreview(null);
     let alive = true;
     api
-      .get<GlossaryTermDetail>(`/api/glossary/${encodeURIComponent(termKey)}`)
+      .get<GlossaryTermDetail>(`/api/glossary/${encodeURIComponent(termKey)}?locale=${encodeURIComponent(locale)}`)
       .then((r) => {
-        const line = (r.data.definition_ko || "").split(/[.。]/)[0];
-        previewCache.set(termKey, line);
-        if (alive) setPreview(line);
+        const next = previewFromDetail(r.data, locale);
+        previewCache.set(cacheKey, next);
+        if (alive) setPreview(next);
       })
       .catch(() => undefined);
     return () => {
       alive = false;
     };
-  }, [termKey]);
-  return preview ? <p className="glossary-preview">{preview}</p> : null;
+  }, [termKey, locale, cacheKey]);
+  if (!preview) return null;
+  return (
+    <>
+      {preview.value && (
+        <p className="glossary-preview" lang={preview.servedLocale}>
+          {preview.value}
+        </p>
+      )}
+      {preview.isFallback && (
+        <LocaleFallbackBadge
+          isFallback
+          requestedLocale={preview.requestedLocale}
+          servedLocale={preview.servedLocale}
+        />
+      )}
+    </>
+  );
 }
 
-function GlossaryDetailPanel({
+export function GlossaryDetailPanel({
   detail,
   loading,
   onOpenTerm,
@@ -164,29 +222,47 @@ function GlossaryDetailPanel({
       </aside>
     );
   }
+  const names = localizedTermNames(detail, locale);
+  const resolved = resolveGlossaryTerm(detail, locale);
+  const definition = resolved.definition;
+  const why = resolved.why_it_matters;
   return (
-    <aside className="glossary-detail" aria-label={t("detailAria", { name: detail.ko })}>
+    <aside className="glossary-detail" aria-label={t("detailAria", { name: names.primary })}>
       <div className="glossary-detail-head">
-        <h2>{detail.ko}</h2>
+        <h2 lang={names.primaryLocale !== locale ? names.primaryLocale : undefined}>{names.primary}</h2>
         <button type="button" className="btn-ghost" onClick={onClose} aria-label={t("closeAria")}>
           {tc("close")}
         </button>
       </div>
       <p className="glossary-detail-en">
-        {dedupTermNames(detail.ko, detail.en).secondary && `${dedupTermNames(detail.ko, detail.en).secondary} · `}
+        {names.secondary && (
+          <>
+            <span lang={names.secondaryLocale ?? undefined}>{names.secondary}</span>
+            {" · "}
+          </>
+        )}
         <code>{detail.key}</code>
         {detail.category && (
-          <span className="dd-category-badge ml-2">{glossaryCategoryLabel(detail.category).label}</span>
+          <span className="dd-category-badge ml-2">{glossaryCategoryLabel(detail.category, locale).label}</span>
         )}
       </p>
-      {locale !== masterLocale && <p className="glossary-fallback-note">{t("koreanOnlyNotice")}</p>}
       <section aria-label={t("secDefinition")}>
         <h3>{t("secDefinition")}</h3>
-        <p lang={masterLocale}>{detail.definition_ko || "—"}</p>
+        {definition.isFallback && definition.locale !== resolved.requested && (
+          <LocaleFallbackBadge
+            isFallback
+            requestedLocale={resolved.requested}
+            servedLocale={definition.locale}
+          />
+        )}
+        <p lang={definition.value ? definition.locale : undefined}>{definition.value || "—"}</p>
       </section>
       <section aria-label={t("secWhy")}>
         <h3>{t("secWhy")}</h3>
-        <p lang={masterLocale}>{detail.why_it_matters_ko || "—"}</p>
+        {why.isFallback && why.locale !== resolved.requested && (
+          <LocaleFallbackBadge isFallback requestedLocale={resolved.requested} servedLocale={why.locale} />
+        )}
+        <p lang={why.value ? why.locale : undefined}>{why.value || "—"}</p>
       </section>
       {detail.aliases && detail.aliases.length > 0 && (
         <section aria-label={t("secAliases")}>

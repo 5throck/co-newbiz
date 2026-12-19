@@ -4,48 +4,56 @@ import { useCallback, useId, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { usePopover } from "../lib/usePopover.ts";
 import { api, type GlossaryTerm as GlossaryTermData } from "../lib/api.ts";
-import { masterLocale } from "../i18n/config.ts";
-import { dedupTermNames } from "../lib/labels.ts";
+import { localizedTermNames, resolveGlossaryTerm } from "../lib/glossary-locale.ts";
+import { LocaleFallbackBadge } from "./LocaleFallbackBadge.tsx";
 
 // Glossary tooltip — ui-spec.md §1/§3: dashed-underline term, click/hover
-// popover, definition_ko + why_it_matters_ko (definition alone doesn't
-// answer "so what" for a first-time reader). A <button> (not a <span>) so
-// the popover is reachable and dismissible by keyboard.
+// popover, definition + why_it_matters (definition alone doesn't answer
+// "so what" for a first-time reader). A <button> (not a <span>) so the
+// popover is reachable and dismissible by keyboard.
 //
-// Definitions exist only in Korean today (glossary/*.yaml, ADR-0108 keeps
-// content translation a separate decision). In a non-Korean UI the popover
-// says so honestly, tags the Korean body with lang="ko" for assistive tech,
-// and shows the term's localized name first instead of the old "ko (en)" order.
+// Definitions are locale maps (glossary/*.yaml, design
+// 2026-12-19-multilingual-coverage §10). Resolve through the registry fallback
+// chain and tag the served locale on the body; show a fallback badge only when
+// the served locale differs from the requested UI locale.
 
-/** Popover body, exported for the locale render tests (ko/en notice fallback). */
+/** Popover body, exported for the locale render tests (ko/en/ja matrix). */
 export function GlossaryTermPopover({ data }: { data: GlossaryTermData }) {
-  const t = useTranslations("components.glossaryTerm");
   const locale = useLocale();
-  const names = dedupTermNames(data.ko, data.en);
-  const inSourceLocale = locale === masterLocale;
-  const enName = data.en.trim();
-  const primary = inSourceLocale ? names.primary : enName || names.primary;
-  const secondary = inSourceLocale
-    ? names.secondary
-    : names.primary && names.primary.toLowerCase() !== primary.toLowerCase()
-      ? names.primary
-      : null;
+  const names = localizedTermNames(data, locale);
+  const resolved = resolveGlossaryTerm(data, locale);
+  const definition = resolved.definition;
+  const why = resolved.why_it_matters;
+  const primary = names.primary || data.ko;
+  const showWhyBadge =
+    why.isFallback &&
+    why.locale !== resolved.requested &&
+    (!definition.isFallback || why.locale !== definition.locale);
   return (
     <>
       <strong>
-        {primary || data.ko}
-        {secondary ? (
+        {names.primaryLocale !== locale ? <span lang={names.primaryLocale}>{primary}</span> : primary}
+        {names.secondary ? (
           <>
             {" ("}
-            <span lang={inSourceLocale ? undefined : masterLocale}>{secondary}</span>
+            <span lang={names.secondaryLocale ?? undefined}>{names.secondary}</span>
             {")"}
           </>
         ) : null}
       </strong>
-      {!inSourceLocale && <p className="glossary-fallback-note">{t("koreanOnlyNotice")}</p>}
-      <p lang={masterLocale}>{data.definition_ko}</p>
-      <p className="glossary-why" lang={masterLocale}>
-        {data.why_it_matters_ko}
+      {definition.isFallback && definition.locale !== resolved.requested && (
+        <LocaleFallbackBadge
+          isFallback
+          requestedLocale={resolved.requested}
+          servedLocale={definition.locale}
+        />
+      )}
+      <p lang={definition.value ? definition.locale : undefined}>{definition.value}</p>
+      {showWhyBadge && (
+        <LocaleFallbackBadge isFallback requestedLocale={resolved.requested} servedLocale={why.locale} />
+      )}
+      <p className="glossary-why" lang={why.value ? why.locale : undefined}>
+        {why.value}
       </p>
     </>
   );
