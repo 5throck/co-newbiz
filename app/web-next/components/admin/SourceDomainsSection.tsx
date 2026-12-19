@@ -30,7 +30,7 @@ import { SourceDomainForm } from "./SourceDomainForm.tsx";
 
 const PAGE_SIZE = 50;
 // id / names / domains / category / markets / priority / active / source / updated / actions
-const SOURCE_DOMAIN_COL_PCT = [8, 14, 16, 11, 7, 5, 8, 7, 14, 10] as const;
+const SOURCE_DOMAIN_COL_PCT = [9, 13, 19, 11, 6, 8, 8, 7, 9, 10] as const;
 // domain / sample URL / source label / count / last seen / action
 const CANDIDATE_COL_PCT = [20, 28, 16, 10, 16, 10] as const;
 
@@ -425,8 +425,12 @@ export function SourceDomainsSection() {
                     <th scope="col">{t("colDomains")}</th>
                     <th scope="col">{t("colCategory")}</th>
                     <th scope="col">{t("colMarkets")}</th>
-                    <th scope="col">{t("colPriority")}</th>
-                    <th scope="col">{t("colActive")}</th>
+                    <th scope="col" className="whitespace-nowrap text-center">
+                      {t("colPriority")}
+                    </th>
+                    <th scope="col" className="text-center">
+                      {t("colActive")}
+                    </th>
                     <th scope="col">{t("colSource")}</th>
                     <th scope="col">{t("colUpdated")}</th>
                     <th scope="col">
@@ -446,10 +450,13 @@ export function SourceDomainsSection() {
                         <div className="font-semibold">{item.name_ko}</div>
                         <div className={`${small} ${muted}`}>{item.name_en}</div>
                       </td>
-                      <td>
-                        <div className="flex flex-wrap gap-1">
+                      <td className="min-w-0">
+                        <div className="flex min-w-0 flex-wrap gap-1">
                           {item.domains.map((domain) => (
-                            <code key={domain} className={`font-mono ${small}`}>
+                            <code
+                              key={domain}
+                              className={`min-w-0 max-w-full break-all whitespace-normal font-mono ${small}`}
+                            >
                               {domain}
                             </code>
                           ))}
@@ -457,17 +464,19 @@ export function SourceDomainsSection() {
                       </td>
                       <td>{labelCategory(item.category)}</td>
                       <td>{item.markets.map(labelMarket).join(" · ")}</td>
-                      <td className="tabular-nums">{item.priority}</td>
-                      <td>
+                      <td className="tabular-nums whitespace-nowrap text-center">{item.priority}</td>
+                      <td className="text-center">
                         <span className={`status-chip ${item.active ? "status-green" : "status-amber"}`}>
                           <span aria-hidden="true">{item.active ? "●" : "○"}</span>{" "}
                           {item.active ? t("statusActive") : t("statusInactive")}
                         </span>
                       </td>
                       <td>{labelSource(item.source)}</td>
-                      <td>
-                        <div>{formatDateTime(item.updated_at, locale)}</div>
-                        <div className={`${small} ${muted}`}>{item.updated_by || "—"}</div>
+                      <td className="min-w-0">
+                        <div className="min-w-0 break-words [overflow-wrap:anywhere]">
+                          {formatDateTime(item.updated_at, locale)}
+                        </div>
+                        <div className={`${small} ${muted} min-w-0 break-all`}>{item.updated_by || "—"}</div>
                       </td>
                       <td className="sizing-actions-cell">
                         <span className="actions-row">

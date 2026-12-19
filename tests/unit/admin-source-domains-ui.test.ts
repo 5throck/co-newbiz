@@ -290,12 +290,14 @@ describe("registry list + filters + active toggle", () => {
     expect((SECTION.match(/scope="col"/g) ?? []).length).toBeGreaterThanOrEqual(15);
     const mainCols = SECTION.match(/const SOURCE_DOMAIN_COL_PCT = \[([^\]]+)\]/)?.[1];
     expect(mainCols).toBeTruthy();
-    expect(
-      (mainCols ?? "")
-        .split(",")
-        .map((x) => Number(x.trim()))
-        .reduce((a, b) => a + b, 0),
-    ).toBe(100);
+    const mainWidths = (mainCols ?? "").split(",").map((x) => Number(x.trim()));
+    expect(mainWidths.reduce((a, b) => a + b, 0)).toBe(100);
+    // column 6 (index 5) is priority — wide enough for the header "우선순위" without squeezing
+    expect(mainWidths[5]).toBeGreaterThanOrEqual(8);
+    // column 3 (index 2) is domains — wide enough to show long domains wrapping inside the cell
+    expect(mainWidths[2]).toBeGreaterThanOrEqual(18);
+    // column 9 (index 8) is updated — kept compact; its cell wraps safely instead of overflowing
+    expect(mainWidths[8]).toBeLessThanOrEqual(9);
     const candCols = SECTION.match(/const CANDIDATE_COL_PCT = \[([^\]]+)\]/)?.[1];
     expect(
       (candCols ?? "")
@@ -313,6 +315,39 @@ describe("registry list + filters + active toggle", () => {
     expect(idCell).toContain("title={item.id}");
     expect(idCell).not.toContain("<button");
     expect(idCell).not.toContain("<a ");
+  });
+
+  test("priority column header and cell are nowrap plain text (no squeeze, no interactive control)", () => {
+    const flat = squash(SECTION);
+    expect(flat).toMatch(
+      /<th scope="col" className="whitespace-nowrap text-center">\s*\{t\("colPriority"\)\}\s*<\/th>/,
+    );
+    const priorityCell =
+      flat.match(/<td className="tabular-nums whitespace-nowrap text-center">\{item\.priority\}<\/td>/)?.[0] ?? "";
+    expect(priorityCell).toBe('<td className="tabular-nums whitespace-nowrap text-center">{item.priority}</td>');
+    expect(priorityCell).not.toContain("<button");
+    expect(priorityCell).not.toContain("<a ");
+  });
+
+  test("priority and status columns are center-aligned in both header and cells", () => {
+    const flat = squash(SECTION);
+    expect(flat).toContain('<th scope="col" className="text-center"> {t("colActive")} </th>');
+    expect(flat).toMatch(/<td className="text-center"> <span className=\{`status-chip/);
+  });
+
+  test("domains cell wraps long domains inside its own column (no overflow into adjacent columns)", () => {
+    const flat = squash(SECTION);
+    expect(flat).toContain('<td className="min-w-0"> <div className="flex min-w-0 flex-wrap gap-1">');
+    expect(flat).toContain("<code key={domain}");
+    expect(flat).toContain("min-w-0 max-w-full break-all whitespace-normal");
+    expect(flat).toContain("{item.domains.map((domain) => (");
+  });
+
+  test("updated cell keeps both lines and wraps safely at the compact width", () => {
+    const flat = squash(SECTION);
+    expect(flat).toContain("formatDateTime(item.updated_at, locale)");
+    expect(flat).toContain("min-w-0 break-words [overflow-wrap:anywhere]");
+    expect(flat).toMatch(/className=\{`\$\{small\} \$\{muted\} min-w-0 break-all`\}>\{item\.updated_by/);
   });
 
   test("loading/empty/error states use the shared PageState", () => {
@@ -357,6 +392,40 @@ describe("add/edit form + candidate section", () => {
     expect(flat).toContain("api.patch<{ item: SourceDomainAdminItem }>(");
     expect(flat).toContain("encodeURIComponent(editingId)");
     expect(flat).toContain("checked.payload");
+  });
+
+  test("add/edit form renders as a modal dialog (backdrop + panel, focus trap, accessible name)", () => {
+    expect(FORM).toContain('import { useModalFocus } from "../../lib/use-modal-focus.ts";');
+    expect(FORM).toContain("const { panelRef, onKeyDown } = useModalFocus(onCancel);");
+    const flat = squash(FORM);
+    expect(flat).toContain(
+      '<div className="modal-backdrop" onClick={onCancel} role="presentation" onKeyDown={onKeyDown}>',
+    );
+    expect(flat).toContain('ref={panelRef} className="modal-panel" role="dialog" aria-modal="true"');
+    expect(flat).toContain(`aria-labelledby={\`\${uid}-form-heading\`}`);
+    expect(flat).toContain(`id={\`\${uid}-form-heading\`}`);
+    expect(flat).toContain('data-testid="source-domain-form"');
+    expect(flat).toContain("onClick={(e) => e.stopPropagation()}");
+    expect(flat).not.toContain('className="card mb-4"');
+    expect(flat).not.toContain("<section");
+  });
+
+  test("top add, edit and candidate prefill all open the modal; closeForm closes it", () => {
+    const flat = squash(SECTION);
+    expect(flat).toContain('{!form && ( <button type="button" className="btn-primary btn-sm" onClick={openCreate}>');
+    expect(flat).toContain("onClick={() => openEdit(item)}");
+    expect(flat).toContain("onClick={() => prefillFromCandidate(candidate)}");
+    expect(flat).toContain(
+      '{form && ( <SourceDomainForm form={form} editingId={editingId} fromCandidate={formSource === "candidate"}',
+    );
+    expect(flat).toContain("onCancel={closeForm}");
+    const closeBody = SECTION.slice(
+      SECTION.indexOf("function closeForm"),
+      SECTION.indexOf("async function submitForm"),
+    );
+    expect(squash(closeBody)).toContain(
+      'setForm(null); setEditingId(null); setFormSource("create"); setFormError(null);',
+    );
   });
 
   test("candidate panel fetches /candidates and only prefills the form (no auto-submit)", () => {
