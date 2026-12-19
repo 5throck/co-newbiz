@@ -30,6 +30,7 @@ import { isDegeneratePct, NOT_COMPUTABLE_TEXT, SYNTHETIC_BADGE_TEXT } from "../.
 import type { TranslatorFn } from "../../i18n/config.ts";
 import { useTranslations } from "next-intl";
 import { renderMarkers } from "../../lib/markers.ts";
+import { LocalizedContentStatus } from "../LocalizedContentStatus.tsx";
 
 /** Column shares (%) in header order: status, name, attractiveness, synergy, actions. */
 const FUNNEL_COL_PCT = [14, 34, 12, 16, 24] as const;
@@ -51,6 +52,13 @@ interface OpportunityRow {
   route_confirmed?: number | boolean | null;
   status: "identified" | "assessed" | "selected" | "dropped";
   rationale: string | null;
+  _localization?: {
+    requested?: string | null;
+    served?: Record<string, string>;
+    fallbacks?: string[];
+    stale?: string[];
+    provenance?: Record<string, string>;
+  } | null;
   created_by: string;
   created_at: string;
 }
@@ -815,6 +823,7 @@ export function OpportunityFunnelStage({
                           )}
                           {!o.market_scope && !o.value_chain_node && "—"}
                         </span>
+                        <LocalizedContentStatus localization={o._localization ?? null} />
                       </td>
                       <td className="tabular-nums">
                         {o.attractiveness_score ?? "—"}

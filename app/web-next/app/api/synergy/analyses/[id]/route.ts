@@ -111,17 +111,36 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     }>;
     if (payload.marketLinkage) {
       const llmAreas = (payload.marketLinkage.synergyAreas ?? []).map((a) => ({ ...a, origin: "llm" as const }));
-      const humanAreas = linkageAdditions.map((a) => ({
-        area: a.area,
-        synergyType: a.synergy_type,
-        rationale: a.rationale,
-        opportunity: a.opportunity ?? "",
-        risk: a.risk ?? "",
-        sources: a.sources_json ? (JSON.parse(a.sources_json) as string[]) : [],
-        origin: "human" as const,
-        createdBy: a.created_by,
-        createdAt: a.created_at,
-      }));
+      // ADR-0230 / design 2026-12-19-multilingual-coverage §8 S3: overlay the
+      // human-curated linkage rows from localized_content in the request locale.
+      const humanAreas = linkageAdditions.map((a) => {
+        const overlaid = overlayLocalized(
+          {
+            area: a.area,
+            rationale: a.rationale,
+            opportunity: a.opportunity ?? "",
+            risk: a.risk ?? "",
+          },
+          "synergy_linkage_item",
+          a.id,
+          locale as Locale,
+          { db },
+        );
+        const meta = overlaid._localization;
+        const hasMeta = meta && (Object.keys(meta.served).length > 0 || meta.fallbacks.length > 0);
+        return {
+          area: overlaid.area,
+          synergyType: a.synergy_type,
+          rationale: overlaid.rationale,
+          opportunity: overlaid.opportunity ?? "",
+          risk: overlaid.risk ?? "",
+          sources: a.sources_json ? (JSON.parse(a.sources_json) as string[]) : [],
+          origin: "human" as const,
+          createdBy: a.created_by,
+          createdAt: a.created_at,
+          ...(hasMeta ? { _localization: meta } : {}),
+        };
+      });
       payload.marketLinkage = { ...payload.marketLinkage, synergyAreas: [...llmAreas, ...humanAreas] };
     }
 

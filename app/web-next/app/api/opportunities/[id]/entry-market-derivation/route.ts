@@ -36,6 +36,7 @@ import {
 } from "../../../../../lib/entry-market.ts";
 import { compareAnchorScope, anchorScopeConfidenceNote } from "../../../../../lib/anchor-scope.ts";
 import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
+import { loadCurrentLocalizedRows, overlayLocalized } from "../../../../../lib/localization/read.ts";
 import { checkSegmentReferences } from "../../../../../lib/market-sizing.ts";
 import {
   readSizingEffectiveScope,
@@ -131,6 +132,31 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const legacyAnchor = { market_size_krw_m: row.market_size_krw_m ?? null, growth_rate: row.growth_rate ?? null };
   const record = readEntryMarketRecord(db, id);
   const fx = readFx(db, id);
+  // ADR-0230 / design 2026-12-19-multilingual-coverage §8 S2: overlay the
+  // entry-market aggregate brief from localized_content in the request locale.
+  const entryMarketRow = db.query("SELECT id, market_brief FROM entry_market WHERE opportunity_id = ?").get(id) as
+    | { id: string; market_brief: string | null }
+    | undefined;
+  // Manifest table_row entity id is entry_market.id; tolerate callers that keyed
+  // the localized rows by the owning opportunity id when the table row has none.
+  const entryMarketEntityId = entryMarketRow
+    ? loadCurrentLocalizedRows(db, "entry_market", entryMarketRow.id).length > 0 ||
+      loadCurrentLocalizedRows(db, "entry_market", id).length === 0
+      ? entryMarketRow.id
+      : id
+    : null;
+  const marketOverlay =
+    entryMarketRow && entryMarketEntityId
+      ? overlayLocalized(
+          { market_brief: entryMarketRow.market_brief },
+          "entry_market",
+          entryMarketEntityId,
+          outputLocale,
+          { db },
+        )
+      : null;
+  const localizedMarketBrief = marketOverlay?.market_brief ?? record?.market_brief ?? null;
+  const marketLocalization = marketOverlay?._localization ?? null;
   const additive = { scope_set: scopeSet, scope_unit_basis: scopeUnitBasis, legacy_anchor: legacyAnchor };
   const linked = readSizingLink(db, id);
   if (!linked?.link) {
@@ -143,10 +169,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       const body = (await res.json()) as { data: unknown; error: unknown };
       body.data = {
         ...additive,
-        market_brief: record?.market_brief ?? null,
+        market_brief: localizedMarketBrief,
         currency: record?.currency ?? null,
         growth_rate: record?.growth_rate ?? null,
         fx,
+        ...(marketLocalization ? { _localization: marketLocalization } : {}),
       };
       return NextResponse.json(body, { status: 409 });
     } catch {
@@ -158,6 +185,37 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     derivation = readChain(db, id);
   } catch (_err) {
     derivation = null;
+  }
+  // Entry-market step rows carry their own ids (manifest table_row entity
+  // `entry_market_step`); overlay each step note and keep its metadata.
+  if (derivation) {
+    const stepIds = entryMarketRow
+      ? (db
+          .query("SELECT id FROM entry_market_step WHERE entry_market_id = ? ORDER BY seq")
+          .all(entryMarketRow.id) as Array<{ id: string }>)
+      : [];
+    derivation = {
+      ...derivation,
+      steps: derivation.steps.map((step, i) => {
+        const stepRow = stepIds[i];
+        if (!stepRow) return step;
+        const overlaidStep = overlayLocalized(
+          { note: (step as { note?: string | null }).note ?? null },
+          "entry_market_step",
+          stepRow.id,
+          outputLocale,
+          { db },
+        );
+        const note = typeof overlaidStep.note === "string" ? overlaidStep.note : (step as { note?: string }).note;
+        const meta = overlaidStep._localization;
+        const hasMeta = meta && (Object.keys(meta.served).length > 0 || meta.fallbacks.length > 0);
+        return {
+          ...step,
+          ...(note !== undefined ? { note } : {}),
+          ...(hasMeta ? { _localization: meta } : {}),
+        };
+      }),
+    };
   }
   let computed = null;
   if (derivation && linked.reference?.anchor_value_krw_m != null) {
@@ -263,11 +321,12 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       scope_set: additive.scope_set,
       scope_unit_basis: additive.scope_unit_basis,
       legacy_anchor: additive.legacy_anchor,
-      // ADR-0181 additive record inputs:
-      market_brief: record?.market_brief ?? null,
+      // ADR-0181 additive record inputs (narrative overlaid in request locale):
+      market_brief: localizedMarketBrief,
       currency: record?.currency ?? null,
       growth_rate: record?.growth_rate ?? null,
       fx,
+      ...(marketLocalization ? { _localization: marketLocalization } : {}),
       matrix_regions: readSizingRegions(payloadRow?.payload ?? null),
       matrix_segments: readSizingSegments(payloadRow?.payload ?? null),
       region_trends: regionTrends,
