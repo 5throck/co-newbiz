@@ -140,7 +140,11 @@ export function ValuationMethodology({
   // display only, describes only rules in force today.
   const s5Tag = (key: S5ParamKey) => {
     if (!greenfield || !params) return null;
-    const cell = s5ParamLinkage(key, { basis: params.investmentBasis, run: s5Run, s8Iterations: params.iterations });
+    const cell = s5ParamLinkage(
+      key,
+      { basis: params.investmentBasis, run: s5Run, s8Iterations: params.iterations },
+      locale,
+    );
     return (
       <div data-testid={`s8-method-s5-${key}`} className="text-[length:var(--fs-caption)]">
         <span className={`status-chip whitespace-nowrap ${cell.kind === "s5" ? "status-green" : "status-amber"}`}>

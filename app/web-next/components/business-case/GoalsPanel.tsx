@@ -14,7 +14,8 @@ import { useModalFocus } from "../../lib/use-modal-focus.ts";
 import { SectionToolbar } from "../layout.tsx";
 import type { TranslatorFn } from "../../i18n/config.ts";
 import Link from "next/link";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { LocalizedContentStatus } from "../LocalizedContentStatus.tsx";
 import {
   formatDirectionLabel,
   formatDirectionSymbol,
@@ -26,6 +27,7 @@ import {
 } from "../../lib/business-targets-format.ts";
 import {
   SOURCE_VIEW,
+  sourceView,
   STARTER_METRIC_KEYS,
   bannerText,
   goalsBannerState,
@@ -51,6 +53,13 @@ export interface GoalRow {
   retired_at: string | null;
   retired_by: string | null;
   retire_reason: string | null;
+  _localization?: {
+    requested?: string | null;
+    served?: Record<string, string>;
+    fallbacks?: string[];
+    stale?: string[];
+    provenance?: Record<string, string>;
+  } | null;
 }
 
 export interface ResolvedGoal {
@@ -75,7 +84,8 @@ export interface GoalsData {
 const CUSTOM = "custom";
 
 export function SourceBadge({ source }: { source: GoalSource }) {
-  const v = SOURCE_VIEW[source];
+  const locale = useLocale();
+  const v = sourceView(source, locale);
   return (
     <span className={`status-chip ${v.cls}`}>
       <span aria-hidden="true">{v.icon}</span> {v.label}
@@ -84,10 +94,18 @@ export function SourceBadge({ source }: { source: GoalSource }) {
 }
 
 /** "shadows ..." note shared by the goals list (text, not colour). */
-export function shadowedText(shadowed: ResolvedGoal["shadowed"], unit: TargetUnit, t: TranslatorFn): string | null {
+export function shadowedText(
+  shadowed: ResolvedGoal["shadowed"],
+  unit: TargetUnit,
+  t: TranslatorFn,
+  locale = "ko",
+): string | null {
   if (shadowed.length === 0) return null;
   const parts = shadowed.map((s) =>
-    t("p1BasisP2", { source: SOURCE_VIEW[s.source].label, value: formatTargetValue(s.target_value, unit) }),
+    t("p1BasisP2", {
+      source: sourceView(s.source, locale).label,
+      value: formatTargetValue(s.target_value, unit, locale),
+    }),
   );
   return t("takesPrecedenceOverP1", { shadowed: parts.join(" · ") }); // INTERIM-WORDING
 }
@@ -245,6 +263,7 @@ export function GoalsPanel({
   const t = useTranslations("stages.s8.goalsPanel");
   const tc = useTranslations("common");
   const tr = useTranslations();
+  const locale = useLocale();
   const [editor, setEditor] = useState<Editor | null>(null);
   const [retiring, setRetiring] = useState<GoalRow | null>(null);
   const [busy, setBusy] = useState(false);
@@ -541,7 +560,9 @@ export function GoalsPanel({
             </label>
             <label className="text-[length:var(--fs-caption)]">
               {t("targetValue")}
-              {unitSpec(editorUnit(editor)).inputLabel ? ` (${unitSpec(editorUnit(editor)).inputLabel})` : ""}
+              {unitSpec(editorUnit(editor), locale).inputLabel
+                ? ` (${unitSpec(editorUnit(editor), locale).inputLabel})`
+                : ""}
               <input
                 className="sizing-new-input w-full"
                 type="number"
@@ -640,7 +661,7 @@ export function GoalsPanel({
               <tbody>
                 {resolved.map((r) => {
                   const g = projectGoalFor(r);
-                  const note = shadowedText(r.shadowed, r.unit, t);
+                  const note = shadowedText(r.shadowed, r.unit, t, locale);
                   return (
                     <tr key={`${r.metric_key}:${r.label ?? ""}`}>
                       <td>
@@ -649,8 +670,8 @@ export function GoalsPanel({
                       </td>
                       <td className="mono-num">
                         <span aria-hidden="true">{formatDirectionSymbol(r.direction)}</span>
-                        <span className="sr-only">{formatDirectionLabel(r.direction)}</span>{" "}
-                        {formatTargetValue(r.target_value, r.unit)}
+                        <span className="sr-only">{formatDirectionLabel(r.direction, locale)}</span>{" "}
+                        {formatTargetValue(r.target_value, r.unit, locale)}
                       </td>
                       <td>
                         <SourceBadge source={r.source} />
@@ -673,6 +694,7 @@ export function GoalsPanel({
                       <td>
                         {g ? (
                           <details>
+                            <LocalizedContentStatus localization={g._localization ?? null} />
                             <summary className="cursor-pointer">
                               {renderTextMarkers(
                                 g.rationale.length > 40 ? `${g.rationale.slice(0, 40)}…` : g.rationale,
@@ -778,7 +800,7 @@ export function GoalsPanel({
                         <tr key={g.id}>
                           <td>{g.label ?? presetOf(g.metric_key)?.label ?? g.metric_key}</td>
                           <td className="mono-num">
-                            {formatDirectionSymbol(g.direction)} {formatTargetValue(g.target_value, g.unit)}
+                            {formatDirectionSymbol(g.direction)} {formatTargetValue(g.target_value, g.unit, locale)}
                           </td>
                           <td>
                             <span className={`status-chip ${status.cls}`}>

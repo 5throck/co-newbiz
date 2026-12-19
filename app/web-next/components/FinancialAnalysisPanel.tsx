@@ -17,6 +17,7 @@ import { useAuth } from "../lib/auth-client.tsx";
 import { canWriteProject } from "../lib/project-write-access.ts";
 import { useLocale, useTranslations } from "next-intl";
 import { StatementProvenancePanel } from "./StatementProvenancePanel.tsx";
+import { LocalizedContentStatus } from "./LocalizedContentStatus.tsx";
 import type { ProvenanceFactViewInput, MissingStatementAccountViewInput } from "../lib/statement-provenance-view.ts";
 
 interface CompanySummary {
@@ -25,6 +26,13 @@ interface CompanySummary {
   dart_corp_code: string | null;
   role: string;
   rationale: string;
+  _localization?: {
+    requested?: string | null;
+    served?: Record<string, string>;
+    fallbacks?: string[];
+    stale?: string[];
+    provenance?: Record<string, string>;
+  } | null;
   latest_sync_at: string | null;
   metrics: {
     revenue_latest: number | null;
@@ -241,10 +249,13 @@ export function FinancialAnalysisPanel({ projectId }: { projectId: string }) {
                 </span>
               </div>
               {company.rationale && (
-                <p className="text-[color:var(--muted-fg)] text-[length:var(--fs-caption)] mt-2">
-                  {t("linkingRationale")}
-                  {renderTextMarkers(company.rationale, markerT)}&quot;
-                </p>
+                <div className="mt-2">
+                  <LocalizedContentStatus localization={company._localization ?? null} />
+                  <p className="text-[color:var(--muted-fg)] text-[length:var(--fs-caption)]">
+                    {t("linkingRationale")}
+                    {renderTextMarkers(company.rationale, markerT)}&quot;
+                  </p>
+                </div>
               )}
             </section>
           ) : (

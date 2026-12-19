@@ -10,7 +10,7 @@ import type { EChartsOption } from "echarts";
 import { EChart } from "../EChart.tsx";
 import { ColGroup } from "../ui.tsx";
 import { TabNav } from "../TabNav.tsx";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useAuth } from "../../lib/auth-client.tsx";
 import { useCollectRun } from "../../lib/use-collect-run.ts";
 import { canWriteProject } from "../../lib/project-write-access.ts";
@@ -89,6 +89,7 @@ export function BetaPanel({
 }) {
   const t = useTranslations("stages.s8.wacc.betaPanel");
   const tc = useTranslations("common");
+  const locale = useLocale();
   const peerBeta = (p: PeerRow) => {
     const b = Number(p.beta);
     const de = Number(p.de);
@@ -206,7 +207,7 @@ export function BetaPanel({
     try {
       const res = await fetch(betaSeriesUrl(projectId, index));
       const body: unknown = await res.json().catch(() => null);
-      const parsed = parseBetaSeriesResponse(res.ok, body);
+      const parsed = parseBetaSeriesResponse(res.ok, body, locale);
       if (!parsed.ok) {
         if (fill) setLoadError(parsed.message);
         return;
@@ -420,7 +421,7 @@ export function BetaPanel({
                       >
                         {indexOptions.map((o) => (
                           <option key={o.label} value={o.label}>
-                            {indexOptionLabel(o.label, collection?.listing_market)}
+                            {indexOptionLabel(o.label, collection?.listing_market, locale)}
                             {o.count === 0 ? t("noCollection") : "" /* INTERIM-WORDING */}
                           </option>
                         ))}
@@ -456,7 +457,7 @@ export function BetaPanel({
                           : statusTone(collection.status) === "warn"
                             ? "⚠"
                             : "✕"}{" "}
-                        {statusMessage(collection)}
+                        {statusMessage(collection, locale)}
                       </p>
                       <dl className="mt-1 grid gap-x-3 gap-y-0.5 grid-cols-[max-content_1fr] text-[color:var(--muted-fg)] tabular-nums">
                         <dt>
@@ -464,11 +465,11 @@ export function BetaPanel({
                             company: collection.subject_company_name ? ` (${collection.subject_company_name})` : "",
                           })}
                         </dt>
-                        <dd>{seriesRange(collection.price)}</dd>
+                        <dd>{seriesRange(collection.price, locale)}</dd>
                         <dt>{t("p1Index", { index: collection.index_market ?? "KOSPI" })}</dt>
-                        <dd>{seriesRange(collection.index)}</dd>
+                        <dd>{seriesRange(collection.index, locale)}</dd>
                         <dt>{t("pairedIndex")}</dt> {/* INTERIM-WORDING */}
-                        <dd>{indexPairingNote(collection, indexChoice !== null)}</dd>
+                        <dd>{indexPairingNote(collection, indexChoice !== null, locale)}</dd>
                         <dt>{t("sort")}</dt> {/* INTERIM-WORDING */}
                         <dd>
                           {t("transactionDate")} {collection.aligned.count}
@@ -596,7 +597,7 @@ export function BetaPanel({
                   id="beta-regression-disabled-reason"
                   className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)]"
                 >
-                  {runDisabledReason(collectedRowCount, collection?.status)}
+                  {runDisabledReason(collectedRowCount, collection?.status, locale)}
                 </span>
               )}
             </div>

@@ -27,6 +27,13 @@ export interface CaseAttainmentEntry {
   actual: number | null;
   actual_basis: string;
   actual_basis_code?: "contract_cash_flow_irr";
+  _localization?: {
+    requested?: string | null;
+    served?: Record<string, string>;
+    fallbacks?: string[];
+    stale?: string[];
+    provenance?: Record<string, string>;
+  } | null;
 }
 
 // ── S8 tab model ─────────────────────────────────────────────────────────

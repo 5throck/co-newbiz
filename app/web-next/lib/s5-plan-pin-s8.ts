@@ -179,17 +179,16 @@ export interface S5PinStatus {
   label: string;
 }
 
-const LABEL: Record<S5PinState, string> = {
-  not_applicable: "",
-  in_effect: catalogText("ko", "components.s5PlanPinS8.stateLabel.in_effect"),
-  stale: catalogText("ko", "components.s5PlanPinS8.stateLabel.stale"),
-};
+function stateLabel(state: S5PinState, locale: string): string {
+  if (state === "not_applicable") return "";
+  return catalogText(locale, `components.s5PlanPinS8.stateLabel.${state}`);
+}
 
 /**
  * Stale state of a project's pin. Reads only: the live S5 source (hash), the confirmed S5 runs and
  * the latest case note. Never recomputes a case.
  */
-export function s5PinStatusForProject(db: Database, projectId: string): S5PinStatus {
+export function s5PinStatusForProject(db: Database, projectId: string, locale = "ko"): S5PinStatus {
   const optedIn = s5SourceOptedIn(db, projectId);
   const reverted = s5SourceReverted(db, projectId);
   const pin = getCurrentS5PlanPin(db, projectId);
@@ -211,7 +210,7 @@ export function s5PinStatusForProject(db: Database, projectId: string): S5PinSta
     stale: state === "stale",
     reasons,
     caseGeneratedOnPin: caseOn,
-    label: LABEL[state],
+    label: stateLabel(state, locale),
   });
   if (!pin) return base("not_applicable", [], null);
   const reasons: S5PinStaleReason[] = [];

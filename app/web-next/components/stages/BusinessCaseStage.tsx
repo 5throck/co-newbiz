@@ -75,7 +75,8 @@ import {
   type CaseAttainmentEntry,
 } from "../../lib/business-goals-view.ts";
 import { GoalAttainmentTable } from "../business-case/GoalAttainment.tsx";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { LocalizedContentStatus } from "../LocalizedContentStatus.tsx";
 
 // S8 사업성 분석 — 이중 관점 밸류에이션 비교 (ADR-0117; approved mockup
 // docs/designs/mockups/2026-09-11-dual-view-valuation-ui-mockup_ko.html).
@@ -90,6 +91,13 @@ interface SimRow {
   npv_krw_m: number;
   irr: number | null;
   note: string | null;
+  _localization?: {
+    requested?: string | null;
+    served?: Record<string, string>;
+    fallbacks?: string[];
+    stale?: string[];
+    provenance?: Record<string, string>;
+  } | null;
 }
 interface LineRow {
   id: string;
@@ -99,6 +107,13 @@ interface LineRow {
   start_year: number;
   growth_rate: number;
   note: string | null;
+  _localization?: {
+    requested?: string | null;
+    served?: Record<string, string>;
+    fallbacks?: string[];
+    stale?: string[];
+    provenance?: Record<string, string>;
+  } | null;
 }
 interface CaseView {
   id: string;
@@ -118,6 +133,13 @@ interface CaseView {
   uncertainty_scope?: UncertaintyScope | null;
   lines: LineRow[];
   simulations: SimRow[];
+  _localization?: {
+    requested?: string | null;
+    served?: Record<string, string>;
+    fallbacks?: string[];
+    stale?: string[];
+    provenance?: Record<string, string>;
+  } | null;
 }
 interface TargetComparisonRow {
   targetId: string;
@@ -247,7 +269,6 @@ const LINE_CATEGORY_LABEL = (tr: TranslatorFn): Record<string, string> =>
     gov_rnd: "stages.s8.stage.governmentRD",
   });
 
-const fmt = formatKrwMillionsPlain;
 const UnitNote = () => (
   <span className="text-[color:var(--muted-fg)] text-[length:var(--fs-caption)] font-normal block">
     ({KRW_MILLIONS_UNIT})
@@ -269,6 +290,7 @@ function parseNote(note: string | null | undefined): Record<string, string> {
 
 export function BusinessCaseStage({ projectId, embedded }: { projectId: string; embedded?: boolean }) {
   const tr = useTranslations();
+  const locale = useLocale();
   const t = useTranslations("stages.s8.stage");
   const tc = useTranslations("common");
   const router = useRouter();
@@ -1730,6 +1752,7 @@ export function BusinessCaseStage({ projectId, embedded }: { projectId: string; 
                                     <span className="status-chip status-amber">{t("comparison")}</span>
                                   )}{" "}
                                   <b>{VARIANT_LABEL(tr)[c.variant]}</b>
+                                  <LocalizedContentStatus localization={c._localization ?? null} />
                                   {c.adopted && (
                                     <span
                                       className="status-chip status-green ml-1"
@@ -1993,6 +2016,7 @@ export function BusinessCaseStage({ projectId, embedded }: { projectId: string; 
                   {cases[0]?.simulations?.[0]?.note && (
                     <details className="mt-1" title={t("reproducibilityEvidenceSameSeedAlways")}>
                       <summary>{t("calculationParametersOriginal")}</summary> {/* INTERIM-WORDING */}
+                      <LocalizedContentStatus localization={cases[0].simulations[0]._localization ?? null} />
                       <code
                         lang="en"
                         className="block mono-num text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] whitespace-pre-wrap [overflow-wrap:anywhere] select-all"
@@ -2114,8 +2138,11 @@ export function BusinessCaseStage({ projectId, embedded }: { projectId: string; 
                   {viewing.lines.map((l) => (
                     <tr key={l.id} data-testid="s8-lines-readonly-row">
                       <td>{LINE_CATEGORY_LABEL(tr)[l.category] ?? l.category}</td>
-                      <td>{l.name}</td>
-                      <td className="col-num mono-num">{fmt(l.annual_amount_krw_m)}</td>
+                      <td>
+                        {l.name}
+                        <LocalizedContentStatus localization={l._localization ?? null} />
+                      </td>
+                      <td className="col-num mono-num">{formatKrwMillionsPlain(l.annual_amount_krw_m, locale)}</td>
                       <td className="col-num">{l.start_year}</td>
                       <td className="col-num">{l.growth_rate ? pct1(l.growth_rate) : "—"}</td>
                       <td className="cell-clamp-3">{l.note ?? "—"}</td>

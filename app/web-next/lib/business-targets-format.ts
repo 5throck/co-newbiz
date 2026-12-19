@@ -83,7 +83,7 @@ export function formatTargetValue(value: number, unit: TargetUnit, locale: Local
   if (unit === "krw_m") return fmtNpvEok(value, locale);
   // A `pct` target is stored as a RATIO (the editor's input factor is 0.01), so
   // the helper's default `unit: "ratio"` applies — not `unit: "percent"`.
-  if (unit === "pct") return formatPct(value);
+  if (unit === "pct") return formatPct(value, { locale });
   if (unit === "none") return formatNumber(value, locale, { maximumFractionDigits: 2 });
   return catalogText(locale, "components.businessTargetsFormat.format.years", {
     value: formatNumber(value, locale, { maximumFractionDigits: 1 }),

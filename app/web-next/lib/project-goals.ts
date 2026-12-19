@@ -19,6 +19,7 @@ export interface ProjectGoalRow {
   target_value: number;
   rationale: string;
   source_note: string | null;
+  content_locale?: string | null;
   supersedes_id: string | null;
   superseded_at: string | null;
   superseded_by: string | null;
@@ -32,7 +33,7 @@ export interface ProjectGoalRow {
 export type GoalErrorCode = "invalid_request" | "not_found" | "goal_exists" | "goal_not_active";
 export type GoalResult<T> = ({ ok: true } & T) | { ok: false; code: GoalErrorCode; message: string };
 
-const COLS = `id, project_id, metric_key, label, direction, target_value, rationale, source_note, supersedes_id,
+const COLS = `id, project_id, metric_key, label, direction, target_value, rationale, source_note, content_locale, supersedes_id,
   superseded_at, superseded_by, created_by, created_at, retired_at, retired_by, retire_reason`;
 
 export function listProjectGoals(projectId: string, opts: { includeHistory?: boolean } = {}): ProjectGoalRow[] {
@@ -80,6 +81,8 @@ export interface CreateGoalInput {
   targetValue: unknown;
   rationale: unknown;
   sourceNote?: unknown;
+  /** Authoring locale of the class-3 human rationale/source note (migration 0231). */
+  contentLocale?: string | null;
   actor: string;
 }
 
@@ -117,9 +120,21 @@ export function createProjectGoal(input: CreateGoalInput): GoalResult<{ goal: Pr
           .get(input.projectId, metricKey, label);
         if (found) return true;
         db.run(
-          `INSERT INTO project_business_goal (id, project_id, metric_key, label, direction, target_value, rationale, source_note, created_by, created_at)
-         VALUES (?,?,?,?,?,?,?,?,?,?)`,
-          [id, input.projectId, metricKey, label || null, direction, value, rationale, sourceNote, input.actor, now],
+          `INSERT INTO project_business_goal (id, project_id, metric_key, label, direction, target_value, rationale, source_note, content_locale, created_by, created_at)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+          [
+            id,
+            input.projectId,
+            metricKey,
+            label || null,
+            direction,
+            value,
+            rationale,
+            sourceNote,
+            input.contentLocale ?? null,
+            input.actor,
+            now,
+          ],
         );
         appendAudit(db, { actor: input.actor, action: "project_goal.create", target: `${input.projectId}:${id}`, now });
         return false;
@@ -142,6 +157,7 @@ export interface SupersedeGoalInput {
   targetValue: unknown;
   rationale: unknown;
   sourceNote?: unknown;
+  contentLocale?: string | null;
   actor: string;
 }
 
@@ -170,8 +186,8 @@ export function supersedeProjectGoal(
     // Stamp the old row first: the unique active index admits one active row per metric.
     db.run("UPDATE project_business_goal SET superseded_at = ?, superseded_by = ? WHERE id = ?", [now, id, prev.id]);
     db.run(
-      `INSERT INTO project_business_goal (id, project_id, metric_key, label, direction, target_value, rationale, source_note, supersedes_id, created_by, created_at)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+      `INSERT INTO project_business_goal (id, project_id, metric_key, label, direction, target_value, rationale, source_note, content_locale, supersedes_id, created_by, created_at)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
       [
         id,
         prev.project_id,
@@ -181,6 +197,7 @@ export function supersedeProjectGoal(
         value,
         rationale,
         sourceNote,
+        input.contentLocale ?? prev.content_locale ?? null,
         prev.id,
         input.actor,
         now,

@@ -170,6 +170,8 @@ export interface WaccComponentRecord {
   anchor_ref: string | null;
   as_of: string;
   run_id: string;
+  /** Owning assumption row id (localized_content entity id for wacc_component). */
+  assumption_id?: string | null;
 }
 
 function assertRate(key: string, value: number): void {
@@ -601,7 +603,7 @@ export function loadProjectComponents(
   const company = scope.subjectCompanyId ?? null;
   const rows = db
     .query(
-      `SELECT a.assumption_key AS key, a.kind, a.value, a.rationale, a.anchor_ref, a.as_of, a.run_id
+      `SELECT a.id AS assumption_id, a.assumption_key AS key, a.kind, a.value, a.rationale, a.anchor_ref, a.as_of, a.run_id
        FROM assumption a JOIN run r ON r.id = a.run_id
        WHERE r.project_id = ?
          AND r.subject_company_id IS ?

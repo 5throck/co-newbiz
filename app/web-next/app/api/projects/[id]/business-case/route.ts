@@ -27,6 +27,9 @@ import { resolveAnchorScopeFlag } from "../../../../../lib/anchor-scope.ts";
 import { resolveRatioGuardFlag } from "../../../../../lib/share-guard.ts";
 import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
 import { resolveOutputLocale } from "../../../../../lib/stage-prose.ts";
+import { overlayBusinessCaseViews } from "../../../../../lib/localization/s8-overlays.ts";
+import { replaceLocalizedSourceRows } from "../../../../../lib/localization/source-writes.ts";
+import { enqueueEagerLocalizationJobs } from "../../../../../lib/localization/enqueue.ts";
 
 import { badRequest, fail, forbidden, notFound, ok } from "../../../../../lib/envelope.ts";
 
@@ -61,7 +64,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     staleness,
   } = listBusinessCases(id);
   const db = getDb();
-  const outputLocale = resolveOutputLocale(await resolveRequestLocale(request, auth.auth, { db }));
+  const locale = await resolveRequestLocale(request, auth.auth, { db });
+  const outputLocale = resolveOutputLocale(locale);
   // 에스컬레이션 조정 CAGR 필드는 제거되었다 (design 2026-11-13-calibration-
   // loop-convergence §3.2) — 결정론 스케일링 에스컬레이션 자체가 삭제되어
   // escalated_cagr_pct는 더 이상 산출되지 않는다. 성장률은 각 케이스의
@@ -97,7 +101,13 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     for (const businessCase of cases) {
       const { scenario, variant } = businessCase;
       const contractIrr = variant === "market_forward" && scenario ? contractIrrs.get(scenario) : undefined;
-      goalAttainment[businessCase.id] = evaluateTargetsForCase(goalsResolved, businessCase, scenario, contractIrr);
+      goalAttainment[businessCase.id] = evaluateTargetsForCase(
+        goalsResolved,
+        businessCase,
+        scenario,
+        contractIrr,
+        locale,
+      );
     }
   }
   const s5PlanCapexZero = trackRow?.track === "greenfield" && pinnedPlanCapexTotal(getDb(), id) === 0;
@@ -120,10 +130,12 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   } catch {
     /* omit on read failure */
   }
+  const overlaidVisible = overlayBusinessCaseViews(db, cases, locale);
+  const overlaidArchived = overlayBusinessCaseViews(db, archived, locale);
   return ok(
     {
-      cases,
-      archived,
+      cases: overlaidVisible,
+      archived: overlaidArchived,
       goal_attainment: goalAttainment,
       goal_count: goalsResolved.length,
       legacy_models: listLegacyModels(id),
@@ -142,7 +154,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       wacc_status: waccStatusView(id, db),
     },
     200,
-    { count: cases.length },
+    { count: overlaidVisible.length },
   );
 }
 
@@ -160,12 +172,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     horizon_years?: number;
     target_id?: string;
     lines?: LineInput[];
+    locale?: unknown;
   } | null;
   if (!body?.name?.trim()) return badRequest("invalid_request", "name is required.");
   const name = body.name.trim();
   const kind = body.kind ?? "valuation";
   if (!KINDS.has(kind)) return badRequest("invalid_request", `kind must be one of: ${[...KINDS].join(" | ")}.`);
   const db = getDb();
+  const locale = await resolveRequestLocale(request, ctx, { db, explicit: body.locale });
   const lineError = validateLines(body.lines ?? []);
   if (lineError) return badRequest("invalid_request", lineError);
   // ADR-0143: a manual case may be attributed to one shortlisted target of
@@ -200,7 +214,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       ],
     );
     insertLines(db, modelId, body.lines ?? [], ctx.userId, now);
+    writeCaseSourceRows(db, modelId, locale, ctx.userId, now);
   })();
+  enqueueCaseLocalization(db, modelId, locale, ctx.userId);
   return ok({ id: modelId }, 201);
 }
 
@@ -219,9 +235,11 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     target_id?: string | null;
     // Full line replacement — the manual editor sends the whole set.
     lines?: LineInput[];
+    locale?: unknown;
   } | null;
   if (!body?.model_id) return badRequest("invalid_request", "model_id is required.");
   const db = getDb();
+  const locale = await resolveRequestLocale(request, ctx, { db, explicit: body.locale });
   const model = db.query("SELECT id FROM business_case_model WHERE id = ? AND project_id = ?").get(body.model_id, id) as
     | { id: string }
     | undefined;
@@ -266,8 +284,10 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     }
   }
   const now = new Date().toISOString();
-  if (typeof body.name === "string" && body.name.trim()) {
-    db.run("UPDATE business_case_model SET name = ? WHERE id = ?", [body.name.trim(), body.model_id]);
+  const nameValue = typeof body.name === "string" && body.name.trim() !== "" ? body.name.trim() : null;
+  const nameChanged = nameValue !== null;
+  if (nameValue !== null) {
+    db.run("UPDATE business_case_model SET name = ? WHERE id = ?", [nameValue, body.model_id]);
   }
   if (typeof body.horizon_years === "number" && body.horizon_years > 0) {
     db.run("UPDATE business_case_model SET horizon_years = ? WHERE id = ?", [
@@ -285,7 +305,32 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     db.transaction(() => {
       db.run("DELETE FROM business_case_line WHERE model_id = ?", [modelId]);
       insertLines(db, modelId, lines, ctx.userId, now);
+      writeCaseSourceRows(db, modelId, locale, ctx.userId, now);
     })();
+    enqueueCaseLocalization(db, modelId, locale, ctx.userId);
+  } else if (nameChanged) {
+    const modelRow = db.query("SELECT id, name FROM business_case_model WHERE id = ?").get(body.model_id) as {
+      id: string;
+      name: string;
+    };
+    try {
+      replaceLocalizedSourceRows(db, {
+        entityType: "business_case_model",
+        entityId: body.model_id,
+        payload: modelRow,
+        locale,
+        createdBy: ctx.userId,
+        createdAt: now,
+      });
+      enqueueEagerLocalizationJobs(db, {
+        entityType: "business_case_model",
+        entityId: body.model_id,
+        sourceLocale: locale,
+        createdBy: ctx.userId,
+      });
+    } catch {
+      /* Honest degradation: the manual edit stays committed; on-demand localization remains available. */
+    }
   }
   return ok({ id: body.model_id }, 200);
 }
@@ -374,5 +419,65 @@ function insertLines(
         now,
       ],
     );
+  }
+}
+
+/** Write manifest source rows for a manual/edited business case: the model
+ * name plus each line's name and note, in the writer's captured locale. */
+function writeCaseSourceRows(
+  db: ReturnType<typeof getDb>,
+  modelId: string,
+  locale: string,
+  actor: string,
+  now: string,
+): void {
+  const model = db.query("SELECT id, name FROM business_case_model WHERE id = ?").get(modelId) as
+    | { id: string; name: string }
+    | undefined;
+  if (!model) return;
+  replaceLocalizedSourceRows(db, {
+    entityType: "business_case_model",
+    entityId: modelId,
+    payload: model,
+    locale,
+    createdBy: actor,
+    createdAt: now,
+  });
+  const lines = db
+    .query("SELECT id, name, note FROM business_case_line WHERE model_id = ? ORDER BY id")
+    .all(modelId) as Array<{ id: string; name: string; note: string | null }>;
+  for (const line of lines) {
+    replaceLocalizedSourceRows(db, {
+      entityType: "business_case_line",
+      entityId: line.id,
+      payload: line,
+      locale,
+      createdBy: actor,
+      createdAt: now,
+    });
+  }
+}
+
+function enqueueCaseLocalization(db: ReturnType<typeof getDb>, modelId: string, locale: string, actor: string): void {
+  try {
+    enqueueEagerLocalizationJobs(db, {
+      entityType: "business_case_model",
+      entityId: modelId,
+      sourceLocale: locale,
+      createdBy: actor,
+    });
+    const lineIds = db.query("SELECT id FROM business_case_line WHERE model_id = ?").all(modelId) as Array<{
+      id: string;
+    }>;
+    for (const line of lineIds) {
+      enqueueEagerLocalizationJobs(db, {
+        entityType: "business_case_line",
+        entityId: line.id,
+        sourceLocale: locale,
+        createdBy: actor,
+      });
+    }
+  } catch {
+    /* Honest degradation: on-demand localization remains available. */
   }
 }

@@ -34,7 +34,7 @@ export function s5LinkageOf(basis: InvestmentBasisKey, path: "copy" | "pinned" |
   return path === "pinned" ? "pinned" : "copy";
 }
 
-const pct0 = (v: number): string => formatPct(v);
+const pct0 = (v: number, locale = "ko"): string => formatPct(v, { locale });
 
 export interface RatioAssumptions {
   opexRatio: number;
@@ -53,7 +53,12 @@ export interface S5LinePart {
 }
 
 /** (a) investment source line of the status block — emit a catalog key + params; resolve through t() at render. */
-export function s5SourceLineParts(link: S5Linkage, pin: PinLabelInput | null, ratios: RatioAssumptions): S5LinePart {
+export function s5SourceLineParts(
+  link: S5Linkage,
+  pin: PinLabelInput | null,
+  ratios: RatioAssumptions,
+  locale = "ko",
+): S5LinePart {
   if (link === "pinned" && pin) {
     return {
       key: "components.s5Linkage.sourcePinned",
@@ -64,9 +69,9 @@ export function s5SourceLineParts(link: S5Linkage, pin: PinLabelInput | null, ra
     return {
       key: "components.s5Linkage.sourceRatio",
       params: {
-        opex: pct0(ratios.opexRatio),
-        capex: pct0(ratios.capexRatio),
-        initial: pct0(ratios.initialInvestmentRatio),
+        opex: pct0(ratios.opexRatio, locale),
+        capex: pct0(ratios.capexRatio, locale),
+        initial: pct0(ratios.initialInvestmentRatio, locale),
       },
     };
   }
@@ -108,69 +113,75 @@ export interface S5LinkageCell {
   text: string;
 }
 
-const PNL_REASON = "s5_pnl 기준(슬라이스 2)에서 S5 계획 줄로 대체";
-const PNL_OPEX = "계획이 있는 연도의 인건비·운영비·정부R&D; 없는 연도는 가동률 반영 매출 x 비율";
-const PNL_CAPEX = "계획이 있는 연도의 설비투자; 계획 기간 외는 가동률 반영 매출 x 비율";
-const PNL_INITIAL = "출시 전(start-year 0) 투자 합계를 year-0로 무할인 계상";
+const sl = (locale: string, suffix: string, params: Record<string, string | number> = {}): string =>
+  catalogText(locale, `components.s5LinkageLabels.${suffix}`, params);
 
-const s5Cell = (detail: string): S5LinkageCell => ({
+const s5Cell = (detail: string, locale: string): S5LinkageCell => ({
   kind: "s5",
   detail,
-  text: catalogText("ko", "components.s5LinkageLabels.cell.s5Value", { detail }),
+  text: sl(locale, "cell.s5Value", { detail }),
 });
-const assumedCell = (
-  reason: string,
-  prefix = catalogText("ko", "components.s5LinkageLabels.cell.unlinkedPrefix"),
-): S5LinkageCell => ({
+const assumedCell = (reason: string, locale: string, prefix = sl(locale, "cell.unlinkedPrefix")): S5LinkageCell => ({
   kind: "assumed",
   detail: `${prefix}${reason}`,
-  text: catalogText("ko", "components.s5LinkageLabels.cell.assumedValue", { reason: `${prefix}${reason}` }),
+  text: sl(locale, "cell.assumedValue", { reason: `${prefix}${reason}` }),
 });
 
 /** `S5 연동` cell of one parameter row. */
-export function s5ParamLinkage(key: S5ParamKey, ctx: S5LinkageContext): S5LinkageCell {
+export function s5ParamLinkage(key: S5ParamKey, ctx: S5LinkageContext, locale = "ko"): S5LinkageCell {
   const linked = ctx.basis !== "ratio";
+  const PNL_REASON = sl(locale, "reason.pnl");
+  const PNL_OPEX = sl(locale, "reason.pnlOpex");
+  const PNL_CAPEX = sl(locale, "reason.pnlCapex");
+  const PNL_INITIAL = sl(locale, "reason.pnlInitial");
   switch (key) {
     case "capture":
-      return assumedCell("S5와 무관한 시장 규모 기반 가정");
+      return assumedCell(sl(locale, "reason.captureUnrelated"), locale);
     case "opex":
       return ctx.basis === "s5_pnl"
-        ? s5Cell(PNL_OPEX)
+        ? s5Cell(PNL_OPEX, locale)
         : ctx.basis === "s5_plan_full"
-          ? s5Cell("계획이 있는 연도의 인건비·운영비; 없는 연도는 비율")
+          ? s5Cell(sl(locale, "reason.opexPlanFull"), locale)
           : ctx.basis === "s5_plan"
-            ? assumedCell("예전 기준(설비투자만) — 다음 연결 또는 `자동 생성` 시 통합 기준에서 S5 계획 금액으로 대체")
-            : assumedCell(PNL_REASON);
+            ? assumedCell(sl(locale, "reason.legacyCapexOnly"), locale)
+            : assumedCell(PNL_REASON, locale);
     case "capex":
       return ctx.basis === "s5_pnl"
-        ? s5Cell(ctx.planCapexZero ? `${PNL_CAPEX} — 단, 계획에 설비투자 줄이 없습니다 (S5 값 (0))` : PNL_CAPEX)
+        ? s5Cell(ctx.planCapexZero ? sl(locale, "reason.pnlCapexZero") : PNL_CAPEX, locale)
         : linked
           ? ctx.planCapexZero
-            ? s5Cell("계획이 있는 연도의 설비투자; 없는 연도는 비율 — 단, 계획에 설비투자 줄이 없습니다")
-            : s5Cell("계획이 있는 연도의 설비투자; 없는 연도는 비율")
-          : assumedCell(PNL_REASON);
+            ? s5Cell(sl(locale, "reason.capexZero"), locale)
+            : s5Cell(sl(locale, "reason.capex"), locale)
+          : assumedCell(PNL_REASON, locale);
     case "initial":
       return ctx.basis === "s5_pnl"
-        ? s5Cell(ctx.planCapexZero ? `${PNL_INITIAL} — 출시 전 투자 미지정 (0)` : PNL_INITIAL)
+        ? s5Cell(ctx.planCapexZero ? sl(locale, "reason.pnlInitialZero") : PNL_INITIAL, locale)
         : linked
           ? ctx.planCapexZero
-            ? s5Cell("S5 계획 1차년도 집행액을 year-0로 계상 — 단, 계획에 설비투자 줄이 없어 0입니다")
-            : s5Cell("S5 계획 1차년도 집행액을 year-0로 계상")
-          : assumedCell(PNL_REASON);
+            ? s5Cell(sl(locale, "reason.initialZero"), locale)
+            : s5Cell(sl(locale, "reason.initial"), locale)
+          : assumedCell(PNL_REASON, locale);
     case "sigma":
-      return assumedCell("슬라이스 3에서 S5 시뮬레이션 반영");
+      return assumedCell(sl(locale, "reason.sigma"), locale);
     case "iterations": {
       const n = ctx.run?.drawCount ?? null;
-      if (n == null || n <= 0) return assumedCell("확정된 S5 시뮬레이션 실행 없음");
+      if (n == null || n <= 0) return assumedCell(sl(locale, "reason.iterationsNoRun"), locale);
       const m = ctx.s8Iterations;
       const q = m / n;
-      const reuse = Number.isInteger(q) ? String(q) : `약 ${formatNumber(Math.round(q * 10) / 10, "ko")}`;
+      const reuse = Number.isInteger(q)
+        ? String(q)
+        : sl(locale, "approx", { value: formatNumber(Math.round(q * 10) / 10, locale) });
       return assumedCell(
-        `S5 실행 ${formatNumber(n, "ko")}회 / S8 ${formatNumber(m, "ko")}회 — 한 표본 ${reuse}회 재사용`,
+        sl(locale, "reason.iterations", {
+          n: formatNumber(n, locale),
+          m: formatNumber(m, locale),
+          reuse,
+        }),
+        locale,
         "",
       );
     }
     case "ramp":
-      return assumedCell("사람이 입력(S5 인력 투입 일정과 다른 개념)");
+      return assumedCell(sl(locale, "reason.ramp"), locale);
   }
 }

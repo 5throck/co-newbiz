@@ -15,14 +15,36 @@ import { translateProseRef } from "./localization/server-prose.ts";
 export const INVEST_UNCERTAINTY_LABEL = catalogText("ko", "components.investmentUncertaintyS8.label");
 export const INVEST_UNCERTAINTY_NONE_LINE = catalogText("ko", "components.investmentUncertaintyS8.noneLine");
 
+export function investmentUncertaintyLabel(locale = "ko"): string {
+  return catalogText(locale, "components.investmentUncertaintyS8.label");
+}
+
+export function investmentUncertaintyNoneLine(locale = "ko"): string {
+  return catalogText(locale, "components.investmentUncertaintyS8.noneLine");
+}
+
+const TORNADO_LABEL_SUFFIX: Record<TornadoKey, string> = {
+  salary: "salary",
+  salaryIncrease: "salaryIncrease",
+  onCost: "onCost",
+  ramp: "ramp",
+  capability: "capability",
+  manualLines: "manualLines",
+  fx: "fx",
+};
+
+export function investTornadoLabel(key: TornadoKey, locale = "ko"): string {
+  return catalogText(locale, `components.investmentUncertaintyS8.tornadoLabel.${TORNADO_LABEL_SUFFIX[key]}`);
+}
+
 export const INVEST_TORNADO_LABEL: Record<TornadoKey, string> = {
-  salary: catalogText("ko", "components.investmentUncertaintyS8.tornadoLabel.salary"),
-  salaryIncrease: catalogText("ko", "components.investmentUncertaintyS8.tornadoLabel.salaryIncrease"),
-  onCost: catalogText("ko", "components.investmentUncertaintyS8.tornadoLabel.onCost"),
-  ramp: catalogText("ko", "components.investmentUncertaintyS8.tornadoLabel.ramp"),
-  capability: catalogText("ko", "components.investmentUncertaintyS8.tornadoLabel.capability"),
-  manualLines: catalogText("ko", "components.investmentUncertaintyS8.tornadoLabel.manualLines"),
-  fx: catalogText("ko", "components.investmentUncertaintyS8.tornadoLabel.fx"),
+  salary: investTornadoLabel("salary"),
+  salaryIncrease: investTornadoLabel("salaryIncrease"),
+  onCost: investTornadoLabel("onCost"),
+  ramp: investTornadoLabel("ramp"),
+  capability: investTornadoLabel("capability"),
+  manualLines: investTornadoLabel("manualLines"),
+  fx: investTornadoLabel("fx"),
 };
 
 export interface InvestUncertaintyRun {

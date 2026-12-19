@@ -6210,6 +6210,19 @@
       "simBasis": {
         "adopted": "Adopted case",
         "preAdoption": "Pre-adoption — base case"
+      },
+      "basis": {
+        "shadowedNote": "Takes precedence over {shadowed}",
+        "customManual": "Manual check — automatic calculation not supported for this metric",
+        "noCase": "No Business Case to judge (pre-adoption and no base case)",
+        "revenue": "Adopted case final-year revenue (line growth compounded)",
+        "operatingMargin": "Final year (revenue − labor and opex) ÷ revenue",
+        "period": "Business Case plan period",
+        "npvMissing": "No p50 simulation for the judged scenario — no fallback to another scenario",
+        "npv": "{simBasis} p50 NPV ({scenario})",
+        "irr": "{simBasis} p50 IRR ({scenario})",
+        "scenarioUnspecified": "scenario not specified",
+        "extraCase": "This case"
       }
     },
     "brownfieldCapabilityJudgement": {
@@ -6344,6 +6357,26 @@
         "s5Value": "S5 value ({detail})",
         "assumedValue": "Assumed ({reason})",
         "unlinkedPrefix": "S5 not linked — "
+      },
+      "approx": "about {value}",
+      "reason": {
+        "pnl": "Replaced by S5 plan lines under the s5_pnl basis (slice 2)",
+        "pnlOpex": "Labor, opex and government R&D in years covered by the plan; utilization-adjusted revenue × ratio in other years",
+        "pnlCapex": "Capex in years covered by the plan; utilization-adjusted revenue × ratio outside the plan period",
+        "pnlInitial": "Total pre-launch (start-year 0) investment booked undiscounted in year 0",
+        "captureUnrelated": "Assumption based on market size, unrelated to S5",
+        "opexPlanFull": "Labor and opex in years covered by the plan; ratio in other years",
+        "legacyCapexOnly": "Legacy basis (capex only) — the next link or auto-generation moves to S5 plan amounts under the unified basis",
+        "pnlCapexZero": "Capex in years covered by the plan; utilization-adjusted revenue × ratio outside the plan period — however the plan has no capex line (S5 value 0)",
+        "capexZero": "Capex in years covered by the plan; ratio in other years — however the plan has no capex line",
+        "capex": "Capex in years covered by the plan; ratio in other years",
+        "pnlInitialZero": "Total pre-launch (start-year 0) investment booked undiscounted in year 0 — pre-launch investment not set (0)",
+        "initialZero": "S5 plan year-1 spend booked in year 0 — however the plan has no capex line, so the value is 0",
+        "initial": "S5 plan year-1 spend booked in year 0",
+        "sigma": "Reflected in S5 simulation in slice 3",
+        "iterationsNoRun": "No confirmed S5 simulation run",
+        "iterations": "S5 runs {n} / S8 {m} — each sample reused {reuse} times",
+        "ramp": "Entered by a person (different concept from the S5 staffing schedule)"
       }
     },
     "routeTexts": {
@@ -6398,7 +6431,33 @@
       "index": {
         "KOSPI": "KOSPI",
         "KOSDAQ": "KOSDAQ"
-      }
+      },
+      "optionLabel": "{name} index{note}",
+      "listingMarketNote": " (listing-market basis)",
+      "indexFullName": "{name} index",
+      "pairing": {
+        "fallback": "Paired with {name} — fell back because the listing-market index has no collected data.",
+        "explicit": "Paired with {name} — selected directly",
+        "unknownListing": "Paired with {name} — listing market unknown; using the default (KOSPI)",
+        "sameListing": "Paired with {name} — based on the stock listing market ({listing})",
+        "otherListing": "Paired with {name} — no index for the listing market ({listing}); using the default"
+      },
+      "status": {
+        "none": "No time series collected. Run collection first.",
+        "noStock": "The index was collected but the stock time series is missing — check the stock short code (specify --ticker)",
+        "noIndex": "The stock exists but the {index} index time series is missing.",
+        "insufficient": "Aligned trading days ({count}) are below the minimum ({min}) — extend the collection period",
+        "ready": "{count} days available"
+      },
+      "seriesStatZero": "{label}: 0 days",
+      "seriesStat": "{label}: {count} days ({first} ~ {last})",
+      "rangeZero": "0 days",
+      "range": "{count} days · {first} ~ {last}",
+      "run": {
+        "disabledLoadFirst": "Load the collected data first",
+        "disabledNoInput": "No input data — load the collected data or paste rows"
+      },
+      "loadError": "Could not load the collected data."
     },
     "brownfieldBusinessReport": {
       "section": {

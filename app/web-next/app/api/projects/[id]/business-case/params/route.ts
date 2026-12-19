@@ -49,7 +49,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   let s5Pin = null;
   if (track === "greenfield") {
     try {
-      s5Pin = s5PinStatusForProject(getDb(), id);
+      s5Pin = s5PinStatusForProject(getDb(), id, outputLocale);
     } catch {
       /* migration pending: omit */
     }
@@ -58,7 +58,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   let s5Connect = null;
   if (track === "greenfield") {
     try {
-      s5Connect = s5ConnectViewForProject(getDb(), id);
+      s5Connect = s5ConnectViewForProject(getDb(), id, outputLocale);
     } catch {
       /* migration pending: omit */
     }

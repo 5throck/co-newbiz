@@ -11,6 +11,7 @@ import { api, type Envelope } from "../../lib/api.ts";
 import { formatNumber, formatPct } from "../../lib/format.ts";
 import { Button, ParamTable } from "../ui.tsx";
 import { useLocale, useTranslations } from "next-intl";
+import { LocalizedContentStatus } from "../LocalizedContentStatus.tsx";
 import { runExclusive } from "../../lib/submit-guard.ts";
 import {
   IDEMPOTENCY_HEADER,
@@ -48,6 +49,13 @@ interface GapAnalysis {
   levers: string[];
   source: string;
   rationale: string | null;
+  _localization?: {
+    requested?: string | null;
+    served?: Record<string, string>;
+    fallbacks?: string[];
+    stale?: string[];
+    provenance?: Record<string, string>;
+  } | null;
   created_by: string;
   created_at: string;
 }
@@ -243,6 +251,7 @@ export function TargetCostingPanel({ projectId }: { projectId: string }) {
           <p className="text-sm text-[color:var(--muted-fg)]">{t("noAnalysisRecordYetEnter")}</p>
         ) : (
           <>
+            <LocalizedContentStatus localization={latest._localization ?? null} />
             <ParamTable
               caption={t("latestGapAnalysis")}
               labelHeader={tc("items")}

@@ -146,7 +146,7 @@ describe("BetaPanel regression step cards", () => {
   });
   test("status block lives inside step 1, before step 2", () => {
     const step1 = panel.indexOf('id="beta-step1-title"');
-    const status = panel.indexOf("statusMessage(collection)");
+    const status = panel.indexOf("statusMessage(collection, locale)");
     const step2 = panel.indexOf('id="beta-step2-title"');
     expect(step1).toBeLessThan(status);
     expect(status).toBeLessThan(step2);
@@ -158,7 +158,7 @@ describe("BetaPanel regression step cards", () => {
   });
   test("run button disabled below 2 rows with visible reason; busy state kept", () => {
     expect(panel).toContain("disabled={!canRunRegression}");
-    expect(panel).toContain("runDisabledReason(collectedRowCount, collection?.status)");
+    expect(panel).toContain("runDisabledReason(collectedRowCount, collection?.status, locale)");
     expect(panel).toContain("aria-busy={loading}");
     expect(panel).toContain('t("daysLoaded")');
   });

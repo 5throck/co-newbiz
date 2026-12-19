@@ -16,6 +16,8 @@ import {
   sweepStaleGenerationRuns,
 } from "../../../../../../../lib/business-case-run.ts";
 import { notFound, ok } from "../../../../../../../lib/envelope.ts";
+import { resolveRequestLocale } from "../../../../../../../lib/request-locale.ts";
+import { overlayBusinessCaseViews } from "../../../../../../../lib/localization/s8-overlays.ts";
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string; runId: string }> }) {
   const auth = authenticate(request);
@@ -32,12 +34,13 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   if (!run) return notFound();
 
   const view = generationRunView(run);
+  const locale = await resolveRequestLocale(request, auth.auth, { db });
   const { cases, recommendedScenario: latestRecommended, adoption, staleness } = listBusinessCases(id);
   return ok(
     {
       ...view,
       recommended_scenario: view.recommended_scenario ?? latestRecommended,
-      cases,
+      cases: overlayBusinessCaseViews(db, cases, locale),
       adoption,
       staleness,
       wacc_status: waccStatusView(id, db),

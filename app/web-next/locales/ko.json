@@ -6210,6 +6210,19 @@
       "simBasis": {
         "adopted": "채택 Case",
         "preAdoption": "채택 전 — 기준(base) Case"
+      },
+      "basis": {
+        "shadowedNote": "{shadowed}보다 우선",
+        "customManual": "수동 확인 — 자동 산출 미지원 지표",
+        "noCase": "판정할 Business Case 없음 (채택 전이며 기준(base) Case도 없음)",
+        "revenue": "채택 Case 최종 연도 매출 (라인 성장 복리)",
+        "operatingMargin": "최종 연도 (매출 − 노무·운영비) ÷ 매출",
+        "period": "Business Case 계획 기간",
+        "npvMissing": "판정 대상 시나리오의 p50 시뮬레이션 없음 — 다른 시나리오로 대체하지 않음",
+        "npv": "{simBasis} p50 NPV ({scenario})",
+        "irr": "{simBasis} p50 IRR ({scenario})",
+        "scenarioUnspecified": "시나리오 미지정",
+        "extraCase": "해당 Case"
       }
     },
     "brownfieldCapabilityJudgement": {
@@ -6344,6 +6357,26 @@
         "s5Value": "S5 값 ({detail})",
         "assumedValue": "가정값 ({reason})",
         "unlinkedPrefix": "S5 미연동 — "
+      },
+      "approx": "약 {value}",
+      "reason": {
+        "pnl": "s5_pnl 기준(슬라이스 2)에서 S5 계획 줄로 대체",
+        "pnlOpex": "계획이 있는 연도의 인건비·운영비·정부R&D; 없는 연도는 가동률 반영 매출 x 비율",
+        "pnlCapex": "계획이 있는 연도의 설비투자; 계획 기간 외는 가동률 반영 매출 x 비율",
+        "pnlInitial": "출시 전(start-year 0) 투자 합계를 year-0로 무할인 계상",
+        "captureUnrelated": "S5와 무관한 시장 규모 기반 가정",
+        "opexPlanFull": "계획이 있는 연도의 인건비·운영비; 없는 연도는 비율",
+        "legacyCapexOnly": "예전 기준(설비투자만) — 다음 연결 또는 `자동 생성` 시 통합 기준에서 S5 계획 금액으로 대체",
+        "pnlCapexZero": "계획이 있는 연도의 설비투자; 계획 기간 외는 가동률 반영 매출 x 비율 — 단, 계획에 설비투자 줄이 없습니다 (S5 값 (0))",
+        "capexZero": "계획이 있는 연도의 설비투자; 없는 연도는 비율 — 단, 계획에 설비투자 줄이 없습니다",
+        "capex": "계획이 있는 연도의 설비투자; 없는 연도는 비율",
+        "pnlInitialZero": "출시 전(start-year 0) 투자 합계를 year-0로 무할인 계상 — 출시 전 투자 미지정 (0)",
+        "initialZero": "S5 계획 1차년도 집행액을 year-0로 계상 — 단, 계획에 설비투자 줄이 없어 0입니다",
+        "initial": "S5 계획 1차년도 집행액을 year-0로 계상",
+        "sigma": "슬라이스 3에서 S5 시뮬레이션 반영",
+        "iterationsNoRun": "확정된 S5 시뮬레이션 실행 없음",
+        "iterations": "S5 실행 {n}회 / S8 {m}회 — 한 표본 {reuse}회 재사용",
+        "ramp": "사람이 입력(S5 인력 투입 일정과 다른 개념)"
       }
     },
     "routeTexts": {
@@ -6398,7 +6431,33 @@
       "index": {
         "KOSPI": "코스피",
         "KOSDAQ": "코스닥"
-      }
+      },
+      "optionLabel": "{name} 지수{note}",
+      "listingMarketNote": "(상장시장 기준)",
+      "indexFullName": "{name} 지수",
+      "pairing": {
+        "fallback": "{name}와 짝지음 — 상장시장 지수에 수집 데이터가 없어 대체했습니다.",
+        "explicit": "{name}와 짝지음 — 직접 선택",
+        "unknownListing": "{name}와 짝지음 — 상장시장 정보가 없어 기본값(코스피) 사용",
+        "sameListing": "{name}와 짝지음 — 종목 상장시장({listing}) 기준",
+        "otherListing": "{name}와 짝지음 — 상장시장({listing}) 지수가 없어 기본값 사용"
+      },
+      "status": {
+        "none": "수집된 시계열이 없습니다. 수집을 실행해야 합니다.",
+        "noStock": "지수는 수집됐지만 종목 시계열이 없습니다 — 종목 단축코드 확인(--ticker 지정) 필요",
+        "noIndex": "종목은 있으나 {index} 지수 시계열이 없습니다.",
+        "insufficient": "정렬된 거래일이 {count}일로 최소 {min}일에 못 미칩니다 (수집 기간 확장 필요)",
+        "ready": "{count}일 사용 가능"
+      },
+      "seriesStatZero": "{label}: 0일",
+      "seriesStat": "{label}: {count}일 ({first} ~ {last})",
+      "rangeZero": "0일",
+      "range": "{count}일 · {first} ~ {last}",
+      "run": {
+        "disabledLoadFirst": "먼저 수집 데이터를 불러오세요",
+        "disabledNoInput": "입력 데이터가 없습니다 — 수집 데이터를 불러오거나 붙여넣으세요"
+      },
+      "loadError": "수집 데이터를 불러오지 못했습니다."
     },
     "brownfieldBusinessReport": {
       "section": {

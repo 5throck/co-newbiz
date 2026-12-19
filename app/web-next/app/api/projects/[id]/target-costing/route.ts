@@ -12,13 +12,19 @@ import {
   recordTargetCostAnalysisIdempotent,
 } from "../../../../../lib/target-costing.ts";
 import { idempotencyErrorResponse, readIdempotencyKey } from "../../../../../lib/idempotency-http.ts";
+import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
+import { overlayTargetCostRow } from "../../../../../lib/localization/s8-overlays.ts";
+import { insertLocalizedSourceRows } from "../../../../../lib/localization/source-writes.ts";
+import { enqueueEagerLocalizationJobs } from "../../../../../lib/localization/enqueue.ts";
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
   const { id } = await params;
   if (!visibleProject(auth.auth, id, { includeClosed: true, includeDeleted: true })) return notFound();
-  const latest = latestTargetCostAnalysis(getDb(), id);
+  const db = getDb();
+  const locale = await resolveRequestLocale(request, auth.auth, { db });
+  const latest = overlayTargetCostRow(db, latestTargetCostAnalysis(db, id), locale);
   return ok(
     {
       latest,
@@ -49,7 +55,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     source?: unknown;
     rationale?: unknown;
     price_evidence?: unknown;
+    locale?: unknown;
   } | null;
+  const db = getDb();
+  const locale = await resolveRequestLocale(request, auth.auth, { db, explicit: body?.locale });
 
   const num = (key: string): number => {
     const v = (body as Record<string, unknown> | null)?.[key];
@@ -76,7 +85,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       }
     }
     const { row, replayed } = recordTargetCostAnalysisIdempotent(
-      getDb(),
+      db,
       id,
       {
         marketPrice: num("market_price"),
@@ -90,8 +99,29 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       auth.auth.userId,
       idem.key,
     );
-    if (replayed) return ok({ analysis: row, threshold: GAP_THRESHOLD }, 200, { idempotent_replay: true });
-    return ok({ analysis: row, threshold: GAP_THRESHOLD }, 201);
+    if (!replayed) {
+      try {
+        insertLocalizedSourceRows(db, {
+          entityType: "target_costing_analysis",
+          entityId: row.id,
+          payload: row,
+          locale,
+          createdBy: auth.auth.userId,
+          createdAt: row.created_at,
+        });
+        enqueueEagerLocalizationJobs(db, {
+          entityType: "target_costing_analysis",
+          entityId: row.id,
+          sourceLocale: locale,
+          createdBy: auth.auth.userId,
+        });
+      } catch {
+        /* Honest degradation: the analysis write stays committed; localization can be requested on demand. */
+      }
+    }
+    const analysis = overlayTargetCostRow(db, row, locale);
+    if (replayed) return ok({ analysis, threshold: GAP_THRESHOLD }, 200, { idempotent_replay: true });
+    return ok({ analysis, threshold: GAP_THRESHOLD }, 201);
   } catch (err) {
     if (err instanceof TargetCostValidationError) return badRequest("invalid_request", err.message);
     const keyed = idempotencyErrorResponse(err);
