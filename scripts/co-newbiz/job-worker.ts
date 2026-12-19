@@ -37,6 +37,7 @@ import {
 } from "../../app/web-next/lib/execution-jobs.ts";
 import { getExecutionJobHandler } from "../../app/web-next/lib/execution-job-handlers.ts";
 import { loadRootEnvPipelineKeys } from "../../app/web-next/lib/llm.ts";
+import { isTrainingProfile } from "../../app/web-next/lib/training/profile.ts";
 
 const args = process.argv.slice(2);
 function argValue(name: string): string | undefined {
@@ -54,6 +55,15 @@ function claim(db: ReturnType<typeof getDb>, worker: string): ExecutionJobRow | 
 }
 
 async function main(): Promise<number> {
+  // Design §9.2: training profile suppresses execution jobs before env-key
+  // loading, DB open/reclaim, --handlers import, claiming or any status write.
+  if (isTrainingProfile()) {
+    console.warn(
+      "[job-worker] training deployment profile active — execution job worker suppressed (training_profile_skipped)",
+    );
+    console.log(JSON.stringify({ outcome: "training_profile_skipped" }));
+    return 0;
+  }
   // 루트 .env의 파이프라인 키(OPENAI/TAVILY 등)를 로드 — 워커는 앱 프로세스
   // 밖에서 돌므로 스스로 키를 확보해야 한다(이미 있으면 덮어쓰지 않음).
   loadRootEnvPipelineKeys();

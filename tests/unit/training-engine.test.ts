@@ -2,7 +2,7 @@
 // Training scenario engine vertical slice: apply BF/GF showcase, accounts and
 // credentials, provenance/ledger, ledger-driven remove, idempotent remove,
 // re-apply, reset, FK checks and audit (temp DB, training profile, offline).
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -11,8 +11,8 @@ import type { Database } from "bun:sqlite";
 const DIR = mkdtempSync(join(tmpdir(), "co-newbiz-training-engine-"));
 const DB_PATH = join(DIR, "training.sqlite");
 const BACKUP_DIR = join(DIR, "backups");
+const SAVED_DEPLOYMENT_PROFILE = process.env.CO_NEWBIZ_DEPLOYMENT_PROFILE;
 process.env.CO_NEWBIZ_DB_PATH = DB_PATH;
-process.env.CO_NEWBIZ_DEPLOYMENT_PROFILE = "training";
 process.env.CO_NEWBIZ_BACKUP_DIR = BACKUP_DIR;
 process.env.CO_NEWBIZ_LLM_PROVIDER = "none";
 process.env.CO_NEWBIZ_LLM_API_KEY = "";
@@ -70,6 +70,15 @@ function assertNoCredentialStored(credentials: Array<{ temporary_password: strin
     expect(joined.includes(c.temporary_password)).toBe(false);
   }
 }
+
+beforeEach(() => {
+  process.env.CO_NEWBIZ_DEPLOYMENT_PROFILE = "training";
+});
+
+afterEach(() => {
+  if (SAVED_DEPLOYMENT_PROFILE === undefined) delete process.env.CO_NEWBIZ_DEPLOYMENT_PROFILE;
+  else process.env.CO_NEWBIZ_DEPLOYMENT_PROFILE = SAVED_DEPLOYMENT_PROFILE;
+});
 
 beforeAll(() => {
   resetDb();

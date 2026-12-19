@@ -1,6 +1,6 @@
 // @version 1.0.0
 // Training scenario ledger migration 0230 shape + row_ref helper parity + plan/guard unit checks.
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -8,8 +8,8 @@ import type { Database } from "bun:sqlite";
 
 const DIR = mkdtempSync(join(tmpdir(), "co-newbiz-training-rowref-"));
 const DB_PATH = join(DIR, "training.sqlite");
+const SAVED_DEPLOYMENT_PROFILE = process.env.CO_NEWBIZ_DEPLOYMENT_PROFILE;
 process.env.CO_NEWBIZ_DB_PATH = DB_PATH;
-process.env.CO_NEWBIZ_DEPLOYMENT_PROFILE = "training";
 process.env.CO_NEWBIZ_LLM_PROVIDER = "none";
 
 const MIGRATION_PATH = join(import.meta.dirname, "..", "..", "db", "migrations", "0230_training_scenarios.sql");
@@ -24,6 +24,15 @@ const { canonicalRowRef, rowRefSql, pkColumns } = await import(
 const { computeTrainingPlan } = await import("../../app/web-next/lib/training/plan.ts");
 const { applyTrainingScenario } = await import("../../app/web-next/lib/training/engine.ts");
 const { TrainingProfileRequiredError } = await import("../../app/web-next/lib/training/profile.ts");
+
+beforeEach(() => {
+  process.env.CO_NEWBIZ_DEPLOYMENT_PROFILE = "training";
+});
+
+afterEach(() => {
+  if (SAVED_DEPLOYMENT_PROFILE === undefined) delete process.env.CO_NEWBIZ_DEPLOYMENT_PROFILE;
+  else process.env.CO_NEWBIZ_DEPLOYMENT_PROFILE = SAVED_DEPLOYMENT_PROFILE;
+});
 
 beforeAll(() => {
   resetDb();
@@ -248,7 +257,7 @@ describe("plan hash stability, dry-run purity and profile guard", () => {
     expect(plan.allowed).toBe(false);
     const collision = plan.blockers.find((b) => b.code === "account_collision");
     expect(collision).toBeTruthy();
-    expect((collision as { details: { user_ids: string[] } }).details.user_ids).toEqual(["trn-gf-s1-s12-lead"]);
+    expect(collision?.details?.user_ids).toEqual(["trn-gf-s1-s12-lead"]);
     await expect(
       applyTrainingScenario({ scenarioId: "gf-s1-s12", actor: "admin", planHash: plan.plan_hash }),
     ).rejects.toMatchObject({ code: "account_collision", status: 409 });

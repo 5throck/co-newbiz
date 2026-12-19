@@ -8,7 +8,7 @@ review_status: draft
 
 # Green Field training scenario — gf-s1-s12 (instructor and operator companion)
 
-> **Current implementation note (2026-12-19)** — `gf-s1-s12` is a **showcase-only** scenario in the initial slice, applied/removed/reset from `/admin/training` on a dedicated training profile. Practice checkpoints (`gf-practice-*`) are planned but not implemented. UI catalogs are Korean and English only; Japanese documents are target content pending the multilingual design PR. Scenario narrative is not yet seeded into `localized_content`, the "Seeded" badge/API flag is pending, and training-profile job/integration suppression is not yet wired (manual isolation required — see [setup.md](../setup.md)). The showcase is read-only by convention: ownership triggers are dropped after apply, so post-apply learner writes are outside the ledger.
+> **Current implementation note (2026-12-19)** — `gf-s1-s12` is a **showcase-only** scenario in the initial slice, applied/removed/reset from `/admin/training` on a dedicated training profile. Practice checkpoints (`gf-practice-*`) are planned but not implemented. UI catalogs are Korean and English only; Japanese documents are target content pending the multilingual design PR. Scenario narrative is not yet seeded into `localized_content`, the "Seeded" badge/API flag is pending, and training-profile suppression is implemented (scheduler ticks/jobs return `training_profile_skipped`, outbound integrations fail closed with `training_blocked`; manual isolation remains recommended defense in depth — see [setup.md](../setup.md)). The showcase is read-only by convention: ownership triggers are dropped after apply, so post-apply learner writes are outside the ledger.
 
 ## 1. Scenario overview — gf-s1-s12
 

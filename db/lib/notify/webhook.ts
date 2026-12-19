@@ -13,10 +13,12 @@
  */
 import { scrubSecrets } from "../secret-scrubber.ts";
 import type { NotifyView } from "./email.ts";
+import { isTrainingProfile } from "../deployment-profile.ts";
 export type { NotifyView };
 
 export type WebhookErrorCode =
   | "invalid_url" // unparseable target URL
+  | "training_blocked" // CO_NEWBIZ_DEPLOYMENT_PROFILE=training — outbound delivery is disabled
   | "disallowed_host" // host not on the allow-list (SSRF guard, design section 13.8)
   | "insecure_scheme" // non-https target outside the explicit dev exception
   | "aborted" // caller AbortSignal fired
@@ -152,6 +154,11 @@ export async function sendWebhook(
     urlLabel?: string;
   },
 ): Promise<{ ok: boolean; status: number; providerMessageId: string | null; retryAfterMs: number | null }> {
+  if (isTrainingProfile()) {
+    throw new WebhookError("training_blocked", "webhook delivery is disabled in the training deployment profile", {
+      urlLabel: opts.urlLabel,
+    });
+  }
   const timeoutMs = opts.timeoutMs ?? WEBHOOK_TIMEOUT_MS;
 
   let parsed: URL;

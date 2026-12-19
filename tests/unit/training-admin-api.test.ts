@@ -1,15 +1,15 @@
 // @version 1.0.0
 // Admin training APIs: auth/RBAC, no-store, plan/apply/remove/reset, re-auth
 // rate limit, request validation and training-account user-route guards.
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const DIR = mkdtempSync(join(tmpdir(), "co-newbiz-training-api-"));
 const DB_PATH = join(DIR, "training.sqlite");
+const SAVED_DEPLOYMENT_PROFILE = process.env.CO_NEWBIZ_DEPLOYMENT_PROFILE;
 process.env.CO_NEWBIZ_DB_PATH = DB_PATH;
-process.env.CO_NEWBIZ_DEPLOYMENT_PROFILE = "training";
 process.env.CO_NEWBIZ_BACKUP_DIR = join(DIR, "backups");
 process.env.CO_NEWBIZ_LLM_PROVIDER = "none";
 process.env.TAVILY_API_KEY = "";
@@ -38,8 +38,18 @@ async function login(userId: string, password: string): Promise<string> {
 }
 
 function n(sql: string, ...params: (string | number)[]): number {
-  return Number((getDb() as import("bun:sqlite").Database).query(sql).get(...params)!.n);
+  const row = (getDb() as import("bun:sqlite").Database).query(sql).get(...params) as { n: number } | null;
+  return Number(row!.n);
 }
+
+beforeEach(() => {
+  process.env.CO_NEWBIZ_DEPLOYMENT_PROFILE = "training";
+});
+
+afterEach(() => {
+  if (SAVED_DEPLOYMENT_PROFILE === undefined) delete process.env.CO_NEWBIZ_DEPLOYMENT_PROFILE;
+  else process.env.CO_NEWBIZ_DEPLOYMENT_PROFILE = SAVED_DEPLOYMENT_PROFILE;
+});
 
 beforeAll(async () => {
   resetDb();

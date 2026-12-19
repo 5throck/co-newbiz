@@ -8,7 +8,7 @@ counterpart: training-environment.md
 
 **Owner**: platform-lead, release-engineer, sre
 **Design of record**: ADR-0238(훈련 데모 시나리오와 훈련 프로필), `docs/designs/2026-12-19-training-demo-scenarios-design.md`, `docs/training/README.md`
-**Status**: 첫 수직 슬라이스 구현됨 — 전용 훈련 프로필 가드, `/admin/training`, 쇼케이스 시나리오 `bf-s1-s12`·`gf-s1-s12`(적용·제거·초기화, 소유 원장, KPI 제외, 훈련 계정). 연습 체크포인트, 현지화된 시나리오 콘텐츠·일본어 런타임, 위키 훈련 페이지, 적용 관리자 감사 귀속 재작성, 훈련 프로필의 스케줄 작업·연동 자동 차단은 예정. **자동 차단이 연결될 때까지 수동 격리가 필수입니다.**
+**Status**: 첫 수직 슬라이스 구현됨 — 전용 훈련 프로필 가드, `/admin/training`, 쇼케이스 시나리오 `bf-s1-s12`·`gf-s1-s12`(적용·제거·초기화, 소유 원장, KPI 제외, 훈련 계정), 그리고 훈련 프로필의 스케줄 작업·외부 연동 자동 차단(`training_profile_skipped` / `training_blocked`)과 설정된 연동 환경 변수 이름을 알리는 시작 경고. 연습 체크포인트, 현지화된 시나리오 콘텐츠·일본어 런타임, 위키 훈련 페이지, 적용 관리자 감사 귀속 재작성은 예정. **우회 호출 같은 일부 간접 저수준 표면은 보호되지 않으므로 수동 격리를 심층 방어로 계속 권장합니다.**
 
 ## 1. 범위와 지원 토폴로지
 
@@ -20,15 +20,15 @@ counterpart: training-environment.md
 | `CO_NEWBIZ_DB_PATH` | 전용 파일, 권장 `db/data/co-newbiz-training.sqlite` | 공유·라이브 데이터베이스를 쓰지 않습니다. 실행 환경에 명시적으로 설정합니다. |
 | 포트 | 권장 `7750` | `7748`/`7749` 사용 금지; 훈련 인스턴스를 별도 호스트·포트에 둡니다. |
 | `CO_NEWBIZ_BACKUP_DIR` | 쓰기 가능한 훈련 백업 디렉터리, 기본값 `db/backups` | 작업 전 백업을 쓰는 곳입니다. 프로세스 환경에 설정합니다. |
-| 외부 연동 키 | 명시적으로 공백 | 프로필이 아직 외부 호출을 자동 차단하지 않으며, 공백 값은 저장소 루트 `.env` 로더가 미설정 키를 채우는 것도 막습니다. |
-| 스케줄 작업 / OS 틱 | 비활성 또는 미등록 | 훈련 호스트에 OS 스케줄러 틱을 등록하지 않고, 시드된 `schedule_job` 행은 `/admin/schedule`에서 비활성화합니다. |
+| 외부 연동 키 | 명시적으로 공백(권장) | 훈련 프로필에서는 외부 연동 클라이언트가 `training_blocked`로 자동 차단(fail closed)됩니다. 공백 값은 심층 방어이며 저장소 루트 `.env` 로더가 미설정 키를 채우는 것도 막습니다. |
+| 스케줄 작업 / OS 틱 | 비활성 또는 미등록(권장) | 훈련 프로필에서 스케줄러 틱과 작업 실행은 부작용 없이 `training_profile_skipped`를 반환합니다. 그래도 훈련 호스트에 OS 스케줄러 틱을 등록하지 않고 시드된 `schedule_job` 행은 `/admin/schedule`에서 비활성화하는 것을 심층 방어로 유지합니다. |
 
 **애플리케이션이 강제하는 가드:** 훈련 적용·제거·초기화는 `CO_NEWBIZ_DEPLOYMENT_PROFILE=training`을 요구하며, 표준·운영 프로필은 `system_mode`나 DB 경로와 무관하게 `403 training_profile_required`로 거부됩니다. 훈련 프로필에서 `system_mode`는 훈련 작업에 대해 무시되며 프로젝트·기회 DELETE 차단만 계속 지배합니다. 모든 `/api/admin/training/**` 경로는 관리자 전용(`authenticate` + `requireAdmin`)이며 MCP로 노출되지 않고, `Cache-Control: no-store`를 반환하며, 적용·제거·초기화에 현재 관리자 비밀번호를 요구하고(관리자당 15분에 5회 실패, 인메모리, 실패는 `training.reauth_failed` 감사), 적용 시 입력한 시나리오 ID 확인과 계획 해시를 요구합니다. 공유 개발 환경 적용 경로나 시스템 설정 토글은 없습니다.
 
 ## 2. 전용 훈련 인스턴스 설정
 
 1. **별도 데이터베이스 경로와 백업 디렉터리를 고릅니다**(예: `db/data/co-newbiz-training.sqlite`, `db/backups/training`). 공유 데이터베이스를 `CO_NEWBIZ_DB_PATH`로 가리키지 않습니다.
-2. **실행 셸에서 훈련 환경을 export합니다**(저장소 루트 `.env` 로더는 허용 목록의 미설정 키만 채우므로, 덮어쓰려면 명시적 공백이 필요합니다):
+2. **실행 셸에서 훈련 환경을 export합니다**(명시적 공백은 허용 목록의 미설정 키만 채우는 저장소 루트 `.env` 로더에 대한 심층 방어이며, 런타임 가드도 자동 차단합니다):
 
    ```bash
    export CO_NEWBIZ_DEPLOYMENT_PROFILE=training
@@ -57,18 +57,18 @@ counterpart: training-environment.md
 4. **새 데이터베이스로 첫 부팅**하면 마이그레이션을 적용(`0230_training_scenarios.sql`은 추가형이며 `@reversible: true`)하고 초기 `admin` 계정을 만듭니다. 무작위 비밀번호는 확인된 데이터베이스 파일 옆의 `0600` 파일에 한 번만 기록됩니다(로그에는 남지 않음). 첫 로그인에서 비밀번호 변경이 강제됩니다. 실제 운영 자격 증명을 재사용하지 않습니다.
 5. **프로필 확인:** 관리자로 `/admin/training`을 엽니다. 프로필 배지가 "트레이닝 프로필"("표준 프로필" 아님)이어야 하고 시나리오 카드에 `bf-s1-s12`와 `gf-s1-s12`가 나와야 합니다. 표준 프로필에서는 경고 배너가 보이고 변경 버튼이 비활성화됩니다.
 
-## 3. 수동 격리와 차단 점검표
+## 3. 런타임 차단과 심층 방어 격리 점검표
 
-이 슬라이스는 훈련 프로필의 스케줄 작업·연동 클라이언트 자동 차단이 **아직 연결되지 않았습니다**. 모든 훈련 세션 전에 다음을 수행하고 적용 후 다시 확인합니다.
+훈련 프로필의 자동 차단은 **구현되어 있습니다**: 훈련 프로필에서 스케줄러 틱(`schedule-tick.ts`)과 작업 실행(`run-job.ts`, `job-worker.ts`)은 heartbeat·점유·`job_run` 쓰기·잠금·핸들러 부작용 없이 `training_profile_skipped`를 반환하고 종료 코드 0으로 끝나며, 외부 연동 클라이언트(LLM 제공자 호출, OTel 스팬 내보내기, 웹 리서치/검색/가져오기, DART, 공공데이터 수집기, 알림 이메일·웹훅)는 네트워크 호출 전에 `training_blocked`로 자동 차단(fail closed)됩니다. 시작 시 설정된 외부 연동 환경 변수 이름만(값은 절대 아님) 경고 로그에 나옵니다. 우회 호출 같은 일부 간접 저수준 표면(직접 작업 핸들러 호출, 레거시 `watch-run.ts`, 저수준 기본값)은 보호되지 않으므로 수동 격리를 심층 방어로 계속 권장합니다. 모든 훈련 세션 전에 다음을 수행하고 적용 후 다시 확인합니다.
 
 - [ ] 실행 프로세스 환경에 `CO_NEWBIZ_DEPLOYMENT_PROFILE=training`, 전용 훈련 DB를 가리키는 `CO_NEWBIZ_DB_PATH`, 훈련 백업 디렉터리를 가리키는 `CO_NEWBIZ_BACKUP_DIR`이 설정되어 있다.
-- [ ] 모든 외부 연동 변수가 실행 환경에서 명시적으로 공백으로 export되어 있다: LLM provider/key/model, DART, Tavily/웹 검색(`TAVILY_API_KEY`, `BRAVE_SEARCH_API_KEY`, `SERPER_API_KEY`, `WEB_SEARCH_DDG_ENABLED=false`, `WEB_SEARCH_PLAYWRIGHT_ENABLED=false`), ECOS, KRX, KOSIS, LAW_API_OC, DATA_GO_KR, 모든 `NOTIFY_*` 전송 키. 명시적 공백 값이 저장소 루트 `.env` 값을 덮어쓴다.
+- [ ] 모든 외부 연동 변수가 실행 환경에서 명시적으로 공백으로 export되어 있다(심층 방어): LLM provider/key/model, DART, Tavily/웹 검색(`TAVILY_API_KEY`, `BRAVE_SEARCH_API_KEY`, `SERPER_API_KEY`, `WEB_SEARCH_DDG_ENABLED=false`, `WEB_SEARCH_PLAYWRIGHT_ENABLED=false`), ECOS, KRX, KOSIS, LAW_API_OC, DATA_GO_KR, 모든 `NOTIFY_*` 전송 키. 명시적 공백 값이 저장소 루트 `.env` 값을 덮어쓴다.
 - [ ] 훈련 호스트에 OS 스케줄러 틱이 **등록되지 않았다**. 훈련 DB에 `schedule_job` 행이 있으면 `/admin/schedule`에서 비활성화하고 이력에 최근 실행이 없는지 확인한다.
 - [ ] `CO_NEWBIZ_KOFIA_COLLECT`이 `on`이 아니며 훈련 인스턴스에 연결된 OAuth 클라이언트가 등록되지 않았다.
-- [ ] 적용 후 `job_run` 활동, 외부 알림 전달 행, 대기 중인 `localization.drain` / `localize_artifact` 작업이 생성되지 않았는지 확인한다.
+- [ ] 시작 로그에 설정된 연동 환경 변수에 대한 훈련 프로필 경고가 없는지 확인한다. 적용 후 `job_run` 활동, 외부 알림 전달 행, 대기 중인 `localization.drain` / `localize_artifact` 작업이 생성되지 않았는지 확인한다.
 - [ ] 훈련 인스턴스가 자체 포트(권장 `7750`)를 쓰며 평소 개발·운영 앱으로 접근되지 않는다.
 
-이 점검표에도 외부 활동이 발생하면 훈련 서버를 즉시 중지하고 인스턴스를 노출된 것으로 간주하며 전용 훈련 데이터베이스를 새로 만듭니다.
+이 가드와 점검표에도 외부 활동이 발생하면 훈련 서버를 즉시 중지하고 인스턴스를 노출된 것으로 간주하며 전용 훈련 데이터베이스를 새로 만듭니다.
 
 ## 4. 관리자 콘솔 작업 흐름(`/admin/training`)
 
@@ -116,14 +116,14 @@ counterpart: training-environment.md
 | 자격 증명 분실 | 비밀번호는 한 번만 표시되고 평문 저장 없음 | `/admin/users`의 `reset_password`(비활성이면 먼저 활성화) 또는 시나리오 초기화. |
 | 관리자가 업무 화면을 열 수 없음 | ADR-0146으로 관리자 업무 경로 차단 | 업무 화면은 학습자 페르소나, 훈련 관리자는 관리자 콘솔 전용. |
 | 제거 후 데이터가 남음 | 불변·접근 행이 이력으로 남고 KPI에서 제외 | 정상입니다. 버리려면 적용 전 백업 복원 또는 훈련 DB 재생성. |
-| 예기치 않은 외부 활동 | 이 슬라이스는 작업·연동을 자동 차단하지 않음 | 서버 중지; 외부 환경 명시 공백, 작업 비활성, OS 틱 없음 확인; 필요 시 훈련 DB 재생성. |
+| 예기치 않은 외부 활동 | 런타임 가드는 `training_profile_skipped` / `training_blocked`를 반환해야 하므로 보호되지 않은 간접 저수준 표면이나 프로필 설정 오류가 원인일 수 있음 | 서버 중지; 시작 시 `CO_NEWBIZ_DEPLOYMENT_PROFILE=training` 확인, 시작 경고와 로그 점검, 외부 환경 명시 공백·작업 비활성·OS 틱 없음 확인; 필요 시 훈련 DB 재생성. |
 | `409 training_account_disable_only` / `400 training_account_role_fixed` | 훈련 소유 계정에 삭제·역할 변경 시도 | 계정을 비활성화하세요. 역할은 페르소나로 고정됩니다. |
 
 ## 8. 현재 한계와 공백
 
 - **쇼케이스 전용:** `bf-s1-s12`와 `gf-s1-s12`; 연습 체크포인트 시나리오(`bf-practice-*`, `gf-practice-*`), 학습자별 딜 복사본, 코호트 없음; 쇼케이스 `learners`는 1 고정.
 - **현지화:** 시나리오 서술은 `localized_content`에 시드되지 않았고(`localized_rows: 0`), UI 카탈로그는 한국어·영어만 지원(`ja` 카탈로그 없음, `app/web-next/i18n/locales.json`에 `ja` 비활성)이며 `md_locale`에 `ja` 행이 생기기 전까지 `locale=ja` 적용은 차단됩니다. `docs/training/ja/`의 일본어 훈련 문서는 목표 콘텐츠이며, 일본어 런타임·위키·보고서·알림 전면 현지화는 다국어 설계 PR(ADR-0236/ADR-0237) 예정입니다.
-- **훈련 프로필 차단 미연결:** 스케줄 작업과 연동 클라이언트는 아직 훈련 프로필에서 자동으로 건너뜀·차단 결과를 반환하지 않고 설정된 키에 대한 시작 경고도 없습니다. 3절의 수동 격리가 필수입니다.
+- **훈련 프로필 차단 구현됨, 간접 표면 잔존:** 스케줄러 틱과 작업 실행은 부작용 전에 `training_profile_skipped`를 반환하고, 외부 연동 클라이언트(LLM, OTel, 웹 리서치/검색/가져오기, DART, 공공데이터 수집기, 알림 이메일·웹훅)는 `training_blocked`로 자동 차단(fail closed)되며, 시작 시 설정된 연동 환경 변수 이름만 경고합니다. 직접 작업 핸들러 호출, 레거시 `watch-run.ts`, 저수준 기본값 같은 일부 간접 저수준 표면은 보호되지 않으므로 3절의 명시적 공백 키 등 수동 격리를 심층 방어로 계속 권장합니다.
 - **시드 출처:** 원장 소유권과 gate-integrity KPI 제외는 구현되었습니다. 시드 행위에 대한 적용 관리자 감사 귀속 재작성은 예정(현재 `demo-seed` 같은 기존 시드 픽스처 행위자 기록), 업무 API `seeded` 플래그·UI "Seeded" 배지 연결은 예정(`isSeededRow` 헬퍼 존재).
 - **위키와 투영:** `docs/training/**`는 아직 `/wiki/training/<locale>/...`로 투영되지 않았고, `docs/wiki`에 훈련 위키 페이지가 없으며 위키 현지화도 미구현(기존 위키는 한국어 전용)입니다. 관리자 페이지는 `docs/training/`을 저장소 문서 텍스트로 안내합니다.
 - **고정 ID 재시드:** 시드는 고정 ID(`demo-s1-s12-*`, `demo-gf-*`)를 쓰며, 재적용·초기화는 이전 제거 실행의 잔존 원장 행을 복사하고 톰스톤 처리된 프로젝트를 복원합니다(실행 범위 `trn-<track>-r<seq>` ID 미구현, 잔존 불변 행 재사용).

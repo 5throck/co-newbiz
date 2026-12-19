@@ -74,6 +74,7 @@ function dc(locale: string, suffix: string, params: Record<string, string | numb
   return catalogText(locale, `components.dartClient.${suffix}`, params);
 }
 import { loadRootEnvPipelineKeys } from "./llm.ts";
+import { assertIntegrationAllowed } from "./training/profile.ts";
 import { type CreditInputItem, extractCreditInputItems } from "../../../db/lib/dart-financial-accounts.ts";
 
 function apiKey(): string | null {
@@ -119,6 +120,7 @@ interface DartFetchOptions {
 
 /** 모든 OpenDART 호출의 단일 관문 — 세마포어·일 예산·백오프(429 또는 status 020). */
 export async function dartFetch(url: string, opts: DartFetchOptions = {}): Promise<Response> {
+  assertIntegrationAllowed();
   const today = new Date().toISOString().slice(0, 10);
   if (today !== dayStamp) { dayStamp = today; callCount = 0; }
   if (callCount >= DAILY_BUDGET) throw new Error(`DART daily call budget exceeded (${DAILY_BUDGET} calls) — retry tomorrow.`);

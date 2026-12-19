@@ -167,7 +167,7 @@ sqlite3 db/data/co-newbiz.sqlite "SELECT started_at, status, \"trigger\", detail
 
 - `docs/governance/governance-operations.md` — waiver 및 해석 운영(compliance-officer의 도메인. 이 매뉴얼의 시스템 관리 범위와 인접하지만 별개다).
 - [`mcp-admin-guide_ko.md`](mcp-admin-guide_ko.md) — MCP 개인 토큰 정책, 패키지 릴리스, 90일마다 하는 `NPM_TOKEN` 순환. [`mcp-user-guide_ko.md`](mcp-user-guide_ko.md) — AI 클라이언트 연결의 사용자 쪽 안내.
-- **훈련 시나리오 콘솔(첫 쇼케이스 슬라이스 구현됨)** — 전용 훈련 프로필 가드와 두 쇼케이스 시나리오 `bf-s1-s12`·`gf-s1-s12`가 있는 `/admin/training`(계획 → 확인·재인증 → 적용, 일회용 자격 증명, 초기화·제거, 소유 원장, 잔존 이력, KPI 제외, 훈련 계정) — ADR-0238, [`docs/runbooks/training-environment.md`](../runbooks/training-environment.md), [`docs/training/`](../training/README.md)의 설정·강사 가이드라인 문서. 남은 설계 단계: 연습 체크포인트 시나리오, 현지화된 시나리오 콘텐츠·일본어 런타임, 위키 훈련 페이지와 `/wiki/training/<locale>/...` 투영, 훈련 프로필의 작업·연동 전체 차단(수동 격리 필요), 적용 관리자 감사 행위자 재작성·"Seeded" 배지.
+- **훈련 시나리오 콘솔(첫 쇼케이스 슬라이스 구현됨)** — 전용 훈련 프로필 가드와 두 쇼케이스 시나리오 `bf-s1-s12`·`gf-s1-s12`가 있는 `/admin/training`(계획 → 확인·재인증 → 적용, 일회용 자격 증명, 초기화·제거, 소유 원장, 잔존 이력, KPI 제외, 훈련 계정) — ADR-0238, [`docs/runbooks/training-environment.md`](../runbooks/training-environment.md), [`docs/training/`](../training/README.md)의 설정·강사 가이드라인 문서. 훈련 프로필 차단은 구현되었다(스케줄러 틱·작업은 `training_profile_skipped` 반환, 외부 연동은 `training_blocked`로 자동 차단, 시작 시 설정된 환경 변수 이름만 경고). 일부 간접 저수준 표면에는 공백 키 등 수동 격리를 심층 방어로 계속 권장한다. 남은 설계 단계: 연습 체크포인트 시나리오, 현지화된 시나리오 콘텐츠·일본어 런타임, 위키 훈련 페이지와 `/wiki/training/<locale>/...` 투영, 적용 관리자 감사 행위자 재작성·"Seeded" 배지.
 
 ## 10. 관련 화면
 
