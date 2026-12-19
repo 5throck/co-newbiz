@@ -121,6 +121,9 @@ const citationSchema = z.object({
 export const evalDraftPayloadSchema = z.object({
   schema: z.literal(1),
   category: z.enum(EVAL_DRAFT_CATEGORIES),
+  /** Authoring locale captured at write time (ADR-0230 / design
+   * 2026-12-19-multilingual-coverage S6–S7 wave). Optional for legacy payloads. */
+  meta: z.object({ outputLocale: z.string().min(1) }).optional(),
   criteria_snapshot: z.array(
     z.object({
       criterion_id: z.string().min(1),

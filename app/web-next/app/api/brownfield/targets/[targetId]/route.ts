@@ -11,7 +11,7 @@ import {
   DISCOVERY_SOURCES,
   findPatchCollision,
   insertTargetEvidence,
-  screeningItems,
+  screeningItemsForLocale,
   screeningSummary,
   updateTargetFields,
   type DiscoverySource,
@@ -25,6 +25,11 @@ import {
 } from "../../../../../lib/brownfield-eval-criteria.ts";
 import { catalogText } from "../../../../../lib/localization/prose.ts";
 import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
+import {
+  overlayBrownfieldTargetRow,
+  replaceBrownfieldTargetLocalizedSource,
+} from "../../../../../lib/localization/s5-s7.ts";
+import { enqueueEagerLocalizationJobs } from "../../../../../lib/localization/enqueue.ts";
 
 export async function GET(request: Request, { params }: { params: Promise<{ targetId: string }> }) {
   const auth = authenticate(request);
@@ -33,6 +38,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ targ
   if (denied) return denied;
   const { targetId } = await params;
   const db = getDb();
+  const locale = await resolveRequestLocale(request, auth.auth, { db });
   const target = db
     .query(
       `SELECT bt.*,
@@ -61,11 +67,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ targ
     .all(targetId);
   return ok(
     {
-      target,
+      target: overlayBrownfieldTargetRow(target, locale, db),
       opportunity: opp,
       evalItems,
       scores: { ...scores, combined: combinedEvalScore(scores) },
-      checklist: screeningItems(),
+      checklist: screeningItemsForLocale(locale),
       screening_summary: screeningSummary(target as unknown as TargetRow),
       evidence,
       // ADR-0171 D6: S3 rows added/removed/renamed since the technical criteria were seeded.
@@ -171,9 +177,33 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ ta
         createdBy: auth.auth.userId,
       });
     }
+    const saved = db.query("SELECT * FROM brownfield_target WHERE id = ?").get(targetId) as
+      | Record<string, unknown>
+      | undefined;
+    if (saved) {
+      db.run("UPDATE brownfield_target SET content_locale = ? WHERE id = ?", [locale, targetId]);
+      saved.content_locale = locale;
+      replaceBrownfieldTargetLocalizedSource(db, saved, locale, auth.auth.userId, now());
+    }
     return row;
   })();
-  return ok(updated, 200);
+  try {
+    enqueueEagerLocalizationJobs(db, {
+      entityType: "brownfield_target",
+      entityId: targetId,
+      sourceLocale: locale,
+      createdBy: auth.auth.userId,
+    });
+  } catch (err) {
+    console.warn(
+      `[targets] eager localization enqueue failed for ${targetId}:`,
+      err instanceof Error ? err.message : String(err),
+    );
+  }
+  const latest = db.query("SELECT * FROM brownfield_target WHERE id = ?").get(targetId) as
+    | Record<string, unknown>
+    | undefined;
+  return ok(latest ? overlayBrownfieldTargetRow(latest, locale, db) : updated, 200);
 }
 
 /** DELETE — 후보 삭제. 평가 판정(brownfield_target_eval_state)을 먼저 지우고

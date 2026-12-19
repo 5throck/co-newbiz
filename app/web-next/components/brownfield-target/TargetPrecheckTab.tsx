@@ -1,7 +1,8 @@
 "use client";
 
 // Split from app/brownfield/targets/[targetId]/page.tsx (Wave U-3 decomposition); behavior unchanged.
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { checklistDisplayText } from "../../lib/dd-checklist-ko.ts";
 import { renderTextMarkers } from "../../lib/localization/prose-ui.ts";
 import {
   precheckRecommendation,
@@ -31,6 +32,7 @@ export function TargetPrecheckTab({
   const t = useTranslations("components.brownfieldTarget.precheckTab");
   const tv = useTranslations("stages.s67.shortlistSection");
   const markerT = useTranslations();
+  const locale = useLocale();
   const { profileTab } = ctx;
   return (
     <>
@@ -68,7 +70,13 @@ export function TargetPrecheckTab({
                   <li key={item.id} className="text-[length:var(--fs-caption)] flex flex-wrap items-start gap-2">
                     <code className="dd-item-id mt-1">{item.id}</code>
                     <span className="flex-1 min-w-[14rem]">
-                      <span className="text-[color:var(--muted-fg)]">{item.text.split(" — ")[0]}</span>
+                      <span className="text-[color:var(--muted-fg)]">
+                        {
+                          checklistDisplayText("chk-target-screening-checklist", item.id, item.text, locale).text.split(
+                            " — ",
+                          )[0]
+                        }
+                      </span>
                       {ev?.rationale && (
                         <span className="block text-[length:var(--fs-caption)]">
                           {renderTextMarkers(ev.rationale, markerT)}

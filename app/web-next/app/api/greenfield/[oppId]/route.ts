@@ -15,6 +15,14 @@ import {
   DEFAULT_HORIZON_YEARS,
 } from "../../../../lib/capability-cost-lines.ts";
 import { maskStaffingPlanInLines, staffingPlanOf, staffingPlanView } from "../../../../lib/staffing-plan.ts";
+import { resolveRequestLocale } from "../../../../lib/request-locale.ts";
+import {
+  overlayGreenfieldAssessmentRow,
+  parseLocalizedJsonColumn,
+  rowSourceLocale,
+} from "../../../../lib/localization/s5-s7.ts";
+import { replaceLocalizedSourceRows } from "../../../../lib/localization/source-writes.ts";
+import { enqueueEagerLocalizationJobs } from "../../../../lib/localization/enqueue.ts";
 
 /** One stored investment line (S5 "투자비 검토 요건"). Capability entries add the ADR-0173 markers. */
 interface PostedLine {
@@ -46,6 +54,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ oppI
   if (denied) return denied;
   const { oppId } = await params;
   const db = getDb();
+  const locale = await resolveRequestLocale(request, auth.auth, { db });
   const opp = db.query("SELECT id, name, promoted_at, project_id FROM opportunity WHERE id = ?").get(oppId) as {
     id: string;
     name: string;
@@ -72,17 +81,23 @@ export async function GET(request: Request, { params }: { params: Promise<{ oppI
   const plan = staffingPlanOf(lines);
   const horizon = planMetaOf(lines)?.horizonYears ?? DEFAULT_HORIZON_YEARS;
   const masked = auth.auth.role === "viewer";
+  const assessmentView = assessment
+    ? overlayGreenfieldAssessmentRow(
+        {
+          ...assessment,
+          meta: { outputLocale: rowSourceLocale(assessment as { content_locale?: unknown }) },
+          ...(masked && lines ? { business_case_lines_json: JSON.stringify(maskStaffingPlanInLines(lines)) } : {}),
+          capability_gaps: parse(assessment.capability_gaps_json),
+          business_case_lines: masked ? maskStaffingPlanInLines(lines) : lines,
+        },
+        locale,
+        db,
+      )
+    : null;
   return ok(
     {
       opportunity: opp,
-      assessment: assessment
-        ? {
-            ...assessment,
-            ...(masked && lines ? { business_case_lines_json: JSON.stringify(maskStaffingPlanInLines(lines)) } : {}),
-            capability_gaps: parse(assessment.capability_gaps_json),
-            business_case_lines: masked ? maskStaffingPlanInLines(lines) : lines,
-          }
-        : null,
+      assessment: assessmentView,
       staffing_plan_view: plan ? staffingPlanView(plan, horizon) : null,
       staffing_plan_masked: masked,
       capability_cost_lines: costView,
@@ -106,13 +121,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ opp
   const { oppId } = await params;
   // ADR-0136: capability_gaps는 더 이상 이 라우트에서 받지 않는다 — 필요 역량은
   // 오직 S3 레지스터(/api/opportunities/[id]/capability-gap)에만 기록된다.
+  const db = getDb();
+  const outputLocale = await resolveRequestLocale(request, ctx, { db });
   const body = (await request.json().catch(() => null)) as {
     entry_strategy?: string;
     alternatives_considered?: string;
     business_case_lines?: PostedLine[];
     rationale?: string;
   } | null;
-  const db = getDb();
   if (!db.query("SELECT id FROM opportunity WHERE id = ?").get(oppId)) return notFound();
   // T-20261022-007: the S5 write surface is greenfield-only. The client gates it
   // with TrackGate, but the server must not trust that — a brownfield route
@@ -157,38 +173,70 @@ export async function POST(request: Request, { params }: { params: Promise<{ opp
     lineEvents = norm.events;
   }
   const id = existing?.id ?? ulid();
-  if (existing) {
-    db.run(
-      `UPDATE greenfield_assessment SET
-         entry_strategy = COALESCE(?, entry_strategy),
-         alternatives_considered = COALESCE(?, alternatives_considered),
-         business_case_lines_json = COALESCE(?, business_case_lines_json),
-         rationale = COALESCE(?, rationale),
-         updated_at = ? WHERE id = ?`,
-      [
-        entryStrategy,
-        body?.alternatives_considered?.trim() || null,
-        storedLines ? JSON.stringify(storedLines) : null,
-        body?.rationale?.trim() || null,
-        ts,
-        id,
-      ],
-    );
-  } else {
-    db.run(
-      `INSERT INTO greenfield_assessment (id, opportunity_id, entry_strategy, alternatives_considered, business_case_lines_json, rationale, created_by, created_at, updated_at)
-       VALUES (?,?,?,?,?,?,?,?,?)`,
-      [
-        id,
-        oppId,
-        entryStrategy,
-        body?.alternatives_considered?.trim() || null,
-        storedLines ? JSON.stringify(storedLines) : null,
-        body?.rationale?.trim() || null,
-        ctx.userId,
-        ts,
-        ts,
-      ],
+  db.transaction(() => {
+    if (existing) {
+      db.run(
+        `UPDATE greenfield_assessment SET
+           entry_strategy = COALESCE(?, entry_strategy),
+           alternatives_considered = COALESCE(?, alternatives_considered),
+           business_case_lines_json = COALESCE(?, business_case_lines_json),
+           rationale = COALESCE(?, rationale),
+           content_locale = ?,
+           updated_at = ? WHERE id = ?`,
+        [
+          entryStrategy,
+          body?.alternatives_considered?.trim() || null,
+          storedLines ? JSON.stringify(storedLines) : null,
+          body?.rationale?.trim() || null,
+          outputLocale,
+          ts,
+          id,
+        ],
+      );
+    } else {
+      db.run(
+        `INSERT INTO greenfield_assessment (id, opportunity_id, entry_strategy, alternatives_considered, business_case_lines_json, rationale, content_locale, created_by, created_at, updated_at)
+         VALUES (?,?,?,?,?,?,?,?,?,?)`,
+        [
+          id,
+          oppId,
+          entryStrategy,
+          body?.alternatives_considered?.trim() || null,
+          storedLines ? JSON.stringify(storedLines) : null,
+          body?.rationale?.trim() || null,
+          outputLocale,
+          ctx.userId,
+          ts,
+          ts,
+        ],
+      );
+    }
+    const saved = db.query("SELECT * FROM greenfield_assessment WHERE id = ?").get(id) as
+      | Record<string, unknown>
+      | undefined;
+    if (saved) {
+      const gaps = parseLocalizedJsonColumn(saved.capability_gaps_json);
+      replaceLocalizedSourceRows(db, {
+        entityType: "greenfield_assessment",
+        entityId: id,
+        payload: { ...saved, capability_gaps: Array.isArray(gaps) ? gaps : null },
+        locale: outputLocale,
+        createdBy: ctx.userId,
+        createdAt: ts,
+      });
+    }
+  })();
+  try {
+    enqueueEagerLocalizationJobs(db, {
+      entityType: "greenfield_assessment",
+      entityId: id,
+      sourceLocale: outputLocale,
+      createdBy: ctx.userId,
+    });
+  } catch (err) {
+    console.warn(
+      `[greenfield] eager localization enqueue failed for ${oppId}:`,
+      err instanceof Error ? err.message : String(err),
     );
   }
   appendAudit(db, {
@@ -199,5 +247,5 @@ export async function POST(request: Request, { params }: { params: Promise<{ opp
   });
   for (const ev of lineEvents)
     appendAudit(db, { actor: ctx.userId, action: ev.action, target: `${oppId}#${ev.target}`, now: ts });
-  return ok({ id, updated_at: ts }, 200);
+  return ok({ id, updated_at: ts, meta: { outputLocale } }, 200);
 }

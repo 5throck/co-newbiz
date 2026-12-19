@@ -70,6 +70,19 @@ export interface TargetRow {
   rank: number | null;
   exclusion_reason: string | null;
   screening_json: string | null;
+  screening_evidence_json?: string | null;
+  screening_evidence?: Record<
+    string,
+    { verdict?: string; rationale?: string; source_url?: string | null; kind?: string }
+  > | null;
+  content_locale?: string | null;
+  _localization?: {
+    requested?: string | null;
+    served?: Record<string, string>;
+    fallbacks?: string[];
+    stale?: string[];
+    provenance?: Record<string, string>;
+  };
   company_id: string | null;
   screening_summary?: {
     assessed: number;
