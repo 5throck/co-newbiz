@@ -96,7 +96,14 @@ describe("admin training APIs", () => {
       };
     };
     expect(body.data.profile).toBe("training");
-    expect(body.data.scenarios.map((s) => s.id).sort()).toEqual(["bf-s1-s12", "gf-s1-s12"]);
+    expect(body.data.scenarios.map((s) => s.id).sort()).toEqual([
+      "bf-practice-s11",
+      "bf-practice-s4",
+      "bf-s1-s12",
+      "gf-practice-s11",
+      "gf-practice-s4",
+      "gf-s1-s12",
+    ]);
     expect(body.data.scenarios.every((s) => s.active_run === null)).toBe(true);
     expect(Array.isArray(body.data.recent_runs)).toBe(true);
     expect(Array.isArray(body.data.accounts_summary)).toBe(true);

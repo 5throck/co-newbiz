@@ -1,6 +1,7 @@
-// Training scenario catalog (vertical slice). Only the two showcase scenarios
-// bf-s1-s12 and gf-s1-s12 are implemented and applicable; practice checkpoints
-// are intentionally absent so the catalog never claims unsupported scenarios apply.
+// Training scenario catalog: two showcase scenarios (bf-s1-s12, gf-s1-s12) and
+// four practice checkpoint scenarios (bf/gf-practice-s4, bf/gf-practice-s11).
+// Practice runs use scenario-prefixed deal IDs and numbered per-learner accounts;
+// per-learner deal copies are a documented gap (single deal copy shared per run).
 import { canonicalJson, sha256Hex } from "../gate-canonical.ts";
 // Scenario definitions (including ko/en/ja catalog prose) live in a data file so
 // the source-code Korean-literal baseline does not grow (i18n-lint, ADR-0230).
@@ -22,6 +23,7 @@ function manifestHash(def: TrainingScenarioDef): string {
       mode: def.mode,
       checkpoint: def.checkpoint,
       modules: def.modules,
+      idPrefix: def.idPrefix ?? null,
       seed: def.seed,
       expectedGates: def.expectedGates,
       committeeDemo: def.committeeDemo,
@@ -96,20 +98,42 @@ export function legacyFixtureSet(): ReadonlySet<string> {
   return new Set(LEGACY_FIXTURE_USER_IDS);
 }
 
-/** Planned accounts for a showcase scenario: 5 learner personas + training admin + 4 seed fixture accounts. */
-export function plannedAccounts(def: TrainingScenarioCatalogEntry): PlannedAccount[] {
+/**
+ * Planned accounts: 5 learner personas per learner + training admin + 4 seed
+ * fixture accounts. Showcase uses one unsuffixed persona set; practice runs
+ * create numbered sets (01..learners) with distinct credentials.
+ */
+export function plannedAccounts(def: TrainingScenarioCatalogEntry, learners = 1): PlannedAccount[] {
   const out: PlannedAccount[] = [];
-  for (const p of LEARNER_PERSONAS) {
-    out.push({
-      user_id: `trn-${def.id}-${p.key}`,
-      persona_key: p.key,
-      account_kind: "learner",
-      role: p.role,
-      learner_no: null,
-      display_name: `Training ${def.id} ${p.label}`,
-      project_role: p.projectRole,
-      ...(p.humanRole ? { human_role: p.humanRole } : {}),
-    });
+  if (def.mode === "practice") {
+    for (let nn = 1; nn <= learners; nn++) {
+      const suffix = String(nn).padStart(2, "0");
+      for (const p of LEARNER_PERSONAS) {
+        out.push({
+          user_id: `trn-${def.id}-${p.key}-${suffix}`,
+          persona_key: p.key,
+          account_kind: "learner",
+          role: p.role,
+          learner_no: nn,
+          display_name: `Training ${def.id} ${p.label} (${suffix})`,
+          project_role: p.projectRole,
+          ...(p.humanRole ? { human_role: p.humanRole } : {}),
+        });
+      }
+    }
+  } else {
+    for (const p of LEARNER_PERSONAS) {
+      out.push({
+        user_id: `trn-${def.id}-${p.key}`,
+        persona_key: p.key,
+        account_kind: "learner",
+        role: p.role,
+        learner_no: null,
+        display_name: `Training ${def.id} ${p.label}`,
+        project_role: p.projectRole,
+        ...(p.humanRole ? { human_role: p.humanRole } : {}),
+      });
+    }
   }
   out.push({
     user_id: `trn-${def.id}-admin`,
