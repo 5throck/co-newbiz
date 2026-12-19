@@ -369,7 +369,7 @@ describe("S6/S7 brownfield_target read overlay, write capture and checklist cata
     expect(list.targets[0].universe_note).toBe("Strategic fit"); // ja -> en fallback
     expect(list.targets[0]._localization.requested).toBe("ja");
     expect(list.targets[0]._localization.fallbacks).toContain("/universe_note");
-    expect(list.checklist[0].text).toContain("Equity acquisition feasibility");
+    expect(list.checklist[0].text).toContain("株式取得の可能性");
     expect(HANGUL.test(list.checklist.map((i: { text: string }) => i.text).join(" "))).toBe(false);
 
     const excludeRes = await req(`/api/brownfield/${oppId}/targets/${targetId}/exclude?locale=en`, {
@@ -393,9 +393,10 @@ describe("S6/S7 brownfield_target read overlay, write capture and checklist cata
     expect(exclusionSource).toEqual({ locale: "en", content: "Regulatory barrier" });
   });
 
-  test("all checklist families have ko/en display catalogs with locale resolution", () => {
+  test("all checklist families have ko/en/ja display catalogs with locale resolution", () => {
     const ko = JSON.parse(readFileSync(join(PROJECT_ROOT, "app/web-next/locales/ko.json"), "utf8")) as any;
     const en = JSON.parse(readFileSync(join(PROJECT_ROOT, "app/web-next/locales/en.json"), "utf8")) as any;
+    const ja = JSON.parse(readFileSync(join(PROJECT_ROOT, "app/web-next/locales/ja.json"), "utf8")) as any;
     const koItems = ko.components.ddChecklist.items;
     const enItems = en.components.ddChecklist.items;
     for (const [checklistId, items] of Object.entries(LIBRARY_CHECKLIST_ITEMS)) {
@@ -419,7 +420,7 @@ describe("S6/S7 brownfield_target read overlay, write capture and checklist cata
         expect(enDisplay.text).toBe(enText);
         const jaDisplay = checklistDisplayText(checklistId, item.id, item.text, "ja");
         expect(jaDisplay.translated).toBe(true);
-        expect(jaDisplay.text).toBe(enText); // preview ja falls back through en
+        expect(jaDisplay.text).toBe(ja.components.ddChecklist.items[checklistId][item.id]);
       }
     }
     const screeningEn = screeningItemsForLocale("en");
@@ -504,7 +505,7 @@ describe("S6/S7 eval draft version meta.outputLocale and payload overlay", () =>
     );
     expect(jaRes.status).toBe(200);
     const ja = ((await jaRes.json()) as any).data.versions[0];
-    expect(ja.payload.items[0].reason).toBe("Insufficient evidence"); // ja -> en fallback
+    expect(ja.payload.items[0].reason).toBe("根拠不足"); // English fallback is rendered as a localized marker
     expect(ja.payload._localization.requested).toBe("ja");
     expect(ja.payload._localization.served["/items/0/reason"]).toBe("en");
   });
