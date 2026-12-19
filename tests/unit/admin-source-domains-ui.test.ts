@@ -298,6 +298,8 @@ describe("registry list + filters + active toggle", () => {
     expect(mainWidths[2]).toBeGreaterThanOrEqual(18);
     // column 9 (index 8) is updated — kept compact; its cell wraps safely instead of overflowing
     expect(mainWidths[8]).toBeLessThanOrEqual(9);
+    // column 10 (index 9) is actions — side-by-side 수정 + 비활성화/활성화 need room
+    expect(mainWidths[9]).toBeGreaterThanOrEqual(14);
     const candCols = SECTION.match(/const CANDIDATE_COL_PCT = \[([^\]]+)\]/)?.[1];
     expect(
       (candCols ?? "")
@@ -348,6 +350,10 @@ describe("registry list + filters + active toggle", () => {
     expect(flat).toContain("formatDateTime(item.updated_at, locale)");
     expect(flat).toContain("min-w-0 break-words [overflow-wrap:anywhere]");
     expect(flat).toMatch(/className=\{`\$\{small\} \$\{muted\} min-w-0 break-all`\}>\{item\.updated_by/);
+  });
+
+  test("row action buttons sit side by side (actions-row actions-nowrap)", () => {
+    expect(squash(SECTION)).toContain('<span className="actions-row actions-nowrap">');
   });
 
   test("loading/empty/error states use the shared PageState", () => {

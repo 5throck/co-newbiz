@@ -30,7 +30,7 @@ import { SourceDomainForm } from "./SourceDomainForm.tsx";
 
 const PAGE_SIZE = 50;
 // id / names / domains / category / markets / priority / active / source / updated / actions
-const SOURCE_DOMAIN_COL_PCT = [9, 13, 19, 11, 6, 8, 8, 7, 9, 10] as const;
+const SOURCE_DOMAIN_COL_PCT = [9, 12, 18, 10, 6, 8, 8, 7, 8, 14] as const;
 // domain / sample URL / source label / count / last seen / action
 const CANDIDATE_COL_PCT = [20, 28, 16, 10, 16, 10] as const;
 
@@ -479,7 +479,7 @@ export function SourceDomainsSection() {
                         <div className={`${small} ${muted} min-w-0 break-all`}>{item.updated_by || "—"}</div>
                       </td>
                       <td className="sizing-actions-cell">
-                        <span className="actions-row">
+                        <span className="actions-row actions-nowrap">
                           <button
                             type="button"
                             className="btn-ghost btn-sm"
