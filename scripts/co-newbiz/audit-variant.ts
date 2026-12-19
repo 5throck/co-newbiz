@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-// @version 1.14.0
+// @version 1.15.0
 /**
  * co-newbiz variant audit hook — executed by scripts/audit.ts §27 (the
  * pluggable variant-specific audit checks; declared in variant.json
@@ -372,6 +372,12 @@ const PROJECTION_GENERATORS: ProjectionGenerator[] = [
     generator: "scripts/co-newbiz/sync-wiki-projection.ts",
     refresh: "bun scripts/co-newbiz/sync-wiki-projection.ts",
     sources: "docs/wiki/ko/",
+  },
+  {
+    staleTarget: "app/web-next/lib/training-docs.generated.ts",
+    generator: "scripts/co-newbiz/sync-training-docs-projection.ts",
+    refresh: "bun scripts/co-newbiz/sync-training-docs-projection.ts",
+    sources: "docs/training/{ko,en,ja}/** and docs/training/README.md",
   },
   {
     staleTarget: "app/web-next/lib/glossary-data.generated.ts",

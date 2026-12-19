@@ -6,6 +6,7 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { ApiError } from "../../app/web-next/lib/api.ts";
+import { getTrainingDoc, resolveTrainingDocLocale, trainingDocHref } from "../../app/web-next/lib/training-docs.ts";
 import {
   apiErrorText,
   buildCredentialsCsv,
@@ -330,11 +331,22 @@ describe("training console behavior pins", () => {
     expect(HISTORY).toContain('state="empty"');
   });
 
-  test("no dead /wiki/training link is rendered; docs note points to docs/training/ as muted text", () => {
-    for (const src of [PAGE, SECTION, CARD, PLAN, SUMMARY, ACTION, CREDENTIALS, HISTORY]) {
-      expect(src).not.toContain("/wiki/training");
+  test("docs note links to in-app training setup and guidelines documents with locale fallback", () => {
+    const flat = section(SECTION);
+    expect(flat).toContain('t("docsNote")');
+    expect(flat).toContain("resolveTrainingDocLocale(uiLocale)");
+    expect(flat).toContain('trainingDocHref(docsLocale, "setup")');
+    expect(flat).toContain('trainingDocHref(docsLocale, "guidelines")');
+    expect(flat).toContain('t("docsSetupLink")');
+    expect(flat).toContain('t("docsGuidelinesLink")');
+    for (const locale of ["ko", "en", "ja"]) {
+      for (const slug of ["setup", "guidelines"]) {
+        expect(getTrainingDoc(locale, slug), `${locale}/${slug}`).not.toBeNull();
+        expect(trainingDocHref(locale, slug)).toBe(`/wiki/training/${locale}/${slug}`);
+      }
+      expect(resolveTrainingDocLocale(locale)).toBe(locale);
     }
-    expect(section(SECTION)).toContain('t("docsNote")');
+    expect(resolveTrainingDocLocale("fr")).toBe("ko");
   });
 
   test("error copy resolves through errors.codes catalog keys with fallback", () => {

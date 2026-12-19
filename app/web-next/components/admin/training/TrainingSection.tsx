@@ -5,9 +5,11 @@
 // app/admin/layout.tsx). Scenarios and history are readable everywhere;
 // apply / reset / remove are enabled only in the training deployment profile
 // and the API enforces the same guard server-side.
-import { useTranslations } from "next-intl";
+import Link from "next/link";
+import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { api } from "../../../lib/api.ts";
+import { resolveTrainingDocLocale, trainingDocHref } from "../../../lib/training-docs.ts";
 import type { TrainingApplyResult, TrainingRemoveSummary, TrainingResetResult } from "../../../lib/training/types.ts";
 import type { TrainingScenarioAdmin, TrainingScenariosOverview } from "../../../lib/training/admin-ui.ts";
 import { PageState } from "../../ui.tsx";
@@ -23,6 +25,8 @@ const muted = "text-[color:var(--muted-fg)]";
 
 export function TrainingSection() {
   const t = useTranslations("admin.training");
+  const uiLocale = useLocale();
+  const docsLocale = resolveTrainingDocLocale(uiLocale);
   const errorText = useApiErrorText();
 
   const [data, setData] = useState<TrainingScenariosOverview | null>(null);
@@ -118,7 +122,9 @@ export function TrainingSection() {
         </button>
       </div>
       <p role="note" className={`${small} ${muted} mt-0 mb-3`}>
-        {t("docsNote")}
+        {t("docsNote")} <Link href={trainingDocHref(docsLocale, "setup")}>{t("docsSetupLink")}</Link>
+        {" · "}
+        <Link href={trainingDocHref(docsLocale, "guidelines")}>{t("docsGuidelinesLink")}</Link>
       </p>
 
       {notice && (
