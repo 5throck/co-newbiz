@@ -20,18 +20,18 @@
 | Name | File | Tier | Model | Last Modified |
 |------|------|------|-------|---------------|
 | antitrust-agent | agents/antitrust-agent.md | high | claude-opus-5-5 | 2026-12-17 |
-| automation-engineer | agents/automation-engineer.md | medium | claude-sonnet-5-5 | 2026-12-16 |
+| automation-engineer | agents/automation-engineer.md | medium | claude-sonnet-5-5 | 2026-11-18 |
 | backend-engineer | agents/backend-engineer.md | medium | claude-sonnet-5-5 | 2026-12-17 |
 | brownfield-agent | agents/brownfield-agent.md | high | claude-opus-5-5 | 2026-12-17 |
 | certification-agent | agents/certification-agent.md | high | claude-opus-5-5 | 2026-12-17 |
 | commercial-dd-agent | agents/commercial-dd-agent.md | medium | claude-sonnet-5-5 | 2026-12-17 |
 | compliance-officer | agents/compliance-officer.md | high | claude-opus-5-5 | 2026-12-17 |
-| contract-gate-engineer | agents/contract-gate-engineer.md | medium | claude-sonnet-5-5 | 2026-12-16 |
+| contract-gate-engineer | agents/contract-gate-engineer.md | medium | claude-sonnet-5-5 | 2026-11-18 |
 | customer-retention-agent | agents/customer-retention-agent.md | medium | claude-sonnet-5-5 | 2026-12-17 |
 | data-architect | agents/data-architect.md | high | claude-opus-5-5 | 2026-12-17 |
 | dba | agents/dba.md | medium | claude-sonnet-5-5 | 2026-12-17 |
 | design-system-agent | agents/design-system-agent.md | medium | claude-sonnet-5-5 | 2026-12-17 |
-| design-system-lead | agents/design-system-lead.md | medium | claude-sonnet-5-5 | 2026-12-16 |
+| design-system-lead | agents/design-system-lead.md | medium | claude-sonnet-5-5 | 2026-11-18 |
 | docs-writer | agents/docs-writer.md | medium | claude-sonnet-5-5 | 2026-12-17 |
 | financial-analyst | agents/financial-analyst.md | high | claude-opus-5-5 | 2026-12-17 |
 | financing-agent | agents/financing-agent.md | medium | claude-sonnet-5-5 | 2026-12-17 |
@@ -40,7 +40,7 @@
 | greenfield-agent | agents/greenfield-agent.md | high | claude-opus-5-5 | 2026-12-17 |
 | group-review-agent | agents/group-review-agent.md | high | claude-opus-5-5 | 2026-12-17 |
 | hr-integration-agent | agents/hr-integration-agent.md | high | claude-opus-5-5 | 2026-12-17 |
-| i18n-specialist | agents/i18n-specialist.md | medium | claude-sonnet-5-5 | 2026-12-16 |
+| i18n-specialist | agents/i18n-specialist.md | medium | claude-sonnet-5-5 | 2026-11-10 |
 | incentive-agent | agents/incentive-agent.md | medium | claude-sonnet-5-5 | 2026-12-17 |
 | industry-lead | agents/industry-lead.md | high | claude-opus-5-5 | 2026-12-17 |
 | infra-automation-engineer | agents/infra-automation-engineer.md | medium | claude-sonnet-5-5 | 2026-12-17 |
@@ -53,7 +53,7 @@
 | pm | agents/pm.md | medium | claude-sonnet-5-5 | 2026-12-17 |
 | pmi-agent | agents/pmi-agent.md | medium | claude-sonnet-5-5 | 2026-12-17 |
 | process-governance-manager | agents/process-governance-manager.md | high | claude-opus-5-5 | 2026-12-17 |
-| public-data-analyst | agents/public-data-analyst.md | medium | claude-sonnet-5-5 | 2026-12-16 |
+| public-data-analyst | agents/public-data-analyst.md | medium | claude-sonnet-5-5 | 2026-11-18 |
 | quant-methodologist | agents/quant-methodologist.md | high | claude-opus-5-5 | 2026-12-17 |
 | region-lead | agents/region-lead.md | high | claude-opus-5-5 | 2026-12-17 |
 | release-engineer | agents/release-engineer.md | medium | claude-sonnet-5-5 | 2026-12-17 |
@@ -222,7 +222,7 @@
 | build-search-index.ts | 1.0.0 | scripts/handbook/build-search-index.ts | fs, path |
 | calibrate.ts | 1.1.0 | scripts/co-newbiz/calibrate.ts | fs, os, path |
 | calibration.ts | 1.0.0 | scripts/eval/calibration.ts | N/A |
-| capture-training.ts | 1.0.0 | scripts/co-newbiz/capture-training.ts | fs, path |
+| capture-training.ts | 1.1.0 | scripts/co-newbiz/capture-training.ts | fs, path |
 | changelog-normalize.ts | 1.0.0 | scripts/changelog-normalize.ts | fs |
 | check-a11y.ts | 1.0.1 | scripts/handbook/check-a11y.ts | path |
 | check-authoring.ts | 1.4.0 | scripts/handbook/check-authoring.ts | fs, path |
@@ -333,7 +333,7 @@
 | locale-union-lint.ts | 1.0.0 | scripts/co-newbiz/locale-union-lint.ts | fs, path |
 | localization-drain.ts | 1.0.0 | scripts/co-newbiz/jobs/localization-drain.ts | N/A |
 | localize-backfill.ts | 1.0.0 | scripts/co-newbiz/localize-backfill.ts | bun:sqlite, path |
-| manual-capture.ts | 1.3.0 | scripts/co-newbiz/manual-capture.ts | fs, module, path |
+| manual-capture.ts | 1.4.0 | scripts/co-newbiz/manual-capture.ts | fs, module, path |
 | mcp-coverage.ts | 1.0.0 | scripts/co-newbiz/mcp-coverage.ts | fs, js-yaml, path, url |
 | md-to-ooxml.ts | 1.2.0 | scripts/md-to-ooxml.ts | fs, path |
 | merge-gate.ts | 1.8.1 | scripts/merge-gate.ts | child_process, fs, path |
@@ -388,7 +388,7 @@
 | seed-committee-turn-demo.ts | 1.1.0 | scripts/co-newbiz/seed-committee-turn-demo.ts | N/A |
 | seed-demo-gate-contract.ts | 1.0.0 | scripts/co-newbiz/seed-demo-gate-contract.ts | bun:sqlite |
 | seed-hydraulic-breaker-matrix.ts | 1.1.0 | scripts/co-newbiz/seed-hydraulic-breaker-matrix.ts | N/A |
-| seed-s1-s12-demo.ts | 1.18.0 | scripts/co-newbiz/seed-s1-s12-demo.ts | N/A |
+| seed-s1-s12-demo.ts | 1.19.0 | scripts/co-newbiz/seed-s1-s12-demo.ts | N/A |
 | segment.test.ts | 1.0.0 | scripts/humanize/tests/segment.test.ts | bun:test |
 | setup-github-branch-protection.ts | 1.1.1 | scripts/setup-github-branch-protection.ts | bun, fs, os, path |
 | setup-python-env.ts | 1.0.0 | scripts/co-newbiz/setup-python-env.ts | child_process, crypto, fs, path |

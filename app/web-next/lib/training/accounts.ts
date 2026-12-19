@@ -227,28 +227,51 @@ export function ensurePlannedAccess(
     planned: PlannedAccountCheck[];
     actor: string;
     now: string;
+    /** Practice runs: learner_no → that learner's independent deal-copy project id. */
+    projectIdByLearner?: ReadonlyMap<number, string>;
   },
 ): { membershipsGranted: number; grantsIssued: number } {
-  const projectId = opts.def.seed.projectId;
   let membershipsGranted = 0;
   let grantsIssued = 0;
   for (const account of opts.planned) {
     if (!account.project_role && !account.human_role) continue;
     if (account.account_kind === "admin") continue;
     if (account.project_role) {
-      const active = db
-        .query("SELECT 1 FROM project_member WHERE project_id = ? AND user_id = ? AND revoked_at IS NULL")
-        .get(projectId, account.user_id);
-      if (!active) {
-        grantProjectMembership(db, {
-          projectId,
-          userId: account.user_id,
-          projectRole: account.project_role,
-          grantedBy: opts.actor,
-          needToKnowBasis: `training scenario ${opts.def.id}/${opts.runSeq}`,
-          now: opts.now,
-        });
-        membershipsGranted += 1;
+      // Learner personas are scoped to their own deal copy. Disabled seed
+      // fixture accounts have no login and may be shared across every copy of
+      // a practice run (showcase has one shared copy).
+      const targetProjectIds =
+        account.account_kind === "system_fixture"
+          ? opts.projectIdByLearner && opts.projectIdByLearner.size > 0
+            ? [...new Set(opts.projectIdByLearner.values())]
+            : [opts.def.seed.projectId]
+          : (() => {
+              const projectId =
+                account.learner_no !== null
+                  ? opts.projectIdByLearner?.get(account.learner_no)
+                  : opts.def.seed.projectId;
+              if (!projectId) {
+                throw new Error(
+                  `training access: no deal copy project for learner ${account.learner_no ?? "shared"} (${account.user_id})`,
+                );
+              }
+              return [projectId];
+            })();
+      for (const projectId of targetProjectIds) {
+        const active = db
+          .query("SELECT 1 FROM project_member WHERE project_id = ? AND user_id = ? AND revoked_at IS NULL")
+          .get(projectId, account.user_id);
+        if (!active) {
+          grantProjectMembership(db, {
+            projectId,
+            userId: account.user_id,
+            projectRole: account.project_role,
+            grantedBy: opts.actor,
+            needToKnowBasis: `training scenario ${opts.def.id}/${opts.runSeq}`,
+            now: opts.now,
+          });
+          membershipsGranted += 1;
+        }
       }
     }
     if (account.human_role && !hasHumanRole(db, account.user_id, [account.human_role])) {

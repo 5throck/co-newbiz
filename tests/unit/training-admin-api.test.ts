@@ -99,9 +99,12 @@ describe("admin training APIs", () => {
     expect(body.data.scenarios.map((s) => s.id).sort()).toEqual([
       "bf-practice-s11",
       "bf-practice-s4",
+      "bf-practice-s8",
       "bf-s1-s12",
       "gf-practice-s11",
       "gf-practice-s4",
+      "gf-practice-s5",
+      "gf-practice-s8",
       "gf-s1-s12",
     ]);
     expect(body.data.scenarios.every((s) => s.active_run === null)).toBe(true);

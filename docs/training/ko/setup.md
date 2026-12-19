@@ -2,13 +2,13 @@
 title: "훈련 설정 안내 — 전용 훈련 환경"
 lang: ko
 doc_type: training-setup
-updated: "2026-12-19"
+updated: "2026-12-20"
 review_status: draft
 ---
 
 # 훈련 설정 안내 — 전용 훈련 환경
 
-> **현행 구현 안내(2026-12-19)** — 이 슬라이스는 훈련 프로필 가드, `/admin/training`, 두 쇼케이스 시나리오 `bf-s1-s12`·`gf-s1-s12`(적용·제거·초기화), 그리고 훈련 프로필 차단을 구현했습니다: 스케줄러 틱과 작업 실행은 `training_profile_skipped`를 반환하고, 외부 연동은 `training_blocked`로 자동 차단(fail closed)되며, 시작 시 설정된 연동 환경 변수 이름만 경고합니다. 연습 체크포인트 4개(`bf-practice-s4`, `bf-practice-s11`, `gf-practice-s4`, `gf-practice-s11`)가 구현되었습니다. `bf-practice-s8`, `gf-practice-s5`, `gf-practice-s8`는 예정입니다. UI 카탈로그는 한국어와 영어만 지원하며, 일본어 훈련 문서는 다국어 설계 PR을 기다리는 완성된 목표 콘텐츠입니다. 시나리오 서술은 아직 `localized_content`에 시드되지 않았습니다. 일부 간접 저수준 표면은 보호되지 않으므로 7절의 수동 격리를 심층 방어로 계속 권장합니다.
+> **현행 구현 안내(2026-12-20)** — 전용 훈련 배포 프로필 가드(`CO_NEWBIZ_DEPLOYMENT_PROFILE=training`), `/admin/training`, 두 **쇼케이스** 시나리오 `bf-s1-s12`·`gf-s1-s12`, 그리고 **연습 체크포인트** 시나리오 7개(`bf-practice-s4`, `bf-practice-s8`, `bf-practice-s11`, `gf-practice-s4`, `gf-practice-s5`, `gf-practice-s8`, `gf-practice-s11`)가 구현되었습니다. 쇼케이스 실행은 `learners`를 1로 고정하고 공유 읽기 전용 쇼케이스 딜 하나를 시드합니다. 연습 실행은 `learners` 1~8로 번호가 붙은 학습자별 계정과 학습자별 독립 딜 복사본(`{idPrefix}-l<nn>-...`, 예: `trn-bf-p4-l01-opportunity`)을 만들며, 멤버십은 각 학습자의 복사본에만 한정됩니다(교차 학습자 접근 없음). 제거·재적용·초기화는 모든 복사본을 정리합니다. 훈련 프로필 차단은 구현되었습니다(스케줄러 틱·작업은 `training_profile_skipped` 반환, 외부 연동은 `training_blocked`로 자동 차단, 시작 시 설정된 연동 환경 변수 이름만 경고). 캡처 파이프라인은 `--scenario`, `--locale`, `--out-dir`, `--manifest`, `--metadata-out`, 반복 가능한 `--actor`를 지원하며, 훈련 엔진을 통해 시나리오를 시드하고 시나리오 페르소나 계정(기본 `analyst`→`lead`, `admin`→훈련 관리자)으로 로그인하며 항목별·매니페스트 수준 `locales` 메타데이터를 적용하고 기존 기본값을 유지합니다. 훈련 캡처 매니페스트는 `training/captures/`에 있습니다. UI 카탈로그는 현재 한국어와 영어만 지원하며(`ja` UI 로케일 비활성) 시나리오 서술은 아직 `localized_content`에 시드되지 않았습니다. 일부 간접 저수준 표면은 보호되지 않으므로 수동 격리를 심층 방어로 계속 권장합니다([setup.md](setup.md) 참조).
 
 ## 1. 배포 프로필과 전용 데이터베이스
 
@@ -77,7 +77,7 @@ BUN_OPTIONS="--preload ./lib/http-timeout-preload.cjs" bun --bun next dev -H 127
 
 - **학습자 계정**은 CSPRNG 임시 비밀번호와 `must_change_password = 1`, 적용 요청 로케일에서 온 `preferred_locale`로 `pending` → `active` 상태로 생성됩니다. 멤버십은 `need_to_know_basis = 'training scenario <scenario_id>/<run_seq>'`를 쓰며 리드 페르소나는 `project_role`이 `lead`, 나머지는 `member`입니다. 두 리뷰어 페르소나는 해당 사람 역할 부여도 받습니다. 훈련 관리자는 프로젝트 멤버십이나 부여를 받지 않습니다.
 - **기존 시드 픽스처 계정** — `demo-seed`(작성자), `demo-entity-reviewer`(`entity-ic-reviewer`), `demo-group-reviewer`(`group-ic-reviewer`), `demo-admin` — 은 비활성·로그인 불가·사용할 수 없는 비밀번호 해시로 생성 또는 재사용되며 훈련 소유 시스템 픽스처로 기록됩니다. 기존 결정적 시드가 쓰며 페르소나가 아니므로 자격 증명이 발급되지 않습니다.
-- **쇼케이스 실행은 `learners`를 1로 고정합니다.** 페르소나 세트 하나가 시나리오마다 공유 쇼케이스 딜 하나를 담당하며, 이 슬라이스에는 학습자별 딜 복사본이나 코호트 계정이 없습니다. 시나리오 ID마다 활성 실행 하나가 부분 고유 인덱스로 강제됩니다. 브라운필드와 그린필드는 독립 시나리오입니다.
+- **쇼케이스 실행은 `learners`를 1로 고정합니다.** 페르소나 세트 하나가 시나리오마다 공유 쇼케이스 딜 하나(관례상 읽기 전용)를 담당합니다. 연습 실행은 `learners` 1~8을 받아 번호 페르소나 세트와 학습자별 독립 딜 복사본(`{idPrefix}-l<nn>-...`, 예: `trn-bf-p4-l01-opportunity`, `trn-bf-p4-l01-project`)을 시드합니다. 각 학습자 페르소나는 자기 복사본의 멤버만 되므로 교차 학습자 접근이 없습니다. 코호트는 제외되었습니다. 시나리오 ID마다 활성 실행 하나가 부분 고유 인덱스로 강제됩니다. 브라운필드와 그린필드는 독립 시나리오입니다.
 - **자격 증명 보안.** 임시 비밀번호는 CSPRNG로 생성되어 `Cache-Control: no-store` 응답으로 한 번만 반환되며 데이터베이스(해시만 저장), 감사 로그, 원장, 로그, 오류 메시지에 기록되지 않습니다. 자격 증명 대화상자는 복사와 클라이언트 측 CSV 다운로드를 지원하며 브라우저 영구 저장소에 아무것도 쓰지 않습니다. CSV 파일 이름은 `training-<scenario>-run-<seq>-credentials.csv`입니다.
 - **재적용·초기화·제거의 계정 수명주기.** 재적용이나 초기화는 비활성 계정을 다시 활성화하고 학습자·관리자 6개 계정 모두에 새 임시 비밀번호를 발급하며, 기존 세션을 해지하고 빠진 멤버십·부여를 다시 발급합니다. 훈련 관리자 비밀번호는 적용·초기화마다 회전하므로 이전 `trn-{scenario}-admin` 비밀번호는 무효입니다 — 자격 증명 대화상자가 이를 알립니다. 제거는 활성 사람 역할 부여와 프로젝트 멤버십을 먼저 해지(`revoked_retained`)하고 세션·API 토큰·OAuth 코드·공유 링크를 해지한 뒤 모든 계정을 비활성화합니다(계정은 하드 삭제되지 않고 이력이 남습니다). 다른 활성 실행이 소유한 픽스처 계정은 이 실행의 제거로 비활성화되지 않습니다.
 
@@ -86,11 +86,11 @@ BUN_OPTIONS="--preload ./lib/http-timeout-preload.cjs" bun --bun next dev -H 127
 - **계획 차단 요인**(하나라도 있으면 적용 비활성): `training_profile_required`, `locale_not_registered`(요청 로케일에 활성 `md_locale` 행 없음), `scenario_already_active`, `account_collision`(계획 계정 ID가 이미 비훈련 계정으로 존재), 잘못된 `learners`(1~8 정수여야 하며 쇼케이스는 1로 강제). 경고는 활성 실행보다 새 카탈로그 버전을 알립니다.
 - **계획 해시.** 적용은 계획 요청이 돌려준 `plan_hash`를 보내야 합니다. 그 사이 데이터베이스나 요청이 바뀌면 `409 plan_stale`을 반환하므로 계획을 다시 계산합니다. 계획 행 수는 이전 실행의 `counts_json`에서 가져오며 첫 적용에는 행 수 미리보기가 없습니다. `localized_rows`는 현재 항상 `0`입니다.
 - **작업 전 백업.** 적용·제거·초기화는 변경 전에 `scripts/co-newbiz/backup.ts`(WAL 체크포인트 + 파일 복사 + 행 수 매니페스트)로 `CO_NEWBIZ_BACKUP_DIR`에 백업을 만듭니다. 백업 실패는 `500 backup_failed`로 변경 없이 중단됩니다. 백업 파일 경로는 실행의 `backup_ref`에 저장되어 카드와 자격 증명 대화상자에 표시됩니다.
-- **적용 트랜잭션.** 적용은 `BEGIN IMMEDIATE` 트랜잭션 하나를 열고 `training_scenario_run` 행을 삽입(`run_seq` 할당)한 뒤 계정을 생성·초기화합니다. 기존 결정적 시드 함수로 시드하면서 임시 소유 트리거가 삽입·수정된 모든 행을 `pk_json`, 정규 `row_ref`, `disposition = 'active'`와 함께 `training_scenario_owned_row`에 기록하고, 이어서 멤버십과 사람 역할을 부여한 뒤 캡처 트리거를 제거합니다. 트랜잭션 안에서 검증을 실행합니다: 기회·프로젝트 캐리어의 프로세스 평가(모든 단계 완료 또는 건너뜀, 현재 단계 없음, 차단 요인 없음), 기대 관문 상태, 캐리어 행 존재, 브라운필드의 보조 중단 기회, 필수 원장 표 비어 있지 않음(`gate_decision`, `gate_decision_snapshot`, `approval_chain`, `project_member`, `app_user_human_role`, `route_decision`, `business_case_model`, `process_run`), 계정 상태·역할·로케일·멤버십·부여, `PRAGMA foreign_key_check` 빈 결과. 실패하면 롤백하고 `training.scenario.apply_failed` 감사 행을 남기며, 응답은 `422 verification_failed`(문제 목록 포함) 또는 `500 apply_failed`입니다.
+- **적용 트랜잭션.** 적용은 `BEGIN IMMEDIATE` 트랜잭션 하나를 열고 `training_scenario_run` 행을 삽입(`run_seq` 할당)한 뒤 계정을 생성·초기화합니다. 기존 결정적 시드 함수로 시드하면서 임시 소유 트리거가 삽입·수정된 모든 행을 `pk_json`, 정규 `row_ref`, `disposition = 'active'`와 함께 `training_scenario_owned_row`에 기록하고, 이어서 멤버십과 사람 역할을 부여한 뒤 캡처 트리거를 제거합니다. 트랜잭션 안에서 모든 딜 복사본(쇼케이스 1개, 연습 `l01..lNN`)을 검증합니다: 기회·프로젝트 캐리어의 프로세스 평가(쇼케이스는 모든 단계 완료 또는 건너뜀·현재 단계 없음·차단 요인 없음), 복사본별 기대 관문 상태와 캐리어 행, 브라운필드의 보조 중단 기회, 필수 원장 표 비어 있지 않음(`gate_decision`, `gate_decision_snapshot`, `approval_chain`, `project_member`, `app_user_human_role`, `route_decision`, `business_case_model`, `process_run`), 교차 학습자 멤버십 배제를 포함한 계정 상태·역할·로케일·멤버십·부여, `PRAGMA foreign_key_check` 빈 결과. 응답의 `deal_copies`는 검증된 각 복사본을 나열합니다. 실패하면 롤백하고 `training.scenario.apply_failed` 감사 행을 남기며, 응답은 `422 verification_failed`(문제 목록 포함) 또는 `500 apply_failed`입니다.
 - **제거 트랜잭션.** 제거는 접근 행(`project_member`, `app_user_human_role`, `insider_list`)을 먼저 해지하고 `revoked_retained`로 표시합니다. 세션·토큰·OAuth 코드·공유 링크를 해지하고 계정을 비활성화하며, 캐리어 `md_project`를 톰스톤 처리합니다. 보호 표(무조건 `BEFORE DELETE` 트리거 표와 명시적 보호 목록 — 감사, 관문 결정·스냅샷, waiver, 조건, 아카이브 등)와 그 FK 부모는 `immutable_retained`로 잔존 집합을 계산합니다. 가변 소유 행을 자식 우선으로 삭제하며 각 삭제가 정확히 1행에 영향을 주는지 확인합니다. 원장 disposition을 갱신하고 실행을 `removed`와 `retained_json`으로 표시한 뒤 `PRAGMA foreign_key_check`를 확인하고 `training.scenario.remove`를 감사합니다. 이미 제거된 실행에 대한 제거는 새 감사 행 없이 멱등 무동작(`noop: true`)입니다.
 - **초기화 트랜잭션.** 초기화는 백업 하나와 함께 한 트랜잭션에서 제거와 적용을 수행합니다. 새 실행은 다음 `run_seq`와 `replaces_run_id = 이전 실행 id`를 받습니다. 어느 단계든 실패하면 트랜잭션 전체가 롤백되어 기존 실행이 활성으로 남습니다. 초기화는 제거 요약과 새 실행 및 일회용 자격 증명을 반환합니다.
 - **감사 작업.** `training.scenario.apply`, `training.scenario.apply_failed`, `training.scenario.remove`, `training.scenario.remove_failed`, `training.scenario.reset`, `training.scenario.reset_failed`, `training.reauth_failed`와 기존 계정 작업(`account_create`, `account_approve`, `account_enable`, `password_reset`, `account_disable`, `membership_grant`, `membership_revoke`, `grant.issue`, `grant.revoke`)이 남습니다. 시드된 사람 행위에 대한 적용 관리자 감사 귀속 재작성은 아직 남아 있으며, 현재 시드 행은 기존 시드 픽스처 행위자를 기록합니다.
-- **출처와 KPI 제외.** 적용 중 삽입·수정된 모든 행(관문 결정, 스냅샷, 승인, 멤버십, 부여, 진출 결정, 사업성 사례, 위원회 세션 포함)은 원장 소유입니다. Gate-integrity KPI는 원장 표가 있을 때 공유 `row_ref` SQL 조건을 통해 원장 소유 행을 제외합니다. 업무 API의 `seeded` 플래그와 UI "Seeded(트레이닝 시나리오)" 배지 반영은 아직 예정이며, `isSeededRow` 헬퍼는 `lib/training/row-ref.ts`에 있습니다.
+- **출처와 KPI 제외.** 적용 중 삽입·수정된 모든 행(관문 결정, 스냅샷, 승인, 멤버십, 부여, 진출 결정, 사업성 사례, 위원회 세션 포함)은 원장 소유입니다. Gate-integrity KPI는 원장 표가 있을 때 공유 `row_ref` SQL 조건을 통해 원장 소유 행을 제외합니다. 시드 감사는 적용 관리자와 `<run_id>:` 대상 접두사를 쓰는 `training.seed.<원본>`으로 귀속되며 Seeded 배지는 관문·위원회·waiver·DD 화면에 연결되었습니다.
 - **고정 ID 재사용.** 현재 시드는 고정 ID(`demo-s1-s12-*`, `demo-gf-*`)를 씁니다. 제거 후 재적용·초기화에서는 이전에 제거된 실행의 잔존 원장 행을 새 실행으로 복사하고 톰스톤 처리된 `md_project`를 복원하므로, 이전 실행의 불변 잔존 행이 중복 생성되지 않고 재사용됩니다. 실행 범위 ID(`trn-<track>-r<seq>...`)는 아직 구현되지 않은 설계 목표입니다.
 
 ## 5. 백업, 복원, 롤백
@@ -111,7 +111,7 @@ BUN_OPTIONS="--preload ./lib/http-timeout-preload.cjs" bun --bun next dev -H 127
 | `403 reauth_failed` | 현재 관리자 비밀번호가 틀림 | 현재 관리자 비밀번호를 다시 입력합니다. 예상치 못한 실패라면 `training.reauth_failed` 감사 행을 확인합니다. |
 | `429 reauth_rate_limited` | 이 관리자가 15분 안에 재인증에 5회 실패 | 재시도 창을 기다리거나(인메모리 카운터는 서버 재시작 시 초기화) 다른 관리자로 작업합니다. |
 | `400 confirmation_mismatch` / `400 plan_hash_required` / `400 invalid_request` / `400 invalid_learners` | 입력한 시나리오 ID 불일치, 계획 해시 누락, 잘못된 본문·learners | 시나리오 ID를 정확히 입력하고 먼저 계획을 계산하며 learners는 1~8(쇼케이스는 1)로 보냅니다. |
-| `404 scenario_not_found` / `404 run_not_found` | 알 수 없는 시나리오 ID 또는 실행 ID | 현재 카탈로그에는 `bf-s1-s12`, `gf-s1-s12`와 구현된 연습 체크포인트 4개(`bf-practice-s4`, `bf-practice-s11`, `gf-practice-s4`, `gf-practice-s11`)가 있습니다. |
+| `404 scenario_not_found` / `404 run_not_found` | 알 수 없는 시나리오 ID 또는 실행 ID | 현재 카탈로그에는 `bf-s1-s12`, `gf-s1-s12`와 연습 체크포인트 7개(`bf-practice-s4`, `bf-practice-s8`, `bf-practice-s11`, `gf-practice-s4`, `gf-practice-s5`, `gf-practice-s8`, `gf-practice-s11`)가 있습니다. |
 | `400 locale_not_registered` | 요청 로케일에 활성 `md_locale` 행이 없음 | `ko` 또는 `en`을 사용합니다. 일본어(`ja`)는 예정된 다국어 레지스트리·`md_locale` 행이 필요하며 이 슬라이스의 활성 UI 로케일이 아닙니다. |
 | `409 account_collision` | 계획된 `trn-...` ID나 기존 픽스처 ID가 비훈련 계정으로 존재 | `/admin/users`를 확인합니다. 적용을 강제하려고 실제 계정을 덮어쓰거나 이름을 바꾸지 않습니다. 새 전용 훈련 데이터베이스를 쓰거나 훈련 절차 밖에서 충돌을 해소합니다. |
 | `409 run_not_active` | 시나리오·실행에 활성 실행이 없음(또는 제거된 실행에 초기화 호출) | 카드 상태와 실행 이력을 확인합니다. 이미 제거된 실행에 대한 제거는 오류가 아니라 무동작입니다. |
@@ -142,14 +142,14 @@ BUN_OPTIONS="--preload ./lib/http-timeout-preload.cjs" bun --bun next dev -H 127
 
 ## 8. 현재 한계와 예정 설계 단계
 
-- **연습 범위.** `bf-practice-s4`, `bf-practice-s11`, `gf-practice-s4`, `gf-practice-s11`을 `learners` 1~8과 번호 학습자별 계정(`-01`..`-NN`)으로 사용할 수 있습니다. 학습자별 딜 복사본과 코호트는 미구현이며 연습 실행당 하나의 시나리오 접두사 딜 복사본을 번호 계정이 공유합니다. `bf-practice-s8`, `gf-practice-s5`, `gf-practice-s8`는 예정이고 쇼케이스 `learners`는 1로 고정됩니다.
+- **연습 범위.** `bf-practice-s4`, `bf-practice-s8`, `bf-practice-s11`, `gf-practice-s4`, `gf-practice-s5`, `gf-practice-s8`, `gf-practice-s11`을 `learners` 1~8, 번호 학습자별 계정(`-01`..`-NN`), 학습자별 독립 딜 복사본(`{idPrefix}-l<nn>-...`)과 함께 사용할 수 있으며 멤버십은 학습자별로 한정됩니다(교차 학습자 접근 없음). 코호트는 미구현이고 쇼케이스 `learners`는 1로 고정됩니다.
 - **현지화된 시나리오 콘텐츠와 일본어 런타임.** 시나리오 서술은 `localized_content`에 시드되지 않았고(`localized_rows: 0`), `app/web-next/locales/`의 UI 카탈로그는 `ko`와 `en`만 있습니다(`ja` 카탈로그 없음, `app/web-next/i18n/locales.json`은 `ko`·`en` 등록). 시나리오 제목 메타데이터에는 `ja` 문자열이 있지만 활성 UI에 일본어 로케일이 없습니다. 이 디렉터리의 일본어 훈련 문서는 목표 콘텐츠이며, 일본어 런타임·위키·보고서/내보내기·알림 전면 현지화는 다국어 설계 PR(ADR-0236/ADR-0237)에서 진행 예정입니다. `md_locale`에 `ja` 행이 생기기 전까지 `locale=ja` 적용은 차단됩니다.
 - **훈련 프로필 차단 구현됨, 간접 표면 잔존.** 스케줄러 틱과 작업 실행은 부작용 전에 `training_profile_skipped`를 반환하고, 외부 연동 클라이언트(LLM, OTel, 웹 리서치/검색/가져오기, DART, 공공데이터 수집기, 알림 이메일·웹훅)는 `training_blocked`로 자동 차단(fail closed)되며, 시작 시 설정된 연동 환경 변수 이름만 경고합니다. 직접 작업 핸들러 호출, 레거시 `watch-run.ts`, 저수준 기본값 같은 일부 간접 저수준 표면은 보호되지 않으므로 7절의 수동 격리를 심층 방어로 계속 권장합니다.
 - **시드 출처.** 원장 소유권과 gate-integrity KPI 제외는 구현되었습니다. 시드 행위에 대한 적용 관리자 감사 귀속 재작성은 아직 남아 있고(현재 `demo-seed` 같은 기존 시드 픽스처 행위자가 기록됨), 업무 API `seeded` 플래그와 UI "Seeded" 배지도 연결되지 않았습니다.
-- **위키 훈련 페이지와 투영.** `docs/training/**`는 아직 `/wiki/training/<locale>/...`로 투영되지 않았고, `docs/wiki`에 훈련 위키 페이지가 없으며 위키 현지화도 구현되지 않았습니다(기존 위키는 한국어 전용). 관리자 페이지는 인앱 링크 대신 `docs/training/`을 텍스트로 안내합니다.
+- **위키 훈련 페이지와 투영.** `docs/training/**`는 `scripts/co-newbiz/sync-training-docs-projection.ts`로 `/wiki/training/<locale>/...`에 투영되고 관리자 페이지는 해당 경로로 연결합니다. 일반 사용 안내서의 훈련 전용 위키 페이지와 위키 현지화는 미구현입니다(기존 위키는 한국어 전용).
 - **고정 ID 재시드.** 시드는 실행 범위 `trn-<track>-r<seq>` ID가 아니라 고정 ID(`demo-s1-s12-*`, `demo-gf-*`)를 씁니다. 재적용·초기화는 이전 제거 실행의 잔존 원장 행을 복사하고 톰스톤 처리된 프로젝트를 복원하므로, 이전 실행의 불변 행이 실행별로 격리되지 않고 재사용됩니다.
 - **예외 모듈과 위원회.** 브라운필드는 보조 중단 기회(`demo-s1-s12-killed-opportunity`), 본 체인의 GO 전 HOLD, waiver, 해제된 선행 조건, 시드된 위원회 세션 3개(재개된 두 회차 회의 하나를 포함한 S4 진출방식 결정 2개, S7 대상 롱리스트·숏리스트 1개)를 포함합니다. 그린필드는 위원회 세션과 별도 예외 딜을 시드하지 않습니다. 설계의 전체 예외 모듈 카탈로그는 아직 구현되지 않았습니다.
-- **훈련 캡처 파이프라인.** 시나리오·로케일 매개변수 캡처 스크립트와 훈련 캡처 매니페스트는 이 슬라이스에 없으며, 트랙 문서의 캡처 ID는 설계 목표입니다.
+- **훈련 캡처 파이프라인.** `scripts/co-newbiz/manual-capture.ts`와 `capture-training.ts`가 `--scenario`, `--locale ko|en|ja`, `--only`, `--out-dir`, `--manifest`, `--metadata-out`, 반복 가능한 `--actor <actor>=<persona>`를 지원합니다. 시나리오 캡처는 훈련 엔진을 통해 시드되고 시나리오 페르소나 계정(기본 `analyst`→`lead`, `admin`→훈련 관리자, `password-change`→`lead`; `--actor`로 설정 가능)으로 로그인하며 항목별 `locales` 또는 매니페스트 수준 `locales.<locale>.captures` 재정의로 로케일 메타데이터를 해석합니다. 기존 기본값(`docs/wiki/ko`, `ko-KR`, 쇼케이스 체인 2개, 하네스 분석가·관리자)은 유지됩니다. 훈련 매니페스트는 `training/captures/`에 있으며(`bf-practice-s4`, `gf-practice-s5`), 기존 `docs/wiki/ko/capture-manifest.json`도 계속 지원됩니다.
 - **적용 후 쓰기는 원장 소유가 아님.** 소유 트리거는 적용 커밋 뒤 제거됩니다. 적용 후 학습자가 쇼케이스 데이터를 수정하면 소유 원장 밖이므로 제거로 정리되지 않습니다. 쇼케이스 데이터는 읽기 전용으로 다루고 세션 사이에 초기화하거나 데이터베이스를 복원합니다.
 
 ## 9. 관련 문서

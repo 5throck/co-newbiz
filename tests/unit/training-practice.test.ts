@@ -1,8 +1,8 @@
-// @version 1.0.0
+// @version 1.1.0
 // Practice checkpoint scenarios: catalog, numbered per-learner accounts,
-// scenario deal namespace isolation, apply/remove/re-apply and reset (temp DB,
-// training profile, offline). Per-learner deal copies remain a documented gap
-// (one scenario-prefixed deal copy shared per practice run; accounts isolated).
+// per-learner independent deal copies (memberships scoped, no cross-learner
+// access), scenario deal namespace isolation, apply/remove/re-apply and reset
+// for the S4/S5/S8/S11 checkpoints (temp DB, training profile, offline).
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -27,6 +27,7 @@ process.env.WEB_SEARCH_DDG_ENABLED = "false";
 const { resetDb, getDb } = await import("../../db/client.ts");
 const { runMigrations } = await import("../../db/migrate.ts");
 const { evaluateProcess } = await import("../../app/web-next/lib/process-flow.ts");
+const { getProjectIfVisible } = await import("../../db/repositories/project.repository.ts");
 const { computeTrainingPlan } = await import("../../app/web-next/lib/training/plan.ts");
 const { applyTrainingScenario, removeTrainingScenario, resetTrainingScenario } = await import(
   "../../app/web-next/lib/training/engine.ts"
@@ -60,16 +61,52 @@ afterAll(() => {
   if (existsSync(DIR)) rmSync(DIR, { recursive: true, force: true });
 });
 
+function expectCopyIsolation(scenarioId: string, prefix: string, learners: number): void {
+  const learnerPersonas = ["lead", "analyst", "viewer", "entity-reviewer", "group-reviewer"];
+  for (let nn = 1; nn <= learners; nn++) {
+    const pad = String(nn).padStart(2, "0");
+    const ownProject = `${prefix}-l${pad}-project`;
+    const ownOpp = `${prefix}-l${pad}-opportunity`;
+    expect(db.query("SELECT 1 FROM md_project WHERE id = ?").get(ownProject)).toBeTruthy();
+    expect(db.query("SELECT 1 FROM opportunity WHERE id = ?").get(ownOpp)).toBeTruthy();
+    for (const persona of learnerPersonas) {
+      const userId = `trn-${scenarioId}-${persona}-${pad}`;
+      const owned = db
+        .query("SELECT project_role FROM project_member WHERE project_id = ? AND user_id = ? AND revoked_at IS NULL")
+        .get(ownProject, userId) as { project_role: string } | null;
+      expect(owned, `${userId} membership on ${ownProject}`).toBeTruthy();
+      expect(owned?.project_role).toBe(persona === "lead" ? "lead" : "member");
+      for (let other = 1; other <= learners; other++) {
+        if (other === nn) continue;
+        const otherProject = `${prefix}-l${String(other).padStart(2, "0")}-project`;
+        const cross = db
+          .query("SELECT 1 FROM project_member WHERE project_id = ? AND user_id = ? AND revoked_at IS NULL")
+          .get(otherProject, userId);
+        expect(cross, `${userId} must not access ${otherProject}`).toBeNull();
+      }
+    }
+  }
+  if (learners >= 2) {
+    expect(getProjectIfVisible(`trn-${scenarioId}-lead-01`, `${prefix}-l01-project`)).toBeTruthy();
+    expect(getProjectIfVisible(`trn-${scenarioId}-lead-01`, `${prefix}-l02-project`)).toBeNull();
+    expect(getProjectIfVisible(`trn-${scenarioId}-lead-02`, `${prefix}-l02-project`)).toBeTruthy();
+    expect(getProjectIfVisible(`trn-${scenarioId}-lead-02`, `${prefix}-l01-project`)).toBeNull();
+  }
+}
+
 describe("practice checkpoint scenarios", () => {
-  test("catalog exposes showcase + practice checkpoints with distinct idPrefix", () => {
+  test("catalog exposes showcase + all seven practice checkpoints with distinct idPrefix", () => {
     const defs = listScenarioDefs();
     const ids = defs.map((d) => d.id);
     for (const id of [
       "bf-s1-s12",
       "gf-s1-s12",
       "bf-practice-s4",
+      "bf-practice-s8",
       "bf-practice-s11",
       "gf-practice-s4",
+      "gf-practice-s5",
+      "gf-practice-s8",
       "gf-practice-s11",
     ]) {
       expect(ids).toContain(id);
@@ -78,15 +115,28 @@ describe("practice checkpoint scenarios", () => {
     expect(bf4.mode).toBe("practice");
     expect(bf4.checkpoint).toBe("S4");
     expect(bf4.idPrefix).toBe("trn-bf-p4");
+    const bf8 = defs.find((d) => d.id === "bf-practice-s8")!;
+    expect(bf8.checkpoint).toBe("S8");
+    expect(bf8.idPrefix).toBe("trn-bf-p8");
+    expect(bf8.expectedGates.opportunity).toEqual({ screening: "go", pre_fs: "go", target_screening: "go" });
+    expect(bf8.expectedGates.project).toEqual({});
     const gf4 = defs.find((d) => d.id === "gf-practice-s4")!;
     expect(gf4.track).toBe("greenfield");
     expect(gf4.idPrefix).toBe("trn-gf-p4");
+    const gf5 = defs.find((d) => d.id === "gf-practice-s5")!;
+    expect(gf5.checkpoint).toBe("S5");
+    expect(gf5.idPrefix).toBe("trn-gf-p5");
+    expect(gf5.expectedGates.opportunity).toEqual({ screening: "go" });
+    const gf8 = defs.find((d) => d.id === "gf-practice-s8")!;
+    expect(gf8.checkpoint).toBe("S8");
+    expect(gf8.idPrefix).toBe("trn-gf-p8");
+    expect(gf8.expectedGates.opportunity).toEqual({ screening: "go", pre_fs: "go" });
     const bf11 = defs.find((d) => d.id === "bf-practice-s11")!;
     expect(bf11.checkpoint).toBe("S11");
     expect(bf11.idPrefix).toBe("trn-bf-p11");
   });
 
-  test("bf-practice-s4: plan/apply with 2 learners, isolated accounts + deal namespace, no S4 decision", async () => {
+  test("bf-practice-s4: 2 learners get independent deal copies, isolated accounts, remove/re-apply/reset", async () => {
     const plan = computeTrainingPlan(db, { scenarioId: "bf-practice-s4", locale: "ko", learners: 2 });
     expect(plan.allowed).toBe(true);
     expect(plan.learners).toBe(2);
@@ -127,15 +177,22 @@ describe("practice checkpoint scenarios", () => {
     expect(new Set(res.credentials.map((c) => c.temporary_password)).size).toBe(11);
     expect(res.credentials.map((c) => c.user_id)).toContain("trn-bf-practice-s4-lead-02");
     expect(res.credentials.map((c) => c.user_id)).not.toContain("trn-bf-practice-s4-lead");
+    expect(res.verification.deal_copies).toEqual([
+      { learner_no: 1, opportunity_id: "trn-bf-p4-l01-opportunity", project_id: "trn-bf-p4-l01-project" },
+      { learner_no: 2, opportunity_id: "trn-bf-p4-l02-opportunity", project_id: "trn-bf-p4-l02-project" },
+    ]);
 
-    // Scenario-prefixed deal namespace: opportunity exists, no S4/project artifacts yet.
-    expect(db.query("SELECT 1 FROM opportunity WHERE id = ?").get("trn-bf-p4-opportunity")).toBeTruthy();
-    expect(db.query("SELECT 1 FROM opportunity WHERE id = ?").get("demo-s1-s12-opportunity")).toBeNull();
-    expect(db.query("SELECT 1 FROM md_project WHERE id = ?").get("trn-bf-p4-project")).toBeTruthy();
-    expect(db.query("SELECT 1 FROM route_decision WHERE opportunity_id = ?").get("trn-bf-p4-opportunity")).toBeNull();
-    const opp = evaluateProcess({ type: "opportunity", id: "trn-bf-p4-opportunity" });
-    expect(opp.track).toBeNull(); // route decision is the open S4 learner act
-    expect(opp.gateStatus).toEqual({});
+    // Scenario-prefixed per-learner deal namespaces: two independent copies, no shared base copy.
+    expect(db.query("SELECT 1 FROM opportunity WHERE id = ?").get("trn-bf-p4-opportunity")).toBeNull();
+    expectCopyIsolation("bf-practice-s4", "trn-bf-p4", 2);
+    for (const pad of ["01", "02"]) {
+      expect(
+        db.query("SELECT 1 FROM route_decision WHERE opportunity_id = ?").get(`trn-bf-p4-l${pad}-opportunity`),
+      ).toBeNull();
+      const opp = evaluateProcess({ type: "opportunity", id: `trn-bf-p4-l${pad}-opportunity` });
+      expect(opp.track).toBeNull(); // route decision is the open S4 learner act
+      expect(opp.gateStatus).toEqual({});
+    }
     expect(res.verification.opportunity_gate_status).toEqual({});
 
     // Numbered account rows are isolated per learner; credentials are never stored.
@@ -170,13 +227,13 @@ describe("practice checkpoint scenarios", () => {
     });
     expect(gfRes.run.track).toBe("greenfield");
     expect(gfRes.credentials).toHaveLength(6);
-    expect(db.query("SELECT 1 FROM opportunity WHERE id = ?").get("trn-gf-p4-opportunity")).toBeTruthy();
-    expect(evaluateProcess({ type: "opportunity", id: "trn-gf-p4-opportunity" }).gateStatus).toEqual({});
+    expect(db.query("SELECT 1 FROM opportunity WHERE id = ?").get("trn-gf-p4-l01-opportunity")).toBeTruthy();
+    expect(evaluateProcess({ type: "opportunity", id: "trn-gf-p4-l01-opportunity" }).gateStatus).toEqual({});
     const gfRemove = removeTrainingScenario({ runId: gfRes.run_id, actor: ACTOR });
     expect(gfRemove.status).toBe("removed");
-    expect(evaluateProcess({ type: "opportunity", id: "trn-bf-p4-opportunity" }).gateStatus).toEqual({});
+    expect(evaluateProcess({ type: "opportunity", id: "trn-bf-p4-l01-opportunity" }).gateStatus).toEqual({});
 
-    // Remove, then re-apply: accounts are reset (not created), retained rows reused without collision.
+    // Remove, then re-apply: accounts are reset (not created), retained rows reused, copies rebuilt.
     const rem = removeTrainingScenario({ runId: res.run_id, actor: ACTOR });
     expect(rem.status).toBe("removed");
     expect(rem.accounts_disabled.length).toBe(11);
@@ -190,6 +247,11 @@ describe("practice checkpoint scenarios", () => {
     ).toBe("disabled");
     expect(
       n("SELECT COUNT(*) n FROM app_user_human_role WHERE user_id LIKE 'trn-bf-practice-s4-%' AND revoked_at IS NULL"),
+    ).toBe(0);
+    expect(
+      n(
+        "SELECT COUNT(*) n FROM project_member WHERE project_id IN ('trn-bf-p4-l01-project','trn-bf-p4-l02-project') AND revoked_at IS NULL",
+      ),
     ).toBe(0);
 
     const replan = computeTrainingPlan(db, { scenarioId: "bf-practice-s4", locale: "ko", learners: 2 });
@@ -213,6 +275,7 @@ describe("practice checkpoint scenarios", () => {
         }
       ).status,
     ).toBe("active");
+    expectCopyIsolation("bf-practice-s4", "trn-bf-p4", 2);
 
     // Reset replaces atomically with a new run and applies the requested locale to accounts.
     const reset = await resetTrainingScenario({ runId: again.run_id, actor: ACTOR, locale: "en", learners: 2 });
@@ -227,10 +290,163 @@ describe("practice checkpoint scenarios", () => {
         }
       ).preferred_locale,
     ).toBe("en");
+    expectCopyIsolation("bf-practice-s4", "trn-bf-p4", 2);
     const finalRemove = removeTrainingScenario({ runId: reset.run_id, actor: ACTOR });
     expect(finalRemove.status).toBe("removed");
     expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
-  }, 240_000);
+  }, 300_000);
+
+  test("gf-practice-s5: 3 learners isolated, screening gate GO, S5 assessment open; remove/re-apply", async () => {
+    const plan = computeTrainingPlan(db, { scenarioId: "gf-practice-s5", locale: "ko", learners: 3 });
+    expect(plan.allowed).toBe(true);
+    const res = await applyTrainingScenario({
+      scenarioId: "gf-practice-s5",
+      actor: ACTOR,
+      learners: 3,
+      locale: "ko",
+      planHash: plan.plan_hash,
+    });
+    expect(res.run.checkpoint).toBe("S5");
+    expect(res.run.learners).toBe(3);
+    expect(res.credentials).toHaveLength(16); // 5 personas x 3 learners + admin
+    expect(res.verification.deal_copies).toHaveLength(3);
+    expectCopyIsolation("gf-practice-s5", "trn-gf-p5", 3);
+    for (const pad of ["01", "02", "03"]) {
+      const oppId = `trn-gf-p5-l${pad}-opportunity`;
+      const opp = evaluateProcess({ type: "opportunity", id: oppId });
+      expect(opp.gateStatus).toEqual({ screening: "go" });
+      expect(opp.track).toBe("greenfield");
+      expect(opp.currentStage).toBe("S5");
+      expect(db.query("SELECT 1 FROM route_decision WHERE opportunity_id = ?").get(oppId)).toBeTruthy();
+      expect(db.query("SELECT 1 FROM greenfield_assessment WHERE opportunity_id = ?").get(oppId)).toBeNull();
+    }
+    expect(res.verification.opportunity_gate_status).toEqual({ screening: "go" });
+    expect(res.verification.project_gate_status).toEqual({});
+    expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
+
+    // Remove, then re-apply with fewer learners: stale third copy stays tombstoned and inactive.
+    const rem = removeTrainingScenario({ runId: res.run_id, actor: ACTOR });
+    expect(rem.status).toBe("removed");
+    expect(rem.fk_violations).toBe(0);
+    expect(
+      (
+        db.query("SELECT deleted_at FROM md_project WHERE id = ?").get("trn-gf-p5-l03-project") as {
+          deleted_at: string | null;
+        }
+      ).deleted_at,
+    ).toBeTruthy();
+    const replan = computeTrainingPlan(db, { scenarioId: "gf-practice-s5", locale: "ko", learners: 2 });
+    expect(replan.allowed).toBe(true);
+    const again = await applyTrainingScenario({
+      scenarioId: "gf-practice-s5",
+      actor: ACTOR,
+      learners: 2,
+      locale: "ko",
+      planHash: replan.plan_hash,
+    });
+    expect(again.run.replaces_run_id).toBe(res.run_id);
+    expect(again.verification.deal_copies).toHaveLength(2);
+    expectCopyIsolation("gf-practice-s5", "trn-gf-p5", 2);
+    expect(
+      n("SELECT COUNT(*) n FROM project_member WHERE project_id = 'trn-gf-p5-l03-project' AND revoked_at IS NULL"),
+    ).toBe(0);
+    // Historical immutable rows for the dropped copy may remain retained; it is inactive.
+    expect(
+      (
+        db.query("SELECT deleted_at FROM md_project WHERE id = ?").get("trn-gf-p5-l03-project") as {
+          deleted_at: string | null;
+        }
+      ).deleted_at,
+    ).toBeTruthy();
+    expect(
+      (
+        db.query("SELECT status FROM app_user WHERE user_id = ?").get("trn-gf-practice-s5-lead-03") as {
+          status: string;
+        }
+      ).status,
+    ).toBe("disabled");
+    const rem2 = removeTrainingScenario({ runId: again.run_id, actor: ACTOR });
+    expect(rem2.status).toBe("removed");
+    expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
+  }, 300_000);
+
+  test("bf-practice-s8: gates through target_screening GO, project gates open, WACC unconfirmed, selection/adoption open", async () => {
+    const plan = computeTrainingPlan(db, { scenarioId: "bf-practice-s8", locale: "ko", learners: 2 });
+    expect(plan.allowed).toBe(true);
+    const res = await applyTrainingScenario({
+      scenarioId: "bf-practice-s8",
+      actor: ACTOR,
+      learners: 2,
+      locale: "ko",
+      planHash: plan.plan_hash,
+    });
+    expect(res.run.checkpoint).toBe("S8");
+    expect(res.verification.deal_copies).toHaveLength(2);
+    expectCopyIsolation("bf-practice-s8", "trn-bf-p8", 2);
+    for (const pad of ["01", "02"]) {
+      const oppId = `trn-bf-p8-l${pad}-opportunity`;
+      const projId = `trn-bf-p8-l${pad}-project`;
+      const opp = evaluateProcess({ type: "opportunity", id: oppId });
+      expect(opp.gateStatus).toEqual({ screening: "go", pre_fs: "go", target_screening: "go" });
+      expect(opp.track).toBe("brownfield");
+      const proj = evaluateProcess({ type: "project", id: projId });
+      expect(proj.gateStatus).toEqual({});
+      expect(
+        n(
+          "SELECT COUNT(*) n FROM assumption a JOIN run r ON r.id = a.run_id WHERE r.project_id = ? AND a.assumption_key = 'wacc' AND a.kind = 'user'",
+          projId,
+        ),
+      ).toBe(0);
+      expect(
+        n(
+          "SELECT COUNT(*) n FROM process_run WHERE project_id = ? AND stage IN ('s8_target_select','s8_case_adopt')",
+          projId,
+        ),
+      ).toBe(0);
+      expect(n("SELECT COUNT(*) n FROM business_case_model WHERE project_id = ?", projId)).toBeGreaterThan(0);
+    }
+    expect(res.verification.opportunity_gate_status).toEqual({
+      screening: "go",
+      pre_fs: "go",
+      target_screening: "go",
+    });
+    expect(res.verification.project_gate_status).toEqual({});
+    const rem = removeTrainingScenario({ runId: res.run_id, actor: ACTOR });
+    expect(rem.status).toBe("removed");
+    expect(rem.fk_violations).toBe(0);
+    expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
+  }, 300_000);
+
+  test("gf-practice-s8: gates through pre_fs GO, WACC unconfirmed, generated S8 case present", async () => {
+    const plan = computeTrainingPlan(db, { scenarioId: "gf-practice-s8", locale: "ko", learners: 1 });
+    expect(plan.allowed).toBe(true);
+    const res = await applyTrainingScenario({
+      scenarioId: "gf-practice-s8",
+      actor: ACTOR,
+      locale: "ko",
+      planHash: plan.plan_hash,
+    });
+    expect(res.run.checkpoint).toBe("S8");
+    const oppId = "trn-gf-p8-l01-opportunity";
+    const projId = "trn-gf-p8-l01-project";
+    const opp = evaluateProcess({ type: "opportunity", id: oppId });
+    expect(opp.gateStatus).toEqual({ screening: "go", pre_fs: "go" });
+    expect(opp.track).toBe("greenfield");
+    const proj = evaluateProcess({ type: "project", id: projId });
+    expect(proj.gateStatus).toEqual({});
+    expect(
+      n(
+        "SELECT COUNT(*) n FROM assumption a JOIN run r ON r.id = a.run_id WHERE r.project_id = ? AND a.assumption_key = 'wacc' AND a.kind = 'user'",
+        projId,
+      ),
+    ).toBe(0);
+    expect(n("SELECT COUNT(*) n FROM business_case_model WHERE project_id = ?", projId)).toBeGreaterThan(0);
+    expect(db.query("SELECT 1 FROM greenfield_assessment WHERE opportunity_id = ?").get(oppId)).toBeTruthy();
+    const rem = removeTrainingScenario({ runId: res.run_id, actor: ACTOR });
+    expect(rem.status).toBe("removed");
+    expect(rem.fk_violations).toBe(0);
+    expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
+  }, 300_000);
 
   test("bf-practice-s11: gates seeded through dd, entity_ic/group_ic left open for learners", async () => {
     const plan = computeTrainingPlan(db, { scenarioId: "bf-practice-s11", locale: "ko", learners: 1 });
@@ -244,14 +460,14 @@ describe("practice checkpoint scenarios", () => {
     expect(res.run.mode).toBe("practice");
     expect(res.run.checkpoint).toBe("S11");
     expect(res.credentials).toHaveLength(6);
-    const opp = evaluateProcess({ type: "opportunity", id: "trn-bf-p11-opportunity" });
+    const opp = evaluateProcess({ type: "opportunity", id: "trn-bf-p11-l01-opportunity" });
     expect(opp.gateStatus).toEqual({ screening: "go", pre_fs: "go", target_screening: "go" });
-    const proj = evaluateProcess({ type: "project", id: "trn-bf-p11-project" });
+    const proj = evaluateProcess({ type: "project", id: "trn-bf-p11-l01-project" });
     expect(proj.gateStatus).toEqual({ fs: "go", dd: "go" });
     expect(res.verification.project_gate_status).toEqual({ fs: "go", dd: "go" });
     const entityDecision = db
       .query("SELECT 1 FROM gate_decision WHERE entity_type = 'project' AND entity_id = ? AND gate = 'entity_ic'")
-      .get("trn-bf-p11-project");
+      .get("trn-bf-p11-l01-project");
     expect(entityDecision).toBeNull();
     expect(db.query("SELECT 1 FROM opportunity WHERE id = ?").get("demo-s1-s12-opportunity")).toBeNull();
 
@@ -259,5 +475,32 @@ describe("practice checkpoint scenarios", () => {
     expect(rem.status).toBe("removed");
     expect(rem.fk_violations).toBe(0);
     expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
-  }, 240_000);
+  }, 300_000);
+
+  test("gf-practice-s11: per-learner copy namespace and removal", async () => {
+    const plan = computeTrainingPlan(db, { scenarioId: "gf-practice-s11", locale: "ko", learners: 1 });
+    expect(plan.allowed).toBe(true);
+    const res = await applyTrainingScenario({
+      scenarioId: "gf-practice-s11",
+      actor: ACTOR,
+      locale: "ko",
+      planHash: plan.plan_hash,
+    });
+    expect(res.run.checkpoint).toBe("S11");
+    expect(res.verification.deal_copies).toEqual([
+      { learner_no: 1, opportunity_id: "trn-gf-p11-l01-opportunity", project_id: "trn-gf-p11-l01-project" },
+    ]);
+    expect(evaluateProcess({ type: "opportunity", id: "trn-gf-p11-l01-opportunity" }).gateStatus).toEqual({
+      screening: "go",
+      pre_fs: "go",
+    });
+    expect(evaluateProcess({ type: "project", id: "trn-gf-p11-l01-project" }).gateStatus).toEqual({
+      fs: "go",
+      dd: "go",
+    });
+    const rem = removeTrainingScenario({ runId: res.run_id, actor: ACTOR });
+    expect(rem.status).toBe("removed");
+    expect(rem.fk_violations).toBe(0);
+    expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
+  }, 300_000);
 });

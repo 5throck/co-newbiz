@@ -23,7 +23,8 @@ import {
 } from "./accounts.ts";
 import type { PlannedAccountCheck, PrecomputedCredential } from "./accounts.ts";
 import { computeTrainingPlan, scenarioDefinitionOrThrow } from "./plan.ts";
-import type { TrainingScenarioCatalogEntry } from "./catalog.ts";
+import { scenarioDealCopies } from "./catalog.ts";
+import type { TrainingDealCopy, TrainingScenarioCatalogEntry } from "./catalog.ts";
 import { TrainingError } from "./errors.ts";
 import {
   ACCESS_TABLES,
@@ -110,64 +111,82 @@ function verifyScenario(
   checks: PlannedAccountCheck[],
   runId: string,
   locale: string,
+  copies: TrainingDealCopy[],
 ): TrainingVerificationSummary {
   const issues: string[] = [];
   const isPractice = def.mode === "practice";
-  const oppEv = evaluateProcess({ type: "opportunity", id: def.seed.opportunityId });
-  const projEv = evaluateProcess({ type: "project", id: def.seed.projectId });
+  const copyProjectIds = copies.map((c) => c.seed.projectId);
+  let firstOppEv: ReturnType<typeof evaluateProcess> | null = null;
+  let firstProjEv: ReturnType<typeof evaluateProcess> | null = null;
 
-  if (!isPractice) {
-    // Opportunity carrier: S1–S4 (+S6–S7 brownfield) complete, track-opposite skipped.
-    // The remaining stages belong to the project carrier.
-    for (const stage of oppEv.stages.filter((s) => s.sequence <= 7)) {
-      if (stage.status !== "complete" && stage.status !== "skipped") {
-        issues.push(`opportunity stage ${stage.id} is ${stage.status} (expected complete/skipped)`);
+  for (const copy of copies) {
+    const oppEv = evaluateProcess({ type: "opportunity", id: copy.seed.opportunityId });
+    const projEv = evaluateProcess({ type: "project", id: copy.seed.projectId });
+    if (!firstOppEv) firstOppEv = oppEv;
+    if (!firstProjEv) firstProjEv = projEv;
+    if (!isPractice) {
+      // Opportunity carrier: S1–S4 (+S6–S7 brownfield) complete, track-opposite skipped.
+      // The remaining stages belong to the project carrier.
+      for (const stage of oppEv.stages.filter((s) => s.sequence <= 7)) {
+        if (stage.status !== "complete" && stage.status !== "skipped") {
+          issues.push(`opportunity stage ${stage.id} is ${stage.status} (expected complete/skipped)`);
+        }
       }
-    }
-    // Project carrier: full walk complete with no blockers/current stage.
-    for (const stage of projEv!.stages) {
-      if (stage.status !== "complete" && stage.status !== "skipped") {
-        issues.push(`project stage ${stage.id} is ${stage.status} (expected complete/skipped)`);
+      // Project carrier: full walk complete with no blockers/current stage.
+      for (const stage of projEv.stages) {
+        if (stage.status !== "complete" && stage.status !== "skipped") {
+          issues.push(`project stage ${stage.id} is ${stage.status} (expected complete/skipped)`);
+        }
       }
+      if (projEv.currentStage !== null) issues.push(`project currentStage is ${projEv.currentStage} (expected null)`);
+      if (projEv.blockers.length > 0) issues.push(`project blockers present: ${projEv.blockers.length}`);
     }
-    if (projEv!.currentStage !== null) issues.push(`project currentStage is ${projEv!.currentStage} (expected null)`);
-    if (projEv!.blockers.length > 0) issues.push(`project blockers present: ${projEv!.blockers.length}`);
-  }
 
-  const [actualOpp, expectedOpp] = gateLedger(
-    oppEv.gateStatus as Record<string, string>,
-    def.expectedGates.opportunity,
-  );
-  if (actualOpp !== expectedOpp) issues.push(`opportunity gates ${actualOpp} != expected ${expectedOpp}`);
-  if (projEv) {
+    const [actualOpp, expectedOpp] = gateLedger(
+      oppEv.gateStatus as Record<string, string>,
+      def.expectedGates.opportunity,
+    );
+    if (actualOpp !== expectedOpp) {
+      issues.push(`opportunity gates (${copy.seed.opportunityId}) ${actualOpp} != expected ${expectedOpp}`);
+    }
     const [actualProj, expectedProj] = gateLedger(
       projEv.gateStatus as Record<string, string>,
       def.expectedGates.project,
     );
-    if (actualProj !== expectedProj) issues.push(`project gates ${actualProj} != expected ${expectedProj}`);
+    if (actualProj !== expectedProj) {
+      issues.push(`project gates (${copy.seed.projectId}) ${actualProj} != expected ${expectedProj}`);
+    }
+
+    const carriers: Array<[string, string]> = [
+      ["md_industry", copy.seed.industryId],
+      ["md_company", copy.seed.companyId],
+      ["market_sizing_analysis", copy.seed.analysisId],
+      ["market_sizing_version", copy.seed.versionId],
+      ["opportunity", copy.seed.opportunityId],
+      ["md_project", copy.seed.projectId],
+    ];
+    if (copy.seed.killedOpportunityId) carriers.push(["opportunity", copy.seed.killedOpportunityId]);
+    for (const [table, id] of carriers) {
+      const row = db.query(`SELECT 1 FROM ${ident(table)} WHERE id = ?`).get(id);
+      if (!row) issues.push(`missing carrier ${table}:${id}`);
+    }
+    if (copy.seed.killedOpportunityId) {
+      const kill = db
+        .query(
+          `SELECT 1 FROM gate_decision
+            WHERE entity_type = 'opportunity' AND entity_id = ? AND decision = 'kill' LIMIT 1`,
+        )
+        .get(copy.seed.killedOpportunityId);
+      if (!kill) issues.push("missing seed KILL decision on secondary opportunity");
+    }
   }
 
-  const carriers: Array<[string, string]> = [
-    ["md_industry", def.seed.industryId],
-    ["md_company", def.seed.companyId],
-    ["market_sizing_analysis", def.seed.analysisId],
-    ["market_sizing_version", def.seed.versionId],
-    ["opportunity", def.seed.opportunityId],
-  ];
-  carriers.push(["md_project", def.seed.projectId]);
-  if (def.seed.killedOpportunityId) carriers.push(["opportunity", def.seed.killedOpportunityId]);
-  for (const [table, id] of carriers) {
-    const row = db.query(`SELECT 1 FROM ${ident(table)} WHERE id = ?`).get(id);
-    if (!row) issues.push(`missing carrier ${table}:${id}`);
-  }
-  if (def.seed.killedOpportunityId) {
-    const kill = db
-      .query(
-        `SELECT 1 FROM gate_decision
-          WHERE entity_type = 'opportunity' AND entity_id = ? AND decision = 'kill' LIMIT 1`,
-      )
-      .get(def.seed.killedOpportunityId);
-    if (!kill) issues.push("missing seed KILL decision on secondary opportunity");
+  const oppEv = firstOppEv;
+  const projEv = firstProjEv;
+  if (!oppEv || !projEv) {
+    throw new TrainingError("verification_failed", 422, "Scenario verification failed.", {
+      issues: ["no deal copy was verified"],
+    });
   }
 
   const counts = ledgerCounts(db, runId);
@@ -222,10 +241,39 @@ function verifyScenario(
       accountsActive += 1;
     }
     if (account.project_role) {
-      const membership = db
-        .query("SELECT 1 FROM project_member WHERE project_id = ? AND user_id = ? AND revoked_at IS NULL")
-        .get(def.seed.projectId, account.user_id);
-      if (!membership) issues.push(`account ${account.user_id} lacks active project membership`);
+      if (account.account_kind === "system_fixture") {
+        for (const pid of copyProjectIds) {
+          const membership = db
+            .query("SELECT 1 FROM project_member WHERE project_id = ? AND user_id = ? AND revoked_at IS NULL")
+            .get(pid, account.user_id);
+          if (!membership) issues.push(`fixture account ${account.user_id} lacks active project membership on ${pid}`);
+        }
+      } else {
+        const copy = copies.find((c) => c.learnerNo === account.learner_no);
+        if (!copy) {
+          issues.push(
+            `account ${account.user_id} has no matching deal copy for learner ${account.learner_no ?? "shared"}`,
+          );
+        } else {
+          const membership = db
+            .query("SELECT 1 FROM project_member WHERE project_id = ? AND user_id = ? AND revoked_at IS NULL")
+            .get(copy.seed.projectId, account.user_id);
+          if (!membership) {
+            issues.push(`account ${account.user_id} lacks active project membership on ${copy.seed.projectId}`);
+          }
+          if (isPractice) {
+            for (const other of copies) {
+              if (other.seed.projectId === copy.seed.projectId) continue;
+              const cross = db
+                .query("SELECT 1 FROM project_member WHERE project_id = ? AND user_id = ? AND revoked_at IS NULL")
+                .get(other.seed.projectId, account.user_id);
+              if (cross) {
+                issues.push(`account ${account.user_id} has cross-learner membership on ${other.seed.projectId}`);
+              }
+            }
+          }
+        }
+      }
     }
     if (account.human_role && !hasHumanRole(db, account.user_id, [account.human_role])) {
       issues.push(`account ${account.user_id} lacks active ${account.human_role} grant`);
@@ -240,12 +288,17 @@ function verifyScenario(
   }
   return {
     opportunity_completed_stages: oppEv.completedStages as string[],
-    project_completed_stages: (projEv?.completedStages ?? []) as string[],
+    project_completed_stages: projEv.completedStages as string[],
     opportunity_gate_status: oppEv.gateStatus as Record<string, string>,
-    project_gate_status: (projEv?.gateStatus ?? {}) as Record<string, string>,
+    project_gate_status: projEv.gateStatus as Record<string, string>,
     ledger_rows: counts.total,
     fk_violations: 0,
     accounts_active: accountsActive,
+    deal_copies: copies.map((c) => ({
+      learner_no: c.learnerNo,
+      opportunity_id: c.seed.opportunityId,
+      project_id: c.seed.projectId,
+    })),
   };
 }
 
@@ -272,6 +325,12 @@ async function applyInTransaction(db: Database, args: ApplyInternalArgs): Promis
       active_run_id: existingActive.id,
       run_seq: existingActive.run_seq,
     });
+  }
+  const copies = scenarioDealCopies(def, plan.learners);
+  const copyProjectIds = new Set(copies.map((c) => c.seed.projectId));
+  const projectIdByLearner = new Map<number, string>();
+  for (const copy of copies) {
+    if (copy.learnerNo !== null) projectIdByLearner.set(copy.learnerNo, copy.seed.projectId);
   }
 
   const runSeq = nextRunSeq(db);
@@ -319,25 +378,32 @@ async function applyInTransaction(db: Database, args: ApplyInternalArgs): Promis
       .all(previousRunId) as Array<{ table_name: string; pk_json: string }>;
     for (const access of priorAccess) {
       const pk = safeParsePk(access.pk_json);
+      const projectId = String(pk.project_id ?? "");
+      // Only reactivate retained access rows belonging to deal copies still in
+      // this run (e.g. re-applying with fewer learners leaves stale copy rows
+      // tombstoned and inactive).
+      if (!copyProjectIds.has(projectId)) continue;
       if (access.table_name === "project_member") {
         db.run("UPDATE project_member SET revoked_at = NULL WHERE project_id = ? AND user_id = ?", [
-          String(pk.project_id ?? ""),
+          projectId,
           String(pk.user_id ?? ""),
         ]);
       } else if (access.table_name === "insider_list") {
         db.run("UPDATE insider_list SET removed_at = NULL WHERE project_id = ? AND user_id = ?", [
-          String(pk.project_id ?? ""),
+          projectId,
           String(pk.user_id ?? ""),
         ]);
       }
     }
   }
-  db.run(
-    `UPDATE md_project
-        SET deleted_at = NULL, deleted_by = NULL, delete_reason = NULL
-      WHERE id = ? AND deleted_at IS NOT NULL`,
-    [def.seed.projectId],
-  );
+  for (const projectId of copyProjectIds) {
+    db.run(
+      `UPDATE md_project
+          SET deleted_at = NULL, deleted_by = NULL, delete_reason = NULL
+        WHERE id = ? AND deleted_at IS NOT NULL`,
+      [projectId],
+    );
+  }
 
   let accountsCreated = 0;
   let accountsReset = 0;
@@ -386,16 +452,14 @@ async function applyInTransaction(db: Database, args: ApplyInternalArgs): Promis
     });
 
     // Existing proven seeds (deterministic, offline). Async awaits are awaited
-    // inside the open transaction on the single bun:sqlite connection.
+    // inside the open transaction on the single bun:sqlite connection. Practice
+    // runs loop once per learner deal copy (independent prefix and entities);
+    // showcase runs seed the one shared showcase copy.
+    const checkpointValues = new Set(["S4", "S5", "S8", "S11"]);
     const seedCheckpoint =
-      def.checkpoint === "S4" || def.checkpoint === "S11" ? (def.checkpoint as "S4" | "S11") : undefined;
-    const seedCommon = {
-      humanDecisions: true,
-      gateDecisions: true,
-      subTrackDd: true,
-      ...(def.idPrefix ? { idPrefix: def.idPrefix } : {}),
-      ...(seedCheckpoint ? { checkpoint: seedCheckpoint } : {}),
-    };
+      def.checkpoint && checkpointValues.has(def.checkpoint)
+        ? (def.checkpoint as "S4" | "S5" | "S8" | "S11")
+        : undefined;
     // ADR-0238 provenance: seeded gate/committee/waiver/checklist audit rows
     // are attributed to the applying admin with `training.seed.<original>` and
     // a `<run_id>:` target prefix; row actor columns remain fixture actors.
@@ -405,18 +469,27 @@ async function applyInTransaction(db: Database, args: ApplyInternalArgs): Promis
       targetPrefix: `${runId}:`,
     };
     await withSeedAuditContext(seedAudit, async () => {
-      if (def.track === "brownfield") {
-        const seeded = seedS1ToS12Demo(dbPath, seedCommon);
-        if (seeded.opportunityId !== def.seed.opportunityId || seeded.projectId !== def.seed.projectId) {
-          throw new Error("brownfield seed returned unexpected entity ids");
-        }
-        if (def.committeeDemo) {
-          await seedCommitteeTurnDemo(dbPath, { opportunityId: def.seed.opportunityId });
-        }
-      } else {
-        const seeded = await seedGreenfieldS1ToS12Demo(dbPath, seedCommon);
-        if (seeded.opportunityId !== def.seed.opportunityId || seeded.projectId !== def.seed.projectId) {
-          throw new Error("greenfield seed returned unexpected entity ids");
+      for (const copy of copies) {
+        const seedOpts = {
+          humanDecisions: true,
+          gateDecisions: true,
+          subTrackDd: true,
+          ...(copy.idPrefix ? { idPrefix: copy.idPrefix } : {}),
+          ...(seedCheckpoint ? { checkpoint: seedCheckpoint } : {}),
+        };
+        if (def.track === "brownfield") {
+          const seeded = seedS1ToS12Demo(dbPath, seedOpts);
+          if (seeded.opportunityId !== copy.seed.opportunityId || seeded.projectId !== copy.seed.projectId) {
+            throw new Error("brownfield seed returned unexpected entity ids");
+          }
+          if (def.committeeDemo) {
+            await seedCommitteeTurnDemo(dbPath, { opportunityId: copy.seed.opportunityId });
+          }
+        } else {
+          const seeded = await seedGreenfieldS1ToS12Demo(dbPath, seedOpts);
+          if (seeded.opportunityId !== copy.seed.opportunityId || seeded.projectId !== copy.seed.projectId) {
+            throw new Error("greenfield seed returned unexpected entity ids");
+          }
         }
       }
     });
@@ -428,11 +501,12 @@ async function applyInTransaction(db: Database, args: ApplyInternalArgs): Promis
       planned: checks,
       actor,
       now,
+      projectIdByLearner,
     });
     dropOwnershipTriggers(db, installed);
     installed = [];
 
-    const verification = verifyScenario(db, def, checks, runId, locale);
+    const verification = verifyScenario(db, def, checks, runId, locale, copies);
     const counts = ledgerCounts(db, runId);
     const countsJson = JSON.stringify({
       rows_by_table: counts.byTable,

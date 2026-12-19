@@ -2,7 +2,7 @@
 // Capture pipeline parameterization: CLI args, configurable paths, locale-aware
 // metadata and scenario seed/token resolution (no browser/DB required).
 import { describe, expect, test } from "bun:test";
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -13,6 +13,8 @@ import {
   parseCaptureArgs,
   resolveCaptureMetadata,
   resolveCapturePaths,
+  resolveTrainingCapturePersona,
+  scenarioCaptureAccountId,
   scenarioCaptureSeedPlan,
 } from "../../scripts/co-newbiz/capture-training.ts";
 import type { CaptureManifest } from "../../scripts/co-newbiz/capture-training.ts";
@@ -57,6 +59,7 @@ describe("capture-training helpers", () => {
       outDir: undefined,
       manifest: undefined,
       metadataOut: undefined,
+      actorMap: {},
     });
   });
 
@@ -85,6 +88,22 @@ describe("capture-training helpers", () => {
     expect(args.outDir).toBe("tmp/out");
     expect(args.manifest).toBe("tmp/manifest.json");
     expect(args.metadataOut).toBe("tmp/meta.json");
+    expect(args.actorMap).toEqual({});
+  });
+
+  test("parseCaptureArgs reads repeatable --actor persona overrides and validates them", () => {
+    const args = parseCaptureArgs([
+      "--scenario",
+      "bf-practice-s4",
+      "--actor",
+      "analyst=analyst",
+      "--actor",
+      "admin=admin",
+    ]);
+    expect(args.actorMap).toEqual({ analyst: "analyst", admin: "admin" });
+    expect(() => parseCaptureArgs(["--actor", "analyst=nope"])).toThrow(/Unsupported --actor persona/);
+    expect(() => parseCaptureArgs(["--actor", "anon=lead"])).toThrow(/Unsupported --actor target/);
+    expect(() => parseCaptureArgs(["--actor", "broken"])).toThrow(/--actor expects/);
   });
 
   test("parseCaptureArgs rejects unsupported locales", () => {
@@ -214,13 +233,80 @@ describe("capture-training helpers", () => {
     const practice = scenarioCaptureSeedPlan("bf-practice-s4");
     expect(practice?.mode).toBe("practice");
     expect(practice?.checkpoint).toBe("S4");
-    expect(practice?.idPrefix).toBe("trn-bf-p4");
-    expect(practice?.tokens.bfOpp).toBe("trn-bf-p4-opportunity");
+    expect(practice?.idPrefix).toBe("trn-bf-p4-l01");
+    expect(practice?.tokens.bfOpp).toBe("trn-bf-p4-l01-opportunity");
+    expect(practice?.tokens.bfTarget).toBe("trn-bf-p4-l01-target-1");
     expect(practice?.committeeDemo).toBe(false);
 
     const gfPractice = scenarioCaptureSeedPlan("gf-practice-s11");
     expect(gfPractice?.track).toBe("greenfield");
-    expect(gfPractice?.tokens.gfProj).toBe("trn-gf-p11-project");
+    expect(gfPractice?.tokens.gfProj).toBe("trn-gf-p11-l01-project");
     expect(scenarioCaptureSeedPlan("nope")).toBeNull();
+  });
+
+  test("training actor→persona mapping and scenario account ids (defaults + configurable)", () => {
+    expect(resolveTrainingCapturePersona("analyst")).toBe("lead");
+    expect(resolveTrainingCapturePersona("analyst", { analyst: "analyst" })).toBe("analyst");
+    expect(resolveTrainingCapturePersona("admin")).toBe("admin");
+    expect(resolveTrainingCapturePersona("viewer")).toBe("viewer");
+    expect(resolveTrainingCapturePersona("anon")).toBeNull();
+    expect(scenarioCaptureAccountId("bf-practice-s4", "lead")).toBe("trn-bf-practice-s4-lead-01");
+    expect(scenarioCaptureAccountId("bf-practice-s4", "admin")).toBe("trn-bf-practice-s4-admin");
+    expect(scenarioCaptureAccountId("bf-s1-s12", "lead")).toBe("trn-bf-s1-s12-lead");
+    expect(scenarioCaptureAccountId("nope", "lead")).toBeNull();
+  });
+
+  test("manifest-level locales metadata overrides captions/state and generated_for", () => {
+    const manifest: CaptureManifest = {
+      generated_for: "base",
+      viewport: { width: 1440, height: 900 },
+      locales: {
+        en: {
+          generated_for: "en docs",
+          captures: { "s4-01-route-advisory": { caption: "Manifest EN caption", state: "Manifest EN state" } },
+        },
+        ja: { generated_for: "ja docs" },
+      },
+      captures: sampleManifest.captures,
+    };
+    expect(resolveCaptureMetadata(manifest.captures[0]!, "en", manifest)).toEqual({
+      caption: "Login screen", // entry-level locale override wins
+      state: "en state",
+      page: "01-getting-started.md",
+    });
+    expect(resolveCaptureMetadata(manifest.captures[1]!, "en", manifest)).toEqual({
+      caption: "Manifest EN caption",
+      state: "Manifest EN state",
+      page: "23-공통-S4-진출방식-결정.md",
+    });
+    const en = localStorageManifest(manifest, "en");
+    expect(en.generated_for).toBe("en docs");
+    expect(en.captures[1]!.caption).toBe("Manifest EN caption");
+    const ja = localStorageManifest(manifest, "ja");
+    expect(ja.generated_for).toBe("ja docs");
+    expect(ja.locale).toBe("ja-JP");
+    const doc = buildCaptureMetadataDocument({
+      scenario: "bf-practice-s4",
+      locale: "en",
+      manifestPath: "/tmp/training/captures/bf-practice-s4.manifest.json",
+      manifest: en,
+    });
+    expect(doc.captures[1]!.caption).toBe("Manifest EN caption");
+  });
+
+  test("existing repository capture manifest parses and resolves for ko/en/ja unchanged", () => {
+    const raw = JSON.parse(
+      readFileSync(join(import.meta.dirname, "../../docs/wiki/ko/capture-manifest.json"), "utf8"),
+    ) as CaptureManifest;
+    expect(raw.captures.length).toBeGreaterThan(0);
+    for (const locale of ["ko", "en", "ja"] as const) {
+      const localized = localStorageManifest(raw, locale);
+      expect(localized.captures.length).toBe(raw.captures.length);
+      for (const c of localized.captures) {
+        const meta = resolveCaptureMetadata(c, locale, raw);
+        expect(meta.caption.length).toBeGreaterThan(0);
+        expect(meta.page.length).toBeGreaterThan(0);
+      }
+    }
   });
 });

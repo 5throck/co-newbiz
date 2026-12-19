@@ -1,14 +1,54 @@
-// @version 1.0.0
+// @version 1.1.0
 // Parameterization helpers for manual-capture.ts: scenario + locale selection,
 // configurable output/manifest paths, and locale-aware capture metadata.
 // Pure functions (no browser/DB) so they are unit-testable; the capture runner
 // delegates its CLI, path and metadata decisions here.
 import { existsSync } from "node:fs";
 import { isAbsolute, join, resolve } from "node:path";
-import { getScenarioDef } from "../../app/web-next/lib/training/catalog.ts";
+import {
+  dealCopyPrefix,
+  dealCopySeed,
+  getScenarioDef,
+  trainingAccountIdForPersona,
+} from "../../app/web-next/lib/training/catalog.ts";
 
 export type CaptureLocale = "ko" | "en" | "ja";
-export type CaptureActor = "analyst" | "admin" | "anon" | "password-change";
+export type CaptureActor =
+  "analyst" | "admin" | "anon" | "password-change" | "lead" | "viewer" | "entity-reviewer" | "group-reviewer";
+
+export const CAPTURE_ACTORS: readonly CaptureActor[] = [
+  "analyst",
+  "admin",
+  "anon",
+  "password-change",
+  "lead",
+  "viewer",
+  "entity-reviewer",
+  "group-reviewer",
+];
+
+/** Scenario persona accounts a training capture can log in as. */
+export type TrainingCapturePersona = "lead" | "analyst" | "viewer" | "entity-reviewer" | "group-reviewer" | "admin";
+
+export const TRAINING_CAPTURE_PERSONAS: readonly TrainingCapturePersona[] = [
+  "lead",
+  "analyst",
+  "viewer",
+  "entity-reviewer",
+  "group-reviewer",
+  "admin",
+];
+
+/** Default manifest actor → scenario persona mapping for training scenario captures. */
+export const DEFAULT_TRAINING_ACTOR_PERSONA: Readonly<Record<string, TrainingCapturePersona>> = {
+  analyst: "lead",
+  "password-change": "lead",
+  admin: "admin",
+  lead: "lead",
+  viewer: "viewer",
+  "entity-reviewer": "entity-reviewer",
+  "group-reviewer": "group-reviewer",
+};
 
 export const CAPTURE_LOCALES: readonly CaptureLocale[] = ["ko", "en", "ja"];
 
@@ -51,9 +91,17 @@ export interface CaptureEntry {
   locales?: Partial<Record<CaptureLocale, CaptureLocaleMetadata>>;
 }
 
+export interface CaptureManifestLocaleMetadata {
+  generated_for?: string;
+  /** Per-capture locale metadata keyed by capture id (in addition to entry-level locales). */
+  captures?: Record<string, CaptureLocaleMetadata>;
+}
+
 export interface CaptureManifest {
   generated_for: string;
   locale?: string;
+  /** Optional manifest-level locale metadata overrides keyed by locale. */
+  locales?: Partial<Record<CaptureLocale, CaptureManifestLocaleMetadata>>;
   viewport: { width: number; height: number };
   captures: CaptureEntry[];
 }
@@ -66,6 +114,8 @@ export interface CaptureArgs {
   outDir?: string;
   manifest?: string;
   metadataOut?: string;
+  /** Repeatable `--actor <manifestActor>=<persona>` overrides for training scenario captures. */
+  actorMap: Record<string, TrainingCapturePersona>;
 }
 
 export interface CapturePaths {
@@ -112,9 +162,27 @@ export function parseCaptureArgs(argv: readonly string[]): CaptureArgs {
   let outDir: string | undefined;
   let manifest: string | undefined;
   let metadataOut: string | undefined;
+  const actorMap: Record<string, TrainingCapturePersona> = {};
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]!;
-    if (arg === "--only" && argv[i + 1]) {
+    if (arg === "--actor" && argv[i + 1]) {
+      const mapping = argv[++i]!.trim();
+      const [actorRaw, personaRaw] = mapping.split("=").map((v) => v.trim());
+      if (!actorRaw || !personaRaw) {
+        throw new Error(`--actor expects <actor>=<persona>, got '${mapping}'.`);
+      }
+      if (actorRaw === "anon" || !(CAPTURE_ACTORS as readonly string[]).includes(actorRaw)) {
+        throw new Error(
+          `Unsupported --actor target '${actorRaw}'. Supported: ${CAPTURE_ACTORS.filter((a) => a !== "anon").join(", ")}.`,
+        );
+      }
+      if (!(TRAINING_CAPTURE_PERSONAS as readonly string[]).includes(personaRaw)) {
+        throw new Error(
+          `Unsupported --actor persona '${personaRaw}'. Supported personas: ${TRAINING_CAPTURE_PERSONAS.join(", ")}.`,
+        );
+      }
+      actorMap[actorRaw] = personaRaw as TrainingCapturePersona;
+    } else if (arg === "--only" && argv[i + 1]) {
       only.push(
         ...argv[++i]!.split(",")
           .map((s) => s.trim())
@@ -137,7 +205,7 @@ export function parseCaptureArgs(argv: readonly string[]): CaptureArgs {
       metadataOut = argv[++i]!.trim();
     }
   }
-  return { list: argv.includes("--list"), only, scenario, locale, outDir, manifest, metadataOut };
+  return { list: argv.includes("--list"), only, scenario, locale, outDir, manifest, metadataOut, actorMap };
 }
 
 function resolvePath(repoRoot: string, target: string): string {
@@ -177,22 +245,33 @@ export function resolveCapturePaths(repoRoot: string, args: CaptureArgs): Captur
   };
 }
 
-/** Locale-aware metadata resolution: per-locale overrides win, base fields are the fallback. */
-export function resolveCaptureMetadata(entry: CaptureEntry, locale: CaptureLocale): ResolvedCaptureMetadata {
+/**
+ * Locale-aware metadata resolution: entry-level per-locale overrides win,
+ * then manifest-level `locales.<locale>.captures.<id>` overrides, then the
+ * base fields.
+ */
+export function resolveCaptureMetadata(
+  entry: CaptureEntry,
+  locale: CaptureLocale,
+  manifest?: CaptureManifest,
+): ResolvedCaptureMetadata {
   const localized = entry.locales?.[locale];
+  const manifestLocalized = manifest?.locales?.[locale]?.captures?.[entry.id];
   return {
-    caption: localized?.caption ?? entry.caption,
-    state: localized?.state ?? entry.state,
-    page: localized?.page ?? entry.page,
+    caption: localized?.caption ?? manifestLocalized?.caption ?? entry.caption,
+    state: localized?.state ?? manifestLocalized?.state ?? entry.state,
+    page: localized?.page ?? manifestLocalized?.page ?? entry.page,
   };
 }
 
 export function localStorageManifest(manifest: CaptureManifest, locale: CaptureLocale): CaptureManifest {
+  const localeMeta = manifest.locales?.[locale];
   return {
     ...manifest,
     locale: CAPTURE_LOCALE_INTL_TAG[locale],
+    generated_for: localeMeta?.generated_for ?? manifest.generated_for,
     captures: manifest.captures.map((entry) => {
-      const meta = resolveCaptureMetadata(entry, locale);
+      const meta = resolveCaptureMetadata(entry, locale, manifest);
       return { ...entry, caption: meta.caption, state: meta.state, page: meta.page };
     }),
   };
@@ -211,7 +290,7 @@ export function buildCaptureMetadataDocument(opts: {
     manifest: opts.manifestPath,
     generated_for: opts.manifest.generated_for,
     captures: opts.manifest.captures.map((entry) => {
-      const meta = resolveCaptureMetadata(entry, opts.locale);
+      const meta = resolveCaptureMetadata(entry, opts.locale, opts.manifest);
       return {
         id: entry.id,
         file: entry.file,
@@ -235,29 +314,51 @@ export interface ScenarioCaptureSeedPlan {
   tokens: Record<string, string>;
 }
 
-/** Resolve catalog-driven seed metadata and manifest tokens for a training scenario. */
+/** Resolve catalog-driven seed metadata and manifest tokens for a training scenario (practice displays l01). */
 export function scenarioCaptureSeedPlan(scenarioId: string): ScenarioCaptureSeedPlan | null {
   const def = getScenarioDef(scenarioId);
   if (!def) return null;
-  const prefix = def.idPrefix ?? (def.track === "brownfield" ? "demo-s1-s12" : "demo-gf");
+  const copyLearnerNo = def.mode === "practice" ? 1 : null;
+  const seed = dealCopySeed(def, copyLearnerNo);
+  const prefix = dealCopyPrefix(def, copyLearnerNo) ?? (def.track === "brownfield" ? "demo-s1-s12" : "demo-gf");
   const tokens: Record<string, string> = {
-    bfOpp: def.seed.opportunityId,
-    bfProj: def.seed.projectId,
+    bfOpp: seed.opportunityId,
+    bfProj: seed.projectId,
     bfTarget: `${prefix}-target-1`,
-    bfCompany: def.seed.companyId,
-    gfOpp: def.seed.opportunityId,
-    gfProj: def.seed.projectId,
+    bfCompany: seed.companyId,
+    gfOpp: seed.opportunityId,
+    gfProj: seed.projectId,
   };
   return {
     scenarioId: def.id,
     track: def.track,
     mode: def.mode,
     checkpoint: def.checkpoint,
-    ...(def.idPrefix ? { idPrefix: def.idPrefix } : {}),
+    idPrefix: prefix,
     committeeDemo: def.committeeDemo,
-    ids: { ...def.seed },
+    ids: { ...seed },
     tokens,
   };
+}
+
+/** Resolve a manifest actor to the scenario persona account used for training captures. */
+export function resolveTrainingCapturePersona(
+  actor: CaptureActor,
+  actorMap: Record<string, TrainingCapturePersona> = {},
+): TrainingCapturePersona | null {
+  if (actor === "anon") return null;
+  return actorMap[actor] ?? DEFAULT_TRAINING_ACTOR_PERSONA[actor] ?? null;
+}
+
+/** Scenario persona account id for training capture logins (practice uses learner l01). */
+export function scenarioCaptureAccountId(
+  scenarioId: string,
+  persona: TrainingCapturePersona,
+  learnerNo = 1,
+): string | null {
+  const def = getScenarioDef(scenarioId);
+  if (!def) return null;
+  return trainingAccountIdForPersona(def, persona, learnerNo);
 }
 
 /** True when a capture ID matches the repeatable --only prefix filter. */
