@@ -12,6 +12,7 @@ import { api } from "../../lib/api.ts";
 import { renderTextMarkers } from "../../lib/localization/prose-ui.ts";
 import { useAuth } from "../../lib/auth-client.tsx";
 import { StageFrame } from "../StageFrame.tsx";
+import { LocalizedContentStatus } from "../LocalizedContentStatus.tsx";
 import { ColGroup, PrimaryAction } from "../ui.tsx";
 
 // 벤처 클래스 롤업 6열 — 클래스명 + 수치 5열.
@@ -73,6 +74,13 @@ interface DecisionRow {
   learning_capture: string | null;
   created_at: string;
   recorded_by: string;
+  _localization?: {
+    requested?: string | null;
+    served?: Record<string, string>;
+    fallbacks?: string[];
+    stale?: string[];
+    provenance?: Record<string, string>;
+  };
 }
 interface ScorecardView {
   project: { id: string; project_no: string };
@@ -602,7 +610,10 @@ export function PortfolioStage({ projectId }: { projectId: string }) {
                           </span>
                         )}
                       </td>
-                      <td className="text-[length:var(--fs-caption)]">{renderTextMarkers(d.rationale, tr)}</td>
+                      <td className="text-[length:var(--fs-caption)]">
+                        {renderTextMarkers(d.rationale, tr)}
+                        <LocalizedContentStatus localization={d._localization} />
+                      </td>
                       <td className="text-[length:var(--fs-caption)] tabular-nums">{d.decided_at.slice(0, 10)}</td>
                       <td className="text-[length:var(--fs-caption)]">{d.recorded_by}</td>
                     </tr>

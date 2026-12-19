@@ -11,9 +11,11 @@
  * invented when a ledger is empty.
  */
 import { formatPct } from "./format.ts";
-import { defaultLocale, isLocale } from "../i18n/config.ts";
+import { defaultLocale, isLocale, type Locale } from "../i18n/config.ts";
 import { prose } from "./localization/prose.ts";
 import { translateProseRef } from "./localization/server-prose.ts";
+import { overlayDdFindingRow, overlayRiskAssessmentRow } from "./localization/s9-s12.ts";
+import type { LocalizationMetadata } from "./localization/read.ts";
 import { createHash } from "node:crypto";
 import type { getDb } from "../../../db/client.ts";
 import { covenantHeadroom, type CovenantHeadroomRow } from "./covenant-headroom.ts";
@@ -41,6 +43,7 @@ export interface HeatmapItem {
   assessed_by: string | null;
   assessed_at: string | null;
   mitigation: string | null;
+  _localization?: LocalizationMetadata;
 }
 
 /** What each heatmap source has on record — the "what is there to assess" strip (2026-10-21 decider). */
@@ -122,11 +125,19 @@ export function buildRiskHeatmap(db: Db, projectId: string, locale?: string | nu
 
   const findings = db
     .query(
-      `SELECT id, category, description, value_impact FROM dd_finding
+      `SELECT id, category, description, value_impact, content_locale FROM dd_finding
        WHERE project_id = ? AND target_id IS NULL ORDER BY created_at DESC, id`,
     )
-    .all(projectId) as Array<{ id: string; category: string; description: string; value_impact: number | null }>;
+    .all(projectId) as Array<{
+    id: string;
+    category: string;
+    description: string;
+    value_impact: number | null;
+    content_locale?: string | null;
+  }>;
   for (const f of findings) {
+    const overlaid = overlayDdFindingRow(db, f, loc);
+    const description = typeof overlaid.description === "string" ? overlaid.description : f.description;
     const negative = f.value_impact != null && f.value_impact < 0;
     const key = `dd:${f.id}`;
     const prefix = f.category === RISK_REGISTER_CATEGORY ? t("prefix_risk") : t("prefix_dd");
@@ -136,7 +147,7 @@ export function buildRiskHeatmap(db: Db, projectId: string, locale?: string | nu
           key,
           source: "dd",
           category: f.category,
-          label: t("label_dd", { prefix, desc: f.description.slice(0, 24) }),
+          label: t("label_dd", { prefix, desc: description.slice(0, 24) }),
           auto: { likelihood: 2, impact: negative ? 3 : 2 },
         },
         assessments[key],
@@ -211,6 +222,34 @@ export function buildRiskHeatmap(db: Db, projectId: string, locale?: string | nu
   const debtCount = (
     db.query("SELECT COUNT(*) AS c FROM debt_instrument WHERE project_id = ?").get(projectId) as { c: number }
   ).c;
+
+  // Overlay person-recorded mitigation text from localized_content (the
+  // ledger row id is the manifest entity id; the latest row per item key wins).
+  const latestLedgerId = new Map<string, string>();
+  for (const row of db
+    .query("SELECT id, item_key FROM risk_assessment_ledger WHERE project_id = ? ORDER BY recorded_at ASC, id ASC")
+    .all(projectId) as Array<{ id: string; item_key: string }>) {
+    latestLedgerId.set(row.item_key, row.id);
+  }
+  for (const it of items) {
+    const ledgerId = latestLedgerId.get(it.key);
+    if (!ledgerId || !it.mitigation) continue;
+    const overlaid = overlayRiskAssessmentRow(
+      db,
+      {
+        id: ledgerId,
+        item_key: it.key,
+        mitigation: it.mitigation,
+        likelihood: it.likelihood,
+        impact: it.impact,
+        recorded_by: it.assessed_by,
+        recorded_at: it.assessed_at,
+      },
+      loc as Locale,
+    );
+    if (typeof overlaid.mitigation === "string") it.mitigation = overlaid.mitigation;
+    if (overlaid._localization) it._localization = overlaid._localization;
+  }
 
   const sources_status: HeatmapSourceStatus[] = [
     {
@@ -295,6 +334,7 @@ export function heatmapSnapshot(heatmap: RiskHeatmap, topN = 10) {
       severity: i.severity,
       assessed: i.assessed,
       mitigation: i.mitigation,
+      ...(i._localization ? { _localization: i._localization } : {}),
     }));
   return {
     total: heatmap.items.length,

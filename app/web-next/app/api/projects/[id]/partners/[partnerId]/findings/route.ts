@@ -7,6 +7,8 @@ import { ulid } from "../../../../../../../../../db/lib/ulid.ts";
 import { authenticate } from "../../../../../../../lib/auth.ts";
 import { badRequest, forbidden, notFound, ok } from "../../../../../../../lib/envelope.ts";
 import { route } from "../../../../../../../lib/route.ts";
+import { resolveRequestLocale } from "../../../../../../../lib/request-locale.ts";
+import { overlayPartnerFindingRow } from "../../../../../../../lib/localization/s9-s12.ts";
 import { visibleProject } from "../../../../../../../lib/project-visibility.ts";
 
 const SEVERITIES = ["red", "amber", "green"] as const;
@@ -25,6 +27,7 @@ export const POST = route(
       workstream?: string;
       severity?: string;
       description?: string;
+      locale?: unknown;
     } | null;
     const workstream = body?.workstream?.trim();
     const severity = body?.severity?.trim();
@@ -43,12 +46,14 @@ export const POST = route(
       return notFound();
     const now = new Date().toISOString();
     const rowId = ulid();
+    const contentLocale = await resolveRequestLocale(request, ctx, { db, explicit: body?.locale ?? null });
     db.run(
-      `INSERT INTO partner_dd_finding (id, project_id, partner_id, workstream, severity, description, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      [rowId, id, partnerId, workstream, severity, description, now],
+      `INSERT INTO partner_dd_finding (id, project_id, partner_id, workstream, severity, description, created_at, content_locale)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [rowId, id, partnerId, workstream, severity, description, now, contentLocale],
     );
     appendAudit(db, { actor: ctx.userId, action: "partner_dd_finding.create", target: `${id}:${rowId}`, now });
-    return ok(db.query("SELECT * FROM partner_dd_finding WHERE id = ?").get(rowId), 201);
+    const created = db.query("SELECT * FROM partner_dd_finding WHERE id = ?").get(rowId) as Record<string, unknown>;
+    return ok(overlayPartnerFindingRow(db, created, contentLocale), 201);
   },
 );

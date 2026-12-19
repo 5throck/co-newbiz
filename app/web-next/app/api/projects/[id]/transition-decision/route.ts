@@ -28,6 +28,9 @@ import { authenticate } from "../../../../../lib/auth.ts";
 import { PORTFOLIO_TRANSITIONS } from "../../../../../lib/process-flow.ts";
 import { currentReviewCycle, isValidReviewCycle } from "../../../../../lib/portfolio.ts";
 import { badRequest, forbidden, notFound, ok } from "../../../../../lib/envelope.ts";
+import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
+import { stageText } from "../../../../../lib/stage-prose.ts";
+import { storedTextLocalization } from "../../../../../lib/localization/stored-text.ts";
 import { visibleProject } from "../../../../../lib/project-visibility.ts";
 import {
   captureReviewSnapshot,
@@ -70,6 +73,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     learning_capture?: string;
     review_cycle?: string;
     run_id?: string;
+    locale?: unknown;
   } | null;
 
   // 5-vocabulary — the TypeScript mirror of the 0071 CHECK.
@@ -111,6 +115,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
   const now = new Date().toISOString();
   const db = getDb();
+  const outputLocale = await resolveRequestLocale(request, ctx, { db, explicit: body?.locale ?? null });
 
   // Review cycle: explicit, else the quarter containing now. Shape-checked
   // server-side (the 0024/0071 GLOB CHECK backs this up at the table).
@@ -135,7 +140,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     db.run("INSERT INTO run (id, project_id, label, input_hash, created_by, created_at) VALUES (?,?,?,?,?,?)", [
       runId,
       id,
-      "venture-portfolio-ic 전환 결정 기록",
+      stageText(outputLocale, "s12", "transition.run_label"),
       "recorder",
       ctx.userId,
       now,
@@ -201,6 +206,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       core_handoff: recordColumn === "core_handoff" ? recordValue : null,
       divest_plan: recordColumn === "divest_plan" ? recordValue : null,
       run_id: runId,
+      _localization: storedTextLocalization(
+        outputLocale,
+        outputLocale,
+        ["/rationale", ...(learningCapture ? ["/learning_capture"] : []), ...(recordValue ? [`/${recordColumn}`] : [])],
+        "human_edited",
+      ),
     },
     201,
   );

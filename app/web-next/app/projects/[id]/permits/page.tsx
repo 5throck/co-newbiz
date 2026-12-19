@@ -7,6 +7,7 @@ import { S10Frame } from "../../../../components/stages/S10Frame.tsx";
 import { useTranslations } from "next-intl";
 import { api } from "../../../../lib/api.ts";
 import { PageState, useToast } from "../../../../components/ui.tsx";
+import { LocalizedContentStatus } from "../../../../components/LocalizedContentStatus.tsx";
 import { useConfirm } from "../../../../components/crud.tsx";
 import { useAuth } from "../../../../lib/auth-client.tsx";
 import { canWriteProject } from "../../../../lib/project-write-access.ts";
@@ -20,6 +21,13 @@ interface Permit {
   agency: string | null;
   statutory_days: number | null;
   status: string;
+  _localization?: {
+    requested?: string | null;
+    served?: Record<string, string>;
+    fallbacks?: string[];
+    stale?: string[];
+    provenance?: Record<string, string>;
+  };
 }
 interface Cert {
   id: string;
@@ -27,6 +35,13 @@ interface Cert {
   agency: string | null;
   status: string;
   transferable_on_coc: string | null;
+  _localization?: {
+    requested?: string | null;
+    served?: Record<string, string>;
+    fallbacks?: string[];
+    stale?: string[];
+    provenance?: Record<string, string>;
+  };
 }
 const STATUS_OPTIONS = ["not_started", "in_progress", "granted", "denied", "withdrawn"];
 
@@ -178,7 +193,10 @@ function PermitsView() {
                 <tbody>
                   {data.permits.map((r) => (
                     <tr key={r.id}>
-                      <td className="font-semibold">{r.name}</td>
+                      <td className="font-semibold">
+                        {r.name}
+                        <LocalizedContentStatus localization={r._localization} />
+                      </td>
                       <td>{r.agency ?? "—"}</td>
                       <td className="col-num tabular-nums">{r.statutory_days ?? "—"}</td>
                       <td>{statusEditor("permit", r)}</td>
@@ -213,7 +231,10 @@ function PermitsView() {
                 <tbody>
                   {data.certifications.map((r) => (
                     <tr key={r.id}>
-                      <td className="font-semibold">{r.name}</td>
+                      <td className="font-semibold">
+                        {r.name}
+                        <LocalizedContentStatus localization={r._localization} />
+                      </td>
                       <td>{r.agency ?? "—"}</td>
                       <td>{statusEditor("certification", r)}</td>
                       <td>{r.transferable_on_coc ?? "—"}</td>

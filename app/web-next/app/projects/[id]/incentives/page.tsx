@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 import { api } from "../../../../lib/api.ts";
 import { fmtNpvEok } from "../../../../lib/npv-format.ts";
 import { ColGroup, PageState, useToast } from "../../../../components/ui.tsx";
+import { LocalizedContentStatus } from "../../../../components/LocalizedContentStatus.tsx";
 import { useAuth } from "../../../../lib/auth-client.tsx";
 import { canWriteProject } from "../../../../lib/project-write-access.ts";
 import { useConfirm } from "../../../../components/crud.tsx";
@@ -27,6 +28,13 @@ interface Row {
   clawback_rule: string | null;
   direction: string;
   evidence_ref: string | null;
+  _localization?: {
+    requested?: string | null;
+    served?: Record<string, string>;
+    fallbacks?: string[];
+    stale?: string[];
+    provenance?: Record<string, string>;
+  };
 }
 
 function IncentivesView() {
@@ -207,7 +215,10 @@ function IncentivesView() {
                     <td className="col-num tabular-nums">
                       {r.npv_value != null ? t("npvEok", { value: fmtNpvEok(r.npv_value) }) : "—"}
                     </td>
-                    <td className="text-[length:var(--fs-caption)]">{r.clawback_rule ?? "—"}</td>
+                    <td className="text-[length:var(--fs-caption)]">
+                      {r.clawback_rule ?? "—"}
+                      <LocalizedContentStatus localization={r._localization} />
+                    </td>
                     <td className="text-[length:var(--fs-caption)]">
                       {r.evidence_ref ? (
                         <code className="dd-item-id mr-1" title={r.evidence_ref}>

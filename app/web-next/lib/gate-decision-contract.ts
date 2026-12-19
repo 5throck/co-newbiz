@@ -663,6 +663,8 @@ export interface DecisionRecordInput {
   conditions?: readonly NewCondition[];
   /** Design 2026-12-15 D-7: optional stale acknowledgement reason (Phase 1 records it; Phase 2 enforces). */
   s1StaleAckReason?: string | null;
+  /** Authoring locale of the human-entered decision rationale (migration 0231). */
+  contentLocale?: string | null;
   now: string;
 }
 
@@ -911,8 +913,8 @@ export function recordGateDecisionRow(db: Database, input: DecisionRecordInput):
     extra: { aiRecommended: string | null; aiBriefId: string | null; divergenceReason: string | null } | null,
   ) => {
     db.run(
-      `INSERT INTO gate_decision (id, entity_type, entity_id, gate, decision, rationale, missing_artifacts_json, decided_by, decided_at, gate_evaluation_id, learning_capture, judgement_confirmations_json${extra ? ", ai_recommended_decision, ai_brief_id, divergence_reason" : ""})
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?${extra ? ",?,?,?" : ""})`,
+      `INSERT INTO gate_decision (id, entity_type, entity_id, gate, decision, rationale, missing_artifacts_json, decided_by, decided_at, gate_evaluation_id, learning_capture, judgement_confirmations_json, content_locale${extra ? ", ai_recommended_decision, ai_brief_id, divergence_reason" : ""})
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?${extra ? ",?,?,?" : ""})`,
       [
         id,
         input.entityType,
@@ -926,6 +928,7 @@ export function recordGateDecisionRow(db: Database, input: DecisionRecordInput):
         input.gateEvaluationId,
         input.learningCapture,
         input.judgementConfirmationsJson,
+        input.contentLocale ?? null,
         ...(extra ? [extra.aiRecommended, extra.aiBriefId, extra.divergenceReason] : []),
       ],
     );

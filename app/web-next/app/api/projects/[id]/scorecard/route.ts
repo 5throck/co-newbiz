@@ -16,6 +16,8 @@ import { authenticate } from "../../../../../lib/auth.ts";
 import { isValidReviewCycle } from "../../../../../lib/portfolio.ts";
 import { badRequest, notFound, ok } from "../../../../../lib/envelope.ts";
 import { visibleProject } from "../../../../../lib/project-visibility.ts";
+import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
+import { overlayTransitionDecisionRow } from "../../../../../lib/localization/s9-s12.ts";
 
 interface TransitionDecisionRow {
   id: string;
@@ -69,7 +71,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     };
   });
 
-  const decisions = listTransitionDecisions(id);
+  const db = getDb();
+  const locale = await resolveRequestLocale(request, auth.auth, { db });
+  const decisions = listTransitionDecisions(id).map((row) => overlayTransitionDecisionRow(db, row, locale));
 
   return ok(
     {

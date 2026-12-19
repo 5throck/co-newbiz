@@ -13,6 +13,7 @@ import { api } from "../../../../lib/api.ts";
 import { useAuth } from "../../../../lib/auth-client.tsx";
 import { canWriteProject } from "../../../../lib/project-write-access.ts";
 import { ColGroup } from "../../../../components/ui.tsx";
+import { LocalizedContentStatus } from "../../../../components/LocalizedContentStatus.tsx";
 
 // 파트너 후보 12열 — 후보명·컴플라이언스 리스크·관리에 여유, 점수·상태·NDA는 좁게.
 const PARTNER_COL_PCT = [13, 7, 7, 7, 7, 7, 8, 14, 9, 7, 7, 7] as const;
@@ -26,6 +27,14 @@ interface Finding {
   severity: string;
   description: string;
   created_at: string;
+  content_locale?: string | null;
+  _localization?: {
+    requested?: string | null;
+    served?: Record<string, string>;
+    fallbacks?: string[];
+    stale?: string[];
+    provenance?: Record<string, string>;
+  };
 }
 interface Partner {
   id: string;
@@ -439,7 +448,10 @@ export default function PartnershipPage() {
                             {SEVERITY_KEY[f.severity] ? t(SEVERITY_KEY[f.severity]) : f.severity}
                           </span>
                         </td>
-                        <td>{f.description}</td>
+                        <td>
+                          {f.description}
+                          <LocalizedContentStatus localization={f._localization} />
+                        </td>
                         <td>{f.created_at.slice(0, 10)}</td>
                         <td>
                           {canAct && (

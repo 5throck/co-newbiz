@@ -69,7 +69,11 @@ export interface ExecutionBaselineScope {
   reason: string;
 }
 
-export function executionBaselineScope(projectId: string, db: Database = getDb()): ExecutionBaselineScope {
+export function executionBaselineScope(
+  projectId: string,
+  db: Database = getDb(),
+  locale?: string | null,
+): ExecutionBaselineScope {
   const route = resolveTrack(projectId, db);
   if (route.track === null) {
     return {
@@ -78,8 +82,8 @@ export function executionBaselineScope(projectId: string, db: Database = getDb()
       permit_step_applies: false,
       reason:
         route.basis === "conflict"
-          ? gx("ko", "scope.trackConflict", { caseType: route.case_type ?? "", routeTrack: route.route_track ?? "" })
-          : gx("ko", "scope.unclassified"),
+          ? gx(locale, "scope.trackConflict", { caseType: route.case_type ?? "", routeTrack: route.route_track ?? "" })
+          : gx(locale, "scope.unclassified"),
     };
   }
   if (route.track !== "greenfield") {
@@ -87,7 +91,7 @@ export function executionBaselineScope(projectId: string, db: Database = getDb()
       state: "not_applicable",
       route,
       permit_step_applies: false,
-      reason: gx("ko", "scope.greenfieldOnly"),
+      reason: gx(locale, "scope.greenfieldOnly"),
     };
   }
   return {
@@ -193,7 +197,11 @@ export function adoptedCaseCapex(projectId: string, db: Database = getDb()): Ado
   return { modelId, total: capex.length > 0 && !unitIssue ? exact(total) : null, lines: capex.length, unitIssue };
 }
 
-export function trancheReconciliation(projectId: string, db: Database = getDb()): TrancheReconciliation {
+export function trancheReconciliation(
+  projectId: string,
+  db: Database = getDb(),
+  locale?: string | null,
+): TrancheReconciliation {
   const findings: Finding[] = [];
   const rows = listCapexTranches(projectId, {}, db);
   const tranches = rows.map((t) => ({
@@ -214,23 +222,23 @@ export function trancheReconciliation(projectId: string, db: Database = getDb())
   if (!s10)
     findings.push({
       code: "s10_structure_missing",
-      message: gx("ko", "finding.s10StructureMissing"),
+      message: gx(locale, "finding.s10StructureMissing"),
     });
   if (counted.length === 0)
     findings.push({
       code: "no_tranches",
-      message: gx("ko", "finding.noTranches"),
+      message: gx(locale, "finding.noTranches"),
     });
   for (const t of rows) {
     if (!t.release_condition.trim())
       findings.push({
         code: "tranche_condition_missing",
-        message: gx("ko", "finding.trancheConditionMissing", { no: t.tranche_no }),
+        message: gx(locale, "finding.trancheConditionMissing", { no: t.tranche_no }),
       });
     if (t.source_stage !== "S10")
       findings.push({
         code: "tranche_not_from_s10",
-        message: gx("ko", "finding.trancheNotFromS10", { no: t.tranche_no, sourceStage: t.source_stage }),
+        message: gx(locale, "finding.trancheNotFromS10", { no: t.tranche_no, sourceStage: t.source_stage }),
       });
   }
   const adopted = adoptedCaseCapex(projectId, db);
@@ -245,22 +253,22 @@ export function trancheReconciliation(projectId: string, db: Database = getDb())
   } else if (!modelId) {
     findings.push({
       code: "no_adopted_case",
-      message: gx("ko", "finding.noAdoptedCase"),
+      message: gx(locale, "finding.noAdoptedCase"),
     });
   } else if (lines === 0)
     findings.push({
       code: "case_capex_missing",
-      message: gx("ko", "finding.caseCapexMissing"),
+      message: gx(locale, "finding.caseCapexMissing"),
     });
   else if (unitIssue)
     findings.push({
       code: "case_unit_not_comparable",
-      message: gx("ko", "finding.caseUnitNotComparable"),
+      message: gx(locale, "finding.caseUnitNotComparable"),
     });
   if (currencies.length > 1 || (currencies.length === 1 && currencies[0] !== "KRW")) {
     findings.push({
       code: "tranche_currency_not_comparable",
-      message: gx("ko", "finding.trancheCurrencyNotComparable", { currencies: currencies.join(", ") }),
+      message: gx(locale, "finding.trancheCurrencyNotComparable", { currencies: currencies.join(", ") }),
     });
   }
   let difference: number | null = null;
@@ -271,7 +279,7 @@ export function trancheReconciliation(projectId: string, db: Database = getDb())
     if (!matches) {
       findings.push({
         code: "tranche_total_differs",
-        message: gx("ko", "finding.trancheTotalDiffers", { trancheTotal, caseTotal, difference }),
+        message: gx(locale, "finding.trancheTotalDiffers", { trancheTotal, caseTotal, difference }),
       });
     }
   }
@@ -896,8 +904,9 @@ export function executionBaselineS11Check(
   projectId: string,
   opts: { otherCriteriaMet: boolean },
   db: Database = getDb(),
+  locale?: string | null,
 ): BaselineS11Check {
-  const scope = executionBaselineScope(projectId, db);
+  const scope = executionBaselineScope(projectId, db, locale);
   const migrated = s11CompletedBeforeRule(projectId, db);
   if (scope.state === "not_applicable")
     return { requirement: "not_applicable", blocks: false, blocker: null, warning: null };
@@ -908,7 +917,7 @@ export function executionBaselineS11Check(
         blocks: !migrated,
         blocker: migrated
           ? null
-          : gx("ko", "blocker.trackConflict", {
+          : gx(locale, "blocker.trackConflict", {
               caseType: scope.route.case_type ?? "",
               routeTrack: scope.route.route_track ?? "",
             }),
@@ -922,20 +931,21 @@ export function executionBaselineS11Check(
   if (confirmed) {
     const confirmation = confirmed.confirmation;
     if (!confirmation) throw new Error(`confirmed execution baseline ${confirmed.id} has no confirmation payload`);
-    const tranchesSame = confirmation.tranche_hash === trancheSnapshotHash(trancheReconciliation(projectId, db));
+    const tranchesSame =
+      confirmation.tranche_hash === trancheSnapshotHash(trancheReconciliation(projectId, db, locale));
     if (latest?.id === confirmed.id && tranchesSame)
       return { requirement: "satisfied", blocks: false, blocker: null, warning: null };
     // R4: once S11 is complete with a confirmed baseline, newer entries / tranche drift never re-block it.
     const blocks = !opts.otherCriteriaMet;
-    const msg = gx("ko", "blocker.reconfirmRequired");
+    const msg = gx(locale, "blocker.reconfirmRequired");
     return { requirement: "reconfirm_required", blocks, blocker: blocks ? msg : null, warning: blocks ? null : msg };
   }
   if (migrated && opts.otherCriteriaMet)
-    return { requirement: "recommended", blocks: false, blocker: null, warning: RECOMMENDED_LABEL };
+    return { requirement: "recommended", blocks: false, blocker: null, warning: recommendedLabel(locale ?? "ko") };
   return {
     requirement: "blocking",
     blocks: true,
-    blocker: gx("ko", "blocker.humanConfirmationRequired"),
+    blocker: gx(locale, "blocker.humanConfirmationRequired"),
     warning: null,
   };
 }
@@ -951,10 +961,10 @@ export function executionBaselineRequirement(
 
 // ── Status (GET) ─────────────────────────────────────────────────────────
 
-export function executionBaselineStatus(projectId: string, db: Database = getDb()) {
-  const scope = executionBaselineScope(projectId, db);
+export function executionBaselineStatus(projectId: string, db: Database = getDb(), locale?: string | null) {
+  const scope = executionBaselineScope(projectId, db, locale);
   if (scope.state !== "applies") {
-    const chk = executionBaselineS11Check(projectId, { otherCriteriaMet: true }, db);
+    const chk = executionBaselineS11Check(projectId, { otherCriteriaMet: true }, db, locale);
     return {
       applicability: scope,
       requirement: chk.requirement,
@@ -968,21 +978,21 @@ export function executionBaselineStatus(projectId: string, db: Database = getDb(
       missing_sections: [] as string[],
     };
   }
-  const rec = trancheReconciliation(projectId, db);
+  const rec = trancheReconciliation(projectId, db, locale);
   const record = latestExecutionBaseline(projectId, db);
   const confirmed = latestConfirmedBaseline(projectId, db);
   const findings = [...rec.findings];
   if (confirmed?.confirmation && confirmed.confirmation.tranche_hash !== trancheSnapshotHash(rec)) {
     findings.push({
       code: "tranches_changed_since_confirmation",
-      message: gx("ko", "finding.tranchesChanged"),
+      message: gx(locale, "finding.tranchesChanged"),
     });
   }
   const entries = record?.entries ?? EMPTY_ENTRIES;
   if (!scope.permit_step_applies && (entries.permit_milestones.length || entries.certification_milestones.length)) {
     findings.push({
       code: "permit_step_not_applicable",
-      message: gx("ko", "finding.permitStepNotApplicable"),
+      message: gx(locale, "finding.permitStepNotApplicable"),
     });
   }
   // ADR-0187 D4 (migration 0182): stage_captured marks pre-IC captures (S5/S8) the baseline adopts by id
@@ -1004,13 +1014,13 @@ export function executionBaselineStatus(projectId: string, db: Database = getDb(
     )
     .all(projectId);
   // The GET reports the rule as it applies once the other S11 criteria hold.
-  const chk = executionBaselineS11Check(projectId, { otherCriteriaMet: true }, db);
+  const chk = executionBaselineS11Check(projectId, { otherCriteriaMet: true }, db, locale);
   return {
     applicability: scope,
     requirement: chk.requirement,
     blocks: chk.blocks,
     warning: chk.warning,
-    requirement_label: chk.requirement === "recommended" ? RECOMMENDED_LABEL : null,
+    requirement_label: chk.requirement === "recommended" ? recommendedLabel(locale ?? "ko") : null,
     reconciliation: rec,
     sources: { permits, certifications, incentives, goals_reference_only: goals },
     record,

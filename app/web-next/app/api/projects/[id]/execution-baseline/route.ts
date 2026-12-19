@@ -18,6 +18,7 @@ import { NextResponse } from "next/server";
 import { badRequest, fail, forbidden, notFound, ok } from "../../../../../lib/envelope.ts";
 import { AGENT_KEYS } from "../../../../../lib/agent-registry.generated.ts";
 import { currentPrincipal } from "../../../../../lib/mcp/principal-context.ts";
+import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
 import {
   confirmExecutionBaseline,
   executionBaselineStatus,
@@ -35,7 +36,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   } catch (e) {
     return forbidden("insider_required", (e as Error).message);
   }
-  return ok(executionBaselineStatus(id), 200);
+  const locale = await resolveRequestLocale(request, auth.auth, { db: getDb() });
+  return ok(executionBaselineStatus(id, getDb(), locale), 200);
 }
 
 function failure(r: Extract<BaselineResult<object>, { ok: false }>) {

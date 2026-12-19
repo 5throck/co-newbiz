@@ -14006,6 +14006,7 @@
         "chipSources": "Sources {n}/2",
         "claimMeta": "({count, plural, one {# interview} other {# interviews}} · {sources, plural, one {# independent source} other {# independent sources}})",
         "pushBtnTitle": "Register the triangulated claim as a finding (dd_finding) — category: interview triangulation",
+        "pushClaimDescription": "[cdd-07] {claim} — triangulated by {sources} independent sources ({interviews} interviews)",
         "pushBtn": "→ To findings",
         "pushDone": "Registered as a finding (dd_finding) — reflected in the S9 findings tab as triangulation evidence.",
         "pushFailedWith": "Registration failed: {message}",
@@ -17484,6 +17485,9 @@
       }
     },
     "s12": {
+      "transition": {
+        "run_label": "venture-portfolio-ic transition decision record"
+      },
       "monitoring": {
         "manifest": {
           "scorecard": "Portfolio scorecard",

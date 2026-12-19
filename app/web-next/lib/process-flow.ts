@@ -1122,7 +1122,7 @@ const PROJECT_STAGE_COMPLETION: Partial<Record<StageId, (args: ProjectStageArgs)
     // so brownfield output stays byte-identical); reconfirm_required blocks only
     // while S11 is not otherwise complete.
     {
-      const gx = executionBaselineS11Check(project.id, { otherCriteriaMet: missing.length === 0 });
+      const gx = executionBaselineS11Check(project.id, { otherCriteriaMet: missing.length === 0 }, undefined, locale);
       if (gx.blocks && gx.blocker) {
         blockers.push(gx.blocker);
         missing.push(

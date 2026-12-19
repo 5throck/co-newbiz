@@ -3,6 +3,8 @@ import { appendAudit } from "../../../../../../../db/lib/access-control.ts";
 import { ulid } from "../../../../../../../db/lib/ulid.ts";
 import { authenticate } from "../../../../../lib/auth.ts";
 import { badRequest, forbidden, notFound, ok } from "../../../../../lib/envelope.ts";
+import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
+import { overlayIncentive } from "../../../../../lib/localization/s9-s12.ts";
 import { visibleProject } from "../../../../../lib/project-visibility.ts";
 
 // GET/POST /api/projects/[id]/incentives — bidirectional incentive management
@@ -12,7 +14,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   if (!auth.ok) return auth.response;
   const { id } = await params;
   if (!visibleProject(auth.auth, id, { includeClosed: true, includeDeleted: true })) return notFound();
-  const rows = getDb().query("SELECT * FROM incentive WHERE project_id = ? ORDER BY rowid DESC").all(id);
+  const db = getDb();
+  const locale = await resolveRequestLocale(request, auth.auth, { db });
+  const rows = (
+    db.query("SELECT * FROM incentive WHERE project_id = ? ORDER BY rowid DESC").all(id) as Record<string, unknown>[]
+  ).map((row) => overlayIncentive(db, row, locale));
   return ok({ incentives: rows }, 200, { count: rows.length });
 }
 
@@ -32,6 +38,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     clawback_rule?: string | null;
     region_code?: string | null;
     evidence_ref?: string | null;
+    locale?: unknown;
   } | null;
   if (!body?.program_name?.trim()) return badRequest("program_required", "program_name is required.");
   const direction = body.direction === "granted" ? "granted" : "prospective";
@@ -55,7 +62,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     ],
   );
   appendAudit(getDb(), { actor: auth.auth.userId, action: "incentive.create", target: `${id}:${rid}`, now });
-  return ok({ id: rid }, 201);
+  const created = getDb().query("SELECT * FROM incentive WHERE id = ?").get(rid) as Record<string, unknown>;
+  const locale = await resolveRequestLocale(request, auth.auth, { db: getDb(), explicit: body?.locale ?? null });
+  return ok(overlayIncentive(getDb(), created ?? { id: rid }, locale), 201);
 }
 
 // DELETE ?id= — remove an incentive (2026-10-21 lifecycle: the register had no

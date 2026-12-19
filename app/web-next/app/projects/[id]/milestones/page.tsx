@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 import { StageTabs } from "../../../../components/StageTabs.tsx";
 import { api } from "../../../../lib/api.ts";
 import { ColGroup, PageState, useToast } from "../../../../components/ui.tsx";
+import { LocalizedContentStatus } from "../../../../components/LocalizedContentStatus.tsx";
 import { useConfirm } from "../../../../components/crud.tsx";
 import { useAuth } from "../../../../lib/auth-client.tsx";
 import { canWriteProject } from "../../../../lib/project-write-access.ts";
@@ -285,6 +286,7 @@ function MilestonesView() {
                     <tr key={r.id}>
                       <td className="font-semibold">
                         {r.title}
+                        <LocalizedContentStatus localization={r._localization} />
                         {r.notes && (
                           <span
                             className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] block"

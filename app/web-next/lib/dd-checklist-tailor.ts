@@ -76,7 +76,8 @@ import { isWebResearchConfigured, tavilySearch, type WebSource } from "./web-res
 import { stageText } from "./stage-prose.ts";
 import { insertLocalizedSourceRows } from "./localization/source-writes.ts";
 import { enqueueEagerLocalizationJobs } from "./localization/enqueue.ts";
-import { overlayLocalized, type LocalizationMetadata } from "./localization/read.ts";
+import type { LocalizationMetadata } from "./localization/read.ts";
+import { overlayChecklistStateRow, overlayDdFindingRow, overlayHumanOrLocalized } from "./localization/s9-s12.ts";
 import { defaultLocale, type Locale } from "../i18n/config.ts";
 import { catalogText } from "./localization/prose.ts";
 
@@ -485,6 +486,8 @@ export function createDdCustomItem(
     sourceReliability?: "A" | "B" | "C" | null;
     targetId?: string | null;
     actor?: string;
+    /** Authoring locale of the human-proposed item (migration 0231). */
+    contentLocale?: string | null;
   },
 ): { id: string; domain: DdDomain; status: "proposed" } {
   const id = ulid();
@@ -493,8 +496,8 @@ export function createDdCustomItem(
   db.transaction(() => {
     db.run(
       `INSERT INTO project_checklist_item_custom
-         (id, project_id, domain, item_label, rationale, source_url, source_reliability, proposed_by_agent, status, created_at, target_id)
-       VALUES (?,?,?,?,?,?,?, NULL, 'proposed', ?, ?)`,
+         (id, project_id, domain, item_label, rationale, source_url, source_reliability, proposed_by_agent, status, created_at, target_id, content_locale)
+       VALUES (?,?,?,?,?,?,?, NULL, 'proposed', ?, ?, ?)`,
       [
         id,
         projectId,
@@ -505,6 +508,7 @@ export function createDdCustomItem(
         input.sourceReliability ?? null,
         now,
         input.targetId ?? null,
+        input.contentLocale ?? null,
       ],
     );
     if (input.actor)
@@ -656,6 +660,8 @@ export function upsertChecklistState(
     evidenceRef?: string;
     waiverId?: string /** ADR-0157: resolved scope (see resolveDdScope); NULL = selected/legacy. */;
     targetId?: string | null;
+    /** Authoring locale of the human judgement note (migration 0231). */
+    contentLocale?: string | null;
   } = {},
 ): { id: string } | null {
   const db = getDb();
@@ -720,15 +726,24 @@ export function upsertChecklistState(
     .get(projectId, targetId, checklistId, itemId) as { id: string } | undefined;
   if (existing) {
     db.run(
-      "UPDATE project_checklist_item_state SET status = ?, note = COALESCE(?, note), evidence_ref = COALESCE(?, evidence_ref), waiver_id = COALESCE(?, waiver_id), assessed_by = ?, assessed_at = ?, na_confirmed_by = NULL, na_confirmed_at = NULL WHERE id = ?",
-      [status, opts.note ?? null, opts.evidenceRef ?? null, opts.waiverId ?? null, userId, now, existing.id],
+      "UPDATE project_checklist_item_state SET status = ?, note = COALESCE(?, note), evidence_ref = COALESCE(?, evidence_ref), waiver_id = COALESCE(?, waiver_id), assessed_by = ?, assessed_at = ?, na_confirmed_by = NULL, na_confirmed_at = NULL, content_locale = COALESCE(?, content_locale) WHERE id = ?",
+      [
+        status,
+        opts.note ?? null,
+        opts.evidenceRef ?? null,
+        opts.waiverId ?? null,
+        userId,
+        now,
+        opts.note?.trim() ? (opts.contentLocale ?? null) : null,
+        existing.id,
+      ],
     );
     return existing;
   }
   const id = ulid();
   db.run(
-    `INSERT INTO project_checklist_item_state (id, project_id, checklist_id, item_id, status, note, evidence_ref, waiver_id, assessed_by, assessed_at, target_id)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+    `INSERT INTO project_checklist_item_state (id, project_id, checklist_id, item_id, status, note, evidence_ref, waiver_id, assessed_by, assessed_at, target_id, content_locale)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
     [
       id,
       projectId,
@@ -741,6 +756,7 @@ export function upsertChecklistState(
       userId,
       now,
       targetId,
+      opts.note?.trim() ? (opts.contentLocale ?? null) : null,
     ],
   );
   return { id };
@@ -1519,6 +1535,8 @@ export interface DdItemState {
   /** ADR-0238 provenance: row is owned by a training scenario run's ownership ledger. */
   seeded?: boolean;
   seeded_run_id?: string | null;
+  /** Locale overlay metadata for the note (ADR-0230 §7.5). */
+  _localization?: LocalizationMetadata;
 }
 
 export interface CustomItemRow {
@@ -1538,6 +1556,7 @@ export interface CustomItemRow {
   /** True when the calling user proposed this item (they cannot review it). */
   is_proposer: boolean;
   state: DdItemState | null;
+  content_locale?: string | null;
   /** Locale overlay metadata when the read route requested a locale (ADR-0230 §7.5). */
   _localization?: LocalizationMetadata;
 }
@@ -1550,6 +1569,8 @@ export interface FindingRow {
   assumption_key: string | null;
   evidence_ref: string | null;
   created_at: string;
+  content_locale?: string | null;
+  _localization?: LocalizationMetadata;
 }
 
 /** Assemble the whole S9 surface: standard items + live state, custom items with provenance, findings, completion. */
@@ -1562,7 +1583,7 @@ export function listDdWorkspace(
   const states = new Map<string, DdItemState>();
   for (const s of db
     .query(
-      "SELECT id, checklist_id, item_id, status, note, evidence_ref, waiver_id, assessed_by, assessed_at FROM project_checklist_item_state WHERE project_id = ? AND target_id IS ?",
+      "SELECT id, checklist_id, item_id, status, note, evidence_ref, waiver_id, assessed_by, assessed_at, content_locale FROM project_checklist_item_state WHERE project_id = ? AND target_id IS ?",
     )
     .all(projectId, targetId) as Array<{
     id: string;
@@ -1574,8 +1595,9 @@ export function listDdWorkspace(
     waiver_id: string | null;
     assessed_by: string | null;
     assessed_at: string | null;
+    content_locale: string | null;
   }>) {
-    states.set(`${s.checklist_id}:${s.item_id}`, {
+    const stateRow: DdItemState = {
       status: s.status,
       note: s.note,
       evidence_ref: s.evidence_ref,
@@ -1583,6 +1605,13 @@ export function listDdWorkspace(
       assessed_by: s.assessed_by,
       assessed_at: s.assessed_at,
       ...isSeededRow(db, "project_checklist_item_state", canonicalRowRef([s.id])),
+    };
+    const overlaidState =
+      opts.locale && s.note ? overlayChecklistStateRow(db, { ...s, ...stateRow }, opts.locale) : stateRow;
+    states.set(`${s.checklist_id}:${s.item_id}`, {
+      ...stateRow,
+      ...(overlaidState.note !== undefined ? { note: overlaidState.note } : {}),
+      ...(overlaidState._localization ? { _localization: overlaidState._localization } : {}),
     });
   }
   // ADR-0186 D4: bf-01 is the validator engine's read-only verdict (gate scope only).
@@ -1602,7 +1631,7 @@ export function listDdWorkspace(
   const customByDomain = new Map<DdDomain, CustomItemRow[]>();
   for (const c of db
     .query(
-      `SELECT id, domain, item_label, rationale, source_url, source_reliability, proposed_by_agent, status, approved_by, approved_at, created_at
+      `SELECT id, domain, item_label, rationale, source_url, source_reliability, proposed_by_agent, status, approved_by, approved_at, created_at, content_locale
        FROM project_checklist_item_custom WHERE project_id = ? AND target_id IS ? ORDER BY created_at, id`,
     )
     .all(projectId, targetId) as Array<Omit<CustomItemRow, "state" | "proposed_by_user" | "is_proposer">>) {
@@ -1622,12 +1651,13 @@ export function listDdWorkspace(
       state: states.get(`${customChecklistId(c.domain)}:${c.id}`) ?? null,
     };
     if (opts.locale) {
-      const overlaid = overlayLocalized(
-        { item_label: c.item_label, rationale: c.rationale },
+      const sourceLocale = row.content_locale ?? undefined;
+      const overlaid = overlayHumanOrLocalized(
+        db,
         "project_checklist_item_custom",
-        c.id,
+        { id: c.id, item_label: c.item_label, rationale: c.rationale, content_locale: sourceLocale },
         opts.locale,
-        { db },
+        ["/item_label", "/rationale"],
       );
       row = {
         ...row,
@@ -1641,12 +1671,15 @@ export function listDdWorkspace(
     customByDomain.set(c.domain, list);
   }
 
-  const findings = db
+  const rawFindings = db
     .query(
-      `SELECT id, category, description, value_impact, assumption_key, evidence_ref, created_at
+      `SELECT id, category, description, value_impact, assumption_key, evidence_ref, created_at, content_locale
        FROM dd_finding WHERE project_id = ? AND target_id IS ? ORDER BY created_at DESC, id`,
     )
     .all(projectId, targetId) as unknown as FindingRow[];
+  const findings = opts.locale
+    ? rawFindings.map((f) => overlayDdFindingRow(db, f, opts.locale as Locale) as FindingRow)
+    : rawFindings;
 
   // §4 payload: the seven domains carry the Korean titles (UI tabs, payload and reports agree) —
   // constants live in ko-data-values.ts; display rendering resolves common.ddDomain.* instead.
@@ -1675,10 +1708,11 @@ export function listDdWorkspace(
     });
     const counted =
       !(isGrandfatheredDomain(domain) && !countsNewDomains) || (!!wsView && GF_SCOPE_COUNTED_NEW_DOMAINS.has(domain));
+    const catalogTitle = opts.locale ? catalogText(opts.locale, `common.ddDomain.${domain}`) : null;
     return {
       domain,
       checklistId,
-      title: domainLabels[domain],
+      title: catalogTitle && catalogTitle !== `common.ddDomain.${domain}` ? catalogTitle : domainLabels[domain],
       items,
       custom: customByDomain.get(domain) ?? [],
       counted,

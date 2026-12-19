@@ -11,6 +11,7 @@ import { type TranslatorFn, resolveLabels } from "../../i18n/config.ts";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../../lib/api.ts";
 import { PageState, useToast } from "../ui.tsx";
+import { LocalizedContentStatus } from "../LocalizedContentStatus.tsx";
 import { useKillCriteriaLabels } from "../../lib/use-kill-criteria-labels.ts";
 import { useTranslations } from "next-intl";
 
@@ -23,6 +24,13 @@ interface StepRecord {
   recorded_by: string;
   recorded_at: string;
   payload_json: string | null;
+  _localization?: {
+    requested?: string | null;
+    served?: Record<string, string>;
+    fallbacks?: string[];
+    stale?: string[];
+    provenance?: Record<string, string>;
+  };
 }
 interface StepView {
   id: string;
@@ -181,6 +189,7 @@ export function IcReviewStepsPanel({ projectId, canAct }: { projectId: string; c
             {tc("evidence")} {s.latest.evidence_ref}
           </span>
         )}
+        <LocalizedContentStatus localization={s.latest?._localization} />
         {canAct && (
           <span className="flex flex-wrap gap-1 items-center mt-1">
             <input

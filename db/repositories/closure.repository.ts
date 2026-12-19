@@ -15,12 +15,7 @@ import { ulid } from "../lib/ulid.ts";
 
 export type ClosureEntityType = "project" | "opportunity";
 export type ClosureType =
-  | "killed_at_gate"
-  | "withdrawn"
-  | "graduated_to_core"
-  | "divested"
-  | "killed_with_learning"
-  | "dropped";
+  "killed_at_gate" | "withdrawn" | "graduated_to_core" | "divested" | "killed_with_learning" | "dropped";
 
 export const CLOSURE_TYPES_BY_ENTITY: Record<ClosureEntityType, readonly ClosureType[]> = {
   project: ["killed_at_gate", "withdrawn", "graduated_to_core", "divested", "killed_with_learning"],
@@ -272,6 +267,8 @@ export function getClosurePreconditions(
 }
 
 export interface CloseEntityInput {
+  /** Authoring locale of closureReason/learningCapture (migration 0231). */
+  contentLocale?: string | null;
   entityType: ClosureEntityType;
   entityId: string;
   closureType: ClosureType;
@@ -390,8 +387,8 @@ export function closeEntity(input: CloseEntityInput): ClosureRecordRow {
       closed_at: now,
     };
     db.run(
-      `INSERT INTO closure_record (id, entity_type, entity_id, closure_type, basis_table, basis_id, closure_reason, learning_capture, closed_by, closed_at)
-       VALUES (?,?,?,?,?,?,?,?,?,?)`,
+      `INSERT INTO closure_record (id, entity_type, entity_id, closure_type, basis_table, basis_id, closure_reason, learning_capture, closed_by, closed_at, content_locale)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
       [
         row.id,
         entityType,
@@ -403,6 +400,7 @@ export function closeEntity(input: CloseEntityInput): ClosureRecordRow {
         row.learning_capture,
         input.closedBy,
         now,
+        input.contentLocale ?? null,
       ],
     );
 

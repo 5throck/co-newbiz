@@ -12,7 +12,7 @@ import { route } from "../../../../../lib/route.ts";
 import { gateGoPrerequisiteGaps, latestGateDecisions, type GateId } from "../../../../../lib/process-flow.ts";
 import { badRequest, fail, forbidden, notFound, ok, unprocessable } from "../../../../../lib/envelope.ts";
 import { IC_GAP_GATES, composeRationale, icGoGapItems, parseRationale } from "../../../../../lib/ic-gap-override.ts";
-import { IC_SEQUENCE, IC_STEP_LABEL, gateSequenceBlocker } from "../../../../../lib/gate-sequence-view.ts";
+import { IC_SEQUENCE, icStepLabel, gateSequenceBlocker } from "../../../../../lib/gate-sequence-view.ts";
 import {
   goLadderCheck,
   goRationaleCheck,
@@ -34,6 +34,7 @@ import { captureReviewSnapshot, recordHumanFinalReview } from "../../../../../li
 import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
 import { resolveOutputLocale } from "../../../../../lib/stage-prose.ts";
 import { canonicalRowRef, isSeededRow } from "../../../../../lib/training/row-ref.ts";
+import { overlayGateDecisionRow } from "../../../../../lib/localization/s9-s12.ts";
 
 const GATES = new Set(["fs", "dd", "entity_ic", "group_ic"]);
 const DECISIONS = new Set(["go", "hold", "kill"]);
@@ -44,9 +45,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const { id } = await params;
   if (!visibleProject(auth.auth, id, { includeClosed: true, includeDeleted: true })) return notFound();
   const db = getDb();
+  const locale = await resolveRequestLocale(request, auth.auth, { db });
   const history = db
     .query(
-      `SELECT g.id, g.gate, g.decision, g.rationale, g.missing_artifacts_json, g.judgement_confirmations_json, g.decided_by, g.decided_at, s.stale_at, s.stale_reason,
+      `SELECT g.id, g.gate, g.decision, g.rationale, g.missing_artifacts_json, g.judgement_confirmations_json, g.decided_by, g.decided_at, g.content_locale, s.stale_at, s.stale_reason,
               g.ai_recommended_decision, g.divergence_reason, n.snapshot_hash, n.acknowledgements_json,
               a.status AS countersign_status, a.decided_by AS countersigned_by, a.decided_at AS countersigned_at, a.conditions AS countersign_conditions
        FROM gate_decision g
@@ -65,6 +67,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     judgement_confirmations_json: string | null;
     decided_by: string;
     decided_at: string;
+    content_locale: string | null;
     stale_at: string | null;
     stale_reason: string | null;
     ai_recommended_decision: string | null;
@@ -76,6 +79,13 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     countersigned_at: string | null;
     countersign_conditions: string | null;
   }>;
+  const gateMeta = new Map(
+    history.map((h) => {
+      const parsed = parseRationale(h.rationale);
+      const meta = overlayGateDecisionRow({ ...h, ...parsed, rationale: parsed.rationale ?? h.rationale }, locale);
+      return [h.id, meta._localization] as const;
+    }),
+  );
   // Latest decision per gate - same helper as the process engine, so the tie-breaking rule cannot drift between
   // surfaces. `decision` is the EFFECTIVE verdict (ADR-0186 D6: an IC GO awaiting its countersign reads `pending`
   // when family maker_checker = enforce); `recorded_decision` is what was recorded.
@@ -90,6 +100,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     awaiting_countersign: v.awaitingCountersign,
     ...parseRationale(v.rationale),
     missing_artifacts: v.missing,
+    ...(gateMeta.get(v.id) ? { _localization: gateMeta.get(v.id) } : {}),
     ...isSeededRow(db, "gate_decision", canonicalRowRef([v.id])),
   }));
   // ADR-0186: a decision without a snapshot row is "legacy" (recorded before the acknowledged-GO contract; never rewritten).
@@ -111,9 +122,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
             decision: h.decision,
             decided_by: h.decided_by,
           });
+          const parsed = parseRationale(h.rationale);
           return {
             ...h,
-            ...parseRationale(h.rationale),
+            ...parsed,
+            ...(gateMeta.get(h.id) ? { _localization: gateMeta.get(h.id) } : {}),
             judgement_confirmations: parseConfirmations(h.judgement_confirmations_json),
             legacy: h.snapshot_hash === null,
             acknowledgements: parseAcks(acknowledgements_json),
@@ -185,6 +198,7 @@ export const POST = route(async (request: Request, { params }: { params: Promise
     conditions?: unknown;
     // Design 2026-12-15 D-7 — optional stale acknowledgement (Phase 2 guard).
     s1_stale_acknowledgement?: { reason?: string };
+    locale?: unknown;
   } | null;
   if (!body?.gate || !GATES.has(body.gate)) {
     return badRequest("invalid_request", `gate must be one of ${[...GATES].join("|")}.`);
@@ -214,7 +228,9 @@ export const POST = route(async (request: Request, { params }: { params: Promise
     );
   }
   const db = getDb();
-  const outputLocale = resolveOutputLocale(await resolveRequestLocale(request, ctx, { db }));
+  const outputLocale = resolveOutputLocale(
+    await resolveRequestLocale(request, ctx, { db, explicit: body.locale ?? null }),
+  );
   // ADR-0186 D4: conditions[] ride an IC GO only; the shape is validated whatever the flag mode.
   if (
     body.conditions !== undefined &&
@@ -245,7 +261,7 @@ export const POST = route(async (request: Request, { params }: { params: Promise
     const latest = [...latestRows].map(([gate, v]) => ({ gate, decision: v.decision as string | null }));
     const blocker = gateSequenceBlocker(IC_SEQUENCE, body.gate, latest);
     if (blocker) {
-      const label = IC_STEP_LABEL[blocker as keyof typeof IC_STEP_LABEL] ?? blocker;
+      const label = icStepLabel(blocker, outputLocale);
       // ADR-0186 D6: the predecessor GO may be recorded but still awaiting its countersign (not-GO for the ladder).
       const awaiting = latestRows.get(blocker as GateId)?.awaitingCountersign === true;
       return fail(
@@ -256,7 +272,10 @@ export const POST = route(async (request: Request, { params }: { params: Promise
       );
     }
     // ADR-0186 D7 (family `ladder`): the full track ladder, incl. the source opportunity for fs.
-    const ladderDenied = goLadderCheck({ entityType: "project", entityId: id, gate: body.gate, actor: ctx.userId });
+    const ladderDenied = goLadderCheck(
+      { entityType: "project", entityId: id, gate: body.gate, actor: ctx.userId },
+      outputLocale,
+    );
     if (ladderDenied) return ladderDenied;
     // ADR-0186 D4 (family `validators`): bf-01 hard block, ahead of the generic stage gaps it would otherwise be masked by.
     const validatorsDenied = goValidatorsCheck({
@@ -277,11 +296,7 @@ export const POST = route(async (request: Request, { params }: { params: Promise
       actor: ctx.userId,
     });
     if (targetDenied) return targetDenied;
-    const gaps = gateGoPrerequisiteGaps(
-      { type: "project", id },
-      body.gate as GateId,
-      await resolveRequestLocale(request, ctx, { db }),
-    );
+    const gaps = gateGoPrerequisiteGaps({ type: "project", id }, body.gate as GateId, outputLocale);
     if (gaps.length > 0) {
       return fail(
         409,
@@ -366,6 +381,7 @@ export const POST = route(async (request: Request, { params }: { params: Promise
     extras,
     conditions: parsedConditions.items,
     s1StaleAckReason: parseS1StaleAckReason(body as unknown as Record<string, unknown>),
+    contentLocale: outputLocale,
     now: nowTs,
   });
   if (!recorded.ok) {

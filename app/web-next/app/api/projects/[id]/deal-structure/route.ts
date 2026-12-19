@@ -25,6 +25,8 @@ import { route } from "../../../../../lib/route.ts";
 import { recordHumanFinalForStageArtifacts } from "../../../../../lib/review/human-final.ts";
 import { visibleProject } from "../../../../../lib/project-visibility.ts";
 import { greenfieldHypothesisIssue } from "../../../../../lib/greenfield-structure.ts";
+import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
+import { overlayDealStructureHypothesis, overlayFinancingEntry } from "../../../../../lib/localization/s9-s12.ts";
 
 interface DealStructureView {
   hypotheses: HypothesisRow[];
@@ -42,10 +44,12 @@ export const GET = route(async (request: Request, { params }: { params: Promise<
   const { id } = await params;
   if (!visibleProject(auth.auth, id, { includeClosed: true, includeDeleted: true })) return notFound();
   const db = getDb();
+  const locale = await resolveRequestLocale(request, auth.auth, { db });
+  const entries = listFinancingEntries(id, db).map((entry) => overlayFinancingEntry(db, entry, locale));
   const view: DealStructureView = {
-    hypotheses: getHypotheses(id, db),
+    hypotheses: getHypotheses(id, db).map((hyp) => overlayDealStructureHypothesis(db, hyp, locale)),
     financing: {
-      entries: listFinancingEntries(id, db),
+      entries,
       totals: financingTotals(id, db),
       certainty: financingCertainty(id, db),
     },
@@ -64,6 +68,10 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   const db = getDb();
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   const action = body?.action;
+  const contentLocale = await resolveRequestLocale(request, ctx, {
+    db,
+    explicit: (body as { locale?: unknown } | null)?.locale ?? null,
+  });
 
   try {
     if (action === "hypothesize") {
@@ -86,10 +94,11 @@ export const POST = route(async (request: Request, { params }: { params: Promise
           exit_structure_note: (body?.exit_structure_note as string | undefined) ?? null,
           hypothesized_by: ctx.userId,
           rationale: (body?.rationale as string | undefined) ?? "",
+          contentLocale,
         },
         db,
       );
-      return ok(row, 201);
+      return ok(overlayDealStructureHypothesis(db, row, contentLocale), 201);
     }
     if (action === "complete_four_axis") {
       const hypothesisId = body?.hypothesis_id as string | undefined;
@@ -107,7 +116,7 @@ export const POST = route(async (request: Request, { params }: { params: Promise
       // ADR-0153: the human's four-axis completion (reviewed_by recorded) is the
       // human_final review of the S10 artifacts.
       recordHumanFinalForStageArtifacts("S10", id, ctx.userId, "deal_structure_four_axis");
-      return ok(row, 200);
+      return ok(overlayDealStructureHypothesis(db, row, contentLocale), 200);
     }
     if (action === "add_financing_entry") {
       const kind = body?.kind as string | undefined;
@@ -125,7 +134,7 @@ export const POST = route(async (request: Request, { params }: { params: Promise
         },
         db,
       );
-      return ok(row, 201);
+      return ok(overlayFinancingEntry(db, row, contentLocale), 201);
     }
     if (action === "remove_financing_entry") {
       const entryId = body?.entry_id as string | undefined;

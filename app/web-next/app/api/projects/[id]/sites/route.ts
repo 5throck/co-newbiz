@@ -3,6 +3,8 @@ import { appendAudit } from "../../../../../../../db/lib/access-control.ts";
 import { ulid } from "../../../../../../../db/lib/ulid.ts";
 import { authenticate } from "../../../../../lib/auth.ts";
 import { badRequest, forbidden, notFound, ok } from "../../../../../lib/envelope.ts";
+import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
+import { overlaySite } from "../../../../../lib/localization/s9-s12.ts";
 import { visibleProject } from "../../../../../lib/project-visibility.ts";
 
 // GET/POST /api/projects/[id]/sites — site/facility assessment scores
@@ -12,9 +14,14 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   if (!auth.ok) return auth.response;
   const { id } = await params;
   if (!visibleProject(auth.auth, id, { includeClosed: true, includeDeleted: true })) return notFound();
-  const rows = getDb()
-    .query("SELECT * FROM site WHERE project_id = ? ORDER BY rank IS NULL, rank, created_at DESC")
-    .all(id);
+  const db = getDb();
+  const locale = await resolveRequestLocale(request, auth.auth, { db });
+  const rows = (
+    db.query("SELECT * FROM site WHERE project_id = ? ORDER BY rank IS NULL, rank, created_at DESC").all(id) as Record<
+      string,
+      unknown
+    >[]
+  ).map((row) => overlaySite(db, row, locale));
   return ok({ sites: rows }, 200, { count: rows.length });
 }
 
@@ -39,6 +46,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     address?: string | null;
     infra_notes?: string | null;
     labor_notes?: string | null;
+    locale?: unknown;
   } | null;
   if (!body?.name?.trim()) return badRequest("name_required", "Site name is required.");
   const now = new Date().toISOString();
@@ -87,7 +95,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     ],
   );
   appendAudit(getDb(), { actor: auth.auth.userId, action: "site.create", target: `${id}:${row.id}`, now });
-  return ok({ site: row }, 201);
+  const locale = await resolveRequestLocale(request, auth.auth, { db: getDb(), explicit: body.locale ?? null });
+  return ok({ site: overlaySite(getDb(), row, locale) }, 201);
 }
 
 // DELETE ?id= — remove a site candidate (2026-10-21: the register had no

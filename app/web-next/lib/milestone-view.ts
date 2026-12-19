@@ -23,4 +23,12 @@ export interface MilestoneView {
   updated_at: string | null;
   status: MilestoneStatus;
   days_to_due: number | null;
+  content_locale?: string | null;
+  _localization?: {
+    requested?: string | null;
+    served?: Record<string, string>;
+    fallbacks?: string[];
+    stale?: string[];
+    provenance?: Record<string, string>;
+  };
 }
