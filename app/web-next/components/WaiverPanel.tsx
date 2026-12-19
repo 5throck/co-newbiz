@@ -333,7 +333,7 @@ export function WaiverPanel({
                 const meta = STATUS_META(tr)[w.effective_status];
                 return (
                   <tr key={w.id}>
-                    <td className="col-label">{(doc ? doc.key : w.governance_doc_id) + " " + w.clause_ref}</td>
+                    <td className="col-label">{`${doc ? doc.key : w.governance_doc_id} ${w.clause_ref}`}</td>
                     <td>
                       <span className={`status-chip ${meta.cls}`}>
                         {meta.icon} {meta.label}

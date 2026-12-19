@@ -34,7 +34,7 @@ import { runMigrations } from "../../db/migrate.ts";
 import { ulid } from "../../db/lib/ulid.ts";
 import { DD_WORKSPACE_CHECKLISTS, SUB_TRACK_DD_CHECKLISTS, getChecklistItems } from "../../app/web-next/lib/library.ts";
 import { currentReviewCycle } from "../../app/web-next/lib/portfolio.ts";
-import { SCREENING_CHECKLIST_ID, screeningItems } from "../../app/web-next/lib/brownfield-targets.ts";
+import { screeningItems } from "../../app/web-next/lib/brownfield-targets.ts";
 import { appendAudit } from "../../db/lib/access-control.ts";
 import * as contract from "./seed-demo-gate-contract.ts";
 

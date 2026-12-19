@@ -38,10 +38,13 @@ export interface AuditEntry {
 export function appendAudit(db: Database, entry: AuditEntry): string {
   const id = ulid();
   const attributed = applySeedAuditContext(entry);
-  db.run(
-    "INSERT INTO audit_log (id, actor_user_id, action, target, created_at) VALUES (?,?,?,?,?)",
-    [id, attributed.actor, attributed.action, attributed.target, entry.now],
-  );
+  db.run("INSERT INTO audit_log (id, actor_user_id, action, target, created_at) VALUES (?,?,?,?,?)", [
+    id,
+    attributed.actor,
+    attributed.action,
+    attributed.target,
+    entry.now,
+  ]);
   return id;
 }
 
@@ -63,7 +66,16 @@ export function logDataAccess(db: Database, entry: DataAccessLogEntry): void {
   db.run(
     `INSERT INTO data_access_log (id, user_id, table_key, record_ref, project_id, action, at, ip)
      VALUES (?,?,?,?,?,?,?,?)`,
-    [ulid(), entry.userId, entry.tableKey, entry.recordRef, entry.projectId ?? null, entry.action, entry.at, entry.ip ?? null],
+    [
+      ulid(),
+      entry.userId,
+      entry.tableKey,
+      entry.recordRef,
+      entry.projectId ?? null,
+      entry.action,
+      entry.at,
+      entry.ip ?? null,
+    ],
   );
 }
 
@@ -95,12 +107,12 @@ export interface GrantMembershipOptions {
  * from its insider roster (FR-SEC-06).
  */
 export function grantProjectMembership(db: Database, opts: GrantMembershipOptions): void {
-  if (!opts.needToKnowBasis || !opts.needToKnowBasis.trim()) {
+  if (!opts.needToKnowBasis?.trim()) {
     throw new Error("need_to_know_basis is mandatory for every membership grant (design §4-9-1(a)).");
   }
-  const grantee = db
-    .query("SELECT user_id FROM app_user WHERE user_id = ?")
-    .get(opts.userId) as { user_id: string } | null;
+  const grantee = db.query("SELECT user_id FROM app_user WHERE user_id = ?").get(opts.userId) as {
+    user_id: string;
+  } | null;
   if (!grantee) {
     throw new Error(`Grantee '${opts.userId}' has no app_user account (FR-SEC-08: no phantom or agent accounts).`);
   }
@@ -130,8 +142,20 @@ export function grantProjectMembership(db: Database, opts: GrantMembershipOption
         [opts.projectId, opts.userId, opts.now, `membership granted by ${opts.grantedBy}: ${opts.needToKnowBasis}`],
       );
     }
-    appendAudit(db, { actor: opts.grantedBy, action: "membership_grant", target: `${opts.projectId}:${opts.userId}`, now: opts.now });
-    logDataAccess(db, { userId: opts.grantedBy, tableKey: "project_member", recordRef: `${opts.projectId}:${opts.userId}`, projectId: opts.projectId, action: "write", at: opts.now });
+    appendAudit(db, {
+      actor: opts.grantedBy,
+      action: "membership_grant",
+      target: `${opts.projectId}:${opts.userId}`,
+      now: opts.now,
+    });
+    logDataAccess(db, {
+      userId: opts.grantedBy,
+      tableKey: "project_member",
+      recordRef: `${opts.projectId}:${opts.userId}`,
+      projectId: opts.projectId,
+      action: "write",
+      at: opts.now,
+    });
   })();
 }
 
@@ -149,15 +173,22 @@ export interface RevokeMembershipOptions {
  */
 export function revokeProjectMembership(db: Database, opts: RevokeMembershipOptions): void {
   db.transaction(() => {
-    db.run(
-      "UPDATE project_member SET revoked_at = ? WHERE project_id = ? AND user_id = ? AND revoked_at IS NULL",
-      [opts.now, opts.projectId, opts.userId],
-    );
-    db.run(
-      "UPDATE insider_list SET removed_at = ? WHERE project_id = ? AND user_id = ? AND removed_at IS NULL",
-      [opts.now, opts.projectId, opts.userId],
-    );
-    appendAudit(db, { actor: opts.revokedBy, action: "membership_revoke", target: `${opts.projectId}:${opts.userId}`, now: opts.now });
+    db.run("UPDATE project_member SET revoked_at = ? WHERE project_id = ? AND user_id = ? AND revoked_at IS NULL", [
+      opts.now,
+      opts.projectId,
+      opts.userId,
+    ]);
+    db.run("UPDATE insider_list SET removed_at = ? WHERE project_id = ? AND user_id = ? AND removed_at IS NULL", [
+      opts.now,
+      opts.projectId,
+      opts.userId,
+    ]);
+    appendAudit(db, {
+      actor: opts.revokedBy,
+      action: "membership_revoke",
+      target: `${opts.projectId}:${opts.userId}`,
+      now: opts.now,
+    });
   })();
 }
 
@@ -179,10 +210,11 @@ export function acknowledgeInsider(db: Database, opts: AcknowledgeInsiderOptions
   if (!row) {
     throw new Error(`'${opts.userId}' is not on the active insider list for this project.`);
   }
-  db.run(
-    "UPDATE insider_list SET acknowledged_at = ? WHERE project_id = ? AND user_id = ?",
-    [opts.now, opts.projectId, opts.userId],
-  );
+  db.run("UPDATE insider_list SET acknowledged_at = ? WHERE project_id = ? AND user_id = ?", [
+    opts.now,
+    opts.projectId,
+    opts.userId,
+  ]);
   appendAudit(db, { actor: opts.userId, action: "insider_acknowledge", target: opts.projectId, now: opts.now });
 }
 
@@ -259,7 +291,9 @@ export interface SetMnpiFlagOptions {
  */
 export function setMnpiFlag(db: Database, opts: SetMnpiFlagOptions): void {
   if (!opts.reason?.trim()) {
-    throw new Error("setMnpiFlag requires a non-empty reason — a sensitivity-flag flip without a recorded reason is unauditable.");
+    throw new Error(
+      "setMnpiFlag requires a non-empty reason — a sensitivity-flag flip without a recorded reason is unauditable.",
+    );
   }
   const classification = db
     .query("SELECT mnpi_flag FROM project_classification WHERE project_id = ?")
@@ -272,10 +306,7 @@ export function setMnpiFlag(db: Database, opts: SetMnpiFlagOptions): void {
   requireActiveMember(db, opts.projectId, opts.setBy);
 
   db.transaction(() => {
-    db.run(
-      "UPDATE project_classification SET mnpi_flag = ? WHERE project_id = ?",
-      [opts.mnpiFlag, opts.projectId],
-    );
+    db.run("UPDATE project_classification SET mnpi_flag = ? WHERE project_id = ?", [opts.mnpiFlag, opts.projectId]);
     if (opts.mnpiFlag === 1) {
       db.run(
         `INSERT INTO insider_list (project_id, user_id, added_at, reason)

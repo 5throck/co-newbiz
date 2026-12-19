@@ -38,7 +38,6 @@ import {
   loadTables,
   topoDeleteOrder,
 } from "./ledger.ts";
-import type { TableMeta } from "./ledger.ts";
 import { assertTrainingProfile } from "./profile.ts";
 import { getActiveRun, getLatestRemovedRun, getLatestRun, getRunById, nextRunSeq } from "./runs.ts";
 import type {
@@ -820,7 +819,8 @@ function removeInTransaction(
     return full ?? null;
   };
   while (retainedQueue.length > 0) {
-    const row = retainedQueue.shift()!;
+    const row = retainedQueue.shift();
+    if (!row) break;
     const tableMeta = meta.get(row.table);
     if (!tableMeta) continue;
     // FK child values live in non-PK columns too (pk_json carries only the PK).
@@ -1012,7 +1012,7 @@ export function removeTrainingScenario(opts: RemoveTrainingScenarioOptions): Tra
   db.run("PRAGMA defer_foreign_keys = ON");
   try {
     const fresh = getRunById(db, run.id);
-    if (!fresh || fresh.status !== "active") {
+    if (fresh?.status !== "active") {
       throw new TrainingError("run_not_active", 409, "Run is no longer active.");
     }
     const summary = removeInTransaction(db, { run: fresh, actor: opts.actor, now });
@@ -1106,7 +1106,7 @@ export async function resetTrainingScenario(opts: ResetTrainingScenarioOptions):
   db.run("PRAGMA defer_foreign_keys = ON");
   try {
     const fresh = getRunById(db, oldRun.id);
-    if (!fresh || fresh.status !== "active") {
+    if (fresh?.status !== "active") {
       throw new TrainingError("run_not_active", 409, "Run is no longer active.");
     }
     const removed = removeInTransaction(db, { run: fresh, actor: opts.actor, now });

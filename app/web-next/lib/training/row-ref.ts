@@ -37,7 +37,7 @@ export function pkColumns(db: Database, table: string): string[] {
  */
 export function rowRefSql(alias: string, _table: string, columns: readonly string[]): string {
   if (columns.length === 0) throw new Error("row_ref: at least one primary-key column is required");
-  const a = alias ? safeIdent(alias, "alias") + "." : "";
+  const a = alias ? `${safeIdent(alias, "alias")}.` : "";
   return columns.map((c) => a + quoteIdent(safeIdent(c, "column"))).join(" || char(31) || ");
 }
 

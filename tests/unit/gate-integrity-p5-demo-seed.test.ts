@@ -25,12 +25,12 @@ describe("S1-S12 demo seed through the gate contract (O-5)", () => {
       await seedGreenfieldS1ToS12Demo(path);
       const d = getDb(path);
       const counts = () => ({
-        decisions: (d.query("SELECT COUNT(*) c FROM gate_decision").get() as any).c,
-        snaps: (d.query("SELECT COUNT(*) c FROM gate_decision_snapshot").get() as any).c,
-        waivers: (d.query("SELECT COUNT(*) c FROM waiver").get() as any).c,
-        conditions: (d.query("SELECT COUNT(*) c FROM condition_precedent").get() as any).c,
+        decisions: (d.query("SELECT COUNT(*) c FROM gate_decision").get() as { c: number }).c,
+        snaps: (d.query("SELECT COUNT(*) c FROM gate_decision_snapshot").get() as { c: number }).c,
+        waivers: (d.query("SELECT COUNT(*) c FROM waiver").get() as { c: number }).c,
+        conditions: (d.query("SELECT COUNT(*) c FROM condition_precedent").get() as { c: number }).c,
         validators: (
-          d.query("SELECT COUNT(*) c FROM compliance_check WHERE rule_key LIKE 'ma-validator-%'").get() as any
+          d.query("SELECT COUNT(*) c FROM compliance_check WHERE rule_key LIKE 'ma-validator-%'").get() as { c: number }
         ).c,
       });
       const first = counts();
@@ -40,7 +40,7 @@ describe("S1-S12 demo seed through the gate contract (O-5)", () => {
         (
           d
             .query("SELECT COUNT(*) c FROM gate_decision WHERE rationale LIKE '%demo human-final gate approval%'")
-            .get() as any
+            .get() as { c: number }
         ).c,
       ).toBe(0);
       expect(first.validators).toBe(6);
@@ -73,13 +73,19 @@ describe("S1-S12 demo seed through the gate contract (O-5)", () => {
             .query(
               "SELECT id, gate, decision, decided_by FROM gate_decision WHERE entity_id = ? AND gate = ? AND decision = 'go' ORDER BY decided_at DESC LIMIT 1",
             )
-            .get(pid, gate) as any;
+            .get(pid, gate) as { id: string; gate: string; decision: string; decided_by: string };
           expect(countersignState(d, pid, g)).toBe("countersigned");
-          const chain = d.query("SELECT decided_by FROM approval_chain WHERE gate_decision_id = ?").get(g.id) as any;
+          const chain = d.query("SELECT decided_by FROM approval_chain WHERE gate_decision_id = ?").get(g.id) as {
+            decided_by: string;
+          };
           expect(chain.decided_by).not.toBe(g.decided_by);
         }
       }
-      const cps = d.query("SELECT status, created_by, cleared_by FROM condition_precedent").all() as any[];
+      const cps = d.query("SELECT status, created_by, cleared_by FROM condition_precedent").all() as Array<{
+        status: string;
+        created_by: string;
+        cleared_by: string;
+      }>;
       expect(cps.length).toBe(2);
       for (const c of cps) {
         expect(c.status).toBe("cleared");
@@ -87,9 +93,11 @@ describe("S1-S12 demo seed through the gate contract (O-5)", () => {
       }
       // HOLD, KILL (with learning capture), divergence pair, waiver approved by someone else
       expect(
-        (d.query("SELECT COUNT(*) c FROM gate_decision WHERE decision = 'hold'").get() as any).c,
+        (d.query("SELECT COUNT(*) c FROM gate_decision WHERE decision = 'hold'").get() as { c: number }).c,
       ).toBeGreaterThanOrEqual(2);
-      const killed = d.query("SELECT learning_capture FROM gate_decision WHERE decision = 'kill'").all() as any[];
+      const killed = d.query("SELECT learning_capture FROM gate_decision WHERE decision = 'kill'").all() as Array<{
+        learning_capture: string | null;
+      }>;
       expect(killed.length).toBe(1);
       expect(killed[0].learning_capture).toBeTruthy();
       expect(
@@ -98,10 +106,14 @@ describe("S1-S12 demo seed through the gate contract (O-5)", () => {
             .query(
               "SELECT COUNT(*) c FROM gate_decision WHERE ai_recommended_decision = 'hold' AND decision = 'go' AND divergence_reason IS NOT NULL",
             )
-            .get() as any
+            .get() as { c: number }
         ).c,
       ).toBe(1);
-      const w = d.query("SELECT requested_by, approved_by, status FROM waiver").get() as any;
+      const w = d.query("SELECT requested_by, approved_by, status FROM waiver").get() as {
+        requested_by: string;
+        approved_by: string;
+        status: string;
+      };
       expect(w.status).toBe("active");
       expect(w.approved_by).not.toBe(w.requested_by);
       // no blanket pass on the validator / WACC / certification items
@@ -109,7 +121,7 @@ describe("S1-S12 demo seed through the gate contract (O-5)", () => {
         .query(
           "SELECT note FROM project_checklist_item_state WHERE project_id = 'demo-s1-s12-project' AND item_id IN ('bf-01','bf-02','bf-03')",
         )
-        .all() as any[];
+        .all() as Array<{ note: string | null }>;
       expect(own.length).toBe(3);
       for (const r of own) expect(r.note).not.toBe("Demo DD completed");
       // the chain still completes

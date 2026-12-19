@@ -179,7 +179,9 @@ describe("training scenario engine", () => {
     expect(lead.role).toBe("analyst");
     expect(lead.preferred_locale).toBe("ko");
     expect(lead.must_change_password).toBe(1);
-    const leadCred = res.credentials.find((c) => c.user_id === "trn-bf-s1-s12-lead")!;
+    const leadCred = res.credentials.find((c) => c.user_id === "trn-bf-s1-s12-lead");
+    expect(leadCred).toBeDefined();
+    if (!leadCred) throw new Error("lead credentials missing");
     expect(
       await verifyPassword(leadCred.temporary_password, {
         salt: lead.password_salt,

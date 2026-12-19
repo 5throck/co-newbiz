@@ -187,17 +187,18 @@ async function backdate(sessionId: string, nowMs: number, timing: Timing): Promi
   if ((meta.attempts?.length ?? 0) !== sittings.length) {
     throw new Error(`seed: session has ${meta.attempts?.length ?? 0} sittings, timing has ${sittings.length}`);
   }
-  const attempts = (meta.attempts ?? []).map((a, i) => ({
-    ...a,
-    started_at: iso(sittings[i]!.start),
-    ended_at: iso(sittings[i]!.end),
-  }));
+  const attempts = (meta.attempts ?? []).map((a, i) => {
+    const sitting = sittings[i];
+    if (!sitting) throw new Error(`seed: session sitting ${i + 1} is missing from timing`);
+    return { ...a, started_at: iso(sitting.start), ended_at: iso(sitting.end) };
+  });
 
   // Turn rows: spread evenly across their own sitting (attempt), in seq order.
   const records = turns.loadTurnRecords(sessionId);
   for (let i = 0; i < sittings.length; i++) {
     const rows = records.filter((r) => r.attempt === i + 1).sort((a, b) => a.seq - b.seq);
-    const w = sittings[i]!;
+    const w = sittings[i];
+    if (!w) continue;
     rows.forEach((r, k) => {
       db.run("UPDATE agent_position SET created_at = ? WHERE id = ?", [
         iso(w.start + Math.floor(((w.end - w.start) * (k + 1)) / (rows.length + 1))),
@@ -228,8 +229,9 @@ if (import.meta.main) {
   const i = process.argv.indexOf("--db-path");
   const dbPath = i >= 0 ? process.argv[i + 1] : undefined;
   const opp = process.argv.indexOf("--opportunity");
-  if (opp < 0 || !process.argv[opp + 1])
+  const opportunityId = process.argv[opp + 1];
+  if (opp < 0 || !opportunityId)
     throw new Error("usage: seed-committee-turn-demo.ts --opportunity <id> [--db-path <path>]");
-  const r = await seedCommitteeTurnDemo(dbPath, { opportunityId: process.argv[opp + 1]! });
+  const r = await seedCommitteeTurnDemo(dbPath, { opportunityId });
   console.log(`committee turn demo ready: s4=${r.s4SessionIds.join(",")} s7=${r.s7SessionId}`);
 }
