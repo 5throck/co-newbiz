@@ -8,22 +8,30 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { authenticate } from "../../../../../lib/auth.ts";
-import { decodePathSegment, resolveWikiImageFile } from "../../../../../lib/wiki.ts";
+import { decodePathSegment, listWikiLocales, resolveWikiImageFile } from "../../../../../lib/wiki.ts";
 import { notFound } from "../../../../../lib/envelope.ts";
 
-// import.meta.dirname은 Turbopack 번들링에서 생존하지 않는다(프로덕션 컨테이너
-//에서 undefined — app/api/admin/adr/route.ts의 실측 주석 참고). cwd에서 위로
-// 걸어 올라가 docs/wiki/ko/images 마커를 찾는다 — 같은 규율.
+// import.meta.dirname does not survive Turbopack bundling (undefined in the
+// production container). Walk up from cwd looking for the shared image tree of
+// any projected locale (ko holds the shared captures today).
+function wikiImagesCandidates(base: string): string[] {
+  const locales = listWikiLocales();
+  const ordered = locales.length > 0 ? locales : ["ko"];
+  return ordered.map((locale) => path.join(base, "docs", "wiki", locale, "images"));
+}
+
 function resolveWikiImagesDir(): string {
   let dir = process.cwd();
   for (let i = 0; i < 8; i++) {
-    const candidate = path.join(dir, "docs", "wiki", "ko", "images");
-    if (existsSync(candidate)) return candidate;
+    for (const candidate of wikiImagesCandidates(dir)) {
+      if (existsSync(candidate)) return candidate;
+    }
     const parent = path.dirname(dir);
     if (parent === dir) break;
     dir = parent;
   }
-  return path.join(process.cwd(), "docs", "wiki", "ko", "images");
+  const locales = listWikiLocales();
+  return path.join(process.cwd(), "docs", "wiki", locales[0] ?? "ko", "images");
 }
 
 export async function GET(request: Request, { params }: { params: Promise<{ file: string }> }) {

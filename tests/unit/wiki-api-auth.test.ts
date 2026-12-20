@@ -147,3 +147,43 @@ describe("percent-encoded slug resolution (2026-10-23 double-encoding defect)", 
     expect(encoded.headers.get("content-type")).toBe("image/png");
   });
 });
+
+describe("wiki API locale resolution and fallback metadata (design 2026-12-19 §9.2)", () => {
+  test("explicit ?locale=en / ?locale=ja falls back to the ko tree with _locale metadata", async () => {
+    for (const locale of ["en", "ja"]) {
+      const index = await req(`/api/wiki?locale=${locale}`, { headers: { cookie: viewerCookie } });
+      expect(index.status).toBe(200);
+      const indexBody = await index.json();
+      expect(indexBody.data.pages.length).toBe(37);
+      expect(indexBody.data._locale).toEqual({ requested: locale, served: "ko", isFallback: true });
+
+      const page = await req(`/api/wiki/Home?locale=${locale}`, { headers: { cookie: viewerCookie } });
+      expect(page.status).toBe(200);
+      const pageBody = await page.json();
+      expect(pageBody.data.slug).toBe("Home");
+      expect(pageBody.data._locale).toEqual({ requested: locale, served: "ko", isFallback: true });
+    }
+  });
+
+  test("NEXT_LOCALE cookie selects the requested locale and explicit ?locale= overrides it", async () => {
+    const byCookie = await req("/api/wiki", { headers: { cookie: `${viewerCookie}; NEXT_LOCALE=en` } });
+    expect(byCookie.status).toBe(200);
+    expect((await byCookie.json()).data._locale).toEqual({ requested: "en", served: "ko", isFallback: true });
+
+    const explicit = await req("/api/wiki?locale=ko", { headers: { cookie: `${viewerCookie}; NEXT_LOCALE=en` } });
+    expect(explicit.status).toBe(200);
+    expect((await explicit.json()).data._locale).toEqual({ requested: "ko", served: "ko", isFallback: false });
+  });
+
+  test("Accept-Language en negotiates en and falls back to ko; unknown locale resolves to default", async () => {
+    const negotiated = await req("/api/wiki", {
+      headers: { cookie: viewerCookie, "accept-language": "en-US,en;q=0.9" },
+    });
+    expect(negotiated.status).toBe(200);
+    expect((await negotiated.json()).data._locale).toEqual({ requested: "en", served: "ko", isFallback: true });
+
+    const unknown = await req("/api/wiki?locale=xx-ZZ", { headers: { cookie: viewerCookie } });
+    expect(unknown.status).toBe(200);
+    expect((await unknown.json()).data._locale).toEqual({ requested: "ko", served: "ko", isFallback: false });
+  });
+});

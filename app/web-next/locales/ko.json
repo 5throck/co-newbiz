@@ -15216,6 +15216,10 @@
       "tocAria": "안내서 여정 목차",
       "home": "홈",
       "missing": "해당 문서를 찾을 수 없습니다. 왼쪽 목록에서 페이지를 고르세요.",
+      "sourcePath": "원본 폴더: docs/wiki/{locale}/",
+      "orphanGroup": "기타",
+      "fallbackNotice": "요청한 언어({requested})의 번역 문서가 아직 없어 {served} 문서를 표시합니다.",
+      "draftBadge": "초안 번역",
       "training": {
         "navAria": "트레이닝 문서 탐색",
         "backToWiki": "사용 안내서 홈",
