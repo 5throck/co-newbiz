@@ -184,8 +184,8 @@ export function typographyStyle(locale: string): Record<string, string> {
   const style: Record<string, string> = {};
   if (!meta) return style;
   if (meta.fontStack && meta.fontStack.length > 0) style["--font-sans"] = meta.fontStack.join(", ");
-  if (meta.lineBreak) style["line-break"] = meta.lineBreak;
-  if (meta.wordBreak) style["word-break"] = meta.wordBreak;
+  if (meta.lineBreak) style["lineBreak"] = meta.lineBreak;
+  if (meta.wordBreak) style["wordBreak"] = meta.wordBreak;
   return style;
 }
 

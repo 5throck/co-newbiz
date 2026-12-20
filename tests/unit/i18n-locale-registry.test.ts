@@ -117,9 +117,9 @@ describe("i18n/locales.json registry SSOT", () => {
     expect(style["--font-sans"]).toContain('"Noto Sans JP"');
     expect(style["--font-sans"]).toContain('"Yu Gothic"');
     expect(style["--font-sans"]).toContain("sans-serif");
-    expect(style["line-break"]).toBe("strict");
-    expect(style["word-break"]).toBe("normal");
-    expect(typographyStyle("ko")["word-break"]).toBe("keep-all");
+    expect(style["lineBreak"]).toBe("strict");
+    expect(style["wordBreak"]).toBe("normal");
+    expect(typographyStyle("ko")["wordBreak"]).toBe("keep-all");
   });
 
   test("isLocale validates against non-retired registry entries; isActiveLocale only active", () => {
