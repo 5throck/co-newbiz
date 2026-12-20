@@ -258,7 +258,9 @@ function scanCandidates(
     }
 
     const payloadColumn = entityType === "opportunity_sketch_version" ? "sketch_json" : "payload";
-    const versionRows = db.query(`SELECT id, "${payloadColumn}" AS payload FROM "${entityType}" ORDER BY id`).all() as Array<{
+    const versionRows = db
+      .query(`SELECT id, "${payloadColumn}" AS payload FROM "${entityType}" ORDER BY id`)
+      .all() as Array<{
       id: string;
       payload: string;
     }>;
