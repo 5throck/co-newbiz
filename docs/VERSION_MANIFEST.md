@@ -10,7 +10,7 @@
 
 - **Agents**: 45
 - **Skills**: 110
-- **Scripts**: 254 *(top-level CLI scripts; library/helper modules under `scripts/lib/`, `scripts/helpers/`, `scripts/hooks/`, and `scripts/validators/` plus experiment files under `scripts/experiments/` are excluded here — `scripts/SCRIPTS.md` is the full registry)*
+- **Scripts**: 255 *(top-level CLI scripts; library/helper modules under `scripts/lib/`, `scripts/helpers/`, `scripts/hooks/`, and `scripts/validators/` plus experiment files under `scripts/experiments/` are excluded here — `scripts/SCRIPTS.md` is the full registry)*
 - **Commands**: 7
 
 ---
@@ -407,7 +407,7 @@
 | sync-skill-status.ts | 1.1.0 | scripts/sync-skill-status.ts | child_process, fs, path, process |
 | sync-skills.ts | 1.12.0 | scripts/sync-skills.ts | fs, path |
 | sync-training-docs-projection.ts | 1.0.0 | scripts/co-newbiz/sync-training-docs-projection.ts | fs, js-yaml, path |
-| sync-wiki-projection.ts | 1.0.0 | scripts/co-newbiz/sync-wiki-projection.ts | fs, js-yaml, path |
+| sync-wiki-projection.ts | 2.0.0 | scripts/co-newbiz/sync-wiki-projection.ts | fs, js-yaml, path |
 | team-builder.ts | 1.5.0 | scripts/team-builder.ts | fs, path |
 | test-runner.ts | 1.26.2 | scripts/test-runner.ts | fs, os, path |
 | toolchain-check.ts | 2.3.0 | scripts/toolchain-check.ts | fs, path |
@@ -445,6 +445,7 @@
 | wacc-tax-check.ts | 1.0.0 | scripts/co-newbiz/wacc-tax-check.ts | util |
 | watch-evaluate.ts | 1.0.0 | scripts/co-newbiz/jobs/watch-evaluate.ts | N/A |
 | watch-run.ts | 1.1.1 | scripts/co-newbiz/watch-run.ts | bun:sqlite, fs, path |
+| wiki-baseline.ts | 1.0.0 | scripts/co-newbiz/wiki-baseline.ts | fs, path |
 
 ---
 

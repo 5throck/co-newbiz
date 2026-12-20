@@ -121,7 +121,7 @@
   "app/web-next/lib/value-chain-proposals.ts": 2,
   "app/web-next/lib/web-research.ts": 9,
   "app/web-next/lib/wiki-heading-slug.ts": 6,
-  "app/web-next/lib/wiki.ts": 16,
+  "app/web-next/lib/wiki.ts": 1,
   "db/lib/applies-when.ts": 2,
   "db/lib/credit-interest-facts.ts": 1,
   "db/lib/credit-rating-disclosure.ts": 36,
