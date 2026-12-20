@@ -13,10 +13,11 @@
  *
  * Fixture: the S1-S12 demo seed with humanDecisions:false (no gate rows), created "now" (>= the cut-off).
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, describe, beforeEach, afterAll } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 
-const TEST_DB_PATH = "db/data/test-s6-pre-fs-gate.sqlite";
+const TEST_DB_PATH = testDataPath("test-s6-pre-fs-gate.sqlite");
 process.env.CO_NEWBIZ_LLM_PROVIDER = "none";
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);

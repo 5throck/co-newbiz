@@ -17,10 +17,11 @@
  *  (d) deny-by-default: a non-member gets 404 on all S9 routes.
  */
 
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 
-const TEST_DB_PATH = "db/data/test-dd-tailor.sqlite";
+const TEST_DB_PATH = testDataPath("test-dd-tailor.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 process.env.CO_NEWBIZ_DD_TAILOR_AGENTS = "deterministic";
 

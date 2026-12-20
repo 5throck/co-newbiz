@@ -17,6 +17,7 @@
  *   technical D-M-TE-2 (TRL bands), D-M-TE-3 (is_null fires Amber at DD)
  */
 
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { resetDb, getDb, type getDb as GetDb } from "../../db/client.ts";
@@ -25,7 +26,7 @@ import { adoptCase, addDebtForMinDscr } from "./_dscr-fixture.ts";
 import { ulid } from "../../db/lib/ulid.ts";
 import { assessRulesForRun } from "../../db/lib/rule-assessment.ts";
 
-const TEST_DB_PATH = "db/data/test-rule-assessment.sqlite";
+const TEST_DB_PATH = testDataPath("test-rule-assessment.sqlite");
 const NOW = "2026-08-23T00:00:00.000Z";
 const ASSESSED_AT = "2026-08-23T10:00:00Z";
 const U1 = "user-001";

@@ -7,10 +7,11 @@
  *    Korean rename only while the stored value is not human-set, audit provenance
  * No network: every route test injects a stub translator.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 
-const TEST_DB_PATH = "db/data/test-industry-name-en.sqlite";
+const TEST_DB_PATH = testDataPath("test-industry-name-en.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
 

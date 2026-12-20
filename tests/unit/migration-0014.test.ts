@@ -13,6 +13,7 @@
  * not break 0014's tests).
  */
 
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { readdirSync, readFileSync } from "node:fs";
@@ -21,7 +22,7 @@ import { resetDb, getDb, type getDb as GetDb } from "../../db/client.ts";
 import { runMigrations } from "../../db/migrate.ts";
 import { ulid } from "../../db/lib/ulid.ts";
 
-const TEST_DB_PATH = "db/data/test-migration-0014.sqlite";
+const TEST_DB_PATH = testDataPath("test-migration-0014.sqlite");
 const MIGRATIONS_DIR = join(import.meta.dirname, "../../db/migrations");
 const MIGRATION_FILE = "0014_routing_vars.sql";
 const NOW = "2026-08-23T00:00:00Z";
@@ -43,9 +44,20 @@ const ROUTING_KEYS = [
 ] as const;
 
 /** 0014's seed set, as var_key -> full row, in seed order (routing prefixes only). */
-function seedRows(): { var_key: string; label_ko: string; value_type: string; unit: string | null; source_kind: string; requires_evidence_ref: number; max_age_days: number | null; created_at: string }[] {
+function seedRows(): {
+  var_key: string;
+  label_ko: string;
+  value_type: string;
+  unit: string | null;
+  source_kind: string;
+  requires_evidence_ref: number;
+  max_age_days: number | null;
+  created_at: string;
+}[] {
   return db
-    .query("SELECT var_key, label_ko, value_type, unit, source_kind, requires_evidence_ref, max_age_days, created_at FROM evidence_var WHERE (var_key LIKE 'target.%' OR var_key LIKE 'project.%') AND var_key NOT IN ('project.sub_track','project.site_required','project.establishment_mode') ORDER BY rowid") // 0136's two greenfield routing vars are 0136's to pin (tests/unit/greenfield-subtrack.test.ts)
+    .query(
+      "SELECT var_key, label_ko, value_type, unit, source_kind, requires_evidence_ref, max_age_days, created_at FROM evidence_var WHERE (var_key LIKE 'target.%' OR var_key LIKE 'project.%') AND var_key NOT IN ('project.sub_track','project.site_required','project.establishment_mode') ORDER BY rowid",
+    ) // 0136's two greenfield routing vars are 0136's to pin (tests/unit/greenfield-subtrack.test.ts)
     .all() as never[];
 }
 
@@ -102,14 +114,14 @@ describe("0014 seed set", () => {
     expect(() =>
       db.run(
         "INSERT INTO evidence_var (var_key, label_ko, value_type, source_kind, created_at) VALUES ('t.bad.type', 'x', 'float', 'asserted', ?)",
-        [NOW]
-      )
+        [NOW],
+      ),
     ).toThrow(/CHECK constraint failed/);
     expect(() =>
       db.run(
         "INSERT INTO evidence_var (var_key, label_ko, value_type, source_kind, created_at) VALUES ('t.bad.kind', 'x', 'string', 'guessed', ?)",
-        [NOW]
-      )
+        [NOW],
+      ),
     ).toThrow(/CHECK constraint failed/);
   });
 
@@ -154,20 +166,20 @@ describe("0014 idempotence", () => {
     // seed set is unchanged, whether the driver no-oped or threw loudly.
     const before = seedRows().length;
     const sql = readFileSync(join(MIGRATIONS_DIR, MIGRATION_FILE), "utf-8");
-    expect(() =>
-      db.run(sql)
-    ).toThrow(/UNIQUE constraint failed/);
+    expect(() => db.run(sql)).toThrow(/UNIQUE constraint failed/);
     expect(seedRows().length).toBe(before);
     expect(() =>
       db.run(
         "INSERT INTO evidence_var (var_key, label_ko, value_type, source_kind, created_at) VALUES ('target.has_external_market_presence', 'x', 'boolean', 'asserted', ?)",
-        [NOW]
-      )
+        [NOW],
+      ),
     ).toThrow(/UNIQUE constraint failed/);
   });
 
   test("0014 is recorded in schema_migrations, once", () => {
-    const rows = db.query("SELECT filename FROM schema_migrations WHERE filename = ?").all(MIGRATION_FILE) as { filename: string }[];
+    const rows = db.query("SELECT filename FROM schema_migrations WHERE filename = ?").all(MIGRATION_FILE) as {
+      filename: string;
+    }[];
     expect(rows.length).toBe(1);
     expect(db.query("SELECT COUNT(*) AS c FROM schema_migrations").get()).toMatchObject({ c: migrationCount() });
   });

@@ -1,4 +1,5 @@
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { existsSync, rmSync } from "node:fs";
 
 // Business-model sketch v2 — the canvas + ERRC integrated shape
@@ -7,7 +8,7 @@ import { existsSync, rmSync } from "node:fs";
 // actions) and falling back to a deterministic v2 skeleton when the LLM is
 // unavailable or its output is unparseable — 400 sketch_parse_failed is gone.
 // Legacy v1 rows (no schema tag) are returned as-is for the text-view fallback.
-const TEST_DB_PATH = "db/data/test-opportunity-sketch.sqlite";
+const TEST_DB_PATH = testDataPath("test-opportunity-sketch.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
 
@@ -38,15 +39,33 @@ beforeAll(async () => {
   process.env.CO_NEWBIZ_LLM_API_KEY = "";
   process.env.CO_NEWBIZ_LLM_BASE_URL = "";
   process.env.CO_NEWBIZ_LLM_MODEL = "";
-  await createUser(db, { userId: "sketch-a", role: "analyst", password: "pw-sketch-a-12345", createdBy: "test", now: NOW });
+  await createUser(db, {
+    userId: "sketch-a",
+    role: "analyst",
+    password: "pw-sketch-a-12345",
+    createdBy: "test",
+    now: NOW,
+  });
   approveUser(db, { userId: "sketch-a", approvedBy: "test", now: NOW });
-  await createUser(db, { userId: "sketch-view", role: "viewer", password: "pw-sketch-view-12345", createdBy: "test", now: NOW });
+  await createUser(db, {
+    userId: "sketch-view",
+    role: "viewer",
+    password: "pw-sketch-view-12345",
+    createdBy: "test",
+    now: NOW,
+  });
   approveUser(db, { userId: "sketch-view", approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0");
   cookie = await loginCookie("sketch-a", "pw-sketch-a-12345");
 
   oppId = ulid();
-  db.run("INSERT INTO opportunity (id, name, status, created_by, created_at) VALUES (?,?,?,?,?)", [oppId, "스케치 테스트 기회", "assessed", "test", NOW]);
+  db.run("INSERT INTO opportunity (id, name, status, created_by, created_at) VALUES (?,?,?,?,?)", [
+    oppId,
+    "스케치 테스트 기회",
+    "assessed",
+    "test",
+    NOW,
+  ]);
 });
 
 afterAll(() => {
@@ -59,7 +78,11 @@ describe("normalizeSketchV2", () => {
     const out = normalizeSketchV2({
       schema: 2,
       canvas: {
-        keyPartners: ["문자열 항목", { text: "배지 항목", action: "raise", why: "근거" }, { text: "무효 액션", action: "explode" }],
+        keyPartners: [
+          "문자열 항목",
+          { text: "배지 항목", action: "raise", why: "근거" },
+          { text: "무효 액션", action: "explode" },
+        ],
         revenueStreams: [],
       },
       errc: { create: [{ item: "창조 항목", why: "이유" }] },
@@ -92,9 +115,19 @@ describe("POST /api/opportunities/[id]/sketch", () => {
   });
 
   test("synthesis fallback produces a schema:2 canvas skeleton", async () => {
-    const res = await nextRequest(`/api/opportunities/${oppId}/sketch`, { method: "POST", body: JSON.stringify({}), headers: { cookie: cookie } });
+    const res = await nextRequest(`/api/opportunities/${oppId}/sketch`, {
+      method: "POST",
+      body: JSON.stringify({}),
+      headers: { cookie: cookie },
+    });
     expect(res.status).toBe(200);
-    const body = (await res.json()) as { data: { sketch: { schema: number; canvas: Record<string, Array<unknown>>; marketEntry: string[] }; cached: boolean; source: string } };
+    const body = (await res.json()) as {
+      data: {
+        sketch: { schema: number; canvas: Record<string, Array<unknown>>; marketEntry: string[] };
+        cached: boolean;
+        source: string;
+      };
+    };
     expect(body.data.cached).toBe(false);
     expect(body.data.sketch.schema).toBe(2);
     expect(Object.keys(body.data.sketch.canvas).length).toBe(9);
@@ -105,7 +138,11 @@ describe("POST /api/opportunities/[id]/sketch", () => {
   });
 
   test("cached return without force", async () => {
-    const res = await nextRequest(`/api/opportunities/${oppId}/sketch`, { method: "POST", body: JSON.stringify({}), headers: { cookie: cookie } });
+    const res = await nextRequest(`/api/opportunities/${oppId}/sketch`, {
+      method: "POST",
+      body: JSON.stringify({}),
+      headers: { cookie: cookie },
+    });
     expect(res.status).toBe(200);
     const body = (await res.json()) as { data: { cached: boolean } };
     expect(body.data.cached).toBe(true);
@@ -114,7 +151,11 @@ describe("POST /api/opportunities/[id]/sketch", () => {
   test("legacy v1 stored sketch is returned as-is (text-view fallback)", async () => {
     const legacy = { customer: "레거시 고객", valueProposition: "레거시 가치", revenueModel: "레거시 수익" };
     db.run("UPDATE opportunity SET sketch_json = ? WHERE id = ?", [JSON.stringify(legacy), oppId]);
-    const res = await nextRequest(`/api/opportunities/${oppId}/sketch`, { method: "POST", body: JSON.stringify({}), headers: { cookie: cookie } });
+    const res = await nextRequest(`/api/opportunities/${oppId}/sketch`, {
+      method: "POST",
+      body: JSON.stringify({}),
+      headers: { cookie: cookie },
+    });
     expect(res.status).toBe(200);
     const body = (await res.json()) as { data: { sketch: { customer?: string; schema?: number } } };
     expect(body.data.sketch.customer).toBe("레거시 고객");

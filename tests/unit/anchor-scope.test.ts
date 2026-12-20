@@ -3,12 +3,13 @@
  * ADR-0179 slice 2 - anchor scope-compatibility check and flags.
  * ASCII-only source (Korean via \u escapes).
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 const PROJECT_ROOT = join(import.meta.dirname, "../..");
-const TEST_DB_PATH = join(PROJECT_ROOT, "db/data/test-anchor-scope.sqlite");
+const TEST_DB_PATH = testDataPath("test-anchor-scope.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
 
@@ -48,26 +49,56 @@ async function login(userId: string, pw: string) {
 }
 function makeOpp(track: "greenfield" | "brownfield"): string {
   const oppId = ulid();
-  db.run("INSERT INTO opportunity (id, name, market_scope, status, created_by, created_at, capability_gap_json, market_size_krw_m, growth_rate) VALUES (?,?,?,?,?,?,?,?,?)",
-    [oppId, "opp " + oppId.slice(-5), "scope", "selected", ANALYST, NOW, json({ rows: [{ id: "gap-1", capability: "g1", resolution: "hire" }], updatedAt: NOW }), 80000, 0.06]);
-  db.run("INSERT INTO route_decision (id, opportunity_id, track, rationale, alternatives_considered, decided_by, decided_at, is_current) VALUES (?,?,?,?,?,?,?,1)", [ulid(), oppId, track, "r", "alt", ANALYST, NOW]);
+  db.run(
+    "INSERT INTO opportunity (id, name, market_scope, status, created_by, created_at, capability_gap_json, market_size_krw_m, growth_rate) VALUES (?,?,?,?,?,?,?,?,?)",
+    [
+      oppId,
+      "opp " + oppId.slice(-5),
+      "scope",
+      "selected",
+      ANALYST,
+      NOW,
+      json({ rows: [{ id: "gap-1", capability: "g1", resolution: "hire" }], updatedAt: NOW }),
+      80000,
+      0.06,
+    ],
+  );
+  db.run(
+    "INSERT INTO route_decision (id, opportunity_id, track, rationale, alternatives_considered, decided_by, decided_at, is_current) VALUES (?,?,?,?,?,?,?,1)",
+    [ulid(), oppId, track, "r", "alt", ANALYST, NOW],
+  );
   for (const gate of track === "greenfield" ? ["screening", "pre_fs"] : ["screening", "pre_fs", "target_screening"]) {
-    db.run("INSERT INTO gate_decision (id, entity_type, entity_id, gate, decision, rationale, decided_by, decided_at) VALUES (?,?,?,?,?,?,?,?)", [ulid(), "opportunity", oppId, gate, "go", "t", ANALYST, NOW]);
+    db.run(
+      "INSERT INTO gate_decision (id, entity_type, entity_id, gate, decision, rationale, decided_by, decided_at) VALUES (?,?,?,?,?,?,?,?)",
+      [ulid(), "opportunity", oppId, gate, "go", "t", ANALYST, NOW],
+    );
   }
   if (track === "greenfield") {
-    db.run("INSERT INTO greenfield_assessment (id, opportunity_id, entry_strategy, alternatives_considered, rationale, created_by, created_at, updated_at, business_case_lines_json) VALUES (?,?,?,?,?,?,?,?,?)",
-      [ulid(), oppId, "s", "a", "r", ANALYST, NOW, NOW, null]);
+    db.run(
+      "INSERT INTO greenfield_assessment (id, opportunity_id, entry_strategy, alternatives_considered, rationale, created_by, created_at, updated_at, business_case_lines_json) VALUES (?,?,?,?,?,?,?,?,?)",
+      [ulid(), oppId, "s", "a", "r", ANALYST, NOW, NOW, null],
+    );
   } else {
-    db.run("INSERT INTO brownfield_target (id, opportunity_id, company_name, status, rank, created_at, updated_at) VALUES (?,?,?,?,?,?,?)", [ulid(), oppId, "T", "shortlisted", 1, NOW, NOW]);
+    db.run(
+      "INSERT INTO brownfield_target (id, opportunity_id, company_name, status, rank, created_at, updated_at) VALUES (?,?,?,?,?,?,?)",
+      [ulid(), oppId, "T", "shortlisted", 1, NOW, NOW],
+    );
   }
   return oppId;
 }
-const promote = (oppId: string): string => promoteOpportunity(oppId, { promotedBy: ANALYST, needToKnowBasis: "t" }).project.id;
+const promote = (oppId: string): string =>
+  promoteOpportunity(oppId, { promotedBy: ANALYST, needToKnowBasis: "t" }).project.id;
 const putScope = (id: string, body: unknown) =>
   nextRequest(`/api/opportunities/${id}/target-scope`, { method: "PUT", headers: { cookie }, body: json(body) });
 
 beforeAll(async () => {
-  await createUser(db, { userId: ANALYST, role: "analyst", password: "pw-anchor-scope-123", createdBy: "test", now: NOW });
+  await createUser(db, {
+    userId: ANALYST,
+    role: "analyst",
+    password: "pw-anchor-scope-123",
+    createdBy: "test",
+    now: NOW,
+  });
   approveUser(db, { userId: ANALYST, approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0");
   cookie = await login(ANALYST, "pw-anchor-scope-123");
@@ -79,7 +110,13 @@ afterAll(() => {
 
 // -- pure check (design \u00a75.2) ---------------------------------------------------------------------
 describe("compareAnchorScope", () => {
-  const t = (regions: string[]) => ({ regions: regions as never, segments: [], unit_basis: "krw_m_year" as const, set_by: "u", set_at: NOW });
+  const t = (regions: string[]) => ({
+    regions: regions as never,
+    segments: [],
+    unit_basis: "krw_m_year" as const,
+    set_by: "u",
+    set_at: NOW,
+  });
 
   test("ok: target regions subset of the declared anchor regions", () => {
     const v = compareAnchorScope(t(["we", "kr"]), t(["we"]));
@@ -121,8 +158,15 @@ describe("compareAnchorScope", () => {
 // -- sizing-version payload scope extraction (OPEN-2) ---------------------------------------------
 describe("extractSizingVersionScope", () => {
   test("extracts a declared scope object", () => {
-    const payload = json({ industry_id: "i", scope: { regions: ["we"], segments: ["Stage V"], unit_basis: "krw_m_year" } });
-    expect(extractSizingVersionScope(payload)).toEqual({ regions: ["we"], segments: ["Stage V"], unit_basis: "krw_m_year" });
+    const payload = json({
+      industry_id: "i",
+      scope: { regions: ["we"], segments: ["Stage V"], unit_basis: "krw_m_year" },
+    });
+    expect(extractSizingVersionScope(payload)).toEqual({
+      regions: ["we"],
+      segments: ["Stage V"],
+      unit_basis: "krw_m_year",
+    });
   });
 
   test("legacy payload without scope, invalid JSON, wrong shapes: null, never throws", () => {
@@ -137,7 +181,13 @@ describe("extractSizingVersionScope", () => {
 
 // -- run-note fragment: bit-identity + never blocks -----------------------------------------------
 describe("anchorScopeNoteFragment", () => {
-  const t = (regions: string[]) => ({ regions: regions as never, segments: [], unit_basis: "krw_m_year" as const, set_by: "u", set_at: NOW });
+  const t = (regions: string[]) => ({
+    regions: regions as never,
+    segments: [],
+    unit_basis: "krw_m_year" as const,
+    set_by: "u",
+    set_at: NOW,
+  });
 
   test("empty string when no target scope is set (run notes byte-identical)", () => {
     expect(anchorScopeNoteFragment(null)).toBe("");
@@ -183,7 +233,9 @@ describe("bit-identity while no scope is set", () => {
 describe("source guard: flags never block generation", () => {
   const genSrc = readFileSync(join(PROJECT_ROOT, "app/web-next/lib/business-case-generator.ts"), "utf-8");
   test("the fragment is a pure string interpolation appended to the run note", () => {
-    expect(genSrc).toContain("const anchorScopeFragment = anchorScopeNoteFragment(ctx.inputs.targetScope, ctx.inputs.anchorScope ?? null);");
+    expect(genSrc).toContain(
+      "const anchorScopeFragment = anchorScopeNoteFragment(ctx.inputs.targetScope, ctx.inputs.anchorScope ?? null);",
+    );
     expect(genSrc).toContain("${anchorScopeFragment}");
   });
   test("no throw / early return wired to the slice-2 fragment", () => {
@@ -211,10 +263,14 @@ describe("read model: additive anchor_scope fields", () => {
   test("params GET mirrors it; setting the scope updates the live flag (still unknown until a scoped anchor lands)", async () => {
     const opp = makeOpp("greenfield");
     const pid = promote(opp);
-    const before = await (await nextRequest(`/api/projects/${pid}/business-case/params`, { headers: { cookie } })).json();
+    const before = await (
+      await nextRequest(`/api/projects/${pid}/business-case/params`, { headers: { cookie } })
+    ).json();
     expect(before.data.anchor_scope).toMatchObject({ status: "unknown", has_target_scope: false });
     expect((await putScope(opp, { regions: ["we"], segments: [], unit_basis: "krw_m_year" })).status).toBe(200);
-    const after = await (await nextRequest(`/api/projects/${pid}/business-case/params`, { headers: { cookie } })).json();
+    const after = await (
+      await nextRequest(`/api/projects/${pid}/business-case/params`, { headers: { cookie } })
+    ).json();
     expect(after.data.anchor_scope).toMatchObject({ status: "unknown", has_target_scope: true });
   });
 
@@ -225,7 +281,10 @@ describe("read model: additive anchor_scope fields", () => {
 
 // -- UI surfaces the design names -----------------------------------------------------------------
 describe("UI surfaces render the flag", () => {
-  const vp = readFileSync(join(PROJECT_ROOT, "app/web-next/components/business-case/ValuationMethodology.tsx"), "utf-8");
+  const vp = readFileSync(
+    join(PROJECT_ROOT, "app/web-next/components/business-case/ValuationMethodology.tsx"),
+    "utf-8",
+  );
   const pp = readFileSync(join(PROJECT_ROOT, "app/web-next/components/business-case/ParamsPanel.tsx"), "utf-8");
   const gb = readFileSync(join(PROJECT_ROOT, "app/web-next/lib/gate-brief.ts"), "utf-8");
   test("methodology anchor row chip", () => {

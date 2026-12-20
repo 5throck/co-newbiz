@@ -1,10 +1,11 @@
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
 // ADR-0153 (Wave F PR F-2) — 3-stage review runtime for the 7 gate proposals.
 // The LLM is ALWAYS mocked here; no real provider is ever called.
-const TEST_DB_PATH = "db/data/test-review-runtime.sqlite";
+const TEST_DB_PATH = testDataPath("test-review-runtime.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
 

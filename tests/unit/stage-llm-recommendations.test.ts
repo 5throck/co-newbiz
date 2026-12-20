@@ -1,4 +1,5 @@
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { existsSync, rmSync } from "node:fs";
 
 // Stage-scoped LLM decision support (ADR-0118) — the six endpoints that put an
@@ -9,7 +10,7 @@ import { existsSync, rmSync } from "node:fs";
 // present, and no fabricated values (null recommendation where the data alone
 // cannot derive one; the screening gate derives only via the published spec
 // criteria).
-const TEST_DB_PATH = "db/data/test-stage-llm-recommendations.sqlite";
+const TEST_DB_PATH = testDataPath("test-stage-llm-recommendations.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
 

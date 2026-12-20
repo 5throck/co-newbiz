@@ -7,12 +7,13 @@
  * marker, nothing person-entered dropped) and the warning-only S7 readiness.
  * ASCII-only source: Korean strings are written as \u escapes.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, describe } from "bun:test";
 import { existsSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 const PROJECT_ROOT = join(import.meta.dirname, "../..");
-const TEST_DB_PATH = join(PROJECT_ROOT, "db/data/test-bf-capability-judgement.sqlite");
+const TEST_DB_PATH = testDataPath("test-bf-capability-judgement.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
 

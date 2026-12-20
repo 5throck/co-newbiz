@@ -1,11 +1,12 @@
 // PUT /api/me/preferences (ADR-0230, design 2026-12-16-llm-output-locale
 // §4.1/§4.2) and the LocaleSwitcher's best-effort persistence.
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { describe, expect, test, beforeAll, afterAll } from "bun:test";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 const PROJECT_ROOT = join(import.meta.dirname, "../..");
-const TEST_DB_PATH = join(PROJECT_ROOT, "db/data/test-me-preferences.sqlite");
+const TEST_DB_PATH = testDataPath("test-me-preferences.sqlite");
 const PREV_DB = process.env.CO_NEWBIZ_DB_PATH;
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);

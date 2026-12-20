@@ -8,6 +8,7 @@
  *    origin "extra_query" (and records that origin in failure diagnostics);
  *  - keywords remain stored on failure (retry) and clear after a successful save.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { Database } from "bun:sqlite";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, mock, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
@@ -114,7 +115,7 @@ describe("migration 0221 extra_search_queries", () => {
 // ── Part B: pipeline extra_search_queries integration (temp DB) ──────────────
 
 const ROOT = join(import.meta.dirname, "..", "..");
-const TEST_DB_PATH = join(ROOT, "db/data/test-s1-extra-search-queries.sqlite");
+const TEST_DB_PATH = testDataPath("test-s1-extra-search-queries.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 process.env.CO_NEWBIZ_QUEUE_NO_SPAWN = "1";
 const ENV_KEYS = [

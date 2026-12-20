@@ -26,6 +26,7 @@
  * by tests/unit/migration-0019.test.ts.
  */
 
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync, readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -34,7 +35,7 @@ import { runMigrations } from "../../db/migrate.ts";
 import { parsePredicate, type Predicate, type Scalar } from "../../db/lib/predicate.ts";
 import { collectPredicateVars } from "../../db/lib/applies-when.ts";
 
-const TEST_DB_PATH = "db/data/test-migration-0018.sqlite";
+const TEST_DB_PATH = testDataPath("test-migration-0018.sqlite");
 const MIGRATIONS_DIR = join(import.meta.dirname, "../../db/migrations");
 const NOW = "2026-08-23T10:00:00Z";
 const SEED_CREATED_AT = "2026-08-23T00:00:00Z";
@@ -105,7 +106,9 @@ function ruleRows(): RuleRow[] {
   // scoped to 0018's own rows: 0019 added three tech rules under the same
   // rule_key prefixes and restated the staged rows' values per the records
   return db
-    .query("SELECT id, rule_key, version, stage_gate, dimension, grade, condition_expr, priority, enabled, policy_id, thresholds_source FROM rag_rule WHERE id LIKE 'rule-0018-%'")
+    .query(
+      "SELECT id, rule_key, version, stage_gate, dimension, grade, condition_expr, priority, enabled, policy_id, thresholds_source FROM rag_rule WHERE id LIKE 'rule-0018-%'",
+    )
     .all() as never[];
 }
 
@@ -158,9 +161,9 @@ afterAll(() => {
 
 describe("evidence_var seeds", () => {
   test("the exact 11-key set is seeded — no more, no fewer", () => {
-    const rows = db
-      .query(`SELECT var_key FROM evidence_var WHERE ${seededVarWhere()} ORDER BY var_key`)
-      .all() as { var_key: string }[];
+    const rows = db.query(`SELECT var_key FROM evidence_var WHERE ${seededVarWhere()} ORDER BY var_key`).all() as {
+      var_key: string;
+    }[];
     expect(rows.map((r) => r.var_key)).toEqual([...SEEDED_VARS].sort());
     // registry total as a LOWER BOUND only — the exact-total pin is the
     // future-coupling hazard 0017 hit twice (0014→0017→here); future
@@ -183,9 +186,11 @@ describe("evidence_var seeds", () => {
   });
 
   test("value_type and unit match the spec table (count-unit vars included)", () => {
-    const rows = db
-      .query(`SELECT var_key, value_type, unit FROM evidence_var WHERE ${seededVarWhere()}`)
-      .all() as { var_key: string; value_type: string; unit: string | null }[];
+    const rows = db.query(`SELECT var_key, value_type, unit FROM evidence_var WHERE ${seededVarWhere()}`).all() as {
+      var_key: string;
+      value_type: string;
+      unit: string | null;
+    }[];
     const byKey = new Map(rows.map((r) => [r.var_key, r]));
     expect(byKey.get("tech.trl_grade")).toMatchObject({ value_type: "string", unit: null });
     expect(byKey.get("tech.ip_ownership_status")).toMatchObject({ value_type: "string", unit: null });
@@ -201,9 +206,10 @@ describe("evidence_var seeds", () => {
   });
 
   test("created_at is the SAME fixed literal 0017 used — both seed sets byte-deterministic", () => {
-    const rows = db
-      .query(`SELECT var_key, created_at FROM evidence_var WHERE ${seededVarWhere()}`)
-      .all() as { var_key: string; created_at: string }[];
+    const rows = db.query(`SELECT var_key, created_at FROM evidence_var WHERE ${seededVarWhere()}`).all() as {
+      var_key: string;
+      created_at: string;
+    }[];
     expect(rows).toHaveLength(11);
     for (const row of rows) expect(row.created_at, row.var_key).toBe(SEED_CREATED_AT);
   });
@@ -212,11 +218,18 @@ describe("evidence_var seeds", () => {
     // The 0018 premise held until 2026-08-24: docs/decisions/2026-08-24-class-c-decisions.md
     // reversed it and ADR-0062 scoped the reversal to ONE computed var seeded by
     // migration 0025 — a kill-criteria tripwire, deliberately NOT a grading input.
-    const vars = (db.query("SELECT var_key FROM evidence_var WHERE var_key LIKE '%antitrust%'").all() as { var_key: string }[]).map((r) => r.var_key);
+    const vars = (
+      db.query("SELECT var_key FROM evidence_var WHERE var_key LIKE '%antitrust%'").all() as { var_key: string }[]
+    ).map((r) => r.var_key);
     expect(vars).toEqual(["antitrust.presumption_screens_triggered"]);
     // The double-counting guard survives the reversal: no rag_rule grades over it.
-    expect((db.query("SELECT COUNT(*) AS c FROM rag_rule WHERE condition_expr LIKE '%antitrust%'").get() as { c: number }).c).toBe(0);
-    expect((db.query("SELECT COUNT(*) AS c FROM rag_rule_variable WHERE var_key LIKE '%antitrust%'").get() as { c: number }).c).toBe(0);
+    expect(
+      (db.query("SELECT COUNT(*) AS c FROM rag_rule WHERE condition_expr LIKE '%antitrust%'").get() as { c: number }).c,
+    ).toBe(0);
+    expect(
+      (db.query("SELECT COUNT(*) AS c FROM rag_rule_variable WHERE var_key LIKE '%antitrust%'").get() as { c: number })
+        .c,
+    ).toBe(0);
   });
 });
 
@@ -309,13 +322,21 @@ describe("rag_rule staged skeleton", () => {
     const permitRule = parseRule(byKey.get("tech-dd-permit-critical-path")!);
     if (permitRule.op === "any_of") {
       expect(permitRule.of[0]).toMatchObject({ var: "permit.critical_path_duration", unit: "months", cmp: "gt" });
-      expect(permitRule.of[1]).toMatchObject({ op: "count", var: "permit.unresolved_on_critical_path", cmp: "gte", value: 1 });
+      expect(permitRule.of[1]).toMatchObject({
+        op: "count",
+        var: "permit.unresolved_on_critical_path",
+        cmp: "gte",
+        value: 1,
+      });
     } else {
       throw new Error("tech-dd-permit-critical-path is not any_of");
     }
     // risk §3.1(a): the expected-value form with a krw unit
     expect(parseRule(byKey.get("risk-dd-contingent-expected-value")!)).toMatchObject({
-      op: "cmp", var: "risk.contingent_expected_value", cmp: "gte", unit: "krw",
+      op: "cmp",
+      var: "risk.contingent_expected_value",
+      cmp: "gte",
+      unit: "krw",
     });
     // risk §3.1(b): the two-factor form — krw AND ratio branches (both forms
     // staged per option (c); the meeting may drop either)
@@ -347,7 +368,9 @@ describe("rag_rule_variable wiring", () => {
   test("for each staged rule, join rows equal the parsed condition_expr var set exactly", () => {
     for (const row of ruleRows()) {
       const joined = new Set(
-        (db.query("SELECT var_key FROM rag_rule_variable WHERE rule_id = ?").all(row.id) as { var_key: string }[]).map((r) => r.var_key),
+        (db.query("SELECT var_key FROM rag_rule_variable WHERE rule_id = ?").all(row.id) as { var_key: string }[]).map(
+          (r) => r.var_key,
+        ),
       );
       const parsed = collectPredicateVars(parseRule(row));
       expect([...joined].sort(), row.rule_key).toEqual([...parsed].sort()); // no missing, no extra
@@ -356,14 +379,18 @@ describe("rag_rule_variable wiring", () => {
 
   test("the ip-clarity rule's in + is_null share ONE join row (composite PK dedups the shared var)", () => {
     const row = ruleRows().find((r) => r.rule_key === "tech-dd-ip-clarity")!;
-    const joined = db.query("SELECT var_key FROM rag_rule_variable WHERE rule_id = ?").all(row.id) as { var_key: string }[];
+    const joined = db.query("SELECT var_key FROM rag_rule_variable WHERE rule_id = ?").all(row.id) as {
+      var_key: string;
+    }[];
     expect(joined).toEqual([{ var_key: "tech.ip_ownership_status" }]);
   });
 
   test("11 join rows total for the 0018 rules (0019's three new rules wired separately); every target is a 0018 seed", () => {
     const seeded = new Set<string>(SEEDED_VARS);
     const rows = db
-      .query("SELECT rv.var_key FROM rag_rule_variable rv JOIN rag_rule r ON r.id = rv.rule_id WHERE r.id LIKE 'rule-0018-%'")
+      .query(
+        "SELECT rv.var_key FROM rag_rule_variable rv JOIN rag_rule r ON r.id = rv.rule_id WHERE r.id LIKE 'rule-0018-%'",
+      )
       .all() as { var_key: string }[];
     expect(rows).toHaveLength(11);
     for (const row of rows) expect(seeded.has(row.var_key), row.var_key).toBe(true);
@@ -377,22 +404,30 @@ describe("rag_rule_variable wiring", () => {
 describe("staging guard on the 0018 rows", () => {
   test("enabled=1 with both policy_id and thresholds_source NULL is rejected", () => {
     expect(() =>
-      db.run("UPDATE rag_rule SET enabled = 1, policy_id = NULL, thresholds_source = NULL WHERE rule_key = 'risk-dd-covenant-breach'"),
+      db.run(
+        "UPDATE rag_rule SET enabled = 1, policy_id = NULL, thresholds_source = NULL WHERE rule_key = 'risk-dd-covenant-breach'",
+      ),
     ).toThrow(/CHECK constraint failed/);
   });
 
   test("enabled=1 with only one anchor present is still rejected (the CHECK requires BOTH)", () => {
     expect(() =>
-      db.run("UPDATE rag_rule SET enabled = 1, policy_id = NULL, thresholds_source = 'D-MX-1 2026-99-99' WHERE rule_key = 'tech-dd-trl-grade'"),
+      db.run(
+        "UPDATE rag_rule SET enabled = 1, policy_id = NULL, thresholds_source = 'D-MX-1 2026-99-99' WHERE rule_key = 'tech-dd-trl-grade'",
+      ),
     ).toThrow(/CHECK constraint failed/);
     expect(() =>
-      db.run("UPDATE rag_rule SET enabled = 1, policy_id = 'gov-nonexistent', thresholds_source = NULL WHERE rule_key = 'risk-dd-partner-sourcing'"),
+      db.run(
+        "UPDATE rag_rule SET enabled = 1, policy_id = 'gov-nonexistent', thresholds_source = NULL WHERE rule_key = 'risk-dd-partner-sourcing'",
+      ),
     ).toThrow(/CHECK constraint failed/);
   });
 
   test("even a CHECK-satisfying enablement fails on the policy FK — the anchor must name a governance_doc row that exists", () => {
     expect(() =>
-      db.run("UPDATE rag_rule SET enabled = 1, policy_id = 'gov-nonexistent', thresholds_source = 'D-MX-1 2026-99-99' WHERE rule_key = 'tech-dd-permit-critical-path'"),
+      db.run(
+        "UPDATE rag_rule SET enabled = 1, policy_id = 'gov-nonexistent', thresholds_source = 'D-MX-1 2026-99-99' WHERE rule_key = 'tech-dd-permit-critical-path'",
+      ),
     ).toThrow(/FOREIGN KEY constraint failed/);
   });
 
@@ -421,7 +456,9 @@ describe("migration idempotence", () => {
     // and the seed sets survived untouched — 0018's eight rules (scoped to its
     // own ids; 0019's three additions are pinned in migration-0019.test.ts),
     // registry total lower-bounded (see the pin-hazard note above)
-    expect((db.query("SELECT COUNT(*) AS c FROM rag_rule WHERE id LIKE 'rule-0018-%'").get() as { c: number }).c).toBe(8);
+    expect((db.query("SELECT COUNT(*) AS c FROM rag_rule WHERE id LIKE 'rule-0018-%'").get() as { c: number }).c).toBe(
+      8,
+    );
     expect((db.query("SELECT COUNT(*) AS c FROM evidence_var").get() as { c: number }).c).toBeGreaterThanOrEqual(25);
   });
 });

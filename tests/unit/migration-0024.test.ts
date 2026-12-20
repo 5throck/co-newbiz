@@ -7,13 +7,14 @@
  * project+procedure+cycle, measure cap, evidence vocabulary, rollup
  * grouping) are covered in venture-scorecard.test.ts against the repository.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, describe, expect, beforeAll, afterAll } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { resetDb, getDb, type getDb as GetDb } from "../../db/client.ts";
 import { runMigrations } from "../../db/migrate.ts";
 import { ulid } from "../../db/lib/ulid.ts";
 
-const TEST_DB_PATH = "db/data/test-migration-0024.sqlite";
+const TEST_DB_PATH = testDataPath("test-migration-0024.sqlite");
 const NOW = "2026-08-23T00:00:00.000Z";
 const U1 = "user-001";
 
@@ -39,7 +40,22 @@ function insertRow(overrides: Record<string, unknown> = {}): void {
   const v = { id: ulid(), run_id: runId, project_id: projectId, created_at: NOW, ...VALID_ROW, ...overrides };
   db.run(
     "INSERT INTO venture_scorecard (id, run_id, project_id, source_procedure, review_cycle, venture_class, section, measure_key, target_value, actual_value, status, evidence_ref, observed_at, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-    [v.id, v.run_id, v.project_id, v.source_procedure, v.review_cycle, v.venture_class, v.section, v.measure_key, v.target_value, v.actual_value, v.status, v.evidence_ref, v.observed_at, v.created_at],
+    [
+      v.id,
+      v.run_id,
+      v.project_id,
+      v.source_procedure,
+      v.review_cycle,
+      v.venture_class,
+      v.section,
+      v.measure_key,
+      v.target_value,
+      v.actual_value,
+      v.status,
+      v.evidence_ref,
+      v.observed_at,
+      v.created_at,
+    ],
   );
 }
 
@@ -50,11 +66,24 @@ beforeAll(() => {
   runMigrations(TEST_DB_PATH);
   db = getDb(TEST_DB_PATH);
 
-  db.run("INSERT INTO app_user (id, user_id, role, status, password_salt, password_hash, password_iterations, created_at) VALUES (?,?,?,?,?,?,?,?)", [ulid(), U1, "analyst", "active", "salt", "hash", 1, NOW]);
+  db.run(
+    "INSERT INTO app_user (id, user_id, role, status, password_salt, password_hash, password_iterations, created_at) VALUES (?,?,?,?,?,?,?,?)",
+    [ulid(), U1, "analyst", "active", "salt", "hash", 1, NOW],
+  );
   projectId = ulid();
-  db.run("INSERT INTO md_project (id, project_no, created_at) VALUES (?,?,?)", [projectId, `NP-${projectId.slice(-6)}`, NOW]);
+  db.run("INSERT INTO md_project (id, project_no, created_at) VALUES (?,?,?)", [
+    projectId,
+    `NP-${projectId.slice(-6)}`,
+    NOW,
+  ]);
   runId = ulid();
-  db.run("INSERT INTO run (id, project_id, input_hash, created_by, created_at) VALUES (?,?,?,?,?)", [runId, projectId, `hash-${runId.slice(-6)}`, U1, NOW]);
+  db.run("INSERT INTO run (id, project_id, input_hash, created_by, created_at) VALUES (?,?,?,?,?)", [
+    runId,
+    projectId,
+    `hash-${runId.slice(-6)}`,
+    U1,
+    NOW,
+  ]);
 });
 
 afterAll(() => {
@@ -74,9 +103,20 @@ describe("migration 0024 — venture_scorecard shape", () => {
   test("table exists with the ADR-0059 column contract", () => {
     const cols = (db.query("PRAGMA table_info(venture_scorecard)").all() as Array<{ name: string }>).map((c) => c.name);
     expect(cols).toEqual([
-      "id", "run_id", "project_id", "source_procedure", "review_cycle", "venture_class",
-      "section", "measure_key", "target_value", "actual_value", "status", "evidence_ref",
-      "observed_at", "created_at",
+      "id",
+      "run_id",
+      "project_id",
+      "source_procedure",
+      "review_cycle",
+      "venture_class",
+      "section",
+      "measure_key",
+      "target_value",
+      "actual_value",
+      "status",
+      "evidence_ref",
+      "observed_at",
+      "created_at",
     ]);
   });
 
@@ -91,7 +131,8 @@ describe("migration 0024 — venture_scorecard shape", () => {
   });
 
   test("venture_class CHECK mirrors the CVC taxonomy plus jv", () => {
-    for (const vc of ["driving", "enabling", "emergent", "passive", "jv"]) insertRow({ venture_class: vc, measure_key: `class-${vc}` });
+    for (const vc of ["driving", "enabling", "emergent", "passive", "jv"])
+      insertRow({ venture_class: vc, measure_key: `class-${vc}` });
     expect(() => insertRow({ venture_class: "incubator", measure_key: "bad-class" })).toThrow();
   });
 
@@ -101,7 +142,8 @@ describe("migration 0024 — venture_scorecard shape", () => {
   });
 
   test("status CHECK admits exactly the three scorecard statuses", () => {
-    for (const s of ["on_target", "deviation", "insufficient_evidence"]) insertRow({ status: s, measure_key: `status-${s}` });
+    for (const s of ["on_target", "deviation", "insufficient_evidence"])
+      insertRow({ status: s, measure_key: `status-${s}` });
     expect(() => insertRow({ status: "green", measure_key: "bad-status" })).toThrow();
     expect(() => insertRow({ status: "ON_TARGET", measure_key: "bad-status-2" })).toThrow(); // case-sensitive
   });
@@ -119,7 +161,12 @@ describe("migration 0024 — venture_scorecard shape", () => {
   });
 
   test("target-required CHECK: NULL target legal only under insufficient_evidence", () => {
-    insertRow({ measure_key: "no-evidence-shape", target_value: null, actual_value: null, status: "insufficient_evidence" });
+    insertRow({
+      measure_key: "no-evidence-shape",
+      target_value: null,
+      actual_value: null,
+      status: "insufficient_evidence",
+    });
     expect(() => insertRow({ measure_key: "bad-target-1", target_value: null, status: "on_target" })).toThrow();
     expect(() => insertRow({ measure_key: "bad-target-2", target_value: null, status: "deviation" })).toThrow();
   });
@@ -137,12 +184,18 @@ describe("migration 0024 — venture_scorecard shape", () => {
 
   test("both indexes exist", () => {
     for (const idx of ["idx_venture_scorecard_project", "idx_venture_scorecard_rollup"]) {
-      const sql = db.query("SELECT sql FROM sqlite_master WHERE type = 'index' AND name = ?").get(idx) as { sql: string };
+      const sql = db.query("SELECT sql FROM sqlite_master WHERE type = 'index' AND name = ?").get(idx) as {
+        sql: string;
+      };
       expect(sql?.sql).toBeTruthy();
     }
-    const project = db.query("SELECT sql FROM sqlite_master WHERE name = 'idx_venture_scorecard_project'").get() as { sql: string };
+    const project = db.query("SELECT sql FROM sqlite_master WHERE name = 'idx_venture_scorecard_project'").get() as {
+      sql: string;
+    };
     expect(project.sql).toContain("project_id, review_cycle");
-    const rollup = db.query("SELECT sql FROM sqlite_master WHERE name = 'idx_venture_scorecard_rollup'").get() as { sql: string };
+    const rollup = db.query("SELECT sql FROM sqlite_master WHERE name = 'idx_venture_scorecard_rollup'").get() as {
+      sql: string;
+    };
     expect(rollup.sql).toContain("review_cycle, section");
   });
 

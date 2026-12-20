@@ -20,6 +20,7 @@
  * because the DB handle is a process-wide singleton.
  */
 
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, describe, afterAll } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -48,8 +49,15 @@ type Track = "greenfield" | "brownfield";
 type Path = "rest" | "mcp";
 type Db = ReturnType<typeof getDb>;
 
-interface Ids { oppId: string; projectId: string }
-interface StepResult { step: string; opportunity: unknown; project: unknown }
+interface Ids {
+  oppId: string;
+  projectId: string;
+}
+interface StepResult {
+  step: string;
+  opportunity: unknown;
+  project: unknown;
+}
 interface RunResult {
   trace: StepResult[];
   gates: Array<{ entity_type: string; gate: string; decision: string; decided_by: string }>;
@@ -57,7 +65,13 @@ interface RunResult {
   closure: { closure_type: string; closed_by: string } | null;
   proposalsConfirmedBy: string[];
   /** MCP only: facts observed while the agent was acting. */
-  mcp?: { toolNames: string[]; pendingLeftDecisionsUntouched: boolean; closeRefused: unknown; closedRowsAfterAttempt: number; projectStatusAfterAttempt: string };
+  mcp?: {
+    toolNames: string[];
+    pendingLeftDecisionsUntouched: boolean;
+    closeRefused: unknown;
+    closedRowsAfterAttempt: number;
+    projectStatusAfterAttempt: string;
+  };
 }
 
 const dbPaths: string[] = [];
@@ -84,13 +98,24 @@ function seedDeal(db: Db, track: Track, dbPath: string): Ids {
   db.run("UPDATE md_project SET current_stage_gate = NULL WHERE id = ?", [projectId]);
 
   if (track === "greenfield") {
-    db.run("UPDATE md_project SET track = 'greenfield', origin = 'internal', establishment_mode = 'new_entity', project_name = 'Parity Green Field' WHERE id = ?", [projectId]);
-    db.run("UPDATE route_decision SET track = 'greenfield', sub_track = NULL, rationale = ? WHERE opportunity_id = ?", ["No suitable target: build on our own.", oppId]);
+    db.run(
+      "UPDATE md_project SET track = 'greenfield', origin = 'internal', establishment_mode = 'new_entity', project_name = 'Parity Green Field' WHERE id = ?",
+      [projectId],
+    );
+    db.run("UPDATE route_decision SET track = 'greenfield', sub_track = NULL, rationale = ? WHERE opportunity_id = ?", [
+      "No suitable target: build on our own.",
+      oppId,
+    ]);
     db.run("UPDATE business_case_model SET target_id = NULL WHERE project_id = ?", [projectId]);
-    db.run("DELETE FROM process_run WHERE stage IN ('s8_target_select', 's11_pmi_kickoff') AND project_id = ?", [projectId]);
+    db.run("DELETE FROM process_run WHERE stage IN ('s8_target_select', 's11_pmi_kickoff') AND project_id = ?", [
+      projectId,
+    ]);
     db.run("DELETE FROM brownfield_target_evidence");
     db.run("DELETE FROM brownfield_target");
-    db.run("DELETE FROM project_checklist_item_state WHERE checklist_id IN ('chk-brownfield-feasibility-checklist', 'chk-ma-special-topics-checklist') AND project_id = ?", [projectId]);
+    db.run(
+      "DELETE FROM project_checklist_item_state WHERE checklist_id IN ('chk-brownfield-feasibility-checklist', 'chk-ma-special-topics-checklist') AND project_id = ?",
+      [projectId],
+    );
     db.run(
       `INSERT INTO greenfield_assessment (id, opportunity_id, entry_strategy, alternatives_considered, created_by, created_at, updated_at)
        VALUES ('parity-gf-assessment', ?, 'build', 'Partner and acquire were compared and set aside.', 'parity-seed', ?, ?)`,
@@ -108,7 +133,7 @@ function seedDeal(db: Db, track: Track, dbPath: string): Ids {
 }
 
 async function bootDb(label: string): Promise<{ db: Db; dbPath: string; cookie: string }> {
-  const dbPath = join(PROJECT_ROOT, `db/data/test-mcp-parity-${label}.sqlite`);
+  const dbPath = testDataPath(`test-mcp-parity-${label}.sqlite`);
   dbPaths.push(dbPath);
   for (const s of ["", "-wal", "-shm"]) if (existsSync(dbPath + s)) rmSync(dbPath + s);
   process.env.CO_NEWBIZ_DB_PATH = dbPath;
@@ -119,7 +144,10 @@ async function bootDb(label: string): Promise<{ db: Db; dbPath: string; cookie: 
   await createUser(db, { userId: HUMAN, role: "analyst", password: HUMAN_PW, createdBy: "test", now });
   approveUser(db, { userId: HUMAN, approvedBy: "test", now });
   db.run("UPDATE app_user SET must_change_password = 0");
-  const login = await nextRequest("/api/auth/login", { method: "POST", body: JSON.stringify({ userId: HUMAN, password: HUMAN_PW }) });
+  const login = await nextRequest("/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ userId: HUMAN, password: HUMAN_PW }),
+  });
   const cookie = (login.headers.getSetCookie()[0] ?? "").split(";")[0];
   expect(cookie).toContain("co_newbiz_session=");
   return { db, dbPath, cookie };
@@ -151,10 +179,15 @@ function snapshot(step: string, ids: Ids): StepResult {
 
 // ── the scenario ────────────────────────────────────────────────────────
 
-const GATE_STEPS = (ids: Ids, track: Track): Array<{ entityType: "opportunity" | "project"; entityId: string; gate: string }> => [
+const GATE_STEPS = (
+  ids: Ids,
+  track: Track,
+): Array<{ entityType: "opportunity" | "project"; entityId: string; gate: string }> => [
   { entityType: "opportunity", entityId: ids.oppId, gate: "screening" },
   { entityType: "opportunity", entityId: ids.oppId, gate: "pre_fs" },
-  ...(track === "brownfield" ? [{ entityType: "opportunity" as const, entityId: ids.oppId, gate: "target_screening" }] : []),
+  ...(track === "brownfield"
+    ? [{ entityType: "opportunity" as const, entityId: ids.oppId, gate: "target_screening" }]
+    : []),
   { entityType: "project", entityId: ids.projectId, gate: "fs" },
   { entityType: "project", entityId: ids.projectId, gate: "dd" },
   { entityType: "project", entityId: ids.projectId, gate: "entity_ic" },
@@ -164,20 +197,27 @@ const GATE_STEPS = (ids: Ids, track: Track): Array<{ entityType: "opportunity" |
 const rationale = (gate: string) => `Parity scenario: the ${gate} gate criteria are met.`;
 /** R2-E: an IC GO over open gaps needs a gap_rationale (server-enforced on the REST path). */
 const gapRationale = (gate: string) =>
-  gate === "entity_ic" || gate === "group_ic" ? "Parity scenario: the committee accepts the open gaps with this rationale." : undefined;
+  gate === "entity_ic" || gate === "group_ic"
+    ? "Parity scenario: the committee accepts the open gaps with this rationale."
+    : undefined;
 const transitionBody = () => ({
   review_cycle: currentReviewCycle(),
   decision: "graduate_to_core",
   rationale: "Parity scenario: hand the venture over to the core business.",
   core_handoff: "Operate in the business unit; end the separate tranche funding.",
 });
-const closeBody = () => ({ closureType: "graduated_to_core", closureReason: "Parity scenario: S12 complete and handed over." });
+const closeBody = () => ({
+  closureType: "graduated_to_core",
+  closureReason: "Parity scenario: S12 complete and handed over.",
+});
 
 function gatePath(entityType: string, entityId: string): string {
   return `/api/${entityType === "opportunity" ? "opportunities" : "projects"}/${entityId}/gate-decisions`;
 }
 
-async function json(res: Response): Promise<{ status: number; body: { data: any; error: { code: string; message: string } | null } }> {
+async function json(
+  res: Response,
+): Promise<{ status: number; body: { data: any; error: { code: string; message: string } | null } }> {
   return { status: res.status, body: await res.json() };
 }
 
@@ -191,11 +231,28 @@ async function runScenario(track: Track, path: Path): Promise<RunResult> {
 
   // REST path: the human calls the decision routes directly.
   const restDecide = async (g: ReturnType<typeof GATE_STEPS>[number]) => {
-    const r = await json(await nextRequest(gatePath(g.entityType, g.entityId), { method: "POST", ...human, body: JSON.stringify({ gate: g.gate, decision: "go", rationale: rationale(g.gate), gap_rationale: gapRationale(g.gate) }) }));
+    const r = await json(
+      await nextRequest(gatePath(g.entityType, g.entityId), {
+        method: "POST",
+        ...human,
+        body: JSON.stringify({
+          gate: g.gate,
+          decision: "go",
+          rationale: rationale(g.gate),
+          gap_rationale: gapRationale(g.gate),
+        }),
+      }),
+    );
     expect(r.status, `${g.gate}: ${JSON.stringify(r.body.error)}`).toBe(201);
   };
   const restTransition = async () => {
-    const r = await json(await nextRequest(`/api/projects/${ids.projectId}/transition-decision`, { method: "POST", ...human, body: JSON.stringify(transitionBody()) }));
+    const r = await json(
+      await nextRequest(`/api/projects/${ids.projectId}/transition-decision`, {
+        method: "POST",
+        ...human,
+        body: JSON.stringify(transitionBody()),
+      }),
+    );
     expect(r.status, JSON.stringify(r.body.error)).toBe(201);
   };
 
@@ -203,14 +260,30 @@ async function runScenario(track: Track, path: Path): Promise<RunResult> {
   let client: Client | null = null;
   let toolNames: string[] = [];
   const pendingLeftDecisionsUntouched = { value: true };
-  const decisionRows = () => count(db, "SELECT COUNT(*) AS c FROM gate_decision") + count(db, "SELECT COUNT(*) AS c FROM venture_transition_decision");
+  const decisionRows = () =>
+    count(db, "SELECT COUNT(*) AS c FROM gate_decision") +
+    count(db, "SELECT COUNT(*) AS c FROM venture_transition_decision");
   if (path === "mcp") {
     const reg = await registerRoute.POST(
-      new Request(`${ORIGIN}/api/oauth/register`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ client_name: "Parity Connector", redirect_uris: [REDIRECT] }) }),
+      new Request(`${ORIGIN}/api/oauth/register`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ client_name: "Parity Connector", redirect_uris: [REDIRECT] }),
+      }),
     );
     const clientId = ((await reg.json()) as { client_id: string }).client_id;
-    const principal = { userId: HUMAN, role: "analyst", scopes: ["read", "write", "propose"], mustChangePassword: false, tokenId: "parity-token", clientId };
-    const server = buildMcpServer({ transport: "http", resolveContext: () => ({ port: new InProcessRestPort(principal), scopes: principal.scopes }) });
+    const principal = {
+      userId: HUMAN,
+      role: "analyst",
+      scopes: ["read", "write", "propose"],
+      mustChangePassword: false,
+      tokenId: "parity-token",
+      clientId,
+    };
+    const server = buildMcpServer({
+      transport: "http",
+      resolveContext: () => ({ port: new InProcessRestPort(principal), scopes: principal.scopes }),
+    });
     client = new Client({ name: "parity", version: "0" });
     const [a, b] = InMemoryTransport.createLinkedPair();
     await Promise.all([server.connect(a), client.connect(b)]);
@@ -221,16 +294,33 @@ async function runScenario(track: Track, path: Path): Promise<RunResult> {
     const res = await client!.callTool({ name, arguments: args });
     const text = (res.content as Array<{ type: string; text?: string }>)[0]?.text ?? "";
     expect(res.isError, text).not.toBe(true);
-    return JSON.parse(text) as { data: { proposal_id: string; confirm_url: string; status: string }; error: { code: string } | null };
+    return JSON.parse(text) as {
+      data: { proposal_id: string; confirm_url: string; status: string };
+      error: { code: string } | null;
+    };
   };
   /** The human opens the confirm page (nonce is served only to the cookie session), then confirms. */
   const humanConfirm = async (proposalId: string) => {
     const view = await json(await nextRequest(`/api/proposals/${proposalId}/confirm`, { method: "GET", ...human }));
     expect(view.status).toBe(200);
-    const confirmed = await json(await nextRequest(`/api/proposals/${proposalId}/confirm`, { method: "POST", ...human, body: JSON.stringify({ nonce: view.body.data.confirm_nonce }) }));
+    const confirmed = await json(
+      await nextRequest(`/api/proposals/${proposalId}/confirm`, {
+        method: "POST",
+        ...human,
+        body: JSON.stringify({ nonce: view.body.data.confirm_nonce }),
+      }),
+    );
     expect(confirmed.status, JSON.stringify(confirmed.body.error)).toBe(200);
     expect(confirmed.body.data.status).toBe("confirmed");
-    confirmedBy.push(String((db.query("SELECT confirmed_by_user_id AS u FROM decision_proposal WHERE id = ?").get(proposalId) as { u: string }).u));
+    confirmedBy.push(
+      String(
+        (
+          db.query("SELECT confirmed_by_user_id AS u FROM decision_proposal WHERE id = ?").get(proposalId) as {
+            u: string;
+          }
+        ).u,
+      ),
+    );
   };
   const proposeThenConfirm = async (name: string, args: Record<string, unknown>) => {
     const before = decisionRows();
@@ -245,26 +335,70 @@ async function runScenario(track: Track, path: Path): Promise<RunResult> {
 
   for (const g of GATE_STEPS(ids, track)) {
     if (path === "rest") await restDecide(g);
-    else await proposeThenConfirm("propose_gate_decision", { entityId: g.entityId, gate: g.gate, decision: "go", rationale: rationale(g.gate), gap_rationale: gapRationale(g.gate) });
+    else
+      await proposeThenConfirm("propose_gate_decision", {
+        entityId: g.entityId,
+        gate: g.gate,
+        decision: "go",
+        rationale: rationale(g.gate),
+        gap_rationale: gapRationale(g.gate),
+      });
     trace.push(snapshot(`gate:${g.gate}`, ids));
   }
 
   // ADR-0161: the greenfield execution baseline is human-only on BOTH paths (no MCP tool may confirm it).
   if (track === "greenfield") {
-    { const base = `/api/projects/${ids.projectId}/execution-baseline`;
-      const entries = { permit_milestones: [{ name: "건축허가", issuer: "시청", target_date: "2027-03-01" }], hiring_plan: [{ role_family: "생산", quarter: "2027-Q1", headcount: 10 }], kpi_targets: [{ metric_key: "revenue_vs_case", target_value: 100, due: "2028-Q4" }] };
-      expect((await nextRequest(base, { method: "POST", headers: human.headers, body: JSON.stringify({ action: "record_entries", entries }) })).status).toBe(201);
-      const first = await nextRequest(base, { method: "POST", headers: human.headers, body: JSON.stringify({ action: "confirm", rationale: "Parity scenario: the baseline is confirmed by the human." }) });
+    {
+      const base = `/api/projects/${ids.projectId}/execution-baseline`;
+      const entries = {
+        permit_milestones: [{ name: "건축허가", issuer: "시청", target_date: "2027-03-01" }],
+        hiring_plan: [{ role_family: "생산", quarter: "2027-Q1", headcount: 10 }],
+        kpi_targets: [{ metric_key: "revenue_vs_case", target_value: 100, due: "2028-Q4" }],
+      };
+      expect(
+        (
+          await nextRequest(base, {
+            method: "POST",
+            headers: human.headers,
+            body: JSON.stringify({ action: "record_entries", entries }),
+          })
+        ).status,
+      ).toBe(201);
+      const first = await nextRequest(base, {
+        method: "POST",
+        headers: human.headers,
+        body: JSON.stringify({
+          action: "confirm",
+          rationale: "Parity scenario: the baseline is confirmed by the human.",
+        }),
+      });
       let st = first.status;
       if (st === 409) {
         const open = ((await first.json()) as { meta: { open_findings: Array<{ code: string }> } }).meta.open_findings;
-        st = (await nextRequest(base, { method: "POST", headers: human.headers, body: JSON.stringify({ action: "confirm", rationale: "Parity scenario: the baseline is confirmed by the human.", acknowledged_findings: open.map((f) => ({ code: f.code, rationale: "테스트 픽스처: 확인" })) }) })).status;
+        st = (
+          await nextRequest(base, {
+            method: "POST",
+            headers: human.headers,
+            body: JSON.stringify({
+              action: "confirm",
+              rationale: "Parity scenario: the baseline is confirmed by the human.",
+              acknowledged_findings: open.map((f) => ({ code: f.code, rationale: "테스트 픽스처: 확인" })),
+            }),
+          })
+        ).status;
       }
-      expect(st).toBe(201); }
+      expect(st).toBe(201);
+    }
   }
 
   if (path === "rest") await restTransition();
-  else await proposeThenConfirm("propose_transition_decision", { projectId: ids.projectId, decision: "graduate_to_core", rationale: transitionBody().rationale, core_handoff: transitionBody().core_handoff });
+  else
+    await proposeThenConfirm("propose_transition_decision", {
+      projectId: ids.projectId,
+      decision: "graduate_to_core",
+      rationale: transitionBody().rationale,
+      core_handoff: transitionBody().core_handoff,
+    });
   trace.push(snapshot("transition", ids));
 
   // The MCP surface has no way to close: try it, then the human closes on both paths.
@@ -272,25 +406,54 @@ async function runScenario(track: Track, path: Path): Promise<RunResult> {
   let closedRowsAfterAttempt = 0;
   let projectStatusAfterAttempt = "";
   if (path === "mcp") {
-    const port = new InProcessRestPort({ userId: HUMAN, role: "analyst", scopes: ["read", "write", "propose"], mustChangePassword: false, tokenId: "parity-token", clientId: "parity" });
+    const port = new InProcessRestPort({
+      userId: HUMAN,
+      role: "analyst",
+      scopes: ["read", "write", "propose"],
+      mustChangePassword: false,
+      tokenId: "parity-token",
+      clientId: "parity",
+    });
     closeRefused = await port.post(`/api/projects/${ids.projectId}/close`, closeBody());
     closedRowsAfterAttempt = count(db, "SELECT COUNT(*) AS c FROM closure_record");
-    projectStatusAfterAttempt = String((db.query("SELECT status FROM md_project WHERE id = ?").get(ids.projectId) as { status: string }).status);
+    projectStatusAfterAttempt = String(
+      (db.query("SELECT status FROM md_project WHERE id = ?").get(ids.projectId) as { status: string }).status,
+    );
     const viaTool = await client!.callTool({ name: "close_project", arguments: closeBody() });
     expect(viaTool.isError).toBe(true);
   }
-  const closed = await json(await nextRequest(`/api/projects/${ids.projectId}/close`, { method: "POST", ...human, body: JSON.stringify(closeBody()) }));
+  const closed = await json(
+    await nextRequest(`/api/projects/${ids.projectId}/close`, {
+      method: "POST",
+      ...human,
+      body: JSON.stringify(closeBody()),
+    }),
+  );
   expect(closed.status, JSON.stringify(closed.body.error)).toBe(200);
   trace.push(snapshot("closed", ids));
   await client?.close();
 
   return {
     trace,
-    gates: db.query("SELECT entity_type, gate, decision, decided_by FROM gate_decision ORDER BY entity_type DESC, gate").all() as RunResult["gates"],
-    transition: (db.query("SELECT decision, decided_by FROM venture_transition_decision").get() as RunResult["transition"]) ?? null,
+    gates: db
+      .query("SELECT entity_type, gate, decision, decided_by FROM gate_decision ORDER BY entity_type DESC, gate")
+      .all() as RunResult["gates"],
+    transition:
+      (db.query("SELECT decision, decided_by FROM venture_transition_decision").get() as RunResult["transition"]) ??
+      null,
     closure: (db.query("SELECT closure_type, closed_by FROM closure_record").get() as RunResult["closure"]) ?? null,
     proposalsConfirmedBy: confirmedBy,
-    ...(path === "mcp" ? { mcp: { toolNames, pendingLeftDecisionsUntouched: pendingLeftDecisionsUntouched.value, closeRefused, closedRowsAfterAttempt, projectStatusAfterAttempt } } : {}),
+    ...(path === "mcp"
+      ? {
+          mcp: {
+            toolNames,
+            pendingLeftDecisionsUntouched: pendingLeftDecisionsUntouched.value,
+            closeRefused,
+            closedRowsAfterAttempt,
+            projectStatusAfterAttempt,
+          },
+        }
+      : {}),
   };
 }
 
@@ -315,7 +478,10 @@ describe.each<Track>(["brownfield", "greenfield"])("%s S1→S12 parity", (track)
 
   test("both reach S12 complete and a typed closure", () => {
     for (const run of [rest, mcp]) {
-      const last = run.trace[run.trace.length - 1].project as { completedStages: string[]; currentStage: string | null };
+      const last = run.trace[run.trace.length - 1].project as {
+        completedStages: string[];
+        currentStage: string | null;
+      };
       expect(last.completedStages).toContain("S12");
       expect(last.currentStage).toBeNull();
       expect(run.closure).toEqual({ closure_type: "graduated_to_core", closed_by: HUMAN });

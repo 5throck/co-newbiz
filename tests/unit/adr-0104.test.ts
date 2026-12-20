@@ -1,9 +1,10 @@
 // Unit tests for ADR-0104 libraries: track advisory, project charter,
 // committee scorecard/minutes, gate aging. Scratch SQLite (house pattern).
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 
-const TEST_DB_PATH = "db/data/test-adr0104.sqlite";
+const TEST_DB_PATH = testDataPath("test-adr0104.sqlite");
 // Must precede the first db/client import: DEFAULT_DB_PATH is captured at
 // module init (house pattern — see admin-deal-block.test.ts).
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;

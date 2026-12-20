@@ -12,6 +12,7 @@
  *     ALTERs are row-preserving.
  */
 
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -19,8 +20,8 @@ import { resetDb, getDb, type getDb as GetDb } from "../../db/client.ts";
 import { runMigrations } from "../../db/migrate.ts";
 import { ulid } from "../../db/lib/ulid.ts";
 
-const TEST_DB_PATH = "db/data/test-migration-0016.sqlite";
-const STAGED_DB_PATH = "db/data/test-migration-0016-staged.sqlite";
+const TEST_DB_PATH = testDataPath("test-migration-0016.sqlite");
+const STAGED_DB_PATH = testDataPath("test-migration-0016-staged.sqlite");
 const MIGRATIONS_DIR = join(import.meta.dirname, "../../db/migrations");
 const NOW = "2026-08-23T10:00:00Z";
 
@@ -52,7 +53,9 @@ function buildStagedDb(): Db {
       applied_at TEXT NOT NULL
     );
   `);
-  const files = readdirSync(MIGRATIONS_DIR).filter((f) => f.endsWith(".sql") && f < "0016").sort();
+  const files = readdirSync(MIGRATIONS_DIR)
+    .filter((f) => f.endsWith(".sql") && f < "0016")
+    .sort();
   for (const file of files) {
     sdb.run(readFileSync(join(MIGRATIONS_DIR, file), "utf-8"));
     sdb.run("INSERT INTO schema_migrations (id, filename, applied_at) VALUES (?, ?, ?)", [file, file, NOW]);
@@ -95,8 +98,18 @@ describe("shape: compliance_check invalidation columns", () => {
 
   test("the 0006/0013 column contract is otherwise untouched (order included)", () => {
     expect(tableColumns(db, "compliance_check").map((c) => c.name)).toEqual([
-      "id", "project_id", "gate", "rule_key", "layer", "result", "detail",
-      "waiver_id", "detected_at", "resolved_at", "invalidated_at", "invalidated_by_classification",
+      "id",
+      "project_id",
+      "gate",
+      "rule_key",
+      "layer",
+      "result",
+      "detail",
+      "waiver_id",
+      "detected_at",
+      "resolved_at",
+      "invalidated_at",
+      "invalidated_by_classification",
     ]);
   });
 
@@ -107,10 +120,10 @@ describe("shape: compliance_check invalidation columns", () => {
       [ulid(), pid, "DD", "ma-validator-antitrust", "procedure", "pass", "row for the FK probe", NOW],
     );
     expect(() =>
-      db.run(
-        "UPDATE compliance_check SET invalidated_by_classification = ? WHERE project_id = ?",
-        ["01NOSUCHCLASSIFICATION0001", pid],
-      ),
+      db.run("UPDATE compliance_check SET invalidated_by_classification = ? WHERE project_id = ?", [
+        "01NOSUCHCLASSIFICATION0001",
+        pid,
+      ]),
     ).toThrow(/FOREIGN KEY constraint failed/);
   });
 });
@@ -121,8 +134,15 @@ describe("shape: compliance_check invalidation columns", () => {
 
 describe("shape: validator_completeness_record", () => {
   const RECORD_COLUMNS = [
-    "id", "project_id", "run_id", "gate", "declared",
-    "applicable_count", "completed_count", "validator_rows", "created_at",
+    "id",
+    "project_id",
+    "run_id",
+    "gate",
+    "declared",
+    "applicable_count",
+    "completed_count",
+    "validator_rows",
+    "created_at",
   ] as const;
 
   test("column set matches the 0016 target shape exactly (order included)", () => {
@@ -149,8 +169,13 @@ describe("shape: validator_completeness_record", () => {
       "INSERT INTO validator_completeness_record (id, project_id, gate, declared, applicable_count, completed_count, validator_rows, created_at) VALUES (?,?,?,?,?,?,?,?)",
       [ulid(), pid, "dd", 6, 6, 0, rows, NOW],
     );
-    const stored = db.query("SELECT validator_rows FROM validator_completeness_record WHERE project_id = ?").get(pid) as { validator_rows: string };
-    expect(JSON.parse(stored.validator_rows).map((r: { key: string }) => r.key)).toEqual(["region-labor", "contingent-liability"]);
+    const stored = db
+      .query("SELECT validator_rows FROM validator_completeness_record WHERE project_id = ?")
+      .get(pid) as { validator_rows: string };
+    expect(JSON.parse(stored.validator_rows).map((r: { key: string }) => r.key)).toEqual([
+      "region-labor",
+      "contingent-liability",
+    ]);
   });
 
   test("gate is dd-only; counts bounded 0..6; completed may exceed applicable (skip rows count as covered)", () => {
@@ -218,7 +243,18 @@ describe("row preservation (staged pre-0016 state)", () => {
       const rowId = ulid();
       sdb.run(
         "INSERT INTO compliance_check (id, project_id, gate, rule_key, layer, result, detail, waiver_id, detected_at, resolved_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
-        [rowId, pid, "DD", "ma-validator-certification", "procedure", "blocked", "pre-0016 row — must survive", null, "2026-08-01T00:00:00Z", null],
+        [
+          rowId,
+          pid,
+          "DD",
+          "ma-validator-certification",
+          "procedure",
+          "blocked",
+          "pre-0016 row — must survive",
+          null,
+          "2026-08-01T00:00:00Z",
+          null,
+        ],
       );
       // belt: prove the pre-0016 table really had no invalidation columns
       expect(tableColumns(sdb, "compliance_check").map((c) => c.name)).not.toContain("invalidated_at");
@@ -227,8 +263,19 @@ describe("row preservation (staged pre-0016 state)", () => {
       expect(applied).toContain("0016_validator_completeness.sql");
 
       const row = sdb
-        .query("SELECT id, project_id, gate, rule_key, result, detail, invalidated_at, invalidated_by_classification FROM compliance_check WHERE id = ?")
-        .get(rowId) as { id: string; project_id: string; gate: string; rule_key: string; result: string; detail: string; invalidated_at: string | null; invalidated_by_classification: string | null };
+        .query(
+          "SELECT id, project_id, gate, rule_key, result, detail, invalidated_at, invalidated_by_classification FROM compliance_check WHERE id = ?",
+        )
+        .get(rowId) as {
+        id: string;
+        project_id: string;
+        gate: string;
+        rule_key: string;
+        result: string;
+        detail: string;
+        invalidated_at: string | null;
+        invalidated_by_classification: string | null;
+      };
       expect(row).toMatchObject({
         id: rowId,
         project_id: pid,

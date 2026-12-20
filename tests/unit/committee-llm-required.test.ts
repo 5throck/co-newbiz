@@ -12,13 +12,14 @@
  * recorded notice on llm_required.
  */
 
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { describe, test, expect, beforeAll, afterAll } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 const PROJECT_ROOT = join(import.meta.dirname, "../..");
 
-const TEST_DB_PATH = join(PROJECT_ROOT, "db/data/test-committee-llm-required.sqlite");
+const TEST_DB_PATH = testDataPath("test-committee-llm-required.sqlite");
 // Keep the provider offline so the chair passes stay deterministic — this
 // suite must not depend on a machine's real root-.env provider.
 process.env.CO_NEWBIZ_LLM_PROVIDER = "none";

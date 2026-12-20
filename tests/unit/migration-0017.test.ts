@@ -22,6 +22,7 @@
  * by tests/unit/migration-0019.test.ts.
  */
 
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync, readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -31,7 +32,7 @@ import { ulid } from "../../db/lib/ulid.ts";
 import { parsePredicate, type Predicate, type Scalar } from "../../db/lib/predicate.ts";
 import { collectPredicateVars } from "../../db/lib/applies-when.ts";
 
-const TEST_DB_PATH = "db/data/test-migration-0017.sqlite";
+const TEST_DB_PATH = testDataPath("test-migration-0017.sqlite");
 const MIGRATIONS_DIR = join(import.meta.dirname, "../../db/migrations");
 const NOW = "2026-08-23T10:00:00Z";
 const SEED_CREATED_AT = "2026-08-23T00:00:00Z";
@@ -43,8 +44,14 @@ let runId: string;
 
 /** Decision 2's snapshot DDL, in declaration order — the shape contract. */
 const SNAPSHOT_COLUMNS = [
-  "run_id", "project_id", "var_key", "value_num", "value_text",
-  "evidence_ref", "observed_at", "status",
+  "run_id",
+  "project_id",
+  "var_key",
+  "value_num",
+  "value_text",
+  "evidence_ref",
+  "observed_at",
+  "status",
 ] as const;
 
 const STATUS_MEMBERS = ["present", "missing", "stale", "low_confidence"] as const;
@@ -102,7 +109,13 @@ function insertProject(): string {
 
 function insertRun(): string {
   const id = ulid();
-  db.run("INSERT INTO run (id, project_id, input_hash, created_by, created_at) VALUES (?,?,?,?,?)", [id, projectId, `hash-${id.slice(-6)}`, "user-001", NOW]);
+  db.run("INSERT INTO run (id, project_id, input_hash, created_by, created_at) VALUES (?,?,?,?,?)", [
+    id,
+    projectId,
+    `hash-${id.slice(-6)}`,
+    "user-001",
+    NOW,
+  ]);
   return id;
 }
 
@@ -130,14 +143,18 @@ function tableColumns(table: string): { name: string; type: string; notnull: num
 }
 
 function indexSql(table: string): { name: string; sql: string | null }[] {
-  return db.query(`SELECT name, sql FROM sqlite_master WHERE type = 'index' AND tbl_name = '${table}'`).all() as never[];
+  return db
+    .query(`SELECT name, sql FROM sqlite_master WHERE type = 'index' AND tbl_name = '${table}'`)
+    .all() as never[];
 }
 
 function ruleRows(): RuleRow[] {
   // scoped to 0017's own rows: 0019 added market-dd-right-to-win-absent under
   // the same rule_key prefix and re-graded/filled the originals per the record
   return db
-    .query("SELECT id, rule_key, version, stage_gate, dimension, grade, condition_expr, priority, enabled, policy_id, thresholds_source FROM rag_rule WHERE id LIKE 'rule-0017-%' ORDER BY priority")
+    .query(
+      "SELECT id, rule_key, version, stage_gate, dimension, grade, condition_expr, priority, enabled, policy_id, thresholds_source FROM rag_rule WHERE id LIKE 'rule-0017-%' ORDER BY priority",
+    )
     .all() as never[];
 }
 
@@ -208,7 +225,9 @@ describe("shape: project_variable_snapshot", () => {
   });
 
   test("composite PK is exactly (run_id, project_id, var_key)", () => {
-    const pks = tableColumns("project_variable_snapshot").filter((c) => c.pk > 0).sort((a, b) => a.pk - b.pk);
+    const pks = tableColumns("project_variable_snapshot")
+      .filter((c) => c.pk > 0)
+      .sort((a, b) => a.pk - b.pk);
     expect(pks.map((c) => c.name)).toEqual(["run_id", "project_id", "var_key"]);
   });
 
@@ -219,8 +238,12 @@ describe("shape: project_variable_snapshot", () => {
   });
 
   test("all three FKs are enforced (run, md_project, evidence_var)", () => {
-    expect(() => insertSnapshot("market.tam", "present", { run_id: "01NOSUCHRUN000000000001" })).toThrow(/FOREIGN KEY constraint failed/);
-    expect(() => insertSnapshot("market.tam", "present", { project_id: "01NOSUCHPROJECT0000001" })).toThrow(/FOREIGN KEY constraint failed/);
+    expect(() => insertSnapshot("market.tam", "present", { run_id: "01NOSUCHRUN000000000001" })).toThrow(
+      /FOREIGN KEY constraint failed/,
+    );
+    expect(() => insertSnapshot("market.tam", "present", { project_id: "01NOSUCHPROJECT0000001" })).toThrow(
+      /FOREIGN KEY constraint failed/,
+    );
     expect(() => insertSnapshot("no_such_var", "present")).toThrow(/FOREIGN KEY constraint failed/);
   });
 
@@ -248,23 +271,41 @@ describe("shape: project_variable_snapshot", () => {
 describe("evidence_var seeds", () => {
   test("the exact 10-key set is seeded — no more, no fewer (fit-quality option (a))", () => {
     const rows = db
-      .query("SELECT var_key FROM evidence_var WHERE var_key LIKE 'market.%' OR var_key LIKE 'right_to_win.%' ORDER BY var_key")
+      .query(
+        "SELECT var_key FROM evidence_var WHERE var_key LIKE 'market.%' OR var_key LIKE 'right_to_win.%' ORDER BY var_key",
+      )
       .all() as { var_key: string }[];
     expect(rows.map((r) => r.var_key)).toEqual([...SEEDED_VARS].sort());
     // 0017's seeds are 0017's to pin (the 0014→0017 knock-on lesson, applied to
     // this file by 0018): exact count scoped to this migration's prefixes,
     // registry total as a lower bound — future migrations may only ADD vars.
-    expect((db.query("SELECT COUNT(*) AS c FROM evidence_var WHERE var_key LIKE 'market.%' OR var_key LIKE 'right_to_win.%'").get() as { c: number }).c).toBe(10);
+    expect(
+      (
+        db
+          .query(
+            "SELECT COUNT(*) AS c FROM evidence_var WHERE var_key LIKE 'market.%' OR var_key LIKE 'right_to_win.%'",
+          )
+          .get() as { c: number }
+      ).c,
+    ).toBe(10);
     expect((db.query("SELECT COUNT(*) AS c FROM evidence_var").get() as { c: number }).c).toBeGreaterThanOrEqual(14);
   });
 
   test("market.competitive_intensity is deliberately NOT seeded (agenda §5.1)", () => {
-    expect((db.query("SELECT COUNT(*) AS c FROM evidence_var WHERE var_key = 'market.competitive_intensity'").get() as { c: number }).c).toBe(0);
+    expect(
+      (
+        db.query("SELECT COUNT(*) AS c FROM evidence_var WHERE var_key = 'market.competitive_intensity'").get() as {
+          c: number;
+        }
+      ).c,
+    ).toBe(0);
   });
 
   test("computed/asserted split and requires_evidence_ref are correct", () => {
     const rows = db
-      .query("SELECT var_key, source_kind, requires_evidence_ref FROM evidence_var WHERE var_key LIKE 'market.%' OR var_key LIKE 'right_to_win.%'")
+      .query(
+        "SELECT var_key, source_kind, requires_evidence_ref FROM evidence_var WHERE var_key LIKE 'market.%' OR var_key LIKE 'right_to_win.%'",
+      )
       .all() as { var_key: string; source_kind: string; requires_evidence_ref: number }[];
     for (const row of rows) {
       const computed = COMPUTED_VARS.has(row.var_key);
@@ -277,7 +318,9 @@ describe("evidence_var seeds", () => {
 
   test("value_type and unit match the spec table", () => {
     const rows = db
-      .query("SELECT var_key, value_type, unit FROM evidence_var WHERE var_key LIKE 'market.%' OR var_key LIKE 'right_to_win.%'")
+      .query(
+        "SELECT var_key, value_type, unit FROM evidence_var WHERE var_key LIKE 'market.%' OR var_key LIKE 'right_to_win.%'",
+      )
       .all() as { var_key: string; value_type: string; unit: string | null }[];
     const byKey = new Map(rows.map((r) => [r.var_key, r]));
     expect(byKey.get("market.bargaining_power_hhi")).toMatchObject({ value_type: "number", unit: "ratio" });
@@ -294,7 +337,9 @@ describe("evidence_var seeds", () => {
 
   test("created_at is the fixed literal — the seed set is byte-deterministic", () => {
     const rows = db
-      .query("SELECT var_key, created_at FROM evidence_var WHERE var_key LIKE 'market.%' OR var_key LIKE 'right_to_win.%'")
+      .query(
+        "SELECT var_key, created_at FROM evidence_var WHERE var_key LIKE 'market.%' OR var_key LIKE 'right_to_win.%'",
+      )
       .all() as { var_key: string; created_at: string }[];
     expect(rows).toHaveLength(10);
     for (const row of rows) expect(row.created_at, row.var_key).toBe(SEED_CREATED_AT);
@@ -374,7 +419,10 @@ describe("rag_rule staged skeleton", () => {
       expect(demerit.of[1]).toMatchObject({ op: "in", var: "market.entry_barrier" });
     }
     // §3.3: a bare in-predicate on the switching-cost grade
-    expect(parseRule(byKey.get("market-dd-switching-cost")!)).toMatchObject({ op: "in", var: "market.switching_cost_grade" });
+    expect(parseRule(byKey.get("market-dd-switching-cost")!)).toMatchObject({
+      op: "in",
+      var: "market.switching_cost_grade",
+    });
     // §3.4: any_of with per-branch units (krw / ratio)
     const tamGrowth = parseRule(byKey.get("market-dd-tam-growth")!);
     if (tamGrowth.op === "any_of") {
@@ -407,7 +455,9 @@ describe("rag_rule_variable wiring", () => {
   test("for each staged rule, join rows equal the parsed condition_expr var set exactly", () => {
     for (const row of ruleRows()) {
       const joined = new Set(
-        (db.query("SELECT var_key FROM rag_rule_variable WHERE rule_id = ?").all(row.id) as { var_key: string }[]).map((r) => r.var_key),
+        (db.query("SELECT var_key FROM rag_rule_variable WHERE rule_id = ?").all(row.id) as { var_key: string }[]).map(
+          (r) => r.var_key,
+        ),
       );
       const parsed = collectPredicateVars(parseRule(row));
       expect([...joined].sort(), row.rule_key).toEqual([...parsed].sort()); // no missing, no extra
@@ -417,21 +467,27 @@ describe("rag_rule_variable wiring", () => {
   test("growth_rate is wired to every rule that references it (the shared-var case)", () => {
     // 0017 wired the two dd rules; 0019 added the two gate-split tam-growth
     // rows (D-M-MKT-9) with the same expr — four wirings now
-    const rules = (db
-      .query("SELECT rule_id FROM rag_rule_variable WHERE var_key = 'market.growth_rate'")
-      .all() as { rule_id: string }[]).map((r) => r.rule_id);
-    expect(rules.sort()).toEqual([
-      "rule-0017-market-dd-competitive-demerit",
-      "rule-0017-market-dd-tam-growth",
-      "rule-0019-market-pre-fs-tam-growth",
-      "rule-0019-market-screening-tam-growth",
-    ].sort());
+    const rules = (
+      db.query("SELECT rule_id FROM rag_rule_variable WHERE var_key = 'market.growth_rate'").all() as {
+        rule_id: string;
+      }[]
+    ).map((r) => r.rule_id);
+    expect(rules.sort()).toEqual(
+      [
+        "rule-0017-market-dd-competitive-demerit",
+        "rule-0017-market-dd-tam-growth",
+        "rule-0019-market-pre-fs-tam-growth",
+        "rule-0019-market-screening-tam-growth",
+      ].sort(),
+    );
   });
 
   test("every join row for the staged rules targets a seeded var (FK-enforced, asserted anyway)", () => {
     const seeded = new Set<string>(SEEDED_VARS);
     const rows = db
-      .query("SELECT rv.var_key FROM rag_rule_variable rv JOIN rag_rule r ON r.id = rv.rule_id WHERE r.rule_key LIKE 'market-dd-%'")
+      .query(
+        "SELECT rv.var_key FROM rag_rule_variable rv JOIN rag_rule r ON r.id = rv.rule_id WHERE r.rule_key LIKE 'market-dd-%'",
+      )
       .all() as { var_key: string }[];
     expect(rows.length).toBeGreaterThan(0);
     for (const row of rows) expect(seeded.has(row.var_key), row.var_key).toBe(true);
@@ -445,27 +501,38 @@ describe("rag_rule_variable wiring", () => {
 describe("staging guard on the market rows", () => {
   test("enabled=1 with both policy_id and thresholds_source NULL is rejected", () => {
     expect(() =>
-      db.run("UPDATE rag_rule SET enabled = 1, policy_id = NULL, thresholds_source = NULL WHERE rule_key = 'market-dd-switching-cost'"),
+      db.run(
+        "UPDATE rag_rule SET enabled = 1, policy_id = NULL, thresholds_source = NULL WHERE rule_key = 'market-dd-switching-cost'",
+      ),
     ).toThrow(/CHECK constraint failed/);
   });
 
   test("enabled=1 with only one anchor present is still rejected (the CHECK requires BOTH)", () => {
     expect(() =>
-      db.run("UPDATE rag_rule SET enabled = 1, policy_id = NULL, thresholds_source = 'D-MX-1 2026-99-99' WHERE rule_key = 'market-dd-tam-growth'"),
+      db.run(
+        "UPDATE rag_rule SET enabled = 1, policy_id = NULL, thresholds_source = 'D-MX-1 2026-99-99' WHERE rule_key = 'market-dd-tam-growth'",
+      ),
     ).toThrow(/CHECK constraint failed/);
     expect(() =>
-      db.run("UPDATE rag_rule SET enabled = 1, policy_id = 'gov-nonexistent' WHERE rule_key = 'market-dd-right-to-win'"),
+      db.run(
+        "UPDATE rag_rule SET enabled = 1, policy_id = 'gov-nonexistent' WHERE rule_key = 'market-dd-right-to-win'",
+      ),
     ).toThrow(/CHECK constraint failed/);
   });
 
   test("even a CHECK-satisfying enablement fails on the policy FK — the anchor must name a governance_doc row that exists", () => {
     expect(() =>
-      db.run("UPDATE rag_rule SET enabled = 1, policy_id = 'gov-nonexistent', thresholds_source = 'D-MX-1 2026-99-99' WHERE rule_key = 'market-dd-bargaining-power'"),
+      db.run(
+        "UPDATE rag_rule SET enabled = 1, policy_id = 'gov-nonexistent', thresholds_source = 'D-MX-1 2026-99-99' WHERE rule_key = 'market-dd-bargaining-power'",
+      ),
     ).toThrow(/FOREIGN KEY constraint failed/);
   });
 
   test("the failed UPDATEs rolled back — the enabled set is still exactly 0022's four; right-to-win stays 0", () => {
-    const enabled = ruleRows().filter((r) => r.enabled === 1).map((r) => r.rule_key).sort();
+    const enabled = ruleRows()
+      .filter((r) => r.enabled === 1)
+      .map((r) => r.rule_key)
+      .sort();
     expect(enabled).toEqual([...STAGED_RULES].filter((k) => k !== "market-dd-right-to-win").sort());
   });
 });
@@ -486,7 +553,17 @@ describe("migration idempotence", () => {
     // and the seed sets survived untouched — 0017's five staged rules + 10 vars
     // (counts scoped to 0017's own rows per the 0014→0017 knock-on precedent;
     // 0019's additional market rows are pinned in migration-0019.test.ts)
-    expect((db.query("SELECT COUNT(*) AS c FROM rag_rule WHERE id LIKE 'rule-0017-%'").get() as { c: number }).c).toBe(5);
-    expect((db.query("SELECT COUNT(*) AS c FROM evidence_var WHERE var_key LIKE 'market.%' OR var_key LIKE 'right_to_win.%'").get() as { c: number }).c).toBe(10);
+    expect((db.query("SELECT COUNT(*) AS c FROM rag_rule WHERE id LIKE 'rule-0017-%'").get() as { c: number }).c).toBe(
+      5,
+    );
+    expect(
+      (
+        db
+          .query(
+            "SELECT COUNT(*) AS c FROM evidence_var WHERE var_key LIKE 'market.%' OR var_key LIKE 'right_to_win.%'",
+          )
+          .get() as { c: number }
+      ).c,
+    ).toBe(10);
   });
 });

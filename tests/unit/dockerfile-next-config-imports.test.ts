@@ -183,6 +183,7 @@ describe(".dockerignore database and docs family patterns", () => {
       "db/scratch.sqlite.bak-0088",
       "db/backups/co-newbiz.sqlite.2026-11-20T11-54-04-684Z.bak",
       "db/archive/2026-11.db",
+      "db/data/base-rates/private.json",
     ];
     for (const p of denied) {
       expect(isIncludedByDockerignore(p, lines)).toBe(false);
@@ -193,6 +194,7 @@ describe(".dockerignore database and docs family patterns", () => {
     const lines = dockerignoreLines();
     const included = [
       "db/client.ts",
+      "db/data/base-rates/2026-10-28-initial-public.json",
       "db/migrate.ts",
       "db/migrations/0001_master_data.sql",
       "db/lib/repo-root.ts",

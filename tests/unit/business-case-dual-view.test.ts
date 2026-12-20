@@ -16,10 +16,11 @@
  * the only safe isolation mechanism).
  */
 
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 
-const TEST_DB_PATH = "db/data/test-business-case-dual-view.sqlite";
+const TEST_DB_PATH = testDataPath("test-business-case-dual-view.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 process.env.CO_NEWBIZ_BUSINESS_CASE_AGENTS = "deterministic";
 
@@ -34,13 +35,8 @@ const db = getDb(TEST_DB_PATH);
 const { ulid } = await import("../../db/lib/ulid.ts");
 const { createUser, approveUser } = await import("../../db/lib/accounts.ts");
 const { promoteOpportunity } = await import("../../db/repositories/project.repository.ts");
-const {
-  resolveGrowthModel,
-  generateBusinessCases,
-  runSeededSimulation,
-  caseInputsForProject,
-  recommendedFromDb,
-} = await import("../../app/web-next/lib/business-case-generator.ts");
+const { resolveGrowthModel, generateBusinessCases, runSeededSimulation, caseInputsForProject, recommendedFromDb } =
+  await import("../../app/web-next/lib/business-case-generator.ts");
 
 const NOW = new Date().toISOString();
 let projectId = "";
@@ -49,7 +45,13 @@ const companyId = ulid();
 beforeAll(async () => {
   // The promoter becomes the lead project member — it needs a real account
   // (FR-SEC-08 forbids phantom grantors).
-  await createUser(db, { userId: "dualview", role: "analyst", password: "pw-dualview-12345", createdBy: "test", now: NOW });
+  await createUser(db, {
+    userId: "dualview",
+    role: "analyst",
+    password: "pw-dualview-12345",
+    createdBy: "test",
+    now: NOW,
+  });
   approveUser(db, { userId: "dualview", approvedBy: "test", now: NOW });
 
   // Greenfield promotion (ADR-0095) — same fixture chain as
@@ -67,41 +69,65 @@ beforeAll(async () => {
   db.run(
     `INSERT INTO greenfield_assessment (id, opportunity_id, entry_strategy, alternatives_considered, rationale, created_by, created_at, updated_at)
        VALUES (?,?,?,?,?,?,?,?)`,
-      [ulid(), oppId, "직접 진출", "M&A 대안 검토", "dual-view test", "dualview", NOW, NOW],
+    [ulid(), oppId, "직접 진출", "M&A 대안 검토", "dual-view test", "dualview", NOW, NOW],
   );
   // ADR-0136: 역량 격차 건수는 S3 레지스터(opportunity.capability_gap_json)에서 센다.
-  db.run(
-    "UPDATE opportunity SET capability_gap_json = ? WHERE id = ?",
-    [JSON.stringify({ rows: [{ id: "gap-1", capability: "g1", resolution: "hire" }], updatedAt: NOW }), oppId],
-  );
+  db.run("UPDATE opportunity SET capability_gap_json = ? WHERE id = ?", [
+    JSON.stringify({ rows: [{ id: "gap-1", capability: "g1", resolution: "hire" }], updatedAt: NOW }),
+    oppId,
+  ]);
   // Promotion preconditions (2026-09-12): screening + pre_fs must be GO.
   for (const gate of ["screening", "pre_fs"]) {
-    db.run("INSERT INTO gate_decision (id, entity_type, entity_id, gate, decision, rationale, decided_by, decided_at) VALUES (?,?,?,?,?,?,?,?)", [ulid(), "opportunity", oppId, gate, "go", "test", "dualview", NOW]);
+    db.run(
+      "INSERT INTO gate_decision (id, entity_type, entity_id, gate, decision, rationale, decided_by, decided_at) VALUES (?,?,?,?,?,?,?,?)",
+      [ulid(), "opportunity", oppId, gate, "go", "test", "dualview", NOW],
+    );
   }
   projectId = promoteOpportunity(oppId, { promotedBy: "dualview", needToKnowBasis: "dual-view test" }).project.id;
 
   // Bind a company and seed 5 years of perfectly-geometric revenue growth
   // (CAGR exactly 30%) through the same tables the real writer fills.
-  db.run("INSERT INTO md_company (id, name_ko, dart_corp_code, created_at) VALUES (?,?,?,?)", [companyId, "㈜듀얼뷰", "09999999", NOW]);
+  db.run("INSERT INTO md_company (id, name_ko, dart_corp_code, created_at) VALUES (?,?,?,?)", [
+    companyId,
+    "㈜듀얼뷰",
+    "09999999",
+    NOW,
+  ]);
   let sourceId = ulid();
   // Migration 0184 seeds the reference source codes; reuse the seeded row.
-  db.run("INSERT OR IGNORE INTO md_source (id, code, reliability_grade, created_at) VALUES (?,?,?,?)", [sourceId, "dart", "A", NOW]);
+  db.run("INSERT OR IGNORE INTO md_source (id, code, reliability_grade, created_at) VALUES (?,?,?,?)", [
+    sourceId,
+    "dart",
+    "A",
+    NOW,
+  ]);
   sourceId = (db.query("SELECT id FROM md_source WHERE code = ?").get("dart") as { id: string }).id;
   const accountId = (db.query("SELECT id FROM md_account WHERE name_ko = '매출액'").get() as { id: string }).id;
   let value = 100;
   for (const year of [2021, 2022, 2023, 2024, 2025]) {
     value = year === 2021 ? 100 : Math.round(value * 1.3);
-    let periodId = (db.query("SELECT id FROM md_period WHERE period_type='year' AND fiscal_year=?").get(year) as { id: string } | undefined)?.id;
+    let periodId = (
+      db.query("SELECT id FROM md_period WHERE period_type='year' AND fiscal_year=?").get(year) as
+        | { id: string }
+        | undefined
+    )?.id;
     if (!periodId) {
       periodId = ulid();
-      db.run("INSERT INTO md_period (id, period_type, start_date, end_date, fiscal_year, created_at) VALUES (?,?,?,?,?,?)", [periodId, "year", `${year}-01-01`, `${year}-12-31`, year, NOW]);
+      db.run(
+        "INSERT INTO md_period (id, period_type, start_date, end_date, fiscal_year, created_at) VALUES (?,?,?,?,?,?)",
+        [periodId, "year", `${year}-01-01`, `${year}-12-31`, year, NOW],
+      );
     }
     db.run(
       "INSERT INTO fact_financial (id, company_id, period_id, account_id, value, revision_no, source_id, created_at) VALUES (?,?,?,?,?,?,?,?)",
       [ulid(), companyId, periodId, accountId, value, 1, sourceId, NOW],
     );
   }
-  db.run("UPDATE md_project SET company_id = ?, subject_company_rationale = ? WHERE id = ?", [companyId, "dual-view test", projectId]);
+  db.run("UPDATE md_project SET company_id = ?, subject_company_rationale = ? WHERE id = ?", [
+    companyId,
+    "dual-view test",
+    projectId,
+  ]);
   // The historical variant is Brown Field comparison evidence only; a greenfield
   // project never gets it (see business-case-greenfield-no-historical.test.ts).
   // This file exercises the variant machinery, so the fixture project carries

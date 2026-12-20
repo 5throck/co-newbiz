@@ -3,12 +3,13 @@
 // localized_content for opportunity, capability gap, entry-market aggregate
 // and steps, synergy linkage items, route decisions and scores, plus explicit
 // ja data-row support while the ja UI catalog is preview-only.
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { describe, expect, test, beforeAll, afterAll } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 const ROOT = join(import.meta.dirname, "../..");
-const TEST_DB_PATH = join(ROOT, "db/data/test-multilingual-s2-s4-routes.sqlite");
+const TEST_DB_PATH = testDataPath("test-multilingual-s2-s4-routes.sqlite");
 const PREV_DB = process.env.CO_NEWBIZ_DB_PATH;
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 process.env.CO_NEWBIZ_QUEUE_NO_SPAWN = "1";

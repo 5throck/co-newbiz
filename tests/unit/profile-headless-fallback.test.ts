@@ -13,6 +13,7 @@
  * Fakes only: injected providers, Playwright override, stubbed DART fetch, fake LLM transport
  * (CO_NEWBIZ_LLM_PROVIDER=none). No real network, no real browser, no real LLM.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, describe, afterAll, beforeEach } from "bun:test";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -20,7 +21,7 @@ import { join } from "node:path";
 import type * as wrT from "../../app/web-next/lib/web-research.ts";
 
 const ROOT = join(import.meta.dirname, "../..");
-const TEST_DB_PATH = join(ROOT, "db/data/test-profile-headless-fallback.sqlite");
+const TEST_DB_PATH = testDataPath("test-profile-headless-fallback.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 process.env.CO_NEWBIZ_LLM_PROVIDER = "none";
 // bun test may run sibling files in flight: blank keys are remembered and restored in afterAll.

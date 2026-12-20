@@ -5,6 +5,7 @@
  * and domestic Korean source), evidence-review persistence and its additive
  * migration. No live network.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import type { Database } from "bun:sqlite";
 import { existsSync, rmSync } from "node:fs";
@@ -42,7 +43,7 @@ import {
 } from "../../app/web-next/lib/s1-evidence-review-store.ts";
 
 const ROOT = join(import.meta.dirname, "../..");
-const TEST_DB_PATH = join(ROOT, "db/data/test-s1-default-evidence.sqlite");
+const TEST_DB_PATH = testDataPath("test-s1-default-evidence.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
 

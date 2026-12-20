@@ -9,12 +9,13 @@
  *     optional same-group scope, unverified profile claims are non-citable, degraded profiles are flagged.
  * Fakes only: no network, no browser, no real LLM (CO_NEWBIZ_LLM_PROVIDER=none, provider/Playwright overrides).
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, describe, beforeAll, beforeEach, afterEach } from "bun:test";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 const ROOT = join(import.meta.dirname, "../..");
-const TEST_DB_PATH = join(ROOT, "db/data/test-capability-ai-sources.sqlite");
+const TEST_DB_PATH = testDataPath("test-capability-ai-sources.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 process.env.CO_NEWBIZ_LLM_PROVIDER = "none";
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);

@@ -15,23 +15,17 @@
  * constraints and the partial live indexes are exercised by SQLite itself.
  */
 
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { resetDb, getDb, type getDb as GetDb } from "../../db/client.ts";
 import { runMigrations } from "../../db/migrate.ts";
 import { ulid } from "../../db/lib/ulid.ts";
-import {
-  evaluateValidatorCompleteness,
-  SIX_VALIDATOR_GATE,
-} from "../../db/lib/validator-completeness.ts";
-import {
-  classify,
-  supersede,
-  getLiveClassification,
-} from "../../db/repositories/classification.repository.ts";
+import { evaluateValidatorCompleteness, SIX_VALIDATOR_GATE } from "../../db/lib/validator-completeness.ts";
+import { classify, supersede, getLiveClassification } from "../../db/repositories/classification.repository.ts";
 import { recordNotApplicable } from "../../db/repositories/compliance.repository.ts";
 
-const TEST_DB_PATH = "db/data/test-compliance-not-applicable.sqlite";
+const TEST_DB_PATH = testDataPath("test-compliance-not-applicable.sqlite");
 const NOW = "2026-08-23T00:00:00.000Z";
 
 type Db = ReturnType<typeof GetDb>;
@@ -72,7 +66,15 @@ function insertProject(): string {
 /** A skip-legitimate classification through the REAL repository path (trio included). */
 function classifyGreenfieldInternal(pid: string, rationale = LONG_RATIONALE): void {
   classify(
-    { project_id: pid, case_type: "greenfield", origin: "internal", classified_by: U1, rationale, approval: TRIO, now: NOW },
+    {
+      project_id: pid,
+      case_type: "greenfield",
+      origin: "internal",
+      classified_by: U1,
+      rationale,
+      approval: TRIO,
+      now: NOW,
+    },
     db,
   );
 }
@@ -141,18 +143,16 @@ describe("recordNotApplicable — the skip row and its detail contract", () => {
     expect(row.detail).toContain("approver_role: process-governance-manager");
     expect(row.detail).toContain(`approved_by: ${U2}`);
 
-    const persisted = db
-      .query("SELECT result FROM compliance_check WHERE id = ?")
-      .get(row.id) as { result: string };
+    const persisted = db.query("SELECT result FROM compliance_check WHERE id = ?").get(row.id) as { result: string };
     expect(persisted.result).toBe("not_applicable"); // never 'pass' — the audit trail states the truth
   });
 
   test("certification can NEVER be skipped — applies in every cell", () => {
     const pid = insertProject();
     classifyGreenfieldInternal(pid);
-    expect(() => recordNotApplicable({ validator_key: "certification", project_id: pid, recorded_by: U1, now: NOW }, db)).toThrow(
-      /is APPLICABLE under the live classification/,
-    );
+    expect(() =>
+      recordNotApplicable({ validator_key: "certification", project_id: pid, recorded_by: U1, now: NOW }, db),
+    ).toThrow(/is APPLICABLE under the live classification/);
   });
 });
 
@@ -171,45 +171,52 @@ describe("recordNotApplicable — rejections (all before the transaction opens)"
 
   test("no live classification row — nothing justifies a skip (fail-closed)", () => {
     const pid = insertProject();
-    expect(() => recordNotApplicable({ validator_key: "antitrust", project_id: pid, recorded_by: U1, now: NOW }, db)).toThrow(
-      /no live classification row/,
-    );
+    expect(() =>
+      recordNotApplicable({ validator_key: "antitrust", project_id: pid, recorded_by: U1, now: NOW }, db),
+    ).toThrow(/no live classification row/);
   });
 
   test("registry says APPLICABLE (typical M&A cell) — a skip is unwritable there", () => {
     const pid = insertProject();
     classify(
-      { project_id: pid, case_type: "brownfield", origin: "external", classified_by: U1, rationale: LONG_RATIONALE, now: NOW },
+      {
+        project_id: pid,
+        case_type: "brownfield",
+        origin: "external",
+        classified_by: U1,
+        rationale: LONG_RATIONALE,
+        now: NOW,
+      },
       db,
     );
-    expect(() => recordNotApplicable({ validator_key: "antitrust", project_id: pid, recorded_by: U1, now: NOW }, db)).toThrow(
-      /is APPLICABLE under the live classification/,
-    );
+    expect(() =>
+      recordNotApplicable({ validator_key: "antitrust", project_id: pid, recorded_by: U1, now: NOW }, db),
+    ).toThrow(/is APPLICABLE under the live classification/);
   });
 
   test("reducing origin WITHOUT its approver trace — a skip cheaper than its waiver is refused", () => {
     const pid = insertProject();
     classifyRawNoTrio(pid);
-    expect(() => recordNotApplicable({ validator_key: "antitrust", project_id: pid, recorded_by: U1, now: NOW }, db)).toThrow(
-      /lacks its approver trace/,
-    );
+    expect(() =>
+      recordNotApplicable({ validator_key: "antitrust", project_id: pid, recorded_by: U1, now: NOW }, db),
+    ).toThrow(/lacks its approver trace/);
   });
 
   test("a live skip row already exists for the validator — skips never stack", () => {
     const pid = insertProject();
     classifyGreenfieldInternal(pid);
     recordNotApplicable({ validator_key: "antitrust", project_id: pid, recorded_by: U1, now: NOW }, db);
-    expect(() => recordNotApplicable({ validator_key: "antitrust", project_id: pid, recorded_by: U1, now: NOW }, db)).toThrow(
-      /already exists/,
-    );
+    expect(() =>
+      recordNotApplicable({ validator_key: "antitrust", project_id: pid, recorded_by: U1, now: NOW }, db),
+    ).toThrow(/already exists/);
   });
 
   test("non-member recorder → REJECTED (FR-SEC-08)", () => {
     const pid = insertProject();
     classifyGreenfieldInternal(pid);
-    expect(() => recordNotApplicable({ validator_key: "antitrust", project_id: pid, recorded_by: U3, now: NOW }, db)).toThrow(
-      /not an active project_member/,
-    );
+    expect(() =>
+      recordNotApplicable({ validator_key: "antitrust", project_id: pid, recorded_by: U3, now: NOW }, db),
+    ).toThrow(/not an active project_member/);
   });
 });
 
@@ -285,7 +292,14 @@ describe("reclassification invalidation (spec row 7) — via the REAL supersede(
     expect(before.completed_count).toBe(6);
 
     const successor = supersede(
-      { project_id: pid, case_type: "brownfield", origin: "external", classified_by: U1, rationale: LONG_RATIONALE, now: NOW },
+      {
+        project_id: pid,
+        case_type: "brownfield",
+        origin: "external",
+        classified_by: U1,
+        rationale: LONG_RATIONALE,
+        now: NOW,
+      },
       db,
     );
 
@@ -300,7 +314,11 @@ describe("reclassification invalidation (spec row 7) — via the REAL supersede(
       expect(row.invalidated_at).toBe(NOW);
       expect(row.invalidated_by_classification).toBe(successor.id);
     }
-    expect(db.query("SELECT COUNT(*) AS c FROM compliance_check WHERE project_id = ? AND result = 'not_applicable'").get(pid)).toEqual({ c: 6 });
+    expect(
+      db
+        .query("SELECT COUNT(*) AS c FROM compliance_check WHERE project_id = ? AND result = 'not_applicable'")
+        .get(pid),
+    ).toEqual({ c: 6 });
 
     // the invalidated skips are NO coverage: all six applicable, five missing, halt fires
     const after = evaluateValidatorCompleteness(pid, null, db, { now: new Date(NOW) });
@@ -310,8 +328,8 @@ describe("reclassification invalidation (spec row 7) — via the REAL supersede(
     expect(after.halt.missing.sort()).toEqual([...CORE_SKIPPABLE].sort());
 
     // and a NEW skip is unwritable under the external classification (registry applies)
-    expect(() => recordNotApplicable({ validator_key: "antitrust", project_id: pid, recorded_by: U1, now: NOW }, db)).toThrow(
-      /is APPLICABLE under the live classification/,
-    );
+    expect(() =>
+      recordNotApplicable({ validator_key: "antitrust", project_id: pid, recorded_by: U1, now: NOW }, db),
+    ).toThrow(/is APPLICABLE under the live classification/);
   });
 });

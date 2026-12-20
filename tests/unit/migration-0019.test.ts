@@ -23,6 +23,7 @@
  *       and the rag_rule_variable wiring equals collectPredicateVars.
  */
 
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync, readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -32,7 +33,7 @@ import { ulid } from "../../db/lib/ulid.ts";
 import { parsePredicate, type Predicate, type Scalar } from "../../db/lib/predicate.ts";
 import { collectPredicateVars } from "../../db/lib/applies-when.ts";
 
-const TEST_DB_PATH = "db/data/test-migration-0019.sqlite";
+const TEST_DB_PATH = testDataPath("test-migration-0019.sqlite");
 const MIGRATIONS_DIR = join(import.meta.dirname, "../../db/migrations");
 const NOW = "2026-08-23T10:00:00Z";
 const SEED_CREATED_AT = "2026-08-23T00:00:00Z";

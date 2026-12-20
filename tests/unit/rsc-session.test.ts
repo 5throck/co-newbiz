@@ -12,12 +12,13 @@
  * module must never write (no audit rows, no session mutation) — asserted
  * below over the audit_log/session tables.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { ulid } from "../../db/lib/ulid.ts";
 
-const TEST_DB_PATH = "db/data/test-rsc-session.sqlite";
+const TEST_DB_PATH = testDataPath("test-rsc-session.sqlite");
 // Clock-safe NOW: the "valid token" case issues a session at NOW and
 // sessionFromCookieStore validates it against the REAL clock (SESSION_HOURS
 // = 12, db/lib/accounts.ts), so a pinned date expires the fixture 12h after

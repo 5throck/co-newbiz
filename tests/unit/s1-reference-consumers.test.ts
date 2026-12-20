@@ -1,10 +1,11 @@
 // @version 1.0.0
 // Consumer unification regression (design 2026-12-15-s2-s1-version-linkage-design
 // §4): pinned v13 vs industry latest v14 — S2~S8 consumers must read v13.
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 
-const TEST_DB_PATH = "db/data/test-s1-reference-consumers.sqlite";
+const TEST_DB_PATH = testDataPath("test-s1-reference-consumers.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
 

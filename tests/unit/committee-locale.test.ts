@@ -5,12 +5,13 @@
 // minutes, enqueues eager localization, and serves the minutes overlay with
 // fallback/provenance metadata (legacy drafts keep their history and get a
 // badge + regenerate action).
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 const PROJECT_ROOT = join(import.meta.dirname, "../..");
-const TEST_DB_PATH = join(PROJECT_ROOT, "db/data/test-committee-locale.sqlite");
+const TEST_DB_PATH = testDataPath("test-committee-locale.sqlite");
 const PREV_DB = process.env.CO_NEWBIZ_DB_PATH;
 const PREV_PROVIDER = process.env.CO_NEWBIZ_LLM_PROVIDER;
 const PREV_ENGINE = process.env.CO_NEWBIZ_COMMITTEE_ENGINE;

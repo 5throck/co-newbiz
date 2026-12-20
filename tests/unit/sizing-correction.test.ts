@@ -13,10 +13,11 @@
  *  - a corrected matrix passes the very gate the pipeline applies.
  * The pipeline itself never runs here (LLM env blanked, no LLM configured).
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 
-const TEST_DB_PATH = "db/data/test-sizing-correction.sqlite";
+const TEST_DB_PATH = testDataPath("test-sizing-correction.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 process.env.CO_NEWBIZ_QUEUE_NO_SPAWN = "1";
 const LLM_ENV_KEYS = ["CO_NEWBIZ_LLM_PROVIDER", "CO_NEWBIZ_LLM_API_KEY", "CO_NEWBIZ_LLM_MODEL"] as const;

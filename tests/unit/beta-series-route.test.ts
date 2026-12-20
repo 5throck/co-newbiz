@@ -4,10 +4,11 @@
  * other route tests. Tests run in order against one growing dataset:
  * empty -> none, index only -> no_stock, few overlaps -> insufficient, enough -> ready.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 
-const TEST_DB_PATH = "db/data/test-beta-series-route.sqlite";
+const TEST_DB_PATH = testDataPath("test-beta-series-route.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
 
@@ -37,10 +38,15 @@ function dateOf(i: number): string {
   return d.toISOString().slice(0, 10);
 }
 function periodFor(date: string): string {
-  const existing = db.query("SELECT id FROM md_period WHERE start_date = ? AND period_type = 'date'").get(date) as { id: string } | undefined;
+  const existing = db.query("SELECT id FROM md_period WHERE start_date = ? AND period_type = 'date'").get(date) as
+    | { id: string }
+    | undefined;
   if (existing) return existing.id;
   const id = ulid();
-  db.run("INSERT INTO md_period (id, period_type, start_date, end_date, fiscal_year, created_at) VALUES (?,?,?,?,?,?)", [id, "date", date, date, 2026, NOW]);
+  db.run(
+    "INSERT INTO md_period (id, period_type, start_date, end_date, fiscal_year, created_at) VALUES (?,?,?,?,?,?)",
+    [id, "date", date, date, 2026, NOW],
+  );
   return id;
 }
 function addObs(seriesId: string, date: string, value: number) {
@@ -59,12 +65,20 @@ beforeAll(async () => {
   await createUser(db, { userId: "member", role: "analyst", password: "pw-member-12345", createdBy: "test", now: NOW });
   approveUser(db, { userId: "member", approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0");
-  const res = await nextRequest("/api/auth/login", { method: "POST", body: JSON.stringify({ userId: "member", password: "pw-member-12345" }) });
+  const res = await nextRequest("/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ userId: "member", password: "pw-member-12345" }),
+  });
   cookie = (res.headers.getSetCookie()[0] ?? "").split(";")[0];
 
   db.run("INSERT INTO md_company (id, name_ko, created_at) VALUES (?,?,?)", [companyId, "테스트전자", NOW]);
   projectId = ulid();
-  db.run("INSERT INTO md_project (id, project_no, created_at, company_id) VALUES (?,?,?,?)", [projectId, "PRJ-BETA-001", NOW, companyId]);
+  db.run("INSERT INTO md_project (id, project_no, created_at, company_id) VALUES (?,?,?,?)", [
+    projectId,
+    "PRJ-BETA-001",
+    NOW,
+    companyId,
+  ]);
   db.run(
     "INSERT INTO project_member (project_id, user_id, project_role, granted_by, granted_at, need_to_know_basis) VALUES (?,?,?,?,?,?)",
     [projectId, "member", "lead", "test", NOW, "test setup"],
@@ -72,9 +86,20 @@ beforeAll(async () => {
   sourceId = ulid();
   unitId = ulid();
   // Migration 0184 seeds the reference source codes; reuse the seeded row.
-  db.run("INSERT OR IGNORE INTO md_source (id, code, reliability_grade, created_at) VALUES (?,?,?,?)", [sourceId, "krx", "A", NOW]);
+  db.run("INSERT OR IGNORE INTO md_source (id, code, reliability_grade, created_at) VALUES (?,?,?,?)", [
+    sourceId,
+    "krx",
+    "A",
+    NOW,
+  ]);
   sourceId = (db.query("SELECT id FROM md_source WHERE code = ?").get("krx") as { id: string }).id;
-  db.run("INSERT INTO md_unit (id, code, dimension, si_coefficient, created_at) VALUES (?,?,?,?,?)", [unitId, "pt-test", "index", 1, NOW]);
+  db.run("INSERT INTO md_unit (id, code, dimension, si_coefficient, created_at) VALUES (?,?,?,?,?)", [
+    unitId,
+    "pt-test",
+    "index",
+    1,
+    NOW,
+  ]);
 });
 
 describe("GET /api/projects/:id/wacc/beta-series collection diagnostics", () => {
@@ -132,7 +157,13 @@ describe("index choice (listing market default, ?index override)", () => {
     const data = await get();
     expect(data.listing_market).toBe("unknown");
     expect(data.default_index).toBe("KOSPI");
-    expect(data.collection).toMatchObject({ index_series_id: INDEX_SERIES, index_market: "KOSPI", listing_market: "unknown", index_fallback: false, hint_code: "ok" });
+    expect(data.collection).toMatchObject({
+      index_series_id: INDEX_SERIES,
+      index_market: "KOSPI",
+      listing_market: "unknown",
+      index_fallback: false,
+      hint_code: "ok",
+    });
     expect(data.index_options).toEqual([
       { series_id: INDEX_SERIES, label: "KOSPI", count: 100, selected: true },
       { series_id: KOSDAQ_SERIES, label: "KOSDAQ", count: 0, selected: false },
@@ -140,13 +171,34 @@ describe("index choice (listing market default, ?index override)", () => {
   });
 
   test("KOSDAQ-listed but KOSDAQ index empty -> falls back to KOSPI with index_fallback", async () => {
-    expect(await upsertKrxListing(db, sourceId, { company_id: companyId, short_code: "108490", market: "KOSDAQ", name_ko: "테스트전자", resolved_at: NOW })).toBe(true);
+    expect(
+      await upsertKrxListing(db, sourceId, {
+        company_id: companyId,
+        short_code: "108490",
+        market: "KOSDAQ",
+        name_ko: "테스트전자",
+        resolved_at: NOW,
+      }),
+    ).toBe(true);
     // idempotent
-    expect(await upsertKrxListing(db, sourceId, { company_id: companyId, short_code: "108490", market: "KOSDAQ", name_ko: "테스트전자", resolved_at: NOW })).toBe(false);
+    expect(
+      await upsertKrxListing(db, sourceId, {
+        company_id: companyId,
+        short_code: "108490",
+        market: "KOSDAQ",
+        name_ko: "테스트전자",
+        resolved_at: NOW,
+      }),
+    ).toBe(false);
     const data = await get();
     expect(data.listing_market).toBe("KOSDAQ");
     expect(data.default_index).toBe("KOSPI");
-    expect(data.collection).toMatchObject({ index_market: "KOSPI", index_fallback: true, hint_code: "index_fallback", status: "ready" });
+    expect(data.collection).toMatchObject({
+      index_market: "KOSPI",
+      index_fallback: true,
+      hint_code: "index_fallback",
+      status: "ready",
+    });
     expect(data.rows.length).toBe(80);
   });
 
@@ -154,7 +206,13 @@ describe("index choice (listing market default, ?index override)", () => {
     for (let i = 0; i < 100; i++) addObs(KOSDAQ_SERIES, dateOf(i), 800 + i);
     const data = await get();
     expect(data.default_index).toBe("KOSDAQ");
-    expect(data.collection).toMatchObject({ index_series_id: KOSDAQ_SERIES, index_market: "KOSDAQ", listing_market: "KOSDAQ", index_fallback: false, hint_code: "ok" });
+    expect(data.collection).toMatchObject({
+      index_series_id: KOSDAQ_SERIES,
+      index_market: "KOSDAQ",
+      listing_market: "KOSDAQ",
+      index_fallback: false,
+      hint_code: "ok",
+    });
     expect(data.rows[0]).toEqual({ date: dateOf(0), price: 70000, index: 800 });
     expect(data.index_options.find((o: { label: string }) => o.label === "KOSDAQ").selected).toBe(true);
   });
@@ -162,7 +220,11 @@ describe("index choice (listing market default, ?index override)", () => {
   test("explicit ?index=KOSPI pairs with KOSPI; default_index stays KOSDAQ", async () => {
     const data = await get("?index=KOSPI");
     expect(data.default_index).toBe("KOSDAQ");
-    expect(data.collection).toMatchObject({ index_series_id: INDEX_SERIES, index_market: "KOSPI", index_fallback: false });
+    expect(data.collection).toMatchObject({
+      index_series_id: INDEX_SERIES,
+      index_market: "KOSPI",
+      index_fallback: false,
+    });
     expect(data.rows[0]).toEqual({ date: dateOf(0), price: 70000, index: 3000 });
   });
 

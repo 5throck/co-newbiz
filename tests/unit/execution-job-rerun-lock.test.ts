@@ -17,10 +17,11 @@
  *  - **Worker wiring**: `scripts/co-newbiz/job-worker.ts` confirms such a job as
  *    `failed` on attempt 1 (no requeue) — the retry surface, extended, not duplicated.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe, mock } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 
-const TEST_DB_PATH = "db/data/test-execution-job-rerun-lock.sqlite";
+const TEST_DB_PATH = testDataPath("test-execution-job-rerun-lock.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 process.env.CO_NEWBIZ_QUEUE_NO_SPAWN = "1";
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);

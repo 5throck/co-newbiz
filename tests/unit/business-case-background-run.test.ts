@@ -7,10 +7,11 @@
 //   - a failure inside the run is recorded on the run (not an HTTP error) and does not block a retry
 //   - an orphaned 'running' run (previous server process) is failed by the stale sweep
 //   - alreadyRun / regenerate semantics are unchanged
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe, afterEach } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 
-const TEST_DB_PATH = "db/data/test-business-case-background-run.sqlite";
+const TEST_DB_PATH = testDataPath("test-business-case-background-run.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 process.env.CO_NEWBIZ_BUSINESS_CASE_AGENTS = "deterministic";
 

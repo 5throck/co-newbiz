@@ -7,12 +7,13 @@
  * events + audit trail (one transaction, target "<projectId>#step<n>@<via>"), and
  * the human-only agent boundary.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 const PROJECT_ROOT = join(import.meta.dirname, "../..");
-const TEST_DB_PATH = join(PROJECT_ROOT, "db/data/test-establishment-assignee-reopen.sqlite");
+const TEST_DB_PATH = testDataPath("test-establishment-assignee-reopen.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
 
@@ -65,16 +66,30 @@ async function done(stepNo: number) {
   expect(res.status).toBe(200);
 }
 const events = (stepNo: number, kind?: string) =>
-  db.query(
-    `SELECT * FROM entity_establishment_step_event WHERE project_id = ? AND step_no = ? ${kind ? "AND kind = ?" : ""} ORDER BY created_at, id`,
-  ).all(...(kind ? [projectId, stepNo, kind] : [projectId, stepNo])) as Array<Record<string, any>>;
+  db
+    .query(
+      `SELECT * FROM entity_establishment_step_event WHERE project_id = ? AND step_no = ? ${kind ? "AND kind = ?" : ""} ORDER BY created_at, id`,
+    )
+    .all(...(kind ? [projectId, stepNo, kind] : [projectId, stepNo])) as Array<Record<string, any>>;
 const audits = (action: string, stepNo: number) =>
-  (db.query("SELECT COUNT(*) c FROM audit_log WHERE action = ? AND target LIKE ?").get(action, `${projectId}#step${stepNo}@%`) as { c: number }).c;
+  (
+    db
+      .query("SELECT COUNT(*) c FROM audit_log WHERE action = ? AND target LIKE ?")
+      .get(action, `${projectId}#step${stepNo}@%`) as { c: number }
+  ).c;
 const stepRow = (stepNo: number) =>
-  db.query("SELECT * FROM entity_establishment_step WHERE project_id = ? AND step_no = ?").get(projectId, stepNo) as Record<string, any>;
+  db
+    .query("SELECT * FROM entity_establishment_step WHERE project_id = ? AND step_no = ?")
+    .get(projectId, stepNo) as Record<string, any>;
 
 beforeAll(async () => {
-  for (const [id, role] of [[LEAD, "analyst"], [MEMBER, "analyst"], [REVOKED, "analyst"], [VIEWER, "viewer"], [OUTSIDER, "analyst"]] as const) {
+  for (const [id, role] of [
+    [LEAD, "analyst"],
+    [MEMBER, "analyst"],
+    [REVOKED, "analyst"],
+    [VIEWER, "viewer"],
+    [OUTSIDER, "analyst"],
+  ] as const) {
     await createUser(db, { userId: id, role, password: `pw-${id}-12345`, createdBy: "test", now: NOW });
     approveUser(db, { userId: id, approvedBy: "test", now: NOW });
   }
@@ -86,7 +101,14 @@ beforeAll(async () => {
   outsiderCookie = await loginCookie(OUTSIDER, `pw-${OUTSIDER}-12345`);
 
   oppId = ulid();
-  db.run("INSERT INTO opportunity (id, name, market_scope, status, created_by, created_at) VALUES (?,?,?,?,?,?)", [oppId, "est 기회", "산업", "selected", LEAD, NOW]);
+  db.run("INSERT INTO opportunity (id, name, market_scope, status, created_by, created_at) VALUES (?,?,?,?,?,?)", [
+    oppId,
+    "est 기회",
+    "산업",
+    "selected",
+    LEAD,
+    NOW,
+  ]);
   db.run(
     "INSERT INTO route_decision (id, opportunity_id, track, rationale, alternatives_considered, decided_by, decided_at, is_current) VALUES (?,?,?,?,?,?,?,1)",
     [ulid(), oppId, "greenfield", "test", "대안 검토", LEAD, NOW],
@@ -96,14 +118,27 @@ beforeAll(async () => {
      VALUES (?,?,?,?,?,?,?,?)`,
     [ulid(), oppId, "직접 진출", "M&A 대안", "test", LEAD, NOW, NOW],
   );
-  db.run("UPDATE opportunity SET capability_gap_json = ? WHERE id = ?", [JSON.stringify({ rows: [{ id: "g", capability: "g", resolution: "hire" }], updatedAt: NOW }), oppId]);
+  db.run("UPDATE opportunity SET capability_gap_json = ? WHERE id = ?", [
+    JSON.stringify({ rows: [{ id: "g", capability: "g", resolution: "hire" }], updatedAt: NOW }),
+    oppId,
+  ]);
   for (const gate of ["screening", "pre_fs"]) {
-    db.run("INSERT INTO gate_decision (id, entity_type, entity_id, gate, decision, rationale, decided_by, decided_at) VALUES (?,?,?,?,?,?,?,?)", [ulid(), "opportunity", oppId, gate, "go", "t", LEAD, NOW]);
+    db.run(
+      "INSERT INTO gate_decision (id, entity_type, entity_id, gate, decision, rationale, decided_by, decided_at) VALUES (?,?,?,?,?,?,?,?)",
+      [ulid(), "opportunity", oppId, gate, "go", "t", LEAD, NOW],
+    );
   }
   projectId = promoteOpportunity(oppId, { promotedBy: LEAD, needToKnowBasis: "est test" }).project.id;
   db.run("UPDATE md_project SET origin = 'internal', establishment_mode = 'new_entity' WHERE id = ?", [projectId]);
   for (const u of [MEMBER, REVOKED]) {
-    grantProjectMembership(db, { projectId, userId: u, projectRole: "member", grantedBy: LEAD, needToKnowBasis: "est test", now: NOW });
+    grantProjectMembership(db, {
+      projectId,
+      userId: u,
+      projectRole: "member",
+      grantedBy: LEAD,
+      needToKnowBasis: "est test",
+      now: NOW,
+    });
   }
   revokeProjectMembership(db, { projectId, userId: REVOKED, revokedBy: LEAD, now: NOW });
 });
@@ -152,7 +187,9 @@ describe("status change rules (server-side)", () => {
 
   test("the opportunity route also refuses to change a done step", async () => {
     const res = await req(`/api/opportunities/${oppId}/establishment`, {
-      method: "PUT", headers: { cookie: leadCookie }, body: json({ step_no: 1, status: "in_progress", origin: "internal" }),
+      method: "PUT",
+      headers: { cookie: leadCookie },
+      body: json({ step_no: 1, status: "in_progress", origin: "internal" }),
     });
     expect(res.status).toBe(409);
     expect((await res.json()).error.code).toBe("reopen_required");
@@ -184,7 +221,9 @@ describe("status change rules (server-side)", () => {
 
   test("a failure inside the transaction rolls back the row, event and audit", () => {
     const auditBefore = (db.query("SELECT COUNT(*) c FROM audit_log").get() as { c: number }).c;
-    db.run("CREATE TRIGGER est_fail BEFORE INSERT ON entity_establishment_step_event BEGIN SELECT RAISE(ABORT, 'forced'); END");
+    db.run(
+      "CREATE TRIGGER est_fail BEFORE INSERT ON entity_establishment_step_event BEGIN SELECT RAISE(ABORT, 'forced'); END",
+    );
     try {
       expect(() =>
         changeEstablishmentStatus(projectId, { step_no: 3, status: "in_progress", origin: "internal" }, LEAD),
@@ -208,7 +247,14 @@ describe("assignee", () => {
 
     const get = (await (await req(base(), { headers: { cookie: leadCookie } })).json()).data;
     const s2 = get.steps.find((s: any) => s.step_no === 2);
-    expect(s2).toMatchObject({ assignee_user_id: MEMBER, assignee_name: "담당 홍길동", assignee_active: true, last_recorded_by: LEAD, owner: LEAD, reopen_count: 0 });
+    expect(s2).toMatchObject({
+      assignee_user_id: MEMBER,
+      assignee_name: "담당 홍길동",
+      assignee_active: true,
+      last_recorded_by: LEAD,
+      owner: LEAD,
+      reopen_count: 0,
+    });
     expect(get.members.map((m: any) => m.user_id).sort()).toEqual([LEAD, MEMBER].sort());
     expect(get.history.length).toBeGreaterThan(0);
   });
@@ -229,11 +275,21 @@ describe("assignee", () => {
   });
 
   test("a revoked assignee is flagged inactive on read; null clears; assignment works on a done step", async () => {
-    grantProjectMembership(db, { projectId, userId: REVOKED, projectRole: "member", grantedBy: LEAD, needToKnowBasis: "tmp", now: NOW });
+    grantProjectMembership(db, {
+      projectId,
+      userId: REVOKED,
+      projectRole: "member",
+      grantedBy: LEAD,
+      needToKnowBasis: "tmp",
+      now: NOW,
+    });
     expect((await assign({ step_no: 4, assignee_user_id: REVOKED })).status).toBe(200);
     revokeProjectMembership(db, { projectId, userId: REVOKED, revokedBy: LEAD, now: NOW });
     let get = (await (await req(base(), { headers: { cookie: leadCookie } })).json()).data;
-    expect(get.steps.find((s: any) => s.step_no === 4)).toMatchObject({ assignee_user_id: REVOKED, assignee_active: false });
+    expect(get.steps.find((s: any) => s.step_no === 4)).toMatchObject({
+      assignee_user_id: REVOKED,
+      assignee_active: false,
+    });
     expect((await assign({ step_no: 4, assignee_user_id: null })).status).toBe(200);
     expect(stepRow(4).assignee_user_id).toBeNull();
     expect(events(4, "assign").map((e) => e.to_assignee)).toEqual([REVOKED, null]);
@@ -271,13 +327,25 @@ describe("reopen", () => {
     const res = await reopen({ step_no: 1, reason: "등기 내용 정정으로 재개합니다" }, memberCookie);
     expect(res.status).toBe(200);
     const row = stepRow(1);
-    expect(row).toMatchObject({ status: "in_progress", evidence_url: null, owner: MEMBER, note: "등기부등본 확인 완료" });
+    expect(row).toMatchObject({
+      status: "in_progress",
+      evidence_url: null,
+      owner: MEMBER,
+      note: "등기부등본 확인 완료",
+    });
     const ev = events(1, "reopen");
     expect(ev).toHaveLength(1);
-    expect(ev[0]).toMatchObject({ from_status: "done", to_status: "in_progress", reason: "등기 내용 정정으로 재개합니다", actor_user_id: MEMBER });
+    expect(ev[0]).toMatchObject({
+      from_status: "done",
+      to_status: "in_progress",
+      reason: "등기 내용 정정으로 재개합니다",
+      actor_user_id: MEMBER,
+    });
     expect(audits("entity_establishment.reopen", 1)).toBe(1);
     expect(establishmentProgress(projectId).done).toBe(0);
-    const s1 = (await (await req(base(), { headers: { cookie: leadCookie } })).json()).data.steps.find((s: any) => s.step_no === 1);
+    const s1 = (await (await req(base(), { headers: { cookie: leadCookie } })).json()).data.steps.find(
+      (s: any) => s.step_no === 1,
+    );
     expect(s1.reopen_count).toBe(1);
   });
 
@@ -304,7 +372,10 @@ describe("reopen", () => {
 
     const ok = await reopen({ step_no: 3, reason: "인허가 분류 재검토 필요", cascade_step5: true });
     expect(ok.status).toBe(200);
-    expect((await ok.json()).data.reopened.map((r: any) => [r.step_no, r.cascade])).toEqual([[3, false], [5, true]]);
+    expect((await ok.json()).data.reopened.map((r: any) => [r.step_no, r.cascade])).toEqual([
+      [3, false],
+      [5, true],
+    ]);
     expect(stepRow(3).status).toBe("in_progress");
     expect(stepRow(5).status).toBe("in_progress");
     expect(events(3, "reopen")).toHaveLength(1);
@@ -337,17 +408,28 @@ describe("agent boundary (HUMAN_ONLY_ROUTES)", () => {
   });
 
   test("the in-process port refuses an agent's done and accepts halted", async () => {
-    const port = new InProcessRestPort({ userId: LEAD, role: "analyst", scopes: ["read", "write", "propose"], mustChangePassword: false, tokenId: "t", clientId: "c" });
+    const port = new InProcessRestPort({
+      userId: LEAD,
+      role: "analyst",
+      scopes: ["read", "write", "propose"],
+      mustChangePassword: false,
+      tokenId: "t",
+      clientId: "c",
+    });
     const refused = await port.put(base(), { step_no: 4, status: "done", origin: "internal", note: "x" });
     expect(refused.error?.code).toBe("human_only");
-    expect((await reopen({ step_no: 4, reason: "에이전트 중단 신호 테스트용 재개", cascade_step5: true })).status).toBe(200);
+    expect((await reopen({ step_no: 4, reason: "에이전트 중단 신호 테스트용 재개", cascade_step5: true })).status).toBe(
+      200,
+    );
     const halted = await port.put(base(), { step_no: 4, status: "halted", origin: "internal", note: "허가 지연" });
     expect(halted.error).toBeNull();
     expect(stepRow(4).status).toBe("halted");
   });
 
   test("assign resolves the existing row even when it carries a checklist_item; GET hides a stray duplicate", async () => {
-    let real = db.query("SELECT id FROM entity_establishment_step WHERE project_id = ? AND step_no = 3").get(projectId) as { id: string } | null;
+    let real = db
+      .query("SELECT id FROM entity_establishment_step WHERE project_id = ? AND step_no = 3")
+      .get(projectId) as { id: string } | null;
     if (!real) {
       real = { id: ulid() };
       db.run(
@@ -357,11 +439,20 @@ describe("agent boundary (HUMAN_ONLY_ROUTES)", () => {
       );
     }
     const realId = real.id;
-    db.run("UPDATE entity_establishment_step SET status='done', checklist_item='seeded item', assignee_user_id=NULL WHERE id = ?", [realId]);
-    const before = (db.query("SELECT COUNT(*) c FROM entity_establishment_step WHERE project_id = ? AND step_no = 3").get(projectId) as { c: number }).c;
+    db.run(
+      "UPDATE entity_establishment_step SET status='done', checklist_item='seeded item', assignee_user_id=NULL WHERE id = ?",
+      [realId],
+    );
+    const before = (
+      db
+        .query("SELECT COUNT(*) c FROM entity_establishment_step WHERE project_id = ? AND step_no = 3")
+        .get(projectId) as { c: number }
+    ).c;
     const res = await assign({ step_no: 3, assignee_user_id: MEMBER });
     expect(res.status).toBe(200);
-    const rows = db.query("SELECT id, assignee_user_id FROM entity_establishment_step WHERE project_id = ? AND step_no = 3").all(projectId) as Array<Record<string, any>>;
+    const rows = db
+      .query("SELECT id, assignee_user_id FROM entity_establishment_step WHERE project_id = ? AND step_no = 3")
+      .all(projectId) as Array<Record<string, any>>;
     expect(rows.length).toBe(before);
     expect(rows[0].id).toBe(realId);
     expect(rows[0].assignee_user_id).toBe(MEMBER);
@@ -379,8 +470,16 @@ describe("agent boundary (HUMAN_ONLY_ROUTES)", () => {
     expect(listed[0].id).toBe(realId);
     expect(listed[0].status).toBe("done");
     expect((await assign({ step_no: 3, assignee_user_id: null })).status).toBe(200);
-    expect((db.query("SELECT assignee_user_id a FROM entity_establishment_step WHERE id = ?").get(realId) as any).a).toBeNull();
-    expect((db.query("SELECT COUNT(*) c FROM entity_establishment_step WHERE project_id = ? AND step_no = 3").get(projectId) as { c: number }).c).toBe(before + 1);
+    expect(
+      (db.query("SELECT assignee_user_id a FROM entity_establishment_step WHERE id = ?").get(realId) as any).a,
+    ).toBeNull();
+    expect(
+      (
+        db
+          .query("SELECT COUNT(*) c FROM entity_establishment_step WHERE project_id = ? AND step_no = 3")
+          .get(projectId) as { c: number }
+      ).c,
+    ).toBe(before + 1);
     db.run("DELETE FROM entity_establishment_step WHERE id = ?", [strayId]);
   });
 });

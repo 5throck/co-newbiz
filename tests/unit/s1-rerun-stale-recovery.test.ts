@@ -10,12 +10,13 @@
  * `completed` + versions, writes the `market-sizing-queue` /
  * `market_sizing_analysis.queue_recover` audit, then starts the rerun.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 const PROJECT_ROOT = join(import.meta.dirname, "../..");
-const TEST_DB_PATH = join(PROJECT_ROOT, "db/data/test-s1-rerun-stale-recovery.sqlite");
+const TEST_DB_PATH = testDataPath("test-s1-rerun-stale-recovery.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 process.env.CO_NEWBIZ_QUEUE_NO_SPAWN = "1";
 const LLM_ENV_KEYS = [

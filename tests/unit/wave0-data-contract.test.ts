@@ -7,13 +7,14 @@
  * the backtest honest-degradation path. ADR-0122/0123; data contract B1–B9.
  */
 
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { resetDb, getDb, type getDb as GetDb } from "../../db/client.ts";
 import { runMigrations } from "../../db/migrate.ts";
 import { ulid } from "../../db/lib/ulid.ts";
 
-const TEST_DB_PATH = "db/data/test-wave0.sqlite";
+const TEST_DB_PATH = testDataPath("test-wave0.sqlite");
 const NOW = "2026-09-12T10:00:00Z";
 type Db = ReturnType<typeof GetDb>;
 let db: Db;

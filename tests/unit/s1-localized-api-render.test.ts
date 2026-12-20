@@ -2,12 +2,13 @@
 // boundary (design 2026-12-16-llm-output-locale §8): GET analysis detail
 // renders ProseRef codes and JSON-encoded changelog/confidence_basis columns in
 // the resolved request locale, while the stored payload stays untouched.
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { describe, expect, test, beforeAll, afterAll } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 const PROJECT_ROOT = join(import.meta.dirname, "../..");
-const TEST_DB_PATH = join(PROJECT_ROOT, "db/data/test-s1-localized-api-render.sqlite");
+const TEST_DB_PATH = testDataPath("test-s1-localized-api-render.sqlite");
 const PREV_DB = process.env.CO_NEWBIZ_DB_PATH;
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 process.env.CO_NEWBIZ_QUEUE_NO_SPAWN = "1";

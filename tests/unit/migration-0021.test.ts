@@ -19,13 +19,14 @@
  *       not a binding (the 0013 rationale discipline).
  */
 
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { resetDb, getDb, type getDb as GetDb } from "../../db/client.ts";
 import { runMigrations } from "../../db/migrate.ts";
 import { ulid } from "../../db/lib/ulid.ts";
 
-const TEST_DB_PATH = "db/data/test-migration-0021.sqlite";
+const TEST_DB_PATH = testDataPath("test-migration-0021.sqlite");
 const NOW = "2026-08-23T10:00:00Z";
 
 type Db = ReturnType<typeof GetDb>;
@@ -34,10 +35,27 @@ let projectId: string;
 let industryA: string;
 let industryB: string;
 
-function insertBinding(projectId: string, industryId: string, opts: { supersededBy?: string | null; boundBy?: string | null; boundAt?: string | null; rationale?: string | null } = {}): void {
+function insertBinding(
+  projectId: string,
+  industryId: string,
+  opts: {
+    supersededBy?: string | null;
+    boundBy?: string | null;
+    boundAt?: string | null;
+    rationale?: string | null;
+  } = {},
+): void {
   db.run(
     "INSERT INTO project_industry (id, project_id, industry_id, bound_by, bound_at, rationale, superseded_by) VALUES (?,?,?,?,?,?,?)",
-    [ulid(), projectId, industryId, opts.boundBy === undefined ? "user-001" : opts.boundBy, opts.boundAt === undefined ? NOW : opts.boundAt, opts.rationale === undefined ? "target market per screening memo" : opts.rationale, opts.supersededBy ?? null],
+    [
+      ulid(),
+      projectId,
+      industryId,
+      opts.boundBy === undefined ? "user-001" : opts.boundBy,
+      opts.boundAt === undefined ? NOW : opts.boundAt,
+      opts.rationale === undefined ? "target market per screening memo" : opts.rationale,
+      opts.supersededBy ?? null,
+    ],
   );
 }
 
@@ -49,11 +67,27 @@ beforeAll(() => {
   db = getDb(TEST_DB_PATH);
 
   projectId = ulid();
-  db.run("INSERT INTO md_project (id, project_no, created_at) VALUES (?,?,?)", [projectId, `NP-${projectId.slice(-6)}`, NOW]);
+  db.run("INSERT INTO md_project (id, project_no, created_at) VALUES (?,?,?)", [
+    projectId,
+    `NP-${projectId.slice(-6)}`,
+    NOW,
+  ]);
   industryA = ulid();
   industryB = ulid();
-  db.run("INSERT INTO md_industry (id, ksic_code, name_ko, name_en, created_at) VALUES (?,?,?,?,?)", [industryA, "30110", "선박용 엔진", "Marine engines", NOW]);
-  db.run("INSERT INTO md_industry (id, ksic_code, name_ko, name_en, created_at) VALUES (?,?,?,?,?)", [industryB, "31111", "조선업", "Shipbuilding", NOW]);
+  db.run("INSERT INTO md_industry (id, ksic_code, name_ko, name_en, created_at) VALUES (?,?,?,?,?)", [
+    industryA,
+    "30110",
+    "선박용 엔진",
+    "Marine engines",
+    NOW,
+  ]);
+  db.run("INSERT INTO md_industry (id, ksic_code, name_ko, name_en, created_at) VALUES (?,?,?,?,?)", [
+    industryB,
+    "31111",
+    "조선업",
+    "Shipbuilding",
+    NOW,
+  ]);
 });
 
 afterAll(() => {
@@ -84,14 +118,32 @@ describe("shape", () => {
   test("exact column list (order included) — the 0013 classification pattern, no direction column", () => {
     const cols = db.query("PRAGMA table_info(project_industry)").all() as { name: string }[];
     expect(cols.map((c) => c.name)).toEqual([
-      "id", "project_id", "industry_id", "bound_by", "bound_at", "rationale", "superseded_by",
+      "id",
+      "project_id",
+      "industry_id",
+      "bound_by",
+      "bound_at",
+      "rationale",
+      "superseded_by",
     ]);
   });
 
   test("both indexes exist — the live partial unique + the project history index", () => {
-    const live = (db.query("SELECT COUNT(*) AS c FROM sqlite_master WHERE type = 'index' AND tbl_name = 'project_industry' AND name = 'idx_project_industry_live'").get() as { c: number }).c;
+    const live = (
+      db
+        .query(
+          "SELECT COUNT(*) AS c FROM sqlite_master WHERE type = 'index' AND tbl_name = 'project_industry' AND name = 'idx_project_industry_live'",
+        )
+        .get() as { c: number }
+    ).c;
     expect(live).toBe(1);
-    const project = (db.query("SELECT COUNT(*) AS c FROM sqlite_master WHERE type = 'index' AND tbl_name = 'project_industry' AND name = 'idx_project_industry_project'").get() as { c: number }).c;
+    const project = (
+      db
+        .query(
+          "SELECT COUNT(*) AS c FROM sqlite_master WHERE type = 'index' AND tbl_name = 'project_industry' AND name = 'idx_project_industry_project'",
+        )
+        .get() as { c: number }
+    ).c;
     expect(project).toBe(1);
   });
 });
@@ -110,7 +162,9 @@ describe("foreign keys", () => {
   });
 
   test("superseded_by must reference an existing project_industry row (self-FK)", () => {
-    expect(() => insertBinding(projectId, industryA, { supersededBy: "binding-does-not-exist" })).toThrow(/FOREIGN KEY constraint failed/);
+    expect(() => insertBinding(projectId, industryA, { supersededBy: "binding-does-not-exist" })).toThrow(
+      /FOREIGN KEY constraint failed/,
+    );
   });
 });
 
@@ -128,18 +182,29 @@ describe("live index", () => {
     // The repository flip pattern (dimension-input.repository.ts assert): the
     // successor is born NON-live to satisfy the live index, then the pointers
     // swap — old.superseded_by = new.id, new goes live.
-    const original = db.query("SELECT id FROM project_industry WHERE project_id = ? AND industry_id = ? AND superseded_by IS NULL").get(projectId, industryA) as { id: string };
+    const original = db
+      .query("SELECT id FROM project_industry WHERE project_id = ? AND industry_id = ? AND superseded_by IS NULL")
+      .get(projectId, industryA) as { id: string };
     const successor = ulid();
-    db.run("INSERT INTO project_industry (id, project_id, industry_id, bound_by, bound_at, rationale, superseded_by) VALUES (?,?,?,?,?,?,?)", [
-      successor, projectId, industryA, "user-002", NOW, "re-affirmed after screening memo v2", original.id,
-    ]);
+    db.run(
+      "INSERT INTO project_industry (id, project_id, industry_id, bound_by, bound_at, rationale, superseded_by) VALUES (?,?,?,?,?,?,?)",
+      [successor, projectId, industryA, "user-002", NOW, "re-affirmed after screening memo v2", original.id],
+    );
     db.run("UPDATE project_industry SET superseded_by = ? WHERE id = ?", [successor, original.id]);
     db.run("UPDATE project_industry SET superseded_by = NULL WHERE id = ?", [successor]);
     // Still exactly ONE live row for (project, industry)...
-    const live = db.query("SELECT COUNT(*) AS n FROM project_industry WHERE project_id = ? AND industry_id = ? AND superseded_by IS NULL").get(projectId, industryA) as { n: number };
+    const live = db
+      .query(
+        "SELECT COUNT(*) AS n FROM project_industry WHERE project_id = ? AND industry_id = ? AND superseded_by IS NULL",
+      )
+      .get(projectId, industryA) as { n: number };
     expect(live.n).toBe(1);
     // ...and the superseded history row survived (append-only, never deleted).
-    const history = db.query("SELECT COUNT(*) AS n FROM project_industry WHERE project_id = ? AND industry_id = ? AND superseded_by IS NOT NULL").get(projectId, industryA) as { n: number };
+    const history = db
+      .query(
+        "SELECT COUNT(*) AS n FROM project_industry WHERE project_id = ? AND industry_id = ? AND superseded_by IS NOT NULL",
+      )
+      .get(projectId, industryA) as { n: number };
     expect(history.n).toBe(1);
   });
 });
@@ -151,7 +216,11 @@ describe("live index", () => {
 describe("multi-industry", () => {
   test("two live bindings of DISTINCT industries are both accepted", () => {
     expect(() => insertBinding(projectId, industryB)).not.toThrow();
-    const live = db.query("SELECT industry_id FROM project_industry WHERE project_id = ? AND superseded_by IS NULL ORDER BY industry_id").all(projectId) as { industry_id: string }[];
+    const live = db
+      .query(
+        "SELECT industry_id FROM project_industry WHERE project_id = ? AND superseded_by IS NULL ORDER BY industry_id",
+      )
+      .all(projectId) as { industry_id: string }[];
     expect(live.map((r) => r.industry_id).sort()).toEqual([industryA, industryB].sort());
   });
 });

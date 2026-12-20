@@ -14,12 +14,13 @@
  * flows-api.test.ts / llm-structured.test.ts 의 패턴(nextRequest + 실제 SQLite +
  * 모의 fetch)을 따른다. 실제 provider는 접촉하지 않는다.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe, beforeEach, afterEach } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 const PROJECT_ROOT = join(import.meta.dirname, "../..");
-const TEST_DB_PATH = join(PROJECT_ROOT, "db/data/test-dry-run.sqlite");
+const TEST_DB_PATH = testDataPath("test-dry-run.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
 

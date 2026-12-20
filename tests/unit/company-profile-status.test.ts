@@ -12,10 +12,11 @@
  * the pipeline takes its deterministic offline path — no network.
  */
 
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 
-const TEST_DB_PATH = "db/data/test-profile-status.sqlite";
+const TEST_DB_PATH = testDataPath("test-profile-status.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 // loadRootEnvPipelineKeys never overrides set values — blank these before any
 // route module loads so validateCorpCode/researchSources/complete all take
@@ -68,7 +69,11 @@ async function waitFor<T>(fn: () => T | null | undefined, timeoutMs = 5000): Pro
 
 /** 그룹 1개 + 계열사 1개를 API로 만들고 member id를 돌려준다. */
 async function seedMember(name: string): Promise<string> {
-  const g = await req("/api/our-company/groups", { method: "POST", headers: { cookie: analystCookie }, body: JSON.stringify({ name }) });
+  const g = await req("/api/our-company/groups", {
+    method: "POST",
+    headers: { cookie: analystCookie },
+    body: JSON.stringify({ name }),
+  });
   const groupId = ((await g.json()) as { data: { id: string } }).data.id;
   const m = await req(`/api/our-company/groups/${groupId}/members`, {
     method: "POST",
@@ -90,7 +95,10 @@ beforeAll(async () => {
 
 afterAll(async () => {
   _profileJobs.clear();
-  for (const [k, v] of BLANKED_ENV_ORIGINALS) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+  for (const [k, v] of BLANKED_ENV_ORIGINALS) {
+    if (v === undefined) delete process.env[k];
+    else process.env[k] = v;
+  }
   resetDb();
   for (let attempt = 0; attempt < 5; attempt++) {
     try {
@@ -112,7 +120,12 @@ describe("company-profile analysis status", () => {
 
   test("a recorded pipeline failure is reported by the profile GET with its error", async () => {
     const memberId = await seedMember("status-failed");
-    _profileJobs.set(`member:${memberId}`, { status: "failed", error: "boom: deterministic seed", startedAt: NOW, failedAt: NOW });
+    _profileJobs.set(`member:${memberId}`, {
+      status: "failed",
+      error: "boom: deterministic seed",
+      startedAt: NOW,
+      failedAt: NOW,
+    });
     const res = await req(`/api/our-company/members/${memberId}/profile`, { headers: { cookie: analystCookie } });
     const body = (await res.json()) as { data: { status: string; error?: string } };
     expect(body.data.status).toBe("failed");
@@ -122,7 +135,11 @@ describe("company-profile analysis status", () => {
 
   test("analyze runs the offline pipeline to a completed version", async () => {
     const memberId = await seedMember("status-completed");
-    const start = await req(`/api/our-company/members/${memberId}/analyze`, { method: "POST", headers: { cookie: analystCookie }, body: "{}" });
+    const start = await req(`/api/our-company/members/${memberId}/analyze`, {
+      method: "POST",
+      headers: { cookie: analystCookie },
+      body: "{}",
+    });
     expect(start.status).toBe(200);
     expect(((await start.json()) as { data: { status: string } }).data.status).toBe("in_progress");
 
@@ -134,7 +151,13 @@ describe("company-profile analysis status", () => {
     expect(done).toBe(true);
 
     const res = await req(`/api/our-company/members/${memberId}/profile`, { headers: { cookie: analystCookie } });
-    const body = (await res.json()) as { data: { status: string; profile: { companyName: string; schemaVersion?: number } | null; versions: Array<{ version_no: number }> } };
+    const body = (await res.json()) as {
+      data: {
+        status: string;
+        profile: { companyName: string; schemaVersion?: number } | null;
+        versions: Array<{ version_no: number }>;
+      };
+    };
     expect(body.data.status).toBe("completed");
     expect(body.data.profile?.companyName).toBe("status-completed");
     expect(body.data.versions).toHaveLength(1);

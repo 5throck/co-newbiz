@@ -3,6 +3,7 @@
  * ADR-0174 slice-2 S8 side — s5_plan basis unit tests (design §8).
  */
 
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { describe, expect, test, afterAll } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import {
@@ -234,7 +235,7 @@ describe("s5_plan cash flows", () => {
 
 /** bc.investment_basis encode/decode round trip — real scratch SQLite
  *  (CO_NEWBIZ_DB_PATH pattern) with one promoted project. */
-const PARAMS_DB_PATH = "db/data/test-business-case-s5-plan-params.sqlite";
+const PARAMS_DB_PATH = testDataPath("test-business-case-s5-plan-params.sqlite");
 for (const s of ["", "-wal", "-shm"]) if (existsSync(PARAMS_DB_PATH + s)) rmSync(PARAMS_DB_PATH + s);
 const { resetDb, getDb } = await import("../../db/client.ts");
 const { runMigrations } = await import("../../db/migrate.ts");

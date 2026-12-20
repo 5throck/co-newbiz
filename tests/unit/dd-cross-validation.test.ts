@@ -10,20 +10,18 @@
  * Real scratch SQLite (migration-0013 test pattern).
  */
 
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { resetDb, getDb, type getDb as GetDb } from "../../db/client.ts";
 import { runMigrations } from "../../db/migrate.ts";
 import { ulid } from "../../db/lib/ulid.ts";
-import {
-  crossValidateClassification,
-  RATIONALE_SUBSTANCE_FLOOR_CHARS,
-} from "../../db/lib/dd-cross-validation.ts";
+import { crossValidateClassification, RATIONALE_SUBSTANCE_FLOOR_CHARS } from "../../db/lib/dd-cross-validation.ts";
 import { evaluateValidatorCompleteness } from "../../db/lib/validator-completeness.ts";
 import { classify, supersede } from "../../db/repositories/classification.repository.ts";
 import { recordNotApplicable } from "../../db/repositories/compliance.repository.ts";
 
-const TEST_DB_PATH = "db/data/test-dd-cross-validation.sqlite";
+const TEST_DB_PATH = testDataPath("test-dd-cross-validation.sqlite");
 const NOW = "2026-08-23T00:00:00.000Z";
 const FIXED_NOW = new Date(NOW);
 
@@ -65,7 +63,15 @@ function insertProject(): string {
 
 function classifyInternal(pid: string, rationale: string): void {
   classify(
-    { project_id: pid, case_type: "greenfield", origin: "internal", classified_by: U1, rationale, approval: TRIO, now: NOW },
+    {
+      project_id: pid,
+      case_type: "greenfield",
+      origin: "internal",
+      classified_by: U1,
+      rationale,
+      approval: TRIO,
+      now: NOW,
+    },
     db,
   );
 }
@@ -95,10 +101,27 @@ function insertDdFinding(pid: string, opts: { category: string; description: str
 /** A live dimension_input row — the evidence_ref-bearing linkage that rescues a short rationale. */
 function insertLiveDimensionInput(pid: string): void {
   const runId = ulid();
-  db.run("INSERT INTO run (id, project_id, input_hash, created_by, created_at) VALUES (?,?,?,?,?)", [runId, pid, `hash-${runId.slice(-6)}`, U1, NOW]);
+  db.run("INSERT INTO run (id, project_id, input_hash, created_by, created_at) VALUES (?,?,?,?,?)", [
+    runId,
+    pid,
+    `hash-${runId.slice(-6)}`,
+    U1,
+    NOW,
+  ]);
   db.run(
     "INSERT INTO dimension_input (id, run_id, project_id, var_key, value_kind, value_text, evidence_ref, asserted_by, rationale, observed_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
-    [ulid(), runId, pid, "target.has_external_market_presence", "bool", "false", "doc://partner-sourcing-memo", U1, "carve-out competes only inside the parent group", NOW],
+    [
+      ulid(),
+      runId,
+      pid,
+      "target.has_external_market_presence",
+      "bool",
+      "false",
+      "doc://partner-sourcing-memo",
+      U1,
+      "carve-out competes only inside the parent group",
+      NOW,
+    ],
   );
 }
 
@@ -143,7 +166,10 @@ describe("Decision 5f primary signals (classification-independent)", () => {
 
     const p3 = insertProject();
     classifyInternal(p3, STRONG_RATIONALE);
-    insertDdFinding(p3, { category: "legal", description: "Top-20 contract scan: change-of-control consent clause found in 6 contracts" });
+    insertDdFinding(p3, {
+      category: "legal",
+      description: "Top-20 contract scan: change-of-control consent clause found in 6 contracts",
+    });
     byKey.legal_coc_scan = p3;
 
     for (const [key, pid] of Object.entries(byKey)) {
@@ -169,7 +195,14 @@ describe("Decision 5f primary signals (classification-independent)", () => {
   test("external origin cannot be contradicted — acquisition evidence is consistent with it", () => {
     const pid = insertProject();
     classify(
-      { project_id: pid, case_type: "brownfield", origin: "external", classified_by: U1, rationale: STRONG_RATIONALE, now: NOW },
+      {
+        project_id: pid,
+        case_type: "brownfield",
+        origin: "external",
+        classified_by: U1,
+        rationale: STRONG_RATIONALE,
+        now: NOW,
+      },
       db,
     );
     insertCertCoc(pid);
@@ -235,7 +268,14 @@ describe("Decision 5g — non-blocking correction path with re-run bookkeeping",
     // side is already proven in classification-write tests) retires the skips in
     // the same transaction, and the engine shows exactly those two re-required
     supersede(
-      { project_id: pid, case_type: "brownfield", origin: "external", classified_by: U1, rationale: STRONG_RATIONALE, now: NOW },
+      {
+        project_id: pid,
+        case_type: "brownfield",
+        origin: "external",
+        classified_by: U1,
+        rationale: STRONG_RATIONALE,
+        now: NOW,
+      },
       db,
     );
     const ev = evaluateValidatorCompleteness(pid, null, db, { now: FIXED_NOW });
@@ -292,7 +332,9 @@ describe("actor guards + audit", () => {
     crossValidateClassification(pid, U1, { now: FIXED_NOW, db });
 
     const rows = db
-      .query("SELECT actor_user_id, action, target FROM audit_log WHERE action = 'dd_cross_validation' AND target LIKE ?")
+      .query(
+        "SELECT actor_user_id, action, target FROM audit_log WHERE action = 'dd_cross_validation' AND target LIKE ?",
+      )
       .all(`${pid}%`) as { actor_user_id: string; action: string; target: string }[];
     expect(rows).toHaveLength(1);
     expect(rows[0].actor_user_id).toBe(U1);

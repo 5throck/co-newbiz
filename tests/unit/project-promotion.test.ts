@@ -10,6 +10,7 @@
  * incomplete, brownfield S7 Short List absent).
  */
 
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { resetDb, getDb, type getDb as GetDb } from "../../db/client.ts";
@@ -18,7 +19,7 @@ import { ulid } from "../../db/lib/ulid.ts";
 import { promoteOpportunity, PromotionError } from "../../db/repositories/project.repository.ts";
 import { buildProjectCharter } from "../../app/web-next/lib/project-charter.ts";
 
-const TEST_DB_PATH = "db/data/test-project-promotion.sqlite";
+const TEST_DB_PATH = testDataPath("test-project-promotion.sqlite");
 const NOW = "2026-09-03T10:00:00Z";
 
 type Db = ReturnType<typeof GetDb>;
@@ -63,18 +64,30 @@ function completeS5(opportunityId: string): void {
      VALUES (?,?,?,?,?,?,?,?)`,
     [ulid(), opportunityId, "직접 진출", "M&A 대안 검토", "test", U1, NOW, NOW],
   );
-  db.run(
-    "UPDATE opportunity SET capability_gap_json = ? WHERE id = ?",
-    [JSON.stringify({ rows: [{ id: "gap-1", capability: "g1", resolution: "hire" }], updatedAt: NOW }), opportunityId],
-  );
+  db.run("UPDATE opportunity SET capability_gap_json = ? WHERE id = ?", [
+    JSON.stringify({ rows: [{ id: "gap-1", capability: "g1", resolution: "hire" }], updatedAt: NOW }),
+    opportunityId,
+  ]);
 }
 
 /** ADR-0137: S5 투자비 검토 요건 — completeS5 후 business_case_lines_json을 채운다. */
-function setS5InvestmentLines(opportunityId: string, lines: Array<{ line: string; category: string; amount: number; amountUnit?: string; amountUnitConfirmed?: boolean; note?: string; period?: string; currency?: string }>): void {
-  db.run(
-    "UPDATE greenfield_assessment SET business_case_lines_json = ? WHERE opportunity_id = ?",
-    [JSON.stringify(lines), opportunityId],
-  );
+function setS5InvestmentLines(
+  opportunityId: string,
+  lines: Array<{
+    line: string;
+    category: string;
+    amount: number;
+    amountUnit?: string;
+    amountUnitConfirmed?: boolean;
+    note?: string;
+    period?: string;
+    currency?: string;
+  }>,
+): void {
+  db.run("UPDATE greenfield_assessment SET business_case_lines_json = ? WHERE opportunity_id = ?", [
+    JSON.stringify(lines),
+    opportunityId,
+  ]);
 }
 
 /** Gate decision rows — promotion requires every track-relevant gate GO
@@ -126,7 +139,11 @@ describe("promoteOpportunity (ADR-0095)", () => {
     completeS5(oppId);
     seedGates(oppId, "greenfield");
 
-    const result = promoteOpportunity(oppId, { promotedBy: U1, needToKnowBasis: "promoter of this review", origin: "internal" });
+    const result = promoteOpportunity(oppId, {
+      promotedBy: U1,
+      needToKnowBasis: "promoter of this review",
+      origin: "internal",
+    });
 
     const proj = db
       .query("SELECT id, project_no, origin, track, source_opportunity_id FROM md_project WHERE id = ?")
@@ -136,12 +153,17 @@ describe("promoteOpportunity (ADR-0095)", () => {
     expect(proj.track).toBe("greenfield");
     expect(proj.source_opportunity_id).toBe(oppId);
 
-    const opp = db.query("SELECT project_id, promoted_at FROM opportunity WHERE id = ?").get(oppId) as Record<string, unknown>;
+    const opp = db.query("SELECT project_id, promoted_at FROM opportunity WHERE id = ?").get(oppId) as Record<
+      string,
+      unknown
+    >;
     expect(opp.project_id).toBe(result.project.id);
     expect(opp.promoted_at).toBe(result.promotedAt);
 
     const member = db
-      .query("SELECT project_role, need_to_know_basis, revoked_at FROM project_member WHERE project_id = ? AND user_id = ?")
+      .query(
+        "SELECT project_role, need_to_know_basis, revoked_at FROM project_member WHERE project_id = ? AND user_id = ?",
+      )
       .get(result.project.id, U1) as Record<string, unknown>;
     expect(member.project_role).toBe("lead");
     expect(member.need_to_know_basis).toBe("promoter of this review");
@@ -174,7 +196,9 @@ describe("promoteOpportunity (ADR-0095)", () => {
     expect(leadRow.project_role).toBe("lead");
 
     const reviewerRow = db
-      .query("SELECT project_role, need_to_know_basis, revoked_at FROM project_member WHERE project_id = ? AND user_id = ?")
+      .query(
+        "SELECT project_role, need_to_know_basis, revoked_at FROM project_member WHERE project_id = ? AND user_id = ?",
+      )
       .get(result.project.id, U2) as Record<string, unknown>;
     expect(reviewerRow.project_role).toBe("member");
     expect(reviewerRow.need_to_know_basis).toBe("team assignment for this deal");
@@ -196,7 +220,9 @@ describe("promoteOpportunity (ADR-0095)", () => {
     ).toThrow();
 
     // Whole transaction rolled back — no project row leaked from the failed attempt.
-    const proj = db.query("SELECT project_id FROM opportunity WHERE id = ?").get(oppId) as { project_id: string | null };
+    const proj = db.query("SELECT project_id FROM opportunity WHERE id = ?").get(oppId) as {
+      project_id: string | null;
+    };
     expect(proj.project_id).toBeNull();
   });
 
@@ -205,9 +231,32 @@ describe("promoteOpportunity (ADR-0095)", () => {
     insertRouteDecision(oppId, "greenfield");
     completeS5(oppId);
     setS5InvestmentLines(oppId, [
-      { line: "생산설비 투자", category: "capex", amount: 1200, amountUnit: "krw_m", amountUnitConfirmed: true, currency: "KRW", period: "lumpsum", note: "초기 라인 구축" },
-      { line: "초기 인건비", category: "labor", amount: 300, amountUnit: "krw_m", amountUnitConfirmed: true, currency: "KRW", period: "yearly" },
-      { line: "무효 항목(카테고리 불량)", category: "bogus", amount: 1, amountUnit: "krw_m", amountUnitConfirmed: true },
+      {
+        line: "생산설비 투자",
+        category: "capex",
+        amount: 1200,
+        amountUnit: "krw_m",
+        amountUnitConfirmed: true,
+        currency: "KRW",
+        period: "lumpsum",
+        note: "초기 라인 구축",
+      },
+      {
+        line: "초기 인건비",
+        category: "labor",
+        amount: 300,
+        amountUnit: "krw_m",
+        amountUnitConfirmed: true,
+        currency: "KRW",
+        period: "yearly",
+      },
+      {
+        line: "무효 항목(카테고리 불량)",
+        category: "bogus",
+        amount: 1,
+        amountUnit: "krw_m",
+        amountUnitConfirmed: true,
+      },
     ]);
     seedGates(oppId, "greenfield");
 
@@ -219,7 +268,9 @@ describe("promoteOpportunity (ADR-0095)", () => {
     expect(model.kind).toBe("greenfield_cost");
 
     const lines = db
-      .query("SELECT category, name, annual_amount_krw_m, note FROM business_case_line WHERE model_id = ? ORDER BY category")
+      .query(
+        "SELECT category, name, annual_amount_krw_m, note FROM business_case_line WHERE model_id = ? ORDER BY category",
+      )
       .all(model.id as string) as Array<Record<string, unknown>>;
     // The bogus-category line is dropped, not silently coerced.
     expect(lines).toHaveLength(2);
@@ -239,7 +290,9 @@ describe("promoteOpportunity (ADR-0095)", () => {
 
     const result = promoteOpportunity(oppId, { promotedBy: U1, needToKnowBasis: "basis" });
 
-    const count = db.query("SELECT COUNT(*) c FROM business_case_model WHERE project_id = ?").get(result.project.id) as { c: number };
+    const count = db
+      .query("SELECT COUNT(*) c FROM business_case_model WHERE project_id = ?")
+      .get(result.project.id) as { c: number };
     expect(count.c).toBe(0);
   });
 
@@ -258,9 +311,13 @@ describe("promoteOpportunity (ADR-0095)", () => {
     seedGates(oppId, "greenfield");
 
     const result = promoteOpportunity(oppId, { promotedBy: U1, needToKnowBasis: "basis" });
-    const model = db.query("SELECT id FROM business_case_model WHERE project_id = ?").get(result.project.id) as { id: string };
+    const model = db.query("SELECT id FROM business_case_model WHERE project_id = ?").get(result.project.id) as {
+      id: string;
+    };
     const lines = db
-      .query("SELECT name, category, annual_amount_krw_m, note FROM business_case_line WHERE model_id = ? ORDER BY name")
+      .query(
+        "SELECT name, category, annual_amount_krw_m, note FROM business_case_line WHERE model_id = ? ORDER BY name",
+      )
       .all(model.id) as Array<Record<string, unknown>>;
     expect(lines).toHaveLength(4);
 
@@ -278,7 +335,15 @@ describe("promoteOpportunity (ADR-0095)", () => {
     expect(lumpsum.annual_amount_krw_m).toBe(1000); // lump sum, not multiplied
     expect(lumpsum.note).toContain("일시불 총액");
 
-    expect((db.query("SELECT count(*) c FROM audit_log WHERE action = 'greenfield_cost.promotion_skipped' AND target LIKE ?").get(`${oppId}%unit_unconfirmed%`) as { c: number }).c).toBe(1);
+    expect(
+      (
+        db
+          .query(
+            "SELECT count(*) c FROM audit_log WHERE action = 'greenfield_cost.promotion_skipped' AND target LIKE ?",
+          )
+          .get(`${oppId}%unit_unconfirmed%`) as { c: number }
+      ).c,
+    ).toBe(1);
   });
 
   test("double promotion is rejected, not idempotent", () => {
@@ -288,7 +353,9 @@ describe("promoteOpportunity (ADR-0095)", () => {
     seedGates(oppId, "greenfield");
     promoteOpportunity(oppId, { promotedBy: U1, needToKnowBasis: "first promotion" });
 
-    expect(() => promoteOpportunity(oppId, { promotedBy: U2, needToKnowBasis: "second attempt" })).toThrow(PromotionError);
+    expect(() => promoteOpportunity(oppId, { promotedBy: U2, needToKnowBasis: "second attempt" })).toThrow(
+      PromotionError,
+    );
     try {
       promoteOpportunity(oppId, { promotedBy: U2, needToKnowBasis: "second attempt" });
     } catch (err) {
@@ -307,7 +374,10 @@ describe("promoteOpportunity (ADR-0095)", () => {
       expect(err).toBeInstanceOf(PromotionError);
       expect((err as PromotionError).code).toBe("precondition_failed");
     }
-    expect((db.query("SELECT project_id FROM opportunity WHERE id = ?").get(oppId) as { project_id: string | null }).project_id).toBeNull();
+    expect(
+      (db.query("SELECT project_id FROM opportunity WHERE id = ?").get(oppId) as { project_id: string | null })
+        .project_id,
+    ).toBeNull();
   });
 
   test("greenfield with incomplete S5 → precondition_failed", () => {
@@ -351,7 +421,10 @@ describe("promoteOpportunity (ADR-0095)", () => {
     } catch (err) {
       expect((err as PromotionError).code).toBe("precondition_failed");
     }
-    expect((db.query("SELECT project_id FROM opportunity WHERE id = ?").get(oppId) as { project_id: string | null }).project_id).toBeNull();
+    expect(
+      (db.query("SELECT project_id FROM opportunity WHERE id = ?").get(oppId) as { project_id: string | null })
+        .project_id,
+    ).toBeNull();
   });
 
   test("unknown opportunity → not_found", () => {
@@ -374,7 +447,10 @@ describe("promoteOpportunity (ADR-0095)", () => {
     } catch (err) {
       expect((err as PromotionError).code).toBe("precondition_failed");
     }
-    expect((db.query("SELECT project_id FROM opportunity WHERE id = ?").get(oppId) as { project_id: string | null }).project_id).toBeNull();
+    expect(
+      (db.query("SELECT project_id FROM opportunity WHERE id = ?").get(oppId) as { project_id: string | null })
+        .project_id,
+    ).toBeNull();
   });
 });
 
@@ -388,7 +464,12 @@ describe("buildProjectCharter (ADR-0104) display name", () => {
     insertRouteDecision(oppId, "greenfield");
     db.run("UPDATE route_decision SET sub_track = 'existing_business_rbd' WHERE opportunity_id = ?", [oppId]);
 
-    const { name, charter } = buildProjectCharter(db, { opportunityId: oppId, track: "greenfield", builtBy: U1, now: NOW });
+    const { name, charter } = buildProjectCharter(db, {
+      opportunityId: oppId,
+      track: "greenfield",
+      builtBy: U1,
+      now: NOW,
+    });
     const opp = db.query("SELECT name FROM opportunity WHERE id = ?").get(oppId) as { name: string };
 
     expect(name).toBe(opp.name);
@@ -401,17 +482,34 @@ describe("buildProjectCharter (ADR-0104) display name", () => {
     const oppId = insertOpportunity();
     insertRouteDecision(oppId, "greenfield");
     const row = (capability: string, status: string, resolution: string | null) => ({
-      id: ulid(), capability, source: "manual", requiredNote: "", held: { status, holders: [], evidence: "" },
-      resolution, note: "", requiredLevel: "", currentLevel: "",
+      id: ulid(),
+      capability,
+      source: "manual",
+      requiredNote: "",
+      held: { status, holders: [], evidence: "" },
+      resolution,
+      note: "",
+      requiredLevel: "",
+      currentLevel: "",
     });
     db.run("UPDATE opportunity SET capability_gap_json = ? WHERE id = ?", [
-      JSON.stringify({ rows: [row("정밀 가공", "unmet", "partner"), row("품질 인증", "met", "build"), row("영업망", "partial", "hire")], updatedAt: NOW }),
+      JSON.stringify({
+        rows: [
+          row("정밀 가공", "unmet", "partner"),
+          row("품질 인증", "met", "build"),
+          row("영업망", "partial", "hire"),
+        ],
+        updatedAt: NOW,
+      }),
       oppId,
     ]);
     const { charter } = buildProjectCharter(db, { opportunityId: oppId, track: "greenfield", builtBy: U1, now: NOW });
     const gapKpis = charter.kpis.filter((k) => k.key.startsWith("gap:"));
     // ADR-0172 order: 필요도, 보유 판정, then the resolution as the target
-    expect(gapKpis.map((k) => k.label)).toEqual(["역량 해소 — 정밀 가공 (필요도 미정, 보유 판정 미보유)", "역량 해소 — 영업망 (필요도 미정, 보유 판정 부분 보유)"]);
+    expect(gapKpis.map((k) => k.label)).toEqual([
+      "역량 해소 — 정밀 가공 (필요도 미정, 보유 판정 미보유)",
+      "역량 해소 — 영업망 (필요도 미정, 보유 판정 부분 보유)",
+    ]);
     expect(gapKpis[0].target).toBe("전략 제휴");
     expect(gapKpis[1].target).toBe("영입");
   });
@@ -422,7 +520,13 @@ const { createUser: createAccount, approveUser: approveAccount } = await import(
 
 describe("POST /api/opportunities/[id]/promote — role boundary", () => {
   test("viewer calling promote → 403, no project created", async () => {
-    await createAccount(db, { userId: "viewer-promoter", role: "viewer", password: "pw-viewer-12345", createdBy: "test", now: NOW });
+    await createAccount(db, {
+      userId: "viewer-promoter",
+      role: "viewer",
+      password: "pw-viewer-12345",
+      createdBy: "test",
+      now: NOW,
+    });
     approveAccount(db, { userId: "viewer-promoter", approvedBy: "test", now: NOW });
     db.run("UPDATE app_user SET must_change_password = 0");
     const login = await nextRequest("/api/auth/login", {
@@ -441,7 +545,10 @@ describe("POST /api/opportunities/[id]/promote — role boundary", () => {
     expect(res.status).toBe(403);
     expect((await res.json()).error.code).toBe("role_required");
     // No side effect: the opportunity stays unpromoted.
-    expect((db.query("SELECT project_id FROM opportunity WHERE id = ?").get(oppId) as { project_id: string | null }).project_id).toBeNull();
+    expect(
+      (db.query("SELECT project_id FROM opportunity WHERE id = ?").get(oppId) as { project_id: string | null })
+        .project_id,
+    ).toBeNull();
   });
 });
 
@@ -455,7 +562,8 @@ describe("promoteOpportunity origin derivation", () => {
       const r = promoteOpportunity(oppId, { promotedBy: U1, needToKnowBasis: "basis", origin });
       return r.project.id;
     };
-    const originOf = (id: string) => (db.query("SELECT origin FROM md_project WHERE id = ?").get(id) as { origin: string | null }).origin;
+    const originOf = (id: string) =>
+      (db.query("SELECT origin FROM md_project WHERE id = ?").get(id) as { origin: string | null }).origin;
     const defaultId = promoteGf();
     expect(originOf(defaultId)).toBe("internal");
     expect(originOf(promoteGf("joint"))).toBe("joint");
@@ -472,7 +580,8 @@ describe("promoteOpportunity origin derivation", () => {
       completeS7(oppId);
       seedGates(oppId, "brownfield");
       const r = promoteOpportunity(oppId, { promotedBy: U1, needToKnowBasis: "basis", origin });
-      return (db.query("SELECT origin FROM md_project WHERE id = ?").get(r.project.id) as { origin: string | null }).origin;
+      return (db.query("SELECT origin FROM md_project WHERE id = ?").get(r.project.id) as { origin: string | null })
+        .origin;
     };
     expect(promoteWith("jv")).toBe("joint");
     expect(promoteWith("corporate_venture")).toBe("internal");

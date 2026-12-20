@@ -1,4 +1,5 @@
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { existsSync, rmSync } from "node:fs";
 
 // S4 LLM route recommendation — the decision-support side of boundary #2
@@ -8,7 +9,7 @@ import { existsSync, rmSync } from "node:fs";
 // precondition shared with POST /route-decision, and the synthesis response
 // shape — source-tagged, advisory-grounded, and never fabricating 5-criteria
 // scores (drafting scores is the LLM's or the human's job, not a template's).
-const TEST_DB_PATH = "db/data/test-route-recommendation.sqlite";
+const TEST_DB_PATH = testDataPath("test-route-recommendation.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
 

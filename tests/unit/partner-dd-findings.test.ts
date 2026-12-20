@@ -7,10 +7,11 @@
  * never reach SQLite as a constraint 500, and the old high|medium|low severity
  * vocabulary is refused. DEC-20261215-07.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 
-const TEST_DB_PATH = "db/data/test-partner-dd-findings.sqlite";
+const TEST_DB_PATH = testDataPath("test-partner-dd-findings.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
 

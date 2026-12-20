@@ -25,8 +25,9 @@ import { ulid } from "../../db/lib/ulid.ts";
 import { adoptCase, addDebtForMinDscr } from "./_dscr-fixture.ts";
 import { fillSnapshot, SNAPSHOT_VAR_KEYS } from "../../db/lib/snapshot-filler.ts";
 import { evaluateValidatorCompleteness } from "../../db/lib/validator-completeness.ts";
+import { testDataPath } from "../helpers/test-data-path.ts";
 
-const TEST_DB_PATH = "db/data/test-snapshot-filler.sqlite";
+const TEST_DB_PATH = testDataPath("test-snapshot-filler.sqlite");
 const NOW = "2026-08-23T00:00:00.000Z";
 const FILL_NOW = new Date("2026-08-23T10:00:00Z");
 const FILL_NOW_MS = FILL_NOW.getTime();

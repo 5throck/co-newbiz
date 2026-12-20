@@ -1,4 +1,5 @@
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { existsSync, rmSync } from "node:fs";
 
 // Deletion-mark semantics for the deal chain. DELETE /api/projects/[id]
@@ -6,7 +7,7 @@ import { existsSync, rmSync } from "node:fs";
 // no row is removed anywhere, so audit can always inspect the originals.
 // A deal_archive manifest records the actors, the member allowlist, and the
 // market-sizing version references (point-in-time freeze of shared assets).
-const TEST_DB_PATH = "db/data/test-project-delete.sqlite";
+const TEST_DB_PATH = testDataPath("test-project-delete.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
 

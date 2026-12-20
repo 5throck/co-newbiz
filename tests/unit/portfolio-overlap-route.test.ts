@@ -8,10 +8,11 @@
  * project_industry rows never become a key.
  */
 
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 
-const TEST_DB_PATH = "db/data/test-portfolio-overlap-route.sqlite";
+const TEST_DB_PATH = testDataPath("test-portfolio-overlap-route.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
@@ -48,7 +49,13 @@ const OTHER_INDUSTRY_ID = "ind-test-other";
 beforeAll(async () => {
   await createUser(db, { userId: "member", role: "analyst", password: "pw-member-12345", createdBy: "test", now: NOW });
   approveUser(db, { userId: "member", approvedBy: "test", now: NOW });
-  await createUser(db, { userId: "outsider", role: "analyst", password: "pw-outsider-12345", createdBy: "test", now: NOW });
+  await createUser(db, {
+    userId: "outsider",
+    role: "analyst",
+    password: "pw-outsider-12345",
+    createdBy: "test",
+    now: NOW,
+  });
   approveUser(db, { userId: "outsider", approvedBy: "test", now: NOW });
   await createUser(db, { userId: "viewer1", role: "viewer", password: "pw-viewer-12345", createdBy: "test", now: NOW });
   approveUser(db, { userId: "viewer1", approvedBy: "test", now: NOW });
@@ -60,14 +67,20 @@ beforeAll(async () => {
   outsiderCookie = await loginCookie("outsider", "pw-outsider-12345");
   viewerCookie = await loginCookie("viewer1", "pw-viewer-12345");
 
-  db.run(
-    "INSERT INTO md_industry (id, ksic_code, name_ko, name_en, created_at) VALUES (?,?,?,?,?)",
-    [INDUSTRY_ID, "30111", "조선", "Shipbuilding", NOW],
-  );
-  db.run(
-    "INSERT INTO md_industry (id, ksic_code, name_ko, name_en, created_at) VALUES (?,?,?,?,?)",
-    [OTHER_INDUSTRY_ID, null, "기타", "Other", NOW],
-  );
+  db.run("INSERT INTO md_industry (id, ksic_code, name_ko, name_en, created_at) VALUES (?,?,?,?,?)", [
+    INDUSTRY_ID,
+    "30111",
+    "조선",
+    "Shipbuilding",
+    NOW,
+  ]);
+  db.run("INSERT INTO md_industry (id, ksic_code, name_ko, name_en, created_at) VALUES (?,?,?,?,?)", [
+    OTHER_INDUSTRY_ID,
+    null,
+    "기타",
+    "Other",
+    NOW,
+  ]);
 
   projectId = ulid();
   db.run("INSERT INTO md_project (id, project_no, created_at) VALUES (?,?,?)", [projectId, "PRJ-OVL-001", NOW]);
@@ -100,10 +113,14 @@ beforeAll(async () => {
     [ulid(), "active marine case", "조선", INDUSTRY_ID, "assessed", "test", NOW],
   );
   // NULL-industry opportunity with a non-matching scope → na bucket.
-  db.run(
-    "INSERT INTO opportunity (id, name, market_scope, status, created_by, created_at) VALUES (?,?,?,?,?,?)",
-    [ulid(), "unmapped case", "전혀 다른 시장", "identified", "test", NOW],
-  );
+  db.run("INSERT INTO opportunity (id, name, market_scope, status, created_by, created_at) VALUES (?,?,?,?,?,?)", [
+    ulid(),
+    "unmapped case",
+    "전혀 다른 시장",
+    "identified",
+    "test",
+    NOW,
+  ]);
 });
 
 describe("GET /api/portfolio/overlap", () => {
@@ -116,7 +133,7 @@ describe("GET /api/portfolio/overlap", () => {
   });
 
   test("403 admin (role separation — admins read no deal content)", async () => {
-    const res = await req(PATH, { headers: { cookie: (await loginCookie("admin1", "pw-admin-123456")) } });
+    const res = await req(PATH, { headers: { cookie: await loginCookie("admin1", "pw-admin-123456") } });
     expect(res.status).toBe(403);
     const body = await res.json();
     expect(body.error.code).toBe("role_forbidden");
@@ -155,9 +172,7 @@ describe("GET /api/portfolio/overlap", () => {
     expect(oppMembers).toHaveLength(1);
     expect(oppMembers[0].name).toBe("active marine case");
 
-    expect(data.na.opportunities_without_industry).toEqual([
-      expect.objectContaining({ reason: "no_pinned_industry" }),
-    ]);
+    expect(data.na.opportunities_without_industry).toEqual([expect.objectContaining({ reason: "no_pinned_industry" })]);
     expect(data.na.projects_without_industry).toEqual([]);
   });
 
@@ -218,7 +233,9 @@ describe("GET /api/portfolio/overlap", () => {
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(
-      body.data.na.opportunities_without_industry.some((n: { id: string; reason: string }) => n.id === oid && n.reason === "industry_unresolved"),
+      body.data.na.opportunities_without_industry.some(
+        (n: { id: string; reason: string }) => n.id === oid && n.reason === "industry_unresolved",
+      ),
     ).toBe(true);
   });
 });

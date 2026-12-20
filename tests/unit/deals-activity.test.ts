@@ -18,12 +18,13 @@
  *     inside a period group;
  *   - the existing created-at and name sorts are untouched by the new field.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { ulid } from "../../db/lib/ulid.ts";
 
-const TEST_DB_PATH = "db/data/test-deals-activity.sqlite";
+const TEST_DB_PATH = testDataPath("test-deals-activity.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 const { resetDb, getDb } = await import("../../db/client.ts");
 const { runMigrations } = await import("../../db/migrate.ts");

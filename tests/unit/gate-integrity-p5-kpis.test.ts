@@ -3,6 +3,7 @@
  * ADR-0186 P5-c: gate-integrity KPI API (G1-G12) on a seeded scratch DB, the admin-only route, and the graceful
  * degradation (status migration_pending) of the KPI API and the shadow report on a DB migrated only to 0172.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync, mkdtempSync, readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -10,7 +11,7 @@ import { tmpdir } from "node:os";
 import { Database } from "bun:sqlite";
 
 const PROJECT_ROOT = join(import.meta.dirname, "../..");
-const TEST_DB_PATH = join(PROJECT_ROOT, "db/data/test-gate-integrity-p5-kpis.sqlite");
+const TEST_DB_PATH = testDataPath("test-gate-integrity-p5-kpis.sqlite");
 process.env.CO_NEWBIZ_LLM_PROVIDER = "none";
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);

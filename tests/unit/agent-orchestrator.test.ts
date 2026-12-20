@@ -11,6 +11,7 @@
  * the row back.
  */
 
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -20,8 +21,8 @@ import { ulid } from "../../db/lib/ulid.ts";
 import { runActivityChain, type CallAgent } from "../../app/web-next/lib/agent-orchestrator.ts";
 import { runDeliberationRounds, deliberationPrompt, buildSynthesis } from "../../app/web-next/lib/deliberation.ts";
 
-const TEST_DB_PATH = "db/data/test-agent-orchestrator.sqlite";
-const SURVIVAL_DB_PATH = "db/data/test-agent-orchestrator-survival.sqlite";
+const TEST_DB_PATH = testDataPath("test-agent-orchestrator.sqlite");
+const SURVIVAL_DB_PATH = testDataPath("test-agent-orchestrator-survival.sqlite");
 const MIGRATIONS_DIR = join(import.meta.dirname, "../../db/migrations");
 const NOW = "2026-09-03T10:00:00Z";
 

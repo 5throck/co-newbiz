@@ -10,13 +10,14 @@
  *    N jobs with attempt === 1 each (no double-claim).
  */
 
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const PROJECT_ROOT = join(import.meta.dirname, "../..");
-const TEST_DB_PATH = join(PROJECT_ROOT, "db/data/test-execution-jobs.sqlite");
+const TEST_DB_PATH = testDataPath("test-execution-jobs.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
@@ -26,16 +27,8 @@ const { runMigrations } = await import("../../db/migrate.ts");
 resetDb();
 runMigrations(TEST_DB_PATH);
 const db = getDb(TEST_DB_PATH);
-const {
-  submitJob,
-  claimNextJob,
-  claimJobById,
-  completeJob,
-  failJob,
-  reclaimStaleJobs,
-  cancelJob,
-  classConcurrency,
-} = await import("../../app/web-next/lib/execution-jobs.ts");
+const { submitJob, claimNextJob, claimJobById, completeJob, failJob, reclaimStaleJobs, cancelJob, classConcurrency } =
+  await import("../../app/web-next/lib/execution-jobs.ts");
 
 afterAll(async () => {
   resetDb();
@@ -58,8 +51,11 @@ describe("job lifecycle (single worker)", () => {
     expect(claimed?.attempt).toBe(1);
     expect(claimed?.locked_by).toBe("w1");
     completeJob(db, job.id, { done: true });
-    const after = db.query("SELECT status, result_json, locked_by FROM execution_job WHERE id = ?").get(job.id) as
-      | { status: string; result_json: string; locked_by: string | null };
+    const after = db.query("SELECT status, result_json, locked_by FROM execution_job WHERE id = ?").get(job.id) as {
+      status: string;
+      result_json: string;
+      locked_by: string | null;
+    };
     expect(after.status).toBe("succeeded");
     expect(JSON.parse(after.result_json)).toEqual({ done: true });
     expect(after.locked_by).toBeNull();
@@ -81,7 +77,10 @@ describe("job lifecycle (single worker)", () => {
     const job = submitJob(db, { kind: "t", payload: {}, resourceClass: "numeric", createdBy: "t", maxRetry: 1 });
     claimNextJob(db, { resourceClass: "numeric", worker: "w" }); // attempt 1
     expect(failJob(db, job.id, "일시 오류").requeued).toBe(true);
-    const requeued = db.query("SELECT status, error FROM execution_job WHERE id = ?").get(job.id) as { status: string; error: string };
+    const requeued = db.query("SELECT status, error FROM execution_job WHERE id = ?").get(job.id) as {
+      status: string;
+      error: string;
+    };
     expect(requeued.status).toBe("queued");
     expect(requeued.error).toContain("일시 오류"); // 재큐 시에도 마지막 오류 관측 가능
     claimNextJob(db, { resourceClass: "numeric", worker: "w" }); // attempt 2 = max(1)+1
@@ -94,7 +93,9 @@ describe("job lifecycle (single worker)", () => {
     const job = submitJob(db, { kind: "unknown.kind", payload: {}, resourceClass: "llm", createdBy: "t", maxRetry: 5 });
     claimNextJob(db, { resourceClass: "llm", worker: "w" });
     expect(failJob(db, job.id, "핸들러 없음", { noRetry: true }).requeued).toBe(false);
-    expect((db.query("SELECT status FROM execution_job WHERE id = ?").get(job.id) as { status: string }).status).toBe("failed");
+    expect((db.query("SELECT status FROM execution_job WHERE id = ?").get(job.id) as { status: string }).status).toBe(
+      "failed",
+    );
   });
 
   test("claimJobById only claims a queued row; cancelJob guards queued-only", () => {
@@ -109,10 +110,16 @@ describe("job lifecycle (single worker)", () => {
   test("stale running locks are reclaimed on restart (requeue or fail)", () => {
     const stale = submitJob(db, { kind: "t", payload: {}, resourceClass: "numeric", createdBy: "t", maxRetry: 0 });
     claimNextJob(db, { resourceClass: "numeric", worker: "dead-worker" });
-    db.run("UPDATE execution_job SET locked_at = ? WHERE id = ?", [new Date(Date.now() - 7200_000).toISOString(), stale.id]);
+    db.run("UPDATE execution_job SET locked_at = ? WHERE id = ?", [
+      new Date(Date.now() - 7200_000).toISOString(),
+      stale.id,
+    ]);
     const out = reclaimStaleJobs(db, { staleSec: 3600 });
     expect(out.failed).toBe(1); // maxRetry 0 — 재시도 없음 → failed
-    const row = db.query("SELECT status, error FROM execution_job WHERE id = ?").get(stale.id) as { status: string; error: string };
+    const row = db.query("SELECT status, error FROM execution_job WHERE id = ?").get(stale.id) as {
+      status: string;
+      error: string;
+    };
     expect(row.status).toBe("failed");
     expect(row.error).toContain("회수");
   });
@@ -143,20 +150,35 @@ describe("e2e — two concurrent worker processes on one DB", () => {
         `});\n`,
     );
     for (let i = 1; i <= 4; i++) {
-      submitJob(db, { kind: "test.echo", payload: { value: `v${i}`, delayMs: 250 }, resourceClass: "numeric", createdBy: "tester" });
+      submitJob(db, {
+        kind: "test.echo",
+        payload: { value: `v${i}`, delayMs: 250 },
+        resourceClass: "numeric",
+        createdBy: "tester",
+      });
     }
     const workerPath = join(PROJECT_ROOT, "scripts/co-newbiz/job-worker.ts");
     const env = { ...process.env, CO_NEWBIZ_DB_PATH: TEST_DB_PATH };
     const procs = [1, 2].map(() =>
-      Bun.spawn(["bun", workerPath, "--loop", "--class", "numeric", "--handlers", handlersPath], { cwd: PROJECT_ROOT, env, stdout: "pipe", stderr: "pipe" })
+      Bun.spawn(["bun", workerPath, "--loop", "--class", "numeric", "--handlers", handlersPath], {
+        cwd: PROJECT_ROOT,
+        env,
+        stdout: "pipe",
+        stderr: "pipe",
+      }),
     );
     const exits = await Promise.all(procs.map((p) => p.exited));
-    const diag = await Promise.all(procs.map(async (p) => `${await new Response(p.stdout).text()}${await new Response(p.stderr).text()}`));
+    const diag = await Promise.all(
+      procs.map(async (p) => `${await new Response(p.stdout).text()}${await new Response(p.stderr).text()}`),
+    );
     const rows = db
       .query("SELECT status, attempt, result_json FROM execution_job WHERE kind = 'test.echo' ORDER BY created_at")
       .all() as Array<{ status: string; attempt: number; result_json: string | null }>;
     expect(rows).toHaveLength(4);
-    expect(rows.every((r) => r.status === "succeeded"), JSON.stringify({ rows, exits, diag })).toBe(true);
+    expect(
+      rows.every((r) => r.status === "succeeded"),
+      JSON.stringify({ rows, exits, diag }),
+    ).toBe(true);
     expect(rows.every((r) => r.attempt === 1)).toBe(true); // 이중 선점 없음
     expect(JSON.parse(rows[0].result_json!)).toEqual({ echoed: "v1" });
     // 워커 종료 코드: 큐를 다 비웠으므로 0 (실패 없음)

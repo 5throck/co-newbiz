@@ -5,12 +5,13 @@
  * replace-the-set repository writes (supersede semantics, no-op, stale live_token), REST (stale 409, no-op 200, role),
  * kill criterion #9 reading an overall row, and the MCP tool schema text.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 const ROOT = join(import.meta.dirname, "../..");
-const DB_PATH = join(ROOT, "db/data/test-deal-shape-overall.sqlite");
+const DB_PATH = testDataPath("test-deal-shape-overall.sqlite");
 process.env.CO_NEWBIZ_LLM_PROVIDER = "none";
 process.env.CO_NEWBIZ_DB_PATH = DB_PATH;
 for (const s of ["", "-wal", "-shm"]) if (existsSync(DB_PATH + s)) rmSync(DB_PATH + s);

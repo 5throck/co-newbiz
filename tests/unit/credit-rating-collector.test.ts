@@ -5,10 +5,11 @@
  * cache discipline (a transient failure writes nothing; a non-ZIP document is a cached negative), and the OpenDART
  * debt-securities supplement. DART is injected - no live call.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { afterAll, describe, expect, test } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 
-const TEST_DB_PATH = "db/data/test-credit-rating-collector.sqlite";
+const TEST_DB_PATH = testDataPath("test-credit-rating-collector.sqlite");
 const ENV_ORIGINALS: Record<string, string | undefined> = { CO_NEWBIZ_DB_PATH: process.env.CO_NEWBIZ_DB_PATH };
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);

@@ -6,12 +6,13 @@
  * tampering rejected), persistence round trip, promotion copy (exact 백만원, unreflected skipped),
  * milestone candidates and the S5 UI structure. Temp DB only; no browser was used.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, describe } from "bun:test";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 const PROJECT_ROOT = join(import.meta.dirname, "../..");
-const TEST_DB_PATH = join(PROJECT_ROOT, "db/data/test-capability-cost-lines.sqlite");
+const TEST_DB_PATH = testDataPath("test-capability-cost-lines.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
 

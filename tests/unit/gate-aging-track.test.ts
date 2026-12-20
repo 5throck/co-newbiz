@@ -5,11 +5,12 @@
  * Real scratch SQLite, no HTTP.
  */
 
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { ulid } from "../../db/lib/ulid.ts";
 
-const TEST_DB_PATH = "db/data/test-gate-aging-track.sqlite";
+const TEST_DB_PATH = testDataPath("test-gate-aging-track.sqlite");
 const NOW = "2026-10-21T10:00:00Z";
 // CO_NEWBIZ_DB_PATH must be set BEFORE the db client module loads —
 // db/client.ts resolves DEFAULT_DB_PATH at import time (review 2026-10-22 L3:
@@ -30,7 +31,13 @@ beforeAll(() => {
 
   // Brownfield opportunity: latest route_decision says brownfield.
   const oppBf = ulid();
-  db.run("INSERT INTO opportunity (id, name, status, created_by, created_at) VALUES (?,?,?,?,?)", [oppBf, "BF deal", "selected", "test", NOW]);
+  db.run("INSERT INTO opportunity (id, name, status, created_by, created_at) VALUES (?,?,?,?,?)", [
+    oppBf,
+    "BF deal",
+    "selected",
+    "test",
+    NOW,
+  ]);
   db.run(
     "INSERT INTO route_decision (id, opportunity_id, track, rationale, alternatives_considered, decided_by, decided_at, is_current) VALUES (?,?,?,?,?,?,?,1)",
     [ulid(), oppBf, "brownfield", "test", "none", "test", NOW],
@@ -42,7 +49,13 @@ beforeAll(() => {
 
   // Greenfield opportunity: route_decision says greenfield.
   const oppGf = ulid();
-  db.run("INSERT INTO opportunity (id, name, status, created_by, created_at) VALUES (?,?,?,?,?)", [oppGf, "GF deal", "selected", "test", NOW]);
+  db.run("INSERT INTO opportunity (id, name, status, created_by, created_at) VALUES (?,?,?,?,?)", [
+    oppGf,
+    "GF deal",
+    "selected",
+    "test",
+    NOW,
+  ]);
   db.run(
     "INSERT INTO route_decision (id, opportunity_id, track, rationale, alternatives_considered, decided_by, decided_at, is_current) VALUES (?,?,?,?,?,?,?,1)",
     [ulid(), oppGf, "greenfield", "test", "none", "test", NOW],
@@ -54,7 +67,12 @@ beforeAll(() => {
 
   // Project hold: track lives on md_project itself.
   const projectId = ulid();
-  db.run("INSERT INTO md_project (id, project_no, created_at, track) VALUES (?,?,?,?)", [projectId, "NP-T002", NOW, "brownfield"]);
+  db.run("INSERT INTO md_project (id, project_no, created_at, track) VALUES (?,?,?,?)", [
+    projectId,
+    "NP-T002",
+    NOW,
+    "brownfield",
+  ]);
   db.run(
     "INSERT INTO gate_decision (id, entity_type, entity_id, gate, decision, rationale, decided_by, decided_at) VALUES (?,?,?,?,?,?,?,?)",
     [ulid(), "project", projectId, "dd", "hold", "보류", "test", "2026-10-03T00:00:00Z"],
@@ -62,7 +80,13 @@ beforeAll(() => {
 
   // Opportunity with no route_decision at all: track stays null.
   const oppNone = ulid();
-  db.run("INSERT INTO opportunity (id, name, status, created_by, created_at) VALUES (?,?,?,?,?)", [oppNone, "no-route deal", "selected", "test", NOW]);
+  db.run("INSERT INTO opportunity (id, name, status, created_by, created_at) VALUES (?,?,?,?,?)", [
+    oppNone,
+    "no-route deal",
+    "selected",
+    "test",
+    NOW,
+  ]);
   db.run(
     "INSERT INTO gate_decision (id, entity_type, entity_id, gate, decision, rationale, decided_by, decided_at) VALUES (?,?,?,?,?,?,?,?)",
     [ulid(), "opportunity", oppNone, "screening", "hold", "보류", "test", "2026-10-04T00:00:00Z"],

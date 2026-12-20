@@ -3,13 +3,14 @@
  *  migrated to assertUsableWeights by design 2026-12-12-step3-4-reconciliation):
  *  the helper unit tests plus the §6 T1/T2 pipeline-level runs, driven by a
  *  stubbed LLM seam (mocked llm module — degenerate completion, no network). */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, describe, afterAll, beforeEach, mock } from "bun:test";
 import { proseKo, proseListKo, summaryKo, pendingKo } from "./helpers/prose-render.ts";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 // type-only fixture annotation (below) — import type is erased at runtime
 import type { TopDownConsensusSource } from "../../app/web-next/lib/market-sizing-pipeline.ts";
 
-const TEST_DB_PATH = "db/data/test-sizing-matrix-guard.sqlite";
+const TEST_DB_PATH = testDataPath("test-sizing-matrix-guard.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 process.env.CO_NEWBIZ_QUEUE_NO_SPAWN = "1";
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);

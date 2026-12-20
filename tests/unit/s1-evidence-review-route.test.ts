@@ -6,6 +6,7 @@
  * version read as legacy_unknown without rewriting; pending review blocks a
  * rerun from resetting/orphaning the checkpoint; lightweight rerun validation.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -22,7 +23,7 @@ import { getEvidenceReview, upsertEvidenceReview } from "../../app/web-next/lib/
 import type { PublisherSeriesEvidence } from "../../app/web-next/lib/s1-publisher-series.ts";
 
 const PROJECT_ROOT = join(import.meta.dirname, "../..");
-const TEST_DB_PATH = join(PROJECT_ROOT, "db/data/test-s1-evidence-review-routes.sqlite");
+const TEST_DB_PATH = testDataPath("test-s1-evidence-review-routes.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 process.env.CO_NEWBIZ_QUEUE_NO_SPAWN = "1";
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);

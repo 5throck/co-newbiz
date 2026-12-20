@@ -1,11 +1,12 @@
 // PR 16b (part 1) — deterministic residual catalogs and viewer-locale rendering
 // (ADR-0230 / design 2026-12-16-llm-output-locale §8, §12 row 16 follow-up).
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { describe, expect, test, afterAll } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 const ROOT = join(import.meta.dirname, "../..");
-const TEST_DB = join(ROOT, "db/data/test-locale-residual-16b.sqlite");
+const TEST_DB = testDataPath("test-locale-residual-16b.sqlite");
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB + s)) rmSync(TEST_DB + s);
 
 const { runMigrations } = await import("../../db/migrate.ts");

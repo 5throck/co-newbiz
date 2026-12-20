@@ -3,10 +3,11 @@
 // never block; a person's save (verdict_source → human) clears the gap. The gap travels
 // as a machine-readable token `ai_draft_review:<n>` (localized ko/en in the UI layer),
 // and the gate snapshot carries the same count as a display-only section.
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, describe, beforeAll, afterAll } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 
-const TEST_DB_PATH = "db/data/test-ai-draft-verdict-gate-gap.sqlite";
+const TEST_DB_PATH = testDataPath("test-ai-draft-verdict-gate-gap.sqlite");
 process.env.CO_NEWBIZ_LLM_PROVIDER = "none";
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);

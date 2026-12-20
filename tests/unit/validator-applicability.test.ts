@@ -15,6 +15,7 @@
  * pattern) so resolveRoutingVars + the 0013 live index are exercised.
  */
 
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { resetDb, getDb, type getDb as GetDb } from "../../db/client.ts";
@@ -30,7 +31,7 @@ import {
 import { evaluateValidatorCompleteness } from "../../db/lib/validator-completeness.ts";
 import { getLiveClassification } from "../../db/repositories/classification.repository.ts";
 
-const TEST_DB_PATH = "db/data/test-validator-applicability.sqlite";
+const TEST_DB_PATH = testDataPath("test-validator-applicability.sqlite");
 const NOW = "2026-08-23T00:00:00.000Z";
 const FIXED_NOW = new Date(NOW);
 
@@ -43,7 +44,11 @@ let db: Db;
 // included. Expected value = the applicable set under the ACTIVE registry.
 // ---------------------------------------------------------------------------
 
-type Cell = { case_type: "greenfield" | "brownfield"; origin: "internal" | "external" | "hybrid" | "joint"; technology_track: "none" | "rbd" };
+type Cell = {
+  case_type: "greenfield" | "brownfield";
+  origin: "internal" | "external" | "hybrid" | "joint";
+  technology_track: "none" | "rbd";
+};
 
 const CELLS: Cell[] = [
   { case_type: "brownfield", origin: "external", technology_track: "none" }, // 1 — the typical M&A cell
@@ -61,7 +66,15 @@ const CELLS: Cell[] = [
 ];
 
 /** Registry order: six core rows + the non-core contingent-liability row (ADR-0185); certification LAST. */
-const ALL_SIX: MaValidatorKey[] = ["antitrust", "region-labor", "hr-comp", "customer", "incentive", "contingent-liability", "certification"];
+const ALL_SIX: MaValidatorKey[] = [
+  "antitrust",
+  "region-labor",
+  "hr-comp",
+  "customer",
+  "incentive",
+  "contingent-liability",
+  "certification",
+];
 const CORE_SIX: MaValidatorKey[] = ["antitrust", "region-labor", "hr-comp", "customer", "incentive", "certification"];
 
 /** STAGE 2 EXPECTED TABLE — the active ADR-0048 seed vectors, index-aligned with CELLS. */
@@ -118,9 +131,11 @@ describe("12-cell × 6-validator applicability matrix (registry level)", () => {
       for (const row of MA_VALIDATOR_APPLICABILITY) {
         const decision = decisions.get(row.key)!;
         const expectedApplies = EXPECTED_APPLICABLE[i].includes(row.key);
-        expect(
-          { cell: `${cell.case_type}/${cell.origin}/${cell.technology_track}`, key: row.key, applies: decision.applies },
-        ).toEqual({
+        expect({
+          cell: `${cell.case_type}/${cell.origin}/${cell.technology_track}`,
+          key: row.key,
+          applies: decision.applies,
+        }).toEqual({
           cell: `${cell.case_type}/${cell.origin}/${cell.technology_track}`,
           key: row.key,
           applies: expectedApplies,
@@ -148,8 +163,13 @@ describe("12-cell × 6-validator applicability matrix (registry level)", () => {
 
   test("the typical M&A cell (brownfield/external/any track) = ALL SIX — the ADR-0037 default that must survive every edge case", () => {
     for (const track of ["none", "rbd"] as const) {
-      const decisions = resolveValidatorApplicability(cellLookup({ case_type: "brownfield", origin: "external", technology_track: track }), { now: FIXED_NOW });
-      expect([...MA_VALIDATOR_APPLICABILITY].filter((r) => decisions.get(r.key)!.applies).map((r) => r.key)).toEqual([...ALL_SIX]);
+      const decisions = resolveValidatorApplicability(
+        cellLookup({ case_type: "brownfield", origin: "external", technology_track: track }),
+        { now: FIXED_NOW },
+      );
+      expect([...MA_VALIDATOR_APPLICABILITY].filter((r) => decisions.get(r.key)!.applies).map((r) => r.key)).toEqual([
+        ...ALL_SIX,
+      ]);
     }
   });
 });
@@ -170,7 +190,16 @@ describe("engine-level matrix checks (real classification rows)", () => {
   function classifyRaw(pid: string, cell: Partial<Cell>): void {
     db.run(
       "INSERT INTO project_case_classification (id, project_id, case_type, origin, technology_track, classified_by, classified_at, rationale) VALUES (?,?,?,?,?,?,?,?)",
-      [ulid(), pid, cell.case_type ?? "brownfield", cell.origin ?? "external", cell.technology_track ?? "none", "user-001", NOW, "matrix classification"],
+      [
+        ulid(),
+        pid,
+        cell.case_type ?? "brownfield",
+        cell.origin ?? "external",
+        cell.technology_track ?? "none",
+        "user-001",
+        NOW,
+        "matrix classification",
+      ],
     );
   }
 
@@ -199,7 +228,10 @@ describe("engine-level matrix checks (real classification rows)", () => {
 
   test("unclassified project: routing vars missing → fail-closed, all six applicable (no throw)", () => {
     const pid = insertProject();
-    const decisions = resolveValidatorApplicability((varKey) => (varKey === "project.origin" ? { status: "missing" } : undefined), { now: FIXED_NOW });
+    const decisions = resolveValidatorApplicability(
+      (varKey) => (varKey === "project.origin" ? { status: "missing" } : undefined),
+      { now: FIXED_NOW },
+    );
     expect([...MA_VALIDATOR_APPLICABILITY].every((r) => decisions.get(r.key)!.applies)).toBe(true);
     const evaluation = evaluateValidatorCompleteness(pid, null, db, { now: FIXED_NOW });
     expect(evaluation.classification).toBeNull();
