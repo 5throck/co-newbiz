@@ -148,11 +148,11 @@ describe("locale-aware rendering and links", () => {
     expect(wikiHref("Home", "ko")).toBe("/wiki/Home");
   });
 
-  test("alert labels and default full-size label follow the locale catalogs (ja preview falls back to en)", () => {
+  test("alert labels and default full-size label follow the locale catalogs", () => {
     expect(renderWikiMarkdown("> [!NOTE]\n> x\n", { locale: "en" })).toContain(">Note<");
     expect(renderWikiMarkdown("> [!WARNING]\n> x\n", { locale: "en" })).toContain(">Warning<");
     expect(renderWikiMarkdown("> [!NOTE]\n> x\n", { locale: "ko" })).toContain(">노트<");
-    expect(renderWikiMarkdown("> [!NOTE]\n> x\n", { locale: "ja" })).toContain(">Note<");
+    expect(renderWikiMarkdown("> [!NOTE]\n> x\n", { locale: "ja" })).toContain(">ノート<");
     const imgEn = renderWikiMarkdown("![Login](/x.png)", { locale: "en" });
     expect(imgEn).toContain('aria-label="Open full size: Login"');
     const imgKo = renderWikiMarkdown("![로그인](/x.png)", { locale: "ko" });

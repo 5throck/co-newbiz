@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ThemeBootstrap } from "../components/ThemeBootstrap.tsx";
 import type { ReactNode } from "react";
 import { NextIntlClientProvider } from "next-intl";
 import type { CSSProperties } from "react";
@@ -30,11 +31,6 @@ export async function generateMetadata(): Promise<Metadata> {
 // applied inline on <html> from i18n/locales.json: font stack via --font-sans,
 // line-break/word-break per script. Korean keeps its existing keep-all prose rules.
 
-// Pre-paint theme restore: light is the default; a stored dark preference is
-// applied before first paint to avoid a flash. Keep in sync with
-// components/ThemeToggle.tsx ("cn-theme" localStorage key).
-const THEME_INIT = `(function(){try{var t=localStorage.getItem("cn-theme");if(t==="dark"||t==="light"){document.documentElement.dataset.theme=t;}}catch(e){}})();`;
-
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const resolved = await getLocale();
   const locale = isLocale(resolved) ? resolved : defaultLocale;
@@ -49,8 +45,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       suppressHydrationWarning
     >
       <head>
-        {/* biome-ignore lint/security/noDangerouslySetInnerHtml: THEME_INIT is a static module constant with no interpolation or user input */}
-        <script dangerouslySetInnerHTML={{ __html: THEME_INIT }} />
+        <ThemeBootstrap />
       </head>
       <body>
         <NextIntlClientProvider messages={await getMessages()}>
