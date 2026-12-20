@@ -5,10 +5,11 @@
 // GET auth/redaction/coverage, draft country options/coverage/growth proposal
 // (country cagr, region fallback, unresolved regions), domestic KR restriction,
 // and country_tags / market_geography persistence on entry_market_step.
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe, mock } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 
-const TEST_DB_PATH = "db/data/test-s1-s2-consumption.sqlite";
+const TEST_DB_PATH = testDataPath("test-s1-s2-consumption.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 process.env.CO_NEWBIZ_QUEUE_NO_SPAWN = "1";
 const LLM_ENV_KEYS = ["CO_NEWBIZ_LLM_PROVIDER", "CO_NEWBIZ_LLM_API_KEY", "CO_NEWBIZ_LLM_MODEL"] as const;

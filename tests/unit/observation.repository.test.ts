@@ -5,6 +5,7 @@
  * not a mock DB layer, so the actual SQL and constraints are exercised.
  */
 
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { resetDb, getDb } from "../../db/client.ts";
@@ -12,7 +13,7 @@ import { runMigrations } from "../../db/migrate.ts";
 import { ulid } from "../../db/lib/ulid.ts";
 import { ensureFresh, type Fetcher } from "../../db/repositories/observation.repository.ts";
 
-const TEST_DB_PATH = "db/data/test-observation-repository.sqlite";
+const TEST_DB_PATH = testDataPath("test-observation-repository.sqlite");
 let sourceId: string;
 let unitId: string;
 let periodId: string;
@@ -43,7 +44,7 @@ beforeAll(() => {
   periodId = ulid();
   db.run(
     "INSERT INTO md_period (id, period_type, start_date, end_date, fiscal_year, created_at) VALUES (?,?,?,?,?,?)",
-    [periodId, "month", "2026-08-01", "2026-08-31", 2026, now]
+    [periodId, "month", "2026-08-01", "2026-08-31", 2026, now],
   );
 });
 
@@ -119,7 +120,9 @@ test("every insert (new and revised) is logged to data_change_log", async () => 
     // change_type tiebreak: both rows can land in the same millisecond, and a
     // bare ORDER BY detected_at is unstable on ties ('new' < 'revised' keeps
     // insertion order deterministic without relying on rowid).
-    .query("SELECT change_type, old_value, new_value FROM data_change_log WHERE series_id = ? ORDER BY detected_at, change_type")
+    .query(
+      "SELECT change_type, old_value, new_value FROM data_change_log WHERE series_id = ? ORDER BY detected_at, change_type",
+    )
     .all("SERIES-A") as { change_type: string; old_value: number | null; new_value: number }[];
 
   expect(changes).toHaveLength(2);

@@ -2,13 +2,14 @@
 /**
  * POST /api/projects/:id/value-chain-links with the optional Idempotency-Key
  * header (ADR-0209, design 2026-12-09-server-side-idempotency-design D4/D8)
- * against the REAL route handler and a scratch SQLite file (db/data/test-*.sqlite,
+ * against the REAL route handler and a scratch SQLite file (worker temporary directory,
  * never the dev database).
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 
-const TEST_DB_PATH = "db/data/test-value-chain-links-idempotency-route.sqlite";
+const TEST_DB_PATH = testDataPath("test-value-chain-links-idempotency-route.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
 
@@ -82,19 +83,41 @@ beforeAll(async () => {
   for (let i = 0; i < 8; i++) {
     const id = ulid();
     IND.push(id);
-    db.run("INSERT INTO md_industry (id, ksic_code, name_ko, name_en, created_at) VALUES (?,?,?,?,?)", [id, `12${String(i).padStart(3, "0")}`, `산업 ${i}`, `Industry ${i}`, NOW]);
+    db.run("INSERT INTO md_industry (id, ksic_code, name_ko, name_en, created_at) VALUES (?,?,?,?,?)", [
+      id,
+      `12${String(i).padStart(3, "0")}`,
+      `산업 ${i}`,
+      `Industry ${i}`,
+      NOW,
+    ]);
   }
   const opp = ulid();
-  db.run("INSERT INTO opportunity (id, name, market_scope, status, created_by, created_at) VALUES (?,?,?,?,?,?)", [opp, "idem 기회", "테스트 산업", "selected", A, NOW]);
-  db.run("INSERT INTO route_decision (id, opportunity_id, track, rationale, decided_by, decided_at, is_current) VALUES (?,?,?,?,?,?,1)", [ulid(), opp, "greenfield", "test", A, NOW]);
+  db.run("INSERT INTO opportunity (id, name, market_scope, status, created_by, created_at) VALUES (?,?,?,?,?,?)", [
+    opp,
+    "idem 기회",
+    "테스트 산업",
+    "selected",
+    A,
+    NOW,
+  ]);
+  db.run(
+    "INSERT INTO route_decision (id, opportunity_id, track, rationale, decided_by, decided_at, is_current) VALUES (?,?,?,?,?,?,1)",
+    [ulid(), opp, "greenfield", "test", A, NOW],
+  );
   db.run(
     `INSERT INTO greenfield_assessment (id, opportunity_id, entry_strategy, alternatives_considered, rationale, created_by, created_at, updated_at)
      VALUES (?,?,?,?,?,?,?,?)`,
     [ulid(), opp, "직접 진출", "M&A 대안 검토", "test", A, NOW, NOW],
   );
-  db.run("UPDATE opportunity SET capability_gap_json = ? WHERE id = ?", [JSON.stringify({ rows: [{ id: "gap-1", capability: "g1", resolution: "hire" }], updatedAt: NOW }), opp]);
+  db.run("UPDATE opportunity SET capability_gap_json = ? WHERE id = ?", [
+    JSON.stringify({ rows: [{ id: "gap-1", capability: "g1", resolution: "hire" }], updatedAt: NOW }),
+    opp,
+  ]);
   for (const gate of ["screening", "pre_fs"]) {
-    db.run("INSERT INTO gate_decision (id, entity_type, entity_id, gate, decision, rationale, decided_by, decided_at) VALUES (?,?,?,?,?,?,?,?)", [ulid(), "opportunity", opp, gate, "go", "test", A, NOW]);
+    db.run(
+      "INSERT INTO gate_decision (id, entity_type, entity_id, gate, decision, rationale, decided_by, decided_at) VALUES (?,?,?,?,?,?,?,?)",
+      [ulid(), "opportunity", opp, gate, "go", "test", A, NOW],
+    );
   }
   projectId = promoteOpportunity(opp, { promotedBy: A, needToKnowBasis: "idempotency route test" }).project.id;
   for (const user of [B, VIEWER]) {
@@ -125,7 +148,14 @@ describe("replay", () => {
     expect(secondBody.meta.link_id).toBe(firstBody.data.link.id);
     expect(secondBody.data.link).toEqual(firstBody.data.link);
     expect(firstBody.meta.idempotent_replay).toBeUndefined();
-    expect(count("SELECT COUNT(*) c FROM value_chain_link WHERE project_id = ? AND from_industry_id = ? AND to_industry_id = ?", projectId, IND[0], IND[1])).toBe(1);
+    expect(
+      count(
+        "SELECT COUNT(*) c FROM value_chain_link WHERE project_id = ? AND from_industry_id = ? AND to_industry_id = ?",
+        projectId,
+        IND[0],
+        IND[1],
+      ),
+    ).toBe(1);
     expect(auditRows()).toBe(auditBefore + 1);
   });
 
@@ -182,7 +212,9 @@ describe("key misuse and malformed keys", () => {
 describe("duplicate edge (with or without a key)", () => {
   test("no key, edge exists: 409 duplicate_link with existing_link_id, nothing written", async () => {
     expect((await post(linkBody(4, 5), cookieA)).status).toBe(201);
-    const existing = db.query("SELECT id FROM value_chain_link WHERE project_id = ? AND from_industry_id = ? AND to_industry_id = ?").get(projectId, IND[4], IND[5]) as { id: string };
+    const existing = db
+      .query("SELECT id FROM value_chain_link WHERE project_id = ? AND from_industry_id = ? AND to_industry_id = ?")
+      .get(projectId, IND[4], IND[5]) as { id: string };
     const rows = linkRows();
     const audit = auditRows();
     const res = await post(linkBody(4, 5, { elasticity: 0.9 }), cookieA);
@@ -215,7 +247,9 @@ describe("scope per user", () => {
     expect((await post(linkBody(6, 7), cookieA, k)).status).toBe(201);
     const res = await post(linkBody(1, 4), cookieB, k);
     expect(res.status).toBe(201);
-    const stored = db.query("SELECT actor_user_id FROM request_idempotency WHERE idem_key = ? ORDER BY actor_user_id").all(k) as { actor_user_id: string }[];
+    const stored = db
+      .query("SELECT actor_user_id FROM request_idempotency WHERE idem_key = ? ORDER BY actor_user_id")
+      .all(k) as { actor_user_id: string }[];
     expect(stored.map((r) => r.actor_user_id)).toEqual([A, B]);
     // and B's replay returns B's row, never A's
     const replay = await post(linkBody(1, 4), cookieB, k);
@@ -244,7 +278,11 @@ describe("authentication, CSRF, scope, role and membership run before any replay
   });
 
   test("anonymous: 401", async () => {
-    const res = await nextRequest(path(), { method: "POST", headers: { "Idempotency-Key": key() }, body: JSON.stringify(linkBody(0, 5)) });
+    const res = await nextRequest(path(), {
+      method: "POST",
+      headers: { "Idempotency-Key": key() },
+      body: JSON.stringify(linkBody(0, 5)),
+    });
     expect(res.status).toBe(401);
   });
 
@@ -275,7 +313,11 @@ describe("authentication, CSRF, scope, role and membership run before any replay
   test("a member who lost membership gets 404, not a replay of the earlier result", async () => {
     const k = key();
     expect((await post(linkBody(3, 5), cookieB, k)).status).toBe(201);
-    db.run("UPDATE project_member SET revoked_at = ? WHERE project_id = ? AND user_id = ?", [new Date().toISOString(), projectId, B]);
+    db.run("UPDATE project_member SET revoked_at = ? WHERE project_id = ? AND user_id = ?", [
+      new Date().toISOString(),
+      projectId,
+      B,
+    ]);
     try {
       const res = await post(linkBody(3, 5), cookieB, k);
       expect(res.status).toBe(404);
@@ -316,7 +358,10 @@ describe("resource gone and expiry", () => {
   test("expiry is 24 hours after the first request", async () => {
     const k = key();
     expect((await post(linkBody(1, 7), cookieA, k)).status).toBe(201);
-    const row = db.query("SELECT created_at, expires_at FROM request_idempotency WHERE idem_key = ?").get(k) as { created_at: string; expires_at: string };
+    const row = db.query("SELECT created_at, expires_at FROM request_idempotency WHERE idem_key = ?").get(k) as {
+      created_at: string;
+      expires_at: string;
+    };
     expect(Date.parse(row.expires_at) - Date.parse(row.created_at)).toBe(24 * 60 * 60 * 1000);
   });
 });

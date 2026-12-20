@@ -1,13 +1,14 @@
 // @version 1.0.0
 /**
  * revise / retire routes for value-chain links (ADR-0210, design 2026-12-09-value-chain-link-supersede-design 4)
- * against the REAL route handler and a scratch SQLite file (db/data/test-*.sqlite,
+ * against the REAL route handler and a scratch SQLite file (worker temporary directory,
  * never the dev database).
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 
-const TEST_DB_PATH = "db/data/test-value-chain-links-supersede-route.sqlite";
+const TEST_DB_PATH = testDataPath("test-value-chain-links-supersede-route.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
 
@@ -81,19 +82,41 @@ beforeAll(async () => {
   for (let i = 0; i < 8; i++) {
     const id = ulid();
     IND.push(id);
-    db.run("INSERT INTO md_industry (id, ksic_code, name_ko, name_en, created_at) VALUES (?,?,?,?,?)", [id, `12${String(i).padStart(3, "0")}`, `산업 ${i}`, `Industry ${i}`, NOW]);
+    db.run("INSERT INTO md_industry (id, ksic_code, name_ko, name_en, created_at) VALUES (?,?,?,?,?)", [
+      id,
+      `12${String(i).padStart(3, "0")}`,
+      `산업 ${i}`,
+      `Industry ${i}`,
+      NOW,
+    ]);
   }
   const opp = ulid();
-  db.run("INSERT INTO opportunity (id, name, market_scope, status, created_by, created_at) VALUES (?,?,?,?,?,?)", [opp, "idem 기회", "테스트 산업", "selected", A, NOW]);
-  db.run("INSERT INTO route_decision (id, opportunity_id, track, rationale, decided_by, decided_at, is_current) VALUES (?,?,?,?,?,?,1)", [ulid(), opp, "greenfield", "test", A, NOW]);
+  db.run("INSERT INTO opportunity (id, name, market_scope, status, created_by, created_at) VALUES (?,?,?,?,?,?)", [
+    opp,
+    "idem 기회",
+    "테스트 산업",
+    "selected",
+    A,
+    NOW,
+  ]);
+  db.run(
+    "INSERT INTO route_decision (id, opportunity_id, track, rationale, decided_by, decided_at, is_current) VALUES (?,?,?,?,?,?,1)",
+    [ulid(), opp, "greenfield", "test", A, NOW],
+  );
   db.run(
     `INSERT INTO greenfield_assessment (id, opportunity_id, entry_strategy, alternatives_considered, rationale, created_by, created_at, updated_at)
      VALUES (?,?,?,?,?,?,?,?)`,
     [ulid(), opp, "직접 진출", "M&A 대안 검토", "test", A, NOW, NOW],
   );
-  db.run("UPDATE opportunity SET capability_gap_json = ? WHERE id = ?", [JSON.stringify({ rows: [{ id: "gap-1", capability: "g1", resolution: "hire" }], updatedAt: NOW }), opp]);
+  db.run("UPDATE opportunity SET capability_gap_json = ? WHERE id = ?", [
+    JSON.stringify({ rows: [{ id: "gap-1", capability: "g1", resolution: "hire" }], updatedAt: NOW }),
+    opp,
+  ]);
   for (const gate of ["screening", "pre_fs"]) {
-    db.run("INSERT INTO gate_decision (id, entity_type, entity_id, gate, decision, rationale, decided_by, decided_at) VALUES (?,?,?,?,?,?,?,?)", [ulid(), "opportunity", opp, gate, "go", "test", A, NOW]);
+    db.run(
+      "INSERT INTO gate_decision (id, entity_type, entity_id, gate, decision, rationale, decided_by, decided_at) VALUES (?,?,?,?,?,?,?,?)",
+      [ulid(), "opportunity", opp, gate, "go", "test", A, NOW],
+    );
   }
   projectId = promoteOpportunity(opp, { promotedBy: A, needToKnowBasis: "idempotency route test" }).project.id;
   for (const user of [B, VIEWER]) {
@@ -109,14 +132,24 @@ afterAll(() => {
   for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
 });
 
-
 const base = () => `/api/projects/${projectId}/value-chain-links`;
 async function create(from: number, to: number): Promise<string> {
-  const res = await nextRequest(base(), { method: "POST", headers: { cookie: cookieA }, body: JSON.stringify(linkBody(from, to)) });
+  const res = await nextRequest(base(), {
+    method: "POST",
+    headers: { cookie: cookieA },
+    body: JSON.stringify(linkBody(from, to)),
+  });
   expect(res.status).toBe(201);
   return (await res.json()).data.link.id;
 }
-const revise = (linkId: string, body: unknown, cookie = cookieA, idemKey?: string, pid = projectId, extra: Record<string, string> = {}) =>
+const revise = (
+  linkId: string,
+  body: unknown,
+  cookie = cookieA,
+  idemKey?: string,
+  pid = projectId,
+  extra: Record<string, string> = {},
+) =>
   nextRequest(`/api/projects/${pid}/value-chain-links/${linkId}/revisions`, {
     method: "POST",
     headers: { cookie, ...extra, ...(idemKey ? { "Idempotency-Key": idemKey } : {}) },
@@ -128,7 +161,12 @@ const retire = (linkId: string, body: unknown, cookie = cookieA, idemKey?: strin
     headers: { cookie, ...(idemKey ? { "Idempotency-Key": idemKey } : {}) },
     body: JSON.stringify(body),
   });
-const rev = (extra: Record<string, unknown> = {}) => ({ direction: "downstream", elasticity: 0.9, reason: "new regression", ...extra });
+const rev = (extra: Record<string, unknown> = {}) => ({
+  direction: "downstream",
+  elasticity: 0.9,
+  reason: "new regression",
+  ...extra,
+});
 const audits = (action: string) => count("SELECT COUNT(*) c FROM audit_log WHERE action = ?", action);
 
 describe("revise", () => {
@@ -142,7 +180,14 @@ describe("revise", () => {
     expect(j.meta.superseded_link_id).toBe(old);
     expect(audits("value_chain_link_revise")).toBe(before + 1);
     const live = (await (await nextRequest(base(), { headers: { cookie: cookieA } })).json()).data.links;
-    expect(live.filter((l: { from_industry_id: string; to_industry_id: string }) => l.from_industry_id === IND[0] && l.to_industry_id === IND[1]).map((l: { id: string }) => l.id)).toEqual([j.data.link.id]);
+    expect(
+      live
+        .filter(
+          (l: { from_industry_id: string; to_industry_id: string }) =>
+            l.from_industry_id === IND[0] && l.to_industry_id === IND[1],
+        )
+        .map((l: { id: string }) => l.id),
+    ).toEqual([j.data.link.id]);
     const hist = (await (await nextRequest(`${base()}?history=1`, { headers: { cookie: cookieA } })).json()).data.links;
     expect(hist.map((l: { id: string }) => l.id)).toContain(old);
   });
@@ -209,7 +254,9 @@ describe("revise", () => {
       body: JSON.stringify(rev()),
     });
     expect(bearer.status).toBe(403);
-    const csrf = await revise(old, rev(), `${cookieA}; co_newbiz_csrf=aaa`, undefined, projectId, { "x-csrf-token": "bbb" });
+    const csrf = await revise(old, rev(), `${cookieA}; co_newbiz_csrf=aaa`, undefined, projectId, {
+      "x-csrf-token": "bbb",
+    });
     expect(csrf.status).toBe(403);
     expect((await csrf.json()).error.code).toBe("csrf_token_mismatch");
   });

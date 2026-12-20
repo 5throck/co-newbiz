@@ -26,12 +26,13 @@
  * Covered against the real Route Handlers via nextRequest() on a scratch SQLite (never the dev
  * 7748 or prod 7749 DB), admin-only with 403 for analyst/viewer.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 const PROJECT_ROOT = join(import.meta.dirname, "../..");
-const TEST_DB_PATH = join(PROJECT_ROOT, "db/data/test-schedule-jobs-api.sqlite");
+const TEST_DB_PATH = testDataPath("test-schedule-jobs-api.sqlite");
 process.env.CO_NEWBIZ_LLM_PROVIDER = "none";
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 

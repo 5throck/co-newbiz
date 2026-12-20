@@ -5,10 +5,11 @@
  * audit on POST .../wacc. Real route handlers + scratch SQLite; the registry is
  * the shipped region-profiles/KR.yaml (read-only).
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, afterEach, describe, setSystemTime } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 
-const TEST_DB_PATH = "db/data/test-wacc-erp-reference.sqlite";
+const TEST_DB_PATH = testDataPath("test-wacc-erp-reference.sqlite");
 const ENV_ORIGINALS: Record<string, string | undefined> = { CO_NEWBIZ_DB_PATH: process.env.CO_NEWBIZ_DB_PATH };
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);

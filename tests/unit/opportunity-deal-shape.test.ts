@@ -11,13 +11,14 @@
  * track) has its own describe; the other REST/MCP tests stub the process-engine reader (a seeded S1-S6 chain is not
  * their subject) and the guard tests use the real engine for the refusals.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, afterEach, describe } from "bun:test";
 import { Database } from "bun:sqlite";
 import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 const PROJECT_ROOT = join(import.meta.dirname, "../..");
-const TEST_DB_PATH = join(PROJECT_ROOT, "db/data/test-opportunity-deal-shape.sqlite");
+const TEST_DB_PATH = testDataPath("test-opportunity-deal-shape.sqlite");
 process.env.CO_NEWBIZ_LLM_PROVIDER = "none";
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);

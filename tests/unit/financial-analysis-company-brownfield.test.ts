@@ -7,11 +7,12 @@
  * Static assertions pin the panel: the brownfield branch hides the free
  * link/change section and points at the S8 targets tab instead.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
-const TEST_DB_PATH = "db/data/test-financial-analysis-company-brownfield.sqlite";
+const TEST_DB_PATH = testDataPath("test-financial-analysis-company-brownfield.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
 

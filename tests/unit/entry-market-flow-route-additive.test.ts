@@ -5,13 +5,14 @@
  * scope_unit_basis / legacy_anchor ride the 200 payload AND the not-linked
  * 409 body's data (error unchanged). ASCII-only source (Korean via \u).
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { Database } from "bun:sqlite";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 const PROJECT_ROOT = join(import.meta.dirname, "../..");
-const TEST_DB_PATH = join(PROJECT_ROOT, "db/data/test-em-flow-route.sqlite");
+const TEST_DB_PATH = testDataPath("test-em-flow-route.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
 

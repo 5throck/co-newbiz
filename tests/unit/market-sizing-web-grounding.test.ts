@@ -14,6 +14,7 @@
  * SQLite, driven by the same stubbed LLM seam and the network-free
  * web-research override as sizing-matrix-guard.test.ts.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, describe, afterAll, beforeEach, mock } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { proseKo, proseListKo, summaryKo, pendingKo } from "./helpers/prose-render.ts";
@@ -33,7 +34,7 @@ import {
 import { storedAnchorEvidenceLabel } from "../../app/web-next/lib/anchor-source-evidence.ts";
 
 const combinedSummary = (s: any): string => summaryKo(s);
-const TEST_DB_PATH = "db/data/test-sizing-web-grounding.sqlite";
+const TEST_DB_PATH = testDataPath("test-sizing-web-grounding.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 process.env.CO_NEWBIZ_QUEUE_NO_SPAWN = "1";
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);

@@ -11,6 +11,9 @@ db/*.sqlite*
 db/**/*.db*
 db/**/*.sqlite*
 db/data/**
+!db/data/base-rates/
+db/data/base-rates/**
+!db/data/base-rates/2026-10-28-initial-public.json
 db/backups/**
 db/archive/**
 db/dev.db

@@ -6,10 +6,11 @@
  * directly rather than spawning the CLI process.
  */
 
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 
-const TEST_DB_PATH = "db/data/test-model-cli.sqlite";
+const TEST_DB_PATH = testDataPath("test-model-cli.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
@@ -42,10 +43,7 @@ afterAll(async () => {
 });
 
 test("model creates a versioned run from --set pairs, diff bridges the two runs", () => {
-  const v1 = runModelCreate(
-    { projectId, label: "v1 Pre-FS", setPairs: ["wacc=0.08", "growth=0.03"] },
-    TEST_DB_PATH,
-  );
+  const v1 = runModelCreate({ projectId, label: "v1 Pre-FS", setPairs: ["wacc=0.08", "growth=0.03"] }, TEST_DB_PATH);
   expect(v1.label).toBe("v1 Pre-FS");
   expect(v1.run_id).toMatch(/^[0-9A-HJKMNP-TV-Z]{26}$/); // ULID (db/lib/ulid.ts)
   expect(v1.input_count).toBe(2);

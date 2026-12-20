@@ -5,12 +5,13 @@
  * fallback, prompt threading into round 2+, and the human agenda edit on
  * the hybrid advance route (decision 3).
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { describe, test, expect, beforeAll, afterAll, afterEach, mock } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 const PROJECT_ROOT = join(import.meta.dirname, "../..");
-const TEST_DB_PATH = join(PROJECT_ROOT, "db/data/test-committee-agenda.sqlite");
+const TEST_DB_PATH = testDataPath("test-committee-agenda.sqlite");
 // Coverage runs share one process across files: capture and restore every
 // env var and module mock this suite touches (see committee-minutes.test.ts).
 const PREV_ENV: Record<string, string | undefined> = {};

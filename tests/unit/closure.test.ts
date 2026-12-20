@@ -1,8 +1,9 @@
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { existsSync, rmSync } from "node:fs";
 
 // ADR-0152 (Wave F PR F-1) — typed, precondition-enforced closure.
-const TEST_DB_PATH = "db/data/test-closure.sqlite";
+const TEST_DB_PATH = testDataPath("test-closure.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
 

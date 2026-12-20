@@ -7,6 +7,7 @@
  *   3. explicit CORS allowlist for public OAuth endpoints
  *   4. next.config.ts images.unoptimized / poweredByHeader
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -648,7 +649,7 @@ describe("explicit CORS allowlist", () => {
 
 // ── 3b. CORS wiring on the real DB-backed OAuth routes ───────────────────
 
-const ROUTE_TEST_DB_PATH = join(import.meta.dirname, "..", "..", "db/data/test-web-assessment-residual-cors.sqlite");
+const ROUTE_TEST_DB_PATH = testDataPath("test-web-assessment-residual-cors.sqlite");
 
 describe("public OAuth route handlers wire the CORS allowlist", () => {
   const PUBLIC_ORIGIN = "https://newbiz.example";

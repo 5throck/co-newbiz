@@ -14,6 +14,7 @@
  * the module-level throttle map shared across the bun test process is not
  * polluted for other suites.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -28,7 +29,7 @@ import {
 import { clearTrustedEdge, declareTrustedEdge, edgeHeaders } from "./helpers/edge-identity.ts";
 
 const PROJECT_ROOT = join(import.meta.dirname, "../..");
-const TEST_DB_PATH = join(PROJECT_ROOT, "db/data/test-login-throttle.sqlite");
+const TEST_DB_PATH = testDataPath("test-login-throttle.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
 
@@ -73,9 +74,7 @@ describe("trustedLoginAddress — trusted identity keying", () => {
 
   test("spoof attempt: a forged X-Forwarded-For never changes the bucket", () => {
     withCloudflare(() => {
-      const a = trustedLoginAddress(
-        reqWith({ "cf-connecting-ip": "203.0.113.7", "x-forwarded-for": "fake.example" }),
-      );
+      const a = trustedLoginAddress(reqWith({ "cf-connecting-ip": "203.0.113.7", "x-forwarded-for": "fake.example" }));
       const b = trustedLoginAddress(
         reqWith({ "cf-connecting-ip": "203.0.113.7", "x-forwarded-for": "another.fake, 1.2.3.4" }),
       );
@@ -176,7 +175,12 @@ describe("route-level: POST /api/auth/login throttle regression", () => {
     nextRequest("/api/auth/login", {
       method: "POST",
       body: JSON.stringify({ userId: user, password: "definitely-wrong-pw" }),
-      headers: { "content-type": "application/json", "cf-connecting-ip": cf, "x-forwarded-for": xff, ...edgeHeaders({}) },
+      headers: {
+        "content-type": "application/json",
+        "cf-connecting-ip": cf,
+        "x-forwarded-for": xff,
+        ...edgeHeaders({}),
+      },
     });
 
   test(`${LOGIN_MAX_FAILURES} failures across DIFFERENT spoofed XFF values → 429`, async () => {

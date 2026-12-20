@@ -9,10 +9,11 @@
  * greenfield/unresolvable resolveTrack carrier on PUT with 409 and stays open
  * on GET (read-only evidence).
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 
-const TEST_DB_PATH = "db/data/test-brownfield-route-track-guard.sqlite";
+const TEST_DB_PATH = testDataPath("test-brownfield-route-track-guard.sqlite");
 process.env.CO_NEWBIZ_LLM_PROVIDER = "none";
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
@@ -34,27 +35,65 @@ let cookie = "";
 const errCode = async (res: Response) => ((await res.json()) as { error: { code: string } }).error.code;
 
 const postEvalCriterion = (oppId: string) =>
-  nextRequest(`/api/brownfield/${oppId}/eval-criteria`, { method: "POST", headers: { cookie }, body: JSON.stringify({ category: "financial", label: "가드 테스트 항목", description: "T-038" }) });
+  nextRequest(`/api/brownfield/${oppId}/eval-criteria`, {
+    method: "POST",
+    headers: { cookie },
+    body: JSON.stringify({ category: "financial", label: "가드 테스트 항목", description: "T-038" }),
+  });
 const postTarget = (oppId: string) =>
-  nextRequest(`/api/brownfield/${oppId}/targets`, { method: "POST", headers: { cookie }, body: JSON.stringify({ company_name: "가드테스트 대상" }) });
+  nextRequest(`/api/brownfield/${oppId}/targets`, {
+    method: "POST",
+    headers: { cookie },
+    body: JSON.stringify({ company_name: "가드테스트 대상" }),
+  });
 const postTargetProposal = (oppId: string) =>
-  nextRequest(`/api/brownfield/${oppId}/target-proposals`, { method: "POST", headers: { cookie }, body: JSON.stringify({ company_name: "가드테스트 제안", discovery_source: "manual" }) });
+  nextRequest(`/api/brownfield/${oppId}/target-proposals`, {
+    method: "POST",
+    headers: { cookie },
+    body: JSON.stringify({ company_name: "가드테스트 제안", discovery_source: "manual" }),
+  });
 const postUniverseDraft = (oppId: string) =>
-  nextRequest(`/api/brownfield/${oppId}/universe-criteria-draft`, { method: "POST", headers: { cookie }, body: JSON.stringify({}) });
+  nextRequest(`/api/brownfield/${oppId}/universe-criteria-draft`, {
+    method: "POST",
+    headers: { cookie },
+    body: JSON.stringify({}),
+  });
 const postSimulation = (oppId: string) =>
-  nextRequest(`/api/greenfield/${oppId}/investment-simulation`, { method: "POST", headers: { cookie }, body: JSON.stringify({ envelope_krw_m: 500, draws: 100 }) });
+  nextRequest(`/api/greenfield/${oppId}/investment-simulation`, {
+    method: "POST",
+    headers: { cookie },
+    body: JSON.stringify({ envelope_krw_m: 500, draws: 100 }),
+  });
 
-const criteriaCount = (oppId: string) => (db.query("SELECT COUNT(*) n FROM brownfield_eval_criterion WHERE opportunity_id = ?").get(oppId) as { n: number }).n;
-const targetsCount = (oppId: string) => (db.query("SELECT COUNT(*) n FROM brownfield_target WHERE opportunity_id = ?").get(oppId) as { n: number }).n;
-const runsCount = (oppId: string) => (db.query("SELECT COUNT(*) n FROM investment_simulation_run WHERE opportunity_id = ?").get(oppId) as { n: number }).n;
-const draftAuditsOf = (oppId: string) => (db.query("SELECT COUNT(*) n FROM audit_log WHERE action = 'universe_criteria.draft' AND target = ?").get(oppId) as { n: number }).n;
+const criteriaCount = (oppId: string) =>
+  (db.query("SELECT COUNT(*) n FROM brownfield_eval_criterion WHERE opportunity_id = ?").get(oppId) as { n: number }).n;
+const targetsCount = (oppId: string) =>
+  (db.query("SELECT COUNT(*) n FROM brownfield_target WHERE opportunity_id = ?").get(oppId) as { n: number }).n;
+const runsCount = (oppId: string) =>
+  (db.query("SELECT COUNT(*) n FROM investment_simulation_run WHERE opportunity_id = ?").get(oppId) as { n: number }).n;
+const draftAuditsOf = (oppId: string) =>
+  (
+    db.query("SELECT COUNT(*) n FROM audit_log WHERE action = 'universe_criteria.draft' AND target = ?").get(oppId) as {
+      n: number;
+    }
+  ).n;
 
 /** Opportunity carrier with an optional CURRENT route decision (the T-007 seedOpp shape). */
 function seedOpp(track: "greenfield" | "brownfield" | null): string {
   const id = ulid();
-  db.run("INSERT INTO opportunity (id, name, market_scope, status, created_by, created_at) VALUES (?,?,?,?,?,?)", [id, `bf-track ${id.slice(-6)}`, "산업", "selected", ANALYST, NOW]);
+  db.run("INSERT INTO opportunity (id, name, market_scope, status, created_by, created_at) VALUES (?,?,?,?,?,?)", [
+    id,
+    `bf-track ${id.slice(-6)}`,
+    "산업",
+    "selected",
+    ANALYST,
+    NOW,
+  ]);
   if (track) {
-    db.run("INSERT INTO route_decision (id, opportunity_id, track, rationale, decided_by, decided_at, is_current) VALUES (?,?,?,?,?,?,1)", [ulid(), id, track, "test", ANALYST, NOW]);
+    db.run(
+      "INSERT INTO route_decision (id, opportunity_id, track, rationale, decided_by, decided_at, is_current) VALUES (?,?,?,?,?,?,1)",
+      [ulid(), id, track, "test", ANALYST, NOW],
+    );
   }
   return id;
 }
@@ -65,20 +104,46 @@ function seedProject(track: "greenfield" | "brownfield" | null): { projectId: st
   const opp = ulid();
   db.run(
     "INSERT INTO opportunity (id, name, market_scope, status, created_by, created_at, capability_gap_json) VALUES (?,?,?,?,?,?,?)",
-    [opp, `bf-track proj ${opp.slice(-6)}`, "산업", "selected", ANALYST, NOW, JSON.stringify({ rows: [{ id: "cap-1", capability: "생산 공정 운영", source: "manual" }] })],
+    [
+      opp,
+      `bf-track proj ${opp.slice(-6)}`,
+      "산업",
+      "selected",
+      ANALYST,
+      NOW,
+      JSON.stringify({ rows: [{ id: "cap-1", capability: "생산 공정 운영", source: "manual" }] }),
+    ],
   );
   if (track) {
-    db.run("INSERT INTO route_decision (id, opportunity_id, track, rationale, decided_by, decided_at, is_current) VALUES (?,?,?,?,?,?,1)", [ulid(), opp, track, "test", ANALYST, NOW]);
+    db.run(
+      "INSERT INTO route_decision (id, opportunity_id, track, rationale, decided_by, decided_at, is_current) VALUES (?,?,?,?,?,?,1)",
+      [ulid(), opp, track, "test", ANALYST, NOW],
+    );
   }
   const id = ulid();
-  db.run("INSERT INTO md_project (id, project_no, created_at, source_opportunity_id, track, origin) VALUES (?,?,?,?,?,?)", [id, `BF-${id.slice(-8)}`, NOW, opp, track, null]);
-  db.run("INSERT INTO project_member (project_id, user_id, project_role, granted_by, granted_at, need_to_know_basis) VALUES (?,?,?,?,?,?)", [id, ANALYST, "lead", "root", NOW, "test"]);
+  db.run(
+    "INSERT INTO md_project (id, project_no, created_at, source_opportunity_id, track, origin) VALUES (?,?,?,?,?,?)",
+    [id, `BF-${id.slice(-8)}`, NOW, opp, track, null],
+  );
+  db.run(
+    "INSERT INTO project_member (project_id, user_id, project_role, granted_by, granted_at, need_to_know_basis) VALUES (?,?,?,?,?,?)",
+    [id, ANALYST, "lead", "root", NOW, "test"],
+  );
   return { projectId: id, oppId: opp };
 }
 
 /** A saved S5 plan (one manual capex line) so the simulation has something to run. */
 function seedS5Plan(oppId: string): void {
-  const lines = [{ line: "설비 투자", category: "capex", amount: 1200, amountUnit: "krw_m", amountUnitConfirmed: true, amountKrwM: 1200 }];
+  const lines = [
+    {
+      line: "설비 투자",
+      category: "capex",
+      amount: 1200,
+      amountUnit: "krw_m",
+      amountUnitConfirmed: true,
+      amountKrwM: 1200,
+    },
+  ];
   db.run(
     "INSERT INTO greenfield_assessment (id, opportunity_id, entry_strategy, alternatives_considered, business_case_lines_json, rationale, created_by, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?)",
     [ulid(), oppId, null, null, JSON.stringify(lines), null, ANALYST, NOW, NOW],
@@ -89,7 +154,10 @@ beforeAll(async () => {
   await createUser(db, { userId: ANALYST, role: "analyst", password: "pw-bf-track-1234", createdBy: "test", now: NOW });
   approveUser(db, { userId: ANALYST, approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0");
-  const res = await nextRequest("/api/auth/login", { method: "POST", body: JSON.stringify({ userId: ANALYST, password: "pw-bf-track-1234" }) });
+  const res = await nextRequest("/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ userId: ANALYST, password: "pw-bf-track-1234" }),
+  });
   cookie = (res.headers.getSetCookie()[0] ?? "").split(";")[0];
 });
 
@@ -182,9 +250,17 @@ describe("POST /api/greenfield/[oppId]/investment-simulation — brownfield carr
 
 describe("PUT /api/projects/[id]/capability-dd — brownfield-only via resolveTrack", () => {
   const putVerdict = (projectId: string) =>
-    nextRequest(`/api/projects/${projectId}/capability-dd`, { method: "PUT", headers: { cookie }, body: JSON.stringify({ row_id: "cap-1", coverage: "resolved", note: "대상이 보유" }) });
+    nextRequest(`/api/projects/${projectId}/capability-dd`, {
+      method: "PUT",
+      headers: { cookie },
+      body: JSON.stringify({ row_id: "cap-1", coverage: "resolved", note: "대상이 보유" }),
+    });
   const verdictsJson = (oppId: string) =>
-    (db.query("SELECT capability_dd_verdicts_json AS j FROM opportunity WHERE id = ?").get(oppId) as { j: string | null }).j;
+    (
+      db.query("SELECT capability_dd_verdicts_json AS j FROM opportunity WHERE id = ?").get(oppId) as {
+        j: string | null;
+      }
+    ).j;
 
   test("greenfield-classified project -> 409 not_applicable_track with nothing stored; GET stays open", async () => {
     const { projectId, oppId } = seedProject("greenfield");
@@ -218,7 +294,10 @@ describe("post-promotion Short List freeze (T-20261022-039)", () => {
   /** Simulate promotion: a real md_project row (opportunity.project_id is an FK). */
   function promote(oppId: string): string {
     const pid = ulid();
-    db.run("INSERT INTO md_project (id, project_no, created_at, source_opportunity_id, track, origin) VALUES (?,?,?,?,?,?)", [pid, `BF-${pid.slice(-8)}`, NOW, oppId, "brownfield", null]);
+    db.run(
+      "INSERT INTO md_project (id, project_no, created_at, source_opportunity_id, track, origin) VALUES (?,?,?,?,?,?)",
+      [pid, `BF-${pid.slice(-8)}`, NOW, oppId, "brownfield", null],
+    );
     db.run("UPDATE opportunity SET project_id = ? WHERE id = ?", [pid, oppId]);
     return pid;
   }
@@ -238,7 +317,11 @@ describe("post-promotion Short List freeze (T-20261022-039)", () => {
     expect(created.status).toBe(201);
     const targetId = ((await created.json()) as { data: { id: string } }).data.id;
     promote(opp);
-    const res = await nextRequest(`/api/brownfield/${opp}/targets/${targetId}/shortlist`, { method: "POST", headers: { cookie }, body: JSON.stringify({}) });
+    const res = await nextRequest(`/api/brownfield/${opp}/targets/${targetId}/shortlist`, {
+      method: "POST",
+      headers: { cookie },
+      body: JSON.stringify({}),
+    });
     expect(res.status).toBe(409);
     expect(await errCode(res)).toBe("already_promoted");
   });
@@ -251,7 +334,11 @@ describe("post-promotion Short List freeze (T-20261022-039)", () => {
     const created = await postTarget(opp);
     expect(created.status).toBe(201);
     const targetId = ((await created.json()) as { data: { id: string } }).data.id;
-    const res = await nextRequest(`/api/brownfield/${opp}/targets/${targetId}/shortlist`, { method: "POST", headers: { cookie }, body: JSON.stringify({}) });
+    const res = await nextRequest(`/api/brownfield/${opp}/targets/${targetId}/shortlist`, {
+      method: "POST",
+      headers: { cookie },
+      body: JSON.stringify({}),
+    });
     expect(res.status).toBe(400);
     expect(await errCode(res)).toBe("eval_pending");
   });

@@ -3,12 +3,13 @@
  * ADR-0172 amendment 2026-10-14 (2): S3 drops 해소 힌트 and 보유 주체. The S3 PUT preserves the S5-owned
  * resolution and the legacy held.holders when the client omits them. Temp DB only; no LLM, no network.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, describe, beforeAll } from "bun:test";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 const ROOT = join(import.meta.dirname, "../..");
-const TEST_DB_PATH = join(ROOT, "db/data/test-capability-s3-simplification.sqlite");
+const TEST_DB_PATH = testDataPath("test-capability-s3-simplification.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 process.env.CO_NEWBIZ_LLM_PROVIDER = "none";
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);

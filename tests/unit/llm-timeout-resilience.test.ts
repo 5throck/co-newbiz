@@ -1,10 +1,11 @@
 // @version 1.0.0
 /** LLM transport timeout resilience (2026-12-17): configurable default budget,
  * clear timeout reason for S1 provider failures, and single retry behavior. */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { afterAll, afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 
-const TEST_DB_PATH = "db/data/test-llm-timeout-resilience.sqlite";
+const TEST_DB_PATH = testDataPath("test-llm-timeout-resilience.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 for (const x of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + x)) rmSync(TEST_DB_PATH + x);
 const { resetDb } = await import("../../db/client.ts");

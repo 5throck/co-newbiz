@@ -4,10 +4,11 @@
  * quarantine, and natural-key catalog upsert idempotency — all network-free.
  */
 
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 
-const TEST_DB_PATH = "db/data/test-source-adapters.sqlite";
+const TEST_DB_PATH = testDataPath("test-source-adapters.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 // Credentials are deliberately absent in tests — fail-closed is the subject.
 delete process.env.DART_API_KEY;
@@ -24,9 +25,7 @@ runMigrations(TEST_DB_PATH);
 const db = getDb(TEST_DB_PATH);
 
 import type { CatalogUpsert } from "../../scripts/co-newbiz/source-adapters.ts";
-const { SOURCE_ADAPTERS, upsertCatalog, LAW_WHITELIST } = await import(
-  "../../scripts/co-newbiz/source-adapters.ts"
-);
+const { SOURCE_ADAPTERS, upsertCatalog, LAW_WHITELIST } = await import("../../scripts/co-newbiz/source-adapters.ts");
 const { resolveKosisUnit, KOSIS_UNITS } = await import("../../scripts/co-newbiz/kosis-units.ts");
 
 describe("source adapter registry", () => {
@@ -95,16 +94,16 @@ describe("natural-key catalog upsert", () => {
     expect(second.inserted).toBe(0);
     expect(second.existing).toBe(2);
     // Count by natural key — the migration seeds may already populate the table.
-    const count = (db
-      .query("SELECT COUNT(*) c FROM md_company WHERE dart_corp_code = ?")
-      .get("00126380") as { c: number }).c;
+    const count = (
+      db.query("SELECT COUNT(*) c FROM md_company WHERE dart_corp_code = ?").get("00126380") as { c: number }
+    ).c;
     expect(count).toBe(1);
   });
 
   test("rows are queryable by their natural keys", () => {
-    const row = db
-      .query("SELECT name_ko FROM md_company WHERE dart_corp_code = ?")
-      .get("00126380") as { name_ko: string };
+    const row = db.query("SELECT name_ko FROM md_company WHERE dart_corp_code = ?").get("00126380") as {
+      name_ko: string;
+    };
     expect(row.name_ko).toBe("삼성전자");
   });
 

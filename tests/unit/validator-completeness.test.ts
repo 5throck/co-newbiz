@@ -17,6 +17,7 @@
  * constraints and the partial live index are exercised by SQLite itself.
  */
 
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { resetDb, getDb, type getDb as GetDb } from "../../db/client.ts";
@@ -32,7 +33,7 @@ import { resolveValidatorApplicability } from "../../db/lib/validator-applicabil
 import { persistCompletenessRecord } from "../../db/repositories/compliance.repository.ts";
 import { supersede } from "../../db/repositories/classification.repository.ts";
 
-const TEST_DB_PATH = "db/data/test-validator-completeness.sqlite";
+const TEST_DB_PATH = testDataPath("test-validator-completeness.sqlite");
 const NOW = "2026-08-23T00:00:00.000Z";
 const FIXED_NOW = new Date(NOW);
 
@@ -70,7 +71,13 @@ function insertProject(): string {
 
 function insertRun(pid: string): string {
   const id = ulid();
-  db.run("INSERT INTO run (id, project_id, input_hash, created_by, created_at) VALUES (?,?,?,?,?)", [id, pid, `hash-${id.slice(-6)}`, U1, NOW]);
+  db.run("INSERT INTO run (id, project_id, input_hash, created_by, created_at) VALUES (?,?,?,?,?)", [
+    id,
+    pid,
+    `hash-${id.slice(-6)}`,
+    U1,
+    NOW,
+  ]);
   return id;
 }
 
@@ -88,12 +95,22 @@ function writeValidatorRow(
   pid: string,
   key: string,
   result: "pass" | "blocked" | "reason_required" | "waived" | "not_applicable",
-  opts: { detected_at?: string; detail?: string; invalidated_at?: string | null } = {}
+  opts: { detected_at?: string; detail?: string; invalidated_at?: string | null } = {},
 ): string {
   const id = ulid();
   db.run(
     "INSERT INTO compliance_check (id, project_id, gate, rule_key, layer, result, detail, detected_at, invalidated_at) VALUES (?,?,?,?,?,?,?,?,?)",
-    [id, pid, SIX_VALIDATOR_GATE, `ma-validator-${key}`, "procedure", result, opts.detail ?? `${key} ${result}`, opts.detected_at ?? NOW, opts.invalidated_at ?? null],
+    [
+      id,
+      pid,
+      SIX_VALIDATOR_GATE,
+      `ma-validator-${key}`,
+      "procedure",
+      result,
+      opts.detail ?? `${key} ${result}`,
+      opts.detected_at ?? NOW,
+      opts.invalidated_at ?? null,
+    ],
   );
   return id;
 }
@@ -156,7 +173,15 @@ describe("halt semantics (kill-criterion path)", () => {
   test("all six covered → 6/6/6, halt NOT triggered", () => {
     const pid = insertProject();
     classifyRaw(pid, "external");
-    for (const key of ["antitrust", "region-labor", "hr-comp", "customer", "incentive", "contingent-liability", "certification"]) {
+    for (const key of [
+      "antitrust",
+      "region-labor",
+      "hr-comp",
+      "customer",
+      "incentive",
+      "contingent-liability",
+      "certification",
+    ]) {
       writeValidatorRow(pid, key, "pass");
     }
     const ev = evaluateValidatorCompleteness(pid, null, db, { now: FIXED_NOW });
@@ -168,7 +193,8 @@ describe("halt semantics (kill-criterion path)", () => {
   test("region-labor missing at DD exit halts (core row)", () => {
     const pid = insertProject();
     classifyRaw(pid, "external");
-    for (const key of ["antitrust", "hr-comp", "customer", "incentive", "certification"]) writeValidatorRow(pid, key, "pass");
+    for (const key of ["antitrust", "hr-comp", "customer", "incentive", "certification"])
+      writeValidatorRow(pid, key, "pass");
     const ev = evaluateValidatorCompleteness(pid, null, db, { now: FIXED_NOW });
     expect([ev.applicable_count, ev.completed_count]).toEqual([6, 5]);
     expect(ev.halt.triggered).toBe(true);
@@ -178,7 +204,8 @@ describe("halt semantics (kill-criterion path)", () => {
   test("contingent-liability missing does NOT halt and is not counted, but is still reported status=missing (snapshot-filler signal)", () => {
     const pid = insertProject();
     classifyRaw(pid, "external");
-    for (const key of ["antitrust", "region-labor", "hr-comp", "customer", "incentive", "certification"]) writeValidatorRow(pid, key, "pass");
+    for (const key of ["antitrust", "region-labor", "hr-comp", "customer", "incentive", "certification"])
+      writeValidatorRow(pid, key, "pass");
     const ev = evaluateValidatorCompleteness(pid, null, db, { now: FIXED_NOW });
     expect([ev.applicable_count, ev.completed_count]).toEqual([6, 6]);
     expect(ev.halt.triggered).toBe(false);
@@ -203,7 +230,10 @@ describe("3-number math", () => {
     const ev = evaluateValidatorCompleteness(pid, null, db, { now: FIXED_NOW });
     expect(ev.completed_count).toBe(4);
     expect(ev.validators.filter((v) => v.status === "completed").map((v) => v.key)).toEqual([
-      "antitrust", "hr-comp", "customer", "incentive",
+      "antitrust",
+      "hr-comp",
+      "customer",
+      "incentive",
     ]);
   });
 
@@ -221,7 +251,10 @@ describe("3-number math", () => {
   test("an invalidated not_applicable row is NO coverage while the registry says applicable (brownfield/external: no skip is justifiable under this classification)", () => {
     const pid = insertProject();
     classifyRaw(pid, "external");
-    writeValidatorRow(pid, "hr-comp", "not_applicable", { detail: "classification: whatever\nskipped", invalidated_at: NOW });
+    writeValidatorRow(pid, "hr-comp", "not_applicable", {
+      detail: "classification: whatever\nskipped",
+      invalidated_at: NOW,
+    });
     const ev = evaluateValidatorCompleteness(pid, null, db, { now: FIXED_NOW });
     const hrComp = ev.validators.find((v) => v.key === "hr-comp")!;
     expect(hrComp.status).toBe("missing"); // invalidated skip + applicable validator = missing
@@ -259,7 +292,9 @@ describe("skipStillLive depth defense (the detail-citation half)", () => {
     const pid = insertProject();
     classifyRaw(pid, "internal", "greenfield");
     // a legacy-shape row: invalidated_at NULL but no citation line at all
-    writeValidatorRow(pid, "antitrust", "not_applicable", { detail: "not_applicable: antitrust\nreason: legacy row, no citation" });
+    writeValidatorRow(pid, "antitrust", "not_applicable", {
+      detail: "not_applicable: antitrust\nreason: legacy row, no citation",
+    });
     const ev = evaluateValidatorCompleteness(pid, null, db, { now: FIXED_NOW });
     const antitrust = ev.validators.find((v) => v.key === "antitrust")!;
     expect(antitrust.status).toBe("missing"); // no citation → no live justification
@@ -276,10 +311,20 @@ describe("skipStillLive depth defense (the detail-citation half)", () => {
     // it keeps invalidated_at NULL by construction — exactly the
     // missed-the-sweep shape only the citation check can catch.
     const successor = supersede(
-      { project_id: pid, case_type: "greenfield", origin: "internal", classified_by: U1, rationale: "re-baselined internal venture — boundary memo updated", approval: TRIO, now: NOW },
+      {
+        project_id: pid,
+        case_type: "greenfield",
+        origin: "internal",
+        classified_by: U1,
+        rationale: "re-baselined internal venture — boundary memo updated",
+        approval: TRIO,
+        now: NOW,
+      },
       db,
     );
-    writeValidatorRow(pid, "antitrust", "not_applicable", { detail: `not_applicable: antitrust\nclassification: ${first}` });
+    writeValidatorRow(pid, "antitrust", "not_applicable", {
+      detail: `not_applicable: antitrust\nclassification: ${first}`,
+    });
     const ev = evaluateValidatorCompleteness(pid, null, db, { now: FIXED_NOW });
     expect(ev.classification?.id).toBe(successor.id); // the successor is what the header sees
     const antitrust = ev.validators.find((v) => v.key === "antitrust")!;
@@ -364,15 +409,32 @@ describe("persistCompletenessRecord", () => {
     const record = persistCompletenessRecord({ evaluation: ev, recorded_by: U1, now: NOW });
     expect(record).toMatchObject({ project_id: pid, gate: "dd", declared: 6, applicable_count: 6, completed_count: 1 });
     expect(record.run_id).toBeTruthy();
-    const stored = db.query("SELECT validator_rows, created_at FROM validator_completeness_record WHERE id = ?").get(record.id) as { validator_rows: string; created_at: string };
-    const parsed = JSON.parse(stored.validator_rows) as { key: string; status: string; compliance_check_id: string | null }[];
+    const stored = db
+      .query("SELECT validator_rows, created_at FROM validator_completeness_record WHERE id = ?")
+      .get(record.id) as { validator_rows: string; created_at: string };
+    const parsed = JSON.parse(stored.validator_rows) as {
+      key: string;
+      status: string;
+      compliance_check_id: string | null;
+    }[];
     expect(parsed).toHaveLength(7);
     expect(parsed.find((r) => r.key === "antitrust")).toMatchObject({ status: "completed" });
-    expect(parsed.find((r) => r.key === "certification")).toMatchObject({ status: "missing", compliance_check_id: null });
+    expect(parsed.find((r) => r.key === "certification")).toMatchObject({
+      status: "missing",
+      compliance_check_id: null,
+    });
     expect(stored.created_at).toBe(NOW);
-    const logCount = (db.query("SELECT COUNT(*) AS c FROM data_access_log WHERE table_key = 'validator_completeness_record' AND project_id = ?").get(pid) as { c: number }).c;
+    const logCount = (
+      db
+        .query(
+          "SELECT COUNT(*) AS c FROM data_access_log WHERE table_key = 'validator_completeness_record' AND project_id = ?",
+        )
+        .get(pid) as { c: number }
+    ).c;
     expect(logCount).toBe(1);
-    const audits = db.query("SELECT action, target FROM audit_log WHERE action = 'completeness_record_written' AND target LIKE ?").all(`${pid}:%`) as { action: string; target: string }[];
+    const audits = db
+      .query("SELECT action, target FROM audit_log WHERE action = 'completeness_record_written' AND target LIKE ?")
+      .all(`${pid}:%`) as { action: string; target: string }[];
     expect(audits[0].target).toContain(":HALT"); // halt state is visible in the audit trail
   });
 
@@ -388,10 +450,16 @@ describe("persistCompletenessRecord", () => {
     const pid = insertProject();
     const ev = evaluateValidatorCompleteness(pid, null, db, { now: FIXED_NOW });
     expect(() =>
-      persistCompletenessRecord({ evaluation: { ...ev, declared: 5 as 6, validators: ev.validators.slice(0, 5) }, recorded_by: U1, now: NOW }),
+      persistCompletenessRecord({
+        evaluation: { ...ev, declared: 5 as 6, validators: ev.validators.slice(0, 5) },
+        recorded_by: U1,
+        now: NOW,
+      }),
     ).toThrow(/the six-validator record is 6 declared/);
     const dupe = { ...ev, validators: [...ev.validators.slice(0, 5), ev.validators[0]] };
-    expect(() => persistCompletenessRecord({ evaluation: dupe, recorded_by: U1, now: NOW })).toThrow(/duplicate or missing validator keys/);
+    expect(() => persistCompletenessRecord({ evaluation: dupe, recorded_by: U1, now: NOW })).toThrow(
+      /duplicate or missing validator keys/,
+    );
   });
 
   test("non-member recorder → REJECTED (FR-SEC-08)", () => {

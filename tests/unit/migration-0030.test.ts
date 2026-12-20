@@ -9,13 +9,14 @@
  *     UNIQUE (run, scenario, industry, metric).
  */
 
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { resetDb, getDb, type getDb as GetDb } from "../../db/client.ts";
 import { runMigrations } from "../../db/migrate.ts";
 import { ulid } from "../../db/lib/ulid.ts";
 
-const TEST_DB_PATH = "db/data/test-migration-0030.sqlite";
+const TEST_DB_PATH = testDataPath("test-migration-0030.sqlite");
 const NOW = "2026-08-24T00:00:00Z";
 
 type Db = ReturnType<typeof GetDb>;
@@ -33,10 +34,22 @@ beforeAll(() => {
   projectId = ulid();
   db.run("INSERT INTO md_project (id, project_no, created_at) VALUES (?,?,?)", [projectId, "NP-0030-T", NOW]);
   const r = ulid();
-  db.run("INSERT INTO run (id, project_id, input_hash, created_by, created_at) VALUES (?,?,?,?,?)", [r, projectId, "h", "t", NOW]);
+  db.run("INSERT INTO run (id, project_id, input_hash, created_by, created_at) VALUES (?,?,?,?,?)", [
+    r,
+    projectId,
+    "h",
+    "t",
+    NOW,
+  ]);
   runId = r;
   industryA = ulid();
-  db.run("INSERT INTO md_industry (id, ksic_code, name_ko, name_en, created_at) VALUES (?,?,?,?,?)", [industryA, "30110", "선박용 엔진", "Marine engines", NOW]);
+  db.run("INSERT INTO md_industry (id, ksic_code, name_ko, name_en, created_at) VALUES (?,?,?,?,?)", [
+    industryA,
+    "30110",
+    "선박용 엔진",
+    "Marine engines",
+    NOW,
+  ]);
 });
 
 afterAll(() => {
@@ -45,14 +58,22 @@ afterAll(() => {
 
 describe("industry_driver — the external-driver registry", () => {
   test("exactly four drivers seed: the approved rate/fx/commodity/regulation quartet", () => {
-    const rows = db.query("SELECT id, code FROM industry_driver ORDER BY id").all() as Array<{ id: string; code: string }>;
+    const rows = db.query("SELECT id, code FROM industry_driver ORDER BY id").all() as Array<{
+      id: string;
+      code: string;
+    }>;
     expect(rows.map((r) => r.code).sort()).toEqual(["commodity", "fx", "rate", "regulation"]);
     expect(rows.find((r) => r.code === "rate")!.id).toBe("drv-rate");
   });
 
   test("driver code is UNIQUE — extension is an INSERT of a new code, never a duplicate", () => {
     expect(() =>
-      db.run("INSERT INTO industry_driver (id, code, label_ko, created_at) VALUES (?,?,?,?)", ["drv-rate-x", "fx", "중복", NOW]),
+      db.run("INSERT INTO industry_driver (id, code, label_ko, created_at) VALUES (?,?,?,?)", [
+        "drv-rate-x",
+        "fx",
+        "중복",
+        NOW,
+      ]),
     ).toThrow(/UNIQUE/);
   });
 });
@@ -61,7 +82,16 @@ describe("chain_node_sensitivity — one live sensitivity per (project, industry
   function insert(overrides: Partial<{ sensitivity: number; lag_months: number; driverId: string }> = {}) {
     return db.run(
       "INSERT INTO chain_node_sensitivity (id, project_id, industry_id, driver_id, sensitivity, lag_months, assessed_by, assessed_at) VALUES (?,?,?,?,?,?,?,?)",
-      [ulid(), projectId, industryA, overrides.driverId ?? "drv-rate", overrides.sensitivity ?? -0.8, overrides.lag_months ?? 0, "mia", NOW],
+      [
+        ulid(),
+        projectId,
+        industryA,
+        overrides.driverId ?? "drv-rate",
+        overrides.sensitivity ?? -0.8,
+        overrides.lag_months ?? 0,
+        "mia",
+        NOW,
+      ],
     );
   }
 

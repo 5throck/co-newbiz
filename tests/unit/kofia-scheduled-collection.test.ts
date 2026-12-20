@@ -8,11 +8,12 @@
  * The property "the collector is reachable only through the dedicated paths" is pinned here too: no SOURCE_ADAPTERS entry,
  * so the generic fetch / md:sync / collect.* machinery cannot fetch KOFIA.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
-const TEST_DB_PATH = "db/data/test-kofia-scheduled-collection.sqlite";
+const TEST_DB_PATH = testDataPath("test-kofia-scheduled-collection.sqlite");
 const ENV_ORIGINALS: Record<string, string | undefined> = {
   CO_NEWBIZ_DB_PATH: process.env.CO_NEWBIZ_DB_PATH,
   CO_NEWBIZ_KOFIA_COLLECT: process.env.CO_NEWBIZ_KOFIA_COLLECT,

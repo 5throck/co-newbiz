@@ -2,12 +2,13 @@
 // §8 rows S5–S7): table-row read-route overlays en/ja, write-path locale/source
 // capture, shared checklist display catalogs (all families), eval-draft
 // meta.outputLocale + overlay, and UI status badges.
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 const PROJECT_ROOT = join(import.meta.dirname, "../..");
-const TEST_DB_PATH = join(PROJECT_ROOT, "db/data/test-s5-s7-localization-wave.sqlite");
+const TEST_DB_PATH = testDataPath("test-s5-s7-localization-wave.sqlite");
 const PREV_DB = process.env.CO_NEWBIZ_DB_PATH;
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 process.env.CO_NEWBIZ_QUEUE_NO_SPAWN = "1";

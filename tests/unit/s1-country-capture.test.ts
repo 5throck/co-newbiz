@@ -3,12 +3,13 @@
  * S1 country store + capture + read seam (design §6.2–6.7, D-11/D-12/F-12;
  * migrations 0215/0217; country-market-data read contract).
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 const PROJECT_ROOT = join(import.meta.dirname, "../..");
-const TEST_DB_PATH = join(PROJECT_ROOT, "db/data/test-s1-country-capture.sqlite");
+const TEST_DB_PATH = testDataPath("test-s1-country-capture.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
 

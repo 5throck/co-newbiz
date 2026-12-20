@@ -13,12 +13,13 @@
  * tests/unit/projects-list-route.test.ts.
  */
 
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { Database } from "bun:sqlite";
 
-const TEST_DB_PATH = "db/data/test-market-overview-ksic.sqlite";
+const TEST_DB_PATH = testDataPath("test-market-overview-ksic.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
@@ -102,7 +103,7 @@ afterAll(async () => {
 
 describe("migration 0078 — ksic_code nullable + NEW-* cleanup", () => {
   test("nulls NEW-* placeholders, keeps HYD-BRK and real codes, allows NULLs under the unique index", () => {
-    const path = "db/data/test-ksic-migration-0078.sqlite";
+    const path = testDataPath("test-ksic-migration-0078.sqlite");
     for (const s of ["", "-wal", "-shm"]) if (existsSync(path + s)) rmSync(path + s);
     const raw = new Database(path, { create: true });
     try {
@@ -169,7 +170,7 @@ describe("migration 0078 — ksic_code nullable + NEW-* cleanup", () => {
 
 describe("migration 0079 — stale profile-anchor remap", () => {
   test("remaps 264/29192/30111/30303 to 261/29280/31111/3131, guarding collisions", () => {
-    const path = "db/data/test-ksic-migration-0079.sqlite";
+    const path = testDataPath("test-ksic-migration-0079.sqlite");
     for (const s of ["", "-wal", "-shm"]) if (existsSync(path + s)) rmSync(path + s);
     const raw = new Database(path, { create: true });
     try {
@@ -219,7 +220,7 @@ describe("migration 0079 — stale profile-anchor remap", () => {
 
 describe("migration 0080 — HYD-BRK sentinel retirement", () => {
   function openWithRows(rows: Array<[string, string | null]>) {
-    const path = `db/data/test-ksic-migration-0080-${rows[0][0]}.sqlite`;
+    const path = testDataPath(`test-ksic-migration-0080-${rows[0][0]}.sqlite`);
     for (const s of ["", "-wal", "-shm"]) if (existsSync(path + s)) rmSync(path + s);
     const raw = new Database(path, { create: true });
     raw.run(`

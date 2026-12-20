@@ -16,11 +16,12 @@
  *     already-visible projects, deliberately unlike getRecordedEvaluation
  *     (deviation recorded in DEC-20261111-02).
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { ulid } from "../../db/lib/ulid.ts";
 
-const TEST_DB_PATH = "db/data/test-kill-eval-aggregate.sqlite";
+const TEST_DB_PATH = testDataPath("test-kill-eval-aggregate.sqlite");
 const NOW = "2026-11-11T00:00:00Z";
 // CO_NEWBIZ_DB_PATH must be set BEFORE the db client module loads.
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;

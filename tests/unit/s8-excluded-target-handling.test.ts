@@ -8,10 +8,11 @@
  * the decision write), and every downstream consumer (ic-package, report, lens summary, target-check,
  * deal-structure-recommendation, milestones/suggest, ic-gap-override, IC memo).
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 
-const TEST_DB_PATH = "db/data/test-s8-excluded-target-handling.sqlite";
+const TEST_DB_PATH = testDataPath("test-s8-excluded-target-handling.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
 

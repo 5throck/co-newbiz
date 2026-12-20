@@ -9,12 +9,13 @@
  * 반환한다. 미완료 재분석이 더 최신이어도 완료분을 가리지 않는다.
  * DB 시임재는 sizing-link-versions.test.ts와 동일하다.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 const PROJECT_ROOT = join(import.meta.dirname, "../..");
-const TEST_DB_PATH = join(PROJECT_ROOT, "db/data/test-market-overview-insights.sqlite");
+const TEST_DB_PATH = testDataPath("test-market-overview-insights.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
 

@@ -4,12 +4,13 @@
  * findings, review-due computation and the admin routes (admin-only, audited).
  * Uses a scratch SQLite and a temp fixture repo; never the dev/prod DB.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-const TEST_DB_PATH = "db/data/test-governance-registry.sqlite";
+const TEST_DB_PATH = testDataPath("test-governance-registry.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
 

@@ -8,6 +8,7 @@
  * lower — never raise — the RAG data-confidence cap. ADR-0122 #2, ADR-0123 #3.
  */
 
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { resetDb, getDb, type getDb as GetDb } from "../../db/client.ts";
@@ -20,7 +21,7 @@ import { addDebtForMinDscr, adoptCase, cfadsOf } from "./_dscr-fixture.ts";
 import { covenantHeadroom } from "../../app/web-next/lib/covenant-headroom.ts";
 
 process.env.CO_NEWBIZ_LLM_PROVIDER = "none"; // draft routes must not call a real provider in tests
-const TEST_DB_PATH = "db/data/test-s9-depth.sqlite";
+const TEST_DB_PATH = testDataPath("test-s9-depth.sqlite");
 const NOW = "2026-10-21T10:00:00Z";
 type Db = ReturnType<typeof GetDb>;
 let db: Db;

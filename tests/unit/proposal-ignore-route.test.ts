@@ -21,12 +21,13 @@
  *     registered variant 주식회사 한양 also filters 한양(주) (the bare
  *     name-string Set.has could not); an unregistered 한양전자 still passes.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 const PROJECT_ROOT = join(import.meta.dirname, "../..");
-const TEST_DB_PATH = join(PROJECT_ROOT, "db/data/test-proposal-ignore-route.sqlite");
+const TEST_DB_PATH = testDataPath("test-proposal-ignore-route.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 // house guard (docs/context.md) — no suite may dial an LLM or the network
 process.env.CO_NEWBIZ_LLM_PROVIDER = "none";

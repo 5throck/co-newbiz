@@ -4,12 +4,13 @@
  * entry_strategy column behind a backward-compatible header, plus "진출전략 제안 (AI)". Fake LLM only
  * (CO_NEWBIZ_LLM_PROVIDER=none for routes), temp DB, no network, nothing rendered in a browser.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, describe, beforeAll } from "bun:test";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 const ROOT = join(import.meta.dirname, "../..");
-const TEST_DB_PATH = join(ROOT, "db/data/test-entry-strategy.sqlite");
+const TEST_DB_PATH = testDataPath("test-entry-strategy.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 process.env.CO_NEWBIZ_LLM_PROVIDER = "none";
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);

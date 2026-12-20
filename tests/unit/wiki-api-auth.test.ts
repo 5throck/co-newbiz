@@ -8,10 +8,11 @@
  * nextRequest()로 기동한다(tests/unit/api.test.ts와 같은 집 세대 규약).
  */
 
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 
-const TEST_DB_PATH = "db/data/test-wiki-api-auth.sqlite";
+const TEST_DB_PATH = testDataPath("test-wiki-api-auth.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);

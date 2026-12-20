@@ -2,7 +2,7 @@
 /**
  * POST/GET /api/projects/[id]/wacc/beta-series/collect — the in-app "수집 실행" (KRX beta collection).
  *
- * Real route handlers + scratch SQLite (db/data/test-beta-series-collect-route.sqlite). KRX HTTP is a
+ * Real route handlers + scratch SQLite (worker temporary directory). KRX HTTP is a
  * recorded mock on globalThis.fetch — NO live network; pacing is zeroed through the runner's test hooks.
  * Covers: authorization (viewer 403, non-member/admin 404, unauthenticated 401), 400 without a subject
  * company, 503 without KRX_API_KEY (no job_run row, no audit), 202 + job_run lifecycle + audit with the
@@ -10,13 +10,14 @@
  * path landing on the run (status failed, not an HTTP error), stale-run sweep, and the shared core staying
  * callable from the CLI wrapper (betaSeriesMain) with unchanged exit behavior.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, afterEach, describe } from "bun:test";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import type { BetaCollectionResult } from "../../scripts/co-newbiz/beta-series-core.ts";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-const TEST_DB_PATH = "db/data/test-beta-series-collect-route.sqlite";
+const TEST_DB_PATH = testDataPath("test-beta-series-collect-route.sqlite");
 const TMP = mkdtempSync(join(tmpdir(), "beta-collect-"));
 // Module-level env is process-wide (coverage runs every tests/unit file in ONE process): remember the
 // originals and put them back in afterAll so later files never see this file's temp paths.

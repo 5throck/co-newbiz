@@ -11,10 +11,11 @@
  *    non-blocking legacy banner. CAGR/finiteness are excluded (§4.5).
  * The LLM is never configured and the pipeline never runs here.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 
-const TEST_DB_PATH = "db/data/test-sizing-seed-gate.sqlite";
+const TEST_DB_PATH = testDataPath("test-sizing-seed-gate.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 process.env.CO_NEWBIZ_QUEUE_NO_SPAWN = "1";
 // 결정 2 — stray pipeline runs are impossible here anyway; blank the LLM env so a

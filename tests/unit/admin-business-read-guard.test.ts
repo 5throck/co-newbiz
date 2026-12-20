@@ -3,12 +3,13 @@
  * ADR-0146 PR3 — admin is rejected (403 role_forbidden) on business READ (GET)
  * routes; analyst and viewer are not rejected by the guard; exempt routes stay open to admin.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 const PROJECT_ROOT = join(import.meta.dirname, "../..");
-const TEST_DB_PATH = join(PROJECT_ROOT, "db/data/test-admin-business-read-guard.sqlite");
+const TEST_DB_PATH = testDataPath("test-admin-business-read-guard.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
@@ -38,7 +39,11 @@ let analystCookie: string;
 let viewerCookie: string;
 
 beforeAll(async () => {
-  for (const [userId, role] of [["root", "admin"], ["alice", "analyst"], ["bob", "viewer"]] as const) {
+  for (const [userId, role] of [
+    ["root", "admin"],
+    ["alice", "analyst"],
+    ["bob", "viewer"],
+  ] as const) {
     await createUser(db, { userId, role, password: PASSWORDS[userId], createdBy: "test", now: NOW });
     approveUser(db, { userId, approvedBy: "test", now: NOW });
   }
@@ -61,7 +66,10 @@ afterAll(async () => {
 });
 
 async function errCode(res: Response): Promise<string | undefined> {
-  const body = (await res.clone().json().catch(() => null)) as { error?: { code?: string } } | null;
+  const body = (await res
+    .clone()
+    .json()
+    .catch(() => null)) as { error?: { code?: string } } | null;
   return body?.error?.code;
 }
 
@@ -94,7 +102,10 @@ describe("ADR-0146 admin business read guard", () => {
       expect(res.status).toBe(403);
       expect(await errCode(res)).toBe("role_forbidden");
     });
-    for (const [who, getCookie] of [["analyst", () => analystCookie], ["viewer", () => viewerCookie]] as const) {
+    for (const [who, getCookie] of [
+      ["analyst", () => analystCookie],
+      ["viewer", () => viewerCookie],
+    ] as const) {
       test(`${r.group}: ${who} is not rejected by the role guard`, async () => {
         const res = await req(r.path, { headers: { cookie: getCookie() } });
         expect(await errCode(res)).not.toBe("role_forbidden");

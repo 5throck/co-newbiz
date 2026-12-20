@@ -1,14 +1,15 @@
 // @version 1.0.0
 /**
  * GET /api/projects/:id/value-chain/topology — real route handler + scratch
- * SQLite file (db/data/test-*.sqlite, never the dev DB). Covers Kahn layering
+ * SQLite file (worker temporary directory, never the dev DB). Covers Kahn layering
  * edge cases (single link, chain, diamond, cycles incl. cycle fed by an
  * acyclic predecessor) and project isolation.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 
-const TEST_DB_PATH = "db/data/test-value-chain-topology-route.sqlite";
+const TEST_DB_PATH = testDataPath("test-value-chain-topology-route.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
 
@@ -29,16 +30,32 @@ let cookie = "";
 
 function makeProject(label: string): string {
   const opp = ulid();
-  db.run("INSERT INTO opportunity (id, name, market_scope, status, created_by, created_at) VALUES (?,?,?,?,?,?)", [opp, `vct ${label}`, "테스트 산업", "selected", U, NOW]);
-  db.run("INSERT INTO route_decision (id, opportunity_id, track, rationale, decided_by, decided_at, is_current) VALUES (?,?,?,?,?,?,1)", [ulid(), opp, "greenfield", "test", U, NOW]);
+  db.run("INSERT INTO opportunity (id, name, market_scope, status, created_by, created_at) VALUES (?,?,?,?,?,?)", [
+    opp,
+    `vct ${label}`,
+    "테스트 산업",
+    "selected",
+    U,
+    NOW,
+  ]);
+  db.run(
+    "INSERT INTO route_decision (id, opportunity_id, track, rationale, decided_by, decided_at, is_current) VALUES (?,?,?,?,?,?,1)",
+    [ulid(), opp, "greenfield", "test", U, NOW],
+  );
   db.run(
     `INSERT INTO greenfield_assessment (id, opportunity_id, entry_strategy, alternatives_considered, rationale, created_by, created_at, updated_at)
      VALUES (?,?,?,?,?,?,?,?)`,
     [ulid(), opp, "직접 진출", "M&A 대안 검토", "test", U, NOW, NOW],
   );
-  db.run("UPDATE opportunity SET capability_gap_json = ? WHERE id = ?", [JSON.stringify({ rows: [{ id: "gap-1", capability: "g1", resolution: "hire" }], updatedAt: NOW }), opp]);
+  db.run("UPDATE opportunity SET capability_gap_json = ? WHERE id = ?", [
+    JSON.stringify({ rows: [{ id: "gap-1", capability: "g1", resolution: "hire" }], updatedAt: NOW }),
+    opp,
+  ]);
   for (const gate of ["screening", "pre_fs"]) {
-    db.run("INSERT INTO gate_decision (id, entity_type, entity_id, gate, decision, rationale, decided_by, decided_at) VALUES (?,?,?,?,?,?,?,?)", [ulid(), "opportunity", opp, gate, "go", "test", U, NOW]);
+    db.run(
+      "INSERT INTO gate_decision (id, entity_type, entity_id, gate, decision, rationale, decided_by, decided_at) VALUES (?,?,?,?,?,?,?,?)",
+      [ulid(), "opportunity", opp, gate, "go", "test", U, NOW],
+    );
   }
   return promoteOpportunity(opp, { promotedBy: U, needToKnowBasis: "topology route test" }).project.id;
 }
@@ -47,7 +64,13 @@ const IND: Record<string, string> = {};
 function industry(name: string): string {
   if (!IND[name]) {
     IND[name] = `ind-${name}`;
-    db.run("INSERT INTO md_industry (id, ksic_code, name_ko, name_en, created_at) VALUES (?,?,?,?,?)", [IND[name], `vct-${name}`, name, name, NOW]);
+    db.run("INSERT INTO md_industry (id, ksic_code, name_ko, name_en, created_at) VALUES (?,?,?,?,?)", [
+      IND[name],
+      `vct-${name}`,
+      name,
+      name,
+      NOW,
+    ]);
   }
   return IND[name];
 }
@@ -59,7 +82,8 @@ function link(projectId: string, from: string, to: string) {
   );
 }
 
-const get = (projectId: string) => nextRequest(`/api/projects/${projectId}/value-chain/topology`, { method: "GET", headers: { cookie } });
+const get = (projectId: string) =>
+  nextRequest(`/api/projects/${projectId}/value-chain/topology`, { method: "GET", headers: { cookie } });
 const layersOf = (data: { layers: Array<{ industryIds: string[] }> }) => data.layers.map((l) => l.industryIds);
 const ids = (...names: string[]) => names.map((n) => IND[n]).sort();
 
@@ -67,7 +91,10 @@ beforeAll(async () => {
   await createUser(db, { userId: U, role: "analyst", password: "pw-vct-a-12345678", createdBy: "test", now: NOW });
   approveUser(db, { userId: U, approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0");
-  const res = await nextRequest("/api/auth/login", { method: "POST", body: JSON.stringify({ userId: U, password: "pw-vct-a-12345678" }) });
+  const res = await nextRequest("/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ userId: U, password: "pw-vct-a-12345678" }),
+  });
   cookie = (res.headers.getSetCookie()[0] ?? "").split(";")[0];
 });
 
@@ -100,10 +127,21 @@ describe("GET value-chain/topology", () => {
     expect(body.data.nodeCount).toBe(2);
     expect(body.meta.layer_count).toBe(2);
     expect(Object.keys(body.data).sort()).toEqual(["layers", "links", "nodeCount"]);
-    expect(Object.keys(body.data.links[0]).sort()).toEqual(
-      ["direction", "elasticity", "from_industry_id", "id", "pass_through_rate", "to_industry_id"],
-    );
-    expect(body.data.links[0]).toMatchObject({ from_industry_id: IND["s-A"], to_industry_id: IND["s-B"], direction: "downstream", elasticity: null, pass_through_rate: null });
+    expect(Object.keys(body.data.links[0]).sort()).toEqual([
+      "direction",
+      "elasticity",
+      "from_industry_id",
+      "id",
+      "pass_through_rate",
+      "to_industry_id",
+    ]);
+    expect(body.data.links[0]).toMatchObject({
+      from_industry_id: IND["s-A"],
+      to_industry_id: IND["s-B"],
+      direction: "downstream",
+      elasticity: null,
+      pass_through_rate: null,
+    });
   });
 
   test("chain A->B->C -> three layers", async () => {

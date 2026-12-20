@@ -13,6 +13,7 @@
  *     proving the backfill row-count and the rebuild's row preservation.
  */
 
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -20,8 +21,8 @@ import { resetDb, getDb, type getDb as GetDb } from "../../db/client.ts";
 import { runMigrations } from "../../db/migrate.ts";
 import { ulid } from "../../db/lib/ulid.ts";
 
-const TEST_DB_PATH = "db/data/test-migration-0015.sqlite";
-const STAGED_DB_PATH = "db/data/test-migration-0015-staged.sqlite";
+const TEST_DB_PATH = testDataPath("test-migration-0015.sqlite");
+const STAGED_DB_PATH = testDataPath("test-migration-0015-staged.sqlite");
 const MIGRATIONS_DIR = join(import.meta.dirname, "../../db/migrations");
 const NOW = "2026-08-23T10:00:00Z";
 
@@ -49,8 +50,13 @@ const AUTHORED_PIN_SET: ReadonlyArray<[string, string]> = [
 ];
 
 const PIN_COLUMNS = [
-  "id", "project_id", "policy_doc_id", "pinned_version",
-  "pinned_at", "pinned_by", "superseded_by",
+  "id",
+  "project_id",
+  "policy_doc_id",
+  "pinned_version",
+  "pinned_at",
+  "pinned_by",
+  "superseded_by",
 ] as const;
 
 type Db = ReturnType<typeof GetDb>;
@@ -67,7 +73,9 @@ function tableColumns(target: Db, table: string): { name: string }[] {
 }
 
 function indexSql(target: Db, table: string): { name: string; sql: string | null }[] {
-  return target.query(`SELECT name, sql FROM sqlite_master WHERE type = 'index' AND tbl_name = '${table}'`).all() as never[];
+  return target
+    .query(`SELECT name, sql FROM sqlite_master WHERE type = 'index' AND tbl_name = '${table}'`)
+    .all() as never[];
 }
 
 /** Seed exactly pre-0015 state on the staged DB (0013 survival-test pattern). */
@@ -88,7 +96,9 @@ function buildStagedDb(): Db {
       applied_at TEXT NOT NULL
     );
   `);
-  const files = readdirSync(MIGRATIONS_DIR).filter((f) => f.endsWith(".sql") && f < "0015").sort();
+  const files = readdirSync(MIGRATIONS_DIR)
+    .filter((f) => f.endsWith(".sql") && f < "0015")
+    .sort();
   for (const file of files) {
     sdb.run(readFileSync(join(MIGRATIONS_DIR, file), "utf-8"));
     sdb.run("INSERT INTO schema_migrations (id, filename, applied_at) VALUES (?, ?, ?)", [file, file, NOW]);
@@ -136,9 +146,10 @@ describe("shape: project_policy_pin rebuild", () => {
 
   test("project FK and superseded_by self-FK are enforced after the rebuild", () => {
     expect(() =>
-      db.run("INSERT INTO project_policy_pin (id, project_id, policy_doc_id, pinned_version, pinned_at, pinned_by) VALUES (?,?,?,?,?,?)", [
-        ulid(), "01NOSUCHPROJECT0005", "shared-brownfield-dd", "1.3.0", NOW, "tester",
-      ]),
+      db.run(
+        "INSERT INTO project_policy_pin (id, project_id, policy_doc_id, pinned_version, pinned_at, pinned_by) VALUES (?,?,?,?,?,?)",
+        [ulid(), "01NOSUCHPROJECT0005", "shared-brownfield-dd", "1.3.0", NOW, "tester"],
+      ),
     ).toThrow(/FOREIGN KEY constraint failed/);
     expect(() =>
       db.run(
@@ -156,22 +167,25 @@ describe("shape: project_policy_pin rebuild", () => {
 describe("live-row semantics", () => {
   test("two live pins for the same (project, policy_doc_id) are rejected", () => {
     const pid = insertProject();
-    db.run("INSERT INTO project_policy_pin (id, project_id, policy_doc_id, pinned_version, pinned_at, pinned_by) VALUES (?,?,?,?,?,?)", [
-      ulid(), pid, "shared-brownfield-dd", "1.3.0", NOW, "tester",
-    ]);
+    db.run(
+      "INSERT INTO project_policy_pin (id, project_id, policy_doc_id, pinned_version, pinned_at, pinned_by) VALUES (?,?,?,?,?,?)",
+      [ulid(), pid, "shared-brownfield-dd", "1.3.0", NOW, "tester"],
+    );
     expect(() =>
-      db.run("INSERT INTO project_policy_pin (id, project_id, policy_doc_id, pinned_version, pinned_at, pinned_by) VALUES (?,?,?,?,?,?)", [
-        ulid(), pid, "shared-brownfield-dd", "1.4.0", NOW, "tester",
-      ]),
+      db.run(
+        "INSERT INTO project_policy_pin (id, project_id, policy_doc_id, pinned_version, pinned_at, pinned_by) VALUES (?,?,?,?,?,?)",
+        [ulid(), pid, "shared-brownfield-dd", "1.4.0", NOW, "tester"],
+      ),
     ).toThrow(/UNIQUE constraint failed/);
   });
 
   test("the 0013-documented supersede sequence works and its reversal trips the index", () => {
     const pid = insertProject();
     const oldId = ulid();
-    db.run("INSERT INTO project_policy_pin (id, project_id, policy_doc_id, pinned_version, pinned_at, pinned_by) VALUES (?,?,?,?,?,?)", [
-      oldId, pid, "shared-greenfield-fs", "1.0.0", NOW, "tester",
-    ]);
+    db.run(
+      "INSERT INTO project_policy_pin (id, project_id, policy_doc_id, pinned_version, pinned_at, pinned_by) VALUES (?,?,?,?,?,?)",
+      [oldId, pid, "shared-greenfield-fs", "1.0.0", NOW, "tester"],
+    );
 
     // Legal order: successor born non-live → predecessor retires → successor live
     const newId = ulid();
@@ -181,23 +195,33 @@ describe("live-row semantics", () => {
     );
     db.run("UPDATE project_policy_pin SET superseded_by = ? WHERE id = ?", [newId, oldId]);
     db.run("UPDATE project_policy_pin SET superseded_by = NULL WHERE id = ?", [newId]);
-    const live = db.query("SELECT id, pinned_version FROM project_policy_pin WHERE project_id = ? AND policy_doc_id = 'shared-greenfield-fs' AND superseded_by IS NULL").get(pid);
+    const live = db
+      .query(
+        "SELECT id, pinned_version FROM project_policy_pin WHERE project_id = ? AND policy_doc_id = 'shared-greenfield-fs' AND superseded_by IS NULL",
+      )
+      .get(pid);
     expect(live).toEqual({ id: newId, pinned_version: "1.1.0" });
-    expect((db.query("SELECT superseded_by FROM project_policy_pin WHERE id = ?").get(oldId) as { superseded_by: string }).superseded_by).toBe(newId);
+    expect(
+      (db.query("SELECT superseded_by FROM project_policy_pin WHERE id = ?").get(oldId) as { superseded_by: string })
+        .superseded_by,
+    ).toBe(newId);
 
     // Reversal: going live while the predecessor still occupies the slot
     // trips the partial unique index — the database rejects the other order.
     const pid2 = insertProject();
     const a = ulid();
     const b = ulid();
-    db.run("INSERT INTO project_policy_pin (id, project_id, policy_doc_id, pinned_version, pinned_at, pinned_by) VALUES (?,?,?,?,?,?)", [
-      a, pid2, "shared-greenfield-fs", "1.0.0", NOW, "tester",
-    ]);
+    db.run(
+      "INSERT INTO project_policy_pin (id, project_id, policy_doc_id, pinned_version, pinned_at, pinned_by) VALUES (?,?,?,?,?,?)",
+      [a, pid2, "shared-greenfield-fs", "1.0.0", NOW, "tester"],
+    );
     db.run(
       "INSERT INTO project_policy_pin (id, project_id, policy_doc_id, pinned_version, pinned_at, pinned_by, superseded_by) VALUES (?,?,?,?,?,?,?)",
       [b, pid2, "shared-greenfield-fs", "1.1.0", NOW, "tester", a],
     );
-    expect(() => db.run("UPDATE project_policy_pin SET superseded_by = NULL WHERE id = ?", [b])).toThrow(/UNIQUE constraint failed/);
+    expect(() => db.run("UPDATE project_policy_pin SET superseded_by = NULL WHERE id = ?", [b])).toThrow(
+      /UNIQUE constraint failed/,
+    );
   });
 });
 
@@ -218,11 +242,18 @@ describe("grandfathering backfill (staged pre-0015 state)", () => {
       const count = (sdb.query("SELECT COUNT(*) AS c FROM project_policy_pin").get() as { c: number }).c;
       expect(count).toBe(AUTHORED_PIN_SET.length * 2); // 13 docs × 2 projects
 
-      for (const [projectId, label] of [[p1, "p1"], [p2, "p2"]] as const) {
+      for (const [projectId, label] of [
+        [p1, "p1"],
+        [p2, "p2"],
+      ] as const) {
         const rows = sdb
-          .query("SELECT policy_doc_id, pinned_version, pinned_at, pinned_by FROM project_policy_pin WHERE project_id = ? ORDER BY policy_doc_id")
+          .query(
+            "SELECT policy_doc_id, pinned_version, pinned_at, pinned_by FROM project_policy_pin WHERE project_id = ? ORDER BY policy_doc_id",
+          )
           .all(projectId) as { policy_doc_id: string; pinned_version: string; pinned_at: string; pinned_by: string }[];
-        expect(rows.map((r) => [r.policy_doc_id, r.pinned_version])).toEqual([...AUTHORED_PIN_SET].sort((x, y) => x[0].localeCompare(y[0])));
+        expect(rows.map((r) => [r.policy_doc_id, r.pinned_version])).toEqual(
+          [...AUTHORED_PIN_SET].sort((x, y) => x[0].localeCompare(y[0])),
+        );
         for (const r of rows) {
           expect(r.pinned_at).toBe("2026-08-23T00:00:00Z"); // fixed literal — ADR-0002, no dynamic dates
           expect(r.pinned_by).toBe("migration-0015"); // migration-authoring actor literal
@@ -243,20 +274,34 @@ describe("grandfathering backfill (staged pre-0015 state)", () => {
       const pid = insertProject(sdb);
       // The 0011 shape FK'd policy_id → policy(id), so a realistic legacy pin
       // needs its then-live policy row to exist first.
-      sdb.run(
-        "INSERT INTO policy (id, scope, name, version, effective_from, doc_path) VALUES (?,?,?,?,?,?)",
-        ["legacy-policy-doc", "shared", "Legacy DD policy", "0.9.0", "2025-12-01T00:00:00Z", "policies/legacy-dd.md"],
-      );
+      sdb.run("INSERT INTO policy (id, scope, name, version, effective_from, doc_path) VALUES (?,?,?,?,?,?)", [
+        "legacy-policy-doc",
+        "shared",
+        "Legacy DD policy",
+        "0.9.0",
+        "2025-12-01T00:00:00Z",
+        "policies/legacy-dd.md",
+      ]);
       sdb.run(
         "INSERT INTO project_policy_pin (project_id, policy_id, policy_version, pinned_at, pinned_by, migration_note) VALUES (?,?,?,?,?,?)",
-        [pid, "legacy-policy-doc", "0.9.0", "2026-01-15T00:00:00Z", "legacy-admin", "pre-0015 pin"]
+        [pid, "legacy-policy-doc", "0.9.0", "2026-01-15T00:00:00Z", "legacy-admin", "pre-0015 pin"],
       );
 
       runMigrations(STAGED_DB_PATH);
 
       const row = sdb
-        .query("SELECT id, project_id, policy_doc_id, pinned_version, pinned_at, pinned_by, superseded_by FROM project_policy_pin WHERE policy_doc_id = 'legacy-policy-doc'")
-        .get() as { id: string; project_id: string; policy_doc_id: string; pinned_version: string; pinned_at: string; pinned_by: string; superseded_by: string | null };
+        .query(
+          "SELECT id, project_id, policy_doc_id, pinned_version, pinned_at, pinned_by, superseded_by FROM project_policy_pin WHERE policy_doc_id = 'legacy-policy-doc'",
+        )
+        .get() as {
+        id: string;
+        project_id: string;
+        policy_doc_id: string;
+        pinned_version: string;
+        pinned_at: string;
+        pinned_by: string;
+        superseded_by: string | null;
+      };
       expect(row).toMatchObject({
         project_id: pid,
         policy_doc_id: "legacy-policy-doc",
@@ -274,7 +319,9 @@ describe("grandfathering backfill (staged pre-0015 state)", () => {
 
   test("a fresh database (no projects at 0015 time) backfills zero rows — the INSERT...SELECT self-guards", () => {
     // The MAIN test DB had no md_project rows when runMigrations applied 0015.
-    const c = (db.query("SELECT COUNT(*) AS c FROM project_policy_pin WHERE pinned_by = 'migration-0015'").get() as { c: number }).c;
+    const c = (
+      db.query("SELECT COUNT(*) AS c FROM project_policy_pin WHERE pinned_by = 'migration-0015'").get() as { c: number }
+    ).c;
     expect(c).toBe(0);
   });
 });
@@ -301,7 +348,9 @@ describe("migration idempotence", () => {
     expect(stmt).toBeDefined(); // the chunk exists (comment lines precede the INSERT)
     db.run(`${stmt};`, [] as never[]);
     const rows = db
-      .query("SELECT pinned_version FROM project_policy_pin WHERE project_id = ? AND policy_doc_id = 'shared-brownfield-dd'")
+      .query(
+        "SELECT pinned_version FROM project_policy_pin WHERE project_id = ? AND policy_doc_id = 'shared-brownfield-dd'",
+      )
       .all(pid) as { pinned_version: string }[];
     expect(rows).toEqual([{ pinned_version: "1.3.0" }]); // exactly one — the guard held
   });

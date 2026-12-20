@@ -1,11 +1,12 @@
 // ADR-0176 slice 4 tests - S8 `invest uncertainty` block, fs gate brief and AI support context.
 // ASCII-only source (homoglyph gate): Korean via \u escapes.
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 const PROJECT_ROOT = join(import.meta.dirname, "../..");
-const TEST_DB_PATH = join(PROJECT_ROOT, "db/data/test-investment-uncertainty-s8.sqlite");
+const TEST_DB_PATH = testDataPath("test-investment-uncertainty-s8.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-// @version 1.4.0
+// @version 1.4.1
 /**
  * committee-deliberation.ts — ad-hoc committee-style deliberation CLI
  * (ADR-0097 §7), the executable behind the committee-deliberation skill.
@@ -275,7 +275,11 @@ async function main(): Promise<void> {
 
   // Scratch-local DB: the meeting record is the transcript file; the process
   // run still lands in the DB for auditability (ADR-0096 engine contract).
-  const dbPath = `db/data/committee-${dateStr}-${slug(args.topic)}.sqlite`;
+  // CO_NEWBIZ_COMMITTEE_SCRATCH_DIR isolates test or operator scratch databases.
+  const dbPath = join(
+    process.env.CO_NEWBIZ_COMMITTEE_SCRATCH_DIR ?? "db/data",
+    `committee-${dateStr}-${slug(args.topic)}.sqlite`,
+  );
   process.env.CO_NEWBIZ_DB_PATH = dbPath;
   resetDb();
   runMigrations(dbPath);

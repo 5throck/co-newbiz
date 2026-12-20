@@ -1,11 +1,12 @@
 // PR 13 — Wave (d) S2–S5 route-level builders locale tests (ADR-0230 /
 // design 2026-12-16-llm-output-locale §5, §7.3-§7.6, §8, §12 rows 13-15).
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { afterAll, describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 const ROOT = join(import.meta.dirname, "../..");
-const TEST_DB_PATH = join(ROOT, "db/data/test-routes-s2-s5-locale.sqlite");
+const TEST_DB_PATH = testDataPath("test-routes-s2-s5-locale.sqlite");
 const PREV_DB = process.env.CO_NEWBIZ_DB_PATH;
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);

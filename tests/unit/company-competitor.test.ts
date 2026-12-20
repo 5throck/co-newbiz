@@ -13,12 +13,13 @@
  * Real scratch SQLite + the real route handlers (nextRequest harness).
  */
 
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 const PROJECT_ROOT = join(import.meta.dirname, "../..");
-const TEST_DB_PATH = join(PROJECT_ROOT, "db/data/test-company-competitor.sqlite");
+const TEST_DB_PATH = testDataPath("test-company-competitor.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
@@ -52,7 +53,10 @@ function payloadWithCompetitors(): string {
     schemaVersion: 3,
     profile: {
       companyName: "테스트 계열사",
-      strengths: [], weaknesses: [], businessAssessment: "", industryExposure: [],
+      strengths: [],
+      weaknesses: [],
+      businessAssessment: "",
+      industryExposure: [],
       researchSources: [{ title: "업체 보도자료", url: "https://example.com/press", snippet: "" }],
       dataSources: { dart: true, dartYear: "2025", webResearchCount: 2 },
       stepSummaries: [],
@@ -66,7 +70,13 @@ function payloadWithCompetitors(): string {
           status: "cross_checked",
           checkedAt: NOW,
           claims: [
-            { claim: "경쟁사 경쟁사A: 직접 경쟁 [1]", verdict: "confirmed", source: "dart+research", evidence: "사업보고서 원문 일치", url: "https://dart.example/rpt" },
+            {
+              claim: "경쟁사 경쟁사A: 직접 경쟁 [1]",
+              verdict: "confirmed",
+              source: "dart+research",
+              evidence: "사업보고서 원문 일치",
+              url: "https://dart.example/rpt",
+            },
             { claim: "경쟁사 경쟁사B: 간접 경쟁", verdict: "unverified", source: "research", evidence: "근거 미확보" },
           ],
         },
@@ -93,8 +103,20 @@ async function createGroupAndMember(): Promise<string> {
 }
 
 beforeAll(async () => {
-  await createUser(db, { userId: "analyst-cc", role: "analyst", password: "pw-analyst-12345", createdBy: "test", now: NOW });
-  await createUser(db, { userId: "viewer-cc", role: "viewer", password: "pw-viewer-12345", createdBy: "test", now: NOW });
+  await createUser(db, {
+    userId: "analyst-cc",
+    role: "analyst",
+    password: "pw-analyst-12345",
+    createdBy: "test",
+    now: NOW,
+  });
+  await createUser(db, {
+    userId: "viewer-cc",
+    role: "viewer",
+    password: "pw-viewer-12345",
+    createdBy: "test",
+    now: NOW,
+  });
   approveUser(db, { userId: "analyst-cc", approvedBy: "test", now: NOW });
   approveUser(db, { userId: "viewer-cc", approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0");
@@ -125,9 +147,13 @@ function auditCount(action: string): number {
 
 describe("competitor proposals (stateless, from payload)", () => {
   test("proposals map cross-check verdicts by claim prefix and mark nothing accepted initially", async () => {
-    const res = await req(`/api/our-company/members/${memberId}/competitor-proposals`, { headers: { cookie: analystCookie } });
+    const res = await req(`/api/our-company/members/${memberId}/competitor-proposals`, {
+      headers: { cookie: analystCookie },
+    });
     expect(res.status).toBe(200);
-    const { proposals } = (await res.json()).data as { proposals: Array<{ name: string; verdict: string | null; accepted: boolean }> };
+    const { proposals } = (await res.json()).data as {
+      proposals: Array<{ name: string; verdict: string | null; accepted: boolean }>;
+    };
     expect(proposals).toHaveLength(2);
     const a = proposals.find((p) => p.name === "경쟁사A")!;
     expect(a.verdict).toBe("confirmed");
@@ -141,7 +167,9 @@ describe("competitor proposals (stateless, from payload)", () => {
       headers: { cookie: analystCookie, "content-type": "application/json" },
       body: JSON.stringify({ name: "경쟁사B", discovery_source: "ai_proposal" }),
     });
-    const res = await req(`/api/our-company/members/${memberId}/competitor-proposals`, { headers: { cookie: analystCookie } });
+    const res = await req(`/api/our-company/members/${memberId}/competitor-proposals`, {
+      headers: { cookie: analystCookie },
+    });
     const { proposals } = (await res.json()).data as { proposals: Array<{ name: string; accepted: boolean }> };
     expect(proposals.find((p) => p.name === "경쟁사B")!.accepted).toBe(true);
   });
@@ -157,7 +185,10 @@ describe("competitor registration (the only write path)", () => {
     });
     expect(res.status).toBe(201);
     const row = db.query("SELECT * FROM company_competitor WHERE member_id = ? AND name = '경쟁사A'").get(memberId) as {
-      discovery_source: string; proposal_accepted_at: string; crosscheck_verdict: string | null; evidence_json: string | null;
+      discovery_source: string;
+      proposal_accepted_at: string;
+      crosscheck_verdict: string | null;
+      evidence_json: string | null;
     };
     expect(row.discovery_source).toBe("ai_proposal");
     expect(row.proposal_accepted_at).toBeTruthy();
@@ -173,7 +204,9 @@ describe("competitor registration (the only write path)", () => {
       body: JSON.stringify({ name: "수작업 경쟁사", note: "직접 입력", discovery_source: "manual" }),
     });
     expect(res.status).toBe(201);
-    const row = db.query("SELECT discovery_source FROM company_competitor WHERE member_id = ? AND name = '수작업 경쟁사'").get(memberId) as { discovery_source: string };
+    const row = db
+      .query("SELECT discovery_source FROM company_competitor WHERE member_id = ? AND name = '수작업 경쟁사'")
+      .get(memberId) as { discovery_source: string };
     expect(row.discovery_source).toBe("manual");
     expect(auditCount("competitor.register")).toBe(1);
   });
@@ -210,7 +243,9 @@ describe("competitor registration (the only write path)", () => {
 
 describe("competitor lifecycle (edit / exclude / restore)", () => {
   test("exclude without a reason is rejected; with a reason it soft-excludes", async () => {
-    const row = db.query("SELECT id FROM company_competitor WHERE member_id = ? AND name = '경쟁사A'").get(memberId) as { id: string };
+    const row = db
+      .query("SELECT id FROM company_competitor WHERE member_id = ? AND name = '경쟁사A'")
+      .get(memberId) as { id: string };
     const noReason = await req(`/api/our-company/members/${memberId}/competitors/${row.id}/exclude`, {
       method: "POST",
       headers: { cookie: analystCookie, "content-type": "application/json" },
@@ -224,13 +259,18 @@ describe("competitor lifecycle (edit / exclude / restore)", () => {
       body: JSON.stringify({ reason: "실제 경쟁 관계 아님 — 재검토 결과" }),
     });
     expect(okRes.status).toBe(200);
-    const after = db.query("SELECT status, exclusion_reason FROM company_competitor WHERE id = ?").get(row.id) as { status: string; exclusion_reason: string };
+    const after = db.query("SELECT status, exclusion_reason FROM company_competitor WHERE id = ?").get(row.id) as {
+      status: string;
+      exclusion_reason: string;
+    };
     expect(after.status).toBe("excluded");
     expect(after.exclusion_reason).toContain("재검토");
   });
 
   test("restore works after exclusion", async () => {
-    const row = db.query("SELECT id FROM company_competitor WHERE member_id = ? AND name = '경쟁사A'").get(memberId) as { id: string };
+    const row = db
+      .query("SELECT id FROM company_competitor WHERE member_id = ? AND name = '경쟁사A'")
+      .get(memberId) as { id: string };
     const res = await req(`/api/our-company/members/${memberId}/competitors/${row.id}/restore`, {
       method: "POST",
       headers: { cookie: analystCookie },
@@ -241,7 +281,9 @@ describe("competitor lifecycle (edit / exclude / restore)", () => {
   });
 
   test("PATCH edits the note", async () => {
-    const row = db.query("SELECT id FROM company_competitor WHERE member_id = ? AND name = '수작업 경쟁사'").get(memberId) as { id: string };
+    const row = db
+      .query("SELECT id FROM company_competitor WHERE member_id = ? AND name = '수작업 경쟁사'")
+      .get(memberId) as { id: string };
     const res = await req(`/api/our-company/members/${memberId}/competitors/${row.id}`, {
       method: "PATCH",
       headers: { cookie: analystCookie, "content-type": "application/json" },

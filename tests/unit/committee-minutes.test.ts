@@ -6,12 +6,13 @@
  * calls-the-LLM rule (spy on complete), and the regeneration rules
  * (analyst+, audited, refused after confirm / when nothing changed).
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { describe, test, expect, beforeAll, afterAll, afterEach, mock } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 const PROJECT_ROOT = join(import.meta.dirname, "../..");
-const TEST_DB_PATH = join(PROJECT_ROOT, "db/data/test-committee-minutes.sqlite");
+const TEST_DB_PATH = testDataPath("test-committee-minutes.sqlite");
 // Coverage runs share one process across files: capture and restore every
 // env var and module mock this suite touches, or the llm-executors /
 // agent-orchestrator suites inherit our "no LLM" state.

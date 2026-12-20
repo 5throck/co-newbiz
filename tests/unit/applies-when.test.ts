@@ -18,6 +18,7 @@
  * is the exact bug class this work stream exists to kill.
  */
 
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -36,7 +37,7 @@ import {
 } from "../../db/lib/applies-when.ts";
 import { checkAppliesWhen, seededVarKeys } from "../../procedures/_validate.ts";
 
-const TEST_DB_PATH = "db/data/test-applies-when.sqlite";
+const TEST_DB_PATH = testDataPath("test-applies-when.sqlite");
 const PROJECT_ROOT = join(import.meta.dirname, "../..");
 const NOW = "2026-08-23T00:00:00.000Z"; // millis included: Date.toISOString() form, so evaluated_at round-trips exactly
 const FIXED_NOW = new Date(NOW);
@@ -49,7 +50,10 @@ let db: Db;
 // ---------------------------------------------------------------------------
 
 function loadDoc(rel: string): Record<string, unknown> {
-  return yaml.load(readFileSync(join(PROJECT_ROOT, rel), "utf-8"), { schema: yaml.JSON_SCHEMA }) as Record<string, unknown>;
+  return yaml.load(readFileSync(join(PROJECT_ROOT, rel), "utf-8"), { schema: yaml.JSON_SCHEMA }) as Record<
+    string,
+    unknown
+  >;
 }
 
 function stepPredicate(procDir: string, stepId: number): Predicate {
@@ -86,14 +90,20 @@ function insertProject(): string {
 
 function insertRun(pid: string): string {
   const id = ulid();
-  db.run("INSERT INTO run (id, project_id, input_hash, created_by, created_at) VALUES (?,?,?,?,?)", [id, pid, `hash-${id.slice(-6)}`, "user-001", NOW]);
+  db.run("INSERT INTO run (id, project_id, input_hash, created_by, created_at) VALUES (?,?,?,?,?)", [
+    id,
+    pid,
+    `hash-${id.slice(-6)}`,
+    "user-001",
+    NOW,
+  ]);
   return id;
 }
 
 function classify(pid: string, origin: string): void {
   db.run(
     "INSERT INTO project_case_classification (id, project_id, case_type, origin, classified_by, classified_at, rationale) VALUES (?,?,?,?,?,?,?)",
-    [ulid(), pid, "brownfield", origin, "user-001", NOW, `test classification — origin ${origin}`]
+    [ulid(), pid, "brownfield", origin, "user-001", NOW, `test classification — origin ${origin}`],
   );
 }
 
@@ -107,7 +117,20 @@ function assertFact(pid: string, value: boolean, opts: { reviewed?: boolean; ret
   const id = ulid();
   db.run(
     "INSERT INTO dimension_input (id, run_id, project_id, var_key, value_kind, value_text, value_num, evidence_ref, asserted_by, reviewed_by, rationale, observed_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
-    [id, runId, pid, "target.has_external_market_presence", "bool", String(value), null, "source.pdf#p3", "user-001", opts.reviewed === false ? null : "user-002", "carve-out sells to external customers", NOW]
+    [
+      id,
+      runId,
+      pid,
+      "target.has_external_market_presence",
+      "bool",
+      String(value),
+      null,
+      "source.pdf#p3",
+      "user-001",
+      opts.reviewed === false ? null : "user-002",
+      "carve-out sells to external customers",
+      NOW,
+    ],
   );
   if (opts.retire) {
     // successor born non-live (points at the predecessor), then the
@@ -115,7 +138,20 @@ function assertFact(pid: string, value: boolean, opts: { reviewed?: boolean; ret
     const successor = ulid();
     db.run(
       "INSERT INTO dimension_input (id, run_id, project_id, var_key, value_kind, value_text, value_num, evidence_ref, asserted_by, rationale, observed_at, superseded_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
-      [successor, runId, pid, "target.has_external_market_presence", "bool", String(!value), null, "source.pdf#p9", "user-003", "re-assertion pending review", NOW, id]
+      [
+        successor,
+        runId,
+        pid,
+        "target.has_external_market_presence",
+        "bool",
+        String(!value),
+        null,
+        "source.pdf#p9",
+        "user-003",
+        "re-assertion pending review",
+        NOW,
+        id,
+      ],
     );
     db.run("UPDATE dimension_input SET superseded_by = ? WHERE id = ?", [successor, id]);
   }
@@ -226,7 +262,9 @@ describe("PR-5a acceptance matrix (spec §7)", () => {
     expect(est.basis).toBe("predicate-false");
     // the companion control is the kill criterion, asserted where declared:
     const doc = loadDoc("procedures/_shared/entity-establishment-execution/schema.yaml");
-    const kc = (doc.kill_criteria as { condition: string; action: string }[]).find((k) => k.condition === "origin_classification_missing_at_entity_ic_exit");
+    const kc = (doc.kill_criteria as { condition: string; action: string }[]).find(
+      (k) => k.condition === "origin_classification_missing_at_entity_ic_exit",
+    );
     expect(kc?.action).toBe("halt");
   });
 
@@ -309,7 +347,8 @@ describe("PR-5a acceptance matrix (spec §7)", () => {
 describe("PR-5a acceptance matrix rows 10-11 (pure)", () => {
   const SEEDED = seededVarKeys(readFileSync(join(PROJECT_ROOT, "db/migrations/0014_routing_vars.sql"), "utf-8"));
   // ADR-0167: the establishment procedure predicate also reads project.establishment_mode (seeded by 0142).
-  for (const k of seededVarKeys(readFileSync(join(PROJECT_ROOT, "db/migrations/0142_establishment_mode.sql"), "utf-8"))) SEEDED.add(k);
+  for (const k of seededVarKeys(readFileSync(join(PROJECT_ROOT, "db/migrations/0142_establishment_mode.sql"), "utf-8")))
+    SEEDED.add(k);
   const CORE_KEYS = [...SEEDED].filter((k) => k !== "project.establishment_mode");
 
   test("row 10 — free-text applies_when is an ERROR in the validator pass", () => {
@@ -320,14 +359,26 @@ describe("PR-5a acceptance matrix rows 10-11 (pure)", () => {
   });
 
   test("row 10 — unknown var_key is an ERROR", () => {
-    const issues = checkAppliesWhen("x.yaml", "steps[0] (id 1)", { op: "in", var: "target.not_seeded", values: [true] }, SEEDED);
+    const issues = checkAppliesWhen(
+      "x.yaml",
+      "steps[0] (id 1)",
+      { op: "in", var: "target.not_seeded", values: [true] },
+      SEEDED,
+    );
     expect(issues.length).toBe(1);
     expect(issues[0].severity).toBe("error");
     expect(issues[0].message).toContain("target.not_seeded");
   });
 
   test("row 10 — a valid AST over seeded vars produces no issues (and the three real files all pass)", () => {
-    expect(checkAppliesWhen("x.yaml", "procedure-level", { op: "cmp", var: "project.origin", cmp: "eq", value: "internal" }, SEEDED)).toEqual([]);
+    expect(
+      checkAppliesWhen(
+        "x.yaml",
+        "procedure-level",
+        { op: "cmp", var: "project.origin", cmp: "eq", value: "internal" },
+        SEEDED,
+      ),
+    ).toEqual([]);
     expect(checkAppliesWhen("x.yaml", "p", HHI_PRED, SEEDED)).toEqual([]);
     expect(checkAppliesWhen("x.yaml", "p", LONGLIST_PRED, SEEDED)).toEqual([]);
     expect(checkAppliesWhen("x.yaml", "p", PRE_FS_PRED, SEEDED)).toEqual([]);
@@ -350,10 +401,13 @@ describe("PR-5a acceptance matrix rows 10-11 (pure)", () => {
       u: { status: "missing" },
     };
     const lookup: VarLookup = (k) => snapshots[k];
-    const pred: Predicate = { op: "any_of", of: [
-      { op: "cmp", var: "f", cmp: "eq", value: 1 }, // FALSE
-      { op: "cmp", var: "u", cmp: "eq", value: 1 }, // UNASSESSED
-    ] };
+    const pred: Predicate = {
+      op: "any_of",
+      of: [
+        { op: "cmp", var: "f", cmp: "eq", value: 1 }, // FALSE
+        { op: "cmp", var: "u", cmp: "eq", value: 1 }, // UNASSESSED
+      ],
+    };
     const d = evaluateAppliesWhen({ procedure: "p", step: 1 }, pred, lookup, { now: FIXED_NOW });
     expect(d.applies).toBe(true);
     expect(d.basis).toBe("unassessed-fail-closed");
@@ -383,7 +437,20 @@ describe("PR-5a acceptance matrix row 12 — resolver: two families only, no dyn
     const runId = insertRun(pid);
     db.run(
       "INSERT INTO dimension_input (id, run_id, project_id, var_key, value_kind, value_text, value_num, evidence_ref, asserted_by, reviewed_by, rationale, observed_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
-      [ulid(), runId, pid, "project.origin", "text", "external", null, "source.pdf#p1", "user-001", "user-002", "attempted hijack", NOW]
+      [
+        ulid(),
+        runId,
+        pid,
+        "project.origin",
+        "text",
+        "external",
+        null,
+        "source.pdf#p1",
+        "user-001",
+        "user-002",
+        "attempted hijack",
+        NOW,
+      ],
     );
     const lookup = resolveRoutingVars(pid, db);
     expect(lookup("project.origin")).toEqual({ status: "present", value: "internal" });

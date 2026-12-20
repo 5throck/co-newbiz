@@ -14,11 +14,12 @@
  * 실제 페이로드: market_sizing_analysis `01M9A0YCYACW14794BPY9VCJTG` v11(프로덕션
  * SQLite에서 읽어 확인). 테스트는 DB에 의존하지 않도록 그 모양을 픽스처로 복사한다.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, describe, afterAll, beforeAll, beforeEach, mock } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { proseKo, proseListKo, summaryKo, pendingKo } from "./helpers/prose-render.ts";
 
-const TEST_DB_PATH = "db/data/test-sizing-uniform-fallback.sqlite";
+const TEST_DB_PATH = testDataPath("test-sizing-uniform-fallback.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 process.env.CO_NEWBIZ_QUEUE_NO_SPAWN = "1";
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);

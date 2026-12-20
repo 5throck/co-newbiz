@@ -4,13 +4,14 @@
  * invalidation + history, removed rows, S8 read-only S3 fields, stale confirm guard,
  * summary/T1 counts, and source checks of the S3 table and the S8 panel.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, describe } from "bun:test";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 const PROJECT_ROOT = join(import.meta.dirname, "../..");
-const TEST_DB_PATH = join(PROJECT_ROOT, "db/data/test-capability-linkage.sqlite");
+const TEST_DB_PATH = testDataPath("test-capability-linkage.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
 

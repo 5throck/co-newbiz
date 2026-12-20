@@ -8,13 +8,14 @@
  * Real route handlers + scratch SQLite; migration test on :memory:. ASCII-only source (Korean via
  * \u escapes).
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { Database } from "bun:sqlite";
 import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 const PROJECT_ROOT = join(import.meta.dirname, "../..");
-const TEST_DB_PATH = join(PROJECT_ROOT, "db/data/test-s5-plan-pin.sqlite");
+const TEST_DB_PATH = testDataPath("test-s5-plan-pin.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
 
@@ -49,11 +50,33 @@ let viewerCookie = "";
 const json = JSON.stringify;
 
 const CAP_ROW = {
-  id: "cap1", capability: "Cap One", source: "manual", resolution: "hire", held: { status: "unmet" },
-  attainability: { closingCostKrwM: 400, monthsToAttain: 12, grade: "medium", rationale: "r", evidence: [], draftedBy: "human", confirmedBy: "u", confirmedAt: NOW, category: "capex" },
+  id: "cap1",
+  capability: "Cap One",
+  source: "manual",
+  resolution: "hire",
+  held: { status: "unmet" },
+  attainability: {
+    closingCostKrwM: 400,
+    monthsToAttain: 12,
+    grade: "medium",
+    rationale: "r",
+    evidence: [],
+    draftedBy: "human",
+    confirmedBy: "u",
+    confirmedAt: NOW,
+    category: "capex",
+  },
 };
 const ml = (line: string, category: string, amount: number, period: string, startYear?: number, endYear?: number) => ({
-  line, category, amount, amountUnit: "krw_m", amountUnitConfirmed: true, currency: "KRW", period, startYear, endYear,
+  line,
+  category,
+  amount,
+  amountUnit: "krw_m",
+  amountUnitConfirmed: true,
+  currency: "KRW",
+  period,
+  startYear,
+  endYear,
 });
 const LINES = [
   ml("Plant", "capex", 1200, "lumpsum", 1),
@@ -71,36 +94,106 @@ async function login(userId: string, pw: string) {
 }
 function makeOpp(track: "greenfield" | "brownfield", lines: unknown[] | null, withCap = true): string {
   const oppId = ulid();
-  db.run("INSERT INTO opportunity (id, name, market_scope, status, created_by, created_at, capability_gap_json, market_size_krw_m, growth_rate) VALUES (?,?,?,?,?,?,?,?,?)",
-    [oppId, "opp " + oppId.slice(-5), "scope", "selected", ANALYST, NOW, json({ rows: withCap ? [CAP_ROW] : [{ id: "gap-1", capability: "g1", resolution: "hire" }], updatedAt: NOW }), 80000, 0.06]);
-  db.run("INSERT INTO route_decision (id, opportunity_id, track, rationale, alternatives_considered, decided_by, decided_at, is_current) VALUES (?,?,?,?,?,?,?,1)", [ulid(), oppId, track, "r", "alt", ANALYST, NOW]);
+  db.run(
+    "INSERT INTO opportunity (id, name, market_scope, status, created_by, created_at, capability_gap_json, market_size_krw_m, growth_rate) VALUES (?,?,?,?,?,?,?,?,?)",
+    [
+      oppId,
+      "opp " + oppId.slice(-5),
+      "scope",
+      "selected",
+      ANALYST,
+      NOW,
+      json({ rows: withCap ? [CAP_ROW] : [{ id: "gap-1", capability: "g1", resolution: "hire" }], updatedAt: NOW }),
+      80000,
+      0.06,
+    ],
+  );
+  db.run(
+    "INSERT INTO route_decision (id, opportunity_id, track, rationale, alternatives_considered, decided_by, decided_at, is_current) VALUES (?,?,?,?,?,?,?,1)",
+    [ulid(), oppId, track, "r", "alt", ANALYST, NOW],
+  );
   for (const gate of track === "greenfield" ? ["screening", "pre_fs"] : ["screening", "pre_fs", "target_screening"]) {
-    db.run("INSERT INTO gate_decision (id, entity_type, entity_id, gate, decision, rationale, decided_by, decided_at) VALUES (?,?,?,?,?,?,?,?)", [ulid(), "opportunity", oppId, gate, "go", "t", ANALYST, NOW]);
+    db.run(
+      "INSERT INTO gate_decision (id, entity_type, entity_id, gate, decision, rationale, decided_by, decided_at) VALUES (?,?,?,?,?,?,?,?)",
+      [ulid(), "opportunity", oppId, gate, "go", "t", ANALYST, NOW],
+    );
   }
   if (track === "greenfield") {
-    db.run("INSERT INTO greenfield_assessment (id, opportunity_id, entry_strategy, alternatives_considered, rationale, created_by, created_at, updated_at, business_case_lines_json) VALUES (?,?,?,?,?,?,?,?,?)",
-      [ulid(), oppId, "s", "a", "r", ANALYST, NOW, NOW, lines ? json(lines) : null]);
+    db.run(
+      "INSERT INTO greenfield_assessment (id, opportunity_id, entry_strategy, alternatives_considered, rationale, created_by, created_at, updated_at, business_case_lines_json) VALUES (?,?,?,?,?,?,?,?,?)",
+      [ulid(), oppId, "s", "a", "r", ANALYST, NOW, NOW, lines ? json(lines) : null],
+    );
   } else {
-    db.run("INSERT INTO brownfield_target (id, opportunity_id, company_name, status, rank, created_at, updated_at) VALUES (?,?,?,?,?,?,?)", [ulid(), oppId, "T", "shortlisted", 1, NOW, NOW]);
+    db.run(
+      "INSERT INTO brownfield_target (id, opportunity_id, company_name, status, rank, created_at, updated_at) VALUES (?,?,?,?,?,?,?)",
+      [ulid(), oppId, "T", "shortlisted", 1, NOW, NOW],
+    );
   }
   return oppId;
 }
-const promote = (oppId: string): string => promoteOpportunity(oppId, { promotedBy: ANALYST, needToKnowBasis: "t" }).project.id;
-const oppOf = (pid: string): string => (db.query("SELECT source_opportunity_id AS o FROM md_project WHERE id = ?").get(pid) as { o: string }).o;
-const setLines = (oppId: string, lines: unknown[]) => db.run("UPDATE greenfield_assessment SET business_case_lines_json = ? WHERE opportunity_id = ?", [json(lines), oppId]);
-const pinRows = (pid: string) => db.query("SELECT * FROM s5_plan_pin WHERE project_id = ? ORDER BY pinned_at, id").all(pid) as Array<Record<string, unknown>>;
-const optIn = (pid: string, v: 0 | 1 = 1) => gen.recordBusinessCaseParams(db, { projectId: pid, params: { s5_source: v }, rationale: "t", actor: ANALYST });
-const setBasis = (pid: string, b: "ratio" | "s5_plan" | "s5_plan_full") => gen.recordBusinessCaseParams(db, { projectId: pid, params: { investment_basis: b }, rationale: "t", actor: ANALYST });
+const promote = (oppId: string): string =>
+  promoteOpportunity(oppId, { promotedBy: ANALYST, needToKnowBasis: "t" }).project.id;
+const oppOf = (pid: string): string =>
+  (db.query("SELECT source_opportunity_id AS o FROM md_project WHERE id = ?").get(pid) as { o: string }).o;
+const setLines = (oppId: string, lines: unknown[]) =>
+  db.run("UPDATE greenfield_assessment SET business_case_lines_json = ? WHERE opportunity_id = ?", [
+    json(lines),
+    oppId,
+  ]);
+const pinRows = (pid: string) =>
+  db.query("SELECT * FROM s5_plan_pin WHERE project_id = ? ORDER BY pinned_at, id").all(pid) as Array<
+    Record<string, unknown>
+  >;
+const optIn = (pid: string, v: 0 | 1 = 1) =>
+  gen.recordBusinessCaseParams(db, { projectId: pid, params: { s5_source: v }, rationale: "t", actor: ANALYST });
+const setBasis = (pid: string, b: "ratio" | "s5_plan" | "s5_plan_full") =>
+  gen.recordBusinessCaseParams(db, { projectId: pid, params: { investment_basis: b }, rationale: "t", actor: ANALYST });
 const url = (id: string) => `/api/projects/${id}/business-case/s5-pin`;
-const planCmp = (p: NonNullable<ReturnType<typeof gen.resolveS5InvestmentPlan>>) => ({ capex: p.capexByYear, labor: p.laborOpexByYear, gov: p.govRndByYear, covered: p.opexCovered, capexCap: p.capexCapabilityByYear, laborCap: p.laborOpexCapabilityByYear, skipped: p.skippedLines, horizon: p.horizonYears });
+const planCmp = (p: NonNullable<ReturnType<typeof gen.resolveS5InvestmentPlan>>) => ({
+  capex: p.capexByYear,
+  labor: p.laborOpexByYear,
+  gov: p.govRndByYear,
+  covered: p.opexCovered,
+  capexCap: p.capexCapabilityByYear,
+  laborCap: p.laborOpexCapabilityByYear,
+  skipped: p.skippedLines,
+  horizon: p.horizonYears,
+});
 function confirmRun(oppId: string, hash: string, seed = 99) {
-  const run = runRepo.insertInvestmentSimulationRun({ opportunityId: oppId, inputHash: hash, seed, drawCount: 200, horizonYears: 5, envelopeKrwM: null, assumptions: { salaryRange: 0.1, salaryIncreaseRangePp: 2, onCostRangePp: 2, rampShiftHalfYears: 0.5, capabilityRange: 0.3, manualLineRange: 0.2 }, results: {}, actor: ANALYST, now: new Date().toISOString() }, db);
+  const run = runRepo.insertInvestmentSimulationRun(
+    {
+      opportunityId: oppId,
+      inputHash: hash,
+      seed,
+      drawCount: 200,
+      horizonYears: 5,
+      envelopeKrwM: null,
+      assumptions: {
+        salaryRange: 0.1,
+        salaryIncreaseRangePp: 2,
+        onCostRangePp: 2,
+        rampShiftHalfYears: 0.5,
+        capabilityRange: 0.3,
+        manualLineRange: 0.2,
+      },
+      results: {},
+      actor: ANALYST,
+      now: new Date().toISOString(),
+    },
+    db,
+  );
   runRepo.confirmInvestmentSimulationRun(oppId, run.id, ANALYST, new Date().toISOString(), db);
   return run;
 }
 
 beforeAll(async () => {
-  await createUser(db, { userId: ANALYST, role: "analyst", password: "pw-pin-analyst-12", createdBy: "test", now: NOW });
+  await createUser(db, {
+    userId: ANALYST,
+    role: "analyst",
+    password: "pw-pin-analyst-12",
+    createdBy: "test",
+    now: NOW,
+  });
   approveUser(db, { userId: ANALYST, approvedBy: "test", now: NOW });
   await createUser(db, { userId: VIEWER, role: "viewer", password: "pw-pin-viewer-123", createdBy: "test", now: NOW });
   approveUser(db, { userId: VIEWER, approvedBy: "test", now: NOW });
@@ -116,25 +209,68 @@ afterAll(() => {
 // -- migration 0147 ------------------------------------------------------------------------------
 describe("migration 0147 s5_plan_pin", () => {
   const DIR = join(PROJECT_ROOT, "db", "migrations");
-  const files = readdirSync(DIR).filter((f) => f.endsWith(".sql")).sort();
+  const files = readdirSync(DIR)
+    .filter((f) => f.endsWith(".sql"))
+    .sort();
   const TARGET = files.find((f) => f.startsWith("0147_"))!;
   const SQL = readFileSync(join(DIR, TARGET), "utf-8");
-  const runSql = (d: Database, sql: string) => { for (const s of splitSqlStatements(sql)) d.run(s); };
+  const runSql = (d: Database, sql: string) => {
+    for (const s of splitSqlStatements(sql)) d.run(s);
+  };
   function through(last: string): Database {
     const d = new Database(":memory:");
     d.run("PRAGMA foreign_keys = ON");
-    d.run("CREATE TABLE IF NOT EXISTS schema_migrations (id TEXT PRIMARY KEY, filename TEXT NOT NULL UNIQUE, applied_at TEXT NOT NULL)");
-    for (const f of files) { if (f > last) break; runSql(d, readFileSync(join(DIR, f), "utf-8")); }
+    d.run(
+      "CREATE TABLE IF NOT EXISTS schema_migrations (id TEXT PRIMARY KEY, filename TEXT NOT NULL UNIQUE, applied_at TEXT NOT NULL)",
+    );
+    for (const f of files) {
+      if (f > last) break;
+      runSql(d, readFileSync(join(DIR, f), "utf-8"));
+    }
     return d;
   }
   const seed = (d: Database) => {
     d.run("INSERT INTO opportunity (id, name, created_by, created_at) VALUES ('o1','opp','u',?)", [NOW]);
-    d.run("INSERT INTO md_project (id, project_no, created_at, origin, source_opportunity_id, track) VALUES ('p1','PRJ-X',?,'internal','o1','greenfield')", [NOW]);
+    d.run(
+      "INSERT INTO md_project (id, project_no, created_at, origin, source_opportunity_id, track) VALUES ('p1','PRJ-X',?,'internal','o1','greenfield')",
+      [NOW],
+    );
   };
   const ins = (d: Database, id: string, over: Record<string, unknown> = {}) => {
-    const r = { id, project_id: "p1", opportunity_id: "o1", plan_hash: "h", s5_sim_run_id: null, s5_sim_input_hash: null, input_snapshot_json: "{}", pinned_by: "u", pinned_at: NOW, superseded_at: null, superseded_by: null, reason: "initial", audit_id: null, ...over };
-    d.run("INSERT INTO s5_plan_pin (id, project_id, opportunity_id, plan_hash, s5_sim_run_id, s5_sim_input_hash, input_snapshot_json, pinned_by, pinned_at, superseded_at, superseded_by, reason, audit_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
-      [r.id, r.project_id, r.opportunity_id, r.plan_hash, r.s5_sim_run_id, r.s5_sim_input_hash, r.input_snapshot_json, r.pinned_by, r.pinned_at, r.superseded_at, r.superseded_by, r.reason, r.audit_id]);
+    const r = {
+      id,
+      project_id: "p1",
+      opportunity_id: "o1",
+      plan_hash: "h",
+      s5_sim_run_id: null,
+      s5_sim_input_hash: null,
+      input_snapshot_json: "{}",
+      pinned_by: "u",
+      pinned_at: NOW,
+      superseded_at: null,
+      superseded_by: null,
+      reason: "initial",
+      audit_id: null,
+      ...over,
+    };
+    d.run(
+      "INSERT INTO s5_plan_pin (id, project_id, opportunity_id, plan_hash, s5_sim_run_id, s5_sim_input_hash, input_snapshot_json, pinned_by, pinned_at, superseded_at, superseded_by, reason, audit_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+      [
+        r.id,
+        r.project_id,
+        r.opportunity_id,
+        r.plan_hash,
+        r.s5_sim_run_id,
+        r.s5_sim_input_hash,
+        r.input_snapshot_json,
+        r.pinned_by,
+        r.pinned_at,
+        r.superseded_at,
+        r.superseded_by,
+        r.reason,
+        r.audit_id,
+      ],
+    );
   };
 
   test("declared reversible with rollback SQL; applies on top of 0143-0146 together", () => {
@@ -144,9 +280,25 @@ describe("migration 0147 s5_plan_pin", () => {
     expect(d.query("SELECT 1 FROM sqlite_master WHERE name = 's5_plan_pin'").get()).toBeNull();
     d.transaction(() => runSql(d, SQL))();
     const cols = (d.query("PRAGMA table_info(s5_plan_pin)").all() as Array<{ name: string }>).map((c) => c.name);
-    expect(cols).toEqual(expect.arrayContaining(["id", "project_id", "opportunity_id", "plan_hash", "s5_sim_run_id", "s5_sim_input_hash", "input_snapshot_json", "pinned_by", "pinned_at", "superseded_at", "superseded_by", "reason"]));
+    expect(cols).toEqual(
+      expect.arrayContaining([
+        "id",
+        "project_id",
+        "opportunity_id",
+        "plan_hash",
+        "s5_sim_run_id",
+        "s5_sim_input_hash",
+        "input_snapshot_json",
+        "pinned_by",
+        "pinned_at",
+        "superseded_at",
+        "superseded_by",
+        "reason",
+      ]),
+    );
     // the earlier objects of 0143-0146 are all present next to it
-    for (const n of ["investment_simulation_run", "idx_isr_confirmed", "idx_s5_plan_pin_current"]) expect(d.query("SELECT 1 FROM sqlite_master WHERE name = ?").get(n)).not.toBeNull();
+    for (const n of ["investment_simulation_run", "idx_isr_confirmed", "idx_s5_plan_pin_current"])
+      expect(d.query("SELECT 1 FROM sqlite_master WHERE name = ?").get(n)).not.toBeNull();
     expect(files.filter((f) => f >= "0143_" && f < "0148_").length).toBeGreaterThanOrEqual(5);
   });
 
@@ -160,7 +312,9 @@ describe("migration 0147 s5_plan_pin", () => {
       d.run("UPDATE s5_plan_pin SET superseded_at = ?, superseded_by = 'b' WHERE id = 'a'", [NOW]);
       ins(d, "b", { reason: "repin" });
     })();
-    expect((d.query("SELECT COUNT(*) AS n FROM s5_plan_pin WHERE superseded_at IS NULL").get() as { n: number }).n).toBe(1);
+    expect(
+      (d.query("SELECT COUNT(*) AS n FROM s5_plan_pin WHERE superseded_at IS NULL").get() as { n: number }).n,
+    ).toBe(1);
     expect(() => d.run("DELETE FROM s5_plan_pin WHERE id = 'a'")).toThrow(/append-only/);
     expect(() => d.run("UPDATE s5_plan_pin SET plan_hash = 'x' WHERE id = 'b'")).toThrow(/immutable/);
     expect(() => d.run("UPDATE s5_plan_pin SET input_snapshot_json = '{\"x\":1}' WHERE id = 'b'")).toThrow(/immutable/);
@@ -174,7 +328,11 @@ describe("migration 0147 s5_plan_pin", () => {
   test("additive: header rollback restores the pre-0147 shape", () => {
     const d = through(TARGET);
     const block = SQL.slice(SQL.indexOf("ROLLBACK-SQL-BEGIN"), SQL.indexOf("ROLLBACK-SQL-END"));
-    const stmts = block.split("\n").slice(1).map((l) => l.replace(/^--\s*/, "").trim()).filter((l) => l.endsWith(";"));
+    const stmts = block
+      .split("\n")
+      .slice(1)
+      .map((l) => l.replace(/^--\s*/, "").trim())
+      .filter((l) => l.endsWith(";"));
     expect(stmts.length).toBeGreaterThanOrEqual(5);
     for (const s of stmts) d.run(s);
     expect(d.query("SELECT 1 FROM sqlite_master WHERE name LIKE '%s5_plan_pin%'").get()).toBeNull();
@@ -185,18 +343,56 @@ describe("migration 0147 s5_plan_pin", () => {
 describe("plan_hash and the shared S5 input hash", () => {
   const baseInput = () => ({
     manual: [
-      { line: "m", category: "opex", amount: 120, amountUnit: "krw_m", amountUnitConfirmed: true, currency: "KRW", period: "yearly", startYear: 1, endYear: 3 },
-      { line: "c", category: "capex", amount: 500, amountUnit: "krw_m", amountUnitConfirmed: true, currency: "KRW", period: "lumpsum", startYear: 1, endYear: 1 },
+      {
+        line: "m",
+        category: "opex",
+        amount: 120,
+        amountUnit: "krw_m",
+        amountUnitConfirmed: true,
+        currency: "KRW",
+        period: "yearly",
+        startYear: 1,
+        endYear: 3,
+      },
+      {
+        line: "c",
+        category: "capex",
+        amount: 500,
+        amountUnit: "krw_m",
+        amountUnitConfirmed: true,
+        currency: "KRW",
+        period: "lumpsum",
+        startYear: 1,
+        endYear: 1,
+      },
     ] as never[],
-    capLines: [{ capabilityKey: "cap-a", name: "cap-a", line: "cap-a", category: "opex", costKrwM: 400, startYear: 2, defaultStartYear: 2, monthsToAttain: null, subCategory: null, reflected: true, persisted: true }] as never[],
+    capLines: [
+      {
+        capabilityKey: "cap-a",
+        name: "cap-a",
+        line: "cap-a",
+        category: "opex",
+        costKrwM: 400,
+        startYear: 2,
+        defaultStartYear: 2,
+        monthsToAttain: null,
+        subCategory: null,
+        reflected: true,
+        persisted: true,
+      },
+    ] as never[],
     horizon: 5,
     reflectedKeys: new Set(["cap-a"]),
     staffing: null,
   });
 
   test("simulationInputHash is byte-identical to the pre-refactor definition (frozen on the baseline)", () => {
-    expect(simLib.simulationInputHash(baseInput(), 424242, 200)).toBe("afff30b3f621ad47dd0f5e8e59009e30a863d963d7eed82a62d574b8a3f98db9");
-    expect(simLib.simulationInputHash({ ...baseInput(), overrides: { capabilityRange: 0.5 } }, 7, 500)).toBe("a23ebbecae7da3dc787d5480d15a868b0b01f38eac0abfe2c2f09349c8bf3e0c");
+    expect(simLib.simulationInputHash(baseInput(), 424242, 200)).toBe(
+      "afff30b3f621ad47dd0f5e8e59009e30a863d963d7eed82a62d574b8a3f98db9",
+    );
+    expect(simLib.simulationInputHash({ ...baseInput(), overrides: { capabilityRange: 0.5 } }, 7, 500)).toBe(
+      "a23ebbecae7da3dc787d5480d15a868b0b01f38eac0abfe2c2f09349c8bf3e0c",
+    );
   });
 
   test("plan_hash is stable, survives the snapshot round trip, and shares the simulation payload", () => {
@@ -207,7 +403,7 @@ describe("plan_hash and the shared S5 input hash", () => {
     const back = pinLib.parsePinSnapshot(pinLib.serializePinSnapshot(input))!;
     expect(pinLib.s5PlanHashOf(back)).toBe(h);
     expect(pinLib.serializePinSnapshot(back)).toBe(pinLib.serializePinSnapshot(input));
-    expect(JSON.stringify(simLib.investmentInputPayload(input))).toContain("\"h\":5");
+    expect(JSON.stringify(simLib.investmentInputPayload(input))).toContain('"h":5');
   });
 
   test("plan_hash changes with a category move, a timing change, a gov_rnd line and a range override", () => {
@@ -229,9 +425,13 @@ describe("plan_hash and the shared S5 input hash", () => {
   test("verification (b): a gov_rnd line is not part of the S5 simulation (neither vectors nor draws)", () => {
     const withGov = baseInput();
     withGov.manual.push(ml("g", "gov_rnd", 5000, "lumpsum", 2) as never);
-    expect(vec.buildInvestmentVectors(withGov).mode.manualByYear).toEqual(vec.buildInvestmentVectors(baseInput()).mode.manualByYear);
+    expect(vec.buildInvestmentVectors(withGov).mode.manualByYear).toEqual(
+      vec.buildInvestmentVectors(baseInput()).mode.manualByYear,
+    );
     expect(simLib.simulationInputHash(withGov, 1, 100)).toBe(simLib.simulationInputHash(baseInput(), 1, 100));
-    expect(simLib.simulateInvestment({ ...withGov, seed: 5, draws: 100 })).toEqual(simLib.simulateInvestment({ ...baseInput(), seed: 5, draws: 100 }));
+    expect(simLib.simulateInvestment({ ...withGov, seed: 5, draws: 100 })).toEqual(
+      simLib.simulateInvestment({ ...baseInput(), seed: 5, draws: 100 }),
+    );
   });
 });
 
@@ -242,7 +442,13 @@ describe("promotion writes the initial pin; the amended default reads pinned", (
     const pid = promote(opp);
     const rows = pinRows(pid);
     expect(rows.length).toBe(1);
-    expect(rows[0]).toMatchObject({ reason: "initial", pinned_by: ANALYST, superseded_at: null, opportunity_id: opp, s5_sim_run_id: null });
+    expect(rows[0]).toMatchObject({
+      reason: "initial",
+      pinned_by: ANALYST,
+      superseded_at: null,
+      opportunity_id: opp,
+      s5_sim_run_id: null,
+    });
     expect(rows[0].plan_hash).toBe(pinLib.s5PlanHashOf(inputLib.loadInvestmentVectorsInput(db, opp)!));
     const p = gen.resolveBusinessCaseParams(db, pid);
     expect(p.s5Source).toBe("pinned");
@@ -251,8 +457,20 @@ describe("promotion writes the initial pin; the amended default reads pinned", (
     const plan = gen.resolveS5InvestmentPlan(db, pid)!;
     expect(plan.pinId).toBe(rows[0].id as string);
     expect(plan.modelId).toBe(`pin:${rows[0].id}`);
-    expect(db.query("SELECT COUNT(*) AS n FROM assumption WHERE assumption_key = 'bc.s5_source' AND run_id IN (SELECT id FROM run WHERE project_id = ?)").get(pid)).toEqual({ n: 0 });
-    expect((db.query("SELECT COUNT(*) AS n FROM audit_log WHERE action = 's5_plan_pin.pinned' AND target LIKE ?").get(`${pid}#%`) as { n: number }).n).toBe(1);
+    expect(
+      db
+        .query(
+          "SELECT COUNT(*) AS n FROM assumption WHERE assumption_key = 'bc.s5_source' AND run_id IN (SELECT id FROM run WHERE project_id = ?)",
+        )
+        .get(pid),
+    ).toEqual({ n: 0 });
+    expect(
+      (
+        db
+          .query("SELECT COUNT(*) AS n FROM audit_log WHERE action = 's5_plan_pin.pinned' AND target LIKE ?")
+          .get(`${pid}#%`) as { n: number }
+      ).n,
+    ).toBe(1);
   });
 
   test("nothing importable, no plan, and Brown Field: no pin row", () => {
@@ -297,7 +515,11 @@ describe("pinned read path", () => {
     const pinned = gen.resolveS5InvestmentPlan(db, pid)!;
     expect(pinned.pinId).toBeDefined();
     expect(planCmp(pinned)).toEqual(planCmp(copy));
-    expect(gen.resolveBusinessCaseParams(db, pid)).toMatchObject({ s5Source: "pinned", s5PinId: pinned.pinId, s5PlanHorizonYears: copy.horizonYears });
+    expect(gen.resolveBusinessCaseParams(db, pid)).toMatchObject({
+      s5Source: "pinned",
+      s5PinId: pinned.pinId,
+      s5PlanHorizonYears: copy.horizonYears,
+    });
     // identical simulation results for s5_plan and s5_plan_full on the same project seed
     for (const basis of ["s5_plan", "s5_plan_full"] as const) {
       await setBasis(pid, basis);
@@ -316,11 +538,35 @@ describe("pinned read path", () => {
 
   test("staffing labor joins BOTH read paths' plan vectors and stays in parity (2026-10-19 인건비 미반영)", async () => {
     // pure helper: the labor vector lands on the opex side and marks the years covered
-    const agg = pinLib.aggregatePlanLines(5, [{ category: "opex", annual_amount_krw_m: 100, start_year: 1, end_year: 5, growth_rate: 0, unit: "KRW_M", note: null }]);
+    const agg = pinLib.aggregatePlanLines(5, [
+      {
+        category: "opex",
+        annual_amount_krw_m: 100,
+        start_year: 1,
+        end_year: 5,
+        growth_rate: 0,
+        unit: "KRW_M",
+        note: null,
+      },
+    ]);
     const staffed = pinLib.applyStaffingLaborToPlan(agg, {
       source: "staffing_plan",
-      rows: [{ id: "r1", roleFamily: "연구개발", grade: "과장", headcountByYear: [2, 3, 3, 2, 2], avgAnnualBaseSalaryKrwM: 70, salaryIncreaseRatePct: 5, onCostRatePct: 0, hireStartQuarter: null, recruitingOneOffKrwM: 0 }],
-      startYear: 1, endYear: 5, attritionBackfillPct: 0,
+      rows: [
+        {
+          id: "r1",
+          roleFamily: "연구개발",
+          grade: "과장",
+          headcountByYear: [2, 3, 3, 2, 2],
+          avgAnnualBaseSalaryKrwM: 70,
+          salaryIncreaseRatePct: 5,
+          onCostRatePct: 0,
+          hireStartQuarter: null,
+          recruitingOneOffKrwM: 0,
+        },
+      ],
+      startYear: 1,
+      endYear: 5,
+      attritionBackfillPct: 0,
     } as never);
     expect(staffed.laborOpexByYear[0]).toBeCloseTo(100 + 140, 6); // 2명 × 70
     expect(staffed.laborOpexByYear[1]).toBeCloseTo(100 + 220.5, 6); // 3명 × 70 × 1.05
@@ -330,7 +576,25 @@ describe("pinned read path", () => {
     // end to end: an assessment staffing entry reaches the copy AND the pinned read, equally
     const LINES_STAFF = [
       ml("Plant", "capex", 1200, "lumpsum", 1),
-      { source: "staffing_plan", rows: [{ id: "r1", roleFamily: "연구개발", grade: "과장", headcountByYear: [2, 3, 3, 2, 2], avgAnnualBaseSalaryKrwM: 70, salaryIncreaseRatePct: 5, onCostRatePct: 0, hireStartQuarter: null, recruitingOneOffKrwM: 0 }], startYear: 1, endYear: 5, attritionBackfillPct: 0 },
+      {
+        source: "staffing_plan",
+        rows: [
+          {
+            id: "r1",
+            roleFamily: "연구개발",
+            grade: "과장",
+            headcountByYear: [2, 3, 3, 2, 2],
+            avgAnnualBaseSalaryKrwM: 70,
+            salaryIncreaseRatePct: 5,
+            onCostRatePct: 0,
+            hireStartQuarter: null,
+            recruitingOneOffKrwM: 0,
+          },
+        ],
+        startYear: 1,
+        endYear: 5,
+        attritionBackfillPct: 0,
+      },
       { source: "plan_meta", horizonYears: 5 },
     ];
     const pid = promote(makeOpp("greenfield", LINES_STAFF));
@@ -347,12 +611,51 @@ describe("pinned read path", () => {
   test("the S5 salary/inc/on-cost/ramp draws move the S8 인건비 per draw (2026-10-19 decider direction)", async () => {
     const lines = [
       ml("Plant", "capex", 1200, "lumpsum", 1),
-      { source: "staffing_plan", rows: [{ id: "r1", roleFamily: "연구개발", grade: "과장", headcountByYear: [10, 10, 10, 10, 10], avgAnnualBaseSalaryKrwM: 70, salaryIncreaseRatePct: 0, onCostRatePct: 0, hireStartQuarter: null, recruitingOneOffKrwM: 0 }], startYear: 1, endYear: 5, attritionBackfillPct: 0 },
+      {
+        source: "staffing_plan",
+        rows: [
+          {
+            id: "r1",
+            roleFamily: "연구개발",
+            grade: "과장",
+            headcountByYear: [10, 10, 10, 10, 10],
+            avgAnnualBaseSalaryKrwM: 70,
+            salaryIncreaseRatePct: 0,
+            onCostRatePct: 0,
+            hireStartQuarter: null,
+            recruitingOneOffKrwM: 0,
+          },
+        ],
+        startYear: 1,
+        endYear: 5,
+        attritionBackfillPct: 0,
+      },
       { source: "plan_meta", horizonYears: 5 },
     ];
     const opp = makeOpp("greenfield", lines as unknown[]);
     // A run whose ONLY varying dimension is the salary factor.
-    const run = runRepo.insertInvestmentSimulationRun({ opportunityId: opp, inputHash: "h-salary", seed: 4242, drawCount: 200, horizonYears: 5, envelopeKrwM: null, assumptions: { salaryRange: 0.1, salaryIncreaseRangePp: 0, onCostRangePp: 0, rampShiftHalfYears: 0, capabilityRange: 0, manualLineRange: 0 }, results: {}, actor: ANALYST, now: new Date().toISOString() }, db);
+    const run = runRepo.insertInvestmentSimulationRun(
+      {
+        opportunityId: opp,
+        inputHash: "h-salary",
+        seed: 4242,
+        drawCount: 200,
+        horizonYears: 5,
+        envelopeKrwM: null,
+        assumptions: {
+          salaryRange: 0.1,
+          salaryIncreaseRangePp: 0,
+          onCostRangePp: 0,
+          rampShiftHalfYears: 0,
+          capabilityRange: 0,
+          manualLineRange: 0,
+        },
+        results: {},
+        actor: ANALYST,
+        now: new Date().toISOString(),
+      },
+      db,
+    );
     runRepo.confirmInvestmentSimulationRun(opp, run.id, ANALYST, new Date().toISOString(), db);
     const pid = promote(opp);
     // s5_plan_full: the plan's opex (and therefore 인건비) drives the flows; the plain
@@ -364,7 +667,21 @@ describe("pinned read path", () => {
     expect(inputs.s5Sim!.salaryFactors.length).toBe(200);
     // Same seed with NO draws => the salary factor is always 1 (mode).
     const withSalary = gen.runSeededSimulation(inputs, "base");
-    const modeOnly = gen.runSeededSimulation({ ...inputs, s5Sim: { ...inputs.s5Sim!, salaryFactors: inputs.s5Sim!.salaryFactors.map(() => 1), increaseFactorsPp: inputs.s5Sim!.increaseFactorsPp.map(() => 0), onCostFactorsPp: inputs.s5Sim!.onCostFactorsPp.map(() => 0), rampFactors: inputs.s5Sim!.rampFactors.map(() => 0), capFactors: inputs.s5Sim!.capFactors.map(() => 1), manFactors: inputs.s5Sim!.manFactors.map(() => 1) } }, "base");
+    const modeOnly = gen.runSeededSimulation(
+      {
+        ...inputs,
+        s5Sim: {
+          ...inputs.s5Sim!,
+          salaryFactors: inputs.s5Sim!.salaryFactors.map(() => 1),
+          increaseFactorsPp: inputs.s5Sim!.increaseFactorsPp.map(() => 0),
+          onCostFactorsPp: inputs.s5Sim!.onCostFactorsPp.map(() => 0),
+          rampFactors: inputs.s5Sim!.rampFactors.map(() => 0),
+          capFactors: inputs.s5Sim!.capFactors.map(() => 1),
+          manFactors: inputs.s5Sim!.manFactors.map(() => 1),
+        },
+      },
+      "base",
+    );
     expect(withSalary.p50).not.toBe(modeOnly.p50);
   });
 
@@ -410,13 +727,22 @@ describe("pinned read path", () => {
     await optIn(pid, 0);
     await setBasis(pid, "s5_plan");
     await gen.generateBusinessCases(pid, { actor: ANALYST });
-    const notes = () => (db.query("SELECT DISTINCT note FROM valuation_simulation WHERE project_id = ?").all(pid) as Array<{ note: string }>).map((r) => r.note);
+    const notes = () =>
+      (
+        db.query("SELECT DISTINCT note FROM valuation_simulation WHERE project_id = ?").all(pid) as Array<{
+          note: string;
+        }>
+      ).map((r) => r.note);
     expect(notes().every((n) => !n.includes("s5_pin=") && !n.includes("plan_hash="))).toBe(true);
     expect(notes().every((n) => n.includes("s5_line_hash="))).toBe(true);
     // existing cases are never recalculated: a second generation appends, never rewrites
-    const firstGen = db.query("SELECT id, note FROM valuation_simulation WHERE project_id = ? ORDER BY id").all(pid) as Array<{ id: string; note: string }>;
+    const firstGen = db
+      .query("SELECT id, note FROM valuation_simulation WHERE project_id = ? ORDER BY id")
+      .all(pid) as Array<{ id: string; note: string }>;
     await gen.generateBusinessCases(pid, { actor: ANALYST });
-    const all = db.query("SELECT id, note FROM valuation_simulation WHERE project_id = ? ORDER BY id").all(pid) as Array<{ id: string; note: string }>;
+    const all = db
+      .query("SELECT id, note FROM valuation_simulation WHERE project_id = ? ORDER BY id")
+      .all(pid) as Array<{ id: string; note: string }>;
     expect(json(all.slice(0, firstGen.length))).toBe(json(firstGen));
     expect(notes().filter((n) => n.includes("s5_pin=")).length).toBe(0); // still copy: never re-linked
     expect(db.query("SELECT COUNT(*) AS n FROM s5_plan_pin WHERE project_id = ?").get(pid)).toEqual({ n: 1 }); // promotion pin, never superseded
@@ -430,17 +756,35 @@ describe("pinned read path", () => {
     const rows = pinRows(pid);
     expect(rows.length).toBe(1);
     expect(rows[0]).toMatchObject({ reason: "initial", pinned_by: ANALYST }); // actor of the generation
-    const audits = db.query("SELECT action FROM audit_log WHERE target LIKE ?").all(`${pid}%`) as Array<{ action: string }>;
+    const audits = db.query("SELECT action FROM audit_log WHERE target LIKE ?").all(`${pid}%`) as Array<{
+      action: string;
+    }>;
     expect(audits.map((a) => a.action)).toContain("bc.investment_basis.auto_default");
     expect(audits.map((a) => a.action)).toContain("s5_plan_pin.pinned");
-    expect((db.query("SELECT value FROM assumption WHERE assumption_key = 'bc.investment_basis' AND kind = 'user' ORDER BY as_of DESC, id DESC LIMIT 1").get(pid) as { value: number }).value).toBe(2);
+    expect(
+      (
+        db
+          .query(
+            "SELECT value FROM assumption WHERE assumption_key = 'bc.investment_basis' AND kind = 'user' ORDER BY as_of DESC, id DESC LIMIT 1",
+          )
+          .get(pid) as { value: number }
+      ).value,
+    ).toBe(2);
     const p = gen.resolveBusinessCaseParams(db, pid);
     expect(p).toMatchObject({ s5Source: "pinned", investmentBasis: "s5_plan_full" });
     // second generation: no new pin row, no new audit (already unified)
     const before = pinRows(pid).length;
     await gen.generateBusinessCases(pid, { actor: ANALYST });
     expect(pinRows(pid).length).toBe(before);
-    expect((db.query("SELECT COUNT(*) AS n FROM audit_log WHERE action = 'bc.investment_basis.auto_default' AND target LIKE ?").get(`${pid}%`) as { n: number }).n).toBe(1);
+    expect(
+      (
+        db
+          .query(
+            "SELECT COUNT(*) AS n FROM audit_log WHERE action = 'bc.investment_basis.auto_default' AND target LIKE ?",
+          )
+          .get(`${pid}%`) as { n: number }
+      ).n,
+    ).toBe(1);
   });
 
   test("no importable plan: generation stays on the ratio basis and creates no pin; Brown Field untouched", async () => {
@@ -460,7 +804,14 @@ describe("stale rules (design 4A.4)", () => {
   test("fresh pin is in effect; not applicable without a pin", async () => {
     const pid = promote(makeOpp("greenfield", LINES));
     const st = pinS8.s5PinStatusForProject(db, pid);
-    expect(st).toMatchObject({ state: "in_effect", stale: false, reasons: [], path: "pinned", optedIn: false, reverted: false });
+    expect(st).toMatchObject({
+      state: "in_effect",
+      stale: false,
+      reasons: [],
+      path: "pinned",
+      optedIn: false,
+      reverted: false,
+    });
     const none = promote(makeOpp("greenfield", null));
     expect(pinS8.s5PinStatusForProject(db, none)).toMatchObject({ state: "not_applicable", pin: null });
   });
@@ -468,17 +819,32 @@ describe("stale rules (design 4A.4)", () => {
   test("rule 1: a changed S5 source (lines, staffing, plan_meta or capability judgement) hashes differently", async () => {
     const opp = makeOpp("greenfield", LINES);
     const pid = promote(opp);
-    setLines(opp, LINES.map((l) => (l.line === "Ops" ? { ...l, amount: 175 } : l)));
+    setLines(
+      opp,
+      LINES.map((l) => (l.line === "Ops" ? { ...l, amount: 175 } : l)),
+    );
     expect(pinS8.s5PinStatusForProject(db, pid)).toMatchObject({ state: "stale", reasons: ["source_changed"] });
     // restoring the source clears it (the hash is content-based)
     setLines(opp, LINES);
     expect(pinS8.s5PinStatusForProject(db, pid).state).toBe("in_effect");
     // a capability judgement change
-    db.run("UPDATE opportunity SET capability_gap_json = ? WHERE id = ?", [json({ rows: [{ ...CAP_ROW, attainability: { ...CAP_ROW.attainability, closingCostKrwM: 450 } }], updatedAt: NOW }), opp]);
+    db.run("UPDATE opportunity SET capability_gap_json = ? WHERE id = ?", [
+      json({
+        rows: [{ ...CAP_ROW, attainability: { ...CAP_ROW.attainability, closingCostKrwM: 450 } }],
+        updatedAt: NOW,
+      }),
+      opp,
+    ]);
     expect(pinS8.s5PinStatusForProject(db, pid).reasons).toEqual(["source_changed"]);
     // plan_meta horizon
-    db.run("UPDATE opportunity SET capability_gap_json = ? WHERE id = ?", [json({ rows: [CAP_ROW], updatedAt: NOW }), opp]);
-    setLines(opp, LINES.map((l) => ((l as { source?: string }).source === "plan_meta" ? { ...l, horizonYears: 6 } : l)));
+    db.run("UPDATE opportunity SET capability_gap_json = ? WHERE id = ?", [
+      json({ rows: [CAP_ROW], updatedAt: NOW }),
+      opp,
+    ]);
+    setLines(
+      opp,
+      LINES.map((l) => ((l as { source?: string }).source === "plan_meta" ? { ...l, horizonYears: 6 } : l)),
+    );
     expect(pinS8.s5PinStatusForProject(db, pid).reasons).toEqual(["source_changed"]);
   });
 
@@ -491,7 +857,21 @@ describe("stale rules (design 4A.4)", () => {
     expect(pinRows(pid).at(-1)).toMatchObject({ s5_sim_run_id: r1.id });
     expect(pinS8.s5PinStatusForProject(db, pid).state).toBe("in_effect");
     // an unconfirmed re-run supersedes the pinned run (ADR-0176 keeps the confirmation, the pin flags it)
-    runRepo.insertInvestmentSimulationRun({ opportunityId: opp, inputHash: "h2", seed: 5, drawCount: 200, horizonYears: 5, envelopeKrwM: null, assumptions: {}, results: {}, actor: ANALYST, now: new Date().toISOString() }, db);
+    runRepo.insertInvestmentSimulationRun(
+      {
+        opportunityId: opp,
+        inputHash: "h2",
+        seed: 5,
+        drawCount: 200,
+        horizonYears: 5,
+        envelopeKrwM: null,
+        assumptions: {},
+        results: {},
+        actor: ANALYST,
+        now: new Date().toISOString(),
+      },
+      db,
+    );
     expect(pinS8.s5PinStatusForProject(db, pid).reasons).toEqual(["pinned_run_superseded"]);
     const r3 = confirmRun(opp, "h3", 7);
     expect(pinS8.s5PinStatusForProject(db, pid).reasons).toEqual(["newer_confirmed_run", "pinned_run_superseded"]);
@@ -507,18 +887,45 @@ describe("stale rules (design 4A.4)", () => {
     await setBasis(pid, "s5_plan");
     await optIn(pid);
     await gen.generateBusinessCases(pid, { actor: ANALYST });
-    expect(pinS8.s5PinStatusForProject(db, pid)).toMatchObject({ state: "in_effect", caseGeneratedOnPin: pinRows(pid)[0].id });
-    const snapshotRows = () => json(db.query("SELECT id, model_id, scenario, percentile, npv_krw_m, irr, note FROM valuation_simulation WHERE project_id = ? ORDER BY id").all(pid));
+    expect(pinS8.s5PinStatusForProject(db, pid)).toMatchObject({
+      state: "in_effect",
+      caseGeneratedOnPin: pinRows(pid)[0].id,
+    });
+    const snapshotRows = () =>
+      json(
+        db
+          .query(
+            "SELECT id, model_id, scenario, percentile, npv_krw_m, irr, note FROM valuation_simulation WHERE project_id = ? ORDER BY id",
+          )
+          .all(pid),
+      );
     const rowsBefore = snapshotRows();
-    const modelsBefore = json(db.query("SELECT id, archived_at FROM business_case_model WHERE project_id = ? AND kind != 'greenfield_cost' ORDER BY id").all(pid));
-    setLines(opp, LINES.map((l) => (l.line === "Plant" ? { ...l, amount: 1500 } : l)));
+    const modelsBefore = json(
+      db
+        .query(
+          "SELECT id, archived_at FROM business_case_model WHERE project_id = ? AND kind != 'greenfield_cost' ORDER BY id",
+        )
+        .all(pid),
+    );
+    setLines(
+      opp,
+      LINES.map((l) => (l.line === "Plant" ? { ...l, amount: 1500 } : l)),
+    );
     expect(pinS8.s5PinStatusForProject(db, pid).reasons).toEqual(["source_changed"]);
     const res = await nextRequest(url(pid), { method: "POST", headers: { cookie } });
     expect(res.status).toBe(200);
     const st = pinS8.s5PinStatusForProject(db, pid);
     expect(st).toMatchObject({ state: "stale", reasons: ["case_on_older_pin"] });
     expect(snapshotRows()).toBe(rowsBefore);
-    expect(json(db.query("SELECT id, archived_at FROM business_case_model WHERE project_id = ? AND kind != 'greenfield_cost' ORDER BY id").all(pid))).toBe(modelsBefore);
+    expect(
+      json(
+        db
+          .query(
+            "SELECT id, archived_at FROM business_case_model WHERE project_id = ? AND kind != 'greenfield_cost' ORDER BY id",
+          )
+          .all(pid),
+      ),
+    ).toBe(modelsBefore);
     // regenerating on the new pin clears it
     await gen.generateBusinessCases(pid, { actor: ANALYST });
     expect(pinS8.s5PinStatusForProject(db, pid).state).toBe("in_effect");
@@ -529,9 +936,18 @@ describe("stale rules (design 4A.4)", () => {
     const pid = promote(opp);
     await setBasis(pid, "s5_plan");
     await gen.generateBusinessCases(pid, { actor: ANALYST });
-    const before = json(db.query("SELECT id, note FROM valuation_simulation WHERE project_id = ? ORDER BY id").all(pid));
-    await gen.recordBusinessCaseParams(db, { projectId: pid, params: { capture_rate: 0.02, opex_ratio: 0.5 }, rationale: "edit", actor: ANALYST });
-    expect(json(db.query("SELECT id, note FROM valuation_simulation WHERE project_id = ? ORDER BY id").all(pid))).toBe(before);
+    const before = json(
+      db.query("SELECT id, note FROM valuation_simulation WHERE project_id = ? ORDER BY id").all(pid),
+    );
+    await gen.recordBusinessCaseParams(db, {
+      projectId: pid,
+      params: { capture_rate: 0.02, opex_ratio: 0.5 },
+      rationale: "edit",
+      actor: ANALYST,
+    });
+    expect(json(db.query("SELECT id, note FROM valuation_simulation WHERE project_id = ? ORDER BY id").all(pid))).toBe(
+      before,
+    );
     expect(s8.s5SimStatusForProject(db, pid).state).not.toBe("stale");
     expect(pinS8.s5PinStatusForProject(db, pid).state).toBe("in_effect");
   });
@@ -546,10 +962,16 @@ describe("pin lifecycle", () => {
     const same = pinRepo.createS5PlanPin(db, { projectId: pid, actor: ANALYST });
     expect(same).toMatchObject({ written: false, action: null });
     expect(pinRows(pid).length).toBe(1);
-    setLines(opp, LINES.map((l) => (l.line === "Ops" ? { ...l, amount: 175 } : l)));
+    setLines(
+      opp,
+      LINES.map((l) => (l.line === "Ops" ? { ...l, amount: 175 } : l)),
+    );
     const second = pinRepo.createS5PlanPin(db, { projectId: pid, actor: ANALYST });
     expect(second).toMatchObject({ written: true, action: "s5_plan_pin.repinned", superseded_pin_id: first.id });
-    setLines(opp, LINES.map((l) => (l.line === "Ops" ? { ...l, amount: 190 } : l)));
+    setLines(
+      opp,
+      LINES.map((l) => (l.line === "Ops" ? { ...l, amount: 190 } : l)),
+    );
     const third = pinRepo.createS5PlanPin(db, { projectId: pid, actor: ANALYST });
     const rows = pinRows(pid);
     expect(rows.length).toBe(3);
@@ -563,7 +985,9 @@ describe("pin lifecycle", () => {
     const old = pinLib.parsePinSnapshot(rows[0].input_snapshot_json as string)!;
     expect(pinLib.s5PlanHashOf(old)).toBe(first.plan_hash as string);
     expect(() => db.run("DELETE FROM s5_plan_pin WHERE id = ?", [first.id])).toThrow(/append-only/);
-    const audits = db.query("SELECT action, target FROM audit_log WHERE action LIKE 's5_plan_pin.%' AND target LIKE ?").all(`${pid}#%`) as Array<{ action: string; target: string }>;
+    const audits = db
+      .query("SELECT action, target FROM audit_log WHERE action LIKE 's5_plan_pin.%' AND target LIKE ?")
+      .all(`${pid}#%`) as Array<{ action: string; target: string }>;
     expect(audits.map((a) => a.action)).toEqual(["s5_plan_pin.pinned", "s5_plan_pin.repinned", "s5_plan_pin.repinned"]);
     expect(audits[1].target).toContain(`old=${first.id}`);
   });
@@ -582,9 +1006,17 @@ describe("s5-pin route", () => {
   test("GET previews pinned vs current; POST re-pins AND refreshes the compat copy in one step; cases are not regenerated", async () => {
     const opp = makeOpp("greenfield", LINES);
     const pid = promote(opp);
-    const copyModels = () => db.query("SELECT id, archived_at FROM business_case_model WHERE project_id = ? AND kind = 'greenfield_cost' ORDER BY created_at, id").all(pid) as Array<{ id: string; archived_at: string | null }>;
+    const copyModels = () =>
+      db
+        .query(
+          "SELECT id, archived_at FROM business_case_model WHERE project_id = ? AND kind = 'greenfield_cost' ORDER BY created_at, id",
+        )
+        .all(pid) as Array<{ id: string; archived_at: string | null }>;
     expect(copyModels().length).toBe(1);
-    setLines(opp, LINES.map((l) => (l.line === "Plant" ? { ...l, amount: 2000 } : l)));
+    setLines(
+      opp,
+      LINES.map((l) => (l.line === "Plant" ? { ...l, amount: 2000 } : l)),
+    );
     const pv = (await (await nextRequest(url(pid), { headers: { cookie } })).json()).data;
     expect(pv.preview).toMatchObject({ has_pin: true, changed: true, changes: { plan: true, run: false } });
     expect(pv.preview.current.totals.capex - pv.preview.pinned.totals.capex).toBeCloseTo(800, 5);
@@ -597,9 +1029,19 @@ describe("s5-pin route", () => {
     const models = copyModels();
     expect(models.length).toBe(2);
     expect(models.filter((m) => m.archived_at === null).length).toBe(1);
-    expect(db.query("SELECT COUNT(*) AS n FROM audit_log WHERE action = 'business_case.s5_reimport' AND target LIKE ?").get(`${pid}:%`)).toEqual({ n: 1 });
+    expect(
+      db
+        .query("SELECT COUNT(*) AS n FROM audit_log WHERE action = 'business_case.s5_reimport' AND target LIKE ?")
+        .get(`${pid}:%`),
+    ).toEqual({ n: 1 });
     expect(db.query("SELECT COUNT(*) AS n FROM valuation_simulation WHERE project_id = ?").get(pid)).toEqual({ n: 0 }); // nothing regenerated
-    expect(db.query("SELECT COUNT(*) AS n FROM assumption WHERE assumption_key IN ('bc.s5_source','bc.investment_basis') AND run_id IN (SELECT id FROM run WHERE project_id = ?)").get(pid)).toEqual({ n: 0 });
+    expect(
+      db
+        .query(
+          "SELECT COUNT(*) AS n FROM assumption WHERE assumption_key IN ('bc.s5_source','bc.investment_basis') AND run_id IN (SELECT id FROM run WHERE project_id = ?)",
+        )
+        .get(pid),
+    ).toEqual({ n: 0 });
     // an unchanged second press writes no new pin row
     const again = (await (await nextRequest(url(pid), { method: "POST", headers: { cookie } })).json()).data;
     expect(again.written).toBe(false);
@@ -612,20 +1054,38 @@ describe("s5-pin route", () => {
     setLines(opp, LINES);
     const res = await nextRequest(url(pid), { method: "POST", headers: { cookie } });
     expect(res.status).toBe(200);
-    expect((await res.json()).data).toMatchObject({ written: true, action: "s5_plan_pin.pinned", copy_refreshed: false });
+    expect((await res.json()).data).toMatchObject({
+      written: true,
+      action: "s5_plan_pin.pinned",
+      copy_refreshed: false,
+    });
     expect(pinRows(pid)[0].reason).toBe("initial");
-    const reimport = await nextRequest(`/api/projects/${pid}/business-case/s5-reimport`, { method: "POST", headers: { cookie } });
+    const reimport = await nextRequest(`/api/projects/${pid}/business-case/s5-reimport`, {
+      method: "POST",
+      headers: { cookie },
+    });
     expect(reimport.status).toBe(200); // the interim re-import keeps working as before
   });
 
   test("agents, viewers and Brown Field are refused; registered human-only", async () => {
     const pid = promote(makeOpp("greenfield", LINES));
-    const principal = { userId: ANALYST, role: "analyst", scopes: ["read", "write", "propose"], mustChangePassword: false, tokenId: "t", clientId: "c" };
+    const principal = {
+      userId: ANALYST,
+      role: "analyst",
+      scopes: ["read", "write", "propose"],
+      mustChangePassword: false,
+      tokenId: "t",
+      clientId: "c",
+    };
     const before = pinRows(pid).length;
-    const asAgent = (await runAsPrincipal(principal, () => pinRoute.POST(new Request("http://x/s5-pin", { method: "POST" }), { params: Promise.resolve({ id: pid }) })))!;
+    const asAgent = (await runAsPrincipal(principal, () =>
+      pinRoute.POST(new Request("http://x/s5-pin", { method: "POST" }), { params: Promise.resolve({ id: pid }) }),
+    ))!;
     expect(asAgent.status).toBe(403);
     expect((await asAgent.json()).error.code).toBe("human_only");
-    const asAgentGet = (await runAsPrincipal(principal, () => pinRoute.GET(new Request("http://x/s5-pin"), { params: Promise.resolve({ id: pid }) })))!;
+    const asAgentGet = (await runAsPrincipal(principal, () =>
+      pinRoute.GET(new Request("http://x/s5-pin"), { params: Promise.resolve({ id: pid }) }),
+    ))!;
     expect(asAgentGet.status).toBe(403);
     expect((await nextRequest(url(pid), { method: "POST", headers: { cookie: viewerCookie } })).status).toBe(403);
     expect((await nextRequest(url(pid), { method: "POST" })).status).toBe(401);
@@ -646,7 +1106,8 @@ describe("s5-pin route", () => {
 // -- params opt-in -------------------------------------------------------------------------------
 describe("bc.s5_source opt-in (params route)", () => {
   const paramsUrl = (id: string) => `/api/projects/${id}/business-case/params`;
-  const post = (id: string, params: Record<string, unknown>, c = cookie) => nextRequest(paramsUrl(id), { method: "POST", headers: { cookie: c }, body: json({ params, rationale: "t" }) });
+  const post = (id: string, params: Record<string, unknown>, c = cookie) =>
+    nextRequest(paramsUrl(id), { method: "POST", headers: { cookie: c }, body: json({ params, rationale: "t" }) });
 
   test("a person with analyst role opts in; GET reports the source, pin state and stale flag", async () => {
     const opp = makeOpp("greenfield", LINES);
@@ -658,17 +1119,41 @@ describe("bc.s5_source opt-in (params route)", () => {
     const get = (await (await nextRequest(paramsUrl(pid), { headers: { cookie } })).json()).data;
     expect(get.s5_pin).toMatchObject({ path: "pinned", optedIn: true, state: "in_effect" });
     expect(get.params.s5PinId).toBe(pinRows(pid)[0].id);
-    setLines(opp, LINES.map((l) => (l.line === "Ops" ? { ...l, amount: 175 } : l)));
-    expect((await (await nextRequest(paramsUrl(pid), { headers: { cookie } })).json()).data.s5_pin).toMatchObject({ stale: true, reasons: ["source_changed"] });
+    setLines(
+      opp,
+      LINES.map((l) => (l.line === "Ops" ? { ...l, amount: 175 } : l)),
+    );
+    expect((await (await nextRequest(paramsUrl(pid), { headers: { cookie } })).json()).data.s5_pin).toMatchObject({
+      stale: true,
+      reasons: ["source_changed"],
+    });
     expect((await post(pid, { s5_source: 0 })).status).toBe(201);
-    expect((await (await nextRequest(paramsUrl(pid), { headers: { cookie } })).json()).data.params.s5Source).toBe("copy");
+    expect((await (await nextRequest(paramsUrl(pid), { headers: { cookie } })).json()).data.params.s5Source).toBe(
+      "copy",
+    );
   });
 
   test("agents cannot opt in; viewers cannot; no pin / Brown Field / bad value are 400", async () => {
     const pid = promote(makeOpp("greenfield", LINES));
-    const principal = { userId: ANALYST, role: "analyst", scopes: ["read", "write", "propose"], mustChangePassword: false, tokenId: "t", clientId: "c" };
+    const principal = {
+      userId: ANALYST,
+      role: "analyst",
+      scopes: ["read", "write", "propose"],
+      mustChangePassword: false,
+      tokenId: "t",
+      clientId: "c",
+    };
     const paramsRoute = await import("../../app/web-next/app/api/projects/[id]/business-case/params/route.ts");
-    const asAgent = await runAsPrincipal(principal, () => paramsRoute.POST(new Request("http://x/p", { method: "POST", headers: { cookie }, body: json({ params: { s5_source: 1 }, rationale: "t" }) }), { params: Promise.resolve({ id: pid }) }));
+    const asAgent = await runAsPrincipal(principal, () =>
+      paramsRoute.POST(
+        new Request("http://x/p", {
+          method: "POST",
+          headers: { cookie },
+          body: json({ params: { s5_source: 1 }, rationale: "t" }),
+        }),
+        { params: Promise.resolve({ id: pid }) },
+      ),
+    );
     expect(asAgent.status).toBe(403);
     expect((await asAgent.json()).error.code).toBe("human_only");
     // the refused write changed nothing: the pin from promotion stays in force (amended default)
@@ -687,10 +1172,16 @@ describe("bc.s5_source opt-in (params route)", () => {
 describe("verification (c): which model the S10 carry can read", () => {
   test("the adopt API only checks project membership and archive state - not the model kind", async () => {
     const pid = promote(makeOpp("greenfield", LINES));
-    const copy = db.query("SELECT id, kind FROM business_case_model WHERE project_id = ? AND kind = 'greenfield_cost'").get(pid) as { id: string; kind: string };
+    const copy = db
+      .query("SELECT id, kind FROM business_case_model WHERE project_id = ? AND kind = 'greenfield_cost'")
+      .get(pid) as { id: string; kind: string };
     const { adoptBusinessCase } = await import("../../app/web-next/lib/business-case.ts");
     let outcome = "adopted";
-    try { adoptBusinessCase(pid, copy.id, ANALYST, { goalsAck: { acknowledged: true, note: "t" } }); } catch (e) { outcome = e instanceof Error ? e.message : String(e); }
+    try {
+      adoptBusinessCase(pid, copy.id, ANALYST, { goalsAck: { acknowledged: true, note: "t" } });
+    } catch (e) {
+      outcome = e instanceof Error ? e.message : String(e);
+    }
     // recorded as observed behaviour: the copy is adoptable at API level (no kind guard), so the S10
     // carry (adoptedModelId -> capex lines of that model) CAN read the promotion copy if a person adopts it.
     expect(outcome).toBe("adopted");
@@ -702,28 +1193,82 @@ describe("growth rate is preserved by the copy and the pin snapshot", () => {
   test("S5 manual-line growthRate survives promotion, the pin snapshot, and the pinned plan vectors", async () => {
     const LINES_G = [
       ml("Grow", "capex", 100, "yearly", 1, 3),
-      { line: "GrowOpex", category: "opex", amount: 50, amountUnit: "krw_m", amountUnitConfirmed: true, currency: "KRW", period: "yearly", startYear: 1, endYear: 3, growthRate: 0.05 },
-      { line: "BadGrowth", category: "labor", amount: 10, amountUnit: "krw_m", amountUnitConfirmed: true, currency: "KRW", period: "yearly", startYear: 1, growthRate: -0.5 },
-      { line: "HugeGrowth", category: "labor", amount: 10, amountUnit: "krw_m", amountUnitConfirmed: true, currency: "KRW", period: "yearly", startYear: 1, growthRate: 5 },
-      { line: "NanGrowth", category: "labor", amount: 10, amountUnit: "krw_m", amountUnitConfirmed: true, currency: "KRW", period: "yearly", startYear: 1, growthRate: Number.NaN },
+      {
+        line: "GrowOpex",
+        category: "opex",
+        amount: 50,
+        amountUnit: "krw_m",
+        amountUnitConfirmed: true,
+        currency: "KRW",
+        period: "yearly",
+        startYear: 1,
+        endYear: 3,
+        growthRate: 0.05,
+      },
+      {
+        line: "BadGrowth",
+        category: "labor",
+        amount: 10,
+        amountUnit: "krw_m",
+        amountUnitConfirmed: true,
+        currency: "KRW",
+        period: "yearly",
+        startYear: 1,
+        growthRate: -0.5,
+      },
+      {
+        line: "HugeGrowth",
+        category: "labor",
+        amount: 10,
+        amountUnit: "krw_m",
+        amountUnitConfirmed: true,
+        currency: "KRW",
+        period: "yearly",
+        startYear: 1,
+        growthRate: 5,
+      },
+      {
+        line: "NanGrowth",
+        category: "labor",
+        amount: 10,
+        amountUnit: "krw_m",
+        amountUnitConfirmed: true,
+        currency: "KRW",
+        period: "yearly",
+        startYear: 1,
+        growthRate: Number.NaN,
+      },
     ];
     const opp = makeOpp("greenfield", LINES_G, false);
     const pid = promote(opp);
     // copy path: the model's rows carry the S5 line's own rate (clamped to [0,1])
-    const copyModel = db.query("SELECT id FROM business_case_model WHERE project_id = ? AND kind = 'greenfield_cost' AND archived_at IS NULL").get(pid) as { id: string };
-    const growthOf = (mid: string) => db.query("SELECT name, growth_rate FROM business_case_line WHERE model_id = ? ORDER BY name").all(mid) as Array<{ name: string; growth_rate: number }>;
+    const copyModel = db
+      .query(
+        "SELECT id FROM business_case_model WHERE project_id = ? AND kind = 'greenfield_cost' AND archived_at IS NULL",
+      )
+      .get(pid) as { id: string };
+    const growthOf = (mid: string) =>
+      db.query("SELECT name, growth_rate FROM business_case_line WHERE model_id = ? ORDER BY name").all(mid) as Array<{
+        name: string;
+        growth_rate: number;
+      }>;
     expect(growthOf(copyModel.id)).toEqual([
-      { name: "BadGrowth", growth_rate: 0 },     // negative -> 0, never fabricated
+      { name: "BadGrowth", growth_rate: 0 }, // negative -> 0, never fabricated
       { name: "Grow", growth_rate: 0 },
       { name: "GrowOpex", growth_rate: 0.05 },
-      { name: "HugeGrowth", growth_rate: 1 },    // > 1 -> clamped to 1
+      { name: "HugeGrowth", growth_rate: 1 }, // > 1 -> clamped to 1
       { name: "NanGrowth", growth_rate: 0 },
     ]);
     // pin snapshot path: pinPlanLinesOf preserves the same rate
     const live = inputLib.loadInvestmentVectorsInput(db, opp)!;
     const derived = pinLib.pinPlanLinesOf(live).lines;
     expect(derived.find((l) => l.category === "opex")!.growth_rate).toBe(0.05);
-    expect(derived.filter((l) => l.category === "labor").map((l) => l.growth_rate).sort()).toEqual([0, 0, 1]); // invalid -> 0, huge -> clamped to 1
+    expect(
+      derived
+        .filter((l) => l.category === "labor")
+        .map((l) => l.growth_rate)
+        .sort(),
+    ).toEqual([0, 0, 1]); // invalid -> 0, huge -> clamped to 1
     // parity through the S8 read: pinned vectors equal the copy's (both compound the growth)
     const copy = gen.resolveS5InvestmentPlan(db, pid)!;
     await optIn(pid);
@@ -737,22 +1282,73 @@ describe("growth rate is preserved by the copy and the pin snapshot", () => {
     // silently escalate S8 costs away from what the S5 table shows. Escalation becomes a
     // visible S5 field before it compounds again.
     const mk = (growthRate: number | undefined) => [
-      { line: "L", category: "opex", amount: 100, amountUnit: "krw_m", amountUnitConfirmed: true, currency: "KRW", period: "yearly", startYear: 1, endYear: 3, growthRate },
+      {
+        line: "L",
+        category: "opex",
+        amount: 100,
+        amountUnit: "krw_m",
+        amountUnitConfirmed: true,
+        currency: "KRW",
+        period: "yearly",
+        startYear: 1,
+        endYear: 3,
+        growthRate,
+      },
     ];
     const withGrowth = gen.resolveS5InvestmentPlan(db, promote(makeOpp("greenfield", mk(0.1))))!;
     const without = gen.resolveS5InvestmentPlan(db, promote(makeOpp("greenfield", mk(undefined))))!;
     expect(withGrowth.laborOpexByYear.length).toBe(5);
     for (const plan of [withGrowth, without]) {
-      plan.laborOpexByYear.forEach((v, i) => expect(v).toBeCloseTo([100, 100, 100, 0, 0][i], 6));
+      plan.laborOpexByYear.forEach((v, i) => {
+        expect(v).toBeCloseTo([100, 100, 100, 0, 0][i], 6);
+      });
       expect(plan.laborByYear.every((v) => v === 0)).toBe(true);
       expect(plan.opexByYear).toEqual(plan.laborOpexByYear);
     }
   });
   test("category split: labor-category lines land on laborByYear, opex on opexByYear, and staffing joins labor", async () => {
     const lines = [
-      { line: "Wage", category: "labor", amount: 50, amountUnit: "krw_m", amountUnitConfirmed: true, currency: "KRW", period: "yearly", startYear: 1, endYear: 5 },
-      { line: "Rent", category: "opex", amount: 100, amountUnit: "krw_m", amountUnitConfirmed: true, currency: "KRW", period: "yearly", startYear: 1, endYear: 5 },
-      { source: "staffing_plan", rows: [{ id: "r1", roleFamily: "연구개발", grade: "과장", headcountByYear: [2, 2, 2, 2, 2], avgAnnualBaseSalaryKrwM: 70, salaryIncreaseRatePct: 0, onCostRatePct: 0, hireStartQuarter: null, recruitingOneOffKrwM: 0 }], startYear: 1, endYear: 5, attritionBackfillPct: 0 },
+      {
+        line: "Wage",
+        category: "labor",
+        amount: 50,
+        amountUnit: "krw_m",
+        amountUnitConfirmed: true,
+        currency: "KRW",
+        period: "yearly",
+        startYear: 1,
+        endYear: 5,
+      },
+      {
+        line: "Rent",
+        category: "opex",
+        amount: 100,
+        amountUnit: "krw_m",
+        amountUnitConfirmed: true,
+        currency: "KRW",
+        period: "yearly",
+        startYear: 1,
+        endYear: 5,
+      },
+      {
+        source: "staffing_plan",
+        rows: [
+          {
+            id: "r1",
+            roleFamily: "연구개발",
+            grade: "과장",
+            headcountByYear: [2, 2, 2, 2, 2],
+            avgAnnualBaseSalaryKrwM: 70,
+            salaryIncreaseRatePct: 0,
+            onCostRatePct: 0,
+            hireStartQuarter: null,
+            recruitingOneOffKrwM: 0,
+          },
+        ],
+        startYear: 1,
+        endYear: 5,
+        attritionBackfillPct: 0,
+      },
       { source: "plan_meta", horizonYears: 5 },
     ];
     const plan = gen.resolveS5InvestmentPlan(db, promote(makeOpp("greenfield", lines as unknown[])))!;

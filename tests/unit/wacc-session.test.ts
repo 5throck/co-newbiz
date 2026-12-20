@@ -1,10 +1,11 @@
 // @version 1.0.0
 /** Wave C1 — project WACC input session regression. */
 
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 
-const TEST_DB_PATH = "db/data/test-wacc-session.sqlite";
+const TEST_DB_PATH = testDataPath("test-wacc-session.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 process.env.CO_NEWBIZ_BUSINESS_CASE_AGENTS = "deterministic";
 
@@ -32,7 +33,9 @@ let projectId = "";
 let analystCookie = "";
 let viewerCookie = "";
 
-function req(path: string, init?: RequestInit) { return nextRequest(path, init); }
+function req(path: string, init?: RequestInit) {
+  return nextRequest(path, init);
+}
 async function loginCookie(userId: string, password: string): Promise<string> {
   const res = await req("/api/auth/login", { method: "POST", body: JSON.stringify({ userId, password }) });
   return (res.headers.getSetCookie()[0] ?? "").split(";")[0];
@@ -47,8 +50,22 @@ beforeAll(async () => {
   analystCookie = await loginCookie(USER, "pw-analyst-12345");
   viewerCookie = await loginCookie(VIEWER, "pw-viewer-12345");
   projectId = createProject("NP-WACC-1").id;
-  grantProjectMembership(db, { projectId, userId: USER, projectRole: "lead", grantedBy: USER, needToKnowBasis: "wacc test", now: NOW });
-  grantProjectMembership(db, { projectId, userId: VIEWER, projectRole: "member", grantedBy: USER, needToKnowBasis: "wacc test", now: NOW });
+  grantProjectMembership(db, {
+    projectId,
+    userId: USER,
+    projectRole: "lead",
+    grantedBy: USER,
+    needToKnowBasis: "wacc test",
+    now: NOW,
+  });
+  grantProjectMembership(db, {
+    projectId,
+    userId: VIEWER,
+    projectRole: "member",
+    grantedBy: USER,
+    needToKnowBasis: "wacc test",
+    now: NOW,
+  });
 });
 
 afterAll(async () => {
@@ -63,19 +80,36 @@ describe("Wave C1 WACC session", () => {
     const res = await req(`/api/projects/${projectId}/wacc`, {
       method: "POST",
       headers: { cookie: analystCookie },
-      body: JSON.stringify({ wacc: 0.0875, hurdle_irr: 0.14, mode: "direct", rationale: "Treasury confirmed", as_of: "2026-09-09" }),
+      body: JSON.stringify({
+        wacc: 0.0875,
+        hurdle_irr: 0.14,
+        mode: "direct",
+        rationale: "Treasury confirmed",
+        as_of: "2026-09-09",
+      }),
     });
     expect(res.status).toBe(201);
-    const data = (await res.json()).data as { run_id: string; wacc: { value: number; source: string; run_id: string }; hurdle_irr: { value: number } };
+    const data = (await res.json()).data as {
+      run_id: string;
+      wacc: { value: number; source: string; run_id: string };
+      hurdle_irr: { value: number };
+    };
     expect(data.wacc).toMatchObject({ value: 0.0875, source: "user", run_id: data.run_id });
     expect(data.hurdle_irr.value).toBe(0.14);
 
-    expect(db.query("SELECT value FROM run_input WHERE run_id = ? AND assumption_key = 'wacc'").get(data.run_id)).toMatchObject({ value: 0.0875 });
-    expect(db.query("SELECT kind, value FROM assumption WHERE run_id = ? AND assumption_key = 'wacc'").get(data.run_id)).toMatchObject({ kind: "user", value: 0.0875 });
+    expect(
+      db.query("SELECT value FROM run_input WHERE run_id = ? AND assumption_key = 'wacc'").get(data.run_id),
+    ).toMatchObject({ value: 0.0875 });
+    expect(
+      db.query("SELECT kind, value FROM assumption WHERE run_id = ? AND assumption_key = 'wacc'").get(data.run_id),
+    ).toMatchObject({ kind: "user", value: 0.0875 });
 
     const get = await req(`/api/projects/${projectId}/wacc`, { headers: { cookie: analystCookie } });
     expect(get.status).toBe(200);
-    expect(((await get.json()).data as { wacc: { source: string; value: number } }).wacc).toMatchObject({ source: "user", value: 0.0875 });
+    expect(((await get.json()).data as { wacc: { source: string; value: number } }).wacc).toMatchObject({
+      source: "user",
+      value: 0.0875,
+    });
   });
 
   test("viewer cannot record WACC, and deterministic business cases use confirmed WACC", async () => {
@@ -89,12 +123,21 @@ describe("Wave C1 WACC session", () => {
     const inputs = caseInputsForProject(projectId);
     expect(inputs.wacc).toMatchObject({ value: 0.0875, source: "user" });
     const withUserWacc = runSeededSimulation(inputs, "base");
-    const withDefault = runSeededSimulation({ ...inputs, wacc: { ...inputs.wacc, value: 0.1, source: "default" } }, "base");
+    const withDefault = runSeededSimulation(
+      { ...inputs, wacc: { ...inputs.wacc, value: 0.1, source: "default" } },
+      "base",
+    );
     expect(withUserWacc.p50).toBeGreaterThan(withDefault.p50);
   });
 
   test("Monte Carlo run resolves user WACC before legacy sim.discount_rate", async () => {
-    const { run_id } = recordWaccSession(db, { projectId, wacc: 0.075, actor: USER, now: "2026-09-09T01:00:00.000Z", asOf: "2026-09-09" });
+    const { run_id } = recordWaccSession(db, {
+      projectId,
+      wacc: 0.075,
+      actor: USER,
+      now: "2026-09-09T01:00:00.000Z",
+      asOf: "2026-09-09",
+    });
     db.run("INSERT INTO run_input (run_id, assumption_key, value) VALUES (?,?,?)", [run_id, "sim.discount_rate", 0.22]);
     db.run("INSERT INTO run_input (run_id, assumption_key, value) VALUES (?,?,?)", [run_id, "sim.cf1", 100]);
     db.run("INSERT INTO run_input (run_id, assumption_key, value) VALUES (?,?,?)", [run_id, "sim.cf2", 100]);
@@ -105,7 +148,14 @@ describe("Wave C1 WACC session", () => {
 
 describe("ADR-0115 CAPM component session", () => {
   const COMPONENTS = [
-    { key: "wacc.risk_free", value: 0.0335, kind: "live", source_label: "한국은행 ECOS — 국고채(3년)", anchor_ref: "https://ecos.bok.or.kr", as_of: "2026-09-10" },
+    {
+      key: "wacc.risk_free",
+      value: 0.0335,
+      kind: "live",
+      source_label: "한국은행 ECOS — 국고채(3년)",
+      anchor_ref: "https://ecos.bok.or.kr",
+      as_of: "2026-09-10",
+    },
     { key: "wacc.erp", value: 0.063, kind: "live", source_label: "Damodaran — 한국 프리미엄", as_of: "2026-01" },
     { key: "wacc.size_premium", value: 0.015, kind: "user", source_label: "사내 IB 가이드라인" },
     { key: "wacc.beta_levered", value: 1.35, kind: "derived", rationale: "시계열 회귀 · R² 0.68 · 250일" },
@@ -139,19 +189,25 @@ describe("ADR-0115 CAPM component session", () => {
     // component rows persisted on the SAME run as the confirmed scalar —
     // including kind and citation the kill-criteria contract can audit
     const rfRow = db
-      .query("SELECT kind, value, rationale, anchor_ref FROM assumption WHERE run_id = ? AND assumption_key = 'wacc.risk_free'")
+      .query(
+        "SELECT kind, value, rationale, anchor_ref FROM assumption WHERE run_id = ? AND assumption_key = 'wacc.risk_free'",
+      )
       .get(data.run_id) as { kind: string; value: number; rationale: string; anchor_ref: string };
     expect(rfRow).toMatchObject({ kind: "live", value: 0.0335, anchor_ref: "https://ecos.bok.or.kr" });
     expect(rfRow.rationale).toContain("한국은행 ECOS");
     // the exact-key contract is untouched: kill criteria still read kind='user' wacc/hurdle_irr
-    expect(db.query("SELECT kind FROM assumption WHERE run_id = ? AND assumption_key = 'wacc'").get(data.run_id)).toMatchObject({ kind: "user" });
-    expect(db.query("SELECT value FROM run_input WHERE run_id = ? AND assumption_key = 'hurdle_irr'").get(data.run_id)).toMatchObject({ value: 0.14 });
+    expect(
+      db.query("SELECT kind FROM assumption WHERE run_id = ? AND assumption_key = 'wacc'").get(data.run_id),
+    ).toMatchObject({ kind: "user" });
+    expect(
+      db.query("SELECT value FROM run_input WHERE run_id = ? AND assumption_key = 'hurdle_irr'").get(data.run_id),
+    ).toMatchObject({ value: 0.14 });
 
     const get = await req(`/api/projects/${projectId}/wacc`, { headers: { cookie: analystCookie } });
-    const view = ((await get.json()).data as {
+    const view = (await get.json()).data as {
       components: { key: string }[];
       derivation: { computed: { wacc: number }; steps: { item: string }[]; betaPath: string };
-    });
+    };
     expect(view.components.length).toBe(COMPONENTS.length);
     expect(view.derivation.betaPath).toBe("regression_relevered");
     expect(view.derivation.computed.wacc).toBeCloseTo(expected, 12);
@@ -241,7 +297,10 @@ describe("ADR-0115 CAPM component session", () => {
     const { components } = loadProjectComponents(db, projectId);
     expect(components.length).toBe(COMPONENTS.length);
     const get = await req(`/api/projects/${projectId}/wacc`, { headers: { cookie: analystCookie } });
-    const view = (await get.json()).data as { wacc: { value: number; source: string }; derivation: { computed: { wacc: number } } };
+    const view = (await get.json()).data as {
+      wacc: { value: number; source: string };
+      derivation: { computed: { wacc: number } };
+    };
     expect(view.wacc).toMatchObject({ value: 0.08, source: "user" });
     expect(view.derivation).not.toBeNull();
   });

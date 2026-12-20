@@ -6,10 +6,11 @@
  * confirmation audit with credit_rating_snapshot_id on POST .../wacc. Real route handlers + scratch SQLite; DART is
  * injected through the runner's test hooks - no live call.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 
-const TEST_DB_PATH = "db/data/test-wacc-credit-rating-disclosed.sqlite";
+const TEST_DB_PATH = testDataPath("test-wacc-credit-rating-disclosed.sqlite");
 const ENV_ORIGINALS: Record<string, string | undefined> = { CO_NEWBIZ_DB_PATH: process.env.CO_NEWBIZ_DB_PATH };
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);

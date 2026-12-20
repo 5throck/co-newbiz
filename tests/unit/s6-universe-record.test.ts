@@ -15,10 +15,11 @@
  *   - GET passes the key through untouched.
  * Temp DB only; no network.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { describe, test, expect, beforeAll, afterAll } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 
-const TEST_DB_PATH = "db/data/test-s6-universe-record.sqlite";
+const TEST_DB_PATH = testDataPath("test-s6-universe-record.sqlite");
 const NOW = "2026-11-11T10:00:00Z";
 
 const PREV_ENV: Record<string, string | undefined> = {};

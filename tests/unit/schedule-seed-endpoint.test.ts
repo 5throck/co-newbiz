@@ -9,12 +9,13 @@
  * DISABLED rows idempotently (D3: existing rows — including admin-edited crons — are never
  * touched), and every mutating call writes one `schedule_job_seed` audit row.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 const PROJECT_ROOT = join(import.meta.dirname, "../..");
-const TEST_DB_PATH = join(PROJECT_ROOT, "db/data/test-schedule-seed-endpoint.sqlite");
+const TEST_DB_PATH = testDataPath("test-schedule-seed-endpoint.sqlite");
 process.env.CO_NEWBIZ_LLM_PROVIDER = "none";
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 // The endpoint resolves the scheduler env from the process environment (design §2.3 — never from

@@ -10,18 +10,15 @@
  *   - shape: the partial unique live index rejects a second live row;
  *   - governance: audit + data-access rows written per mutation.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, describe, expect, beforeAll, afterAll } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { resetDb, getDb, type getDb as GetDb } from "../../db/client.ts";
 import { runMigrations } from "../../db/migrate.ts";
 import { ulid } from "../../db/lib/ulid.ts";
-import {
-  bindIndustry,
-  retireIndustry,
-  getLiveBindings,
-} from "../../db/repositories/project-industry.repository.ts";
+import { bindIndustry, retireIndustry, getLiveBindings } from "../../db/repositories/project-industry.repository.ts";
 
-const TEST_DB_PATH = "db/data/test-project-industry.sqlite";
+const TEST_DB_PATH = testDataPath("test-project-industry.sqlite");
 const NOW = "2026-08-23T10:00:00Z";
 
 type Db = ReturnType<typeof GetDb>;
@@ -112,7 +109,13 @@ afterAll(() => {
 describe("bindIndustry — append + guards", () => {
   test("first bind inserts a live row and writes the audit + data-access trail", () => {
     const { projectId, industryA } = fixture();
-    const row = bindIndustry({ project_id: projectId, industry_id: industryA, bound_by: U1, rationale: "target's primary KSIC class", now: NOW });
+    const row = bindIndustry({
+      project_id: projectId,
+      industry_id: industryA,
+      bound_by: U1,
+      rationale: "target's primary KSIC class",
+      now: NOW,
+    });
     expect(row.superseded_by).toBeNull();
     expect(row.bound_by).toBe(U1);
     const live = getLiveBindings(projectId);
@@ -120,15 +123,29 @@ describe("bindIndustry — append + guards", () => {
     expect(live[0].industry_id).toBe(industryA);
     expect(auditCount("project_industry_bound")).toBe(1);
     expect(
-      (db.query("SELECT COUNT(*) AS n FROM data_access_log WHERE table_key = 'project_industry'").get() as { n: number }).n,
+      (
+        db.query("SELECT COUNT(*) AS n FROM data_access_log WHERE table_key = 'project_industry'").get() as {
+          n: number;
+        }
+      ).n,
     ).toBeGreaterThanOrEqual(1);
   });
 
   test("multiple DISTINCT live industries are legal (0021: multi-industry targets are real)", () => {
     const { projectId, industryA, industryB } = fixture();
     bindIndustry({ project_id: projectId, industry_id: industryA, bound_by: U1, rationale: "primary class", now: NOW });
-    bindIndustry({ project_id: projectId, industry_id: industryB, bound_by: U1, rationale: "secondary class the target also spans", now: NOW });
-    expect(getLiveBindings(projectId).map((r) => r.industry_id).sort()).toEqual([industryA, industryB].sort());
+    bindIndustry({
+      project_id: projectId,
+      industry_id: industryB,
+      bound_by: U1,
+      rationale: "secondary class the target also spans",
+      now: NOW,
+    });
+    expect(
+      getLiveBindings(projectId)
+        .map((r) => r.industry_id)
+        .sort(),
+    ).toEqual([industryA, industryB].sort());
   });
 
   test("empty rationale is rejected", () => {
@@ -168,7 +185,13 @@ describe("bindIndustry — append + guards", () => {
 
   test("MNPI project: current insider binds successfully", () => {
     const { projectId, industryA } = fixture({ mnpi: true });
-    const row = bindIndustry({ project_id: projectId, industry_id: industryA, bound_by: U1, rationale: "insider binding on an MNPI deal", now: NOW });
+    const row = bindIndustry({
+      project_id: projectId,
+      industry_id: industryA,
+      bound_by: U1,
+      rationale: "insider binding on an MNPI deal",
+      now: NOW,
+    });
     expect(row.superseded_by).toBeNull();
   });
 });
@@ -176,20 +199,38 @@ describe("bindIndustry — append + guards", () => {
 describe("bindIndustry — re-bind (supersede in place)", () => {
   test("binding the same industry again supersedes the predecessor and keeps history", () => {
     const { projectId, industryA } = fixture();
-    const first = bindIndustry({ project_id: projectId, industry_id: industryA, bound_by: U1, rationale: "initial reading", now: "2026-08-20T10:00:00Z" });
-    const second = bindIndustry({ project_id: projectId, industry_id: industryA, bound_by: U1, rationale: "corrected KSIC class after DD finding", now: NOW });
+    const first = bindIndustry({
+      project_id: projectId,
+      industry_id: industryA,
+      bound_by: U1,
+      rationale: "initial reading",
+      now: "2026-08-20T10:00:00Z",
+    });
+    const second = bindIndustry({
+      project_id: projectId,
+      industry_id: industryA,
+      bound_by: U1,
+      rationale: "corrected KSIC class after DD finding",
+      now: NOW,
+    });
 
     const live = getLiveBindings(projectId);
     expect(live).toHaveLength(1);
     expect(live[0].id).toBe(second.id);
 
-    const predecessor = db.query("SELECT superseded_by FROM project_industry WHERE id = ?").get(first.id) as { superseded_by: string };
+    const predecessor = db.query("SELECT superseded_by FROM project_industry WHERE id = ?").get(first.id) as {
+      superseded_by: string;
+    };
     expect(predecessor.superseded_by).toBe(second.id);
     expect(auditCount("project_industry_rebound")).toBe(1);
 
     // History kept: both rows exist for the same (project, industry).
     expect(
-      (db.query("SELECT COUNT(*) AS n FROM project_industry WHERE project_id = ? AND industry_id = ?").get(projectId, industryA) as { n: number }).n,
+      (
+        db
+          .query("SELECT COUNT(*) AS n FROM project_industry WHERE project_id = ? AND industry_id = ?")
+          .get(projectId, industryA) as { n: number }
+      ).n,
     ).toBe(2);
   });
 });
@@ -197,9 +238,21 @@ describe("bindIndustry — re-bind (supersede in place)", () => {
 describe("retireIndustry — born-dead self-superseded successor (ADR-0056)", () => {
   test("retire frees the live slot, writes a self-superseded marker carrying who/when/why", () => {
     const { projectId, industryA } = fixture();
-    const binding = bindIndustry({ project_id: projectId, industry_id: industryA, bound_by: U1, rationale: "binding to retire", now: NOW });
+    const binding = bindIndustry({
+      project_id: projectId,
+      industry_id: industryA,
+      bound_by: U1,
+      rationale: "binding to retire",
+      now: NOW,
+    });
 
-    const marker = retireIndustry({ project_id: projectId, industry_id: industryA, retired_by: U2, rationale: "DD established the target is not in this class", now: NOW });
+    const marker = retireIndustry({
+      project_id: projectId,
+      industry_id: industryA,
+      retired_by: U2,
+      rationale: "DD established the target is not in this class",
+      now: NOW,
+    });
 
     expect(getLiveBindings(projectId)).toHaveLength(0);
     // Born-dead signature: the marker references itself.
@@ -207,7 +260,9 @@ describe("retireIndustry — born-dead self-superseded successor (ADR-0056)", ()
     expect(marker.bound_by).toBe(U2);
     expect(marker.rationale).toContain("DD established");
     // The retired binding points at the marker.
-    const retired = db.query("SELECT superseded_by FROM project_industry WHERE id = ?").get(binding.id) as { superseded_by: string };
+    const retired = db.query("SELECT superseded_by FROM project_industry WHERE id = ?").get(binding.id) as {
+      superseded_by: string;
+    };
     expect(retired.superseded_by).toBe(marker.id);
     expect(auditCount("project_industry_retired")).toBe(1);
   });
@@ -216,7 +271,13 @@ describe("retireIndustry — born-dead self-superseded successor (ADR-0056)", ()
     const { projectId, industryA, industryB } = fixture();
     bindIndustry({ project_id: projectId, industry_id: industryA, bound_by: U1, rationale: "primary", now: NOW });
     bindIndustry({ project_id: projectId, industry_id: industryB, bound_by: U1, rationale: "secondary", now: NOW });
-    retireIndustry({ project_id: projectId, industry_id: industryA, retired_by: U1, rationale: "narrowed to B only", now: NOW });
+    retireIndustry({
+      project_id: projectId,
+      industry_id: industryA,
+      retired_by: U1,
+      rationale: "narrowed to B only",
+      now: NOW,
+    });
     const live = getLiveBindings(projectId);
     expect(live).toHaveLength(1);
     expect(live[0].industry_id).toBe(industryB);
@@ -231,13 +292,33 @@ describe("retireIndustry — born-dead self-superseded successor (ADR-0056)", ()
 
   test("a retired binding can be re-bound afterwards (history never blocks)", () => {
     const { projectId, industryA } = fixture();
-    bindIndustry({ project_id: projectId, industry_id: industryA, bound_by: U1, rationale: "first stint", now: "2026-08-20T10:00:00Z" });
-    retireIndustry({ project_id: projectId, industry_id: industryA, retired_by: U2, rationale: "ended", now: "2026-08-21T10:00:00Z" });
-    const again = bindIndustry({ project_id: projectId, industry_id: industryA, bound_by: U1, rationale: "re-entered the class by acquisition", now: NOW });
+    bindIndustry({
+      project_id: projectId,
+      industry_id: industryA,
+      bound_by: U1,
+      rationale: "first stint",
+      now: "2026-08-20T10:00:00Z",
+    });
+    retireIndustry({
+      project_id: projectId,
+      industry_id: industryA,
+      retired_by: U2,
+      rationale: "ended",
+      now: "2026-08-21T10:00:00Z",
+    });
+    const again = bindIndustry({
+      project_id: projectId,
+      industry_id: industryA,
+      bound_by: U1,
+      rationale: "re-entered the class by acquisition",
+      now: NOW,
+    });
     expect(again.superseded_by).toBeNull();
     expect(getLiveBindings(projectId)).toHaveLength(1);
     // 3 rows total: original binding, retire marker, new live binding.
-    expect((db.query("SELECT COUNT(*) AS n FROM project_industry WHERE project_id = ?").get(projectId) as { n: number }).n).toBe(3);
+    expect(
+      (db.query("SELECT COUNT(*) AS n FROM project_industry WHERE project_id = ?").get(projectId) as { n: number }).n,
+    ).toBe(3);
   });
 
   test("retire guards match bind guards (membership + MNPI insider)", () => {
@@ -263,7 +344,9 @@ describe("shape — the partial unique live index (idx_project_industry_live)", 
 
   test("history rows (superseded_by set) never block re-binding — proven by the re-bind and retire suites above", () => {
     // Structural assertion: the index is partial.
-    const sql = db.query("SELECT sql FROM sqlite_master WHERE name = 'idx_project_industry_live'").get() as { sql: string };
+    const sql = db.query("SELECT sql FROM sqlite_master WHERE name = 'idx_project_industry_live'").get() as {
+      sql: string;
+    };
     expect(sql.sql).toContain("WHERE superseded_by IS NULL");
   });
 });

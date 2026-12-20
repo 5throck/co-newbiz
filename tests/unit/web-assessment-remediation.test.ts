@@ -14,6 +14,7 @@
  * security suites). Every identity is unique so module-level limiter maps are
  * not polluted across suites.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { readFileSync, existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -34,7 +35,7 @@ import {
 import { clearTrustedEdge, declareTrustedEdge, edgeHeaders } from "./helpers/edge-identity.ts";
 
 const PROJECT_ROOT = join(import.meta.dirname, "../..");
-const TEST_DB_PATH = join(PROJECT_ROOT, "db/data/test-web-assessment-remediation.sqlite");
+const TEST_DB_PATH = testDataPath("test-web-assessment-remediation.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 process.env.CO_NEWBIZ_PUBLIC_ORIGIN = "http://localhost:7748";
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
@@ -155,7 +156,9 @@ describe("class 3 — request ceilings", () => {
   });
 
   test("an oversize body without Content-Length is refused with 413", async () => {
-    const res = await readJsonBodyWithinLimits(jsonReq(JSON.stringify({ pad: "a".repeat(DEFAULT_JSON_BODY_LIMIT_BYTES) })));
+    const res = await readJsonBodyWithinLimits(
+      jsonReq(JSON.stringify({ pad: "a".repeat(DEFAULT_JSON_BODY_LIMIT_BYTES) })),
+    );
     expect(res).toMatchObject({ ok: false, status: 413 });
   });
 
@@ -234,7 +237,13 @@ describe("classes 2 and 4 — login route", () => {
 
   beforeAll(async () => {
     declareCloudflare();
-    await createUser(db, { userId: USER, role: "viewer", password: PW, createdBy: "test", now: new Date().toISOString() });
+    await createUser(db, {
+      userId: USER,
+      role: "viewer",
+      password: PW,
+      createdBy: "test",
+      now: new Date().toISOString(),
+    });
     approveUser(db, { userId: USER, approvedBy: "test", now: new Date().toISOString() });
   });
   afterAll(clearCloudflare);
@@ -348,7 +357,9 @@ describe("classes 1, 3 and 4 — share-link lookup", () => {
   afterAll(clearCloudflare);
 
   test("a valid ULID token returns the snapshot", async () => {
-    const res = await nextRequest(`/api/share/${token}`, { headers: edgeHeaders({ "cf-connecting-ip": "203.0.113.41" }) });
+    const res = await nextRequest(`/api/share/${token}`, {
+      headers: edgeHeaders({ "cf-connecting-ip": "203.0.113.41" }),
+    });
     expect(res.status).toBe(200);
     const body = (await res.json()) as { data: { found: boolean }; meta: { access: string } };
     expect(body.data.found).toBe(true);
@@ -366,7 +377,9 @@ describe("classes 1, 3 and 4 — share-link lookup", () => {
   });
 
   test("a revoked or unknown ULID is not found", async () => {
-    const res = await nextRequest(`/api/share/${ulid()}`, { headers: edgeHeaders({ "cf-connecting-ip": "203.0.113.43" }) });
+    const res = await nextRequest(`/api/share/${ulid()}`, {
+      headers: edgeHeaders({ "cf-connecting-ip": "203.0.113.43" }),
+    });
     expect(((await res.json()) as { data: { found: boolean } }).data.found).toBe(false);
   });
 
@@ -423,7 +436,10 @@ describe("classes 3 and 4 — oauth register route", () => {
   });
 
   test("a non-array redirect_uris is a 400", async () => {
-    const res = await post(JSON.stringify({ client_name: "Acme", redirect_uris: "https://example.com/cb" }), "203.0.113.53");
+    const res = await post(
+      JSON.stringify({ client_name: "Acme", redirect_uris: "https://example.com/cb" }),
+      "203.0.113.53",
+    );
     expect(res.status).toBe(400);
   });
 

@@ -13,13 +13,14 @@
  * routes, the engine, or the confirm path.
  */
 
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 const PROJECT_ROOT = join(import.meta.dirname, "../..");
 
-const TEST_DB_PATH = join(PROJECT_ROOT, "db/data/test-committee-boundary.sqlite");
+const TEST_DB_PATH = testDataPath("test-committee-boundary.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 // Owner decision 10 (ADR-0196 amendment 2026-11-09): the mode env var is
 // gone — REST convene requires the provider seam to be registered, so this

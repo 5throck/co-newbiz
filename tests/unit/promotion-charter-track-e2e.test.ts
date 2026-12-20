@@ -20,10 +20,11 @@
  * before dynamic imports; route dispatch through next-route-dispatch with a
  * real analyst login (cookie + synthesized CSRF pair).
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 
-const TEST_DB_PATH = "db/data/test-promotion-charter-e2e.sqlite";
+const TEST_DB_PATH = testDataPath("test-promotion-charter-e2e.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
 

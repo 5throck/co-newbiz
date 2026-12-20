@@ -17,13 +17,14 @@
  *      fires before any HTML is served); a stray "use client" would put
  *      the flash back.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ulid } from "../../db/lib/ulid.ts";
 
-const TEST_DB_PATH = "db/data/test-carrier-resolve.sqlite";
+const TEST_DB_PATH = testDataPath("test-carrier-resolve.sqlite");
 const NOW = "2026-11-11T00:00:00Z";
 // CO_NEWBIZ_DB_PATH must be set BEFORE the db client module loads —
 // db/client.ts resolves DEFAULT_DB_PATH at import time (review 2026-10-22 L3).

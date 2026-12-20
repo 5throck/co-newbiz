@@ -17,10 +17,11 @@
  * The pipeline is never run here (no LLM in the environment) — the worker/handler side
  * is `execution-job-rerun-lock.test.ts`.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 
-const TEST_DB_PATH = "db/data/test-sizing-propagation-batch.sqlite";
+const TEST_DB_PATH = testDataPath("test-sizing-propagation-batch.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 process.env.CO_NEWBIZ_QUEUE_NO_SPAWN = "1";
 for (const k of ["CO_NEWBIZ_LLM_PROVIDER", "CO_NEWBIZ_LLM_API_KEY", "CO_NEWBIZ_LLM_MODEL"]) process.env[k] = "";

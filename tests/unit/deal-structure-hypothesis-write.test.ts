@@ -12,6 +12,7 @@
  * deliberate governance act belongs.
  */
 
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { resetDb, getDb, type getDb as GetDb } from "../../db/client.ts";
@@ -19,12 +20,17 @@ import { runMigrations } from "../../db/migrate.ts";
 import { ulid } from "../../db/lib/ulid.ts";
 import * as hypothesisRepo from "../../db/repositories/deal-structure-hypothesis.repository.ts";
 
-const TEST_DB_PATH = "db/data/test-deal-structure-hypothesis-write.sqlite";
+const TEST_DB_PATH = testDataPath("test-deal-structure-hypothesis-write.sqlite");
 const NOW = "2026-08-23T10:00:00Z";
 const ARTIFACT = "deliverables/reports/P012-brownfield-fs-deal-structure-review.pdf";
 // 2026-10-21: completion now requires all four ADR-0045 axis notes — fixtures
 // that complete a hypothesis carry them.
-const NOTES = { tax_structure_note: "절세", liability_isolation_note: "책임격리", financing_leverage_note: "레버리지", exit_structure_note: "엑싯" };
+const NOTES = {
+  tax_structure_note: "절세",
+  liability_isolation_note: "책임격리",
+  financing_leverage_note: "레버리지",
+  exit_structure_note: "엑싯",
+};
 
 type Db = ReturnType<typeof GetDb>;
 let db: Db;
@@ -60,7 +66,12 @@ function grantMember(projectId: string, userId: string): void {
 }
 
 function enrollInsider(projectId: string, userId: string): void {
-  db.run("INSERT INTO insider_list (project_id, user_id, added_at, reason) VALUES (?,?,?,?)", [projectId, userId, NOW, "test fixture enrollment"]);
+  db.run("INSERT INTO insider_list (project_id, user_id, added_at, reason) VALUES (?,?,?,?)", [
+    projectId,
+    userId,
+    NOW,
+    "test fixture enrollment",
+  ]);
 }
 
 function plainProject(): string {
@@ -71,9 +82,13 @@ function plainProject(): string {
 }
 
 function writeLogCount(pid: string): number {
-  return (db
-    .query("SELECT COUNT(*) AS c FROM data_access_log WHERE table_key = 'deal_structure_hypothesis' AND project_id = ? AND action = 'write'")
-    .get(pid) as { c: number }).c;
+  return (
+    db
+      .query(
+        "SELECT COUNT(*) AS c FROM data_access_log WHERE table_key = 'deal_structure_hypothesis' AND project_id = ? AND action = 'write'",
+      )
+      .get(pid) as { c: number }
+  ).c;
 }
 
 beforeAll(() => {
@@ -102,7 +117,12 @@ afterAll(() => {
 describe("hypothesize()", () => {
   test("minimal row (all five axis enums omitted) inserts with four_axis_review_completed=0", () => {
     const pid = plainProject();
-    const row = hypothesisRepo.hypothesize({ project_id: pid, hypothesized_by: U1, rationale: "early shape hypothesis — vehicle undecided", now: NOW });
+    const row = hypothesisRepo.hypothesize({
+      project_id: pid,
+      hypothesized_by: U1,
+      rationale: "early shape hypothesis — vehicle undecided",
+      now: NOW,
+    });
     expect(row.asset_or_stock).toBeNull();
     expect(row.vehicle).toBeNull();
     expect(row.four_axis_review_completed).toBe(0);
@@ -112,7 +132,13 @@ describe("hypothesize()", () => {
   test("full ADR-0045/FR-RBD-07/12 axes insert; run_id nullable-but-valid attaches", () => {
     const pid = plainProject();
     const runId = ulid();
-    db.run("INSERT INTO run (id, project_id, input_hash, created_by, created_at) VALUES (?,?,?,?,?)", [runId, pid, `hash-${runId.slice(-6)}`, U1, NOW]);
+    db.run("INSERT INTO run (id, project_id, input_hash, created_by, created_at) VALUES (?,?,?,?,?)", [
+      runId,
+      pid,
+      `hash-${runId.slice(-6)}`,
+      U1,
+      NOW,
+    ]);
     const row = hypothesisRepo.hypothesize({
       project_id: pid,
       run_id: runId,
@@ -135,27 +161,52 @@ describe("hypothesize()", () => {
 
   test("empty rationale → REJECTED", () => {
     const pid = plainProject();
-    expect(() => hypothesisRepo.hypothesize({ project_id: pid, hypothesized_by: U1, rationale: " ", now: NOW })).toThrow(/rationale is mandatory/);
+    expect(() =>
+      hypothesisRepo.hypothesize({ project_id: pid, hypothesized_by: U1, rationale: " ", now: NOW }),
+    ).toThrow(/rationale is mandatory/);
   });
 
   test("phantom run → REJECTED; another project's run → REJECTED", () => {
     const pid = plainProject();
-    expect(() => hypothesisRepo.hypothesize({ project_id: pid, run_id: "01NOSUCHRUN000000003", hypothesized_by: U1, rationale: "r", now: NOW })).toThrow(/does not exist/);
+    expect(() =>
+      hypothesisRepo.hypothesize({
+        project_id: pid,
+        run_id: "01NOSUCHRUN000000003",
+        hypothesized_by: U1,
+        rationale: "r",
+        now: NOW,
+      }),
+    ).toThrow(/does not exist/);
     const other = plainProject();
     const otherRun = ulid();
-    db.run("INSERT INTO run (id, project_id, input_hash, created_by, created_at) VALUES (?,?,?,?,?)", [otherRun, other, `hash-${otherRun.slice(-6)}`, U1, NOW]);
-    expect(() => hypothesisRepo.hypothesize({ project_id: pid, run_id: otherRun, hypothesized_by: U1, rationale: "r", now: NOW })).toThrow(/belongs to project/);
+    db.run("INSERT INTO run (id, project_id, input_hash, created_by, created_at) VALUES (?,?,?,?,?)", [
+      otherRun,
+      other,
+      `hash-${otherRun.slice(-6)}`,
+      U1,
+      NOW,
+    ]);
+    expect(() =>
+      hypothesisRepo.hypothesize({ project_id: pid, run_id: otherRun, hypothesized_by: U1, rationale: "r", now: NOW }),
+    ).toThrow(/belongs to project/);
   });
 
   test("non-member hypothesized_by → REJECTED; MNPI non-insider member → REJECTED, insider → ACCEPTED", () => {
     const pid = plainProject();
-    expect(() => hypothesisRepo.hypothesize({ project_id: pid, hypothesized_by: U3, rationale: "r", now: NOW })).toThrow(new RegExp(`'${U3}' is not an active project_member`));
+    expect(() =>
+      hypothesisRepo.hypothesize({ project_id: pid, hypothesized_by: U3, rationale: "r", now: NOW }),
+    ).toThrow(new RegExp(`'${U3}' is not an active project_member`));
 
     const mnpiPid = insertProject(true);
     grantMember(mnpiPid, U1);
-    expect(() => hypothesisRepo.hypothesize({ project_id: mnpiPid, hypothesized_by: U1, rationale: "r", now: NOW })).toThrow(/MNPI project.*not on its active insider list/);
+    expect(() =>
+      hypothesisRepo.hypothesize({ project_id: mnpiPid, hypothesized_by: U1, rationale: "r", now: NOW }),
+    ).toThrow(/MNPI project.*not on its active insider list/);
     enrollInsider(mnpiPid, U1);
-    expect(hypothesisRepo.hypothesize({ project_id: mnpiPid, hypothesized_by: U1, rationale: "r", now: NOW }).four_axis_review_completed).toBe(0);
+    expect(
+      hypothesisRepo.hypothesize({ project_id: mnpiPid, hypothesized_by: U1, rationale: "r", now: NOW })
+        .four_axis_review_completed,
+    ).toBe(0);
   });
 
   test("every accepted hypothesize logs a write", () => {
@@ -174,19 +225,38 @@ describe("completeFourAxisReview()", () => {
   test("without an artifact_ref → REJECTED (a completed review without its artifact is an unsupported claim)", () => {
     const pid = plainProject();
     const row = hypothesisRepo.hypothesize({ project_id: pid, hypothesized_by: U1, rationale: "r", now: NOW });
-    expect(() => hypothesisRepo.completeFourAxisReview({ hypothesis_id: row.id, reviewed_by: U2, artifact_ref: "", now: NOW })).toThrow(
-      /requires a deal_structure_review artifact_ref.*unsupported claim/s,
-    );
-    expect((db.query("SELECT four_axis_review_completed FROM deal_structure_hypothesis WHERE id = ?").get(row.id) as { four_axis_review_completed: number }).four_axis_review_completed).toBe(0);
+    expect(() =>
+      hypothesisRepo.completeFourAxisReview({ hypothesis_id: row.id, reviewed_by: U2, artifact_ref: "", now: NOW }),
+    ).toThrow(/requires a deal_structure_review artifact_ref.*unsupported claim/s);
+    expect(
+      (
+        db.query("SELECT four_axis_review_completed FROM deal_structure_hypothesis WHERE id = ?").get(row.id) as {
+          four_axis_review_completed: number;
+        }
+      ).four_axis_review_completed,
+    ).toBe(0);
   });
 
   test("with reviewer identity + artifact_ref → sets 0→1 and records the artifact in the append-only audit trail", () => {
     const pid = plainProject();
-    const row = hypothesisRepo.hypothesize({ project_id: pid, hypothesized_by: U1, rationale: "r", ...NOTES, now: NOW });
-    const completed = hypothesisRepo.completeFourAxisReview({ hypothesis_id: row.id, reviewed_by: U2, artifact_ref: ARTIFACT, now: NOW });
+    const row = hypothesisRepo.hypothesize({
+      project_id: pid,
+      hypothesized_by: U1,
+      rationale: "r",
+      ...NOTES,
+      now: NOW,
+    });
+    const completed = hypothesisRepo.completeFourAxisReview({
+      hypothesis_id: row.id,
+      reviewed_by: U2,
+      artifact_ref: ARTIFACT,
+      now: NOW,
+    });
     expect(completed.four_axis_review_completed).toBe(1);
     const audit = db
-      .query("SELECT actor_user_id, action, target FROM audit_log WHERE action = 'four_axis_review_completed' AND target LIKE ?")
+      .query(
+        "SELECT actor_user_id, action, target FROM audit_log WHERE action = 'four_axis_review_completed' AND target LIKE ?",
+      )
       .get(`${row.id}:%`) as { actor_user_id: string; action: string; target: string };
     expect(audit.actor_user_id).toBe(U2);
     expect(audit.target).toBe(`${row.id}:${ARTIFACT}`);
@@ -194,34 +264,99 @@ describe("completeFourAxisReview()", () => {
 
   test("an empty axis note → REJECTED (a four-axis review with an unwritten axis is not a review of four axes)", () => {
     const pid = plainProject();
-    const row = hypothesisRepo.hypothesize({ project_id: pid, hypothesized_by: U1, rationale: "r", ...NOTES, exit_structure_note: "", now: NOW });
-    expect(() => hypothesisRepo.completeFourAxisReview({ hypothesis_id: row.id, reviewed_by: U2, artifact_ref: ARTIFACT, now: NOW })).toThrow(/four_axis_note_missing:exit_structure_note/);
-    expect((db.query("SELECT four_axis_review_completed FROM deal_structure_hypothesis WHERE id = ?").get(row.id) as { four_axis_review_completed: number }).four_axis_review_completed).toBe(0);
+    const row = hypothesisRepo.hypothesize({
+      project_id: pid,
+      hypothesized_by: U1,
+      rationale: "r",
+      ...NOTES,
+      exit_structure_note: "",
+      now: NOW,
+    });
+    expect(() =>
+      hypothesisRepo.completeFourAxisReview({
+        hypothesis_id: row.id,
+        reviewed_by: U2,
+        artifact_ref: ARTIFACT,
+        now: NOW,
+      }),
+    ).toThrow(/four_axis_note_missing:exit_structure_note/);
+    expect(
+      (
+        db.query("SELECT four_axis_review_completed FROM deal_structure_hypothesis WHERE id = ?").get(row.id) as {
+          four_axis_review_completed: number;
+        }
+      ).four_axis_review_completed,
+    ).toBe(0);
   });
 
   test("second completion of the same hypothesis → REJECTED", () => {
     const pid = plainProject();
-    const row = hypothesisRepo.hypothesize({ project_id: pid, hypothesized_by: U1, rationale: "r", ...NOTES, now: NOW });
+    const row = hypothesisRepo.hypothesize({
+      project_id: pid,
+      hypothesized_by: U1,
+      rationale: "r",
+      ...NOTES,
+      now: NOW,
+    });
     hypothesisRepo.completeFourAxisReview({ hypothesis_id: row.id, reviewed_by: U2, artifact_ref: ARTIFACT, now: NOW });
-    expect(() => hypothesisRepo.completeFourAxisReview({ hypothesis_id: row.id, reviewed_by: U2, artifact_ref: "another.pdf", now: NOW })).toThrow(/already has four_axis_review_completed=1/);
+    expect(() =>
+      hypothesisRepo.completeFourAxisReview({
+        hypothesis_id: row.id,
+        reviewed_by: U2,
+        artifact_ref: "another.pdf",
+        now: NOW,
+      }),
+    ).toThrow(/already has four_axis_review_completed=1/);
   });
 
   test("non-member reviewer → REJECTED; MNPI non-insider reviewer → REJECTED", () => {
     const pid = plainProject();
-    const row = hypothesisRepo.hypothesize({ project_id: pid, hypothesized_by: U1, rationale: "r", ...NOTES, now: NOW });
-    expect(() => hypothesisRepo.completeFourAxisReview({ hypothesis_id: row.id, reviewed_by: U3, artifact_ref: ARTIFACT, now: NOW })).toThrow(new RegExp(`'${U3}' is not an active project_member`));
+    const row = hypothesisRepo.hypothesize({
+      project_id: pid,
+      hypothesized_by: U1,
+      rationale: "r",
+      ...NOTES,
+      now: NOW,
+    });
+    expect(() =>
+      hypothesisRepo.completeFourAxisReview({
+        hypothesis_id: row.id,
+        reviewed_by: U3,
+        artifact_ref: ARTIFACT,
+        now: NOW,
+      }),
+    ).toThrow(new RegExp(`'${U3}' is not an active project_member`));
 
     const mnpiPid = insertProject(true);
     grantMember(mnpiPid, U1);
     grantMember(mnpiPid, U2);
     enrollInsider(mnpiPid, U1); // author yes, reviewer no
-    const mrow = hypothesisRepo.hypothesize({ project_id: mnpiPid, hypothesized_by: U1, rationale: "r", ...NOTES, now: NOW });
-    expect(() => hypothesisRepo.completeFourAxisReview({ hypothesis_id: mrow.id, reviewed_by: U2, artifact_ref: ARTIFACT, now: NOW })).toThrow(/MNPI project.*not on its active insider list/);
+    const mrow = hypothesisRepo.hypothesize({
+      project_id: mnpiPid,
+      hypothesized_by: U1,
+      rationale: "r",
+      ...NOTES,
+      now: NOW,
+    });
+    expect(() =>
+      hypothesisRepo.completeFourAxisReview({
+        hypothesis_id: mrow.id,
+        reviewed_by: U2,
+        artifact_ref: ARTIFACT,
+        now: NOW,
+      }),
+    ).toThrow(/MNPI project.*not on its active insider list/);
   });
 
   test("completion logs a write", () => {
     const pid = plainProject();
-    const row = hypothesisRepo.hypothesize({ project_id: pid, hypothesized_by: U1, rationale: "r", ...NOTES, now: NOW });
+    const row = hypothesisRepo.hypothesize({
+      project_id: pid,
+      hypothesized_by: U1,
+      rationale: "r",
+      ...NOTES,
+      now: NOW,
+    });
     const before = writeLogCount(pid);
     hypothesisRepo.completeFourAxisReview({ hypothesis_id: row.id, reviewed_by: U2, artifact_ref: ARTIFACT, now: NOW });
     expect(writeLogCount(pid)).toBe(before + 1);
@@ -234,7 +369,13 @@ describe("completeFourAxisReview()", () => {
 
 describe("no naked flag writes", () => {
   test("the module exports exactly hypothesize/getHypotheses/completeFourAxisReview (+ the axis-note predicate constants) — no generic update exists", () => {
-    expect(Object.keys(hypothesisRepo).sort()).toEqual(["FOUR_AXIS_NOTE_FIELDS", "completeFourAxisReview", "getHypotheses", "hypothesize", "missingFourAxisNotes"]);
+    expect(Object.keys(hypothesisRepo).sort()).toEqual([
+      "FOUR_AXIS_NOTE_FIELDS",
+      "completeFourAxisReview",
+      "getHypotheses",
+      "hypothesize",
+      "missingFourAxisNotes",
+    ]);
   });
 
   test("hypothesize() input carries no four_axis_review_completed field — the flag cannot ride along on an insert", () => {

@@ -4,12 +4,13 @@
  * holding check (held status / level / evidence with citations + bounded external search).
  * Pure helpers, source-structure checks and the no-LLM route fallback. Temp DB only; no network.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, describe, beforeAll } from "bun:test";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 const ROOT = join(import.meta.dirname, "../..");
-const TEST_DB_PATH = join(ROOT, "db/data/test-capability-ai-drafts.sqlite");
+const TEST_DB_PATH = testDataPath("test-capability-ai-drafts.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 process.env.CO_NEWBIZ_LLM_PROVIDER = "none"; // never call a real LLM from a unit test
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);

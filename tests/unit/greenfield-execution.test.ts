@@ -13,10 +13,11 @@
  *      not-yet-reached S11 blocks; fail-closed on unresolved track;
  *  (f) policy migration entry (process owner = project lead) + in-flight counts.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 
-const TEST_DB_PATH = "db/data/test-greenfield-execution.sqlite";
+const TEST_DB_PATH = testDataPath("test-greenfield-execution.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
 
@@ -50,25 +51,52 @@ async function loginCookie(userId: string, password: string): Promise<string> {
   const res = await nextRequest("/api/auth/login", { method: "POST", body: JSON.stringify({ userId, password }) });
   return (res.headers.getSetCookie()[0] ?? "").split(";")[0];
 }
-const post = (path: string, body: unknown, cookie = c1) => nextRequest(path, { method: "POST", headers: { cookie }, body: JSON.stringify(body) });
+const post = (path: string, body: unknown, cookie = c1) =>
+  nextRequest(path, { method: "POST", headers: { cookie }, body: JSON.stringify(body) });
 const get = (path: string, cookie = c1) => nextRequest(path, { headers: { cookie } });
 const json = async (res: Response) => (await res.json()) as Record<string, any>;
 
-function seedProject(track: "greenfield" | "brownfield" | null, subTrack: string | null, opts: { caseType?: "greenfield" | "brownfield"; origin?: string } = {}): string {
+function seedProject(
+  track: "greenfield" | "brownfield" | null,
+  subTrack: string | null,
+  opts: { caseType?: "greenfield" | "brownfield"; origin?: string } = {},
+): string {
   const opp = ulid();
-  db.run("INSERT INTO opportunity (id, name, market_scope, status, created_by, created_at) VALUES (?,?,?,?,?,?)", [opp, `gx ${ulid()}`, "테스트", "selected", A1, NOW]);
+  db.run("INSERT INTO opportunity (id, name, market_scope, status, created_by, created_at) VALUES (?,?,?,?,?,?)", [
+    opp,
+    `gx ${ulid()}`,
+    "테스트",
+    "selected",
+    A1,
+    NOW,
+  ]);
   if (track) {
-    db.run("INSERT INTO route_decision (id, opportunity_id, track, sub_track, rationale, decided_by, decided_at, is_current) VALUES (?,?,?,?,?,?,?,1)", [
-      ulid(), opp, track, subTrack, "test", A1, NOW,
-    ]);
+    db.run(
+      "INSERT INTO route_decision (id, opportunity_id, track, sub_track, rationale, decided_by, decided_at, is_current) VALUES (?,?,?,?,?,?,?,1)",
+      [ulid(), opp, track, subTrack, "test", A1, NOW],
+    );
   }
   const id = ulid();
-  db.run("INSERT INTO md_project (id, project_no, created_at, source_opportunity_id, track, origin) VALUES (?,?,?,?,?,?)", [
-    id, `GX-${id.slice(-8)}`, NOW, opp, track, opts.origin ?? null,
+  db.run(
+    "INSERT INTO md_project (id, project_no, created_at, source_opportunity_id, track, origin) VALUES (?,?,?,?,?,?)",
+    [id, `GX-${id.slice(-8)}`, NOW, opp, track, opts.origin ?? null],
+  );
+  db.run(
+    "INSERT INTO project_member (project_id, user_id, project_role, granted_by, granted_at, need_to_know_basis) VALUES (?,?,?,?,?,?)",
+    [id, A1, "lead", "root", NOW, "author"],
+  );
+  db.run(
+    "INSERT INTO project_member (project_id, user_id, project_role, granted_by, granted_at, need_to_know_basis) VALUES (?,?,?,?,?,?)",
+    [id, A2, "member", "root", NOW, "review"],
+  );
+  db.run("INSERT INTO run (id, project_id, label, input_hash, created_by, created_at) VALUES (?,?,?,?,?,?)", [
+    ulid(),
+    id,
+    "t",
+    "h",
+    A1,
+    NOW,
   ]);
-  db.run("INSERT INTO project_member (project_id, user_id, project_role, granted_by, granted_at, need_to_know_basis) VALUES (?,?,?,?,?,?)", [id, A1, "lead", "root", NOW, "author"]);
-  db.run("INSERT INTO project_member (project_id, user_id, project_role, granted_by, granted_at, need_to_know_basis) VALUES (?,?,?,?,?,?)", [id, A2, "member", "root", NOW, "review"]);
-  db.run("INSERT INTO run (id, project_id, label, input_hash, created_by, created_at) VALUES (?,?,?,?,?,?)", [ulid(), id, "t", "h", A1, NOW]);
   if (opts.caseType) {
     db.run(
       "INSERT INTO project_case_classification (id, project_id, case_type, origin, classified_by, classified_at, rationale) VALUES (?,?,?,?,?,?,?)",
@@ -81,18 +109,38 @@ function seedProject(track: "greenfield" | "brownfield" | null, subTrack: string
 /** Adopted S8 case with capex lines (KRW_M). horizon 2, 100/yr from year 1 -> 200. */
 function seedAdoptedCase(projectId: string, annual = 100, horizon = 2, unit: string | null = "KRW_M") {
   const model = ulid();
-  db.run("INSERT INTO business_case_model (id, project_id, kind, name, horizon_years, created_by, created_at) VALUES (?,?,?,?,?,?,?)", [model, projectId, "greenfield_cost", "case", horizon, A1, NOW]);
-  db.run("INSERT INTO business_case_line (id, model_id, category, name, annual_amount_krw_m, start_year, growth_rate, created_by, created_at, unit) VALUES (?,?,?,?,?,?,?,?,?,?)", [
-    ulid(), model, "capex", "plant", annual, 1, 0, A1, NOW, unit,
-  ]);
+  db.run(
+    "INSERT INTO business_case_model (id, project_id, kind, name, horizon_years, created_by, created_at) VALUES (?,?,?,?,?,?,?)",
+    [model, projectId, "greenfield_cost", "case", horizon, A1, NOW],
+  );
+  db.run(
+    "INSERT INTO business_case_line (id, model_id, category, name, annual_amount_krw_m, start_year, growth_rate, created_by, created_at, unit) VALUES (?,?,?,?,?,?,?,?,?,?)",
+    [ulid(), model, "capex", "plant", annual, 1, 0, A1, NOW, unit],
+  );
   db.run(
     `INSERT INTO process_run (id, entity_type, entity_id, project_id, spec_version, stage, status, source, started_by, started_at, finished_at, meta_json) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
-    [ulid(), "project", projectId, projectId, "t", "s8_case_adopt", "done", "web", A1, NOW, NOW, JSON.stringify({ model_id: model })],
+    [
+      ulid(),
+      "project",
+      projectId,
+      projectId,
+      "t",
+      "s8_case_adopt",
+      "done",
+      "web",
+      A1,
+      NOW,
+      NOW,
+      JSON.stringify({ model_id: model }),
+    ],
   );
 }
 
 function seedS10(projectId: string) {
-  db.run("INSERT INTO deal_structure_hypothesis (id, project_id, vehicle, hypothesized_by, hypothesized_at, rationale) VALUES (?,?,?,?,?,?)", [ulid(), projectId, "direct", A1, NOW, "t"]);
+  db.run(
+    "INSERT INTO deal_structure_hypothesis (id, project_id, vehicle, hypothesized_by, hypothesized_at, rationale) VALUES (?,?,?,?,?,?)",
+    [ulid(), projectId, "direct", A1, NOW, "t"],
+  );
 }
 
 /** Minimal complete entries (KPI + hiring + one permit milestone). */
@@ -101,13 +149,23 @@ const FULL_ENTRIES = {
   hiring_plan: [{ role_family: "생산", quarter: "2027-Q1", headcount: 12 }],
   kpi_targets: [{ metric_key: "revenue_vs_case", target_value: 100, due: "2028-Q4" }],
 };
-const ackAll = (findings: Array<{ code: string }>) => findings.map((f) => ({ code: f.code, rationale: `확인: ${f.code}` }));
+const ackAll = (findings: Array<{ code: string }>) =>
+  findings.map((f) => ({ code: f.code, rationale: `확인: ${f.code}` }));
 
 const tranche = (p: string, no: number, amount: number) =>
-  post(`/api/projects/${p}/capex-tranches`, { action: "create", tranche_no: no, amount, release_condition: `cond ${no}` });
+  post(`/api/projects/${p}/capex-tranches`, {
+    action: "create",
+    tranche_no: no,
+    amount,
+    release_condition: `cond ${no}`,
+  });
 
 beforeAll(async () => {
-  for (const [id, pw] of [[A1, "pw-gx-analyst-1"], [A2, "pw-gx-analyst-2"], [AGENT, "pw-agent-1234567"]] as const) {
+  for (const [id, pw] of [
+    [A1, "pw-gx-analyst-1"],
+    [A2, "pw-gx-analyst-2"],
+    [AGENT, "pw-agent-1234567"],
+  ] as const) {
     await createUser(db, { userId: id, role: "analyst", password: pw, createdBy: "test", now: NOW });
     approveUser(db, { userId: id, approvedBy: "test", now: NOW });
   }
@@ -135,7 +193,11 @@ describe("(a) execution-baseline human-only + validation + audit", () => {
   test("bearer and agent session get 403 human_only", async () => {
     const p = seedProject("greenfield", null);
     for (const path of [`/api/projects/${p}/execution-baseline`, `/api/projects/${p}/policy-migration`]) {
-      const b = await nextRequest(path, { method: "POST", headers: { authorization: `Bearer ${bearer}` }, body: JSON.stringify({ action: "confirm", rationale: "x", migration_note: "x" }) });
+      const b = await nextRequest(path, {
+        method: "POST",
+        headers: { authorization: `Bearer ${bearer}` },
+        body: JSON.stringify({ action: "confirm", rationale: "x", migration_note: "x" }),
+      });
       expect(b.status).toBe(403);
       expect((await json(b)).error.code).toBe("human_only");
       const a = await post(path, { action: "confirm", rationale: "x", migration_note: "x" }, agentCookie);
@@ -159,7 +221,13 @@ describe("(a) execution-baseline human-only + validation + audit", () => {
       { kpi_targets: [{ metric_key: "revenue_vs_case", target_value: "1", due: "2027-Q1" }] },
       { incentive_obligations: [{ obligation: "x".repeat(gx.ENTRY_LIMITS.text + 1) }] },
       { unknown_key: [] },
-      { permit_milestones: Array.from({ length: gx.ENTRY_LIMITS.list + 1 }, () => ({ name: "a", issuer: "b", target_date: "2027-01-01" })) },
+      {
+        permit_milestones: Array.from({ length: gx.ENTRY_LIMITS.list + 1 }, () => ({
+          name: "a",
+          issuer: "b",
+          target_date: "2027-01-01",
+        })),
+      },
     ];
     for (const entries of bad) expect((await post(path, { action: "record_entries", entries })).status).toBe(400);
     const entries = {
@@ -171,7 +239,11 @@ describe("(a) execution-baseline human-only + validation + audit", () => {
     };
     const r = await post(path, { action: "record_entries", entries });
     expect(r.status).toBe(201);
-    expect((await json(r)).data.record.entries.hiring_plan[0]).toEqual({ role_family: "생산", quarter: "2027-Q1", headcount: 12 });
+    expect((await json(r)).data.record.entries.hiring_plan[0]).toEqual({
+      role_family: "생산",
+      quarter: "2027-Q1",
+      headcount: 12,
+    });
     // R3: only the project lead confirms.
     const nonLead = await post(path, { action: "confirm", rationale: "x" }, c2);
     expect(nonLead.status).toBe(403);
@@ -182,21 +254,42 @@ describe("(a) execution-baseline human-only + validation + audit", () => {
     const ob = await json(open);
     expect(ob.error.code).toBe("findings_open");
     const openFindings = ob.meta.open_findings as Array<{ code: string }>;
-    expect(openFindings.map((f) => f.code)).toEqual(expect.arrayContaining(["no_tranches", "no_adopted_case", "s10_structure_missing"]));
-    const partial = await post(path, { action: "confirm", rationale: "x", acknowledged_findings: ackAll(openFindings).slice(1) });
+    expect(openFindings.map((f) => f.code)).toEqual(
+      expect.arrayContaining(["no_tranches", "no_adopted_case", "s10_structure_missing"]),
+    );
+    const partial = await post(path, {
+      action: "confirm",
+      rationale: "x",
+      acknowledged_findings: ackAll(openFindings).slice(1),
+    });
     expect((await json(partial)).error.code).toBe("findings_open");
-    const badAck = await post(path, { action: "confirm", rationale: "x", acknowledged_findings: [{ code: "no_tranches", rationale: "x".repeat(501) }] });
+    const badAck = await post(path, {
+      action: "confirm",
+      rationale: "x",
+      acknowledged_findings: [{ code: "no_tranches", rationale: "x".repeat(501) }],
+    });
     expect(badAck.status).toBe(400);
-    const c = await post(path, { action: "confirm", rationale: "IC 승인 조건과 일치 확인 — 갭은 다음 분기 해소 ".repeat(5), acknowledged_findings: ackAll(openFindings) });
+    const c = await post(path, {
+      action: "confirm",
+      rationale: "IC 승인 조건과 일치 확인 — 갭은 다음 분기 해소 ".repeat(5),
+      acknowledged_findings: ackAll(openFindings),
+    });
     expect(c.status).toBe(201);
     const body = (await json(c)).data;
     expect(body.record.confirmation.confirmed_by).toBe(A1);
     expect(body.record.confirmation.entries_recorded_by).toBe(A1);
     expect(body.record.confirmation.acknowledged_findings.length).toBe(openFindings.length);
     expect(body.record.entries.permit_milestones.length).toBe(1); // entries carried into the confirmation snapshot
-    expect(body.open_findings.map((f: { code: string }) => f.code)).toEqual(expect.arrayContaining(["no_tranches", "no_adopted_case", "s10_structure_missing"]));
-    const audits = db.query("SELECT action, actor_user_id, target FROM audit_log WHERE target LIKE ? ORDER BY created_at, id").all(`${p}:%`) as Array<{ action: string; actor_user_id: string; target: string }>;
-    expect(audits.map((a) => a.action)).toEqual(["execution_baseline.entries_recorded", "execution_baseline.confirmed"]);
+    expect(body.open_findings.map((f: { code: string }) => f.code)).toEqual(
+      expect.arrayContaining(["no_tranches", "no_adopted_case", "s10_structure_missing"]),
+    );
+    const audits = db
+      .query("SELECT action, actor_user_id, target FROM audit_log WHERE target LIKE ? ORDER BY created_at, id")
+      .all(`${p}:%`) as Array<{ action: string; actor_user_id: string; target: string }>;
+    expect(audits.map((a) => a.action)).toEqual([
+      "execution_baseline.entries_recorded",
+      "execution_baseline.confirmed",
+    ]);
     expect(audits[1].target).toContain('"before"');
     expect(audits[1].target).toContain('"confirmed_by"');
     expect(audits[1].target).toContain('"recorded_by"');
@@ -209,8 +302,14 @@ describe("(a) execution-baseline human-only + validation + audit", () => {
     await post(path, { action: "record_entries", entries: {} });
     expect(gx.latestExecutionBaseline(p, db)?.confirmation).toBeNull();
     // R4: a confirmation exists -> reconfirm_required (warning when S11 is otherwise complete, blocking otherwise).
-    expect(gx.executionBaselineS11Check(p, { otherCriteriaMet: true }, db)).toMatchObject({ requirement: "reconfirm_required", blocks: false });
-    expect(gx.executionBaselineS11Check(p, { otherCriteriaMet: false }, db)).toMatchObject({ requirement: "reconfirm_required", blocks: true });
+    expect(gx.executionBaselineS11Check(p, { otherCriteriaMet: true }, db)).toMatchObject({
+      requirement: "reconfirm_required",
+      blocks: false,
+    });
+    expect(gx.executionBaselineS11Check(p, { otherCriteriaMet: false }, db)).toMatchObject({
+      requirement: "reconfirm_required",
+      blocks: true,
+    });
   });
   test("R3: empty required sections -> 409 baseline_empty", async () => {
     const p = seedProject("greenfield", null);
@@ -222,7 +321,10 @@ describe("(a) execution-baseline human-only + validation + audit", () => {
     expect(b.meta.missing_sections).toEqual(["kpi_targets", "hiring_plan", "permit_or_certification_milestones"]);
     // intra_venture: step 2 does not apply, so milestones are not required.
     const iv = seedProject("greenfield", "intra_venture");
-    await post(`/api/projects/${iv}/execution-baseline`, { action: "record_entries", entries: { hiring_plan: FULL_ENTRIES.hiring_plan, kpi_targets: FULL_ENTRIES.kpi_targets } });
+    await post(`/api/projects/${iv}/execution-baseline`, {
+      action: "record_entries",
+      entries: { hiring_plan: FULL_ENTRIES.hiring_plan, kpi_targets: FULL_ENTRIES.kpi_targets },
+    });
     const r2 = await post(`/api/projects/${iv}/execution-baseline`, { action: "confirm", rationale: "x" });
     expect((await json(r2)).error.code).toBe("findings_open");
   });
@@ -242,7 +344,10 @@ describe("(a) execution-baseline human-only + validation + audit", () => {
   });
   test("MNPI project: non-insider refused", async () => {
     const p = seedProject("greenfield", null);
-    db.run("INSERT INTO project_classification (project_id, sensitivity, mnpi_flag, classified_by, classified_at) VALUES (?,?,?,?,?)", [p, "restricted", 1, A1, NOW]);
+    db.run(
+      "INSERT INTO project_classification (project_id, sensitivity, mnpi_flag, classified_by, classified_at) VALUES (?,?,?,?,?)",
+      [p, "restricted", 1, A1, NOW],
+    );
     const r = await post(`/api/projects/${p}/execution-baseline`, { action: "confirm", rationale: "x" });
     expect(r.status).toBe(403);
     expect((await json(r)).error.code).toBe("insider_required");
@@ -274,7 +379,12 @@ describe("(b) tranche reconciliation (O2 exact match) + release unaffected", () 
     expect(rec.difference).toBe(0.5);
     expect(rec.findings.map((f) => f.code)).toContain("tranche_total_differs");
     // R5: withheld rows are listed but excluded from the sum.
-    await post(`/api/projects/${p}/capex-tranches`, { action: "set_status", tranche_id: t2.id, status: "withheld", reason: "보류" });
+    await post(`/api/projects/${p}/capex-tranches`, {
+      action: "set_status",
+      tranche_id: t2.id,
+      status: "withheld",
+      reason: "보류",
+    });
     rec = gx.trancheReconciliation(p, db);
     expect(rec.tranche_total).toBe(120);
     expect(rec.tranches.length).toBe(2);
@@ -298,7 +408,13 @@ describe("(b) tranche reconciliation (O2 exact match) + release unaffected", () 
     const p = seedProject("greenfield", null);
     seedAdoptedCase(p, 100, 1);
     seedS10(p);
-    await post(`/api/projects/${p}/capex-tranches`, { action: "create", tranche_no: 1, amount: 100, currency: "USD", release_condition: "x" });
+    await post(`/api/projects/${p}/capex-tranches`, {
+      action: "create",
+      tranche_no: 1,
+      amount: 100,
+      currency: "USD",
+      release_condition: "x",
+    });
     const rec = gx.trancheReconciliation(p, db);
     expect(rec.matches).toBe(false);
     expect(rec.difference).toBeNull();
@@ -310,12 +426,22 @@ describe("(b) tranche reconciliation (O2 exact match) + release unaffected", () 
     seedS10(p);
     const t = (await json(await tranche(p, 1, 50))).data.tranche;
     const before = JSON.stringify(db.query("SELECT * FROM capex_tranche WHERE project_id = ?").all(p));
-    expect((await post(`/api/projects/${p}/execution-baseline`, { action: "record_entries", entries: FULL_ENTRIES })).status).toBe(201);
-    expect((await post(`/api/projects/${p}/execution-baseline`, { action: "confirm", rationale: "정합 확인" })).status).toBe(201);
+    expect(
+      (await post(`/api/projects/${p}/execution-baseline`, { action: "record_entries", entries: FULL_ENTRIES })).status,
+    ).toBe(201);
+    expect(
+      (await post(`/api/projects/${p}/execution-baseline`, { action: "confirm", rationale: "정합 확인" })).status,
+    ).toBe(201);
     expect(gx.executionBaselineRequirement(p, { otherCriteriaMet: true }, db)).toBe("satisfied");
     expect(JSON.stringify(db.query("SELECT * FROM capex_tranche WHERE project_id = ?").all(p))).toBe(before);
     const path = `/api/projects/${p}/capex-tranches`;
-    expect((await json(await post(path, { action: "set_status", tranche_id: t.id, status: "released", reason: "조건 충족" }))).data.release_pending).toBe(true);
+    expect(
+      (
+        await json(
+          await post(path, { action: "set_status", tranche_id: t.id, status: "released", reason: "조건 충족" }),
+        )
+      ).data.release_pending,
+    ).toBe(true);
     const rel = await post(path, { action: "set_status", tranche_id: t.id, status: "released", reason: "승인" }, c2);
     expect((await json(rel)).data.tranche.status).toBe("released");
     const st = (await json(await get(`/api/projects/${p}/execution-baseline`))).data;
@@ -356,8 +482,23 @@ describe("(c) PMI guards", () => {
     const kt = await post(`/api/projects/${m}/pmi/key-talent`, { role_ref: "E-T1-001" });
     expect(kt.status).toBe(201);
     const ktId = (await json(kt)).data.id;
-    expect((await nextRequest(`/api/projects/${m}/pmi/key-talent/${ktId}`, { method: "PUT", headers: { cookie: c1 }, body: JSON.stringify({ role_ref: "E-T1-002" }) })).status).toBe(200);
-    expect((await post(`/api/projects/${m}/pmi/kickoff`, { owner: "PMO", plan_note: "통합 계획 기준선 — 100일 계획과 시너지 추적" })).status).toBe(201);
+    expect(
+      (
+        await nextRequest(`/api/projects/${m}/pmi/key-talent/${ktId}`, {
+          method: "PUT",
+          headers: { cookie: c1 },
+          body: JSON.stringify({ role_ref: "E-T1-002" }),
+        })
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await post(`/api/projects/${m}/pmi/kickoff`, {
+          owner: "PMO",
+          plan_note: "통합 계획 기준선 — 100일 계획과 시너지 추적",
+        })
+      ).status,
+    ).toBe(201);
   });
   test("key-talent status validated against DB CHECK values (legacy retained/exited -> 400, not 500)", async () => {
     const m = seedProject("brownfield", "m_and_a");
@@ -367,7 +508,12 @@ describe("(c) PMI guards", () => {
       expect((await json(r)).error.code).toBe("invalid_request");
     }
     const ktId = (await json(await post(`/api/projects/${m}/pmi/key-talent`, { role_ref: "E-T9-001" }))).data.id;
-    const put = (status: string) => nextRequest(`/api/projects/${m}/pmi/key-talent/${ktId}`, { method: "PUT", headers: { cookie: c1 }, body: JSON.stringify({ status }) });
+    const put = (status: string) =>
+      nextRequest(`/api/projects/${m}/pmi/key-talent/${ktId}`, {
+        method: "PUT",
+        headers: { cookie: c1 },
+        body: JSON.stringify({ status }),
+      });
     for (const bad of ["retained", "exited"]) {
       const r = await put(bad);
       expect(r.status).toBe(400);
@@ -380,7 +526,10 @@ describe("(c) PMI guards", () => {
     expect(d1.exit_date).toBeTruthy();
     expect((await put("departed_planned")).status).toBe(200);
     expect((await json(await put("active"))).data.status).toBe("active");
-    const created = await post(`/api/projects/${m}/pmi/key-talent`, { role_ref: "E-T9-002", status: "departed_planned" });
+    const created = await post(`/api/projects/${m}/pmi/key-talent`, {
+      role_ref: "E-T9-002",
+      status: "departed_planned",
+    });
     expect(created.status).toBe(201);
     expect((await json(created)).data.exit_date).toBeTruthy();
   });
@@ -407,24 +556,68 @@ describe("(d) venture_class defaults (Q7) and S12 applicability", () => {
     const p = seedProject("greenfield", "existing_business_rbd");
     const runId = (db.query("SELECT id FROM run WHERE project_id = ?").get(p) as { id: string }).id;
     const row = (k: string, vc?: "driving" | "enabling" | "emergent") => ({
-      section: "strategic" as const, measure_key: k, target_value: "1", actual_value: "1", status: "on_target" as const, evidence_ref: "doc:gx-scorecard", observed_at: NOW, ...(vc ? { venture_class: vc } : {}),
+      section: "strategic" as const,
+      measure_key: k,
+      target_value: "1",
+      actual_value: "1",
+      status: "on_target" as const,
+      evidence_ref: "doc:gx-scorecard",
+      observed_at: NOW,
+      ...(vc ? { venture_class: vc } : {}),
     });
-    const r1 = gx.recordGreenfieldScorecardCycle({ projectId: p, runId, reviewCycle: "2026-Q3", actor: A1, now: NOW, rows: [row("utilisation_pct")] } as never, db);
+    const r1 = gx.recordGreenfieldScorecardCycle(
+      { projectId: p, runId, reviewCycle: "2026-Q3", actor: A1, now: NOW, rows: [row("utilisation_pct")] } as never,
+      db,
+    );
     expect(r1.default_venture_class).toBe("enabling");
     expect(r1.overrides).toEqual([]);
-    expect((db.query("SELECT venture_class FROM venture_scorecard WHERE project_id = ?").get(p) as { venture_class: string }).venture_class).toBe("enabling");
-    const r2 = gx.recordGreenfieldScorecardCycle({ projectId: p, runId, reviewCycle: "2026-Q4", actor: A1, now: NOW, rows: [row("headcount_vs_plan", "driving")] } as never, db);
+    expect(
+      (db.query("SELECT venture_class FROM venture_scorecard WHERE project_id = ?").get(p) as { venture_class: string })
+        .venture_class,
+    ).toBe("enabling");
+    const r2 = gx.recordGreenfieldScorecardCycle(
+      {
+        projectId: p,
+        runId,
+        reviewCycle: "2026-Q4",
+        actor: A1,
+        now: NOW,
+        rows: [row("headcount_vs_plan", "driving")],
+      } as never,
+      db,
+    );
     expect(r2.overrides).toEqual(["driving"]);
-    const a = db.query("SELECT target FROM audit_log WHERE action = 'venture_scorecard.venture_class_override' AND target LIKE ?").get(`${p}:%`) as { target: string };
+    const a = db
+      .query("SELECT target FROM audit_log WHERE action = 'venture_scorecard.venture_class_override' AND target LIKE ?")
+      .get(`${p}:%`) as { target: string };
     expect(a.target).toContain('"before":"enabling"');
   });
   test("S12 applicability: greenfield with null origin gets portfolio monitoring; brownfield cells; never blocking", () => {
     const g = seedProject("greenfield", null);
-    expect(gx.postManagementApplicability(g, db)).toMatchObject({ portfolio_venture_monitoring: true, integration_monitoring: false, partnership_monitoring: false, pmi_applies: false, blocking: false });
-    expect(gx.postManagementApplicability(seedProject("brownfield", "m_and_a"), db)).toMatchObject({ integration_monitoring: true, partnership_monitoring: false, pmi_applies: true });
-    expect(gx.postManagementApplicability(seedProject("brownfield", "strategic_investment"), db)).toMatchObject({ integration_monitoring: true });
-    expect(gx.postManagementApplicability(seedProject("brownfield", "partnership"), db)).toMatchObject({ integration_monitoring: false, partnership_monitoring: true, pmi_applies: false });
-    expect(gx.postManagementApplicability(seedProject("brownfield", "jv"), db)).toMatchObject({ integration_monitoring: false, pmi_applies: true });
+    expect(gx.postManagementApplicability(g, db)).toMatchObject({
+      portfolio_venture_monitoring: true,
+      integration_monitoring: false,
+      partnership_monitoring: false,
+      pmi_applies: false,
+      blocking: false,
+    });
+    expect(gx.postManagementApplicability(seedProject("brownfield", "m_and_a"), db)).toMatchObject({
+      integration_monitoring: true,
+      partnership_monitoring: false,
+      pmi_applies: true,
+    });
+    expect(gx.postManagementApplicability(seedProject("brownfield", "strategic_investment"), db)).toMatchObject({
+      integration_monitoring: true,
+    });
+    expect(gx.postManagementApplicability(seedProject("brownfield", "partnership"), db)).toMatchObject({
+      integration_monitoring: false,
+      partnership_monitoring: true,
+      pmi_applies: false,
+    });
+    expect(gx.postManagementApplicability(seedProject("brownfield", "jv"), db)).toMatchObject({
+      integration_monitoring: false,
+      pmi_applies: true,
+    });
   });
   test("post-management GET: ramp-up view resolves goals as reference only (not judged)", async () => {
     const p = seedProject("greenfield", null);
@@ -435,7 +628,11 @@ describe("(d) venture_class defaults (Q7) and S12 applicability", () => {
     const d = (await json(await get(`/api/projects/${p}/post-management`))).data;
     expect(d.greenfield_ramp_up.gate_blocking).toBe(false);
     expect(d.greenfield_ramp_up.default_venture_class).toBe("driving");
-    expect(d.greenfield_ramp_up.goals[0]).toMatchObject({ metric_key: "revenue", judgement: "not_judged", reference_only: true });
+    expect(d.greenfield_ramp_up.goals[0]).toMatchObject({
+      metric_key: "revenue",
+      judgement: "not_judged",
+      reference_only: true,
+    });
     expect(d.integration_monitoring).toBeNull();
   });
 });
@@ -443,25 +640,43 @@ describe("(d) venture_class defaults (Q7) and S12 applicability", () => {
 describe("(e) retroactive rule + fail-closed", () => {
   function seedIcGo(projectId: string, at: string) {
     for (const gate of ["entity_ic", "group_ic"]) {
-      db.run("INSERT INTO gate_decision (id, entity_type, entity_id, gate, decision, rationale, decided_by, decided_at) VALUES (?,?,?,?,?,?,?,?)", [ulid(), "project", projectId, gate, "go", "t", A1, at]);
+      db.run(
+        "INSERT INTO gate_decision (id, entity_type, entity_id, gate, decision, rationale, decided_by, decided_at) VALUES (?,?,?,?,?,?,?,?)",
+        [ulid(), "project", projectId, gate, "go", "t", A1, at],
+      );
     }
   }
   test("R1: IC GO dates are NOT evidence — DSE4PW-like fixture (GOs 2026-09-04, S11 not complete) is blocking at S11", () => {
     const dse = seedProject("greenfield", "existing_business_rbd", { caseType: "greenfield" });
     db.run("UPDATE md_project SET project_no = ? WHERE id = ?", [`PRJ-DSE4PW-${dse.slice(-4)}`, dse]);
     seedIcGo(dse, "2026-09-04T00:00:00.000Z");
-    expect(gx.executionBaselineS11Check(dse, { otherCriteriaMet: true }, db)).toMatchObject({ requirement: "blocking", blocks: true });
+    expect(gx.executionBaselineS11Check(dse, { otherCriteriaMet: true }, db)).toMatchObject({
+      requirement: "blocking",
+      blocks: true,
+    });
     expect(gx.executionBaselineRequirement(dse, { otherCriteriaMet: false }, db)).toBe("blocking");
     expect(gx.s11CompletedBeforeRule(dse, db)).toBe(false);
-    expect(gx.executionBaselineRequirement(seedProject("brownfield", "m_and_a"), { otherCriteriaMet: true }, db)).toBe("not_applicable");
+    expect(gx.executionBaselineRequirement(seedProject("brownfield", "m_and_a"), { otherCriteriaMet: true }, db)).toBe(
+      "not_applicable",
+    );
   });
   test("R1/R4: only a migration snapshot listing S11 exempts (recommended); a snapshot without S11 does not", () => {
     const p = seedProject("greenfield", null);
     seedIcGo(p, "2026-10-20T00:00:00.000Z");
-    expect(gx.recordPolicyMigration({ projectId: p, migrationNote: "ADR-0161 소급 적용", completedStages: ["S8", "S9", "S10", "S11"], actor: A1 }, db).ok).toBe(true);
+    expect(
+      gx.recordPolicyMigration(
+        { projectId: p, migrationNote: "ADR-0161 소급 적용", completedStages: ["S8", "S9", "S10", "S11"], actor: A1 },
+        db,
+      ).ok,
+    ).toBe(true);
     expect(gx.executionBaselineRequirement(p, { otherCriteriaMet: true }, db)).toBe("recommended");
     const q = seedProject("greenfield", null);
-    expect(gx.recordPolicyMigration({ projectId: q, migrationNote: "S10에서 이행", completedStages: ["S8", "S9", "S10"], actor: A1 }, db).ok).toBe(true);
+    expect(
+      gx.recordPolicyMigration(
+        { projectId: q, migrationNote: "S10에서 이행", completedStages: ["S8", "S9", "S10"], actor: A1 },
+        db,
+      ).ok,
+    ).toBe(true);
     expect(gx.executionBaselineRequirement(q, { otherCriteriaMet: true }, db)).toBe("blocking");
   });
   test("R2: case_type vs route CONFLICT blocks S11 with explicit text; no signal never blocks", () => {
@@ -470,7 +685,10 @@ describe("(e) retroactive rule + fail-closed", () => {
     expect(c).toMatchObject({ requirement: "classification_conflict", blocks: true });
     expect(c.blocker).toContain("트랙 분류 충돌");
     const none = seedProject(null, null);
-    expect(gx.executionBaselineS11Check(none, { otherCriteriaMet: true }, db)).toMatchObject({ requirement: "needs_classification", blocks: false });
+    expect(gx.executionBaselineS11Check(none, { otherCriteriaMet: true }, db)).toMatchObject({
+      requirement: "needs_classification",
+      blocks: false,
+    });
     // PMI uses the same resolver: a conflicting track never applies PMI.
     expect(pmiApplicability(db, conflict).applies).toBe(false);
   });
@@ -485,10 +703,14 @@ describe("(e) retroactive rule + fail-closed", () => {
   });
   test("fail-closed: unassessed case_type and no route -> needs_classification; conflict too; case_type alone resolves", () => {
     expect(gx.executionBaselineScope(seedProject(null, null), db).state).toBe("needs_classification");
-    expect(gx.executionBaselineScope(seedProject("brownfield", null, { caseType: "greenfield" }), db).state).toBe("needs_classification");
+    expect(gx.executionBaselineScope(seedProject("brownfield", null, { caseType: "greenfield" }), db).state).toBe(
+      "needs_classification",
+    );
     expect(gx.executionBaselineScope(seedProject(null, null, { caseType: "greenfield" }), db).state).toBe("applies");
     // origin never identifies greenfield (Q5)
-    expect(gx.executionBaselineScope(seedProject("brownfield", "m_and_a", { origin: "internal" }), db).state).toBe("not_applicable");
+    expect(gx.executionBaselineScope(seedProject("brownfield", "m_and_a", { origin: "internal" }), db).state).toBe(
+      "not_applicable",
+    );
   });
 });
 
@@ -503,12 +725,23 @@ describe("(f) policy migration entry + in-flight counts", () => {
     const r = await post(path, { migration_note: "ADR-0161 소급 적용 — 프로세스 책임자 기록" });
     expect(r.status).toBe(201);
     const d = (await json(r)).data;
-    expect(d.applies).toMatchObject({ track: "greenfield", greenfield_execution_baseline: "applies", portfolio_venture_monitoring: true, pmi_tab: false });
+    expect(d.applies).toMatchObject({
+      track: "greenfield",
+      greenfield_execution_baseline: "applies",
+      portfolio_venture_monitoring: true,
+      pmi_tab: false,
+    });
     expect(d.entry.migration_note).toBe("ADR-0161 소급 적용 — 프로세스 책임자 기록");
     expect(d.entry.migration_note_hash).toMatch(/^[0-9a-f]{16}$/);
     expect((await post(path, { migration_note: "again" })).status).toBe(409);
-    const row = db.query("SELECT target FROM audit_log WHERE action = 'policy_migration' AND target LIKE ?").get(`${p}|%`) as { target: string };
-    expect(JSON.parse(row.target.slice(p.length + 1))).toMatchObject({ adr: "ADR-0161", from_spec: "2.7.0", to_spec: "2.8.0" });
+    const row = db
+      .query("SELECT target FROM audit_log WHERE action = 'policy_migration' AND target LIKE ?")
+      .get(`${p}|%`) as { target: string };
+    expect(JSON.parse(row.target.slice(p.length + 1))).toMatchObject({
+      adr: "ADR-0161",
+      from_spec: "2.7.0",
+      to_spec: "2.8.0",
+    });
     expect((db.query("SELECT COUNT(*) c FROM project_policy_pin").get() as { c: number }).c).toBe(pinsBefore);
     const g = (await json(await get(path))).data;
     expect(g.entry.actor).toBe(A1);
@@ -516,7 +749,13 @@ describe("(f) policy migration entry + in-flight counts", () => {
   test("in-flight counts: read-only, counts per applicability", () => {
     const before = db.query("SELECT COUNT(*) c FROM audit_log").get() as { c: number };
     const c = gx.inFlightAdr0161Counts(db);
-    expect(c.total).toBe((db.query("SELECT COUNT(*) c FROM md_project WHERE status = 'open' AND deleted_at IS NULL").get() as { c: number }).c);
+    expect(c.total).toBe(
+      (
+        db.query("SELECT COUNT(*) c FROM md_project WHERE status = 'open' AND deleted_at IS NULL").get() as {
+          c: number;
+        }
+      ).c,
+    );
     expect(c.greenfield_execution_baseline).toBeGreaterThan(0);
     expect(c.integration_monitoring).toBeGreaterThan(0);
     expect(c.partnership_monitoring).toBeGreaterThan(0);

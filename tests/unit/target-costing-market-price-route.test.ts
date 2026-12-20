@@ -2,12 +2,13 @@
 /**
  * POST /api/projects/:id/target-costing market_price validation: gap_ratio is
  * NOT NULL (migration 0115), so a zero price must be a 400, never a 500.
- * Real route handler + scratch SQLite file (db/data/test-*.sqlite, never the dev DB).
+ * Real route handler + scratch SQLite file (worker temporary directory, never the dev DB).
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 
-const TEST_DB_PATH = "db/data/test-target-costing-market-price-route.sqlite";
+const TEST_DB_PATH = testDataPath("test-target-costing-market-price-route.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
 
@@ -28,7 +29,12 @@ let cookie = "";
 let projectId = "";
 
 const path = () => `/api/projects/${projectId}/target-costing`;
-const body = (over: Record<string, unknown> = {}) => ({ market_price: 1000, target_margin: 0.2, estimated_unit_cost: 900, ...over });
+const body = (over: Record<string, unknown> = {}) => ({
+  market_price: 1000,
+  target_margin: 0.2,
+  estimated_unit_cost: 900,
+  ...over,
+});
 const post = (payload: unknown, idemKey?: string) =>
   nextRequest(path(), {
     method: "POST",
@@ -43,20 +49,39 @@ beforeAll(async () => {
   await createUser(db, { userId: A, role: "analyst", password: "pw-tcp-a-12345678", createdBy: "test", now: NOW });
   approveUser(db, { userId: A, approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0");
-  const res = await nextRequest("/api/auth/login", { method: "POST", body: JSON.stringify({ userId: A, password: "pw-tcp-a-12345678" }) });
+  const res = await nextRequest("/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ userId: A, password: "pw-tcp-a-12345678" }),
+  });
   cookie = (res.headers.getSetCookie()[0] ?? "").split(";")[0];
 
   const opp = ulid();
-  db.run("INSERT INTO opportunity (id, name, market_scope, status, created_by, created_at) VALUES (?,?,?,?,?,?)", [opp, "tcp 기회", "테스트 산업", "selected", A, NOW]);
-  db.run("INSERT INTO route_decision (id, opportunity_id, track, rationale, decided_by, decided_at, is_current) VALUES (?,?,?,?,?,?,1)", [ulid(), opp, "greenfield", "test", A, NOW]);
+  db.run("INSERT INTO opportunity (id, name, market_scope, status, created_by, created_at) VALUES (?,?,?,?,?,?)", [
+    opp,
+    "tcp 기회",
+    "테스트 산업",
+    "selected",
+    A,
+    NOW,
+  ]);
+  db.run(
+    "INSERT INTO route_decision (id, opportunity_id, track, rationale, decided_by, decided_at, is_current) VALUES (?,?,?,?,?,?,1)",
+    [ulid(), opp, "greenfield", "test", A, NOW],
+  );
   db.run(
     `INSERT INTO greenfield_assessment (id, opportunity_id, entry_strategy, alternatives_considered, rationale, created_by, created_at, updated_at)
      VALUES (?,?,?,?,?,?,?,?)`,
     [ulid(), opp, "직접 진출", "M&A 대안 검토", "test", A, NOW, NOW],
   );
-  db.run("UPDATE opportunity SET capability_gap_json = ? WHERE id = ?", [JSON.stringify({ rows: [{ id: "gap-1", capability: "g1", resolution: "hire" }], updatedAt: NOW }), opp]);
+  db.run("UPDATE opportunity SET capability_gap_json = ? WHERE id = ?", [
+    JSON.stringify({ rows: [{ id: "gap-1", capability: "g1", resolution: "hire" }], updatedAt: NOW }),
+    opp,
+  ]);
   for (const gate of ["screening", "pre_fs"]) {
-    db.run("INSERT INTO gate_decision (id, entity_type, entity_id, gate, decision, rationale, decided_by, decided_at) VALUES (?,?,?,?,?,?,?,?)", [ulid(), "opportunity", opp, gate, "go", "test", A, NOW]);
+    db.run(
+      "INSERT INTO gate_decision (id, entity_type, entity_id, gate, decision, rationale, decided_by, decided_at) VALUES (?,?,?,?,?,?,?,?)",
+      [ulid(), "opportunity", opp, gate, "go", "test", A, NOW],
+    );
   }
   projectId = promoteOpportunity(opp, { promotedBy: A, needToKnowBasis: "market price route test" }).project.id;
 });

@@ -19,11 +19,12 @@
  *  (e) the max-iteration safety cap fails the run (never spins silently).
  */
 
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { judgeAllStandardDdItems } from "./_dd-standard.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 
-const TEST_DB_PATH = "db/data/test-pipeline.sqlite";
+const TEST_DB_PATH = testDataPath("test-pipeline.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 // Owner decision 10 (ADR-0196 amendment 2026-11-09): the mode env var is
 // gone. This suite convenes the committee_proposal rule on the deterministic

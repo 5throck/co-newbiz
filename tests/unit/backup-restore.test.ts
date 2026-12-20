@@ -9,13 +9,14 @@
  * fixed in restore.ts before these assertions were written.
  */
 
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { runBackup } from "../../scripts/co-newbiz/backup.ts";
 import { runRestore } from "../../scripts/co-newbiz/restore.ts";
 
-const TEST_DB_PATH = "db/data/test-backup-restore.sqlite";
-const BACKUP_DIR = "db/data/test-backup-restore-backups";
+const TEST_DB_PATH = testDataPath("test-backup-restore.sqlite");
+const BACKUP_DIR = testDataPath("test-backup-restore-backups");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
@@ -42,7 +43,8 @@ afterAll(async () => {
 
 describe("backup", () => {
   // Migration 0184 seeds reference rows into md_source; the assertions count only the rows added here.
-  const seededSources = () => (db.query("SELECT COUNT(*) AS n FROM md_source WHERE id LIKE 'seed_src_%'").get() as { n: number }).n;
+  const seededSources = () =>
+    (db.query("SELECT COUNT(*) AS n FROM md_source WHERE id LIKE 'seed_src_%'").get() as { n: number }).n;
 
   test("writes a self-contained copy plus a row-count manifest", () => {
     db.run("INSERT INTO md_source (id, code, reliability_grade, created_at) VALUES ('t1','TEST','A',datetime('now'))");
@@ -66,7 +68,9 @@ describe("restore — the real rollback/recovery-drill scenario", () => {
     const rowsBefore = preState.tableRowCounts.md_source;
 
     // Simulate a further write after the snapshot — the state restore must undo.
-    db.run("INSERT INTO md_source (id, code, reliability_grade, created_at) VALUES ('t3','POST-BACKUP','C',datetime('now'))");
+    db.run(
+      "INSERT INTO md_source (id, code, reliability_grade, created_at) VALUES ('t3','POST-BACKUP','C',datetime('now'))",
+    );
     const postWriteCount = (db.query("SELECT COUNT(*) AS n FROM md_source").get() as { n: number }).n;
     expect(postWriteCount).toBe(rowsBefore + 1);
 

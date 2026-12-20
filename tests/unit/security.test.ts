@@ -10,6 +10,7 @@
  * layer, so actual SQL, CHECK constraints, and triggers are exercised.
  */
 
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { resetDb, getDb } from "../../db/client.ts";
@@ -29,7 +30,7 @@ import {
 } from "../../db/lib/accounts.ts";
 import { verifyPassword } from "../../scripts/lib/auth.ts";
 
-const TEST_DB_PATH = "db/data/test-security.sqlite";
+const TEST_DB_PATH = testDataPath("test-security.sqlite");
 const NOW = "2026-08-20T10:00:00Z";
 
 let db: Database;

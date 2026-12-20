@@ -8,10 +8,11 @@
  * lib-level against scratch SQLite, driven by the same stubbed LLM seam and
  * the network-free web-research override as market-sizing-web-grounding.test.ts.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, describe, afterAll, beforeEach, mock } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 
-const TEST_DB_PATH = "db/data/test-growth-staleness.sqlite";
+const TEST_DB_PATH = testDataPath("test-growth-staleness.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 process.env.CO_NEWBIZ_QUEUE_NO_SPAWN = "1";
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);

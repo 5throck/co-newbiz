@@ -1,7 +1,8 @@
 import { test, expect, beforeAll, afterAll } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
-const path = join(import.meta.dirname, "../../db/data/test-s1-proposal-alignment.sqlite");
+import { testDataPath } from "../helpers/test-data-path.ts";
+const path = testDataPath("test-s1-proposal-alignment.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = path;
 for (const suffix of ["", "-wal", "-shm"]) if (existsSync(path + suffix)) rmSync(path + suffix);
 const { resetDb, getDb } = await import("../../db/client.ts");

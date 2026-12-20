@@ -14,6 +14,7 @@
  * lookups, notifications, and the opportunity-keyed process tools.
  */
 
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -21,7 +22,7 @@ import { join } from "node:path";
 const PROJECT_ROOT = join(import.meta.dirname, "../..");
 import type { Server } from "bun";
 
-const TEST_DB_PATH = join(PROJECT_ROOT, "db/data/test-mcp.sqlite");
+const TEST_DB_PATH = testDataPath("test-mcp.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
@@ -86,7 +87,9 @@ function walkTs(dir: string): string[] {
 describe("ADR-0011 — no direct DB access from the MCP server (FR-SYS-01)", () => {
   test("no file under mcp/co-newbiz imports bun:sqlite or a db module", () => {
     const forbidden = /^\s*import\b.*(bun:sqlite|db\/client|db\/repositories|db\/lib)/m;
-    const offenders = walkTs(join(PROJECT_ROOT, "mcp/co-newbiz")).filter((f) => forbidden.test(readFileSync(f, "utf8")));
+    const offenders = walkTs(join(PROJECT_ROOT, "mcp/co-newbiz")).filter((f) =>
+      forbidden.test(readFileSync(f, "utf8")),
+    );
     expect(offenders).toEqual([]);
   });
 });
@@ -130,7 +133,9 @@ describe("read tools (relayed from REST)", () => {
   test("get_procedure resolves a real shared procedure", async () => {
     process.env.CO_NEWBIZ_API_TOKEN = writeToken;
     const { dispatch } = await import("../../mcp/co-newbiz/index.ts");
-    const result = (await dispatch("get_procedure", { procedure: "brownfield-screening" })) as { data: { steps: unknown[] } };
+    const result = (await dispatch("get_procedure", { procedure: "brownfield-screening" })) as {
+      data: { steps: unknown[] };
+    };
     expect(result.data.steps.length).toBeGreaterThan(0);
   });
 
@@ -148,10 +153,27 @@ describe("read tools (relayed from REST)", () => {
     const SERIES_ID = "TEST.SHIP.CGT";
     const unitId = ulid();
     const sourceId = ulid();
-    db.run("INSERT INTO md_unit (id, code, dimension, si_coefficient, created_at) VALUES (?,?,?,?,?)", [unitId, "TEST.UNIT", "dimensionless", 1, NOW]);
-    db.run("INSERT INTO md_source (id, code, reliability_grade, created_at) VALUES (?,?,?,?)", [sourceId, "TESTSRC", "A", NOW]);
-    db.run("INSERT INTO md_period (id, period_type, start_date, end_date, fiscal_year, created_at) VALUES (?,?,?,?,?,?)", ["2025", "year", "2025-01-01", "2025-12-31", 2025, NOW]);
-    for (const [revisionNo, value] of [[1, 100.0], [2, 110.0]] as const) {
+    db.run("INSERT INTO md_unit (id, code, dimension, si_coefficient, created_at) VALUES (?,?,?,?,?)", [
+      unitId,
+      "TEST.UNIT",
+      "dimensionless",
+      1,
+      NOW,
+    ]);
+    db.run("INSERT INTO md_source (id, code, reliability_grade, created_at) VALUES (?,?,?,?)", [
+      sourceId,
+      "TESTSRC",
+      "A",
+      NOW,
+    ]);
+    db.run(
+      "INSERT INTO md_period (id, period_type, start_date, end_date, fiscal_year, created_at) VALUES (?,?,?,?,?,?)",
+      ["2025", "year", "2025-01-01", "2025-12-31", 2025, NOW],
+    );
+    for (const [revisionNo, value] of [
+      [1, 100.0],
+      [2, 110.0],
+    ] as const) {
       db.run(
         "INSERT INTO fact_market_observation (series_id, period_id, revision_no, value, unit_id, source_id, content_hash, fetched_at) VALUES (?,?,?,?,?,?,?,?)",
         [SERIES_ID, "2025", revisionNo, value, unitId, sourceId, `hash-${revisionNo}`, NOW],
@@ -164,7 +186,9 @@ describe("read tools (relayed from REST)", () => {
     const latest = (await dispatch("get_observations", { seriesId: SERIES_ID })) as { data: { revision_no: number }[] };
     expect(latest.data).toHaveLength(1);
     expect(latest.data[0].revision_no).toBe(2);
-    const all = (await dispatch("get_observations", { seriesId: SERIES_ID, all_revisions: true })) as { data: unknown[] };
+    const all = (await dispatch("get_observations", { seriesId: SERIES_ID, all_revisions: true })) as {
+      data: unknown[];
+    };
     expect(all.data).toHaveLength(2);
     const changes = (await dispatch("list_data_changes", {})) as { data: unknown[] };
     expect(Array.isArray(changes.data)).toBe(true);
@@ -199,7 +223,9 @@ describe("opportunity-keyed process tools (ADR-0094)", () => {
   test("create_opportunity relays the REST 403 insufficient_scope for a read-scoped token", async () => {
     process.env.CO_NEWBIZ_API_TOKEN = readToken;
     const { dispatch } = await import("../../mcp/co-newbiz/index.ts");
-    const result = (await dispatch("create_opportunity", { name: "scope probe" })) as { error: { code: string } | null };
+    const result = (await dispatch("create_opportunity", { name: "scope probe" })) as {
+      error: { code: string } | null;
+    };
     expect(result.error?.code).toBe("insufficient_scope");
   });
 
@@ -222,8 +248,18 @@ describe("opportunity-keyed process tools (ADR-0094)", () => {
   test("the removed deprecated aliases are no longer callable", async () => {
     process.env.CO_NEWBIZ_API_TOKEN = writeToken;
     const { dispatch } = await import("../../mcp/co-newbiz/index.ts");
-    await expect(dispatch("record_gate_decision", { opportunityId, gate: "screening", decision: "go", rationale: "x" })).rejects.toThrow();
-    await expect(dispatch("create_route_decision", { opportunityId, track: "greenfield", rationale: "x", intent: "integration", scores: [] })).rejects.toThrow();
+    await expect(
+      dispatch("record_gate_decision", { opportunityId, gate: "screening", decision: "go", rationale: "x" }),
+    ).rejects.toThrow();
+    await expect(
+      dispatch("create_route_decision", {
+        opportunityId,
+        track: "greenfield",
+        rationale: "x",
+        intent: "integration",
+        scores: [],
+      }),
+    ).rejects.toThrow();
   });
 
   test("a missing required argument throws before any REST call", async () => {

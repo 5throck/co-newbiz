@@ -3,6 +3,7 @@
 // integrity, its references into the real agents/skills/procedures trees,
 // the completeness of the Gate definitions, and that docs/process-flow.md
 // is the up-to-date regeneration of the spec.
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, describe, beforeAll, afterAll } from "bun:test";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -374,7 +375,7 @@ describe("process flow spec integrity (ADR-0074)", () => {
 //  - T-014: ProcessEvaluation.carrierScopeFinished marks the un-promoted
 //    opportunity whose S1–S7 carrier scope is done (its currentStage
 //    otherwise misreads as the project-carrier stage S8).
-const TEST_DB_PATH = "db/data/test-process-flow.sqlite";
+const TEST_DB_PATH = testDataPath("test-process-flow.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
 

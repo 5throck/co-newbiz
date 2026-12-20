@@ -78,6 +78,7 @@ ENV CO_NEWBIZ_BOOTSTRAP_MIGRATIONS=auto
 WORKDIR /repo
 COPY --from=build /repo/node_modules ./node_modules
 COPY --from=build /repo/db ./db
+COPY --from=build /repo/db/data/base-rates /opt/co-newbiz/reference/base-rates
 COPY --from=build /repo/scripts ./scripts
 COPY --from=build /repo/procedures ./procedures
 COPY --from=build /repo/process ./process

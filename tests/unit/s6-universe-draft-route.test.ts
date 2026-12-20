@@ -22,10 +22,11 @@
  * no network call happens even on a machine with a real provider in .env.
  * Temp DB only.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { describe, test, expect, beforeAll, afterAll, afterEach, mock } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 
-const TEST_DB_PATH = "db/data/test-s6-universe-draft.sqlite";
+const TEST_DB_PATH = testDataPath("test-s6-universe-draft.sqlite");
 const NOW = "2026-11-11T10:00:00Z";
 
 // Never call a real LLM from a unit test — the provider config is forced off

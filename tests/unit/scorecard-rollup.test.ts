@@ -7,15 +7,19 @@
  * the latest cycle correctly. Seeding goes through the repository writer so
  * the CLI reads exactly what production writes.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, describe, expect, beforeAll, afterAll } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { resetDb, getDb, type getDb as GetDb } from "../../db/client.ts";
 import { runMigrations } from "../../db/migrate.ts";
 import { ulid } from "../../db/lib/ulid.ts";
-import { recordVentureScorecardCycle, type ScorecardRowInput } from "../../db/repositories/venture-scorecard.repository.ts";
+import {
+  recordVentureScorecardCycle,
+  type ScorecardRowInput,
+} from "../../db/repositories/venture-scorecard.repository.ts";
 import { runScorecardRollup } from "../../scripts/co-newbiz/scorecard-rollup.ts";
 
-const TEST_DB_PATH = "db/data/test-scorecard-rollup.sqlite";
+const TEST_DB_PATH = testDataPath("test-scorecard-rollup.sqlite");
 const NOW = "2026-08-23T00:00:00.000Z";
 const U1 = "user-001";
 
@@ -28,7 +32,10 @@ beforeAll(() => {
   resetDb();
   runMigrations(TEST_DB_PATH);
   db = getDb(TEST_DB_PATH);
-  db.run("INSERT INTO app_user (id, user_id, role, status, password_salt, password_hash, password_iterations, created_at) VALUES (?,?,?,?,?,?,?,?)", [ulid(), U1, "analyst", "active", "salt", "hash", 1, NOW]);
+  db.run(
+    "INSERT INTO app_user (id, user_id, role, status, password_salt, password_hash, password_iterations, created_at) VALUES (?,?,?,?,?,?,?,?)",
+    [ulid(), U1, "analyst", "active", "salt", "hash", 1, NOW],
+  );
 });
 
 afterAll(() => {
@@ -46,10 +53,23 @@ afterAll(() => {
 
 function seedProjectWithCycle(reviewCycle: string, rows: ScorecardRowInput[]): { projectId: string; runId: string } {
   const projectId = ulid();
-  db.run("INSERT INTO md_project (id, project_no, created_at) VALUES (?,?,?)", [projectId, `NP-${projectId.slice(-6)}`, NOW]);
-  db.run("INSERT INTO project_member (project_id, user_id, project_role, granted_by, granted_at, need_to_know_basis) VALUES (?,?,?,?,?,?)", [projectId, U1, "member", "admin", NOW, "test fixture basis"]);
+  db.run("INSERT INTO md_project (id, project_no, created_at) VALUES (?,?,?)", [
+    projectId,
+    `NP-${projectId.slice(-6)}`,
+    NOW,
+  ]);
+  db.run(
+    "INSERT INTO project_member (project_id, user_id, project_role, granted_by, granted_at, need_to_know_basis) VALUES (?,?,?,?,?,?)",
+    [projectId, U1, "member", "admin", NOW, "test fixture basis"],
+  );
   const runId = ulid();
-  db.run("INSERT INTO run (id, project_id, input_hash, created_by, created_at) VALUES (?,?,?,?,?)", [runId, projectId, `hash-${runId.slice(-6)}`, U1, NOW]);
+  db.run("INSERT INTO run (id, project_id, input_hash, created_by, created_at) VALUES (?,?,?,?,?)", [
+    runId,
+    projectId,
+    `hash-${runId.slice(-6)}`,
+    U1,
+    NOW,
+  ]);
   recordVentureScorecardCycle(
     { runId, projectId, sourceProcedure: "portfolio-venture-monitoring", reviewCycle, rows, actor: U1, now: NOW },
     db,
@@ -91,7 +111,14 @@ describe("runScorecardRollup — the `scorecard:rollup` CLI core", () => {
     seedProjectWithCycle("2026-Q3", [row({ venture_class: "emergent", measure_key: "seed-q3", status: "deviation" })]);
     seedProjectWithCycle("2026-Q4", [
       row({ venture_class: "driving", measure_key: "seed-q4-fin", status: "on_target" }),
-      row({ venture_class: "jv", section: "strategic", measure_key: "seed-q4-str", target_value: null, actual_value: null, status: "insufficient_evidence" }),
+      row({
+        venture_class: "jv",
+        section: "strategic",
+        measure_key: "seed-q4-str",
+        target_value: null,
+        actual_value: null,
+        status: "insufficient_evidence",
+      }),
     ]);
 
     const explicit = JSON.parse(runScorecardRollup({ dbPath: TEST_DB_PATH, reviewCycle: "2026-Q3" }));

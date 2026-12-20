@@ -1,4 +1,5 @@
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { existsSync, rmSync } from "node:fs";
 
 // deal_archive manifest + archive API. Closing/archiving a deal writes an
@@ -6,7 +7,7 @@ import { existsSync, rmSync } from "node:fs";
 // delete-mark writes a 'deleted' one. The archive API shows deleted manifests
 // only to the members recorded at mark time, admins are blocked, and every
 // detail view is audit-logged.
-const TEST_DB_PATH = "db/data/test-deal-archive.sqlite";
+const TEST_DB_PATH = testDataPath("test-deal-archive.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
 

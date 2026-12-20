@@ -8,6 +8,7 @@
  * catalog, and connected-app revocation.
  */
 
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { createHash, randomBytes } from "node:crypto";
 import { existsSync, rmSync } from "node:fs";
@@ -15,7 +16,7 @@ import { join } from "node:path";
 import { EDGE_HEADER, EDGE_SECRET } from "./helpers/edge-identity.ts";
 
 const PROJECT_ROOT = join(import.meta.dirname, "../..");
-const TEST_DB_PATH = join(PROJECT_ROOT, "db/data/test-mcp-oauth.sqlite");
+const TEST_DB_PATH = testDataPath("test-mcp-oauth.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 const ORIGIN = "http://localhost:7748";
 process.env.CO_NEWBIZ_PUBLIC_ORIGIN = ORIGIN;

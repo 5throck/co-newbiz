@@ -13,6 +13,7 @@
  *   - display shape: getCompanyFinancialFacts returns only the latest
  *     revision per (period, account).
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, describe, expect, beforeAll } from "bun:test";
 import { rmSync } from "node:fs";
 import { resetDb, getDb, type getDb as GetDb } from "../../db/client.ts";
@@ -27,7 +28,7 @@ import {
 import { deriveFinancialAnalysis } from "../../app/web-next/lib/company-financials.ts";
 import type { DartFinancials } from "../../app/web-next/lib/dart-client.ts";
 
-const TEST_DB_PATH = "db/data/test-dart-financial-facts.sqlite";
+const TEST_DB_PATH = testDataPath("test-dart-financial-facts.sqlite");
 type Db = ReturnType<typeof GetDb>;
 let db: Db;
 

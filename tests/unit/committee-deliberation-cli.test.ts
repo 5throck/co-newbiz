@@ -9,8 +9,11 @@
  */
 import { afterAll, describe, expect, test } from "bun:test";
 import { Database } from "bun:sqlite";
-import { existsSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
+import { testDataPath } from "../helpers/test-data-path.ts";
+
+mkdirSync(testDataPath("committee-scratch"), { recursive: true });
 
 const PROJECT_ROOT = join(import.meta.dirname, "../..");
 const CLI = join(PROJECT_ROOT, "scripts/co-newbiz/committee-deliberation.ts");
@@ -37,6 +40,7 @@ function run(topic: string, extra: string[], env: Record<string, string | undefi
     CO_NEWBIZ_LLM_PROVIDER: "none",
     CO_NEWBIZ_COMMITTEE_ENGINE: undefined,
     CO_NEWBIZ_DB_PATH: undefined,
+    CO_NEWBIZ_COMMITTEE_SCRATCH_DIR: testDataPath("committee-scratch"),
     ...env,
   };
   for (const k of Object.keys(childEnv)) if (childEnv[k] === undefined) delete childEnv[k];
@@ -50,7 +54,7 @@ function run(topic: string, extra: string[], env: Record<string, string | undefi
   if (file) {
     artifacts.add(file);
     const date = file.match(/committee-(\d{4}-\d{2}-\d{2})-/)?.[1];
-    if (date) artifacts.add(join(PROJECT_ROOT, `db/data/committee-${date}-${slug(topic)}.sqlite`));
+    if (date) artifacts.add(join(testDataPath("committee-scratch"), `committee-${date}-${slug(topic)}.sqlite`));
   }
   return { exitCode: proc.exitCode, stdout, stderr: proc.stderr.toString(), file };
 }
@@ -84,7 +88,7 @@ describe("committee-deliberation CLI — turns engine writes minutes v2", () => 
 
   test("the v2 draft is persisted in process_run meta (engine turns, version 2, deterministic fallback)", () => {
     const date = (out.file as string).match(/committee-(\d{4}-\d{2}-\d{2})-/)?.[1];
-    const db = new Database(join(PROJECT_ROOT, `db/data/committee-${date}-${slug(TURNS_TOPIC)}.sqlite`), {
+    const db = new Database(join(testDataPath("committee-scratch"), `committee-${date}-${slug(TURNS_TOPIC)}.sqlite`), {
       readonly: true,
     });
     const row = db.query("SELECT meta_json FROM process_run WHERE stage = 'meeting'").get() as { meta_json: string };
