@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 const requireWeb = createRequire(`${import.meta.dir}/../../app/web-next/package.json`);
 const { createElement } = requireWeb("react");
 const { renderToStaticMarkup } = requireWeb("react-dom/server");
-import { ThemeBootstrap } from "../../app/web-next/components/ThemeBootstrap.tsx";
+const { ThemeBootstrap } = requireWeb("./components/ThemeBootstrap.tsx");
 
 function runBootstrap(value: string | Error | null) {
   const markup = renderToStaticMarkup(createElement(ThemeBootstrap));
