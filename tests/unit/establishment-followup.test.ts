@@ -7,12 +7,13 @@
  *  (4) human-only is enforced on REST itself — a bearer token or agent account gets 403 human_only
  *      for done / assignee / reopen, while in_progress stays open to bearer callers.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 const PROJECT_ROOT = join(import.meta.dirname, "../..");
-const TEST_DB_PATH = join(PROJECT_ROOT, "db/data/test-establishment-followup.sqlite");
+const TEST_DB_PATH = testDataPath("test-establishment-followup.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
 
@@ -65,23 +66,32 @@ const asLead = () => ({ cookie: leadCookie });
 const asBearer = () => ({ authorization: `Bearer ${bearer}` });
 
 async function done(stepNo: number, headers: Record<string, string> = asActor()) {
-  const res = await put({ step_no: stepNo, status: "done", evidence_url: `https://evidence.example/${stepNo}` }, headers);
+  const res = await put(
+    { step_no: stepNo, status: "done", evidence_url: `https://evidence.example/${stepNo}` },
+    headers,
+  );
   expect(res.status).toBe(200);
 }
 async function ensureDone(...steps: number[]) {
   for (const n of steps) {
-    const row = db.query("SELECT status FROM entity_establishment_step WHERE project_id = ? AND step_no = ?").get(projectId, n) as { status: string } | null;
+    const row = db
+      .query("SELECT status FROM entity_establishment_step WHERE project_id = ? AND step_no = ?")
+      .get(projectId, n) as { status: string } | null;
     if (row?.status !== "done") await done(n);
   }
 }
 const events = (stepNo: number, kind?: string) =>
-  db.query(
-    `SELECT * FROM entity_establishment_step_event WHERE project_id = ? AND step_no = ? ${kind ? "AND kind = ?" : ""} ORDER BY created_at, id`,
-  ).all(...(kind ? [projectId, stepNo, kind] : [projectId, stepNo])) as Array<Record<string, any>>;
+  db
+    .query(
+      `SELECT * FROM entity_establishment_step_event WHERE project_id = ? AND step_no = ? ${kind ? "AND kind = ?" : ""} ORDER BY created_at, id`,
+    )
+    .all(...(kind ? [projectId, stepNo, kind] : [projectId, stepNo])) as Array<Record<string, any>>;
 const notes = (userId: string, type?: string) =>
-  db.query(
-    `SELECT * FROM notification WHERE user_id = ? AND project_id = ? ${type ? "AND trigger_type = ?" : "AND trigger_type LIKE 'establishment_step_%'"} ORDER BY sent_at, id`,
-  ).all(...(type ? [userId, projectId, type] : [userId, projectId])) as Array<Record<string, any>>;
+  db
+    .query(
+      `SELECT * FROM notification WHERE user_id = ? AND project_id = ? ${type ? "AND trigger_type = ?" : "AND trigger_type LIKE 'establishment_step_%'"} ORDER BY sent_at, id`,
+    )
+    .all(...(type ? [userId, projectId, type] : [userId, projectId])) as Array<Record<string, any>>;
 
 beforeAll(async () => {
   for (const id of [LEAD, ACTOR, ASSIGNEE, GONE, AGENT]) {
@@ -96,7 +106,14 @@ beforeAll(async () => {
   bearer = issueApiToken(db, { userId: ACTOR, label: "followup", scopes: ["read", "write"], now: NOW }).token;
 
   oppId = ulid();
-  db.run("INSERT INTO opportunity (id, name, market_scope, status, created_by, created_at) VALUES (?,?,?,?,?,?)", [oppId, "followup 기회", "산업", "selected", LEAD, NOW]);
+  db.run("INSERT INTO opportunity (id, name, market_scope, status, created_by, created_at) VALUES (?,?,?,?,?,?)", [
+    oppId,
+    "followup 기회",
+    "산업",
+    "selected",
+    LEAD,
+    NOW,
+  ]);
   db.run(
     "INSERT INTO route_decision (id, opportunity_id, track, rationale, alternatives_considered, decided_by, decided_at, is_current) VALUES (?,?,?,?,?,?,?,1)",
     [ulid(), oppId, "greenfield", "test", "대안 검토", LEAD, NOW],
@@ -106,14 +123,27 @@ beforeAll(async () => {
      VALUES (?,?,?,?,?,?,?,?)`,
     [ulid(), oppId, "직접 진출", "M&A 대안", "test", LEAD, NOW, NOW],
   );
-  db.run("UPDATE opportunity SET capability_gap_json = ? WHERE id = ?", [JSON.stringify({ rows: [{ id: "g", capability: "g", resolution: "hire" }], updatedAt: NOW }), oppId]);
+  db.run("UPDATE opportunity SET capability_gap_json = ? WHERE id = ?", [
+    JSON.stringify({ rows: [{ id: "g", capability: "g", resolution: "hire" }], updatedAt: NOW }),
+    oppId,
+  ]);
   for (const gate of ["screening", "pre_fs"]) {
-    db.run("INSERT INTO gate_decision (id, entity_type, entity_id, gate, decision, rationale, decided_by, decided_at) VALUES (?,?,?,?,?,?,?,?)", [ulid(), "opportunity", oppId, gate, "go", "t", LEAD, NOW]);
+    db.run(
+      "INSERT INTO gate_decision (id, entity_type, entity_id, gate, decision, rationale, decided_by, decided_at) VALUES (?,?,?,?,?,?,?,?)",
+      [ulid(), "opportunity", oppId, gate, "go", "t", LEAD, NOW],
+    );
   }
   projectId = promoteOpportunity(oppId, { promotedBy: LEAD, needToKnowBasis: "followup test" }).project.id;
   db.run("UPDATE md_project SET origin = 'internal', establishment_mode = 'new_entity' WHERE id = ?", [projectId]);
   for (const u of [ACTOR, ASSIGNEE, GONE, AGENT]) {
-    grantProjectMembership(db, { projectId, userId: u, projectRole: "member", grantedBy: LEAD, needToKnowBasis: "followup test", now: NOW });
+    grantProjectMembership(db, {
+      projectId,
+      userId: u,
+      projectRole: "member",
+      grantedBy: LEAD,
+      needToKnowBasis: "followup test",
+      now: NOW,
+    });
   }
 });
 
@@ -150,16 +180,29 @@ describe("(4) human-only is enforced on REST itself", () => {
 
   test("the legacy opportunity route refuses a bearer done as well", async () => {
     const r = await req(`/api/opportunities/${oppId}/establishment`, {
-      method: "PUT", headers: asBearer(), body: json({ step_no: 1, status: "done", origin: "internal", note: "x" }),
+      method: "PUT",
+      headers: asBearer(),
+      body: json({ step_no: 1, status: "done", origin: "internal", note: "x" }),
     });
     expect(r.status).toBe(403);
     expect((await r.json()).error.code).toBe("human_only");
   });
 
   test("the MCP in-process principal keeps being refused by the port (and by the route)", async () => {
-    const port = new InProcessRestPort({ userId: ACTOR, role: "analyst", scopes: ["read", "write", "propose"], mustChangePassword: false, tokenId: "t", clientId: "c" });
-    expect((await port.put(base(), { step_no: 3, status: "done", origin: "internal", note: "x" })).error?.code).toBe("human_only");
-    expect((await port.post(`${base()}/reopen`, { step_no: 3, reason: "에이전트 재개 시도 테스트" })).error?.code).toBe("human_only");
+    const port = new InProcessRestPort({
+      userId: ACTOR,
+      role: "analyst",
+      scopes: ["read", "write", "propose"],
+      mustChangePassword: false,
+      tokenId: "t",
+      clientId: "c",
+    });
+    expect((await port.put(base(), { step_no: 3, status: "done", origin: "internal", note: "x" })).error?.code).toBe(
+      "human_only",
+    );
+    expect((await port.post(`${base()}/reopen`, { step_no: 3, reason: "에이전트 재개 시도 테스트" })).error?.code).toBe(
+      "human_only",
+    );
   });
 });
 
@@ -169,12 +212,23 @@ describe("(3) call path on the event row and the audit target", () => {
     const ui = await put({ step_no: 2, status: "in_progress", note: "ui" }, asActor());
     expect(ui.status).toBe(200);
     expect(events(2, "status_change").at(-1)!.via).toBe("ui");
-    const auditUi = db.query("SELECT target FROM audit_log WHERE action = 'entity_establishment.update' AND target = ?").get(`${projectId}#step2@ui`);
+    const auditUi = db
+      .query("SELECT target FROM audit_log WHERE action = 'entity_establishment.update' AND target = ?")
+      .get(`${projectId}#step2@ui`);
     expect(auditUi).not.toBeNull();
 
     // mcp: in-process delegated principal (agents may record halted)
-    const port = new InProcessRestPort({ userId: ACTOR, role: "analyst", scopes: ["read", "write", "propose"], mustChangePassword: false, tokenId: "t", clientId: "c" });
-    expect((await port.put(base(), { step_no: 2, status: "halted", origin: "internal", note: "허가 지연" })).error).toBeNull();
+    const port = new InProcessRestPort({
+      userId: ACTOR,
+      role: "analyst",
+      scopes: ["read", "write", "propose"],
+      mustChangePassword: false,
+      tokenId: "t",
+      clientId: "c",
+    });
+    expect(
+      (await port.put(base(), { step_no: 2, status: "halted", origin: "internal", note: "허가 지연" })).error,
+    ).toBeNull();
     expect(events(2, "status_change").at(-1)!.via).toBe("mcp");
     expect(db.query("SELECT 1 FROM audit_log WHERE target = ?").get(`${projectId}#step2@mcp`)).not.toBeNull();
 
@@ -185,7 +239,11 @@ describe("(3) call path on the event row and the audit target", () => {
     expect(events(2, "status_change").at(-1)!.via).toBe("ui");
     expect((await reopen({ step_no: 2, reason: "증적 보완이 필요합니다" }, asActor())).status).toBe(200);
     expect(events(2, "reopen").at(-1)!.via).toBe("ui");
-    expect(db.query("SELECT 1 FROM audit_log WHERE action = 'entity_establishment.reopen' AND target = ?").get(`${projectId}#step2@ui`)).not.toBeNull();
+    expect(
+      db
+        .query("SELECT 1 FROM audit_log WHERE action = 'entity_establishment.reopen' AND target = ?")
+        .get(`${projectId}#step2@ui`),
+    ).not.toBeNull();
 
     // history exposes it
     const get = await req(base(), { headers: asActor() });
@@ -195,7 +253,9 @@ describe("(3) call path on the event row and the audit target", () => {
   });
 
   test("a caller that does not state it is recorded as unknown", () => {
-    const row = db.query("SELECT id FROM entity_establishment_step WHERE project_id = ? AND step_no = 2").get(projectId) as { id: string };
+    const row = db
+      .query("SELECT id FROM entity_establishment_step WHERE project_id = ? AND step_no = 2")
+      .get(projectId) as { id: string };
     db.run(
       `INSERT INTO entity_establishment_step_event (id, step_id, project_id, step_no, kind, to_status, actor_user_id, created_at)
        VALUES (?,?,?,2,'status_change','in_progress','x',?)`,
@@ -252,7 +312,9 @@ describe("(1) reopen / assign notifications", () => {
     await ensureDone(1, 2, 3, 4, 5);
     const leadBefore = notes(LEAD, "establishment_step_reopened").length;
     const asgBefore = notes(ASSIGNEE, "establishment_step_reopened").length;
-    expect((await reopen({ step_no: 3, reason: "연쇄 재개 알림 확인용 사유", cascade_step5: true }, asActor())).status).toBe(200);
+    expect(
+      (await reopen({ step_no: 3, reason: "연쇄 재개 알림 확인용 사유", cascade_step5: true }, asActor())).status,
+    ).toBe(200);
     const lead = notes(LEAD, "establishment_step_reopened");
     expect(lead).toHaveLength(leadBefore + 1);
     expect(JSON.parse(lead.at(-1)!.payload).step_nos).toEqual([3, 5]);
@@ -267,15 +329,34 @@ describe("(1) reopen / assign notifications", () => {
     expect((await reopen({ step_no: 3, reason: "리드가 직접 재개합니다 사유" }, asLead())).status).toBe(200);
     expect(notes(LEAD, "establishment_step_reopened")).toHaveLength(leadBefore);
     expect(notes(ASSIGNEE, "establishment_step_reopened")).toHaveLength(asgBefore);
-    grantProjectMembership(db, { projectId, userId: ASSIGNEE, projectRole: "member", grantedBy: LEAD, needToKnowBasis: "followup test", now: NOW });
+    grantProjectMembership(db, {
+      projectId,
+      userId: ASSIGNEE,
+      projectRole: "member",
+      grantedBy: LEAD,
+      needToKnowBasis: "followup test",
+      now: NOW,
+    });
   });
 
   test("dedupe: the same event cannot notify the same person twice (unique index)", () => {
-    const row = notes(LEAD, "establishment_step_reopened").at(-1) ?? notes(ASSIGNEE, "establishment_step_reopened").at(-1)!;
+    const row =
+      notes(LEAD, "establishment_step_reopened").at(-1) ?? notes(ASSIGNEE, "establishment_step_reopened").at(-1)!;
     const dup = db.run(
       `INSERT OR IGNORE INTO notification (id, user_id, project_id, trigger_type, severity, payload, channel, bundle, sent_at, dedupe_key)
        VALUES (?,?,?,?,?,?,?,?,?,?)`,
-      [ulid(), row.user_id, projectId, "establishment_step_reopened", "warning", "{}", "in_app", "immediate", NOW, row.dedupe_key],
+      [
+        ulid(),
+        row.user_id,
+        projectId,
+        "establishment_step_reopened",
+        "warning",
+        "{}",
+        "in_app",
+        "immediate",
+        NOW,
+        row.dedupe_key,
+      ],
     );
     expect(dup.changes).toBe(0);
     // rows without a dedupe_key are unconstrained (watch-engine / pipeline writers)
@@ -292,7 +373,14 @@ describe("(1) reopen / assign notifications", () => {
     const res = await req("/api/notifications", { headers: asLead() });
     const rows = (await res.json()).data as Array<{ trigger_type: string; payload: string }>;
     expect(rows.some((r) => r.trigger_type === "establishment_step_reopened")).toBe(true);
-    const port = new InProcessRestPort({ userId: LEAD, role: "analyst", scopes: ["read"], mustChangePassword: false, tokenId: "t", clientId: "c" });
+    const port = new InProcessRestPort({
+      userId: LEAD,
+      role: "analyst",
+      scopes: ["read"],
+      mustChangePassword: false,
+      tokenId: "t",
+      clientId: "c",
+    });
     const viaMcp = await port.get<Array<{ trigger_type: string }>>("/api/notifications");
     expect(viaMcp.data.some((r) => r.trigger_type === "establishment_step_reopened")).toBe(true);
   });
@@ -300,10 +388,34 @@ describe("(1) reopen / assign notifications", () => {
   test("the inbox turns the payload href into the item link", async () => {
     const { buildInbox } = await import("../../app/web-next/lib/inbox.ts");
     const n = notes(LEAD, "establishment_step_reopened").at(-1)!;
-    const items = buildInbox({ notifications: [{ id: n.id, project_id: projectId, trigger_type: n.trigger_type, severity: "warning", payload: n.payload, sent_at: n.sent_at, read_at: null }] });
+    const items = buildInbox({
+      notifications: [
+        {
+          id: n.id,
+          project_id: projectId,
+          trigger_type: n.trigger_type,
+          severity: "warning",
+          payload: n.payload,
+          sent_at: n.sent_at,
+          read_at: null,
+        },
+      ],
+    });
     expect(items[0].href).toBe(`/deals/${projectId}/s11`);
     expect(items[0].title).toContain("재개");
-    const evil = buildInbox({ notifications: [{ id: "n", project_id: projectId, trigger_type: "x", severity: "info", payload: JSON.stringify({ href: "//evil.example" }), sent_at: NOW, read_at: null }] });
+    const evil = buildInbox({
+      notifications: [
+        {
+          id: "n",
+          project_id: projectId,
+          trigger_type: "x",
+          severity: "info",
+          payload: JSON.stringify({ href: "//evil.example" }),
+          sent_at: NOW,
+          read_at: null,
+        },
+      ],
+    });
     expect(evil[0].href).toBe(`/projects/${projectId}/process`);
   });
 });
@@ -317,14 +429,21 @@ describe("(2) reopened_after_gate (server field)", () => {
     return id;
   };
   const clearGates = () => {
-    db.run("DELETE FROM gate_decision_stale WHERE decision_id IN (SELECT id FROM gate_decision WHERE entity_type = 'project' AND entity_id = ?)", [projectId]);
+    db.run(
+      "DELETE FROM gate_decision_stale WHERE decision_id IN (SELECT id FROM gate_decision WHERE entity_type = 'project' AND entity_id = ?)",
+      [projectId],
+    );
     db.run("DROP TRIGGER IF EXISTS trg_gate_decision_no_delete"); // fixture cleanup only (ADR-0186 H1 guard)
     db.run("DELETE FROM gate_decision WHERE entity_type = 'project' AND entity_id = ?", [projectId]);
   };
 
   test("false without any valid GO, even with reopen events on file", () => {
     clearGates();
-    expect(db.query("SELECT COUNT(*) c FROM entity_establishment_step_event WHERE project_id = ? AND kind = 'reopen'").get(projectId)).not.toEqual({ c: 0 });
+    expect(
+      db
+        .query("SELECT COUNT(*) c FROM entity_establishment_step_event WHERE project_id = ? AND kind = 'reopen'")
+        .get(projectId),
+    ).not.toEqual({ c: 0 });
     expect(reopenedAfterGate(projectId)).toEqual({ reopened_after_gate: false, reopened_after_gate_detail: null });
   });
 
@@ -359,7 +478,11 @@ describe("(2) reopened_after_gate (server field)", () => {
     clearGates();
     const id = insertGate("dd", "go", "2020-01-01T00:00:00.000Z");
     expect(reopenedAfterGate(projectId).reopened_after_gate).toBe(true);
-    db.run("INSERT INTO gate_decision_stale (decision_id, stale_at, stale_reason) VALUES (?,?,?)", [id, NOW, "target changed"]);
+    db.run("INSERT INTO gate_decision_stale (decision_id, stale_at, stale_reason) VALUES (?,?,?)", [
+      id,
+      NOW,
+      "target changed",
+    ]);
     expect(reopenedAfterGate(projectId).reopened_after_gate).toBe(false);
   });
 

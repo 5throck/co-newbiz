@@ -4,10 +4,11 @@
  * group-affiliates): hides group/affiliate profile companies and the
  * synergy-registry sentinel; unscoped response stays complete.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync, readFileSync } from "node:fs";
 
-const TEST_DB_PATH = "db/data/test-companies-list-scope.sqlite";
+const TEST_DB_PATH = testDataPath("test-companies-list-scope.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
 
@@ -26,8 +27,10 @@ function company(id: string, name: string, dart: string | null) {
   db.run("INSERT INTO md_company (id, name_ko, dart_corp_code, created_at) VALUES (?,?,?,?)", [id, name, dart, NOW]);
 }
 function member(id: string, name: string, dart: string | null, deleted = false) {
-  db.run("INSERT INTO company_group_member (id, group_id, company_name, dart_corp_code, role, created_at, deleted_at) VALUES (?,?,?,?,?,?,?)",
-    [id, "g1", name, dart, "affiliate", NOW, deleted ? NOW : null]);
+  db.run(
+    "INSERT INTO company_group_member (id, group_id, company_name, dart_corp_code, role, created_at, deleted_at) VALUES (?,?,?,?,?,?,?)",
+    [id, "g1", name, dart, "affiliate", NOW, deleted ? NOW : null],
+  );
 }
 async function names(qs: string): Promise<string[]> {
   const res = await nextRequest(`/api/companies${qs}`, { headers: { cookie } });
@@ -49,7 +52,10 @@ beforeAll(async () => {
   await createUser(db, { userId: "cls1", role: "analyst", password: "pw-cls-12345678", createdBy: "test", now: NOW });
   approveUser(db, { userId: "cls1", approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0");
-  const res = await nextRequest("/api/auth/login", { method: "POST", body: JSON.stringify({ userId: "cls1", password: "pw-cls-12345678" }) });
+  const res = await nextRequest("/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ userId: "cls1", password: "pw-cls-12345678" }),
+  });
   cookie = (res.headers.getSetCookie()[0] ?? "").split(";")[0];
 });
 

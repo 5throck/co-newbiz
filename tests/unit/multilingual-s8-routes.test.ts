@@ -4,12 +4,13 @@
 // target-costing rationale/levers, WACC component/subject rationale,
 // financial-analysis rationale, business-goals/target-check reason basis,
 // explicit ja data-row support, and write-path locale capture.
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 const ROOT = join(import.meta.dirname, "../..");
-const TEST_DB_PATH = join(ROOT, "db/data/test-multilingual-s8-routes.sqlite");
+const TEST_DB_PATH = testDataPath("test-multilingual-s8-routes.sqlite");
 const PREV_DB = process.env.CO_NEWBIZ_DB_PATH;
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 process.env.CO_NEWBIZ_QUEUE_NO_SPAWN = "1";

@@ -11,10 +11,11 @@
  *  - 레거시 payload(baseline2026 없음)도 같은 방식으로 미측정으로 떨어진다
  *  - 응답 형상은 그대로다 — `sensitivity` 키는 항상 있고, 미측정이면 null
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 
-const TEST_DB_PATH = "db/data/test-industry-growth-route.sqlite";
+const TEST_DB_PATH = testDataPath("test-industry-growth-route.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);

@@ -9,10 +9,11 @@
  *      adopted - not on "the latest created model" (the downside, whose BEP can legitimately be null).
  *      A project the old rule already completed stays complete.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 
-const TEST_DB_PATH = "db/data/test-s8-goal-basis.sqlite";
+const TEST_DB_PATH = testDataPath("test-s8-goal-basis.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
 
@@ -37,29 +38,57 @@ let cookie = "";
 
 function seedProject(name: string): string {
   const opp = ulid();
-  db.run("INSERT INTO opportunity (id, name, market_scope, status, created_by, created_at) VALUES (?,?,?,?,?,?)", [opp, name, "테스트 산업", "selected", ANALYST, NOW]);
-  db.run("INSERT INTO route_decision (id, opportunity_id, track, rationale, decided_by, decided_at, is_current) VALUES (?,?,?,?,?,?,1)", [ulid(), opp, "greenfield", "test route", ANALYST, NOW]);
+  db.run("INSERT INTO opportunity (id, name, market_scope, status, created_by, created_at) VALUES (?,?,?,?,?,?)", [
+    opp,
+    name,
+    "테스트 산업",
+    "selected",
+    ANALYST,
+    NOW,
+  ]);
+  db.run(
+    "INSERT INTO route_decision (id, opportunity_id, track, rationale, decided_by, decided_at, is_current) VALUES (?,?,?,?,?,?,1)",
+    [ulid(), opp, "greenfield", "test route", ANALYST, NOW],
+  );
   db.run(
     `INSERT INTO greenfield_assessment (id, opportunity_id, entry_strategy, alternatives_considered, rationale, created_by, created_at, updated_at)
      VALUES (?,?,?,?,?,?,?,?)`,
     [ulid(), opp, "직접 진출", "M&A 대안 검토", "test", ANALYST, NOW, NOW],
   );
-  db.run("UPDATE opportunity SET capability_gap_json = ? WHERE id = ?", [JSON.stringify({ rows: [{ id: "gap-1", capability: "g1", resolution: "hire" }], updatedAt: NOW }), opp]);
+  db.run("UPDATE opportunity SET capability_gap_json = ? WHERE id = ?", [
+    JSON.stringify({ rows: [{ id: "gap-1", capability: "g1", resolution: "hire" }], updatedAt: NOW }),
+    opp,
+  ]);
   for (const gate of ["screening", "pre_fs"]) {
-    db.run("INSERT INTO gate_decision (id, entity_type, entity_id, gate, decision, rationale, decided_by, decided_at) VALUES (?,?,?,?,?,?,?,?)", [ulid(), "opportunity", opp, gate, "go", "test", ANALYST, NOW]);
+    db.run(
+      "INSERT INTO gate_decision (id, entity_type, entity_id, gate, decision, rationale, decided_by, decided_at) VALUES (?,?,?,?,?,?,?,?)",
+      [ulid(), "opportunity", opp, gate, "go", "test", ANALYST, NOW],
+    );
   }
   return promoteOpportunity(opp, { promotedBy: ANALYST, needToKnowBasis: "goal basis test" }).project.id;
 }
 
 /** One scenario case: p05/p50/p95 rows (BEP on p50 only, as the generator writes). */
-function seedCase(projectId: string, scenario: "base" | "upside" | "downside", createdAt: string, opts: { npv: number; p05?: number; bep?: number | null }): string {
+function seedCase(
+  projectId: string,
+  scenario: "base" | "upside" | "downside",
+  createdAt: string,
+  opts: { npv: number; p05?: number; bep?: number | null },
+): string {
   const id = ulid();
   db.run(
     "INSERT INTO business_case_model (id, project_id, kind, name, horizon_years, created_by, created_at, inputs_json) VALUES (?,?,?,?,?,?,?,?)",
     [id, projectId, "valuation", `Case ${scenario}`, 5, "business-case-generator", createdAt, "{}"],
   );
-  db.run("INSERT INTO business_case_line (id, model_id, category, name, annual_amount_krw_m, start_year, growth_rate, created_by, created_at) VALUES (?,?,?,?,?,?,?,?,?)", [ulid(), id, "revenue", "매출", 10000, 1, 0, ANALYST, createdAt]);
-  for (const [percentile, npv, bep] of [["p05", opts.p05 ?? opts.npv - 1000, null], ["p50", opts.npv, opts.bep ?? null], ["p95", opts.npv + 1000, null]] as const) {
+  db.run(
+    "INSERT INTO business_case_line (id, model_id, category, name, annual_amount_krw_m, start_year, growth_rate, created_by, created_at) VALUES (?,?,?,?,?,?,?,?,?)",
+    [ulid(), id, "revenue", "매출", 10000, 1, 0, ANALYST, createdAt],
+  );
+  for (const [percentile, npv, bep] of [
+    ["p05", opts.p05 ?? opts.npv - 1000, null],
+    ["p50", opts.npv, opts.bep ?? null],
+    ["p95", opts.npv + 1000, null],
+  ] as const) {
     db.run(
       "INSERT INTO valuation_simulation (id, project_id, model_id, scenario, percentile, npv_krw_m, irr, bep_year, note, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
       [ulid(), projectId, id, scenario, percentile, npv, 0.12, bep, "seed=1", createdAt],
@@ -74,17 +103,26 @@ const goal = (projectId: string, metric: string, target: number) =>
     [ulid(), projectId, metric, "gte", target, "근거", ANALYST, NOW],
   );
 const adopt = (projectId: string, modelId: string) =>
-  nextRequest(`/api/projects/${projectId}/business-case/adopt`, { method: "POST", headers: { cookie, "content-type": "application/json" }, body: JSON.stringify({ model_id: modelId }) });
+  nextRequest(`/api/projects/${projectId}/business-case/adopt`, {
+    method: "POST",
+    headers: { cookie, "content-type": "application/json" },
+    body: JSON.stringify({ model_id: modelId }),
+  });
 const targetCheck = async (projectId: string) =>
-  ((await (await nextRequest(`/api/projects/${projectId}/target-check`, { headers: { cookie } })).json()).data) as {
-    judged_case_id: string | null; judged_basis: string | null; entries: Array<{ metric_key: string; status: string; actual: number | null; actual_basis: string }>;
+  (await (await nextRequest(`/api/projects/${projectId}/target-check`, { headers: { cookie } })).json()).data as {
+    judged_case_id: string | null;
+    judged_basis: string | null;
+    entries: Array<{ metric_key: string; status: string; actual: number | null; actual_basis: string }>;
   };
 
 beforeAll(async () => {
   await createUser(db, { userId: ANALYST, role: "analyst", password: "pw-analyst-12345", createdBy: "test", now: NOW });
   approveUser(db, { userId: ANALYST, approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0");
-  const res = await nextRequest("/api/auth/login", { method: "POST", body: JSON.stringify({ userId: ANALYST, password: "pw-analyst-12345" }) });
+  const res = await nextRequest("/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ userId: ANALYST, password: "pw-analyst-12345" }),
+  });
   cookie = (res.headers.getSetCookie()[0] ?? "").split(";")[0];
 });
 afterAll(() => {
@@ -187,8 +225,8 @@ describe("D5: S8 completion keys on the adopted case, or the base model when non
 
   test("non-regression: a project the OLD rule already completed (latest-created model has a BEP) stays complete", async () => {
     const pid = seedProject("D5 grandfather");
-    const base = seedCase(pid, "base", "2026-10-28T09:00:01.000Z", { npv: 2, bep: null });   // base BEP null ...
-    seedCase(pid, "upside", "2026-10-28T09:00:02.000Z", { npv: 50, bep: 3.1 });              // ... latest-created has one: old rule = complete
+    const base = seedCase(pid, "base", "2026-10-28T09:00:01.000Z", { npv: 2, bep: null }); // base BEP null ...
+    seedCase(pid, "upside", "2026-10-28T09:00:02.000Z", { npv: 50, bep: 3.1 }); // ... latest-created has one: old rule = complete
     goal(pid, "npv", -100000);
     expect(s8(pid).bepMissing).toBe(false);
     expect((await adopt(pid, base)).status).toBe(201);

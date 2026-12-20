@@ -5,6 +5,7 @@
  * CSRF double-submit. Also pins the earlier-temp-password invalidation and
  * the UI userAction() guard (a delete click must never fall into reset).
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -12,7 +13,7 @@ import { join } from "node:path";
 import { clearTrustedEdge, declareTrustedEdge, edgeHeaders } from "./helpers/edge-identity.ts";
 
 const PROJECT_ROOT = join(import.meta.dirname, "../..");
-const TEST_DB_PATH = join(PROJECT_ROOT, "db/data/test-admin-pw-reset-flow.sqlite");
+const TEST_DB_PATH = testDataPath("test-admin-pw-reset-flow.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
 

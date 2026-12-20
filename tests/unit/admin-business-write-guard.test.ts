@@ -5,12 +5,13 @@
  * route is viewer-gated. One representative route per group, payloads chosen to
  * stop right after the role check (404/400), so no heavy fixtures are needed.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 const PROJECT_ROOT = join(import.meta.dirname, "../..");
-const TEST_DB_PATH = join(PROJECT_ROOT, "db/data/test-admin-business-write-guard.sqlite");
+const TEST_DB_PATH = testDataPath("test-admin-business-write-guard.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);

@@ -3,6 +3,7 @@
  * Admin console CRUD routes: user display-name edit (PUT /api/admin/users/:id set_display_name) and
  * master-data PUT/DELETE. Each needs auth (401), the admin role (403), valid input (400) and an audit row.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -10,7 +11,7 @@ import { join } from "node:path";
 import { clearTrustedEdge, declareTrustedEdge, edgeHeaders } from "./helpers/edge-identity.ts";
 
 const PROJECT_ROOT = join(import.meta.dirname, "../..");
-const TEST_DB_PATH = join(PROJECT_ROOT, "db/data/test-admin-users-master-crud.sqlite");
+const TEST_DB_PATH = testDataPath("test-admin-users-master-crud.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);

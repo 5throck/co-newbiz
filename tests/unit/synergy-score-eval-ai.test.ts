@@ -3,6 +3,7 @@
 // /api/synergy/ai-score-adjustment route's deterministic paths (no LLM →
 // graceful proposal-less note; validation), and the gate decision's
 // judgement_confirmations sidecar (persisted, sanitized, echoed in history).
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { readFileSync } from "node:fs";
@@ -12,9 +13,14 @@ import { ulid } from "../../db/lib/ulid.ts";
 // catalog value (the original Korean label), in order for the tab row.
 const koCatalog = await import("../../app/web-next/locales/ko.json");
 const koOf = (key: string): string =>
-  key.split(".").reduce<unknown>((acc, k) => (acc !== null && typeof acc === "object" ? (acc as Record<string, unknown>)[k] : undefined), koCatalog) as string;
+  key
+    .split(".")
+    .reduce<unknown>(
+      (acc, k) => (acc !== null && typeof acc === "object" ? (acc as Record<string, unknown>)[k] : undefined),
+      koCatalog,
+    ) as string;
 
-const TEST_DB_PATH = "db/data/test-synergy-score-eval.sqlite";
+const TEST_DB_PATH = testDataPath("test-synergy-score-eval.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
 
@@ -37,26 +43,46 @@ async function loginCookie(userId: string, password: string): Promise<string> {
 }
 
 beforeAll(async () => {
-  await createUser(db, { userId: "score-eval", role: "analyst", password: "pw-score-eval-12345", createdBy: "test", now: NOW });
+  await createUser(db, {
+    userId: "score-eval",
+    role: "analyst",
+    password: "pw-score-eval-12345",
+    createdBy: "test",
+    now: NOW,
+  });
   approveUser(db, { userId: "score-eval", approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0");
   cookie = await loginCookie("score-eval", "pw-score-eval-12345");
 
   oppId = ulid();
-  db.run("INSERT INTO opportunity (id, name, status, created_by, created_at) VALUES (?,?,?,?,?)", [oppId, "점수평가 기회", "assessed", "test", NOW]);
+  db.run("INSERT INTO opportunity (id, name, status, created_by, created_at) VALUES (?,?,?,?,?)", [
+    oppId,
+    "점수평가 기회",
+    "assessed",
+    "test",
+    NOW,
+  ]);
   synId = ulid();
-  db.run("INSERT INTO synergy_analysis (id, company_id, status, current_step, created_by, created_at, opportunity_id) VALUES (?,?,?,?,?,?,?)", [synId, "md-synergy-registry-sentinel", "completed", 5, "test", NOW, oppId]);
+  db.run(
+    "INSERT INTO synergy_analysis (id, company_id, status, current_step, created_by, created_at, opportunity_id) VALUES (?,?,?,?,?,?,?)",
+    [synId, "md-synergy-registry-sentinel", "completed", 5, "test", NOW, oppId],
+  );
   const payload = JSON.stringify({
     synergyScore: 72,
     synergyRationale: "규칙 기반 종합 판단 — 반영 요소: 시장 매력도.",
-    synergyScoreFactors: [{ key: "market_attractiveness", label: "시장 매력도", value: 88, weight: 0.3, note: "CAGR 30% → 정규화 88/100" }],
+    synergyScoreFactors: [
+      { key: "market_attractiveness", label: "시장 매력도", value: 88, weight: 0.3, note: "CAGR 30% → 정규화 88/100" },
+    ],
     scoreAdjustment: { delta: -2, reason: "경쟁 강도 반영" },
     shortList: [{ area: "정밀 감속기", verdict: "Short List", reason: "강점 직결" }],
     capabilityCoverage: 60,
     capabilityCoverageNote: "필요 역량 5건 중 판정 4건",
     opportunity: { id: oppId, name: "점수평가 기회" },
   });
-  db.run("INSERT INTO synergy_version (id, analysis_id, version_no, payload, created_by, created_at) VALUES (?,?,?,?,?,?)", [ulid(), synId, 1, payload, "test", NOW]);
+  db.run(
+    "INSERT INTO synergy_version (id, analysis_id, version_no, payload, created_by, created_at) VALUES (?,?,?,?,?,?)",
+    [ulid(), synId, 1, payload, "test", NOW],
+  );
 });
 
 afterAll(() => {
@@ -78,7 +104,14 @@ describe("TABS restructure (ADR-0182)", () => {
       "common.decisionMaking",
       "stages.s3.synergyFormat.sourcesAndNotes",
     ]);
-    expect(TABS.map(([, label]) => koOf(label))).toEqual(["연계 시너지", "주요 검토 영역", "필요 역량", "시너지 점수 평가", "의사결정", "출처·노트"]);
+    expect(TABS.map(([, label]) => koOf(label))).toEqual([
+      "연계 시너지",
+      "주요 검토 영역",
+      "필요 역량",
+      "시너지 점수 평가",
+      "의사결정",
+      "출처·노트",
+    ]);
   });
   test("the old 개요 tab is gone from every synergy surface", () => {
     for (const f of [
@@ -101,25 +134,46 @@ describe("TABS restructure (ADR-0182)", () => {
 
 describe("POST /api/synergy/ai-score-adjustment (deterministic paths)", () => {
   test("401 for anonymous caller", async () => {
-    const res = await nextRequest("/api/synergy/ai-score-adjustment", { method: "POST", body: JSON.stringify({ analysisId: synId }) });
+    const res = await nextRequest("/api/synergy/ai-score-adjustment", {
+      method: "POST",
+      body: JSON.stringify({ analysisId: synId }),
+    });
     expect(res.status).toBe(401);
   });
 
   test("400 when analysisId is missing", async () => {
-    const res = await nextRequest("/api/synergy/ai-score-adjustment", { method: "POST", headers: { cookie }, body: JSON.stringify({}) });
+    const res = await nextRequest("/api/synergy/ai-score-adjustment", {
+      method: "POST",
+      headers: { cookie },
+      body: JSON.stringify({}),
+    });
     expect(res.status).toBe(400);
   });
 
   test("404 for an unknown analysis", async () => {
-    const res = await nextRequest("/api/synergy/ai-score-adjustment", { method: "POST", headers: { cookie }, body: JSON.stringify({ analysisId: "nope" }) });
+    const res = await nextRequest("/api/synergy/ai-score-adjustment", {
+      method: "POST",
+      headers: { cookie },
+      body: JSON.stringify({ analysisId: "nope" }),
+    });
     expect(res.status).toBe(404);
   });
 
   test("an analysis with no linked opportunity answers proposal-less before any LLM call", async () => {
     const freeId = ulid();
-    db.run("INSERT INTO synergy_analysis (id, company_id, status, current_step, created_by, created_at) VALUES (?,?,?,?,?,?)", [freeId, "md-synergy-registry-sentinel", "completed", 5, "test", NOW]);
-    db.run("INSERT INTO synergy_version (id, analysis_id, version_no, payload, created_by, created_at) VALUES (?,?,?,?,?,?)", [ulid(), freeId, 1, JSON.stringify({ synergyScore: 50 }), "test", NOW]);
-    const res = await nextRequest("/api/synergy/ai-score-adjustment", { method: "POST", headers: { cookie }, body: JSON.stringify({ analysisId: freeId }) });
+    db.run(
+      "INSERT INTO synergy_analysis (id, company_id, status, current_step, created_by, created_at) VALUES (?,?,?,?,?,?)",
+      [freeId, "md-synergy-registry-sentinel", "completed", 5, "test", NOW],
+    );
+    db.run(
+      "INSERT INTO synergy_version (id, analysis_id, version_no, payload, created_by, created_at) VALUES (?,?,?,?,?,?)",
+      [ulid(), freeId, 1, JSON.stringify({ synergyScore: 50 }), "test", NOW],
+    );
+    const res = await nextRequest("/api/synergy/ai-score-adjustment", {
+      method: "POST",
+      headers: { cookie },
+      body: JSON.stringify({ analysisId: freeId }),
+    });
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.data.proposal).toBeNull();
@@ -141,7 +195,11 @@ describe("gate decision judgement_confirmations sidecar (ADR-0182 §5)", () => {
       }),
     });
     expect(res.status).toBe(201);
-    const row = db.query("SELECT judgement_confirmations_json FROM gate_decision WHERE entity_id = ? ORDER BY decided_at DESC LIMIT 1").get(oppId) as { judgement_confirmations_json: string | null };
+    const row = db
+      .query(
+        "SELECT judgement_confirmations_json FROM gate_decision WHERE entity_id = ? ORDER BY decided_at DESC LIMIT 1",
+      )
+      .get(oppId) as { judgement_confirmations_json: string | null };
     expect(JSON.parse(row.judgement_confirmations_json ?? "[]")).toEqual(["근거 A", "근거 B"]);
 
     const get = await nextRequest(`/api/opportunities/${oppId}/gate-decisions`, { headers: { cookie } });
@@ -154,14 +212,21 @@ describe("gate decision judgement_confirmations sidecar (ADR-0182 §5)", () => {
     const res = await nextRequest(`/api/opportunities/${oppId}/gate-decisions`, {
       method: "POST",
       headers: { cookie },
-      body: JSON.stringify({ gate: "screening", decision: "hold", rationale: "체크 없이 기록", missing_artifacts: ["x"] }),
+      body: JSON.stringify({
+        gate: "screening",
+        decision: "hold",
+        rationale: "체크 없이 기록",
+        missing_artifacts: ["x"],
+      }),
     });
     expect(res.status).toBe(201);
     // Select the row the route just created by its returned id: the previous test's
     // POST can share the same millisecond, and "ORDER BY decided_at DESC LIMIT 1"
     // is then an unspecified tie (flaked 1-in-30 even solo).
     const createdId = ((await res.json()) as any).data.id as string;
-    const row = db.query("SELECT judgement_confirmations_json FROM gate_decision WHERE id = ?").get(createdId) as { judgement_confirmations_json: string | null };
+    const row = db.query("SELECT judgement_confirmations_json FROM gate_decision WHERE id = ?").get(createdId) as {
+      judgement_confirmations_json: string | null;
+    };
     expect(row).toBeDefined();
     expect(row.judgement_confirmations_json).toBeNull();
   });
@@ -209,7 +274,9 @@ describe("gate decision judgement_confirmations sidecar (ADR-0182 §5)", () => {
     expect(koOf("stages.s3.synergyScoreEvidence.contributionSumRuleScore")).toBe("기여도 합계 = 규칙 점수");
     expect(ev).toContain("hasAdjustmentGap");
     expect(ev).toContain('t("aVersionFromBeforeCalibration")');
-    expect(koOf("stages.s3.synergyScoreEvidence.aVersionFromBeforeCalibration")).toContain("보정 내역이 기록되기 이전 버전");
+    expect(koOf("stages.s3.synergyScoreEvidence.aVersionFromBeforeCalibration")).toContain(
+      "보정 내역이 기록되기 이전 버전",
+    );
     expect(ev).toContain('t("recommendationScore")');
     expect(koOf("stages.s3.synergyScoreEvidence.recommendationScore")).toBe("권고 점수:");
     expect(ev).toContain('t("humanConfirmationFinal")');
@@ -226,9 +293,13 @@ describe("gate decision judgement_confirmations sidecar (ADR-0182 §5)", () => {
     expect(ev).toContain('t("savedRecordsFromTheLegacy")');
     expect(koOf("stages.s3.synergyScoreEvidence.savedRecordsFromTheLegacy")).toBe("구 4팩터 체계 저장분");
     expect(ev).toContain('t("requiredCapabilityFulfillmentIsNot")');
-    expect(koOf("stages.s3.synergyScoreEvidence.requiredCapabilityFulfillmentIsNot")).toBe("필요 역량 충족도는 이 버전의 계산에 포함되어 있지 않습니다");
+    expect(koOf("stages.s3.synergyScoreEvidence.requiredCapabilityFulfillmentIsNot")).toBe(
+      "필요 역량 충족도는 이 버전의 계산에 포함되어 있지 않습니다",
+    );
     expect(ev).toContain('t("thisFactorDidNotExist")');
-    expect(koOf("stages.s3.synergyScoreEvidence.thisFactorDidNotExist")).toContain("이 버전 저장 시점에는 이 팩터가 없었습니다");
+    expect(koOf("stages.s3.synergyScoreEvidence.thisFactorDidNotExist")).toContain(
+      "이 버전 저장 시점에는 이 팩터가 없었습니다",
+    );
   });
 
   test("a confirmed claim renders as a saved-state chip, not a pending checkbox", () => {

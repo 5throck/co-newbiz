@@ -10,6 +10,7 @@
  * ADR-0161 execution baseline to its CONFIRMED state and the S12 scorecard to
  * the sanctioned record path (both recorded by the seed itself).
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { describe, expect, test, afterAll } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -17,7 +18,7 @@ import type * as flowT from "../../app/web-next/lib/process-flow.ts";
 
 process.env.CO_NEWBIZ_LLM_PROVIDER = "none";
 const PROJECT_ROOT = join(import.meta.dirname, "../..");
-const TEST_DB_PATH = join(PROJECT_ROOT, "db/data/test-s1-s12-demo-e2e.sqlite");
+const TEST_DB_PATH = testDataPath("test-s1-s12-demo-e2e.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
 

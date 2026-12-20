@@ -4,12 +4,13 @@
  * ledger, degraded flag, route validation, manual sources, field overrides, permissions, UI structure.
  * No network, no real LLM: fake transport / validate / complete, CO_NEWBIZ_LLM_PROVIDER=none, search override.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync, readFileSync } from "node:fs";
 import { translateProseValue } from "../../app/web-next/lib/localization/server-prose.ts";
 const koText = (v: unknown) => translateProseValue(v as never, "ko");
 
-const TEST_DB_PATH = "db/data/test-profile-user-evidence.sqlite";
+const TEST_DB_PATH = testDataPath("test-profile-user-evidence.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 process.env.CO_NEWBIZ_LLM_PROVIDER = "none";
 // bun test runs every file in one process, so a module-level blank leaks into

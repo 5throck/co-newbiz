@@ -22,6 +22,7 @@
  *      and the migration carries the additive-only ADR-0101 §1 shape.
  */
 
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { judgeAllStandardDdItems } from "./_dd-standard.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, readFileSync, rmSync } from "node:fs";
@@ -29,7 +30,7 @@ import { existsSync, readFileSync, rmSync } from "node:fs";
 const PROJECT_ROOT = join(import.meta.dirname, "../..");
 import { join } from "node:path";
 
-const TEST_DB_PATH = join(PROJECT_ROOT, "db/data/test-portfolio.sqlite");
+const TEST_DB_PATH = testDataPath("test-portfolio.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);

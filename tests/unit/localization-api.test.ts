@@ -1,13 +1,14 @@
 // Read path on S1 GET + POST /api/localization/requests (ADR-0230 / design
 // §7.5, §9.2-§9.3, §12 row 8): overlay + `_localization` metadata, GET stays
 // side-effect free, request validation/auth/idempotency/audit/rate limit.
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { describe, expect, test, beforeAll, afterAll } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
 
 const PROJECT_ROOT = join(import.meta.dirname, "../..");
-const TEST_DB_PATH = join(PROJECT_ROOT, "db/data/test-localization-api.sqlite");
+const TEST_DB_PATH = testDataPath("test-localization-api.sqlite");
 const PREV_DB = process.env.CO_NEWBIZ_DB_PATH;
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 process.env.CO_NEWBIZ_QUEUE_NO_SPAWN = "1";

@@ -7,12 +7,13 @@
  * the ratio basis, and the params-route refusals (non-greenfield, no pinned
  * path, agent principal). ASCII-only source (Korean via \u escapes).
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 const PROJECT_ROOT = join(import.meta.dirname, "../..");
-const TEST_DB_PATH = join(PROJECT_ROOT, "db/data/test-s8-s5-pnl.sqlite");
+const TEST_DB_PATH = testDataPath("test-s8-s5-pnl.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
 
@@ -28,7 +29,12 @@ const labels = await import("../../app/web-next/lib/s5-linkage-labels.ts");
 // catalog so the human-visible wording stays pinned.
 const koCatalog = await import("../../app/web-next/locales/ko.json");
 const koOf = (key: string): string =>
-  key.split(".").reduce<unknown>((acc, k) => (acc !== null && typeof acc === "object" ? (acc as Record<string, unknown>)[k] : undefined), koCatalog) as string;
+  key
+    .split(".")
+    .reduce<unknown>(
+      (acc, k) => (acc !== null && typeof acc === "object" ? (acc as Record<string, unknown>)[k] : undefined),
+      koCatalog,
+    ) as string;
 const { nextRequest } = await import("./helpers/next-route-dispatch.ts");
 const { createUser, approveUser } = await import("../../db/lib/accounts.ts");
 const { promoteOpportunity } = await import("../../db/repositories/project.repository.ts");
@@ -42,9 +48,18 @@ const json = JSON.stringify;
 let cookie = "";
 
 // -- hand-built fixtures (no DB needed for the pure-function tests) ------------
-const WACC = { value: 0.08, source: "default" as const, assumption_id: null, run_id: null, as_of: null, rationale: null, anchor_ref: null };
+const WACC = {
+  value: 0.08,
+  source: "default" as const,
+  assumption_id: null,
+  run_id: null,
+  as_of: null,
+  rationale: null,
+  anchor_ref: null,
+};
 const makePlan = (over: Record<string, unknown> = {}) => ({
-  modelId: "m1", horizonYears: 4,
+  modelId: "m1",
+  horizonYears: 4,
   capexByYear: [100, 50, 0, 0],
   laborByYear: [60, 80, 90, 90].map(() => 0),
   opexByYear: [60, 80, 90, 90],
@@ -75,16 +90,33 @@ afterAll(() => {
 });
 
 beforeAll(async () => {
-  await createUser(db, { userId: ANALYST, role: "analyst", password: "pw-pnl-analyst-12", createdBy: "test", now: NOW });
+  await createUser(db, {
+    userId: ANALYST,
+    role: "analyst",
+    password: "pw-pnl-analyst-12",
+    createdBy: "test",
+    now: NOW,
+  });
   approveUser(db, { userId: ANALYST, approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0");
-  const res = await nextRequest("/api/auth/login", { method: "POST", body: json({ userId: ANALYST, password: "pw-pnl-analyst-12" }) });
+  const res = await nextRequest("/api/auth/login", {
+    method: "POST",
+    body: json({ userId: ANALYST, password: "pw-pnl-analyst-12" }),
+  });
   cookie = (res.headers.getSetCookie()[0] ?? "").split(";")[0];
 });
 
 // -- DB fixtures for the params-route tests (cribbed from s5-connect) ----------
 const ml = (line: string, category: string, amount: number, period: string, startYear?: number, endYear?: number) => ({
-  line, category, amount, amountUnit: "krw_m", amountUnitConfirmed: true, currency: "KRW", period, startYear, endYear,
+  line,
+  category,
+  amount,
+  amountUnit: "krw_m",
+  amountUnitConfirmed: true,
+  currency: "KRW",
+  period,
+  startYear,
+  endYear,
 });
 const LINES = [
   ml("Plant", "capex", 1200, "lumpsum", 1),
@@ -95,27 +127,66 @@ const LINES = [
 
 function makeOpp(track: "greenfield" | "brownfield", lines: unknown[] | null): string {
   const oppId = ulid();
-  db.run("INSERT INTO opportunity (id, name, market_scope, status, created_by, created_at, capability_gap_json, market_size_krw_m, growth_rate) VALUES (?,?,?,?,?,?,?,?,?)",
-    [oppId, "opp " + oppId.slice(-5), "scope", "selected", ANALYST, NOW, json({ rows: [{ id: "gap-1", capability: "g1", resolution: "hire" }], updatedAt: NOW }), 80000, 0.06]);
-  db.run("INSERT INTO route_decision (id, opportunity_id, track, rationale, alternatives_considered, decided_by, decided_at, is_current) VALUES (?,?,?,?,?,?,?,1)", [ulid(), oppId, track, "r", "alt", ANALYST, NOW]);
+  db.run(
+    "INSERT INTO opportunity (id, name, market_scope, status, created_by, created_at, capability_gap_json, market_size_krw_m, growth_rate) VALUES (?,?,?,?,?,?,?,?,?)",
+    [
+      oppId,
+      "opp " + oppId.slice(-5),
+      "scope",
+      "selected",
+      ANALYST,
+      NOW,
+      json({ rows: [{ id: "gap-1", capability: "g1", resolution: "hire" }], updatedAt: NOW }),
+      80000,
+      0.06,
+    ],
+  );
+  db.run(
+    "INSERT INTO route_decision (id, opportunity_id, track, rationale, alternatives_considered, decided_by, decided_at, is_current) VALUES (?,?,?,?,?,?,?,1)",
+    [ulid(), oppId, track, "r", "alt", ANALYST, NOW],
+  );
   for (const gate of track === "greenfield" ? ["screening", "pre_fs"] : ["screening", "pre_fs", "target_screening"]) {
-    db.run("INSERT INTO gate_decision (id, entity_type, entity_id, gate, decision, rationale, decided_by, decided_at) VALUES (?,?,?,?,?,?,?,?)", [ulid(), "opportunity", oppId, gate, "go", "t", ANALYST, NOW]);
+    db.run(
+      "INSERT INTO gate_decision (id, entity_type, entity_id, gate, decision, rationale, decided_by, decided_at) VALUES (?,?,?,?,?,?,?,?)",
+      [ulid(), "opportunity", oppId, gate, "go", "t", ANALYST, NOW],
+    );
   }
   if (track === "greenfield") {
-    db.run("INSERT INTO greenfield_assessment (id, opportunity_id, entry_strategy, alternatives_considered, rationale, created_by, created_at, updated_at, business_case_lines_json) VALUES (?,?,?,?,?,?,?,?,?)",
-      [ulid(), oppId, "s", "a", "r", ANALYST, NOW, NOW, lines ? json(lines) : null]);
+    db.run(
+      "INSERT INTO greenfield_assessment (id, opportunity_id, entry_strategy, alternatives_considered, rationale, created_by, created_at, updated_at, business_case_lines_json) VALUES (?,?,?,?,?,?,?,?,?)",
+      [ulid(), oppId, "s", "a", "r", ANALYST, NOW, NOW, lines ? json(lines) : null],
+    );
   } else {
-    db.run("INSERT INTO brownfield_target (id, opportunity_id, company_name, status, rank, created_at, updated_at) VALUES (?,?,?,?,?,?,?)", [ulid(), oppId, "T", "shortlisted", 1, NOW, NOW]);
+    db.run(
+      "INSERT INTO brownfield_target (id, opportunity_id, company_name, status, rank, created_at, updated_at) VALUES (?,?,?,?,?,?,?)",
+      [ulid(), oppId, "T", "shortlisted", 1, NOW, NOW],
+    );
   }
   return oppId;
 }
 
-const promote = (oppId: string): string => promoteOpportunity(oppId, { promotedBy: ANALYST, needToKnowBasis: "t" }).project.id;
-const setLines = (oppId: string, lines: unknown[]) => db.run("UPDATE greenfield_assessment SET business_case_lines_json = ? WHERE opportunity_id = ?", [json(lines), oppId]);
+const promote = (oppId: string): string =>
+  promoteOpportunity(oppId, { promotedBy: ANALYST, needToKnowBasis: "t" }).project.id;
+const setLines = (oppId: string, lines: unknown[]) =>
+  db.run("UPDATE greenfield_assessment SET business_case_lines_json = ? WHERE opportunity_id = ?", [
+    json(lines),
+    oppId,
+  ]);
 const url = (id: string) => `/api/projects/${id}/business-case/params`;
 const postParams = (pid: string, body: unknown, ck = cookie) =>
-  nextRequest(url(pid), { method: "POST", headers: { cookie: ck, "content-type": "application/json" }, body: json(body) });
-const AGENT_PRINCIPAL = { userId: ANALYST, role: "analyst", scopes: ["read", "write", "propose"], mustChangePassword: false, tokenId: "t", clientId: "c" };
+  nextRequest(url(pid), {
+    method: "POST",
+    headers: { cookie: ck, "content-type": "application/json" },
+    body: json(body),
+  });
+const AGENT_PRINCIPAL = {
+  userId: ANALYST,
+  role: "analyst",
+  scopes: ["read", "write", "propose"],
+  mustChangePassword: false,
+  tokenId: "t",
+  clientId: "c",
+};
 
 describe("s5_pnl basis code and labels", () => {
   test("stored code 3 round-trips to s5_pnl; existing codes unchanged", () => {
@@ -194,11 +265,21 @@ describe("deterministicCashflows under s5_pnl", () => {
     const zero = gen.deterministicCashflows(makeInputs({ s5Plan: makePlan({ preLaunchKrwM: 0 }) }), "base");
     expect(zero[0] === 0).toBe(true);
     expect(base.slice(1)).toEqual(zero.slice(1));
-    const stripped = makePlan({ laborOpexByYear: [0, 0, 0, 0], govRndByYear: [0, 0, 0, 0], capexByYear: [0, 0, 0, 0], opexCovered: [true, true, true, true] });
+    const stripped = makePlan({
+      laborOpexByYear: [0, 0, 0, 0],
+      govRndByYear: [0, 0, 0, 0],
+      capexByYear: [0, 0, 0, 0],
+      opexCovered: [true, true, true, true],
+    });
     const raw = gen.deterministicCashflows(makeInputs({ s5Plan: stripped }), "base");
     expect(base[1]).toBeCloseTo(raw[1] - 60 - 100, 9);
     expect(base[3]).toBeCloseTo(raw[3] - 90, 9);
-    const fullCover = makePlan({ laborOpexByYear: [0, 0, 0, 0, 0], govRndByYear: [0, 0, 0, 0, 0], capexByYear: [0, 0, 0, 0, 0], opexCovered: [true, true, true, true, true] });
+    const fullCover = makePlan({
+      laborOpexByYear: [0, 0, 0, 0, 0],
+      govRndByYear: [0, 0, 0, 0, 0],
+      capexByYear: [0, 0, 0, 0, 0],
+      opexCovered: [true, true, true, true, true],
+    });
     const rawFull = gen.deterministicCashflows(makeInputs({ s5Plan: fullCover }), "base");
     const revUtil5 = rawFull[5];
     expect(base[5]).toBeCloseTo(revUtil5 * (1 - d.opexRatio - d.capexRatio), 9);
@@ -210,7 +291,10 @@ describe("deterministicCashflows under s5_pnl", () => {
     expect(noPre.bepYear).toBeNull();
   });
   test("s5Sim pairing is excluded under s5_pnl (slice 3 pending)", () => {
-    const paired = gen.deterministicCashflows(makeInputs({ s5Sim: { runId: "r1", inputHash: "h", drawCount: 500, factors: null } as never }), "base");
+    const paired = gen.deterministicCashflows(
+      makeInputs({ s5Sim: { runId: "r1", inputHash: "h", drawCount: 500, factors: null } as never }),
+      "base",
+    );
     const plain = gen.deterministicCashflows(makeInputs(), "base");
     expect(paired).toEqual(plain);
   });
@@ -220,7 +304,14 @@ describe("params route: s5_pnl refusals and human-only set", () => {
   test("403 human_only for an agent principal even on a pinned greenfield project", async () => {
     const pid = promote(makeOpp("greenfield", LINES));
     const res = await runAsPrincipal(AGENT_PRINCIPAL, () =>
-      paramsRoute.POST(new Request("http://x/params", { method: "POST", body: json({ params: { investment_basis: 3 }, rationale: "agent try" }) }), { params: Promise.resolve({ id: pid }) }));
+      paramsRoute.POST(
+        new Request("http://x/params", {
+          method: "POST",
+          body: json({ params: { investment_basis: 3 }, rationale: "agent try" }),
+        }),
+        { params: Promise.resolve({ id: pid }) },
+      ),
+    );
     expect(res.status).toBe(403);
     expect((await res.json()).error.code).toBe("human_only");
   });
@@ -245,7 +336,9 @@ describe("person sets s5_pnl on a pinned greenfield project", () => {
     expect([200, 201]).toContain(res.status);
     expect(gen.resolveBusinessCaseParams(db, pid).investmentBasis).toBe("s5_pnl");
     await gen.generateBusinessCases(pid, { actor: ANALYST });
-    const rows = db.query("SELECT note FROM valuation_simulation WHERE project_id = ? ORDER BY scenario").all(pid) as Array<{ note: string }>;
+    const rows = db
+      .query("SELECT note FROM valuation_simulation WHERE project_id = ? ORDER BY scenario")
+      .all(pid) as Array<{ note: string }>;
     expect(rows.length).toBeGreaterThan(0);
     for (const r of rows) {
       expect(r.note).toContain("basis=s5_pnl");

@@ -11,6 +11,7 @@
  * constraint semantics so PR-5 builds against a contract that cannot drift.
  */
 
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { readdirSync, readFileSync } from "node:fs";
@@ -19,8 +20,8 @@ import { resetDb, getDb, type getDb as GetDb } from "../../db/client.ts";
 import { runMigrations } from "../../db/migrate.ts";
 import { ulid } from "../../db/lib/ulid.ts";
 
-const TEST_DB_PATH = "db/data/test-migration-0013.sqlite";
-const SURVIVAL_DB_PATH = "db/data/test-migration-0013-survival.sqlite";
+const TEST_DB_PATH = testDataPath("test-migration-0013.sqlite");
+const SURVIVAL_DB_PATH = testDataPath("test-migration-0013-survival.sqlite");
 const MIGRATIONS_DIR = join(import.meta.dirname, "../../db/migrations");
 const NOW = "2026-08-22T10:00:00Z";
 

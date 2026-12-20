@@ -2,12 +2,13 @@
 // creation with locale: en through both MCP transports (stdio HTTP REST
 // client and in-process HTTP/OAuth port). The explicit locale is stored as
 // output_locale = 'en'; omitting it keeps the stored profile preference ('ko').
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 const PROJECT_ROOT = join(import.meta.dirname, "../..");
-const TEST_DB_PATH = join(PROJECT_ROOT, "db/data/test-mcp-explicit-locale-s1.sqlite");
+const TEST_DB_PATH = testDataPath("test-mcp-explicit-locale-s1.sqlite");
 const PREV_DB = process.env.CO_NEWBIZ_DB_PATH;
 const PREV_PROVIDER = process.env.CO_NEWBIZ_LLM_PROVIDER;
 const PREV_API_KEY = process.env.CO_NEWBIZ_LLM_API_KEY;

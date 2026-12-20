@@ -16,6 +16,7 @@
  *     caller.
  */
 
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { resetDb, getDb, type getDb as GetDb } from "../../db/client.ts";
@@ -23,7 +24,7 @@ import { runMigrations } from "../../db/migrate.ts";
 import { ulid } from "../../db/lib/ulid.ts";
 import { createCertification, updateTransferability } from "../../db/repositories/certification.repository.ts";
 
-const TEST_DB_PATH = "db/data/test-certification-repository.sqlite";
+const TEST_DB_PATH = testDataPath("test-certification-repository.sqlite");
 const NOW = "2026-08-22T10:00:00Z";
 
 type Db = ReturnType<typeof GetDb>;
@@ -38,7 +39,11 @@ beforeAll(() => {
   db = getDb(TEST_DB_PATH);
 
   projectId = ulid();
-  db.run("INSERT INTO md_project (id, project_no, created_at) VALUES (?,?,?)", [projectId, `NP-${projectId.slice(-6)}`, NOW]);
+  db.run("INSERT INTO md_project (id, project_no, created_at) VALUES (?,?,?)", [
+    projectId,
+    `NP-${projectId.slice(-6)}`,
+    NOW,
+  ]);
 });
 
 afterAll(() => {
@@ -124,7 +129,9 @@ describe("updateTransferability boundary", () => {
 
   test("rejects an update to inferred", () => {
     const row = createCertification({ project_id: projectId, name: "UL Listed" });
-    expect(() => updateTransferability(row.id, { transferability_basis: "inferred" })).toThrow(/boundary #5.*inferred/s);
+    expect(() => updateTransferability(row.id, { transferability_basis: "inferred" })).toThrow(
+      /boundary #5.*inferred/s,
+    );
   });
 
   test("rejects verified with the evidence_ref arriving empty in the same call", () => {
@@ -149,8 +156,8 @@ describe("updateTransferability boundary", () => {
   });
 
   test("throws on an unknown id instead of silently no-oping", () => {
-    expect(() => updateTransferability("01NOSUCHCERT", { transferability_basis: "verified", transferability_evidence_ref: "x" })).toThrow(
-      /not found/,
-    );
+    expect(() =>
+      updateTransferability("01NOSUCHCERT", { transferability_basis: "verified", transferability_evidence_ref: "x" }),
+    ).toThrow(/not found/);
   });
 });

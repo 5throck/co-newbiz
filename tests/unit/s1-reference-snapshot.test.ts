@@ -1,10 +1,11 @@
 // @version 1.0.0
 // Baseline snapshot writes, mirror sync and structural freeze tests (design
 // 2026-12-15-s2-s1-version-linkage-design §4, D-3/D-4/D-7/D-10).
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 
-const TEST_DB_PATH = "db/data/test-s1-reference-snapshot.sqlite";
+const TEST_DB_PATH = testDataPath("test-s1-reference-snapshot.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 process.env.CO_NEWBIZ_LLM_PROVIDER = "none";
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);

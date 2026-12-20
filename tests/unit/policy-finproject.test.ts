@@ -9,10 +9,11 @@
  * and charter KPI targets.
  */
 
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 
-const TEST_DB_PATH = "db/data/test-policy-finproject.sqlite";
+const TEST_DB_PATH = testDataPath("test-policy-finproject.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
@@ -48,9 +49,9 @@ describe("policy:sync (real policies/ tree)", () => {
 
   test("edited policy supersedes the old row and leaves one live row", async () => {
     const docPath = "policies/group/neb-policy.md";
-    const old = db
-      .query("SELECT id FROM policy WHERE doc_path = ? AND superseded_by IS NULL")
-      .get(docPath) as { id: string };
+    const old = db.query("SELECT id FROM policy WHERE doc_path = ? AND superseded_by IS NULL").get(docPath) as {
+      id: string;
+    };
     db.run("UPDATE policy SET version = ? WHERE id = ?", ["stale-test-version", old.id]);
 
     const r = await syncPolicies();
@@ -58,9 +59,11 @@ describe("policy:sync (real policies/ tree)", () => {
     expect(changed?.action).toBe("superseded");
     expect(changed?.policyId).not.toBe(old.id);
 
-    const liveCount = (db
-      .query("SELECT COUNT(*) c FROM policy WHERE doc_path = ? AND superseded_by IS NULL")
-      .get(docPath) as { c: number }).c;
+    const liveCount = (
+      db.query("SELECT COUNT(*) c FROM policy WHERE doc_path = ? AND superseded_by IS NULL").get(docPath) as {
+        c: number;
+      }
+    ).c;
     expect(liveCount).toBe(1);
     const oldRow = db.query("SELECT superseded_by FROM policy WHERE id = ?").get(old.id) as { superseded_by: string };
     expect(oldRow.superseded_by).toBe(changed!.policyId);
@@ -109,7 +112,10 @@ describe("fin:project rollup", () => {
         [ulid(), projectId, modelId, "base", pct, pct === "p50" ? 50 : pct === "p05" ? 20 : 80, null, "test", NOW],
       );
     }
-    db.run("UPDATE md_project SET charter_json = ? WHERE id = ?", [JSON.stringify({ kpis: [{ key: "roe", target: 12 }] }), projectId]);
+    db.run("UPDATE md_project SET charter_json = ? WHERE id = ?", [
+      JSON.stringify({ kpis: [{ key: "roe", target: 12 }] }),
+      projectId,
+    ]);
   });
 
   test("year-1 nets, simulation percentiles, and charter KPIs roll up", () => {

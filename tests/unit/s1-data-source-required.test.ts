@@ -5,10 +5,11 @@
  * failure-code distinction, no version bump, reset/quarantine branches, rerun
  * continuity and D-13 region-prior / uniform equal-share defense.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { afterAll, beforeAll, beforeEach, describe, expect, mock, test } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 
-const TEST_DB_PATH = "db/data/test-s1-data-source-required.sqlite";
+const TEST_DB_PATH = testDataPath("test-s1-data-source-required.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 process.env.CO_NEWBIZ_QUEUE_NO_SPAWN = "1";
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);

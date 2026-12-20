@@ -8,11 +8,12 @@
  * for the KTB and the ten grades, re-run idempotent), authorization (viewer 403, outsider/admin 404, anonymous 401), a
  * layout change failing the run (nothing written), and the global 409 already_running.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
-const TEST_DB_PATH = "db/data/test-wacc-kofia-collect-route.sqlite";
+const TEST_DB_PATH = testDataPath("test-wacc-kofia-collect-route.sqlite");
 const ENV_ORIGINALS: Record<string, string | undefined> = {
   CO_NEWBIZ_DB_PATH: process.env.CO_NEWBIZ_DB_PATH,
   CO_NEWBIZ_KOFIA_COLLECT: process.env.CO_NEWBIZ_KOFIA_COLLECT,

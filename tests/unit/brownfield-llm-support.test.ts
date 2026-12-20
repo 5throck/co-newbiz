@@ -4,13 +4,14 @@
  * 폴백)를 검증한다. ADR-0118 §5가 미뤄뒀던 S6 웹검색 제안이 "근거 없는 이름을
  * 절대 반환하지 않는다"는 것을 회귀로 잠근다.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { resetDb, getDb, type getDb as GetDb } from "../../db/client.ts";
 import { runMigrations } from "../../db/migrate.ts";
 import { ulid } from "../../db/lib/ulid.ts";
 
-const TEST_DB_PATH = "db/data/test-brownfield-llm.sqlite";
+const TEST_DB_PATH = testDataPath("test-brownfield-llm.sqlite");
 const NOW = "2026-09-15T10:00:00Z";
 
 const { nextRequest } = await import("./helpers/next-route-dispatch.ts");

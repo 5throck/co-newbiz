@@ -16,6 +16,7 @@
  *     insider status, and write logging on every mutation.
  */
 
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { resetDb, getDb, type getDb as GetDb } from "../../db/client.ts";
@@ -28,7 +29,7 @@ import {
   CLASSIFICATION_APPROVER_AUTHORITY,
 } from "../../db/repositories/classification.repository.ts";
 
-const TEST_DB_PATH = "db/data/test-classification-write.sqlite";
+const TEST_DB_PATH = testDataPath("test-classification-write.sqlite");
 const NOW = "2026-08-23T10:00:00Z";
 
 type Db = ReturnType<typeof GetDb>;
@@ -82,14 +83,30 @@ function plainProject(): string {
   return pid;
 }
 
-const EXTERNAL = { project_id: "", case_type: "brownfield" as const, origin: "external" as const, classified_by: U1, rationale: "external acquisition — enlarges the validator set" };
-const INTERNAL = { project_id: "", case_type: "brownfield" as const, origin: "internal" as const, classified_by: U1, rationale: "internal venture — narrows the validator set" };
+const EXTERNAL = {
+  project_id: "",
+  case_type: "brownfield" as const,
+  origin: "external" as const,
+  classified_by: U1,
+  rationale: "external acquisition — enlarges the validator set",
+};
+const INTERNAL = {
+  project_id: "",
+  case_type: "brownfield" as const,
+  origin: "internal" as const,
+  classified_by: U1,
+  rationale: "internal venture — narrows the validator set",
+};
 const TRIO = { approver_role: "process-governance-manager", approved_by: U2, approved_at: NOW };
 
 function writeLogCount(pid: string): number {
-  return (db
-    .query("SELECT COUNT(*) AS c FROM data_access_log WHERE table_key = 'project_case_classification' AND project_id = ? AND action = 'write'")
-    .get(pid) as { c: number }).c;
+  return (
+    db
+      .query(
+        "SELECT COUNT(*) AS c FROM data_access_log WHERE table_key = 'project_case_classification' AND project_id = ? AND action = 'write'",
+      )
+      .get(pid) as { c: number }
+  ).c;
 }
 
 beforeAll(() => {
@@ -121,13 +138,20 @@ describe("Decision 5a: origin asymmetry", () => {
     expect(() => classify({ ...INTERNAL, project_id: pid, now: NOW })).toThrow(
       /classification_write_rejected.*internal.*reduces the validator set.*approver_role.*missing/s,
     );
-    expect(db.query("SELECT COUNT(*) AS c FROM project_case_classification WHERE project_id = ?").get(pid)).toEqual({ c: 0 });
+    expect(db.query("SELECT COUNT(*) AS c FROM project_case_classification WHERE project_id = ?").get(pid)).toEqual({
+      c: 0,
+    });
   });
 
   test("partial trio (role + approver, no approved_at) → still REJECTED", () => {
     const pid = plainProject();
     expect(() =>
-      classify({ ...INTERNAL, project_id: pid, approval: { approver_role: "process-governance-manager", approved_by: U2, approved_at: "" }, now: NOW }),
+      classify({
+        ...INTERNAL,
+        project_id: pid,
+        approval: { approver_role: "process-governance-manager", approved_by: U2, approved_at: "" },
+        now: NOW,
+      }),
     ).toThrow(/approved_at.*missing/);
   });
 
@@ -148,9 +172,9 @@ describe("Decision 5a: origin asymmetry", () => {
       expect(row.approver_role).toBe(role);
     }
     const pid = plainProject();
-    expect(() => classify({ ...INTERNAL, project_id: pid, approval: { ...TRIO, approver_role: "brownfield-agent" }, now: NOW })).toThrow(
-      /approver_role 'brownfield-agent' lacks classification approval authority/,
-    );
+    expect(() =>
+      classify({ ...INTERNAL, project_id: pid, approval: { ...TRIO, approver_role: "brownfield-agent" }, now: NOW }),
+    ).toThrow(/approver_role 'brownfield-agent' lacks classification approval authority/);
   });
 
   test("approved_by === classified_by → REJECTED (the two-party control is the point)", () => {
@@ -200,8 +224,17 @@ describe("downgrade protection (external → internal supersede)", () => {
     const second = supersede({ ...INTERNAL, project_id: pid, approval: TRIO, now: NOW });
     expect(second.superseded_by).toBeNull();
     expect(getLiveClassification(pid)?.id).toBe(second.id);
-    expect((db.query("SELECT superseded_by FROM project_case_classification WHERE id = ?").get(first.id) as { superseded_by: string }).superseded_by).toBe(second.id);
-    expect((db.query("SELECT COUNT(*) AS c FROM project_case_classification WHERE project_id = ?").get(pid) as { c: number }).c).toBe(2);
+    expect(
+      (
+        db.query("SELECT superseded_by FROM project_case_classification WHERE id = ?").get(first.id) as {
+          superseded_by: string;
+        }
+      ).superseded_by,
+    ).toBe(second.id);
+    expect(
+      (db.query("SELECT COUNT(*) AS c FROM project_case_classification WHERE project_id = ?").get(pid) as { c: number })
+        .c,
+    ).toBe(2);
   });
 });
 

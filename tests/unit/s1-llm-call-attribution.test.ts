@@ -10,12 +10,13 @@
  *  - detail_json sanitizer drops prompt/response/query/secrets and caps length;
  *  - a real completeOrFallback call persists detail_json + context without raw text.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { describe, expect, test, beforeAll, afterAll } from "bun:test";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 const PROJECT_ROOT = join(import.meta.dirname, "../..");
-const TEST_DB_PATH = join(PROJECT_ROOT, "db/data/test-s1-llm-call-attribution.sqlite");
+const TEST_DB_PATH = testDataPath("test-s1-llm-call-attribution.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
 

@@ -6,10 +6,11 @@
  * historical baseline rows but must not import from them — 409
  * not_applicable_track, same guard shape as the S5 route (T-20261022-007).
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 
-const TEST_DB_PATH = "db/data/test-milestones-import-track.sqlite";
+const TEST_DB_PATH = testDataPath("test-milestones-import-track.sqlite");
 process.env.CO_NEWBIZ_LLM_PROVIDER = "none";
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
@@ -36,13 +37,29 @@ const milestonesOf = (projectId: string) =>
 /** A project whose current route decision + md_project.track both say `track`. */
 function seedProject(track: "greenfield" | "brownfield" | null): string {
   const opp = ulid();
-  db.run("INSERT INTO opportunity (id, name, market_scope, status, created_by, created_at) VALUES (?,?,?,?,?,?)", [opp, `import-track ${ulid().slice(-6)}`, "산업", "selected", ANALYST, NOW]);
+  db.run("INSERT INTO opportunity (id, name, market_scope, status, created_by, created_at) VALUES (?,?,?,?,?,?)", [
+    opp,
+    `import-track ${ulid().slice(-6)}`,
+    "산업",
+    "selected",
+    ANALYST,
+    NOW,
+  ]);
   if (track) {
-    db.run("INSERT INTO route_decision (id, opportunity_id, track, rationale, decided_by, decided_at, is_current) VALUES (?,?,?,?,?,?,1)", [ulid(), opp, track, "test", ANALYST, NOW]);
+    db.run(
+      "INSERT INTO route_decision (id, opportunity_id, track, rationale, decided_by, decided_at, is_current) VALUES (?,?,?,?,?,?,1)",
+      [ulid(), opp, track, "test", ANALYST, NOW],
+    );
   }
   const id = ulid();
-  db.run("INSERT INTO md_project (id, project_no, created_at, source_opportunity_id, track, origin) VALUES (?,?,?,?,?,?)", [id, `IMP-${id.slice(-8)}`, NOW, opp, track, null]);
-  db.run("INSERT INTO project_member (project_id, user_id, project_role, granted_by, granted_at, need_to_know_basis) VALUES (?,?,?,?,?,?)", [id, ANALYST, "lead", "root", NOW, "test"]);
+  db.run(
+    "INSERT INTO md_project (id, project_no, created_at, source_opportunity_id, track, origin) VALUES (?,?,?,?,?,?)",
+    [id, `IMP-${id.slice(-8)}`, NOW, opp, track, null],
+  );
+  db.run(
+    "INSERT INTO project_member (project_id, user_id, project_role, granted_by, granted_at, need_to_know_basis) VALUES (?,?,?,?,?,?)",
+    [id, ANALYST, "lead", "root", NOW, "test"],
+  );
   return id;
 }
 
@@ -52,7 +69,17 @@ function seedConfirmedBaseline(projectId: string): void {
     `INSERT INTO process_run (id, entity_type, entity_id, project_id, spec_version, stage, status, source, started_by, started_at, finished_at, meta_json)
      VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
     [
-      ulid(), "project", projectId, projectId, "test", "s11_execution_baseline", "done", "human", ANALYST, NOW, NOW,
+      ulid(),
+      "project",
+      projectId,
+      projectId,
+      "test",
+      "s11_execution_baseline",
+      "done",
+      "human",
+      ANALYST,
+      NOW,
+      NOW,
       JSON.stringify({
         entries: { permit_milestones: [{ name: "건축허가", issuer: "시청", target_date: "2027-03-01" }] },
         confirmation: { rationale: "테스트 확인" },
@@ -62,10 +89,19 @@ function seedConfirmedBaseline(projectId: string): void {
 }
 
 beforeAll(async () => {
-  await createUser(db, { userId: ANALYST, role: "analyst", password: "pw-imp-track-1234", createdBy: "test", now: NOW });
+  await createUser(db, {
+    userId: ANALYST,
+    role: "analyst",
+    password: "pw-imp-track-1234",
+    createdBy: "test",
+    now: NOW,
+  });
   approveUser(db, { userId: ANALYST, approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0");
-  const res = await nextRequest("/api/auth/login", { method: "POST", body: JSON.stringify({ userId: ANALYST, password: "pw-imp-track-1234" }) });
+  const res = await nextRequest("/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ userId: ANALYST, password: "pw-imp-track-1234" }),
+  });
   cookie = (res.headers.getSetCookie()[0] ?? "").split(";")[0];
 });
 
@@ -98,7 +134,10 @@ describe("POST milestones/import-baseline — greenfield-only via resolveTrack",
     const res = await post(p);
     expect(res.status).toBe(200);
     expect((await res.json()).data).toMatchObject({ added: 1, skipped: 0 });
-    const row = db.query("SELECT title, source FROM project_milestone WHERE project_id = ?").get(p) as { title: string; source: string };
+    const row = db.query("SELECT title, source FROM project_milestone WHERE project_id = ?").get(p) as {
+      title: string;
+      source: string;
+    };
     expect(row).toMatchObject({ title: "건축허가", source: "execution_baseline" });
   });
 });

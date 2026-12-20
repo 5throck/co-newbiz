@@ -1,9 +1,10 @@
 // Spec 2026-11-07-review-internal-items — system-internal items stay off the
 // human decision surface. LLM is ALWAYS mocked; the DB is a throwaway sqlite file.
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 
-const TEST_DB_PATH = "db/data/test-review-internal-items.sqlite";
+const TEST_DB_PATH = testDataPath("test-review-internal-items.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
 
@@ -59,9 +60,15 @@ const replyDeps = (reply: unknown): Ai2ndDeps => ({
 
 // The three strings reported on /deals/[id]/s3.
 const REPORTED = [
-  { claim: `entity_id ${ULID_ID.slice(0, 4)}..., track field is null`, reason: "Is this intended or a missing-data error?" },
+  {
+    claim: `entity_id ${ULID_ID.slice(0, 4)}..., track field is null`,
+    reason: "Is this intended or a missing-data error?",
+  },
   { claim: "Allow the gate to proceed with track unset?", reason: "The track field has no value." },
-  { claim: "The coordinating agent was excluded from author-domain judgement.", reason: "Orchestrator has no review domain." },
+  {
+    claim: "The coordinating agent was excluded from author-domain judgement.",
+    reason: "Orchestrator has no review domain.",
+  },
 ];
 
 describe("post-filter (design 3.4)", () => {
@@ -94,12 +101,17 @@ describe("post-filter (design 3.4)", () => {
     ];
     for (const it of keep) expect(isInternalPlumbingItem(it), it.claim).toBe(false);
     // a verified item is dropped only when it is purely about identifiers / schema fields
-    const realVerified = { claim: "S1 stage is complete with all 3 required artifacts", reason: "status: complete, blockers: []" };
+    const realVerified = {
+      claim: "S1 stage is complete with all 3 required artifacts",
+      reason: "status: complete, blockers: []",
+    };
     const out = filterInternalItems({ verified: [realVerified], could_not_verify: [], needs_judgement: [] });
     expect(out.buckets.verified).toEqual([realVerified]);
     expect(out.dropped).toHaveLength(0);
     const dealVerified = { claim: `entity_id ${ULID_ID} revenue is stated`, reason: "market size figure present" };
-    expect(filterInternalItems({ verified: [dealVerified], could_not_verify: [], needs_judgement: [] }).dropped).toHaveLength(0);
+    expect(
+      filterInternalItems({ verified: [dealVerified], could_not_verify: [], needs_judgement: [] }).dropped,
+    ).toHaveLength(0);
   });
 
   test("never-empty could_not_verify invariant", () => {
@@ -197,7 +209,10 @@ describe("runAiSecond persistence", () => {
       replyDeps({
         verified: [{ claim: "Stage S1 records exist", reason: "listed in artifact", evidence_ref: "stage:S1" }],
         could_not_verify: [REPORTED[0]!],
-        needs_judgement: [REPORTED[1]!, { claim: "Attractiveness weighting", reason: "trade-off between growth and risk" }],
+        needs_judgement: [
+          REPORTED[1]!,
+          { claim: "Attractiveness weighting", reason: "trade-off between growth and risk" },
+        ],
       }),
     );
     expect(out.performed).toBe(true);
@@ -255,7 +270,12 @@ describe("legacy reclassification (design 3.5)", () => {
         reason: "Excluded from the cross-domain check: ghost-agent.",
       },
     ],
-    needs_judgement: [REPORTED[0]!, REPORTED[1]!, REPORTED[2]!, { claim: "Attractiveness weighting", reason: "growth vs risk" }],
+    needs_judgement: [
+      REPORTED[0]!,
+      REPORTED[1]!,
+      REPORTED[2]!,
+      { claim: "Attractiveness weighting", reason: "growth vs risk" },
+    ],
   };
 
   test("known routing claims (en, no key) move to provenance; legacy plumbing LLM items are filtered with legacy:true", () => {
@@ -311,7 +331,11 @@ describe("legacy reclassification (design 3.5)", () => {
     expect(only.could_not_verify).toHaveLength(1);
     expect(only.could_not_verify[0]!.claim).toBe("Scope not declared in this legacy review");
     expect(resolveKeyedItem(only.could_not_verify[0]!)?.messageId).toBe("review.ai2.legacyScopeNotDeclared");
-    const plumbingOnly = reclassifyLegacyProvenance({ verified: [], could_not_verify: [REPORTED[0]!], needs_judgement: [] });
+    const plumbingOnly = reclassifyLegacyProvenance({
+      verified: [],
+      could_not_verify: [REPORTED[0]!],
+      needs_judgement: [],
+    });
     expect(plumbingOnly.could_not_verify.map((i) => i.claim)).toEqual(["Scope not declared in this legacy review"]);
     expect(plumbingOnly.provenance![0]!.params).toMatchObject({ bucket: "could_not_verify", legacy: true });
     const plain: ReviewBuckets = {
@@ -385,20 +409,35 @@ describe("real Korean-locale row (dev DB 01M6T67CR1NBVQPJ6BVK791BGC)", () => {
   };
   const real = {
     verified: [
-      item("S1(시장분석) 단계의 상태가 complete이며 필수 아티팩트 3건(시장 규모·성장 추정, 경쟁 구조, 가치사슬 구조)이 모두 충족되었다.", "아티팩트에 S1 status: complete, blockers: [], missing_artifacts: []로 명시되어 있다.", "stages[id=S1]"),
+      item(
+        "S1(시장분석) 단계의 상태가 complete이며 필수 아티팩트 3건(시장 규모·성장 추정, 경쟁 구조, 가치사슬 구조)이 모두 충족되었다.",
+        "아티팩트에 S1 status: complete, blockers: [], missing_artifacts: []로 명시되어 있다.",
+        "stages[id=S1]",
+      ),
       item("모든 단계에 차단 요인(blocker)이 없다.", "S1~S3 모두 blockers 배열이 비어 있다.", "stages[*].blockers"),
     ],
     could_not_verify: [
-      item("각 필수 아티팩트의 실제 내용 품질(시장 추정 방법론, 경쟁 분석 깊이, 시너지 점수 산정 근거 등)", "아티팩트는 아티팩트 존재 여부와 상태만 기록하며, 원문 아티팩트 내용이 포함되어 있지 않아 기술적 타당성을 검증할 수 없다."),
-      item("기회 등록에 기재된 가치사슬 노드·매력도 및 진입시장 산정의 정확성", "S2 아티팩트 원문이 없어 링크·범위·도출 사슬의 실제 내용을 확인할 수 없다."),
+      item(
+        "각 필수 아티팩트의 실제 내용 품질(시장 추정 방법론, 경쟁 분석 깊이, 시너지 점수 산정 근거 등)",
+        "아티팩트는 아티팩트 존재 여부와 상태만 기록하며, 원문 아티팩트 내용이 포함되어 있지 않아 기술적 타당성을 검증할 수 없다.",
+      ),
+      item(
+        "기회 등록에 기재된 가치사슬 노드·매력도 및 진입시장 산정의 정확성",
+        "S2 아티팩트 원문이 없어 링크·범위·도출 사슬의 실제 내용을 확인할 수 없다.",
+      ),
     ],
     needs_judgement: [
-      item("screening 게이트에서 시너지 점수(전략적 적합성 판단)가 기술·플랫폼 관점에서 충분히 검토되었는지 여부", "시너지 평가 결과의 내용이 없어 기술적 실현 가능성·플랫폼 적합성에 대한 인간 판단이 필요하다.", "stages[id=S3].required_artifacts"),
+      item(
+        "screening 게이트에서 시너지 점수(전략적 적합성 판단)가 기술·플랫폼 관점에서 충분히 검토되었는지 여부",
+        "시너지 평가 결과의 내용이 없어 기술적 실현 가능성·플랫폼 적합성에 대한 인간 판단이 필요하다.",
+        "stages[id=S3].required_artifacts",
+      ),
     ],
   };
   const orchestrator = {
     claim: "Orchestrator agents excluded from the author-domain check",
-    reason: "pm: no review domain by explicit matrix exemption; the artifact domain comes from the other authoring agents.",
+    reason:
+      "pm: no review domain by explicit matrix exemption; the artifact domain comes from the other authoring agents.",
     key: "review.ai2.exemptAgents",
     params: { agents: "pm" },
   };

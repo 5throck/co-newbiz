@@ -10,12 +10,13 @@
  * change the plan. If a future change drops that index or reorders the query,
  * this test fails and the claim has to be re-made honestly.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { ulid } from "../../db/lib/ulid.ts";
 
-const TEST_DB_PATH = "db/data/test-deals-project-created-at.sqlite";
+const TEST_DB_PATH = testDataPath("test-deals-project-created-at.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 const { resetDb, getDb } = await import("../../db/client.ts");
 const { runMigrations } = await import("../../db/migrate.ts");

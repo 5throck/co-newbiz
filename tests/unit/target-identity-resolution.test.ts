@@ -10,10 +10,11 @@
  * live there per design §11); D5 extends dart-financial-facts.test.ts; D6/D7
  * live in target-sync-visibility.test.ts.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 
-const TEST_DB_PATH = "db/data/test-target-identity.sqlite";
+const TEST_DB_PATH = testDataPath("test-target-identity.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
 

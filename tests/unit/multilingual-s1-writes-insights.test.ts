@@ -2,12 +2,13 @@
 // 2026-12-19-multilingual-coverage §8 S1): insights route overlays version
 // narrative instead of bypassing localization; seed / competitive /
 // corrections write paths carry meta.outputLocale and capture output_locale.
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { describe, expect, test, beforeAll, afterAll } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 const ROOT = join(import.meta.dirname, "../..");
-const TEST_DB_PATH = join(ROOT, "db/data/test-multilingual-s1-writes.sqlite");
+const TEST_DB_PATH = testDataPath("test-multilingual-s1-writes.sqlite");
 const PREV_DB = process.env.CO_NEWBIZ_DB_PATH;
 const LLM_ENV_KEYS = ["CO_NEWBIZ_LLM_PROVIDER", "CO_NEWBIZ_LLM_API_KEY", "CO_NEWBIZ_LLM_MODEL"] as const;
 const LLM_ENV_ORIGINALS = LLM_ENV_KEYS.map((k) => [k, process.env[k]] as const);

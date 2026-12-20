@@ -7,6 +7,7 @@
  * skipping, and round-trippable INSERT quoting.
  */
 
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { resetDb, getDb } from "../../db/client.ts";
@@ -14,7 +15,7 @@ import { runMigrations } from "../../db/migrate.ts";
 import { runDbExport } from "../../scripts/co-newbiz/db-export.ts";
 import { ulid } from "../../db/lib/ulid.ts";
 
-const TEST_DB_PATH = "db/data/test-db-export.sqlite";
+const TEST_DB_PATH = testDataPath("test-db-export.sqlite");
 
 let result: ReturnType<typeof runDbExport>;
 
@@ -29,7 +30,11 @@ beforeAll(() => {
 
   // One seeded row with a quote in text — proves INSERT escaping survives.
   const id = ulid();
-  db.run("INSERT INTO md_project (id, project_no, created_at) VALUES (?,?,?)", [id, "NP-EXP-TES'T", "2026-08-24T00:00:00Z"]);
+  db.run("INSERT INTO md_project (id, project_no, created_at) VALUES (?,?,?)", [
+    id,
+    "NP-EXP-TES'T",
+    "2026-08-24T00:00:00Z",
+  ]);
 
   resetDb();
   result = runDbExport({ dbPath: TEST_DB_PATH });
@@ -62,7 +67,7 @@ test("GLOB CHECK constraints are flagged in warnings, not silently emitted", () 
 
 test("seeded row exports as a quoted, escaped INSERT", () => {
   expect(result.rowCount).toBeGreaterThan(0);
-  expect(result.sql).toContain("INSERT INTO \"md_project\"");
+  expect(result.sql).toContain('INSERT INTO "md_project"');
   expect(result.sql).toContain("'NP-EXP-TES''T'");
 });
 

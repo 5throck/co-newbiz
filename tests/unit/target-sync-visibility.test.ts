@@ -15,6 +15,7 @@
  *    (ApiError envelope → banner state), retrySync clears it, the eval-draft
  *    note branches on the target's dart_corp_code.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { describe, expect, test, beforeAll, afterAll } from "bun:test";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 
@@ -52,7 +53,7 @@ function render(el: unknown, locale: "ko" | "en" = "ko"): string {
 }
 
 // ── D6 route: failure audit ──
-const TEST_DB_PATH = "db/data/test-target-sync-visibility.sqlite";
+const TEST_DB_PATH = testDataPath("test-target-sync-visibility.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
 

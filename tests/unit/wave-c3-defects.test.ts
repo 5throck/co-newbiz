@@ -10,10 +10,11 @@
  *  - D-7: offline synthesis uses industry-agnostic segments.
  * The LLM is never configured and no external call is made.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 
-const TEST_DB_PATH = "db/data/test-wave-c3-defects.sqlite";
+const TEST_DB_PATH = testDataPath("test-wave-c3-defects.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 process.env.CO_NEWBIZ_QUEUE_NO_SPAWN = "1";
 // bun test runs every file in one process, so a module-level blank leaks into

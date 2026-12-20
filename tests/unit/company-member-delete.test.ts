@@ -1,10 +1,11 @@
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { existsSync, rmSync } from "node:fs";
 
 // 우리회사 마스터데이터(그룹/계열사) 삭제 = deletion mark. 물리 삭제가 아니므로
 // synergy_analysis 등 참조가 남아 있어도 표시가 가능하고(데이터 보존 — 감사 대응),
 // 모든 목록/조회 화면이 표시를 필터링한다. FK 충돌은 원천적으로 없다.
-const TEST_DB_PATH = "db/data/test-company-member-delete.sqlite";
+const TEST_DB_PATH = testDataPath("test-company-member-delete.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
 
@@ -29,18 +30,38 @@ async function loginCookie(userId: string, password: string): Promise<string> {
 }
 
 beforeAll(async () => {
-  await createUser(db, { userId: "member-del", role: "analyst", password: "pw-member-12345", createdBy: "test", now: NOW });
+  await createUser(db, {
+    userId: "member-del",
+    role: "analyst",
+    password: "pw-member-12345",
+    createdBy: "test",
+    now: NOW,
+  });
   approveUser(db, { userId: "member-del", approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0");
   cookie = await loginCookie("member-del", "pw-member-12345");
 
   groupId = ulid();
-  db.run("INSERT INTO company_group (id, name, created_by, created_at) VALUES (?,?,?,?)", [groupId, "삭제 테스트 그룹", "test", NOW]);
+  db.run("INSERT INTO company_group (id, name, created_by, created_at) VALUES (?,?,?,?)", [
+    groupId,
+    "삭제 테스트 그룹",
+    "test",
+    NOW,
+  ]);
   memberWithSynergy = ulid();
-  db.run("INSERT INTO company_group_member (id, group_id, company_name, dart_corp_code, role, created_at) VALUES (?,?,?,?,?,?)", [memberWithSynergy, groupId, "참조된 계열사", "00126380", "hq", NOW]);
+  db.run(
+    "INSERT INTO company_group_member (id, group_id, company_name, dart_corp_code, role, created_at) VALUES (?,?,?,?,?,?)",
+    [memberWithSynergy, groupId, "참조된 계열사", "00126380", "hq", NOW],
+  );
   plainMember = ulid();
-  db.run("INSERT INTO company_group_member (id, group_id, company_name, dart_corp_code, role, created_at) VALUES (?,?,?,?,?,?)", [plainMember, groupId, "자유 계열사", null, "affiliate", NOW]);
-  db.run("INSERT INTO company_profile_version (id, member_id, version_no, payload, source_ref, created_by, created_at) VALUES (?,?,?,?,?,?,?)", [ulid(), plainMember, 1, "{}", null, "test", NOW]);
+  db.run(
+    "INSERT INTO company_group_member (id, group_id, company_name, dart_corp_code, role, created_at) VALUES (?,?,?,?,?,?)",
+    [plainMember, groupId, "자유 계열사", null, "affiliate", NOW],
+  );
+  db.run(
+    "INSERT INTO company_profile_version (id, member_id, version_no, payload, source_ref, created_by, created_at) VALUES (?,?,?,?,?,?,?)",
+    [ulid(), plainMember, 1, "{}", null, "test", NOW],
+  );
   db.run(
     "INSERT INTO synergy_analysis (id, company_id, status, current_step, created_by, created_at, member_id) VALUES (?,?,?,?,?,?,?)",
     [ulid(), "md-synergy-registry-sentinel", "completed", 3, "test", NOW, memberWithSynergy],
@@ -64,9 +85,9 @@ describe("company_group_member DELETE — deletion mark", () => {
       body: JSON.stringify({ member_id: memberWithSynergy }),
     });
     expect(res.status).toBe(200);
-    const row = db.query("SELECT deleted_at, company_name FROM company_group_member WHERE id = ?").get(memberWithSynergy) as
-      | { deleted_at: string | null; company_name: string }
-      | undefined;
+    const row = db
+      .query("SELECT deleted_at, company_name FROM company_group_member WHERE id = ?")
+      .get(memberWithSynergy) as { deleted_at: string | null; company_name: string } | undefined;
     expect(row?.deleted_at).toBeTruthy();
     expect(row?.company_name).toBe("참조된 계열사");
     // the referencing synergy analysis is untouched (audit requirement)
@@ -96,7 +117,9 @@ describe("DELETE /api/our-company/groups/[id] — group mark", () => {
   test("marks the group with all its members; originals survive", async () => {
     const res = await nextRequest(`/api/our-company/groups/${groupId}`, { method: "DELETE", headers: { cookie } });
     expect(res.status).toBe(200);
-    const group = db.query("SELECT deleted_at FROM company_group WHERE id = ?").get(groupId) as { deleted_at: string | null } | undefined;
+    const group = db.query("SELECT deleted_at FROM company_group WHERE id = ?").get(groupId) as
+      | { deleted_at: string | null }
+      | undefined;
     expect(group?.deleted_at).toBeTruthy();
     expect(count("company_group_member", "group_id = ?", groupId)).toBe(2);
     expect(count("company_group_member", "group_id = ? AND deleted_at IS NULL", groupId)).toBe(0);

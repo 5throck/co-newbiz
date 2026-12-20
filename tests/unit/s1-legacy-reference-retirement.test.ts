@@ -5,12 +5,13 @@
  * Pipeline fail-closed early block, failure row/error_message/no version/no LLM,
  * and reference_conflict waiver exemption excluding the reference from candidates.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe, mock } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 const ROOT = join(import.meta.dirname, "../..");
-const TEST_DB_PATH = join(ROOT, "db/data/test-s1-legacy-reference-retirement.sqlite");
+const TEST_DB_PATH = testDataPath("test-s1-legacy-reference-retirement.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 process.env.CO_NEWBIZ_QUEUE_NO_SPAWN = "1";
 const ENV_KEYS = [

@@ -11,12 +11,13 @@
  *   atomicity  : a fault anywhere unwinds the run, ledger, decision and snapshot
  *   opportunity: outcomes live only in snapshot_json (no ledger rows)
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, afterEach, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 const PROJECT_ROOT = join(import.meta.dirname, "../..");
-const TEST_DB_PATH = join(PROJECT_ROOT, "db/data/test-gate-snapshot-p2.sqlite");
+const TEST_DB_PATH = testDataPath("test-gate-snapshot-p2.sqlite");
 process.env.CO_NEWBIZ_LLM_PROVIDER = "none";
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);

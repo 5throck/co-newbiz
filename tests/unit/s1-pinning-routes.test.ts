@@ -3,12 +3,13 @@
  * S1 market scope endpoints + pinning routes + failure store + waivers
  * (design §7.1/§7.3/§8.2/§8.3/§10.1/§10.3, D-8, D-17–D-20, R-10/R-11/R-13/R-14/R-15).
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 const PROJECT_ROOT = join(import.meta.dirname, "../..");
-const TEST_DB_PATH = join(PROJECT_ROOT, "db/data/test-s1-pinning-routes.sqlite");
+const TEST_DB_PATH = testDataPath("test-s1-pinning-routes.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 process.env.CO_NEWBIZ_QUEUE_NO_SPAWN = "1";
 const LLM_ENV_KEYS = ["CO_NEWBIZ_LLM_PROVIDER", "CO_NEWBIZ_LLM_API_KEY", "CO_NEWBIZ_LLM_MODEL"] as const;

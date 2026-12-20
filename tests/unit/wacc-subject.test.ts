@@ -11,10 +11,11 @@
  *      (asserted through the business-case bridge in its own test file).
  */
 
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 
-const TEST_DB_PATH = "db/data/test-wacc-subject.sqlite";
+const TEST_DB_PATH = testDataPath("test-wacc-subject.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
 
@@ -42,18 +43,24 @@ function req(path: string, init?: RequestInit) {
 function seedProject(track: "greenfield" | "brownfield"): string {
   const oppId = ulid();
   const projectId = ulid();
-  db.run(
-    "INSERT INTO opportunity (id, name, market_scope, status, created_by, created_at) VALUES (?,?,?,?,?,?)",
-    [oppId, `${track} 주체 테스트`, "테스트 산업", "selected", ANALYST, NOW],
-  );
+  db.run("INSERT INTO opportunity (id, name, market_scope, status, created_by, created_at) VALUES (?,?,?,?,?,?)", [
+    oppId,
+    `${track} 주체 테스트`,
+    "테스트 산업",
+    "selected",
+    ANALYST,
+    NOW,
+  ]);
   db.run(
     "INSERT INTO route_decision (id, opportunity_id, track, rationale, decided_by, decided_at, is_current) VALUES (?,?,?,?,?,?,1)",
     [ulid(), oppId, track, "test route", ANALYST, NOW],
   );
-  db.run(
-    "INSERT INTO md_project (id, project_no, source_opportunity_id, created_at) VALUES (?,?,?,?)",
-    [projectId, `P-${track}-${ulid().slice(0, 6)}`, oppId, NOW],
-  );
+  db.run("INSERT INTO md_project (id, project_no, source_opportunity_id, created_at) VALUES (?,?,?,?)", [
+    projectId,
+    `P-${track}-${ulid().slice(0, 6)}`,
+    oppId,
+    NOW,
+  ]);
   db.run(
     "INSERT INTO project_member (project_id, user_id, project_role, granted_by, granted_at, need_to_know_basis) VALUES (?,?,?,?,?,?)",
     [projectId, ANALYST, "lead", ANALYST, NOW, "wacc subject test"],
@@ -62,10 +69,19 @@ function seedProject(track: "greenfield" | "brownfield"): string {
 }
 
 beforeAll(async () => {
-  await createUser(db, { userId: ANALYST, role: "analyst", password: "pw-waccsubj-12345", createdBy: "test", now: NOW });
+  await createUser(db, {
+    userId: ANALYST,
+    role: "analyst",
+    password: "pw-waccsubj-12345",
+    createdBy: "test",
+    now: NOW,
+  });
   approveUser(db, { userId: ANALYST, approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0");
-  const res = await req("/api/auth/login", { method: "POST", body: JSON.stringify({ userId: ANALYST, password: "pw-waccsubj-12345" }) });
+  const res = await req("/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ userId: ANALYST, password: "pw-waccsubj-12345" }),
+  });
   analystCookie = (res.headers.getSetCookie()[0] ?? "").split(";")[0];
   greenfieldProject = seedProject("greenfield");
   brownfieldProject = seedProject("brownfield");
@@ -118,7 +134,10 @@ describe("WACC subject", () => {
     expect(posted.subject.subject).toBe("project_newco");
     expect(posted.subject.source).toBe("user");
 
-    const get = await req(`/api/projects/${greenfieldProject}/wacc`, { method: "GET", headers: { cookie: analystCookie } });
+    const get = await req(`/api/projects/${greenfieldProject}/wacc`, {
+      method: "GET",
+      headers: { cookie: analystCookie },
+    });
     expect(get.status).toBe(200);
     const view = (await get.json()).data as { subject: { subject: string; source: string; rationale: string | null } };
     expect(view.subject.subject).toBe("project_newco");

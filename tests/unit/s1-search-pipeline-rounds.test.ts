@@ -9,13 +9,14 @@
  *  - failure detail_json.search shape with search_run_id + failure_causes;
  *  - stable catalog purposes + detail metadata + analysis/context attribution across LLM calls.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { afterAll, afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import type * as wrT from "../../app/web-next/lib/web-research.ts";
 
 const ROOT = join(import.meta.dirname, "../..");
-const TEST_DB_PATH = join(ROOT, "db/data/test-s1-search-pipeline-rounds.sqlite");
+const TEST_DB_PATH = testDataPath("test-s1-search-pipeline-rounds.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 process.env.CO_NEWBIZ_QUEUE_NO_SPAWN = "1";
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);

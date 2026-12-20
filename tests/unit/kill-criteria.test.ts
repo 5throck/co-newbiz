@@ -23,6 +23,7 @@
  *             is assess-first; the evaluator skips a filled run and is
  *             re-runnable read-only
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, describe, expect, beforeAll, afterAll } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { resetDb, getDb, type getDb as GetDb } from "../../db/client.ts";
@@ -33,7 +34,7 @@ import { evaluateKillCriteria, validateRegistryEntry } from "../../db/lib/kill-c
 import { recordKillCriteriaEvaluation, getRecordedEvaluation } from "../../db/repositories/kill-criteria.repository.ts";
 import { assessRulesForRun } from "../../db/lib/rule-assessment.ts";
 
-const TEST_DB_PATH = "db/data/test-kill-criteria.sqlite";
+const TEST_DB_PATH = testDataPath("test-kill-criteria.sqlite");
 const NOW = "2026-08-23T00:00:00.000Z";
 const EVALUATED_AT = "2026-08-23T10:00:00Z";
 const U1 = "user-001"; // member everywhere
@@ -48,8 +49,14 @@ beforeAll(() => {
   resetDb();
   runMigrations(TEST_DB_PATH);
   db = getDb(TEST_DB_PATH);
-  db.run("INSERT INTO app_user (id, user_id, role, status, password_salt, password_hash, password_iterations, created_at) VALUES (?,?,?,?,?,?,?,?)", [ulid(), U1, "analyst", "active", "salt", "hash", 1, NOW]);
-  db.run("INSERT INTO app_user (id, user_id, role, status, password_salt, password_hash, password_iterations, created_at) VALUES (?,?,?,?,?,?,?,?)", [ulid(), U3, "analyst", "active", "salt", "hash", 1, NOW]);
+  db.run(
+    "INSERT INTO app_user (id, user_id, role, status, password_salt, password_hash, password_iterations, created_at) VALUES (?,?,?,?,?,?,?,?)",
+    [ulid(), U1, "analyst", "active", "salt", "hash", 1, NOW],
+  );
+  db.run(
+    "INSERT INTO app_user (id, user_id, role, status, password_salt, password_hash, password_iterations, created_at) VALUES (?,?,?,?,?,?,?,?)",
+    [ulid(), U3, "analyst", "active", "salt", "hash", 1, NOW],
+  );
 }, 60000);
 
 afterAll(() => {
@@ -73,21 +80,38 @@ function insertProject(): string {
 
 function insertMnpiProject(): string {
   const id = insertProject();
-  db.run("INSERT INTO project_classification (project_id, sensitivity, mnpi_flag, classified_by, classified_at) VALUES (?,?,?,?,?)", [id, "restricted", 1, "legal", NOW]);
+  db.run(
+    "INSERT INTO project_classification (project_id, sensitivity, mnpi_flag, classified_by, classified_at) VALUES (?,?,?,?,?)",
+    [id, "restricted", 1, "legal", NOW],
+  );
   return id;
 }
 
 function grantMember(projectId: string, userId: string): void {
-  db.run("INSERT INTO project_member (project_id, user_id, project_role, granted_by, granted_at, need_to_know_basis) VALUES (?,?,?,?,?,?)", [projectId, userId, "member", "admin", NOW, "test fixture basis"]);
+  db.run(
+    "INSERT INTO project_member (project_id, user_id, project_role, granted_by, granted_at, need_to_know_basis) VALUES (?,?,?,?,?,?)",
+    [projectId, userId, "member", "admin", NOW, "test fixture basis"],
+  );
 }
 
 function enrollInsider(projectId: string, userId: string): void {
-  db.run("INSERT INTO insider_list (project_id, user_id, added_at, reason) VALUES (?,?,?,?)", [projectId, userId, NOW, "test fixture enrollment"]);
+  db.run("INSERT INTO insider_list (project_id, user_id, added_at, reason) VALUES (?,?,?,?)", [
+    projectId,
+    userId,
+    NOW,
+    "test fixture enrollment",
+  ]);
 }
 
 function insertRun(projectId: string): string {
   const id = ulid();
-  db.run("INSERT INTO run (id, project_id, input_hash, created_by, created_at) VALUES (?,?,?,?,?)", [id, projectId, `hash-${id.slice(-6)}`, U1, NOW]);
+  db.run("INSERT INTO run (id, project_id, input_hash, created_by, created_at) VALUES (?,?,?,?,?)", [
+    id,
+    projectId,
+    `hash-${id.slice(-6)}`,
+    U1,
+    NOW,
+  ]);
   return id;
 }
 
@@ -99,15 +123,17 @@ function insertSimulationWithBreach(projectId: string): void {
 }
 
 function insertPartner(projectId: string, opts: { status?: string; dependency?: string | null } = {}): void {
-  db.run("INSERT INTO partner_candidate (id, project_id, name, partner_type, dependency_risk, status) VALUES (?,?,?,?,?,?)", [
-    ulid(), projectId, "Acme", "supplier", opts.dependency ?? null, opts.status ?? "sourcing",
-  ]);
+  db.run(
+    "INSERT INTO partner_candidate (id, project_id, name, partner_type, dependency_risk, status) VALUES (?,?,?,?,?,?)",
+    [ulid(), projectId, "Acme", "supplier", opts.dependency ?? null, opts.status ?? "sourcing"],
+  );
 }
 
 function insertHypothesis(projectId: string, vehicle: string | null): void {
-  db.run("INSERT INTO deal_structure_hypothesis (id, project_id, vehicle, hypothesized_by, hypothesized_at, rationale) VALUES (?,?,?,?,?,?)", [
-    ulid(), projectId, vehicle, U1, NOW, "test rationale",
-  ]);
+  db.run(
+    "INSERT INTO deal_structure_hypothesis (id, project_id, vehicle, hypothesized_by, hypothesized_at, rationale) VALUES (?,?,?,?,?,?)",
+    [ulid(), projectId, vehicle, U1, NOW, "test rationale"],
+  );
 }
 
 function evaluate(projectId: string, runId: string) {
@@ -119,7 +145,8 @@ function evaluateScreening(projectId: string, runId: string) {
 }
 
 function snapshotCount(runId: string): number {
-  return (db.query("SELECT COUNT(*) AS n FROM project_variable_snapshot WHERE run_id = ?").get(runId) as { n: number }).n;
+  return (db.query("SELECT COUNT(*) AS n FROM project_variable_snapshot WHERE run_id = ?").get(runId) as { n: number })
+    .n;
 }
 
 const COVENANT = "covenant_breach_with_coc_acceleration_under_downside";
@@ -285,7 +312,9 @@ describe("greenfield-screening — the ADR-0060 partner twin (D-M-RISK-3 / AI-1)
     // filler wrote BOTH risk vars missing — the criterion is listed for the
     // caller to decide, not defaulted to false.
     const vars = db
-      .query("SELECT var_key, status FROM project_variable_snapshot WHERE run_id = ? AND var_key IN ('risk.partner_candidates_active','risk.partner_dependency_risk')")
+      .query(
+        "SELECT var_key, status FROM project_variable_snapshot WHERE run_id = ? AND var_key IN ('risk.partner_candidates_active','risk.partner_dependency_risk')",
+      )
       .all(runId) as Array<{ var_key: string; status: string }>;
     expect(vars).toHaveLength(2);
     expect(vars.every((v) => v.status === "missing")).toBe(true);
@@ -441,15 +470,24 @@ describe("Class C armed criteria (ADR-0063)", () => {
   const DEADLINE = "permit_critical_path_exceeds_incentive_deadline";
 
   function insertTalent(pid: string, status: string, exitDate: string | null): void {
-    db.run("INSERT INTO pmi_key_talent (id, project_id, role_ref, status, exit_date, locked_at, created_at) VALUES (?,?,?,?,?,?,?)", [ulid(), pid, "C-EO-001", status, exitDate, NOW, NOW]);
+    db.run(
+      "INSERT INTO pmi_key_talent (id, project_id, role_ref, status, exit_date, locked_at, created_at) VALUES (?,?,?,?,?,?,?)",
+      [ulid(), pid, "C-EO-001", status, exitDate, NOW, NOW],
+    );
   }
 
   function insertCert(pid: string, runRateBp: number): void {
-    db.run("INSERT INTO pmi_synergy_certification (id, project_id, run_rate_bp, sustained_quarters, certified_by, baseline_locked_at, signed_at, created_at) VALUES (?,?,?,?,?,?,?,?)", [ulid(), pid, runRateBp, 2, "C-CFO-001", NOW, NOW, NOW]);
+    db.run(
+      "INSERT INTO pmi_synergy_certification (id, project_id, run_rate_bp, sustained_quarters, certified_by, baseline_locked_at, signed_at, created_at) VALUES (?,?,?,?,?,?,?,?)",
+      [ulid(), pid, runRateBp, 2, "C-CFO-001", NOW, NOW, NOW],
+    );
   }
 
   function insertShape(pid: string, viable: number): void {
-    db.run("INSERT INTO deal_shape_evaluation (id, project_id, shape, intent, viable, evaluated_by, evaluated_at) VALUES (?,?,?,?,?,?,?)", [ulid(), pid, "minority_stake", "capability_access", viable, U1, NOW]);
+    db.run(
+      "INSERT INTO deal_shape_evaluation (id, project_id, shape, intent, viable, evaluated_by, evaluated_at) VALUES (?,?,?,?,?,?,?)",
+      [ulid(), pid, "minority_stake", "capability_access", viable, U1, NOW],
+    );
   }
 
   function ev(proc: string, projectId: string, runId: string) {
@@ -459,7 +497,8 @@ describe("Class C armed criteria (ADR-0063)", () => {
   test("#28+#29: closed deal, 1-in-4 regretted inside 90d, no certification → BOTH fire (escalate + halt)", () => {
     const pid = insertProject();
     insertTalent(pid, "departed_regretted", "2026-09-10T00:00:00Z");
-    for (const s of ["active", "active", "departed_planned"]) insertTalent(pid, s, s === "active" ? null : "2026-10-01T00:00:00Z");
+    for (const s of ["active", "active", "departed_planned"])
+      insertTalent(pid, s, s === "active" ? null : "2026-10-01T00:00:00Z");
     const runId = insertRun(pid);
 
     const result = ev("pmi-integration-execution", pid, runId);
@@ -499,11 +538,26 @@ describe("Class C armed criteria (ADR-0063)", () => {
     const pid = insertProject();
     const permitA = ulid();
     const permitB = ulid();
-    db.run("INSERT INTO permit (id, project_id, name, statutory_days, status) VALUES (?,?,?,?,?)", [permitA, pid, "P-A", 365, "not_started"]);
-    db.run("INSERT INTO permit (id, project_id, name, statutory_days, status) VALUES (?,?,?,?,?)", [permitB, pid, "P-B", 30, "not_started"]);
+    db.run("INSERT INTO permit (id, project_id, name, statutory_days, status) VALUES (?,?,?,?,?)", [
+      permitA,
+      pid,
+      "P-A",
+      365,
+      "not_started",
+    ]);
+    db.run("INSERT INTO permit (id, project_id, name, statutory_days, status) VALUES (?,?,?,?,?)", [
+      permitB,
+      pid,
+      "P-B",
+      30,
+      "not_started",
+    ]);
     db.run("INSERT INTO permit_edge (from_permit_id, to_permit_id) VALUES (?,?)", [permitA, permitB]);
     const soon = new Date(Date.parse(EVALUATED_AT) + 90 * 86_400_000).toISOString();
-    db.run("INSERT INTO project_incentive_deadline (id, project_id, incentive_ref, deadline, source, created_at) VALUES (?,?,?,?,?,?)", [ulid(), pid, "INC-001", soon, "test", NOW]);
+    db.run(
+      "INSERT INTO project_incentive_deadline (id, project_id, incentive_ref, deadline, source, created_at) VALUES (?,?,?,?,?,?)",
+      [ulid(), pid, "INC-001", soon, "test", NOW],
+    );
     const runId = insertRun(pid);
 
     const result = ev("greenfield-fs", pid, runId);
@@ -597,7 +651,9 @@ function record(projectId: string, runId: string, procedure = "brownfield-dd", e
 }
 
 function ledgerRows(runId: string) {
-  return db.query("SELECT * FROM kill_criteria_evaluation WHERE run_id = ? ORDER BY criterion_id").all(runId) as Array<Record<string, unknown>>;
+  return db.query("SELECT * FROM kill_criteria_evaluation WHERE run_id = ? ORDER BY criterion_id").all(runId) as Array<
+    Record<string, unknown>
+  >;
 }
 
 describe("recordKillCriteriaEvaluation — the complete ledger", () => {
@@ -629,9 +685,20 @@ describe("recordKillCriteriaEvaluation — the complete ledger", () => {
     const partner = rows.find((r) => r.criterion_id === PARTNER);
     expect(partner?.outcome).toBe("unassessed");
 
-    const audit = db.query("SELECT target FROM audit_log WHERE action = 'kill_criteria_evaluated' AND actor_user_id = ?").all(U1) as Array<{ target: string }>;
-    expect(audit.some((a) => a.target.startsWith(`${projectId}:${runId}:brownfield-dd`) && a.target.includes("evaluated=4") && a.target.endsWith(":HALT-PATH"))).toBe(true);
-    const access = db.query("SELECT record_ref FROM data_access_log WHERE table_key = 'kill_criteria_evaluation'").all() as Array<{ record_ref: string }>;
+    const audit = db
+      .query("SELECT target FROM audit_log WHERE action = 'kill_criteria_evaluated' AND actor_user_id = ?")
+      .all(U1) as Array<{ target: string }>;
+    expect(
+      audit.some(
+        (a) =>
+          a.target.startsWith(`${projectId}:${runId}:brownfield-dd`) &&
+          a.target.includes("evaluated=4") &&
+          a.target.endsWith(":HALT-PATH"),
+      ),
+    ).toBe(true);
+    const access = db
+      .query("SELECT record_ref FROM data_access_log WHERE table_key = 'kill_criteria_evaluation'")
+      .all() as Array<{ record_ref: string }>;
     expect(access.some((a) => a.record_ref === `${projectId}:${runId}:brownfield-dd`)).toBe(true);
   });
 
@@ -678,7 +745,9 @@ describe("recordKillCriteriaEvaluation — the complete ledger", () => {
 
     expect(rowIds).toHaveLength(0);
     expect(ledgerRows(runId)).toHaveLength(0);
-    const audit = db.query("SELECT target FROM audit_log WHERE action = 'kill_criteria_evaluated'").all() as Array<{ target: string }>;
+    const audit = db.query("SELECT target FROM audit_log WHERE action = 'kill_criteria_evaluated'").all() as Array<{
+      target: string;
+    }>;
     expect(audit.some((a) => a.target.startsWith(`${projectId}:${runId}:no-such-procedure`))).toBe(true); // the empty evaluation is itself an audited act
   });
 });
@@ -689,7 +758,9 @@ describe("recordKillCriteriaEvaluation — guards", () => {
     grantMember(projectId, U1);
     const runId = insertRun(projectId);
 
-    expect(() => record(projectId, runId, "brownfield-dd", U3)).toThrow(new RegExp(`'${U3}' is not an active project_member`));
+    expect(() => record(projectId, runId, "brownfield-dd", U3)).toThrow(
+      new RegExp(`'${U3}' is not an active project_member`),
+    );
     expect(ledgerRows(runId)).toHaveLength(0);
   });
 
@@ -741,7 +812,7 @@ describe("getRecordedEvaluation — the gate-impact summary", () => {
     const projectId = insertProject();
     grantMember(projectId, U1);
     insertSimulationWithBreach(projectId); // covenant → halt
-    insertHypothesis(projectId, "jv");     // partner → mark_conditional (both partner vars present)
+    insertHypothesis(projectId, "jv"); // partner → mark_conditional (both partner vars present)
     insertPartner(projectId, { status: "contacted", dependency: "high" });
     const triggeredRun = insertRun(projectId);
     record(projectId, triggeredRun);
@@ -754,13 +825,17 @@ describe("getRecordedEvaluation — the gate-impact summary", () => {
     expect(hit.halt).toHaveLength(2);
     expect(hit.halt.map((h) => h.criterion_id).sort()).toEqual([COVENANT, VALIDATORS].sort());
     expect(hit.halt[0].predicate).toHaveProperty("op"); // parsed from predicate_json, not a string
-    expect(hit.halt.map((h) => h.policy_id).sort()).toEqual(["gd-0022-risk-thresholds", "gd-0024-class-c-decisions"].sort());
+    expect(hit.halt.map((h) => h.policy_id).sort()).toEqual(
+      ["gd-0022-risk-thresholds", "gd-0024-class-c-decisions"].sort(),
+    );
     expect(hit.mark_conditional).toHaveLength(1);
     expect(hit.mark_conditional[0].criterion_id).toBe(PARTNER);
     expect(hit.unassessed).toHaveLength(0);
     // cert-inferred tripwire is determinately FALSE on an API-only run —
     // recorded as auditable proof, not absence.
-    expect(hit.evaluated_false.map((r) => r.criterion_id)).toEqual(["certification_transferability_computed_by_inference_not_confirmation"]);
+    expect(hit.evaluated_false.map((r) => r.criterion_id)).toEqual([
+      "certification_transferability_computed_by_inference_not_confirmation",
+    ]);
     expect(hit.procedures).toEqual(["brownfield-dd"]);
 
     // The no-evidence run: covenant FALSE (auditable proof), partner UNASSESSED (caller decides)
@@ -771,7 +846,9 @@ describe("getRecordedEvaluation — the gate-impact summary", () => {
     const quiet = getRecordedEvaluation({ runId: quietRun, projectId: quietProject, actor: U1 }, db);
     expect(quiet.halt.map((h) => h.criterion_id)).toEqual([VALIDATORS]);
     expect(quiet.unassessed.map((r) => r.criterion_id)).toEqual([PARTNER]);
-    expect(quiet.evaluated_false.map((r) => r.criterion_id).sort()).toEqual([COVENANT, "certification_transferability_computed_by_inference_not_confirmation"].sort());
+    expect(quiet.evaluated_false.map((r) => r.criterion_id).sort()).toEqual(
+      [COVENANT, "certification_transferability_computed_by_inference_not_confirmation"].sort(),
+    );
   });
 
   test("zero rows in the asked scope → status 'never_evaluated' — never an empty-looking pass (ADR-0049 at read time)", () => {
@@ -797,7 +874,9 @@ describe("getRecordedEvaluation — the gate-impact summary", () => {
     record(projectId, runId);
 
     getRecordedEvaluation({ runId, projectId, procedure: "brownfield-dd", actor: U1 }, db);
-    const reads = db.query("SELECT record_ref FROM data_access_log WHERE table_key = 'kill_criteria_evaluation' AND action = 'read'").all() as Array<{ record_ref: string }>;
+    const reads = db
+      .query("SELECT record_ref FROM data_access_log WHERE table_key = 'kill_criteria_evaluation' AND action = 'read'")
+      .all() as Array<{ record_ref: string }>;
     expect(reads.some((r) => r.record_ref === `${projectId}:${runId}:brownfield-dd`)).toBe(true);
   });
 });
@@ -809,7 +888,9 @@ describe("getRecordedEvaluation — read guards (listVisibleProjects precedent)"
     const runId = insertRun(projectId);
     record(projectId, runId);
 
-    expect(() => getRecordedEvaluation({ runId, projectId, actor: U3 }, db)).toThrow(new RegExp(`'${U3}' is not an active project_member`));
+    expect(() => getRecordedEvaluation({ runId, projectId, actor: U3 }, db)).toThrow(
+      new RegExp(`'${U3}' is not an active project_member`),
+    );
   });
 
   test("an MNPI project rejects a non-insider reader (FR-SEC-06); enrolled → readable", () => {
@@ -820,7 +901,10 @@ describe("getRecordedEvaluation — read guards (listVisibleProjects precedent)"
     record(projectId, runId);
 
     const U4 = "user-004";
-    db.run("INSERT INTO app_user (id, user_id, role, status, password_salt, password_hash, password_iterations, created_at) VALUES (?,?,?,?,?,?,?,?)", [ulid(), U4, "analyst", "active", "salt", "hash", 1, NOW]);
+    db.run(
+      "INSERT INTO app_user (id, user_id, role, status, password_salt, password_hash, password_iterations, created_at) VALUES (?,?,?,?,?,?,?,?)",
+      [ulid(), U4, "analyst", "active", "salt", "hash", 1, NOW],
+    );
     grantMember(projectId, U4); // member but NOT insider
 
     expect(() => getRecordedEvaluation({ runId, projectId, actor: U4 }, db)).toThrow(/insider/);
@@ -830,11 +914,15 @@ describe("getRecordedEvaluation — read guards (listVisibleProjects precedent)"
   test("an unknown run and a cross-project run are rejected", () => {
     const projectId = insertProject();
     grantMember(projectId, U1);
-    expect(() => getRecordedEvaluation({ runId: "01NOSUCHRUN000000002", projectId, actor: U1 }, db)).toThrow(/run.*does not exist.*run-scoped/);
+    expect(() => getRecordedEvaluation({ runId: "01NOSUCHRUN000000002", projectId, actor: U1 }, db)).toThrow(
+      /run.*does not exist.*run-scoped/,
+    );
 
     const otherProject = insertProject();
     const otherRun = insertRun(otherProject);
-    expect(() => getRecordedEvaluation({ runId: otherRun, projectId, actor: U1 }, db)).toThrow(/cannot be read across projects/);
+    expect(() => getRecordedEvaluation({ runId: otherRun, projectId, actor: U1 }, db)).toThrow(
+      /cannot be read across projects/,
+    );
   });
 
   test("an empty actor is rejected — a ledger read without its reader is unauditable", () => {

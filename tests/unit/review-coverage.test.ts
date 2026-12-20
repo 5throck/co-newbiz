@@ -6,13 +6,14 @@
 //     the audit-sample repository,
 // (4) exercises the human_final hooks and the audit-sample KPI end to end.
 // The LLM is ALWAYS mocked; no real provider is ever called.
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 import * as yaml from "js-yaml";
 
 const ROOT = resolve(import.meta.dirname, "..", "..");
-const TEST_DB_PATH = "db/data/test-review-coverage.sqlite";
+const TEST_DB_PATH = testDataPath("test-review-coverage.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
 
@@ -122,7 +123,9 @@ describe("spec-coverage guard (F-3/F-4)", () => {
       const names = defs.map((d) => d.name);
       // THE GUARD: a spec artifact missing from the registry fails the suite.
       for (const name of required) {
-        expect(names, `stage ${stage.id}: spec artifact '${name}' missing from STAGE_ARTIFACT_REGISTRY`).toContain(name);
+        expect(names, `stage ${stage.id}: spec artifact '${name}' missing from STAGE_ARTIFACT_REGISTRY`).toContain(
+          name,
+        );
       }
       // Registry must not invent artifacts the spec does not require either.
       for (const name of names) {
@@ -222,7 +225,15 @@ describe("boundary #2 extension (stage artifacts + audit samples)", () => {
       db,
       now: NOW,
     });
-    insertAuditSample({ reviewStageId: ai2, sampledBy: USER, agreed: true, note: "검표 동의", agentIds: new Set(), db, now: NOW });
+    insertAuditSample({
+      reviewStageId: ai2,
+      sampledBy: USER,
+      agreed: true,
+      note: "검표 동의",
+      agentIds: new Set(),
+      db,
+      now: NOW,
+    });
     const after = ["gate_decision", "approval_chain", "venture_transition_decision", "closure_record"].map(count);
     expect(after).toEqual(before);
   });
@@ -259,15 +270,26 @@ describe("human_final hooks (F-3)", () => {
     const firstView = getArtifactReviewView(artifact, db);
     const firstId = firstView.ai_1st!.id;
     expect(
-      (await nextRequest(`/api/reviews/${firstId}/audit-sample`, { method: "POST", headers: { cookie }, body: '{"agreed":true}' }))
-        .status,
+      (
+        await nextRequest(`/api/reviews/${firstId}/audit-sample`, {
+          method: "POST",
+          headers: { cookie },
+          body: '{"agreed":true}',
+        })
+      ).status,
     ).toBe(400);
     expect(
-      (await nextRequest(`/api/reviews/${ulid()}/audit-sample`, { method: "POST", headers: { cookie }, body: '{"agreed":true}' }))
-        .status,
+      (
+        await nextRequest(`/api/reviews/${ulid()}/audit-sample`, {
+          method: "POST",
+          headers: { cookie },
+          body: '{"agreed":true}',
+        })
+      ).status,
     ).toBe(404);
     expect(
-      (await nextRequest(`/api/reviews/${firstId}/audit-sample`, { method: "POST", headers: { cookie }, body: "{}" })).status,
+      (await nextRequest(`/api/reviews/${firstId}/audit-sample`, { method: "POST", headers: { cookie }, body: "{}" }))
+        .status,
     ).toBe(400);
     // The AI reviewer persona can never be the sampler (boundary #1/#2).
     expect(() =>
@@ -309,11 +331,29 @@ describe("human_final hooks (F-3)", () => {
       });
     const a = mkAi2("functional-coverage");
     const b = mkAi2("technical-coverage");
-    insertAuditSample({ reviewStageId: a, sampledBy: USER, agreed: true, agentIds: new Set(), db, now: "2027-01-15T01:00:00.000Z" });
-    insertAuditSample({ reviewStageId: b, sampledBy: USER, agreed: false, agentIds: new Set(), db, now: "2027-01-15T02:00:00.000Z" });
+    insertAuditSample({
+      reviewStageId: a,
+      sampledBy: USER,
+      agreed: true,
+      agentIds: new Set(),
+      db,
+      now: "2027-01-15T01:00:00.000Z",
+    });
+    insertAuditSample({
+      reviewStageId: b,
+      sampledBy: USER,
+      agreed: false,
+      agentIds: new Set(),
+      db,
+      now: "2027-01-15T02:00:00.000Z",
+    });
     const summary = auditAgreementSummary(db);
     // The suite shares one DB; assert the DELTA this test contributed.
-    const base = db.query("SELECT COUNT(*) AS n, COALESCE(SUM(agreed),0) AS a FROM review_audit_sample WHERE review_stage_id NOT IN (?,?)").get(a, b) as { n: number; a: number };
+    const base = db
+      .query(
+        "SELECT COUNT(*) AS n, COALESCE(SUM(agreed),0) AS a FROM review_audit_sample WHERE review_stage_id NOT IN (?,?)",
+      )
+      .get(a, b) as { n: number; a: number };
     expect(summary.overall.sampled - base.n).toBe(2);
     expect(summary.overall.agreed - base.a).toBe(1);
     const fn = summary.by_domain.find((d) => d.key === "functional-coverage");

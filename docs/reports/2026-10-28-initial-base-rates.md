@@ -4,6 +4,8 @@ Author: risk-officer (methods per quant-methodologist). Status: **proposal**.
 
 These rows are proposals only. They enter the `base_rate` table only when the owner runs
 `bun scripts/co-newbiz/import-base-rates.ts --file data/base-rates/2026-10-28-initial-public.json --actor <app_user id>`.
+
+The input path subsequently moved; see [base-rate path transition](../guides/base-rate-path-transition.md).
 The ADR-0187 D2 thresholds are a separate decision. This file does not set or imply any threshold.
 
 ## Method

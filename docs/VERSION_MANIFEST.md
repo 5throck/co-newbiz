@@ -242,7 +242,7 @@
 | cleanup-completed-md.ts | 1.1.0 | scripts/cleanup-completed-md.ts | fs, path |
 | cleanup-demo-data.ts | 1.0.1 | scripts/co-newbiz/cleanup-demo-data.ts | bun:sqlite, fs, path |
 | clear-pm-approval.ts | 1.0.0 | scripts/clear-pm-approval.ts | fs |
-| committee-deliberation.ts | 1.4.0 | scripts/co-newbiz/committee-deliberation.ts | fs, path |
+| committee-deliberation.ts | 1.4.1 | scripts/co-newbiz/committee-deliberation.ts | fs, path |
 | common.ts | 1.0.0 | scripts/co-newbiz/jobs/collect/common.ts | N/A |
 | compile-tokens.ts | 1.3.0 | scripts/compile-tokens.ts | fs, path |
 | contrast-check.ts | 1.1.0 | scripts/co-newbiz/contrast-check.ts | fs, path |
@@ -310,7 +310,7 @@
 | humanize-contract.test.ts | 2.0.0 | scripts/humanize/tests/humanize-contract.test.ts | bun:test, fs, path, url |
 | hwp-extract.ts | 1.0.0 | scripts/co-newbiz/hwp-extract.ts | child_process, fs, path |
 | i18n-lint.ts | 1.3.1 | scripts/co-newbiz/i18n-lint.ts | fs, path |
-| import-base-rates.ts | 1.0.0 | scripts/co-newbiz/import-base-rates.ts | fs |
+| import-base-rates.ts | 1.1.0 | scripts/co-newbiz/import-base-rates.ts | fs, path |
 | import-benchmark-cases.ts | 1.0.0 | scripts/co-newbiz/import-benchmark-cases.ts | fs |
 | index.ts | 1.4.0 | scripts/co-newbiz/jobs/index.ts | N/A |
 | inventory.ts | 1.0.0 | scripts/eval/inventory.ts | fs, js-yaml, path, zod |

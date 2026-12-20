@@ -5,12 +5,13 @@
  * route is viewer-gated. One representative route per group, payloads chosen to
  * stop right after the role check (404/400), so no heavy fixtures are needed.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 const PROJECT_ROOT = join(import.meta.dirname, "../..");
-const TEST_DB_PATH = join(PROJECT_ROOT, "db/data/test-admin-business-targets-groups.sqlite");
+const TEST_DB_PATH = testDataPath("test-admin-business-targets-groups.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
@@ -41,7 +42,11 @@ let viewerCookie: string;
 let groupId = "";
 
 beforeAll(async () => {
-  for (const [userId, role] of [["root", "admin"], ["alice", "analyst"], ["bob", "viewer"]] as const) {
+  for (const [userId, role] of [
+    ["root", "admin"],
+    ["alice", "analyst"],
+    ["bob", "viewer"],
+  ] as const) {
     await createUser(db, { userId, role, password: PASSWORDS[userId], createdBy: "test", now: NOW });
     approveUser(db, { userId, approvedBy: "test", now: NOW });
   }
@@ -64,7 +69,10 @@ afterAll(async () => {
 });
 
 async function errCode(res: Response): Promise<string | undefined> {
-  const body = (await res.clone().json().catch(() => null)) as { error?: { code?: string } } | null;
+  const body = (await res
+    .clone()
+    .json()
+    .catch(() => null)) as { error?: { code?: string } } | null;
   return body?.error?.code;
 }
 const get = (path: string, cookie: string) => req(path, { headers: { cookie } });
@@ -72,7 +80,9 @@ const get = (path: string, cookie: string) => req(path, { headers: { cookie } })
 describe("ADR-0146 / ADR-0191 group reads are closed to admin", () => {
   test("setup: analyst creates a group with a member", async () => {
     const res = await req("/api/our-company/groups", {
-      method: "POST", headers: { cookie: analystCookie }, body: JSON.stringify({ name: "G1" }),
+      method: "POST",
+      headers: { cookie: analystCookie },
+      body: JSON.stringify({ name: "G1" }),
     });
     expect(res.status).toBe(201);
     groupId = ((await res.json()) as { data: { id: string } }).data.id;

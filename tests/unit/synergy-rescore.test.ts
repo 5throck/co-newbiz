@@ -3,12 +3,13 @@
 // coverage factor (current scheme), appends a NEW version (append-only), and
 // follows the rerun rule for the opportunity recommendation: a changed score
 // invalidates the person's confirmation, the same score keeps it.
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { readFileSync } from "node:fs";
 import { ulid } from "../../db/lib/ulid.ts";
 
-const TEST_DB_PATH = "db/data/test-synergy-rescore.sqlite";
+const TEST_DB_PATH = testDataPath("test-synergy-rescore.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 // Hermetic: the rescore rerun must not dial the real LLM from the dev .env —
 // with `bun test --isolate` this file runs in a fresh env and the rerun made

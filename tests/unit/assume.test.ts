@@ -7,10 +7,11 @@
  * command's business function directly rather than spawning the CLI.
  */
 
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 
-const TEST_DB_PATH = "db/data/test-assume-cli.sqlite";
+const TEST_DB_PATH = testDataPath("test-assume-cli.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
@@ -98,7 +99,9 @@ test("kind='assumed' without rationale is refused before the DB (FR-DATA-07)", (
     expect((err as AssumptionValidationError).code).toBe("rationale_required");
     expect((err as Error).message).toMatch(/rationale/);
   }
-  expect(db.query("SELECT COUNT(*) AS n FROM assumption WHERE assumption_key = 'test.churn'").get()).toMatchObject({ n: 0 });
+  expect(db.query("SELECT COUNT(*) AS n FROM assumption WHERE assumption_key = 'test.churn'").get()).toMatchObject({
+    n: 0,
+  });
 });
 
 test("invalid kind / non-finite value / missing as_of are refused as invalid_request", () => {

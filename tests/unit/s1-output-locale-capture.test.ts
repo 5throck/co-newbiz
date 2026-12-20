@@ -1,12 +1,13 @@
 // S1 analysis create / queued dependent / rerun capture the requester's
 // resolved output locale into market_sizing_analysis.output_locale at request
 // time (ADR-0230 §4.2, design 2026-12-16-llm-output-locale §4.2).
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { describe, expect, test, beforeAll, afterAll } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 const PROJECT_ROOT = join(import.meta.dirname, "../..");
-const TEST_DB_PATH = join(PROJECT_ROOT, "db/data/test-s1-output-locale-capture.sqlite");
+const TEST_DB_PATH = testDataPath("test-s1-output-locale-capture.sqlite");
 const PREV_DB = process.env.CO_NEWBIZ_DB_PATH;
 const PREV_PROVIDER = process.env.CO_NEWBIZ_LLM_PROVIDER;
 const PREV_API_KEY = process.env.CO_NEWBIZ_LLM_API_KEY;

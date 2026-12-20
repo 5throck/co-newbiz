@@ -4,6 +4,7 @@
  * integration (no double count), duplicate guard, meta round trip, route partial saves, viewer
  * masking, audit without salary values, PII scrub. Temp DB, no LLM, nothing exercised in a browser.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, describe, beforeAll } from "bun:test";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -11,7 +12,7 @@ import { join } from "node:path";
 import type { StaffingPlanEntry } from "../../app/web-next/lib/staffing-plan.ts";
 
 const ROOT = join(import.meta.dirname, "../..");
-const TEST_DB_PATH = join(ROOT, "db/data/test-staffing-plan.sqlite");
+const TEST_DB_PATH = testDataPath("test-staffing-plan.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 process.env.CO_NEWBIZ_LLM_PROVIDER = "none";
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);

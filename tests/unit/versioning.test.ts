@@ -5,11 +5,12 @@
  * verification item 13), and the diffRuns added/removed/changed bridge.
  */
 
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { createHash } from "node:crypto";
 
-const TEST_DB_PATH = "db/data/test-versioning.sqlite";
+const TEST_DB_PATH = testDataPath("test-versioning.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
@@ -57,13 +58,14 @@ afterAll(async () => {
 });
 
 function inputsOf(runId: string): Record<string, number> {
-  const rows = db
-    .query("SELECT assumption_key, value FROM run_input WHERE run_id = ?")
-    .all(runId) as { assumption_key: string; value: number }[];
+  const rows = db.query("SELECT assumption_key, value FROM run_input WHERE run_id = ?").all(runId) as {
+    assumption_key: string;
+    value: number;
+  }[];
   return Object.fromEntries(rows.map((r) => [r.assumption_key, r.value]));
 }
 
-test("a project's first run starts from an empty input set; the empty set hashes as sha256(\"\")", () => {
+test('a project\'s first run starts from an empty input set; the empty set hashes as sha256("")', () => {
   const run = createRun(db, { projectId: pE, label: "first", createdBy: "alice", overrides: { x: 1 }, now: T1 });
   expect(run.from_run_id).toBeNull();
   expect(run.input_count).toBe(1);
@@ -128,7 +130,14 @@ test("same inputs produce the same input_hash regardless of label, time, creator
     now: T9,
   });
   expect(r2.input_hash).toBe(r1.input_hash);
-  expect(r1.input_hash).toBe(hashInputs(new Map([["x", 0.1], ["y", 2]])));
+  expect(r1.input_hash).toBe(
+    hashInputs(
+      new Map([
+        ["x", 0.1],
+        ["y", 2],
+      ]),
+    ),
+  );
   expect(r1.input_hash).toMatch(/^[0-9a-f]{64}$/);
 });
 
@@ -161,7 +170,13 @@ test("diffRuns reports changed / added / removed with both input hashes", () => 
   // v1 createRun can only add or override keys, so a removal fixture is
   // constructed directly: diffRuns is a pure function over run_input reads
   // and must report a dropped key as removed.
-  const pruned = createRun(db, { projectId: pDiff, label: "pruned", createdBy: "alice", fromRunId: next.run_id, now: T3 });
+  const pruned = createRun(db, {
+    projectId: pDiff,
+    label: "pruned",
+    createdBy: "alice",
+    fromRunId: next.run_id,
+    now: T3,
+  });
   db.run("DELETE FROM run_input WHERE run_id = ? AND assumption_key = 'a'", [pruned.run_id]);
   const b2 = diffRuns(db, next.run_id, pruned.run_id);
   expect(b2.changed).toEqual([]);
@@ -171,14 +186,16 @@ test("diffRuns reports changed / added / removed with both input hashes", () => 
 
 test("a cross-project from_run_id is refused, not silently merged", () => {
   const foreign = createRun(db, { projectId: pB, label: "foreign", createdBy: "alice", overrides: { z: 9 }, now: T1 });
-  expect(() => createRun(db, { projectId: pA, label: "bad", createdBy: "alice", fromRunId: foreign.run_id, now: T2 })).toThrow(
-    /different project/,
-  );
+  expect(() =>
+    createRun(db, { projectId: pA, label: "bad", createdBy: "alice", fromRunId: foreign.run_id, now: T2 }),
+  ).toThrow(/different project/);
 });
 
 test("an unknown project or from_run_id fails loudly", () => {
   expect(() => createRun(db, { projectId: "no-such-project", label: "x", createdBy: "alice" })).toThrow(/not found/);
-  expect(() => createRun(db, { projectId: pA, label: "x", createdBy: "alice", fromRunId: "no-such-run" })).toThrow(/does not exist/);
+  expect(() => createRun(db, { projectId: pA, label: "x", createdBy: "alice", fromRunId: "no-such-run" })).toThrow(
+    /does not exist/,
+  );
 });
 
 test("diffRuns on a missing run throws", () => {

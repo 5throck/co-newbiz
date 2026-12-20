@@ -2,6 +2,7 @@
 // ADR-0187 P3 (finding H8): the stable engine blocker keys - registry integrity, ko/en
 // i18n parity (processBlockers.*), label round-trip, the flow.spec `blockers:` declaration
 // and the capability-register lead (D5) that rides on the same change.
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { afterAll, describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { load as parseYaml } from "js-yaml";
@@ -15,7 +16,7 @@ import {
 } from "../../app/web-next/lib/process-blocker-keys.ts";
 import { STAGES } from "../../app/web-next/lib/process-flow.ts";
 
-const TEST_DB_PATH = "db/data/test-process-blocker-keys.sqlite";
+const TEST_DB_PATH = testDataPath("test-process-blocker-keys.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
 const { resetDb, getDb } = await import("../../db/client.ts");

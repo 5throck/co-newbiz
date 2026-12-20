@@ -9,11 +9,12 @@
  * collection switch OFF; the confirmation audit re-derives basis, date and series from the cited month (and the ECOS month with no
  * KOFIA data stays ecos_interpolated); apply-all exclusions are unchanged.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
-const TEST_DB_PATH = "db/data/test-wacc-kofia-spread.sqlite";
+const TEST_DB_PATH = testDataPath("test-wacc-kofia-spread.sqlite");
 const ENV_ORIGINALS: Record<string, string | undefined> = {
   CO_NEWBIZ_DB_PATH: process.env.CO_NEWBIZ_DB_PATH,
   CO_NEWBIZ_KOFIA_COLLECT: process.env.CO_NEWBIZ_KOFIA_COLLECT,

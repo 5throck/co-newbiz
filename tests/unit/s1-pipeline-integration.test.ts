@@ -4,13 +4,14 @@
  * composition gate F=P block / F≠P degraded, failure store, reference conflict
  * waiver, domestic KR-only country row, national_uniform.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe, mock } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { proseKo, proseListKo, summaryKo, pendingKo } from "./helpers/prose-render.ts";
 import { join } from "node:path";
 
 const ROOT = join(import.meta.dirname, "../..");
-const TEST_DB_PATH = join(ROOT, "db/data/test-s1-pipeline-integration.sqlite");
+const TEST_DB_PATH = testDataPath("test-s1-pipeline-integration.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 process.env.CO_NEWBIZ_QUEUE_NO_SPAWN = "1";
 const ENV_KEYS = [

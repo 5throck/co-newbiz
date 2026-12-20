@@ -9,10 +9,11 @@
  * auto-seeding, and proxy-chain conversion with the chain's compounded band.
  */
 
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 
-const TEST_DB_PATH = "db/data/test-calibrate-convert.sqlite";
+const TEST_DB_PATH = testDataPath("test-calibrate-convert.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
@@ -37,29 +38,50 @@ function seedPeriod(periodKey: string): string {
   const [y, m] = periodKey.split("-").map(Number);
   const startDate = `${periodKey}-01`;
   const endDate = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
-  const found = db
-    .query("SELECT id FROM md_period WHERE period_type='month' AND start_date=?")
-    .get(startDate) as { id: string } | undefined;
+  const found = db.query("SELECT id FROM md_period WHERE period_type='month' AND start_date=?").get(startDate) as
+    | { id: string }
+    | undefined;
   if (found) return found.id;
   const id = ulid();
-  db.run("INSERT INTO md_period (id, period_type, start_date, end_date, fiscal_year, created_at) VALUES (?,?,?,?,?,?)",
-    [id, "month", startDate, endDate, y, NOW]);
+  db.run(
+    "INSERT INTO md_period (id, period_type, start_date, end_date, fiscal_year, created_at) VALUES (?,?,?,?,?,?)",
+    [id, "month", startDate, endDate, y, NOW],
+  );
   return id;
 }
 
 beforeAll(() => {
   fromIndustryId = ulid();
   toIndustryId = ulid();
-  db.run("INSERT INTO md_industry (id, ksic_code, name_ko, name_en, created_at) VALUES (?,?,?,?,?)",
-    [fromIndustryId, "10001", "원료 산업", "Upstream", NOW]);
-  db.run("INSERT INTO md_industry (id, ksic_code, name_ko, name_en, created_at) VALUES (?,?,?,?,?)",
-    [toIndustryId, "10002", "완제품 산업", "Downstream", NOW]);
+  db.run("INSERT INTO md_industry (id, ksic_code, name_ko, name_en, created_at) VALUES (?,?,?,?,?)", [
+    fromIndustryId,
+    "10001",
+    "원료 산업",
+    "Upstream",
+    NOW,
+  ]);
+  db.run("INSERT INTO md_industry (id, ksic_code, name_ko, name_en, created_at) VALUES (?,?,?,?,?)", [
+    toIndustryId,
+    "10002",
+    "완제품 산업",
+    "Downstream",
+    NOW,
+  ]);
   const unitId = ulid();
-  db.run("INSERT INTO md_unit (id, code, dimension, si_coefficient, created_at) VALUES (?,?,?,?,?)",
-    [unitId, "index", "index", 1, NOW]);
+  db.run("INSERT INTO md_unit (id, code, dimension, si_coefficient, created_at) VALUES (?,?,?,?,?)", [
+    unitId,
+    "index",
+    "index",
+    1,
+    NOW,
+  ]);
   const sourceId = ulid();
-  db.run("INSERT INTO md_source (id, code, reliability_grade, created_at) VALUES (?,?,?,?)",
-    [sourceId, "test", "A", NOW]);
+  db.run("INSERT INTO md_source (id, code, reliability_grade, created_at) VALUES (?,?,?,?)", [
+    sourceId,
+    "test",
+    "A",
+    NOW,
+  ]);
 
   // 24 months: from = 100 + i, to = 3 × from (perfectly linear)
   const year = 2025;
@@ -70,10 +92,14 @@ beforeAll(() => {
     const mm2 = m <= 12 ? mm : String(m - 12).padStart(2, "0");
     const yy2 = m <= 12 ? year : year + 1;
     const periodKey = `${yy}-${mm2}`;
-    void mm; void yy;
+    void mm;
+    void yy;
     const periodId = seedPeriod(`${yy2}-${mm2}`);
     const fromVal = 100 + i;
-    for (const [seriesId, value] of [[fromSeries, fromVal], [toSeries, 3 * fromVal]] as const) {
+    for (const [seriesId, value] of [
+      [fromSeries, fromVal],
+      [toSeries, 3 * fromVal],
+    ] as const) {
       db.run(
         `INSERT INTO fact_market_observation (series_id, period_id, revision_no, value, unit_id, source_id, content_hash, fetched_at)
          VALUES (?,?,?,?,?,?,?,?)`,
@@ -129,32 +155,54 @@ describe("convert (Wave A2)", () => {
 describe("calibrate (Wave A2)", () => {
   test("perfect linear series → beta≈3, R²≈1, grade B; recalibration replaces the hop", async () => {
     const r = await runCalibrate({
-      fromIndustryId, toIndustryId, fromSeriesId: fromSeries, toSeriesId: toSeries,
-      periodFrom: "2025-01", periodTo: "2026-12",
+      fromIndustryId,
+      toIndustryId,
+      fromSeriesId: fromSeries,
+      toSeriesId: toSeries,
+      periodFrom: "2025-01",
+      periodTo: "2026-12",
     });
     expect(r.beta).toBeCloseTo(3, 3);
     expect(r.r2).toBeGreaterThan(0.999);
     expect(r.grade).toBe("B");
-    const linkCount = (db
-      .query("SELECT COUNT(*) c FROM proxy_link WHERE from_industry_id=? AND to_industry_id=? AND hop_type='statistical'")
-      .get(fromIndustryId, toIndustryId) as { c: number }).c;
+    const linkCount = (
+      db
+        .query(
+          "SELECT COUNT(*) c FROM proxy_link WHERE from_industry_id=? AND to_industry_id=? AND hop_type='statistical'",
+        )
+        .get(fromIndustryId, toIndustryId) as { c: number }
+    ).c;
     expect(linkCount).toBe(1);
 
     // Recalibration replaces, not accumulates.
     await runCalibrate({
-      fromIndustryId, toIndustryId, fromSeriesId: fromSeries, toSeriesId: toSeries,
-      periodFrom: "2025-01", periodTo: "2026-12",
+      fromIndustryId,
+      toIndustryId,
+      fromSeriesId: fromSeries,
+      toSeriesId: toSeries,
+      periodFrom: "2025-01",
+      periodTo: "2026-12",
     });
-    const after = (db
-      .query("SELECT COUNT(*) c FROM proxy_link WHERE from_industry_id=? AND to_industry_id=? AND hop_type='statistical'")
-      .get(fromIndustryId, toIndustryId) as { c: number }).c;
+    const after = (
+      db
+        .query(
+          "SELECT COUNT(*) c FROM proxy_link WHERE from_industry_id=? AND to_industry_id=? AND hop_type='statistical'",
+        )
+        .get(fromIndustryId, toIndustryId) as { c: number }
+    ).c;
     expect(after).toBe(1);
   });
 
   test("insufficient history fails with a clear message (never a silent calibration)", async () => {
-    await expect(runCalibrate({
-      fromIndustryId, toIndustryId, fromSeriesId: fromSeries, toSeriesId: toSeries,
-      periodFrom: "2030-01", periodTo: "2030-12",
-    })).rejects.toThrow(/need >= 8 aligned observations/);
+    await expect(
+      runCalibrate({
+        fromIndustryId,
+        toIndustryId,
+        fromSeriesId: fromSeries,
+        toSeriesId: toSeries,
+        periodFrom: "2030-01",
+        periodTo: "2030-12",
+      }),
+    ).rejects.toThrow(/need >= 8 aligned observations/);
   });
 });

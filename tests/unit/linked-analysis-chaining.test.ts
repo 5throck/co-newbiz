@@ -18,10 +18,11 @@
  * pipeline completion path is typechecked + manually verified.
  */
 
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 
-const TEST_DB_PATH = "db/data/test-linked-analysis-chaining.sqlite";
+const TEST_DB_PATH = testDataPath("test-linked-analysis-chaining.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 // Test seam — observe claim/cancel state transitions without spawning real pipelines.
 process.env.CO_NEWBIZ_QUEUE_NO_SPAWN = "1";

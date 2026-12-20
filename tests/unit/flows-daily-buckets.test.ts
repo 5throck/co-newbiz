@@ -4,7 +4,8 @@ import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
-const TEST_DB_PATH = join(import.meta.dirname, "../..", "db/data/test-flows-daily.sqlite");
+import { testDataPath } from "../helpers/test-data-path.ts";
+const TEST_DB_PATH = testDataPath("test-flows-daily.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
 
@@ -39,13 +40,20 @@ async function daily(qs = "") {
   const r = await nextRequest(`/api/flows/runs${qs}`, { headers: { cookie } });
   return (await r.json()).data.summary.daily as Array<{ day: string; ok: number; failed: number; costUsd: number }>;
 }
-const dayOf = (back: number) => { const d = new Date(); d.setDate(d.getDate() - back); return localDayKey(d); };
+const dayOf = (back: number) => {
+  const d = new Date();
+  d.setDate(d.getDate() - back);
+  return localDayKey(d);
+};
 
 beforeAll(async () => {
   await createUser(db, { userId: "alice", role: "analyst", password: "pw-alice-12345", createdBy: "test", now: NOW });
   approveUser(db, { userId: "alice", approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0");
-  const res = await nextRequest("/api/auth/login", { method: "POST", body: JSON.stringify({ userId: "alice", password: "pw-alice-12345" }) });
+  const res = await nextRequest("/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ userId: "alice", password: "pw-alice-12345" }),
+  });
   cookie = (res.headers.getSetCookie()[0] ?? "").split(";")[0];
   // today: 3 ok + 1 failed; 2 days ago: 1 ok; 10 days ago: 2 failed; dry-run today excluded.
   for (let i = 0; i < 3; i++) seed(noon(0), 1, 0.5);
@@ -62,7 +70,8 @@ afterAll(() => {
 
 describe("summary.daily", () => {
   test("whole summary is unchanged by limit/before", async () => {
-    const get = async (qs: string) => (await (await nextRequest(`/api/flows/runs${qs}`, { headers: { cookie } })).json()).data.summary;
+    const get = async (qs: string) =>
+      (await (await nextRequest(`/api/flows/runs${qs}`, { headers: { cookie } })).json()).data.summary;
     const base = await get("?window=30d");
     expect(base.calls).toBe(7);
     expect(await get("?window=30d&limit=1")).toEqual(base);
@@ -97,6 +106,11 @@ describe("summary.daily", () => {
     expect(await daily(`?window=7d&limit=1&before=${encodeURIComponent(noon(1))}`)).toEqual(base);
   });
   test("windowDays is continuous across month boundaries", () => {
-    expect(windowDays(new Date(2026, 9, 30, 8), new Date(2026, 10, 2, 9))).toEqual(["2026-10-30", "2026-10-31", "2026-11-01", "2026-11-02"]);
+    expect(windowDays(new Date(2026, 9, 30, 8), new Date(2026, 10, 2, 9))).toEqual([
+      "2026-10-30",
+      "2026-10-31",
+      "2026-11-01",
+      "2026-11-02",
+    ]);
   });
 });

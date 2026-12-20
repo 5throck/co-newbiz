@@ -10,12 +10,13 @@
  * (newest ACTIVE run per opportunity, banner only when it is paused) and the
  * carrier key (entity_id) the banner is stored under.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { ulid } from "../../db/lib/ulid.ts";
 
-const TEST_DB_PATH = "db/data/test-deals-paused-batch.sqlite";
+const TEST_DB_PATH = testDataPath("test-deals-paused-batch.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 const { resetDb, getDb } = await import("../../db/client.ts");
 const { runMigrations } = await import("../../db/migrate.ts");

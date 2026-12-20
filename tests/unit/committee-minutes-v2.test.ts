@@ -17,12 +17,13 @@
  *
  * LLM access is the injected seam (callTurn / `call`) — no network.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 const PROJECT_ROOT = join(import.meta.dirname, "../..");
-const TEST_DB_PATH = join(PROJECT_ROOT, "db/data/test-committee-minutes-v2.sqlite");
+const TEST_DB_PATH = testDataPath("test-committee-minutes-v2.sqlite");
 const PREV_PROVIDER = process.env.CO_NEWBIZ_LLM_PROVIDER;
 const PREV_DB = process.env.CO_NEWBIZ_DB_PATH;
 const PREV_ENGINE = process.env.CO_NEWBIZ_COMMITTEE_ENGINE;

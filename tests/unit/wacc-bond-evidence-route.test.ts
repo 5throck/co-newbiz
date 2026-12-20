@@ -7,11 +7,12 @@
  * KRW millions, latest price yield, KOGL attribution), graceful 'unavailable' while the key is not yet registered (HTTP 200),
  * and that the evidence never reaches GET .../wacc/suggestions or apply-all.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
-const TEST_DB_PATH = "db/data/test-wacc-bond-evidence-route.sqlite";
+const TEST_DB_PATH = testDataPath("test-wacc-bond-evidence-route.sqlite");
 const ENV_ORIGINALS: Record<string, string | undefined> = {
   CO_NEWBIZ_DB_PATH: process.env.CO_NEWBIZ_DB_PATH,
   DATA_GO_KR_API_KEY: process.env.DATA_GO_KR_API_KEY,

@@ -11,13 +11,14 @@
  * shape so any future drift from Decision 1 fails loudly.
  */
 
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { resetDb, getDb, type getDb as GetDb } from "../../db/client.ts";
 import { runMigrations } from "../../db/migrate.ts";
 import { ulid } from "../../db/lib/ulid.ts";
 
-const TEST_DB_PATH = "db/data/test-migration-0012.sqlite";
+const TEST_DB_PATH = testDataPath("test-migration-0012.sqlite");
 const NOW = "2026-08-22T10:00:00Z";
 
 type Db = ReturnType<typeof GetDb>;
@@ -27,8 +28,18 @@ let docId: string;
 
 /** Decision 1's column set, in declaration order — the shape contract. */
 const RAG_RULE_COLUMNS = [
-  "id", "rule_key", "version", "stage_gate", "dimension", "grade",
-  "condition_expr", "priority", "enabled", "policy_id", "thresholds_source", "created_at",
+  "id",
+  "rule_key",
+  "version",
+  "stage_gate",
+  "dimension",
+  "grade",
+  "condition_expr",
+  "priority",
+  "enabled",
+  "policy_id",
+  "thresholds_source",
+  "created_at",
 ] as const;
 
 function insertProject(): string {
@@ -41,12 +52,38 @@ function insertGovernanceDoc(): string {
   const id = ulid();
   db.run(
     "INSERT INTO governance_doc (id, layer, key, title, version, enforceability, owner_agent, doc_path, effective_from) VALUES (?,?,?,?,?,?,?,?,?)",
-    [id, "policy", "neb-policy", "Group New-Business Review Policy", "v1.0", "mandatory", "process-governance-manager", "policies/group/neb-policy.md", NOW],
+    [
+      id,
+      "policy",
+      "neb-policy",
+      "Group New-Business Review Policy",
+      "v1.0",
+      "mandatory",
+      "process-governance-manager",
+      "policies/group/neb-policy.md",
+      NOW,
+    ],
   );
   return id;
 }
 
-type RuleOverrides = Partial<Record<"id" | "rule_key" | "version" | "stage_gate" | "dimension" | "grade" | "condition_expr" | "priority" | "enabled" | "policy_id" | "thresholds_source" | "created_at", unknown>>;
+type RuleOverrides = Partial<
+  Record<
+    | "id"
+    | "rule_key"
+    | "version"
+    | "stage_gate"
+    | "dimension"
+    | "grade"
+    | "condition_expr"
+    | "priority"
+    | "enabled"
+    | "policy_id"
+    | "thresholds_source"
+    | "created_at",
+    unknown
+  >
+>;
 
 function insertRule(overrides: RuleOverrides = {}): void {
   const cols: string[] = [];
@@ -66,10 +103,7 @@ function insertRule(overrides: RuleOverrides = {}): void {
     cols.push(k);
     vals.push(v);
   }
-  db.run(
-    `INSERT INTO rag_rule (${cols.join(", ")}) VALUES (${cols.map(() => "?").join(", ")})`,
-    vals as never[],
-  );
+  db.run(`INSERT INTO rag_rule (${cols.join(", ")}) VALUES (${cols.map(() => "?").join(", ")})`, vals as never[]);
 }
 
 function insertEvidenceVar(varKey: string, overrides: Record<string, unknown> = {}): void {
@@ -120,9 +154,17 @@ describe("certification transferability columns", () => {
   test("all five columns exist with the Decision-1 types", () => {
     const byName = new Map(tableColumns("certification").map((c) => [c.name, c]));
     expect([...byName.keys()]).toEqual([
-      "id", "project_id", "name", "agency", "statutory_days", "status",
-      "transferability_basis", "transferable_on_coc", "transferability_evidence_ref",
-      "load_bearing", "confirmed_at",
+      "id",
+      "project_id",
+      "name",
+      "agency",
+      "statutory_days",
+      "status",
+      "transferability_basis",
+      "transferable_on_coc",
+      "transferability_evidence_ref",
+      "load_bearing",
+      "confirmed_at",
     ]);
     expect(byName.get("transferability_basis")).toMatchObject({ type: "TEXT" });
     expect(byName.get("transferable_on_coc")).toMatchObject({ type: "TEXT" });
@@ -134,7 +176,10 @@ describe("certification transferability columns", () => {
   test("a pre-existing-shape insert (no new columns named) backfills load_bearing = 0", () => {
     const id = ulid();
     db.run("INSERT INTO certification (id, project_id, name) VALUES (?,?,?)", [id, projectId, "ISO 9001"]);
-    const row = db.query("SELECT load_bearing, transferability_basis FROM certification WHERE id = ?").get(id) as { load_bearing: number; transferability_basis: string | null };
+    const row = db.query("SELECT load_bearing, transferability_basis FROM certification WHERE id = ?").get(id) as {
+      load_bearing: number;
+      transferability_basis: string | null;
+    };
     expect(row.load_bearing).toBe(0);
     expect(row.transferability_basis).toBeNull();
   });
@@ -145,17 +190,38 @@ describe("certification transferability columns", () => {
     // write layer (PR-3, non-negotiable boundary #5) — layering under test.
     for (const basis of ["verified", "inferred"]) {
       const id = ulid();
-      db.run("INSERT INTO certification (id, project_id, name, transferability_basis) VALUES (?,?,?,?)", [id, projectId, "Cert-" + basis, basis]);
-      expect((db.query("SELECT transferability_basis FROM certification WHERE id = ?").get(id) as { transferability_basis: string }).transferability_basis).toBe(basis);
+      db.run("INSERT INTO certification (id, project_id, name, transferability_basis) VALUES (?,?,?,?)", [
+        id,
+        projectId,
+        "Cert-" + basis,
+        basis,
+      ]);
+      expect(
+        (
+          db.query("SELECT transferability_basis FROM certification WHERE id = ?").get(id) as {
+            transferability_basis: string;
+          }
+        ).transferability_basis,
+      ).toBe(basis);
     }
     expect(() =>
-      db.run("INSERT INTO certification (id, project_id, name, transferability_basis) VALUES (?,?,?,?)", [ulid(), projectId, "Cert-bad", "guessed"]),
+      db.run("INSERT INTO certification (id, project_id, name, transferability_basis) VALUES (?,?,?,?)", [
+        ulid(),
+        projectId,
+        "Cert-bad",
+        "guessed",
+      ]),
     ).toThrow(/CHECK constraint failed/);
   });
 
   test("load_bearing rejects values outside {0,1}", () => {
     expect(() =>
-      db.run("INSERT INTO certification (id, project_id, name, load_bearing) VALUES (?,?,?,?)", [ulid(), projectId, "Cert-lb", 2]),
+      db.run("INSERT INTO certification (id, project_id, name, load_bearing) VALUES (?,?,?,?)", [
+        ulid(),
+        projectId,
+        "Cert-lb",
+        2,
+      ]),
     ).toThrow(/CHECK constraint failed/);
   });
 });
@@ -172,13 +238,18 @@ describe("rag_rule enabled-gating CHECK", () => {
   test("omitting enabled defaults to 0 (old table defaulted to 1 — the flip is the point)", () => {
     const id = ulid();
     insertRule({ id });
-    const row = db.query("SELECT enabled, version FROM rag_rule WHERE id = ?").get(id) as { enabled: number; version: number };
+    const row = db.query("SELECT enabled, version FROM rag_rule WHERE id = ?").get(id) as {
+      enabled: number;
+      version: number;
+    };
     expect(row.enabled).toBe(0);
     expect(row.version).toBe(1);
   });
 
   test("enabled=1 with NULL policy_id is rejected", () => {
-    expect(() => insertRule({ enabled: 1, thresholds_source: "rag-framework.md §5" })).toThrow(/CHECK constraint failed/);
+    expect(() => insertRule({ enabled: 1, thresholds_source: "rag-framework.md §5" })).toThrow(
+      /CHECK constraint failed/,
+    );
   });
 
   test("enabled=1 with NULL thresholds_source is rejected", () => {
@@ -218,9 +289,9 @@ describe("rag_rule UNIQUE(rule_key, version)", () => {
 
 describe("foreign keys", () => {
   test("rag_rule.policy_id must reference an existing governance_doc", () => {
-    expect(() =>
-      insertRule({ enabled: 1, policy_id: "01NOSUCHGOVERNANCEDOC", thresholds_source: "x" }),
-    ).toThrow(/FOREIGN KEY constraint failed/);
+    expect(() => insertRule({ enabled: 1, policy_id: "01NOSUCHGOVERNANCEDOC", thresholds_source: "x" })).toThrow(
+      /FOREIGN KEY constraint failed/,
+    );
   });
 
   test("rag_rule_variable rejects an unknown var_key and an unknown rule_id; a valid pair inserts", () => {

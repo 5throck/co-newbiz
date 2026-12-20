@@ -9,12 +9,13 @@
  * values; omission is universally accepted), while anthropic/gemini bodies keep
  * it. Every provider call is a mocked fetch; no real provider is ever contacted.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { describe, test, expect, beforeEach, afterEach, afterAll } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { z } from "zod";
 
 // The ledger writes go to an isolated, migrated DB — never the dev database.
-const TEST_DB_PATH = "db/data/test-llm-token-param.sqlite";
+const TEST_DB_PATH = testDataPath("test-llm-token-param.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 for (const x of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + x)) rmSync(TEST_DB_PATH + x);
 const { resetDb } = await import("../../db/client.ts");

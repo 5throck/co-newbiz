@@ -28,13 +28,14 @@
  *   (e) idempotence.
  */
 
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { resetDb, getDb, type getDb as GetDb } from "../../db/client.ts";
 import { runMigrations } from "../../db/migrate.ts";
 
-const TEST_DB_PATH = "db/data/test-migration-0022.sqlite";
+const TEST_DB_PATH = testDataPath("test-migration-0022.sqlite");
 const MIGRATIONS_DIR = join(import.meta.dirname, "../../db/migrations");
 const EFFECTIVE_FROM = "2026-08-23T00:00:00Z";
 
@@ -128,7 +129,9 @@ interface RuleRow {
 
 function ruleRow(ruleKey: string): RuleRow {
   return db
-    .query("SELECT id, rule_key, dimension, grade, enabled, policy_id, thresholds_source FROM rag_rule WHERE rule_key = ?")
+    .query(
+      "SELECT id, rule_key, dimension, grade, enabled, policy_id, thresholds_source FROM rag_rule WHERE rule_key = ?",
+    )
     .get(ruleKey) as never;
 }
 
@@ -168,17 +171,23 @@ describe("governance_doc seeds — the records anchor the rules they authorize",
   test("exactly three rows land, each field verbatim — the doc of record IS the decision record file", () => {
     // 0025 later adds gd-0024-class-c-decisions — scope this assertion to
     // THIS migration's own seeds (the verbatim contract is per-seed).
-    expect((db.query("SELECT COUNT(*) AS c FROM governance_doc WHERE id LIKE 'gd-0022-%'").get() as { c: number }).c).toBe(3);
+    expect(
+      (db.query("SELECT COUNT(*) AS c FROM governance_doc WHERE id LIKE 'gd-0022-%'").get() as { c: number }).c,
+    ).toBe(3);
     for (const expected of GOVERNANCE_DOCS) {
       const row = db
-        .query("SELECT id, layer, key, title, version, enforceability, owner_agent, doc_path, effective_from FROM governance_doc WHERE id = ?")
+        .query(
+          "SELECT id, layer, key, title, version, enforceability, owner_agent, doc_path, effective_from FROM governance_doc WHERE id = ?",
+        )
         .get(expected.id) as never;
       expect(row, expected.id).toEqual({ ...expected });
     }
   });
 
   test("the (layer, key) uniqueness index discipline holds — three distinct keys", () => {
-    const keys = (db.query("SELECT key FROM governance_doc WHERE id LIKE 'gd-0022-%' ORDER BY key").all() as { key: string }[]).map((r) => r.key);
+    const keys = (
+      db.query("SELECT key FROM governance_doc WHERE id LIKE 'gd-0022-%' ORDER BY key").all() as { key: string }[]
+    ).map((r) => r.key);
     expect(keys).toEqual(["market-thresholds", "risk-thresholds", "technical-execution-thresholds"]);
   });
 });
@@ -244,17 +253,24 @@ describe("rag_rule activation — the records' values, character for character",
 describe("green cap guard", () => {
   test("GREEN CAP GUARD (Decision 9 / D-M-MKT-11.2): no enabled rule of grade green exists in market/technical_execution/risk — enabling one requires the calibration exercise first (ADR-0049 §4), under a new dated record", () => {
     const offenders = db
-      .query("SELECT rule_key FROM rag_rule WHERE enabled = 1 AND grade = 'green' AND dimension IN ('market','technical_execution','risk')")
+      .query(
+        "SELECT rule_key FROM rag_rule WHERE enabled = 1 AND grade = 'green' AND dimension IN ('market','technical_execution','risk')",
+      )
       .all() as { rule_key: string }[];
     // If this fails: an uncalibrated green rule is enabled. Decision 9 (RAG
     // formalization design) caps uncalibrated dimensions at Amber/Red;
     // D-M-MKT-11.2 states the 2026-08-23 records do NOT lift the cap. Disable
     // the row until the calibration dry-run lands a record that lifts it.
-    expect(offenders, "Decision 9 Green cap violated — uncalibrated green rule(s) enabled pre-calibration (D-M-MKT-11.2); requires calibration exercise under a new dated record before any green rule may be enabled").toEqual([]);
+    expect(
+      offenders,
+      "Decision 9 Green cap violated — uncalibrated green rule(s) enabled pre-calibration (D-M-MKT-11.2); requires calibration exercise under a new dated record before any green rule may be enabled",
+    ).toEqual([]);
   });
 
   test("the 0012 CHECK still forces both anchors on any future enablement (anti-tamper staging survives activation)", () => {
-    expect(() => db.run("UPDATE rag_rule SET enabled = 1 WHERE rule_key = 'market-dd-right-to-win'")).toThrow(/CHECK constraint failed/);
+    expect(() => db.run("UPDATE rag_rule SET enabled = 1 WHERE rule_key = 'market-dd-right-to-win'")).toThrow(
+      /CHECK constraint failed/,
+    );
   });
 });
 
@@ -281,7 +297,10 @@ describe("D-M-TE-5 double-counting guard (join rows)", () => {
         expect(j.dimension, `${varKey} joined by non-technical rule ${j.rule_key}`).toBe("technical_execution");
       }
       // and the one joining rule is the record's own: tech-dd-permit-critical-path
-      expect(joiners.map((j) => j.rule_key), varKey).toEqual(["tech-dd-permit-critical-path"]);
+      expect(
+        joiners.map((j) => j.rule_key),
+        varKey,
+      ).toEqual(["tech-dd-permit-critical-path"]);
     }
   });
 
@@ -291,20 +310,30 @@ describe("D-M-TE-5 double-counting guard (join rows)", () => {
       .all() as Array<{ id: string; rule_key: string }>;
     expect(techRules).toHaveLength(7);
     for (const rule of techRules) {
-      const vars = (db.query("SELECT var_key FROM rag_rule_variable WHERE rule_id = ?").all(rule.id) as { var_key: string }[]).map((r) => r.var_key);
+      const vars = (
+        db.query("SELECT var_key FROM rag_rule_variable WHERE rule_id = ?").all(rule.id) as { var_key: string }[]
+      ).map((r) => r.var_key);
       const forbidden = vars.filter((v) => v.startsWith("permit.status") || v.startsWith("antitrust"));
-      expect(forbidden, `${rule.rule_key} reads forbidden var(s) ${forbidden.join(", ")} — permit.status outcomes and antitrust_finding belong to regulatory_permit only (D-M-TE-5)`).toEqual([]);
+      expect(
+        forbidden,
+        `${rule.rule_key} reads forbidden var(s) ${forbidden.join(", ")} — permit.status outcomes and antitrust_finding belong to regulatory_permit only (D-M-TE-5)`,
+      ).toEqual([]);
       // and conversely: a technical rule's permit-family vars are exactly the
       // two schedule vars, never an obtainability var
       const permitVars = vars.filter((v) => v.startsWith("permit."));
       for (const v of permitVars) {
-        expect(PERMIT_SCHEDULE_VARS.includes(v as (typeof PERMIT_SCHEDULE_VARS)[number]), `${rule.rule_key} reads non-schedule permit var ${v}`).toBe(true);
+        expect(
+          PERMIT_SCHEDULE_VARS.includes(v as (typeof PERMIT_SCHEDULE_VARS)[number]),
+          `${rule.rule_key} reads non-schedule permit var ${v}`,
+        ).toBe(true);
       }
     }
   });
 
   test("premise lock history: the 0018 antitrust exclusion held at activation; ADR-0062 later reversed it to exactly ONE tripwire var", () => {
-    const antitrust = (db.query("SELECT var_key FROM evidence_var WHERE var_key LIKE 'antitrust%'").all() as { var_key: string }[]).map((r) => r.var_key);
+    const antitrust = (
+      db.query("SELECT var_key FROM evidence_var WHERE var_key LIKE 'antitrust%'").all() as { var_key: string }[]
+    ).map((r) => r.var_key);
     expect(antitrust).toEqual(["antitrust.presumption_screens_triggered"]);
   });
 });

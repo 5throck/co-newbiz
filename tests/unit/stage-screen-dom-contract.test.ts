@@ -30,6 +30,7 @@
  * into the program. next/navigation is mocked at its resolved file path so
  * the frame renders outside the Next runtime.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { afterAll, beforeAll, describe, expect, mock, test } from "bun:test";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -38,7 +39,7 @@ process.env.CO_NEWBIZ_LLM_PROVIDER = "none";
 
 const PROJECT_ROOT = join(import.meta.dirname, "../..");
 const WEB = join(PROJECT_ROOT, "app/web-next");
-const TEST_DB_PATH = join(PROJECT_ROOT, "db/data/test-stage-dom-contract.sqlite");
+const TEST_DB_PATH = testDataPath("test-stage-dom-contract.sqlite");
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 

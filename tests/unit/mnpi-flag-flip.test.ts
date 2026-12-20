@@ -7,6 +7,7 @@
  * exercises the same engine those tests cover).
  */
 
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { resetDb, getDb, type getDb as GetDb } from "../../db/client.ts";
@@ -14,7 +15,7 @@ import { runMigrations } from "../../db/migrate.ts";
 import { ulid } from "../../db/lib/ulid.ts";
 import { setMnpiFlag, requireInsiderIfMnpi } from "../../db/lib/access-control.ts";
 
-const TEST_DB_PATH = "db/data/test-mnpi-flag-flip.sqlite";
+const TEST_DB_PATH = testDataPath("test-mnpi-flag-flip.sqlite");
 const T0 = "2026-08-23T09:00:00Z"; // members granted before the flip
 const T1 = "2026-08-23T12:00:00Z"; // the 0→1 flip
 const T2 = "2026-08-23T18:00:00Z"; // the 1→0 downgrade + second 0→1
@@ -92,7 +93,9 @@ describe("input gates", () => {
 
   test("empty reason → REJECTED (an unexplained sensitivity flip is unauditable)", () => {
     const pid = classifiedProject([]);
-    expect(() => setMnpiFlag(db, { projectId: pid, mnpiFlag: 1, setBy: ADMIN, reason: " ", now: T1 })).toThrow(/non-empty reason/);
+    expect(() => setMnpiFlag(db, { projectId: pid, mnpiFlag: 1, setBy: ADMIN, reason: " ", now: T1 })).toThrow(
+      /non-empty reason/,
+    );
   });
 
   test("non-member setBy → REJECTED (a project-scope governance write needs membership)", () => {
@@ -112,7 +115,13 @@ describe("retroactive enrollment (0→1)", () => {
     const pid = classifiedProject([U1, U2, U3], { revoked: [U3] });
     expect(insiderRows(pid)).toEqual([]); // pre-flip: nobody enrolled (the surveyed gap)
 
-    setMnpiFlag(db, { projectId: pid, mnpiFlag: 1, setBy: ADMIN, reason: "target disclosed earnings pre-close", now: T1 });
+    setMnpiFlag(db, {
+      projectId: pid,
+      mnpiFlag: 1,
+      setBy: ADMIN,
+      reason: "target disclosed earnings pre-close",
+      now: T1,
+    });
 
     const rows = insiderRows(pid);
     expect(rows.map((r) => r.user_id).sort()).toEqual([ADMIN, U1, U2].sort()); // U3 revoked → not enrolled
@@ -139,7 +148,9 @@ describe("retroactive enrollment (0→1)", () => {
       .get(`${pid}:1`) as { actor_user_id: string };
     expect(audit.actor_user_id).toBe(ADMIN);
     const log = db
-      .query("SELECT user_id, action FROM data_access_log WHERE table_key = 'project_classification' AND record_ref = ?")
+      .query(
+        "SELECT user_id, action FROM data_access_log WHERE table_key = 'project_classification' AND record_ref = ?",
+      )
       .get(`${pid}:mnpi_flag=1`) as { user_id: string; action: string };
     expect(log).toEqual({ user_id: ADMIN, action: "write" });
   });
@@ -154,7 +165,10 @@ describe("downgrade (1→0) and second flip (0→1)", () => {
     const pid = classifiedProject([U1]);
     setMnpiFlag(db, { projectId: pid, mnpiFlag: 1, setBy: ADMIN, reason: "flag up", now: T1 });
     setMnpiFlag(db, { projectId: pid, mnpiFlag: 0, setBy: ADMIN, reason: "deal abandoned — disclosure moot", now: T2 });
-    expect((db.query("SELECT mnpi_flag FROM project_classification WHERE project_id = ?").get(pid) as { mnpi_flag: number }).mnpi_flag).toBe(0);
+    expect(
+      (db.query("SELECT mnpi_flag FROM project_classification WHERE project_id = ?").get(pid) as { mnpi_flag: number })
+        .mnpi_flag,
+    ).toBe(0);
     expect(insiderRows(pid)).toHaveLength(2); // ADMIN + U1 still recorded
     // flag 0 → the guard no longer enforces insider status
     expect(() => requireInsiderIfMnpi(db, pid, U1)).not.toThrow();
@@ -175,7 +189,9 @@ describe("downgrade (1→0) and second flip (0→1)", () => {
     setMnpiFlag(db, { projectId: pid, mnpiFlag: 1, setBy: ADMIN, reason: "first flip", now: T1 });
     db.run("UPDATE insider_list SET removed_at = ? WHERE project_id = ? AND user_id = ?", [T1, pid, U1]); // e.g. manual delisting
     setMnpiFlag(db, { projectId: pid, mnpiFlag: 1, setBy: ADMIN, reason: "re-flip after delisting", now: T2 });
-    const row = db.query("SELECT added_at, removed_at FROM insider_list WHERE project_id = ? AND user_id = ?").get(pid, U1) as { added_at: string; removed_at: string | null };
+    const row = db
+      .query("SELECT added_at, removed_at FROM insider_list WHERE project_id = ? AND user_id = ?")
+      .get(pid, U1) as { added_at: string; removed_at: string | null };
     expect(row.removed_at).toBeNull(); // re-activated
     expect(row.added_at).toBe(T1); // original enrollment date preserved — never laundered
   });

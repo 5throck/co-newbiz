@@ -11,6 +11,7 @@
  * scratch DB before being encoded here.
  */
 
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { resetDb, getDb, type getDb as GetDb } from "../../db/client.ts";
@@ -20,7 +21,7 @@ import { assessScenario } from "../../scripts/co-newbiz/rag.ts";
 import { createWatch, addWatchRule } from "../../db/lib/watch-engine.ts";
 import { runWatchCycle } from "../../scripts/co-newbiz/watch-run.ts";
 
-const TEST_DB_PATH = "db/data/test-watch-run.sqlite";
+const TEST_DB_PATH = testDataPath("test-watch-run.sqlite");
 const BASELINE_NOW = "2026-08-12T10:00:00Z";
 
 type Db = ReturnType<typeof GetDb>;
@@ -55,10 +56,15 @@ beforeAll(() => {
 
   // The baseline run's financial input is anchored to a live market series —
   // this is what lets watch:run's change-detection step find it.
-  db.run(
-    "INSERT INTO assumption (id, run_id, assumption_key, kind, value, anchor_ref, as_of) VALUES (?,?,?,?,?,?,?)",
-    [ulid(), baselineRunId, "oil_price", "live", 70, "SERIES-OIL", BASELINE_NOW],
-  );
+  db.run("INSERT INTO assumption (id, run_id, assumption_key, kind, value, anchor_ref, as_of) VALUES (?,?,?,?,?,?,?)", [
+    ulid(),
+    baselineRunId,
+    "oil_price",
+    "live",
+    70,
+    "SERIES-OIL",
+    BASELINE_NOW,
+  ]);
 
   const w = createWatch(db, { projectId, userId: "analyst-1", now: BASELINE_NOW });
   addWatchRule(db, { watchId: w, triggerType: "rag_upgrade", channel: "email", cooldownHours: 24 });
@@ -116,12 +122,16 @@ describe("watch:run cycle", () => {
     expect(p.notificationsSuppressed).toBe(0);
 
     const notif = db.query("SELECT trigger_type, severity FROM notification ORDER BY sent_at DESC LIMIT 1").get() as {
-      trigger_type: string; severity: string;
+      trigger_type: string;
+      severity: string;
     };
     expect(notif).toMatchObject({ trigger_type: "rag_upgrade", severity: "opportunity" });
 
     // The auto re-run is labeled distinctly from a manually-run `rag` assessment.
-    const runRow = db.query("SELECT label, created_by FROM run WHERE id = ?").get(p.ragResult!.run_id) as { label: string; created_by: string };
+    const runRow = db.query("SELECT label, created_by FROM run WHERE id = ?").get(p.ragResult!.run_id) as {
+      label: string;
+      created_by: string;
+    };
     expect(runRow.label.startsWith("auto ")).toBe(true);
     expect(runRow.created_by).toBe("watch:run");
   });

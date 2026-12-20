@@ -6,13 +6,14 @@
  * so entry_strategy and stored capability reflections survive. Temp DB, fake LLM (provider=none),
  * no browser was used.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, describe, beforeAll } from "bun:test";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { normSrc } from "./helpers/src-normalize.ts";
 import { join } from "node:path";
 
 const ROOT = join(import.meta.dirname, "../..");
-const TEST_DB_PATH = join(ROOT, "db/data/test-greenfield-investment-save.sqlite");
+const TEST_DB_PATH = testDataPath("test-greenfield-investment-save.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 process.env.CO_NEWBIZ_LLM_PROVIDER = "none";
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);

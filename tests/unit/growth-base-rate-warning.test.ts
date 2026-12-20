@@ -5,10 +5,11 @@
  * advisory base_rate_warning carrying the p50/p90/source; a value inside the
  * band, a class with no sourced row, or no class at all never fabricates one.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 
-const TEST_DB_PATH = "db/data/test-growth-base-rate.sqlite";
+const TEST_DB_PATH = testDataPath("test-growth-base-rate.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
 

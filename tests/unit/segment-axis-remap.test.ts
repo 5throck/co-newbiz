@@ -16,10 +16,11 @@
  *  - 저장 매트릭스는 바이트 그대로다 — 셀 키·믹스·CAGR을 다시 유도하지 않는다.
  *  - 기회별 감사 행과 재매핑 기록이 남는다.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 
-const TEST_DB_PATH = "db/data/test-segment-axis-remap.sqlite";
+const TEST_DB_PATH = testDataPath("test-segment-axis-remap.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 process.env.CO_NEWBIZ_QUEUE_NO_SPAWN = "1";
 const LLM_ENV_KEYS = ["CO_NEWBIZ_LLM_PROVIDER", "CO_NEWBIZ_LLM_API_KEY", "CO_NEWBIZ_LLM_MODEL"] as const;

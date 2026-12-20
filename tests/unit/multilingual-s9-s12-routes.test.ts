@@ -5,12 +5,13 @@
 // S12 milestones/partners/transition decisions; class-3 human fields keep
 // their content_locale metadata and are never machine-translated; explicit
 // ja data rows overlay through the same read path.
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { describe, expect, test, beforeAll, afterAll } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 const ROOT = join(import.meta.dirname, "../..");
-const TEST_DB_PATH = join(ROOT, "db/data/test-multilingual-s9-s12-routes.sqlite");
+const TEST_DB_PATH = testDataPath("test-multilingual-s9-s12-routes.sqlite");
 const PREV_DB = process.env.CO_NEWBIZ_DB_PATH;
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 process.env.CO_NEWBIZ_QUEUE_NO_SPAWN = "1";

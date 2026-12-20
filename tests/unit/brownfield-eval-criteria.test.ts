@@ -3,6 +3,7 @@
  * Real scratch SQLite so migration 0103's schema and the lazy-seed logic are
  * exercised by SQLite itself, not mocked.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { resetDb, getDb, type getDb as GetDb } from "../../db/client.ts";
@@ -20,7 +21,7 @@ import {
   combinedEvalScore,
 } from "../../app/web-next/lib/brownfield-eval-criteria.ts";
 
-const TEST_DB_PATH = "db/data/test-brownfield-eval-criteria.sqlite";
+const TEST_DB_PATH = testDataPath("test-brownfield-eval-criteria.sqlite");
 const NOW = "2026-09-15T10:00:00Z";
 
 type Db = ReturnType<typeof GetDb>;

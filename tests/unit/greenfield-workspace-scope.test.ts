@@ -11,10 +11,11 @@
  *  (f) opt-in POST human-only (bearer / agent 403), migration_note, audit, wiring;
  *  (g) fail-closed overlay rows (missing / unapproved -> A).
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 
-const TEST_DB_PATH = "db/data/test-greenfield-workspace-scope.sqlite";
+const TEST_DB_PATH = testDataPath("test-greenfield-workspace-scope.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
 
@@ -52,16 +53,48 @@ async function loginCookie(userId: string, password: string): Promise<string> {
 }
 const json = async (res: Response) => (await res.json()) as Record<string, any>;
 
-function seedProject(track: "greenfield" | "brownfield", subTrack: string | null, opts: { old?: boolean } = {}): string {
+function seedProject(
+  track: "greenfield" | "brownfield",
+  subTrack: string | null,
+  opts: { old?: boolean } = {},
+): string {
   const opp = ulid();
-  db.run("INSERT INTO opportunity (id, name, market_scope, status, created_by, created_at) VALUES (?,?,?,?,?,?)", [opp, `ws ${ulid()}`, "테스트", "selected", A1, NOW]);
-  db.run("INSERT INTO route_decision (id, opportunity_id, track, sub_track, rationale, decided_by, decided_at, is_current) VALUES (?,?,?,?,?,?,?,1)", [ulid(), opp, track, subTrack, "test", A1, NOW]);
+  db.run("INSERT INTO opportunity (id, name, market_scope, status, created_by, created_at) VALUES (?,?,?,?,?,?)", [
+    opp,
+    `ws ${ulid()}`,
+    "테스트",
+    "selected",
+    A1,
+    NOW,
+  ]);
+  db.run(
+    "INSERT INTO route_decision (id, opportunity_id, track, sub_track, rationale, decided_by, decided_at, is_current) VALUES (?,?,?,?,?,?,?,1)",
+    [ulid(), opp, track, subTrack, "test", A1, NOW],
+  );
   const id = ulid();
-  db.run("INSERT INTO md_project (id, project_no, created_at, source_opportunity_id) VALUES (?,?,?,?)", [id, `WS-${id.slice(-8)}`, NEW, opp]);
-  for (const [u, basis] of [[A1, "author"], [A2, "review"]]) {
-    db.run("INSERT INTO project_member (project_id, user_id, project_role, granted_by, granted_at, need_to_know_basis) VALUES (?,?,?,?,?,?)", [id, u, "member", "root", NOW, basis]);
+  db.run("INSERT INTO md_project (id, project_no, created_at, source_opportunity_id) VALUES (?,?,?,?)", [
+    id,
+    `WS-${id.slice(-8)}`,
+    NEW,
+    opp,
+  ]);
+  for (const [u, basis] of [
+    [A1, "author"],
+    [A2, "review"],
+  ]) {
+    db.run(
+      "INSERT INTO project_member (project_id, user_id, project_role, granted_by, granted_at, need_to_know_basis) VALUES (?,?,?,?,?,?)",
+      [id, u, "member", "root", NOW, basis],
+    );
   }
-  db.run("INSERT INTO run (id, project_id, label, input_hash, created_by, created_at) VALUES (?,?,?,?,?,?)", [ulid(), id, "t", "h", A1, NOW]);
+  db.run("INSERT INTO run (id, project_id, label, input_hash, created_by, created_at) VALUES (?,?,?,?,?,?)", [
+    ulid(),
+    id,
+    "t",
+    "h",
+    A1,
+    NOW,
+  ]);
   if (opts.old) {
     db.run("UPDATE md_project SET created_at = ? WHERE id = ?", [OLD, id]);
     db.run("UPDATE project_policy_pin SET pinned_at = ? WHERE project_id = ?", [OLD, id]);
@@ -86,7 +119,11 @@ function judgeEarlierTargets(projectId: string) {
 }
 
 beforeAll(async () => {
-  for (const [id, pw] of [[A1, "pw-ws-analyst-1"], [A2, "pw-ws-analyst-2"], [AGENT, "pw-agent-1234567"]] as const) {
+  for (const [id, pw] of [
+    [A1, "pw-ws-analyst-1"],
+    [A2, "pw-ws-analyst-2"],
+    [AGENT, "pw-agent-1234567"],
+  ] as const) {
     await createUser(db, { userId: id, role: "analyst", password: pw, createdBy: "test", now: NOW });
     approveUser(db, { userId: id, approvedBy: "test", now: NOW });
   }
@@ -130,7 +167,10 @@ describe("(a) Y per sub-track (design section 5)", () => {
     setSite(off, false);
     const c = tailor.ddCompletionSummary(off);
     expect(c.workspace_judgeable).toBe(59); // 55 before the risk-officer review 2026-10-12 (+4 N -> R); 51 under the membership-only rule
-    const extras = ["chk-rbd-technology-checklist", "chk-entity-formation-checklist"].reduce((n, id) => n + (gf.scopedChecklistItems(id)?.length ?? 0), 0);
+    const extras = ["chk-rbd-technology-checklist", "chk-entity-formation-checklist"].reduce(
+      (n, id) => n + (gf.scopedChecklistItems(id)?.length ?? 0),
+      0,
+    );
     expect(c.judgeable).toBe(59 + extras);
     const on = seedProject("greenfield", "intra_venture");
     setSite(on, true);
@@ -156,14 +196,21 @@ describe("(b) replacement pointers", () => {
   });
   test("S9-internal targets (IV ef-03) hold the X only once judged pass/fail", () => {
     const p = seedProject("greenfield", "intra_venture");
-    expect(gf.workspaceItemScope(p, "chk-legal-dd-checklist", "ldd-02", db)!).toMatchObject({ code: "A", judgeable: true, fallback: "replacement_not_judged" });
+    expect(gf.workspaceItemScope(p, "chk-legal-dd-checklist", "ldd-02", db)!).toMatchObject({
+      code: "A",
+      judgeable: true,
+      fallback: "replacement_not_judged",
+    });
     judge(p, "chk-entity-formation-checklist", "ef-03", "pass");
     expect(gf.workspaceItemScope(p, "chk-legal-dd-checklist", "ldd-02", db)!.code).toBe("X");
   });
   test("ldd-10 (intra_venture -> ef-07): na keeps it judgeable, pass makes it X", () => {
     const na = seedProject("greenfield", "intra_venture");
     judge(na, "chk-entity-formation-checklist", "ef-07", "na");
-    expect(gf.workspaceItemScope(na, "chk-legal-dd-checklist", "ldd-10", db)!).toMatchObject({ code: "A", judgeable: true });
+    expect(gf.workspaceItemScope(na, "chk-legal-dd-checklist", "ldd-10", db)!).toMatchObject({
+      code: "A",
+      judgeable: true,
+    });
     const w = seedProject("greenfield", "intra_venture");
     judge(w, "chk-entity-formation-checklist", "ef-07", "waived");
     expect(gf.workspaceItemScope(w, "chk-legal-dd-checklist", "ldd-10", db)!.judgeable).toBe(true);
@@ -174,12 +221,19 @@ describe("(b) replacement pointers", () => {
     judge(pass, "chk-rbd-technology-checklist", "rbd-03", "pass");
     const sc = gf.workspaceItemScope(pass, "chk-legal-dd-checklist", "ldd-10", db)!;
     expect(sc.code).toBe("X");
-    expect(sc.replaced_by.find((r) => r.item_id === "ef-07")).toMatchObject({ status: "pass", judged: true, in_s9: true });
+    expect(sc.replaced_by.find((r) => r.item_id === "ef-07")).toMatchObject({
+      status: "pass",
+      judged: true,
+      in_s9: true,
+    });
   });
   test("ldd-15 -> gf-04: na keeps it judgeable, pass makes it X", () => {
     const na = seedProject("greenfield", null);
     judge(na, "chk-greenfield-feasibility-checklist", "gf-04", "na");
-    expect(gf.workspaceItemScope(na, "chk-legal-dd-checklist", "ldd-15", db)!).toMatchObject({ code: "A", judgeable: true });
+    expect(gf.workspaceItemScope(na, "chk-legal-dd-checklist", "ldd-15", db)!).toMatchObject({
+      code: "A",
+      judgeable: true,
+    });
     const pass = seedProject("greenfield", null);
     judge(pass, "chk-greenfield-feasibility-checklist", "gf-04", "pass");
     expect(gf.workspaceItemScope(pass, "chk-legal-dd-checklist", "ldd-15", db)!.code).toBe("X");
@@ -206,7 +260,10 @@ describe("(c) unchanged payloads", () => {
     for (const d of ws.domains) for (const i of d.items) expect("scope" in i).toBe(false);
   });
   test("grandfathered / brownfield: hr stays reference-only (counted false)", () => {
-    for (const p of [seedProject("greenfield", null, { old: true }), seedProject("brownfield", "m_and_a", { old: true })]) {
+    for (const p of [
+      seedProject("greenfield", null, { old: true }),
+      seedProject("brownfield", "m_and_a", { old: true }),
+    ]) {
       judge(p, "chk-hr-dd-checklist", "hdd-01", "pending");
       expect(tailor.listDdWorkspace(p).domains.find((d) => d.domain === "hr")).toMatchObject({ counted: false });
       expect(tailor.ddCompletionSummary(p)).toMatchObject({ total: 0, pending: 0 });
@@ -214,7 +271,9 @@ describe("(c) unchanged payloads", () => {
   });
   test("ADR-0160 opt-in alone does not move a project into the workspace scope (section 10)", () => {
     const p = seedProject("greenfield", "existing_business_rbd", { old: true });
-    expect(gf.optInSubTrackSelection({ projectId: p, migrationNote: "site scoping only", actor: A1 }, db).ok).toBe(true);
+    expect(gf.optInSubTrackSelection({ projectId: p, migrationNote: "site scoping only", actor: A1 }, db).ok).toBe(
+      true,
+    );
     expect(gf.workspaceScopeContext(p, db)).toBeNull();
   });
   test("new scope: dd GET carries per-item scope, step tags, plan readiness", () => {
@@ -222,8 +281,12 @@ describe("(c) unchanged payloads", () => {
     const ws = tailor.listDdWorkspace(p).greenfield_scope!.workspace_scope!;
     expect(ws.overlay_doc_id).toBe("ovl-greenfield-workspace-scope");
     expect(ws.plan_readiness.map((r) => r.step)).toEqual([4, 5, 6, 17]); // 17: waiver adjudication (greenfield-dd 1.2.0, ADR-0187 P2)
-    const s6 = () => tailor.listDdWorkspace(p).greenfield_scope!.workspace_scope!.plan_readiness.find((r) => r.step === 6)!;
-    expect(s6()).toMatchObject({ status: "not_recorded", detail: "hdd-01(핵심 인력 지도)을 아직 판정하지 않았습니다. 인력/조직 계획 탭에서 판정하세요." });
+    const s6 = () =>
+      tailor.listDdWorkspace(p).greenfield_scope!.workspace_scope!.plan_readiness.find((r) => r.step === 6)!;
+    expect(s6()).toMatchObject({
+      status: "not_recorded",
+      detail: "hdd-01(핵심 인력 지도)을 아직 판정하지 않았습니다. 인력/조직 계획 탭에서 판정하세요.",
+    });
     judge(p, "chk-hr-dd-checklist", "hdd-01", "pending");
     expect(s6()).toMatchObject({ status: "not_recorded", detail: "hdd-01(핵심 인력 지도) 판정이 보류 중입니다." });
     db.run("UPDATE project_checklist_item_state SET status = 'pass' WHERE project_id = ? AND item_id = 'hdd-01'", [p]);
@@ -239,7 +302,9 @@ describe("(d) opt-in preview and opt-in on a 37-judgement fixture", () => {
   test("preview numbers, no rows deleted, fails stay unmet", () => {
     const p = seedProject("greenfield", null, { old: true }); // created before 2026-10-01: three counted domains
     judgeEarlierTargets(p);
-    const keys = ["chk-commercial-dd-checklist", "chk-technical-dd-checklist", "chk-legal-dd-checklist"].flatMap((c) => getChecklistItems(c)!.map((i) => [c, i.id] as const));
+    const keys = ["chk-commercial-dd-checklist", "chk-technical-dd-checklist", "chk-legal-dd-checklist"].flatMap((c) =>
+      getChecklistItems(c)!.map((i) => [c, i.id] as const),
+    );
     expect(keys.length).toBe(38);
     const fixture = keys.filter(([, id]) => id !== "ldd-22"); // 37 judgements
     for (const [c, id] of fixture) judge(p, c, id, id === "ldd-01" ? "fail" : "pass");
@@ -247,16 +312,33 @@ describe("(d) opt-in preview and opt-in on a 37-judgement fixture", () => {
     judge(p, "chk-hr-dd-checklist", "hdd-01", "pass");
     judge(p, "chk-hr-dd-checklist", "hdd-03", "pass");
     const before = tailor.ddCompletionSummary(p);
-    const rowsBefore = (db.query("SELECT COUNT(*) c FROM project_checklist_item_state WHERE project_id = ?").get(p) as { c: number }).c;
+    const rowsBefore = (
+      db.query("SELECT COUNT(*) c FROM project_checklist_item_state WHERE project_id = ?").get(p) as { c: number }
+    ).c;
 
     const pv = tailor.workspaceOptInPreview(p)!;
     expect(pv.eligible).toBe(true);
     expect(pv.before).toMatchObject({ judged: 37, judgeable: 38 });
     // hr (9 judgeable for null, 2 N) enters the count with the scope; hdd-01 is already judged.
     expect(pv.after).toMatchObject({ judged: 27, judgeable: 35, workspace_judgeable: 35, excluded: 14 });
-    expect(pv.newly_counted).toEqual([{ checklist_id: "chk-hr-dd-checklist", judgeable: 9, judged: 1, judged_item_ids: ["hdd-01"] }]);
+    expect(pv.newly_counted).toEqual([
+      { checklist_id: "chk-hr-dd-checklist", judgeable: 9, judged: 1, judged_item_ids: ["hdd-01"] },
+    ]);
     expect(pv.moves_to_previous_scope.map((m) => m.item_id).sort()).toEqual(
-      ["cdd-02", "cdd-04", "hdd-03", "ldd-01", "ldd-02", "ldd-03", "ldd-04", "ldd-06", "ldd-07", "ldd-08", "ldd-15", "ldd-20"].sort(),
+      [
+        "cdd-02",
+        "cdd-04",
+        "hdd-03",
+        "ldd-01",
+        "ldd-02",
+        "ldd-03",
+        "ldd-04",
+        "ldd-06",
+        "ldd-07",
+        "ldd-08",
+        "ldd-15",
+        "ldd-20",
+      ].sort(),
     );
     expect(pv.fails_stay_unmet.map((m) => m.item_id)).toEqual(["ldd-01"]);
     expect(pv.after.mandatory_unmet).toBe(before.mandatoryUnmet);
@@ -264,16 +346,23 @@ describe("(d) opt-in preview and opt-in on a 37-judgement fixture", () => {
 
     const r = gf.optInWorkspaceScope({ projectId: p, migrationNote: "PRJ preview reviewed", actor: A1 }, db);
     expect(r.ok).toBe(true);
-    const rowsAfter = (db.query("SELECT COUNT(*) c FROM project_checklist_item_state WHERE project_id = ?").get(p) as { c: number }).c;
+    const rowsAfter = (
+      db.query("SELECT COUNT(*) c FROM project_checklist_item_state WHERE project_id = ?").get(p) as { c: number }
+    ).c;
     expect(rowsAfter).toBe(rowsBefore);
     const after = tailor.ddCompletionSummary(p);
     expect(after).toMatchObject({ judged: 27, judgeable: 35, mandatoryUnmet: 1 });
     const domains = tailor.listDdWorkspace(p).domains;
     expect(domains.find((d) => d.domain === "hr")).toMatchObject({ counted: true });
-    for (const d of ["financial", "market", "financing"]) expect(domains.find((x) => x.domain === d)).toMatchObject({ counted: false });
+    for (const d of ["financial", "market", "financing"])
+      expect(domains.find((x) => x.domain === d)).toMatchObject({ counted: false });
     expect(tailor.workspaceOptInPreview(p)!.newly_counted).toEqual([]);
     const prev = tailor.listDdWorkspace(p).greenfield_scope!.workspace_scope!.previous_scope;
-    expect(prev.find((e) => e.item_id === "ldd-01")).toMatchObject({ status: "fail", stays_unmet: true, assessed_by: A1 });
+    expect(prev.find((e) => e.item_id === "ldd-01")).toMatchObject({
+      status: "fail",
+      stays_unmet: true,
+      assessed_by: A1,
+    });
     expect(tailor.workspaceOptInPreview(p)!.eligible).toBe(false);
   });
 });
@@ -297,7 +386,9 @@ describe("(e) server enforcement", () => {
   test("HTTP PUT state on an out-of-scope item -> 409", async () => {
     const p = seedProject("greenfield", null);
     const r = await nextRequest(`/api/projects/${p}/dd-checklist/state`, {
-      method: "PUT", headers: { cookie: c1 }, body: JSON.stringify({ checklist_id: "chk-financing-plan-checklist", item_id: "fin-08", status: "pass" }),
+      method: "PUT",
+      headers: { cookie: c1 },
+      body: JSON.stringify({ checklist_id: "chk-financing-plan-checklist", item_id: "fin-08", status: "pass" }),
     });
     expect(r.status).toBe(409);
   });
@@ -306,7 +397,9 @@ describe("(e) server enforcement", () => {
 describe("(f) opt-in route", () => {
   test("wiring: HUMAN_ONLY_ROUTES + coverage exclusions", () => {
     expect(isHumanOnly("POST", "/api/projects/X/greenfield-scope/workspace-opt-in", {})).toBe(true);
-    expect(readFileSync("scripts/co-newbiz/mcp-coverage.exclusions.yaml", "utf-8")).toContain('route: "POST /api/projects/{}/greenfield-scope/workspace-opt-in"');
+    expect(readFileSync("scripts/co-newbiz/mcp-coverage.exclusions.yaml", "utf-8")).toContain(
+      'route: "POST /api/projects/{}/greenfield-scope/workspace-opt-in"',
+    );
   });
   test("bearer / agent 403; note required; human 201 with audit; second 409; GET preview", async () => {
     const p = seedProject("greenfield", "intra_venture", { old: true });
@@ -314,22 +407,40 @@ describe("(f) opt-in route", () => {
     const g = await nextRequest(path, { headers: { cookie: c1 } });
     expect(g.status).toBe(200);
     expect((await json(g)).data.preview.records_subtrack_pin).toBe(true);
-    const b = await nextRequest(path, { method: "POST", headers: { authorization: `Bearer ${bearer}` }, body: JSON.stringify({ migration_note: "x" }) });
+    const b = await nextRequest(path, {
+      method: "POST",
+      headers: { authorization: `Bearer ${bearer}` },
+      body: JSON.stringify({ migration_note: "x" }),
+    });
     expect(b.status).toBe(403);
     expect((await json(b)).error.code).toBe("human_only");
-    const a = await nextRequest(path, { method: "POST", headers: { cookie: agentCookie }, body: JSON.stringify({ migration_note: "x" }) });
+    const a = await nextRequest(path, {
+      method: "POST",
+      headers: { cookie: agentCookie },
+      body: JSON.stringify({ migration_note: "x" }),
+    });
     expect(a.status).toBe(403);
     const n = await nextRequest(path, { method: "POST", headers: { cookie: c1 }, body: JSON.stringify({}) });
     expect(n.status).toBe(400);
-    const ok = await nextRequest(path, { method: "POST", headers: { cookie: c1 }, body: JSON.stringify({ migration_note: "opt in after preview" }) });
+    const ok = await nextRequest(path, {
+      method: "POST",
+      headers: { cookie: c1 },
+      body: JSON.stringify({ migration_note: "opt in after preview" }),
+    });
     expect(ok.status).toBe(201);
     const body = await json(ok);
     expect(body.data.subtrack_pin_id).toBeTruthy();
-    const audit = db.query("SELECT target FROM audit_log WHERE action = 'policy_pin_migrated' AND target LIKE ?").all(`${p}:ovl-greenfield-workspace-scope%`) as { target: string }[];
+    const audit = db
+      .query("SELECT target FROM audit_log WHERE action = 'policy_pin_migrated' AND target LIKE ?")
+      .all(`${p}:ovl-greenfield-workspace-scope%`) as { target: string }[];
     expect(audit.length).toBe(1);
     expect(audit[0]!.target).toContain("migration_note=opt in after preview");
     expect(gf.workspaceScopeContext(p, db)).not.toBeNull();
-    const again = await nextRequest(path, { method: "POST", headers: { cookie: c1 }, body: JSON.stringify({ migration_note: "again" }) });
+    const again = await nextRequest(path, {
+      method: "POST",
+      headers: { cookie: c1 },
+      body: JSON.stringify({ migration_note: "again" }),
+    });
     expect(again.status).toBe(409);
   });
 });
@@ -343,8 +454,16 @@ describe("(g) fail-closed overlay rows", () => {
     gf.setWorkspaceOverlayForTest(raw);
     try {
       const p = seedProject("greenfield", null);
-      expect(gf.workspaceItemScope(p, "chk-legal-dd-checklist", "ldd-07", db)).toMatchObject({ code: "A", judgeable: true, fallback: "unapproved" });
-      expect(gf.workspaceItemScope(p, "chk-legal-dd-checklist", "ldd-08", db)).toMatchObject({ code: "A", judgeable: true, fallback: "missing_from_overlay" });
+      expect(gf.workspaceItemScope(p, "chk-legal-dd-checklist", "ldd-07", db)).toMatchObject({
+        code: "A",
+        judgeable: true,
+        fallback: "unapproved",
+      });
+      expect(gf.workspaceItemScope(p, "chk-legal-dd-checklist", "ldd-08", db)).toMatchObject({
+        code: "A",
+        judgeable: true,
+        fallback: "missing_from_overlay",
+      });
     } finally {
       gf.setWorkspaceOverlayForTest();
     }
@@ -379,7 +498,9 @@ describe("(h) lens constituents excluded by the overlay are absent, not pending 
       );
     }
     // The workspace item itself must carry the exclusion flag the lens filters on.
-    const hr = tailor.listDdWorkspace(p, { targetId: null }).domains.find((d) => d.checklistId === "chk-hr-dd-checklist")!;
+    const hr = tailor
+      .listDdWorkspace(p, { targetId: null })
+      .domains.find((d) => d.checklistId === "chk-hr-dd-checklist")!;
     const hdd03 = hr.items.find((x) => x.id === "hdd-03")!;
     expect(hdd03.scope?.judgeable).toBe(false);
 

@@ -12,10 +12,11 @@
  *  - Source-guard: the component renders the read-only section (testids
  *    s8-lines-readonly*) for Green Field and keeps the JSON editor for Brown Field.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 
-const TEST_DB_PATH = "db/data/test-s8-lines-readonly.sqlite";
+const TEST_DB_PATH = testDataPath("test-s8-lines-readonly.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
 
@@ -39,8 +40,28 @@ let gfManualId = ""; // greenfield project WITHOUT an importable S5 plan (carve-
 let bfId = ""; // brownfield project
 
 const IMPORTABLE_LINES = [
-  { line: "equipment", category: "capex", amount: 1000, amountUnit: "krw_m", amountUnitConfirmed: true, currency: "KRW", period: "lumpsum", startYear: 1, endYear: 1 },
-  { line: "ops", category: "opex", amount: 200, amountUnit: "krw_m", amountUnitConfirmed: true, currency: "KRW", period: "yearly", startYear: 1, endYear: 5 },
+  {
+    line: "equipment",
+    category: "capex",
+    amount: 1000,
+    amountUnit: "krw_m",
+    amountUnitConfirmed: true,
+    currency: "KRW",
+    period: "lumpsum",
+    startYear: 1,
+    endYear: 1,
+  },
+  {
+    line: "ops",
+    category: "opex",
+    amount: 200,
+    amountUnit: "krw_m",
+    amountUnitConfirmed: true,
+    currency: "KRW",
+    period: "yearly",
+    startYear: 1,
+    endYear: 5,
+  },
 ];
 
 const json = (v: unknown): string => JSON.stringify(v);
@@ -56,27 +77,59 @@ async function loginCookie(userId: string, password: string): Promise<string> {
 /** Green Field fixture: opportunity + route_decision + greenfield_assessment + gates + promote. */
 function makeGreenfield(linesJson: string): string {
   const oppId = ulid();
-  db.run("INSERT INTO opportunity (id, name, market_scope, status, created_by, created_at) VALUES (?,?,?,?,?,?)", [oppId, "LR \uac00\ub9ac", "s5 investment plan", "selected", ANALYST, NOW]);
-  db.run("INSERT INTO route_decision (id, opportunity_id, track, rationale, alternatives_considered, decided_by, decided_at, is_current) VALUES (?,?,?,?,?,?,?,1)", [ulid(), oppId, "greenfield", "test", "alt", ANALYST, NOW]);
+  db.run("INSERT INTO opportunity (id, name, market_scope, status, created_by, created_at) VALUES (?,?,?,?,?,?)", [
+    oppId,
+    "LR \uac00\ub9ac",
+    "s5 investment plan",
+    "selected",
+    ANALYST,
+    NOW,
+  ]);
+  db.run(
+    "INSERT INTO route_decision (id, opportunity_id, track, rationale, alternatives_considered, decided_by, decided_at, is_current) VALUES (?,?,?,?,?,?,?,1)",
+    [ulid(), oppId, "greenfield", "test", "alt", ANALYST, NOW],
+  );
   db.run(
     "INSERT INTO greenfield_assessment (id, opportunity_id, entry_strategy, alternatives_considered, rationale, created_by, created_at, updated_at, business_case_lines_json) VALUES (?,?,?,?,?,?,?,?,?)",
     [ulid(), oppId, "direct", "alt", "test", ANALYST, NOW, NOW, linesJson],
   );
-  db.run("UPDATE opportunity SET capability_gap_json = ? WHERE id = ?", [json({ rows: [{ id: "r1", capability: "cap", source: "manual", held: { status: "unmet" } }], updatedAt: NOW }), oppId]);
+  db.run("UPDATE opportunity SET capability_gap_json = ? WHERE id = ?", [
+    json({ rows: [{ id: "r1", capability: "cap", source: "manual", held: { status: "unmet" } }], updatedAt: NOW }),
+    oppId,
+  ]);
   for (const gate of ["screening", "pre_fs"]) {
-    db.run("INSERT INTO gate_decision (id, entity_type, entity_id, gate, decision, rationale, decided_by, decided_at) VALUES (?,?,?,?,?,?,?,?)", [ulid(), "opportunity", oppId, gate, "go", "t", ANALYST, NOW]);
+    db.run(
+      "INSERT INTO gate_decision (id, entity_type, entity_id, gate, decision, rationale, decided_by, decided_at) VALUES (?,?,?,?,?,?,?,?)",
+      [ulid(), "opportunity", oppId, gate, "go", "t", ANALYST, NOW],
+    );
   }
   return promoteOpportunity(oppId, { promotedBy: ANALYST, needToKnowBasis: "s8-lines-readonly test" }).project.id;
 }
 
 function makeBrownfield(): string {
   const oppId = ulid();
-  db.run("INSERT INTO opportunity (id, name, market_scope, status, created_by, created_at) VALUES (?,?,?,?,?,?)", [oppId, "LR \ubc18", "test scope", "selected", ANALYST, NOW]);
-  db.run("INSERT INTO route_decision (id, opportunity_id, track, sub_track, rationale, decided_by, decided_at, is_current) VALUES (?,?,?,?,?,?,?,1)", [ulid(), oppId, "brownfield", "m_and_a", "test", ANALYST, NOW]);
+  db.run("INSERT INTO opportunity (id, name, market_scope, status, created_by, created_at) VALUES (?,?,?,?,?,?)", [
+    oppId,
+    "LR \ubc18",
+    "test scope",
+    "selected",
+    ANALYST,
+    NOW,
+  ]);
+  db.run(
+    "INSERT INTO route_decision (id, opportunity_id, track, sub_track, rationale, decided_by, decided_at, is_current) VALUES (?,?,?,?,?,?,?,1)",
+    [ulid(), oppId, "brownfield", "m_and_a", "test", ANALYST, NOW],
+  );
   for (const gate of ["screening", "pre_fs", "target_screening"]) {
-    db.run("INSERT INTO gate_decision (id, entity_type, entity_id, gate, decision, rationale, decided_by, decided_at) VALUES (?,?,?,?,?,?,?,?)", [ulid(), "opportunity", oppId, gate, "go", "t", ANALYST, NOW]);
+    db.run(
+      "INSERT INTO gate_decision (id, entity_type, entity_id, gate, decision, rationale, decided_by, decided_at) VALUES (?,?,?,?,?,?,?,?)",
+      [ulid(), "opportunity", oppId, gate, "go", "t", ANALYST, NOW],
+    );
   }
-  db.run("INSERT INTO brownfield_target (id, opportunity_id, company_name, status, rank, created_at, updated_at) VALUES (?,?,?,?,?,?,?)", [ulid(), oppId, "\ub300\uc0c1A", "shortlisted", 1, NOW, NOW]);
+  db.run(
+    "INSERT INTO brownfield_target (id, opportunity_id, company_name, status, rank, created_at, updated_at) VALUES (?,?,?,?,?,?,?)",
+    [ulid(), oppId, "\ub300\uc0c1A", "shortlisted", 1, NOW, NOW],
+  );
   return promoteOpportunity(oppId, { promotedBy: ANALYST, needToKnowBasis: "s8-lines-readonly test" }).project.id;
 }
 
@@ -84,7 +137,12 @@ function addModel(projectId: string, name: string) {
   const res = req(`/api/projects/${projectId}/business-case`, {
     method: "POST",
     headers: { cookie },
-    body: json({ name, kind: "valuation", horizon_years: 5, lines: [{ category: "opex", name, annual_amount_krw_m: 100, start_year: 1 }] }),
+    body: json({
+      name,
+      kind: "valuation",
+      horizon_years: 5,
+      lines: [{ category: "opex", name, annual_amount_krw_m: 100, start_year: 1 }],
+    }),
   });
   return res;
 }
@@ -114,7 +172,10 @@ describe("greenfield_lines_readonly (ADR-0178 decider decision 2026-10-16)", () 
     const res = await req(`/api/projects/${gfId}/business-case`, {
       method: "PUT",
       headers: { cookie },
-      body: json({ model_id: model, lines: [{ category: "capex", name: "hack", annual_amount_krw_m: 1, start_year: 1 }] }),
+      body: json({
+        model_id: model,
+        lines: [{ category: "capex", name: "hack", annual_amount_krw_m: 1, start_year: 1 }],
+      }),
     });
     expect(res.status).toBe(409);
     const body = (await res.json()) as { error: { code: string; message: string } };
@@ -132,12 +193,19 @@ describe("greenfield_lines_readonly (ADR-0178 decider decision 2026-10-16)", () 
     const res = await req(`/api/projects/${bfId}/business-case`, {
       method: "PUT",
       headers: { cookie },
-      body: json({ model_id: model, lines: [{ category: "capex", name: "\uc124\ube44", annual_amount_krw_m: 500, start_year: 1 }] }),
+      body: json({
+        model_id: model,
+        lines: [{ category: "capex", name: "\uc124\ube44", annual_amount_krw_m: 500, start_year: 1 }],
+      }),
     });
     expect(res.status).toBe(200);
-    const lines = db.query("SELECT COUNT(*) AS c FROM business_case_line WHERE model_id = ?").get(model) as { c: number };
+    const lines = db.query("SELECT COUNT(*) AS c FROM business_case_line WHERE model_id = ?").get(model) as {
+      c: number;
+    };
     expect(lines.c).toBe(1);
-    const stored = db.query("SELECT name, annual_amount_krw_m FROM business_case_line WHERE model_id = ?").get(model) as { name: string; annual_amount_krw_m: number };
+    const stored = db
+      .query("SELECT name, annual_amount_krw_m FROM business_case_line WHERE model_id = ?")
+      .get(model) as { name: string; annual_amount_krw_m: number };
     expect(stored.name).toBe("\uc124\ube44");
     expect(stored.annual_amount_krw_m).toBe(500);
   });
@@ -150,10 +218,15 @@ describe("greenfield_lines_readonly (ADR-0178 decider decision 2026-10-16)", () 
     const res = await req(`/api/projects/${gfManualId}/business-case`, {
       method: "PUT",
       headers: { cookie },
-      body: json({ model_id: model, lines: [{ category: "labor", name: "\uc778\ub825", annual_amount_krw_m: 300, start_year: 1 }] }),
+      body: json({
+        model_id: model,
+        lines: [{ category: "labor", name: "\uc778\ub825", annual_amount_krw_m: 300, start_year: 1 }],
+      }),
     });
     expect(res.status).toBe(200);
-    const stored = db.query("SELECT COUNT(*) AS c FROM business_case_line WHERE model_id = ?").get(model) as { c: number };
+    const stored = db.query("SELECT COUNT(*) AS c FROM business_case_line WHERE model_id = ?").get(model) as {
+      c: number;
+    };
     expect(stored.c).toBe(1);
   });
 });

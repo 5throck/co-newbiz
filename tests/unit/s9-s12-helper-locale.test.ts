@@ -3,12 +3,13 @@
 // pins ko, gate sequence labels, baseline variance labels and greenfield
 // execution status/finding messages render from catalogs in the requested
 // locale while ko defaults stay unchanged.
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { describe, expect, test, beforeAll, afterAll } from "bun:test";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 const ROOT = join(import.meta.dirname, "../..");
-const TEST_DB_PATH = join(ROOT, "db/data/test-s9-s12-helper-locale.sqlite");
+const TEST_DB_PATH = testDataPath("test-s9-s12-helper-locale.sqlite");
 const PREV_DB = process.env.CO_NEWBIZ_DB_PATH;
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);

@@ -6,10 +6,11 @@
  * rather than a new feature surface.
  */
 
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 
-const TEST_DB_PATH = "db/data/test-projects-list-route.sqlite";
+const TEST_DB_PATH = testDataPath("test-projects-list-route.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
@@ -42,7 +43,13 @@ let projectId: string;
 beforeAll(async () => {
   await createUser(db, { userId: "member", role: "analyst", password: "pw-member-12345", createdBy: "test", now: NOW });
   approveUser(db, { userId: "member", approvedBy: "test", now: NOW });
-  await createUser(db, { userId: "outsider", role: "analyst", password: "pw-outsider-12345", createdBy: "test", now: NOW });
+  await createUser(db, {
+    userId: "outsider",
+    role: "analyst",
+    password: "pw-outsider-12345",
+    createdBy: "test",
+    now: NOW,
+  });
   approveUser(db, { userId: "outsider", approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0");
 
@@ -50,10 +57,7 @@ beforeAll(async () => {
   outsiderCookie = await loginCookie("outsider", "pw-outsider-12345");
 
   projectId = ulid();
-  db.run(
-    "INSERT INTO md_project (id, project_no, created_at) VALUES (?,?,?)",
-    [projectId, "PRJ-TEST-001", NOW],
-  );
+  db.run("INSERT INTO md_project (id, project_no, created_at) VALUES (?,?,?)", [projectId, "PRJ-TEST-001", NOW]);
   db.run(
     "INSERT INTO project_member (project_id, user_id, project_role, granted_by, granted_at, need_to_know_basis) VALUES (?,?,?,?,?,?)",
     [projectId, "member", "lead", "test", NOW, "test setup"],

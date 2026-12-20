@@ -9,13 +9,14 @@
  * clean; earliest of several kinds), the registry predicate end to end, the REST route (auth, 404-not-403, attribution,
  * audit) and the MCP tools as REST clients.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { Database } from "bun:sqlite";
 import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 const PROJECT_ROOT = join(import.meta.dirname, "../..");
-const TEST_DB_PATH = join(PROJECT_ROOT, "db/data/test-site-announcement.sqlite");
+const TEST_DB_PATH = testDataPath("test-site-announcement.sqlite");
 process.env.CO_NEWBIZ_LLM_PROVIDER = "none";
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
@@ -49,12 +50,21 @@ const INFRA_PLAN = "infrastructure_plan_not_finalized_at_site_announcement";
 const cookies: Record<string, string> = {};
 
 async function login(userId: string): Promise<string> {
-  const res = await nextRequest("/api/auth/login", { method: "POST", body: JSON.stringify({ userId, password: `pw-${userId}-123456` }) });
+  const res = await nextRequest("/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ userId, password: `pw-${userId}-123456` }),
+  });
   return (res.headers.getSetCookie()[0] ?? "").split(";")[0];
 }
 
 beforeAll(async () => {
-  for (const [userId, role] of [[ANALYST, "analyst"], [REVIEWER, "analyst"], [OUTSIDER, "analyst"], [VIEWER, "viewer"], [ADMIN, "admin"]] as const) {
+  for (const [userId, role] of [
+    [ANALYST, "analyst"],
+    [REVIEWER, "analyst"],
+    [OUTSIDER, "analyst"],
+    [VIEWER, "viewer"],
+    [ADMIN, "admin"],
+  ] as const) {
     await createUser(db, { userId, role, password: `pw-${userId}-123456`, createdBy: "test", now: NOW });
     approveUser(db, { userId, approvedBy: "test", now: NOW });
   }
@@ -74,23 +84,66 @@ function newProject(): string {
 }
 function newRun(pid: string): string {
   const id = ulid();
-  db.run("INSERT INTO run (id, project_id, input_hash, created_by, created_at) VALUES (?,?,?,?,?)", [id, pid, `hash-${id.slice(-6)}`, ANALYST, NOW]);
+  db.run("INSERT INTO run (id, project_id, input_hash, created_by, created_at) VALUES (?,?,?,?,?)", [
+    id,
+    pid,
+    `hash-${id.slice(-6)}`,
+    ANALYST,
+    NOW,
+  ]);
   return id;
 }
 const record = (pid: string, over: Record<string, unknown> = {}, at = NOW) =>
-  repo.recordSiteAnnouncement(db, { projectId: pid, announcedOn: "2026-03-10", announcementKind: "public_announcement", evidenceRef: "doc:announcement-1", recordedBy: ANALYST, now: at, ...over } as never);
+  repo.recordSiteAnnouncement(db, {
+    projectId: pid,
+    announcedOn: "2026-03-10",
+    announcementKind: "public_announcement",
+    evidenceRef: "doc:announcement-1",
+    recordedBy: ANALYST,
+    now: at,
+    ...over,
+  } as never);
 
 /** Raw plan assertion (bypasses the repository so every stored state, including illegal ones, can be tested). */
-function plan(pid: string, answer: string, opts: { effectiveOn?: string | null; reviewed?: boolean; observedAt?: string; supersededBy?: string | null; evidenceRef?: string } = {}): string {
+function plan(
+  pid: string,
+  answer: string,
+  opts: {
+    effectiveOn?: string | null;
+    reviewed?: boolean;
+    observedAt?: string;
+    supersededBy?: string | null;
+    evidenceRef?: string;
+  } = {},
+): string {
   const id = ulid();
   db.run(
     "INSERT INTO dimension_input (id, run_id, project_id, var_key, value_kind, value_text, evidence_ref, asserted_by, reviewed_by, rationale, observed_at, effective_on, superseded_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
-    [id, newRun(pid), pid, "infra.plan_finalized", "text", answer, opts.evidenceRef ?? "doc:plan-1", ANALYST, opts.reviewed === false ? null : REVIEWER, "test", opts.observedAt ?? "2026-11-01T00:00:00Z", opts.effectiveOn ?? null, opts.supersededBy ?? null],
+    [
+      id,
+      newRun(pid),
+      pid,
+      "infra.plan_finalized",
+      "text",
+      answer,
+      opts.evidenceRef ?? "doc:plan-1",
+      ANALYST,
+      opts.reviewed === false ? null : REVIEWER,
+      "test",
+      opts.observedAt ?? "2026-11-01T00:00:00Z",
+      opts.effectiveOn ?? null,
+      opts.supersededBy ?? null,
+    ],
   );
   return id;
 }
 /** Raw announcement row (for states the repository refuses, such as a future or malformed date). */
-function rawAnnouncement(pid: string, announcedOn: string, kind = "public_announcement", supersededBy: string | null = null): string {
+function rawAnnouncement(
+  pid: string,
+  announcedOn: string,
+  kind = "public_announcement",
+  supersededBy: string | null = null,
+): string {
   const id = ulid();
   db.run(
     "INSERT INTO site_announcement (id, project_id, announced_on, announcement_kind, evidence_ref, recorded_by, recorded_at, superseded_by) VALUES (?,?,?,?,?,?,?,?)",
@@ -101,32 +154,62 @@ function rawAnnouncement(pid: string, announcedOn: string, kind = "public_announ
 function fill(pid: string, now = FILL_NOW) {
   const runId = newRun(pid);
   fillSnapshot({ runId, projectId: pid, now }, db);
-  const row = (k: string) => db.query("SELECT var_key, value_text, value_num, status, evidence_ref FROM project_variable_snapshot WHERE run_id = ? AND var_key = ?").get(runId, k) as { var_key: string; value_text: string | null; value_num: number | null; status: string; evidence_ref: string | null };
-  return { runId, announced: row("infra.site_announced_on"), finalizedOn: row("infra.plan_finalized_on"), derived: row("infra.plan_finalized_by_announcement") };
+  const row = (k: string) =>
+    db
+      .query(
+        "SELECT var_key, value_text, value_num, status, evidence_ref FROM project_variable_snapshot WHERE run_id = ? AND var_key = ?",
+      )
+      .get(runId, k) as {
+      var_key: string;
+      value_text: string | null;
+      value_num: number | null;
+      status: string;
+      evidence_ref: string | null;
+    };
+  return {
+    runId,
+    announced: row("infra.site_announced_on"),
+    finalizedOn: row("infra.plan_finalized_on"),
+    derived: row("infra.plan_finalized_by_announcement"),
+  };
 }
 
 describe("migration 0189", () => {
   const DIR = join(PROJECT_ROOT, "db", "migrations");
-  const files = readdirSync(DIR).filter((f) => f.endsWith(".sql")).sort();
+  const files = readdirSync(DIR)
+    .filter((f) => f.endsWith(".sql"))
+    .sort();
   const TARGET = files.find((f) => f.startsWith("0189_"))!;
   const SQL = readFileSync(join(DIR, TARGET), "utf-8");
-  const run = (d: Database, sql: string) => { for (const s of splitSqlStatements(sql)) d.run(s); };
+  const run = (d: Database, sql: string) => {
+    for (const s of splitSqlStatements(sql)) d.run(s);
+  };
   const rollbackStatements = (): string[] => {
     const block = SQL.slice(SQL.indexOf("ROLLBACK-SQL-BEGIN"), SQL.indexOf("ROLLBACK-SQL-END"));
-    return block.split("\n").slice(1).map((l) => l.replace(/^--\s*/, "").trim()).filter(Boolean);
+    return block
+      .split("\n")
+      .slice(1)
+      .map((l) => l.replace(/^--\s*/, "").trim())
+      .filter(Boolean);
   };
   function dbBefore(): Database {
     const d = new Database(":memory:");
     d.run("PRAGMA foreign_keys = ON");
-    d.run("CREATE TABLE IF NOT EXISTS schema_migrations (id TEXT PRIMARY KEY, filename TEXT NOT NULL UNIQUE, applied_at TEXT NOT NULL)");
+    d.run(
+      "CREATE TABLE IF NOT EXISTS schema_migrations (id TEXT PRIMARY KEY, filename TEXT NOT NULL UNIQUE, applied_at TEXT NOT NULL)",
+    );
     for (const f of files) {
       if (f >= TARGET) break;
       run(d, readFileSync(join(DIR, f), "utf-8"));
     }
     return d;
   }
-  const tables = (d: Database) => (d.query("SELECT name FROM sqlite_master WHERE type='table'").all() as Array<{ name: string }>).map((r) => r.name).sort();
-  const columns = (d: Database, t: string) => (d.query(`PRAGMA table_info(${t})`).all() as Array<{ name: string }>).map((r) => r.name);
+  const tables = (d: Database) =>
+    (d.query("SELECT name FROM sqlite_master WHERE type='table'").all() as Array<{ name: string }>)
+      .map((r) => r.name)
+      .sort();
+  const columns = (d: Database, t: string) =>
+    (d.query(`PRAGMA table_info(${t})`).all() as Array<{ name: string }>).map((r) => r.name);
 
   test("opens with the reversible header, declares ROLLBACK-SQL (snapshot rows, vars, table, column) and is additive (ADR-0014)", () => {
     expect(SQL.startsWith("-- @reversible: true")).toBe(true);
@@ -139,7 +222,9 @@ describe("migration 0189", () => {
       "DROP TABLE site_announcement;",
       "ALTER TABLE dimension_input DROP COLUMN effective_on;",
     ]);
-    const code = SQL.split("\n").filter((l) => !l.startsWith("--")).join("\n");
+    const code = SQL.split("\n")
+      .filter((l) => !l.startsWith("--"))
+      .join("\n");
     expect(code).not.toMatch(/\bDROP\b|\bDELETE\b|\bUPDATE \w+ SET\b/i); // no backfill, nothing removed
     expect(code.match(/\bALTER TABLE\b/gi)).toHaveLength(1); // only the nullable effective_on column
   });
@@ -155,13 +240,25 @@ describe("migration 0189", () => {
     expect(columns(d, "dimension_input").filter((c) => !columnsBefore.includes(c))).toEqual(["effective_on"]);
     // a project snapshot row on one of the new vars must not block the rollback (FK to evidence_var)
     d.run("INSERT INTO md_project (id, project_no, created_at) VALUES ('p1','P1','2026-11-07T00:00:00Z')");
-    d.run("INSERT INTO run (id, project_id, input_hash, created_by, created_at) VALUES ('r1','p1','h','u','2026-11-07T00:00:00Z')");
-    d.run("INSERT INTO project_variable_snapshot (run_id, project_id, var_key, value_num, value_text, evidence_ref, observed_at, status) VALUES ('r1','p1','infra.site_announced_on',NULL,'2026-03-10',NULL,NULL,'present')");
+    d.run(
+      "INSERT INTO run (id, project_id, input_hash, created_by, created_at) VALUES ('r1','p1','h','u','2026-11-07T00:00:00Z')",
+    );
+    d.run(
+      "INSERT INTO project_variable_snapshot (run_id, project_id, var_key, value_num, value_text, evidence_ref, observed_at, status) VALUES ('r1','p1','infra.site_announced_on',NULL,'2026-03-10',NULL,NULL,'present')",
+    );
     for (const stmt of rollbackStatements()) d.run(stmt.replace(/;$/, ""));
     expect(tables(d)).toEqual(tablesBefore);
     expect(columns(d, "dimension_input")).toEqual(columnsBefore);
-    expect(d.query("SELECT COUNT(*) AS n FROM evidence_var WHERE var_key LIKE 'infra.%announc%' OR var_key = 'infra.plan_finalized_on' OR var_key = 'infra.plan_finalized_by_announcement'").get()).toEqual({ n: 0 });
-    expect(d.query("SELECT COUNT(*) AS n FROM evidence_var WHERE var_key = 'infra.plan_finalized'").get()).toEqual({ n: 1 }); // 0029 row untouched
+    expect(
+      d
+        .query(
+          "SELECT COUNT(*) AS n FROM evidence_var WHERE var_key LIKE 'infra.%announc%' OR var_key = 'infra.plan_finalized_on' OR var_key = 'infra.plan_finalized_by_announcement'",
+        )
+        .get(),
+    ).toEqual({ n: 0 });
+    expect(d.query("SELECT COUNT(*) AS n FROM evidence_var WHERE var_key = 'infra.plan_finalized'").get()).toEqual({
+      n: 1,
+    }); // 0029 row untouched
     run(d, SQL); // re-apply
     expect(tables(d)).toContain("site_announcement");
     expect(columns(d, "dimension_input")).toContain("effective_on");
@@ -169,17 +266,46 @@ describe("migration 0189", () => {
   });
 
   test("registers the three vars (string, computed/asserted/computed) and the table enforces vocabulary, date shape, evidence and per-kind live uniqueness (C-1)", () => {
-    const vars = db.query("SELECT var_key, value_type, source_kind, requires_evidence_ref FROM evidence_var WHERE var_key IN ('infra.site_announced_on','infra.plan_finalized_on','infra.plan_finalized_by_announcement') ORDER BY var_key").all();
+    const vars = db
+      .query(
+        "SELECT var_key, value_type, source_kind, requires_evidence_ref FROM evidence_var WHERE var_key IN ('infra.site_announced_on','infra.plan_finalized_on','infra.plan_finalized_by_announcement') ORDER BY var_key",
+      )
+      .all();
     expect(vars).toEqual([
-      { var_key: "infra.plan_finalized_by_announcement", value_type: "string", source_kind: "computed", requires_evidence_ref: 0 },
+      {
+        var_key: "infra.plan_finalized_by_announcement",
+        value_type: "string",
+        source_kind: "computed",
+        requires_evidence_ref: 0,
+      },
       { var_key: "infra.plan_finalized_on", value_type: "string", source_kind: "asserted", requires_evidence_ref: 0 },
       { var_key: "infra.site_announced_on", value_type: "string", source_kind: "computed", requires_evidence_ref: 0 },
     ]);
-    expect(SNAPSHOT_VAR_KEYS).toEqual(expect.arrayContaining(["infra.site_announced_on", "infra.plan_finalized_on", "infra.plan_finalized_by_announcement"]));
+    expect(SNAPSHOT_VAR_KEYS).toEqual(
+      expect.arrayContaining([
+        "infra.site_announced_on",
+        "infra.plan_finalized_on",
+        "infra.plan_finalized_by_announcement",
+      ]),
+    );
     const pid = newProject();
     const ins = (over: Record<string, unknown> = {}) => {
-      const r = { id: ulid(), project_id: pid, site_id: null, announced_on: "2026-03-10", announcement_kind: "board_resolution", evidence_ref: "doc:x", recorded_by: ANALYST, recorded_at: NOW, superseded_by: null, ...over };
-      db.run("INSERT INTO site_announcement (id, project_id, site_id, announced_on, announcement_kind, evidence_ref, recorded_by, recorded_at, superseded_by) VALUES (?,?,?,?,?,?,?,?,?)", Object.values(r) as never);
+      const r = {
+        id: ulid(),
+        project_id: pid,
+        site_id: null,
+        announced_on: "2026-03-10",
+        announcement_kind: "board_resolution",
+        evidence_ref: "doc:x",
+        recorded_by: ANALYST,
+        recorded_at: NOW,
+        superseded_by: null,
+        ...over,
+      };
+      db.run(
+        "INSERT INTO site_announcement (id, project_id, site_id, announced_on, announcement_kind, evidence_ref, recorded_by, recorded_at, superseded_by) VALUES (?,?,?,?,?,?,?,?,?)",
+        Object.values(r) as never,
+      );
     };
     expect(() => ins({ announcement_kind: "press_leak" })).toThrow();
     expect(() => ins({ announced_on: "2026/03/10" })).toThrow();
@@ -189,14 +315,17 @@ describe("migration 0189", () => {
     ins(); // board_resolution live
     expect(() => ins()).toThrow(); // a second LIVE row of the same kind
     ins({ announcement_kind: "public_announcement" }); // a different kind coexists (C-1)
-    ins({ superseded_by: db.query("SELECT id FROM site_announcement WHERE project_id = ? LIMIT 1").get(pid)!.id as string }); // superseded rows of a kind are unlimited
+    ins({
+      superseded_by: db.query("SELECT id FROM site_announcement WHERE project_id = ? LIMIT 1").get(pid)!.id as string,
+    }); // superseded rows of a kind are unlimited
   });
 });
 
 describe("iso-date helpers", () => {
   test("real calendar dates only; Asia/Seoul calendar date", () => {
     expect(isIsoCalendarDate("2026-03-10")).toBe(true);
-    for (const bad of ["2026-02-30", "2026-13-01", "2026-3-10", "20260310", "2026-03-10T00:00:00Z", "", null, 20260310]) expect(isIsoCalendarDate(bad)).toBe(false);
+    for (const bad of ["2026-02-30", "2026-13-01", "2026-3-10", "20260310", "2026-03-10T00:00:00Z", "", null, 20260310])
+      expect(isIsoCalendarDate(bad)).toBe(false);
     expect(isIsoCalendarDate("2024-02-29")).toBe(true);
     expect(isIsoCalendarDate("2026-02-29")).toBe(false);
     expect(seoulToday("2026-11-07T14:59:59Z")).toBe("2026-11-07");
@@ -207,12 +336,33 @@ describe("iso-date helpers", () => {
 describe("site_announcement repository (B-2, C-1)", () => {
   test("records an event with the session user, a resolvable evidence citation and an audit row", () => {
     const pid = newProject();
-    const row = record(pid, { announcementKind: "board_resolution", announcedOn: "2026-02-01", evidenceRef: "https://example.com/board-minutes.pdf" });
-    expect(row).toMatchObject({ project_id: pid, announced_on: "2026-02-01", announcement_kind: "board_resolution", evidence_ref: "https://example.com/board-minutes.pdf", recorded_by: ANALYST, recorded_at: NOW, superseded_by: null, site_id: null });
-    const audit = db.query("SELECT actor_user_id, action, target FROM audit_log WHERE action = 'project.site_announcement.record' AND target LIKE ?").get(`${pid}:%`) as { actor_user_id: string; action: string; target: string };
+    const row = record(pid, {
+      announcementKind: "board_resolution",
+      announcedOn: "2026-02-01",
+      evidenceRef: "https://example.com/board-minutes.pdf",
+    });
+    expect(row).toMatchObject({
+      project_id: pid,
+      announced_on: "2026-02-01",
+      announcement_kind: "board_resolution",
+      evidence_ref: "https://example.com/board-minutes.pdf",
+      recorded_by: ANALYST,
+      recorded_at: NOW,
+      superseded_by: null,
+      site_id: null,
+    });
+    const audit = db
+      .query(
+        "SELECT actor_user_id, action, target FROM audit_log WHERE action = 'project.site_announcement.record' AND target LIKE ?",
+      )
+      .get(`${pid}:%`) as { actor_user_id: string; action: string; target: string };
     expect(audit.actor_user_id).toBe(ANALYST);
     expect(audit.target).toContain(`announced_on=2026-02-01`);
-    expect(db.query("SELECT COUNT(*) AS n FROM data_access_log WHERE table_key = 'site_announcement' AND project_id = ?").get(pid)).toEqual({ n: 1 });
+    expect(
+      db
+        .query("SELECT COUNT(*) AS n FROM data_access_log WHERE table_key = 'site_announcement' AND project_id = ?")
+        .get(pid),
+    ).toEqual({ n: 1 });
   });
 
   test("rejects an unknown kind, a missing / malformed / impossible date, and a date later than today (B-2)", () => {
@@ -228,7 +378,12 @@ describe("site_announcement repository (B-2, C-1)", () => {
     // Seoul-date boundary: 2026-11-08 is today in Seoul from 15:00Z on 2026-11-07
     expect(() => record(pid, { announcedOn: "2026-11-08" }, "2026-11-07T15:00:00.000Z")).not.toThrow();
     expect(() => record(pid, { announcedOn: "2026-11-07", announcementKind: "mou_signing" }, NOW)).not.toThrow(); // today is allowed
-    expect(repo.listSiteAnnouncements(db, pid).live.map((r) => r.announcement_kind).sort()).toEqual(["mou_signing", "public_announcement"]);
+    expect(
+      repo
+        .listSiteAnnouncements(db, pid)
+        .live.map((r) => r.announcement_kind)
+        .sort(),
+    ).toEqual(["mou_signing", "public_announcement"]);
   });
 
   test("evidence_ref is mandatory and must be a resolvable citation", () => {
@@ -237,26 +392,46 @@ describe("site_announcement repository (B-2, C-1)", () => {
       expect(() => record(pid, { evidenceRef: ref })).toThrow(/evidence_ref/);
     }
     expect(() => record(pid, { evidenceRef: "x".repeat(repo.EVIDENCE_REF_MAX + 1) })).toThrow(/at most/);
-    for (const ref of ["doc:announcement-1", "src:KIS-2025", "https://example.com/a"]) expect(() => record(pid, { evidenceRef: ref, announcementKind: ref.startsWith("doc") ? "board_resolution" : ref.startsWith("src") ? "mou_signing" : "regulatory_filing" })).not.toThrow();
+    for (const ref of ["doc:announcement-1", "src:KIS-2025", "https://example.com/a"])
+      expect(() =>
+        record(pid, {
+          evidenceRef: ref,
+          announcementKind: ref.startsWith("doc")
+            ? "board_resolution"
+            : ref.startsWith("src")
+              ? "mou_signing"
+              : "regulatory_filing",
+        }),
+      ).not.toThrow();
     expect(repo.listSiteAnnouncements(db, pid).live).toHaveLength(3);
   });
 
   test("one live row per kind; re-recording a kind is an audited correction of THAT kind only (C-1); a different kind never supersedes", () => {
     const pid = newProject();
-    const board = record(pid, { announcementKind: "board_resolution", announcedOn: "2026-01-15", evidenceRef: "doc:board" });
+    const board = record(pid, {
+      announcementKind: "board_resolution",
+      announcedOn: "2026-01-15",
+      evidenceRef: "doc:board",
+    });
     const pub = record(pid, { announcementKind: "public_announcement", announcedOn: "2026-03-10" });
     let list = repo.listSiteAnnouncements(db, pid);
     expect(list.live.map((r) => r.id).sort()).toEqual([board.id, pub.id].sort()); // both live
     expect(list.history).toEqual([]);
     expect(list.earliest_announced_on).toBe("2026-01-15"); // the later public announcement did not move the reference date
     // correct the public announcement
-    const fixed = record(pid, { announcementKind: "public_announcement", announcedOn: "2026-03-12", evidenceRef: "doc:announcement-2" }, "2026-11-07T10:00:00.000Z");
+    const fixed = record(
+      pid,
+      { announcementKind: "public_announcement", announcedOn: "2026-03-12", evidenceRef: "doc:announcement-2" },
+      "2026-11-07T10:00:00.000Z",
+    );
     list = repo.listSiteAnnouncements(db, pid);
     expect(list.live.map((r) => r.id).sort()).toEqual([board.id, fixed.id].sort());
     expect(list.history.map((r) => [r.id, r.superseded_by])).toEqual([[pub.id, fixed.id]]);
     expect(list.live.find((r) => r.id === board.id)!.superseded_by).toBeNull(); // the board resolution was untouched
     expect(list.live.map((r) => r.announcement_kind)).toEqual(["board_resolution", "public_announcement"]); // canonical order
-    const audit = db.query("SELECT target FROM audit_log WHERE action = 'project.site_announcement.correct' AND target LIKE ?").get(`${pid}:%`) as { target: string };
+    const audit = db
+      .query("SELECT target FROM audit_log WHERE action = 'project.site_announcement.correct' AND target LIKE ?")
+      .get(`${pid}:%`) as { target: string };
     expect(audit.target).toContain(`supersedes=${pub.id}`);
     expect(audit.target).toContain("2026-03-10 -> 2026-03-12");
     expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
@@ -268,7 +443,14 @@ describe("site_announcement repository (B-2, C-1)", () => {
     expect(() => record("no-such-project")).toThrow(/Project not found/);
     const other = newProject();
     const siteId = ulid();
-    db.run("INSERT INTO site (id, project_id, name, created_by, created_at, updated_at) VALUES (?,?,?,?,?,?)", [siteId, other, "Other site", ANALYST, NOW, NOW]);
+    db.run("INSERT INTO site (id, project_id, name, created_by, created_at, updated_at) VALUES (?,?,?,?,?,?)", [
+      siteId,
+      other,
+      "Other site",
+      ANALYST,
+      NOW,
+      NOW,
+    ]);
     expect(() => record(pid, { siteId })).toThrow(/site_id must name a site of this project/);
     expect(record(other, { siteId }).site_id).toBe(siteId);
     expect(() => record(pid, { recordedBy: "" })).toThrow(/identity/);
@@ -278,22 +460,46 @@ describe("site_announcement repository (B-2, C-1)", () => {
 
   test("an MNPI project needs the writer on the insider list (FR-SEC-06)", () => {
     const pid = newProject();
-    db.run("INSERT INTO project_classification (project_id, sensitivity, mnpi_flag, classified_by, classified_at) VALUES (?,?,?,?,?)", [pid, "restricted", 1, "test", NOW]);
+    db.run(
+      "INSERT INTO project_classification (project_id, sensitivity, mnpi_flag, classified_by, classified_at) VALUES (?,?,?,?,?)",
+      [pid, "restricted", 1, "test", NOW],
+    );
     expect(() => record(pid)).toThrow(/Project not found/); // member, but not an insider
-    db.run("INSERT INTO insider_list (project_id, user_id, added_at, reason) VALUES (?,?,?,?)", [pid, ANALYST, NOW, "test insider"]);
+    db.run("INSERT INTO insider_list (project_id, user_id, added_at, reason) VALUES (?,?,?,?)", [
+      pid,
+      ANALYST,
+      NOW,
+      "test insider",
+    ]);
     expect(() => record(pid)).not.toThrow();
   });
 });
 
 describe("dimension_input.effective_on (B-2)", () => {
   const assertPlan = (pid: string, value: string, over: Record<string, unknown> = {}) =>
-    dimRepo.assert({ project_id: pid, run_id: newRun(pid), var_key: "infra.plan_finalized", value: { kind: "text", value }, evidence_ref: "doc:plan-1", asserted_by: ANALYST, rationale: "plan reviewed", effective_on: "2026-02-20", now: NOW, ...over } as never, db);
+    dimRepo.assert(
+      {
+        project_id: pid,
+        run_id: newRun(pid),
+        var_key: "infra.plan_finalized",
+        value: { kind: "text", value },
+        evidence_ref: "doc:plan-1",
+        asserted_by: ANALYST,
+        rationale: "plan reviewed",
+        effective_on: "2026-02-20",
+        now: NOW,
+        ...over,
+      } as never,
+      db,
+    );
 
   test("'yes' requires effective_on and a resolvable evidence_ref; it is never defaulted from observed_at, now or a gate date", () => {
     const pid = newProject();
     expect(() => assertPlan(pid, "yes", { effective_on: undefined })).toThrow(/requires effective_on/);
     expect(() => assertPlan(pid, "yes", { effective_on: null })).toThrow(/requires effective_on/);
-    expect(() => assertPlan(pid, "yes", { effective_on: "", observed_at: "2026-02-20T00:00:00Z" })).toThrow(/requires effective_on/); // observed_at is not a source
+    expect(() => assertPlan(pid, "yes", { effective_on: "", observed_at: "2026-02-20T00:00:00Z" })).toThrow(
+      /requires effective_on/,
+    ); // observed_at is not a source
     expect(() => assertPlan(pid, "yes", { evidence_ref: "" })).toThrow(/requires an evidence_ref/);
     expect(() => assertPlan(pid, "yes", { evidence_ref: "plan memo" })).toThrow(/requires an evidence_ref/);
     expect(db.query("SELECT COUNT(*) AS n FROM dimension_input WHERE project_id = ?").get(pid)).toEqual({ n: 0 });
@@ -316,14 +522,55 @@ describe("dimension_input.effective_on (B-2)", () => {
     const pid = newProject();
     expect(() => assertPlan(pid, "no", { effective_on: "2026-02-20" })).toThrow(/cannot carry effective_on/);
     expect(assertPlan(pid, "no", { effective_on: undefined, evidence_ref: "" }).effective_on).toBeNull();
-    const row = dimRepo.assert({ project_id: pid, run_id: newRun(pid), var_key: "market.entry_barrier", value: { kind: "text", value: "high" }, evidence_ref: "doc:m", asserted_by: ANALYST, rationale: "r", now: NOW }, db);
+    const row = dimRepo.assert(
+      {
+        project_id: pid,
+        run_id: newRun(pid),
+        var_key: "market.entry_barrier",
+        value: { kind: "text", value: "high" },
+        evidence_ref: "doc:m",
+        asserted_by: ANALYST,
+        rationale: "r",
+        now: NOW,
+      },
+      db,
+    );
     expect(row.effective_on).toBeNull();
-    expect(() => dimRepo.assert({ project_id: pid, run_id: newRun(pid), var_key: "market.entry_barrier", value: { kind: "text", value: "low" }, evidence_ref: "doc:m", asserted_by: ANALYST, rationale: "r", effective_on: "2099-01-01", now: NOW }, db)).toThrow(/later than today/);
+    expect(() =>
+      dimRepo.assert(
+        {
+          project_id: pid,
+          run_id: newRun(pid),
+          var_key: "market.entry_barrier",
+          value: { kind: "text", value: "low" },
+          evidence_ref: "doc:m",
+          asserted_by: ANALYST,
+          rationale: "r",
+          effective_on: "2099-01-01",
+          now: NOW,
+        },
+        db,
+      ),
+    ).toThrow(/later than today/);
   });
 
   test("infra.plan_finalized_on is not asserted directly (one writer: effective_on)", () => {
     const pid = newProject();
-    expect(() => dimRepo.assert({ project_id: pid, run_id: newRun(pid), var_key: "infra.plan_finalized_on", value: { kind: "text", value: "2026-02-20" }, evidence_ref: "doc:p", asserted_by: ANALYST, rationale: "r", now: NOW }, db)).toThrow(/not asserted directly/);
+    expect(() =>
+      dimRepo.assert(
+        {
+          project_id: pid,
+          run_id: newRun(pid),
+          var_key: "infra.plan_finalized_on",
+          value: { kind: "text", value: "2026-02-20" },
+          evidence_ref: "doc:p",
+          asserted_by: ANALYST,
+          rationale: "r",
+          now: NOW,
+        },
+        db,
+      ),
+    ).toThrow(/not asserted directly/);
   });
 
   test("re-assertion supersedes, resets review, and the reviewed live row feeds the filler", () => {
@@ -345,9 +592,21 @@ describe("filler truth table (B-1: missing, never 'yes', on every gap; equal dat
     const a = rawAnnouncement(pid, "2026-03-10");
     const p = plan(pid, "yes", { effectiveOn: "2026-02-20" });
     const f = fill(pid);
-    expect(f.announced).toMatchObject({ status: "present", value_text: "2026-03-10", evidence_ref: `site_announcement:${a}` });
-    expect(f.finalizedOn).toMatchObject({ status: "present", value_text: "2026-02-20", evidence_ref: `dimension_input:${p}` });
-    expect(f.derived).toMatchObject({ status: "present", value_text: "yes", evidence_ref: `site_announcement:${a};dimension_input:${p}` });
+    expect(f.announced).toMatchObject({
+      status: "present",
+      value_text: "2026-03-10",
+      evidence_ref: `site_announcement:${a}`,
+    });
+    expect(f.finalizedOn).toMatchObject({
+      status: "present",
+      value_text: "2026-02-20",
+      evidence_ref: `dimension_input:${p}`,
+    });
+    expect(f.derived).toMatchObject({
+      status: "present",
+      value_text: "yes",
+      evidence_ref: `site_announcement:${a};dimension_input:${p}`,
+    });
   });
 
   test("equal dates are clean (finalized on the announcement day)", () => {
@@ -388,15 +647,42 @@ describe("filler truth table (B-1: missing, never 'yes', on every gap; equal dat
     missingDerived(() => {}); // nothing recorded
     missingDerived((pid) => rawAnnouncement(pid, "2026-03-10")); // announcement, no assertion
     missingDerived((pid) => plan(pid, "yes", { effectiveOn: "2026-02-20" })); // assertion, no announcement
-    missingDerived((pid) => { rawAnnouncement(pid, "2026-03-10"); plan(pid, "yes", { effectiveOn: null }); }); // yes without effective_on
-    missingDerived((pid) => { rawAnnouncement(pid, "2026-03-10"); plan(pid, "yes", { effectiveOn: "2026-02-20", reviewed: false }); }); // unreviewed
-    missingDerived((pid) => { rawAnnouncement(pid, "2026-03-10"); plan(pid, "no", { reviewed: false }); }); // unreviewed no
-    missingDerived((pid) => { rawAnnouncement(pid, "2026-03-10"); plan(pid, "maybe", { effectiveOn: "2026-02-20" }); }); // any other answer
-    missingDerived((pid) => { rawAnnouncement(pid, "2026-03-10"); plan(pid, "Yes", { effectiveOn: "2026-02-20" }); }); // only the exact literal counts
-    missingDerived((pid) => { rawAnnouncement(pid, "2026-03-10"); plan(pid, "yes", { effectiveOn: "2026-02-30" }); }); // impossible date
-    missingDerived((pid) => { rawAnnouncement(pid, "2026-03-10"); plan(pid, "yes", { effectiveOn: "2026-2-20" }); }); // malformed date
-    missingDerived((pid) => { rawAnnouncement(pid, "2026-03-10"); plan(pid, "yes", { effectiveOn: "2026-11-08" }); }); // future effective_on that slipped in
-    missingDerived((pid) => { rawAnnouncement(pid, "2026-11-08"); plan(pid, "yes", { effectiveOn: "2026-02-20" }); }); // future announcement that slipped in
+    missingDerived((pid) => {
+      rawAnnouncement(pid, "2026-03-10");
+      plan(pid, "yes", { effectiveOn: null });
+    }); // yes without effective_on
+    missingDerived((pid) => {
+      rawAnnouncement(pid, "2026-03-10");
+      plan(pid, "yes", { effectiveOn: "2026-02-20", reviewed: false });
+    }); // unreviewed
+    missingDerived((pid) => {
+      rawAnnouncement(pid, "2026-03-10");
+      plan(pid, "no", { reviewed: false });
+    }); // unreviewed no
+    missingDerived((pid) => {
+      rawAnnouncement(pid, "2026-03-10");
+      plan(pid, "maybe", { effectiveOn: "2026-02-20" });
+    }); // any other answer
+    missingDerived((pid) => {
+      rawAnnouncement(pid, "2026-03-10");
+      plan(pid, "Yes", { effectiveOn: "2026-02-20" });
+    }); // only the exact literal counts
+    missingDerived((pid) => {
+      rawAnnouncement(pid, "2026-03-10");
+      plan(pid, "yes", { effectiveOn: "2026-02-30" });
+    }); // impossible date
+    missingDerived((pid) => {
+      rawAnnouncement(pid, "2026-03-10");
+      plan(pid, "yes", { effectiveOn: "2026-2-20" });
+    }); // malformed date
+    missingDerived((pid) => {
+      rawAnnouncement(pid, "2026-03-10");
+      plan(pid, "yes", { effectiveOn: "2026-11-08" });
+    }); // future effective_on that slipped in
+    missingDerived((pid) => {
+      rawAnnouncement(pid, "2026-11-08");
+      plan(pid, "yes", { effectiveOn: "2026-02-20" });
+    }); // future announcement that slipped in
   });
 
   test("a superseded reviewed assertion is not evidence", () => {
@@ -434,14 +720,20 @@ describe("filler truth table (B-1: missing, never 'yes', on every gap; equal dat
     const pid = newProject();
     // an infra assertion with observed_at long before everything, a recorded gate decision and a document row - but no dates
     plan(pid, "yes", { effectiveOn: null, observedAt: "2020-01-01T00:00:00Z" });
-    db.run("INSERT INTO gate_decision (id, entity_type, entity_id, gate, decision, rationale, decided_by, decided_at) VALUES (?,?,?,?,?,?,?,?)", [ulid(), "project", pid, "fs", "go", "seed", ANALYST, "2020-01-02T00:00:00Z"]);
+    db.run(
+      "INSERT INTO gate_decision (id, entity_type, entity_id, gate, decision, rationale, decided_by, decided_at) VALUES (?,?,?,?,?,?,?,?)",
+      [ulid(), "project", pid, "fs", "go", "seed", ANALYST, "2020-01-02T00:00:00Z"],
+    );
     const f = fill(pid);
     expect(f.announced.status).toBe("missing");
     expect(f.finalizedOn.status).toBe("missing");
     expect(f.derived.status).toBe("missing");
     // the filler reads only site_announcement.announced_on and dimension_input.effective_on for the two dates
     const src = readFileSync(join(PROJECT_ROOT, "db/lib/snapshot-filler.ts"), "utf-8");
-    const body = src.slice(src.indexOf("function fillSiteAnnouncementVars"), src.indexOf("/** #14: P3 evaluations exist"));
+    const body = src.slice(
+      src.indexOf("function fillSiteAnnouncementVars"),
+      src.indexOf("/** #14: P3 evaluations exist"),
+    );
     expect(body).toContain("announced_on");
     expect(body).toContain("effective_on");
     expect(body).not.toMatch(/decided_at|gate_decision|created_at|\bdocument\b/);
@@ -452,17 +744,32 @@ describe("filler truth table (B-1: missing, never 'yes', on every gap; equal dat
     const pid = newProject();
     const f = fill(pid);
     expect([f.announced.status, f.finalizedOn.status, f.derived.status]).toEqual(["missing", "missing", "missing"]);
-    expect(db.query("SELECT COUNT(*) AS n FROM project_variable_snapshot WHERE run_id = ?").get(f.runId)).toEqual({ n: SNAPSHOT_VAR_KEYS.length });
+    expect(db.query("SELECT COUNT(*) AS n FROM project_variable_snapshot WHERE run_id = ?").get(f.runId)).toEqual({
+      n: SNAPSHOT_VAR_KEYS.length,
+    });
   });
 });
 
 describe("registry predicate #5 end to end (the real greenfield-screening registry)", () => {
   const evalFive = (pid: string) => {
-    const r = evaluateKillCriteria(db, { runId: newRun(pid), projectId: pid, procedure: "greenfield-screening", now: NOW });
+    const r = evaluateKillCriteria(db, {
+      runId: newRun(pid),
+      projectId: pid,
+      procedure: "greenfield-screening",
+      now: NOW,
+    });
     return r.outcomes.find((o) => o.criterion_id === INFRA_PLAN)!;
   };
   test("the predicate reads only the derived var; clean = false, finalized after = true (escalate), every gap = unassessed", () => {
-    const entry = JSON.parse(readFileSync(join(PROJECT_ROOT, "procedures/_kill-criteria/greenfield-screening__infrastructure_plan_not_finalized_at_site_announcement.json"), "utf-8"));
+    const entry = JSON.parse(
+      readFileSync(
+        join(
+          PROJECT_ROOT,
+          "procedures/_kill-criteria/greenfield-screening__infrastructure_plan_not_finalized_at_site_announcement.json",
+        ),
+        "utf-8",
+      ),
+    );
     expect(entry.predicate).toEqual({ op: "in", var: "infra.plan_finalized_by_announcement", values: ["no"] });
     expect(entry.action).toBe("escalate_to_risk_officer");
     expect(entry.reevaluate_at).toBe("fs");
@@ -496,9 +803,15 @@ describe("registry predicate #5 end to end (the real greenfield-screening regist
 
 describe("REST /api/projects/{id}/site-announcement", () => {
   const url = (pid: string) => `/api/projects/${pid}/site-announcement`;
-  const post = (pid: string, body: unknown, as: string | null = ANALYST) => nextRequest(url(pid), { method: "POST", body: JSON.stringify(body), headers: as ? { cookie: cookies[as] } : {} });
-  const get = (pid: string, as: string | null = ANALYST) => nextRequest(url(pid), { headers: as ? { cookie: cookies[as] } : {} });
-  const ok = { announced_on: "2026-03-10", announcement_kind: "public_announcement", evidence_ref: "doc:announcement-1" };
+  const post = (pid: string, body: unknown, as: string | null = ANALYST) =>
+    nextRequest(url(pid), { method: "POST", body: JSON.stringify(body), headers: as ? { cookie: cookies[as] } : {} });
+  const get = (pid: string, as: string | null = ANALYST) =>
+    nextRequest(url(pid), { headers: as ? { cookie: cookies[as] } : {} });
+  const ok = {
+    announced_on: "2026-03-10",
+    announcement_kind: "public_announcement",
+    evidence_ref: "doc:announcement-1",
+  };
 
   test("unauthenticated 401; admin 403; viewer reads but cannot write; a non-member gets 404 (not 403) on both verbs", async () => {
     const pid = newProject();
@@ -520,8 +833,20 @@ describe("REST /api/projects/{id}/site-announcement", () => {
     const res = await post(pid, { ...ok, recorded_by: "attacker", recordedBy: "attacker" });
     expect(res.status).toBe(201);
     const row = ((await res.json()) as { data: any }).data;
-    expect(row).toMatchObject({ project_id: pid, announced_on: "2026-03-10", announcement_kind: "public_announcement", recorded_by: ANALYST, superseded_by: null });
-    expect(db.query("SELECT COUNT(*) AS n FROM audit_log WHERE action = 'project.site_announcement.record' AND actor_user_id = ? AND target LIKE ?").get(ANALYST, `${pid}:%`)).toEqual({ n: 1 });
+    expect(row).toMatchObject({
+      project_id: pid,
+      announced_on: "2026-03-10",
+      announcement_kind: "public_announcement",
+      recorded_by: ANALYST,
+      superseded_by: null,
+    });
+    expect(
+      db
+        .query(
+          "SELECT COUNT(*) AS n FROM audit_log WHERE action = 'project.site_announcement.record' AND actor_user_id = ? AND target LIKE ?",
+        )
+        .get(ANALYST, `${pid}:%`),
+    ).toEqual({ n: 1 });
     await post(pid, { announced_on: "2026-01-15", announcement_kind: "board_resolution", evidence_ref: "doc:board" });
     const got = ((await (await get(pid)).json()) as { data: any; meta: any }).data;
     expect(got.project_id).toBe(pid);
@@ -535,7 +860,9 @@ describe("REST /api/projects/{id}/site-announcement", () => {
   test("re-posting a kind corrects it (history kept); a different kind is separate; the body is validated with 400", async () => {
     const pid = newProject();
     await post(pid, ok);
-    expect((await post(pid, { ...ok, announced_on: "2026-03-12", evidence_ref: "doc:announcement-2" })).status).toBe(201);
+    expect((await post(pid, { ...ok, announced_on: "2026-03-12", evidence_ref: "doc:announcement-2" })).status).toBe(
+      201,
+    );
     const got = ((await (await get(pid)).json()) as { data: any }).data;
     expect(got.live).toHaveLength(1);
     expect(got.live[0].announced_on).toBe("2026-03-12");
@@ -554,18 +881,36 @@ describe("REST /api/projects/{id}/site-announcement", () => {
       expect(r.status).toBe(400);
       expect(((await r.json()) as { error: { code: string } }).error.code).toBe("invalid_request");
     }
-    expect((await nextRequest(url(pid), { method: "POST", body: "not json", headers: { cookie: cookies[ANALYST] } })).status).toBe(400);
+    expect(
+      (await nextRequest(url(pid), { method: "POST", body: "not json", headers: { cookie: cookies[ANALYST] } })).status,
+    ).toBe(400);
     expect(repo.listSiteAnnouncements(db, pid).live).toHaveLength(1);
   });
 });
 
 describe("MCP tools (ADR-0011: REST client, the calling user's identity; the DB-import scan stays in tests/unit/mcp.test.ts)", () => {
-  const port = (userId = ANALYST) => new InProcessRestPort({ userId, role: "analyst", scopes: ["read", "write", "propose"], mustChangePassword: false, tokenId: "t", clientId: "c" });
+  const port = (userId = ANALYST) =>
+    new InProcessRestPort({
+      userId,
+      role: "analyst",
+      scopes: ["read", "write", "propose"],
+      mustChangePassword: false,
+      tokenId: "t",
+      clientId: "c",
+    });
 
   test("record_site_announcement writes through the REST route as the calling user; a spoofed recorded_by is ignored; get_site_announcements reads it back", async () => {
     const pid = newProject();
     const ctx = { port: port(), scopes: ["read", "write", "propose"] };
-    const rec = (await callTool("http", ctx, "record_site_announcement", { projectId: pid, body: { announced_on: "2026-03-10", announcement_kind: "mou_signing", evidence_ref: "doc:mou-1", recorded_by: "attacker" } })) as any;
+    const rec = (await callTool("http", ctx, "record_site_announcement", {
+      projectId: pid,
+      body: {
+        announced_on: "2026-03-10",
+        announcement_kind: "mou_signing",
+        evidence_ref: "doc:mou-1",
+        recorded_by: "attacker",
+      },
+    })) as any;
     expect(JSON.stringify(rec)).toContain("mou_signing");
     const back = (await callTool("http", ctx, "get_site_announcements", { projectId: pid })) as any;
     expect(JSON.stringify(back)).toContain("2026-03-10");
@@ -577,10 +922,18 @@ describe("MCP tools (ADR-0011: REST client, the calling user's identity; the DB-
   test("a non-member caller is refused by the REST layer (404), and a future date is refused by the route", async () => {
     const pid = newProject();
     const outsider = { port: port(OUTSIDER), scopes: ["read", "write", "propose"] };
-    const refused = (await callTool("http", outsider, "record_site_announcement", { projectId: pid, body: { announced_on: "2026-03-10", announcement_kind: "mou_signing", evidence_ref: "doc:mou-1" } }).catch((e: Error) => e)) as any;
+    const refused = (await callTool("http", outsider, "record_site_announcement", {
+      projectId: pid,
+      body: { announced_on: "2026-03-10", announcement_kind: "mou_signing", evidence_ref: "doc:mou-1" },
+    }).catch((e: Error) => e)) as any;
     expect(JSON.stringify(refused instanceof Error ? refused.message : refused)).toMatch(/not.?found|404/i);
-    const future = (await callTool("http", { port: port(), scopes: ["read", "write"] }, "record_site_announcement", { projectId: pid, body: { announced_on: "2099-01-01", announcement_kind: "mou_signing", evidence_ref: "doc:mou-1" } }).catch((e: Error) => e)) as any;
-    expect(JSON.stringify(future instanceof Error ? future.message : future)).toMatch(/later than today|invalid_request/i);
+    const future = (await callTool("http", { port: port(), scopes: ["read", "write"] }, "record_site_announcement", {
+      projectId: pid,
+      body: { announced_on: "2099-01-01", announcement_kind: "mou_signing", evidence_ref: "doc:mou-1" },
+    }).catch((e: Error) => e)) as any;
+    expect(JSON.stringify(future instanceof Error ? future.message : future)).toMatch(
+      /later than today|invalid_request/i,
+    );
     expect(repo.listSiteAnnouncements(db, pid).live).toEqual([]);
   });
 
@@ -593,18 +946,40 @@ describe("MCP tools (ADR-0011: REST client, the calling user's identity; the DB-
     expect(tool.description).toMatch(/earliest/i);
     expect(REGISTRY.find((t) => t.name === "get_site_announcements")).toMatchObject({ scope: "read", kind: "read" });
     const pid = newProject();
-    await expect(callTool("http", { port: port(), scopes: ["read"] }, "record_site_announcement", { projectId: pid, body: { announced_on: "2026-03-10", announcement_kind: "mou_signing", evidence_ref: "doc:m" } })).rejects.toThrow(/write/);
+    await expect(
+      callTool("http", { port: port(), scopes: ["read"] }, "record_site_announcement", {
+        projectId: pid,
+        body: { announced_on: "2026-03-10", announcement_kind: "mou_signing", evidence_ref: "doc:m" },
+      }),
+    ).rejects.toThrow(/write/);
     expect(repo.listSiteAnnouncements(db, pid).live).toEqual([]);
   });
 });
 
 describe("REST /api/projects/{id}/dimension-inputs (+ review): the capture path for infra.plan_finalized and effective_on", () => {
   const url = (pid: string) => `/api/projects/${pid}/dimension-inputs`;
-  const post = (pid: string, body: unknown, as: string | null = ANALYST) => nextRequest(url(pid), { method: "POST", body: JSON.stringify(body), headers: as ? { cookie: cookies[as] } : {} });
-  const get = (pid: string, q = "", as: string | null = ANALYST) => nextRequest(url(pid) + q, { headers: as ? { cookie: cookies[as] } : {} });
-  const review = (pid: string, rowId: string, as: string | null = REVIEWER) => nextRequest(`${url(pid)}/${rowId}/review`, { method: "POST", body: "{}", headers: as ? { cookie: cookies[as] } : {} });
-  const yes = { var_key: "infra.plan_finalized", value: "yes", evidence_ref: "doc:plan-1", rationale: "plan reviewed", effective_on: "2026-02-20" };
-  const withRun = () => { const pid = newProject(); newRun(pid); return pid; };
+  const post = (pid: string, body: unknown, as: string | null = ANALYST) =>
+    nextRequest(url(pid), { method: "POST", body: JSON.stringify(body), headers: as ? { cookie: cookies[as] } : {} });
+  const get = (pid: string, q = "", as: string | null = ANALYST) =>
+    nextRequest(url(pid) + q, { headers: as ? { cookie: cookies[as] } : {} });
+  const review = (pid: string, rowId: string, as: string | null = REVIEWER) =>
+    nextRequest(`${url(pid)}/${rowId}/review`, {
+      method: "POST",
+      body: "{}",
+      headers: as ? { cookie: cookies[as] } : {},
+    });
+  const yes = {
+    var_key: "infra.plan_finalized",
+    value: "yes",
+    evidence_ref: "doc:plan-1",
+    rationale: "plan reviewed",
+    effective_on: "2026-02-20",
+  };
+  const withRun = () => {
+    const pid = newProject();
+    newRun(pid);
+    return pid;
+  };
   const data = async (r: Response) => ((await r.json()) as { data: any }).data;
 
   test("auth: 401, admin 403, viewer reads but cannot write, a non-member gets 404 on every verb; nothing is written by refused calls", async () => {
@@ -627,8 +1002,22 @@ describe("REST /api/projects/{id}/dimension-inputs (+ review): the capture path 
     const res = await post(pid, { ...yes, asserted_by: "attacker", reviewed_by: ANALYST });
     expect(res.status).toBe(201);
     const row = await data(res);
-    expect(row).toMatchObject({ project_id: pid, var_key: "infra.plan_finalized", value_text: "yes", effective_on: "2026-02-20", asserted_by: ANALYST, reviewed_by: null, superseded_by: null });
-    expect(db.query("SELECT COUNT(*) AS n FROM audit_log WHERE action = 'dimension_input_asserted' AND actor_user_id = ? AND target = ?").get(ANALYST, `${pid}:infra.plan_finalized`)).toEqual({ n: 1 });
+    expect(row).toMatchObject({
+      project_id: pid,
+      var_key: "infra.plan_finalized",
+      value_text: "yes",
+      effective_on: "2026-02-20",
+      asserted_by: ANALYST,
+      reviewed_by: null,
+      superseded_by: null,
+    });
+    expect(
+      db
+        .query(
+          "SELECT COUNT(*) AS n FROM audit_log WHERE action = 'dimension_input_asserted' AND actor_user_id = ? AND target = ?",
+        )
+        .get(ANALYST, `${pid}:infra.plan_finalized`),
+    ).toEqual({ n: 1 });
     const got = await data(await get(pid, "?var_key=infra.plan_finalized"));
     expect(got.inputs).toHaveLength(1);
     expect(got.live).toHaveLength(1);
@@ -641,7 +1030,11 @@ describe("REST /api/projects/{id}/dimension-inputs (+ review): the capture path 
 
   test("B-2 over REST: yes needs effective_on and a citation, a future/impossible date and a no with a date are refused (400), an unknown var and a wrong value type too; no run is 409", async () => {
     const pid = withRun();
-    const bad = async (over: Record<string, unknown>, status = 400) => { const r = await post(pid, { ...yes, ...over }); expect(r.status).toBe(status); return r; };
+    const bad = async (over: Record<string, unknown>, status = 400) => {
+      const r = await post(pid, { ...yes, ...over });
+      expect(r.status).toBe(status);
+      return r;
+    };
     await bad({ effective_on: undefined });
     await bad({ effective_on: "2099-01-01" });
     await bad({ effective_on: "2026-02-30" });
@@ -675,14 +1068,25 @@ describe("REST /api/projects/{id}/dimension-inputs (+ review): the capture path 
     const other = withRun();
     expect((await review(other, rowId)).status).toBe(404); // a row of another project
     // a bearer (agent-delegated) caller is refused
-    const port = new InProcessRestPort({ userId: REVIEWER, role: "analyst", scopes: ["read", "write", "propose"], mustChangePassword: false, tokenId: "t", clientId: "c" });
+    const port = new InProcessRestPort({
+      userId: REVIEWER,
+      role: "analyst",
+      scopes: ["read", "write", "propose"],
+      mustChangePassword: false,
+      tokenId: "t",
+      clientId: "c",
+    });
     const viaMcp = await port.post(`${url(pid)}/${rowId}/review`, {});
     expect(viaMcp.error?.code).toBe("human_only");
     expect(dimRepo.getLiveAssertion(pid, "infra.plan_finalized", db)!.reviewed_by).toBeNull();
     const done = await review(pid, rowId);
     expect(done.status).toBe(200);
     expect((await data(done)).reviewed_by).toBe(REVIEWER);
-    expect(db.query("SELECT COUNT(*) AS n FROM audit_log WHERE action = 'dimension_input_reviewed' AND actor_user_id = ?").get(REVIEWER)).toMatchObject({ n: expect.any(Number) });
+    expect(
+      db
+        .query("SELECT COUNT(*) AS n FROM audit_log WHERE action = 'dimension_input_reviewed' AND actor_user_id = ?")
+        .get(REVIEWER),
+    ).toMatchObject({ n: expect.any(Number) });
     expect(fill(pid).derived).toMatchObject({ status: "present", value_text: "yes" });
     const again = await review(pid, rowId);
     expect(again.status).toBe(409);
@@ -704,20 +1108,39 @@ describe("REST /api/projects/{id}/dimension-inputs (+ review): the capture path 
 
   test("MCP: record_dimension_input / get_dimension_inputs are REST clients as the calling user; there is no review tool and the review route is human-only", async () => {
     const pid = withRun();
-    const port = new InProcessRestPort({ userId: ANALYST, role: "analyst", scopes: ["read", "write", "propose"], mustChangePassword: false, tokenId: "t", clientId: "c" });
+    const port = new InProcessRestPort({
+      userId: ANALYST,
+      role: "analyst",
+      scopes: ["read", "write", "propose"],
+      mustChangePassword: false,
+      tokenId: "t",
+      clientId: "c",
+    });
     const ctx = { port, scopes: ["read", "write", "propose"] };
-    const rec = (await callTool("http", ctx, "record_dimension_input", { projectId: pid, body: { ...yes, asserted_by: "attacker" } })) as any;
+    const rec = (await callTool("http", ctx, "record_dimension_input", {
+      projectId: pid,
+      body: { ...yes, asserted_by: "attacker" },
+    })) as any;
     expect(JSON.stringify(rec)).toContain("infra.plan_finalized");
     const live = dimRepo.getLiveAssertion(pid, "infra.plan_finalized", db)!;
     expect(live).toMatchObject({ asserted_by: ANALYST, reviewed_by: null, effective_on: "2026-02-20" });
-    expect(JSON.stringify(await callTool("http", ctx, "get_dimension_inputs", { projectId: pid, query: { var_key: "infra.plan_finalized" } }))).toContain("2026-02-20");
+    expect(
+      JSON.stringify(
+        await callTool("http", ctx, "get_dimension_inputs", {
+          projectId: pid,
+          query: { var_key: "infra.plan_finalized" },
+        }),
+      ),
+    ).toContain("2026-02-20");
     const tool = REGISTRY.find((t) => t.name === "record_dimension_input")!;
     expect(tool).toMatchObject({ scope: "write", kind: "write" });
     expect(tool.routes).toEqual(["POST /api/projects/{projectId}/dimension-inputs"]);
     expect(tool.description).toMatch(/explicitly given/i);
     expect(tool.description).toMatch(/never infer/i);
     expect(REGISTRY.some((t) => t.routes.some((r) => /dimension-inputs\/.*review/.test(r)))).toBe(false);
-    await expect(callTool("http", { port, scopes: ["read"] }, "record_dimension_input", { projectId: pid, body: yes })).rejects.toThrow(/write/);
+    await expect(
+      callTool("http", { port, scopes: ["read"] }, "record_dimension_input", { projectId: pid, body: yes }),
+    ).rejects.toThrow(/write/);
     const { isHumanOnly } = await import("../../app/web-next/lib/mcp/in-process-port.ts");
     expect(isHumanOnly("POST", `/api/projects/${pid}/dimension-inputs/${live.id}/review`, {})).toBe(true);
   });

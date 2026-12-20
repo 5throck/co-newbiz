@@ -19,10 +19,11 @@
  *  (f) MCP: target_id passthrough on the S9 tools and NO tool opens DD.
  */
 
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 
-const TEST_DB_PATH = "db/data/test-dd-target-axis.sqlite";
+const TEST_DB_PATH = testDataPath("test-dd-target-axis.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 process.env.CO_NEWBIZ_DD_TAILOR_AGENTS = "deterministic";
 
@@ -106,7 +107,13 @@ beforeAll(async () => {
     approveUser(db, { userId: id, approvedBy: "test", now: NOW });
   }
   const agentKey = [...AGENT_KEYS][0];
-  await createUser(db, { userId: agentKey, role: "analyst", password: "pw-dt-agent-1234", createdBy: "test", now: NOW });
+  await createUser(db, {
+    userId: agentKey,
+    role: "analyst",
+    password: "pw-dt-agent-1234",
+    createdBy: "test",
+    now: NOW,
+  });
   approveUser(db, { userId: agentKey, approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0");
   analystCookie = await loginCookie(ANALYST, "pw-dt-analyst-12");
@@ -116,13 +123,23 @@ beforeAll(async () => {
   bearer = issueApiToken(db, { userId: ANALYST, label: "agent", scopes: ["read", "write"], now: NOW }).token;
 
   oppId = ulid();
-  db.run("INSERT INTO opportunity (id, name, market_scope, status, created_by, created_at) VALUES (?,?,?,?,?,?)", [oppId, "DD 대상축 기회", "테스트 산업", "selected", ANALYST, NOW]);
+  db.run("INSERT INTO opportunity (id, name, market_scope, status, created_by, created_at) VALUES (?,?,?,?,?,?)", [
+    oppId,
+    "DD 대상축 기회",
+    "테스트 산업",
+    "selected",
+    ANALYST,
+    NOW,
+  ]);
   db.run(
     "INSERT INTO route_decision (id, opportunity_id, track, sub_track, rationale, decided_by, decided_at, is_current) VALUES (?,?,?,?,?,?,?,1)",
     [ulid(), oppId, "brownfield", "m_and_a", "test route", ANALYST, NOW],
   );
   for (const gate of ["screening", "pre_fs", "target_screening"]) {
-    db.run("INSERT INTO gate_decision (id, entity_type, entity_id, gate, decision, rationale, decided_by, decided_at) VALUES (?,?,?,?,?,?,?,?)", [ulid(), "opportunity", oppId, gate, "go", "test", ANALYST, NOW]);
+    db.run(
+      "INSERT INTO gate_decision (id, entity_type, entity_id, gate, decision, rationale, decided_by, decided_at) VALUES (?,?,?,?,?,?,?,?)",
+      [ulid(), "opportunity", oppId, gate, "go", "test", ANALYST, NOW],
+    );
   }
   targetA = ulid();
   targetB = ulid();
@@ -134,21 +151,40 @@ beforeAll(async () => {
     [targetC, "대상C", "shortlisted", 3],
     [targetX, "대상X", "excluded", null],
   ] as const) {
-    db.run("INSERT INTO brownfield_target (id, opportunity_id, company_name, status, rank, created_at, updated_at) VALUES (?,?,?,?,?,?,?)", [id, oppId, name, status, rank, NOW, NOW]);
+    db.run(
+      "INSERT INTO brownfield_target (id, opportunity_id, company_name, status, rank, created_at, updated_at) VALUES (?,?,?,?,?,?,?)",
+      [id, oppId, name, status, rank, NOW, NOW],
+    );
   }
   projectId = promoteOpportunity(oppId, { promotedBy: ANALYST, needToKnowBasis: "DD target axis test" }).project.id;
 
   // A greenfield project in the same DB (grandfathering / never accepts target_id).
   const gfOpp = ulid();
-  db.run("INSERT INTO opportunity (id, name, market_scope, status, created_by, created_at) VALUES (?,?,?,?,?,?)", [gfOpp, "GF 기회", "테스트 산업", "selected", ANALYST, NOW]);
-  db.run("INSERT INTO route_decision (id, opportunity_id, track, rationale, decided_by, decided_at, is_current) VALUES (?,?,?,?,?,?,1)", [ulid(), gfOpp, "greenfield", "test route", ANALYST, NOW]);
+  db.run("INSERT INTO opportunity (id, name, market_scope, status, created_by, created_at) VALUES (?,?,?,?,?,?)", [
+    gfOpp,
+    "GF 기회",
+    "테스트 산업",
+    "selected",
+    ANALYST,
+    NOW,
+  ]);
+  db.run(
+    "INSERT INTO route_decision (id, opportunity_id, track, rationale, decided_by, decided_at, is_current) VALUES (?,?,?,?,?,?,1)",
+    [ulid(), gfOpp, "greenfield", "test route", ANALYST, NOW],
+  );
   db.run(
     `INSERT INTO greenfield_assessment (id, opportunity_id, entry_strategy, alternatives_considered, rationale, created_by, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)`,
     [ulid(), gfOpp, "직접 진출", "M&A 대안 검토", "test", ANALYST, NOW, NOW],
   );
-  db.run("UPDATE opportunity SET capability_gap_json = ? WHERE id = ?", [JSON.stringify({ rows: [{ id: "g1", capability: "c", resolution: "hire" }], updatedAt: NOW }), gfOpp]);
+  db.run("UPDATE opportunity SET capability_gap_json = ? WHERE id = ?", [
+    JSON.stringify({ rows: [{ id: "g1", capability: "c", resolution: "hire" }], updatedAt: NOW }),
+    gfOpp,
+  ]);
   for (const gate of ["screening", "pre_fs"]) {
-    db.run("INSERT INTO gate_decision (id, entity_type, entity_id, gate, decision, rationale, decided_by, decided_at) VALUES (?,?,?,?,?,?,?,?)", [ulid(), "opportunity", gfOpp, gate, "go", "test", ANALYST, NOW]);
+    db.run(
+      "INSERT INTO gate_decision (id, entity_type, entity_id, gate, decision, rationale, decided_by, decided_at) VALUES (?,?,?,?,?,?,?,?)",
+      [ulid(), "opportunity", gfOpp, gate, "go", "test", ANALYST, NOW],
+    );
   }
   greenfieldProjectId = promoteOpportunity(gfOpp, { promotedBy: ANALYST, needToKnowBasis: "GF" }).project.id;
 });
@@ -171,7 +207,11 @@ describe("ADR-0157 open route — human only, rationale, shortlist", () => {
     expect((await post(path, { target_id: targetB, rationale: "비교" }, viewerCookie)).status).toBe(403);
     expect((await post(path, { target_id: targetB, rationale: "비교" }, outsiderCookie)).status).toBe(404);
 
-    const viaBearer = await req(path, { method: "POST", headers: { authorization: `Bearer ${bearer}` }, body: JSON.stringify({ target_id: targetB, rationale: "비교" }) });
+    const viaBearer = await req(path, {
+      method: "POST",
+      headers: { authorization: `Bearer ${bearer}` },
+      body: JSON.stringify({ target_id: targetB, rationale: "비교" }),
+    });
     expect(viaBearer.status).toBe(403);
     expect(((await viaBearer.json()) as { error: { code: string } }).error.code).toBe("session_required");
 
@@ -205,8 +245,15 @@ describe("ADR-0157 open route — human only, rationale, shortlist", () => {
     const again = await post(path, { target_id: targetB, rationale: "다시" });
     expect(again.status).toBe(200);
     expect(((await again.json()) as { data: { already_open: boolean } }).data.already_open).toBe(true);
-    expect(count("SELECT COUNT(*) c FROM dd_target_open WHERE project_id = ? AND target_id = ?", projectId, targetB)).toBe(1);
-    expect(count("SELECT COUNT(*) c FROM audit_log WHERE action = 'dd_target_opened' AND target = ?", `${projectId}:${targetB}`)).toBe(1);
+    expect(
+      count("SELECT COUNT(*) c FROM dd_target_open WHERE project_id = ? AND target_id = ?", projectId, targetB),
+    ).toBe(1);
+    expect(
+      count(
+        "SELECT COUNT(*) c FROM audit_log WHERE action = 'dd_target_opened' AND target = ?",
+        `${projectId}:${targetB}`,
+      ),
+    ).toBe(1);
   });
 });
 
@@ -218,7 +265,14 @@ describe("ADR-0157 unopened target is 409 on every DD route", () => {
       await judge(targetC, 0),
       await post(`/api/projects/${projectId}/dd-checklist/tailor`, { target_id: targetC }),
       await get(`/api/projects/${projectId}/waivers?target_id=${targetC}`),
-      await post(`/api/projects/${projectId}/waivers`, { target_id: targetC, governance_doc_id: "x", clause_ref: "c", reason: "r", approver_role: "pm", expires_at: new Date(Date.now() + 864e5).toISOString() }),
+      await post(`/api/projects/${projectId}/waivers`, {
+        target_id: targetC,
+        governance_doc_id: "x",
+        clause_ref: "c",
+        reason: "r",
+        approver_role: "pm",
+        expires_at: new Date(Date.now() + 864e5).toISOString(),
+      }),
       await post(`/api/projects/${projectId}/dd/findings`, { target_id: targetC, category: "legal", description: "d" }),
     ];
     for (const res of checks) {
@@ -227,14 +281,31 @@ describe("ADR-0157 unopened target is 409 on every DD route", () => {
       expect(err.code).toBe("dd_target_not_open");
       expect(err.message).toBe(msg);
     }
-    expect(count("SELECT COUNT(*) c FROM project_checklist_item_state WHERE project_id = ? AND target_id = ?", projectId, targetC)).toBe(0);
+    expect(
+      count(
+        "SELECT COUNT(*) c FROM project_checklist_item_state WHERE project_id = ? AND target_id = ?",
+        projectId,
+        targetC,
+      ),
+    ).toBe(0);
   });
 
   test("explicitly passing the selected target's id normalises to the gate scope", async () => {
     const res = await judge(targetA, 0, "pass");
     expect(res.status).toBe(200);
-    expect(count("SELECT COUNT(*) c FROM project_checklist_item_state WHERE project_id = ? AND target_id IS NULL", projectId)).toBe(1);
-    expect(count("SELECT COUNT(*) c FROM project_checklist_item_state WHERE project_id = ? AND target_id = ?", projectId, targetA)).toBe(0);
+    expect(
+      count(
+        "SELECT COUNT(*) c FROM project_checklist_item_state WHERE project_id = ? AND target_id IS NULL",
+        projectId,
+      ),
+    ).toBe(1);
+    expect(
+      count(
+        "SELECT COUNT(*) c FROM project_checklist_item_state WHERE project_id = ? AND target_id = ?",
+        projectId,
+        targetA,
+      ),
+    ).toBe(0);
   });
 });
 
@@ -246,11 +317,24 @@ describe("ADR-0157 gate isolation — other-target DD never affects S9", () => {
     // B: judge several items, a mandatory fail, a custom proposal, and a finding.
     for (let i = 0; i < 3; i++) expect((await judge(targetB, i, "pass")).status).toBe(200);
     const mandatory = commercialItems.find((it) => it.mandatory) ?? commercialItems[0];
-    const failRes = await put(`/api/projects/${projectId}/dd-checklist/state`, { checklist_id: commercialChecklist, item_id: mandatory.id, status: "fail", target_id: targetB });
+    const failRes = await put(`/api/projects/${projectId}/dd-checklist/state`, {
+      checklist_id: commercialChecklist,
+      item_id: mandatory.id,
+      status: "fail",
+      target_id: targetB,
+    });
     expect(failRes.status).toBe(200);
-    const tailor = await post(`/api/projects/${projectId}/dd-checklist/tailor`, { target_id: targetB, domains: ["commercial"] });
+    const tailor = await post(`/api/projects/${projectId}/dd-checklist/tailor`, {
+      target_id: targetB,
+      domains: ["commercial"],
+    });
     expect(tailor.status).toBe(201);
-    const finding = await post(`/api/projects/${projectId}/dd/findings`, { target_id: targetB, category: "commercial", description: "B 고객 집중도", value_impact: -1200 });
+    const finding = await post(`/api/projects/${projectId}/dd/findings`, {
+      target_id: targetB,
+      category: "commercial",
+      description: "B 고객 집중도",
+      value_impact: -1200,
+    });
     expect(finding.status).toBe(201);
 
     expect(ddCompletionSummary(projectId)).toEqual(before);
@@ -273,28 +357,64 @@ describe("ADR-0157 gate isolation — other-target DD never affects S9", () => {
     const summary = aView.targets;
     expect(summary.map((t) => t.name)).toEqual(["대상A", "대상B", "대상C"]);
     expect(summary.find((t) => t.target_id === targetA)).toMatchObject({ is_selected: true, opened: true });
-    expect(summary.find((t) => t.target_id === targetB)).toMatchObject({ is_selected: false, opened: true, total: 3, findings: 1, findings_with_value_impact: 1 });
+    expect(summary.find((t) => t.target_id === targetB)).toMatchObject({
+      is_selected: false,
+      opened: true,
+      total: 3,
+      findings: 1,
+      findings_with_value_impact: 1,
+    });
     expect(summary.find((t) => t.target_id === targetC)).toMatchObject({ opened: false, total: 0 });
   });
 
   test("the same item can be judged independently per scope (unique per target)", async () => {
     expect((await judge(targetB, 0, "fail")).status).toBe(200);
-    expect(count("SELECT COUNT(*) c FROM project_checklist_item_state WHERE project_id = ? AND item_id = ?", projectId, commercialItems[0].id)).toBe(2);
-    const gate = db.query("SELECT status FROM project_checklist_item_state WHERE project_id = ? AND item_id = ? AND target_id IS NULL").get(projectId, commercialItems[0].id) as { status: string };
+    expect(
+      count(
+        "SELECT COUNT(*) c FROM project_checklist_item_state WHERE project_id = ? AND item_id = ?",
+        projectId,
+        commercialItems[0].id,
+      ),
+    ).toBe(2);
+    const gate = db
+      .query(
+        "SELECT status FROM project_checklist_item_state WHERE project_id = ? AND item_id = ? AND target_id IS NULL",
+      )
+      .get(projectId, commercialItems[0].id) as { status: string };
     expect(gate.status).toBe("pass");
   });
 
   test("an approved custom item of B gets B's state row; findings on the gate scope stay B-free", async () => {
-    const proposed = db.query("SELECT id, domain FROM project_checklist_item_custom WHERE project_id = ? AND target_id = ? LIMIT 1").get(projectId, targetB) as { id: string; domain: string };
-    expect(count("SELECT COUNT(*) c FROM project_checklist_item_custom WHERE project_id = ? AND target_id IS NULL", projectId)).toBe(0);
-    const review = await put(`/api/projects/${projectId}/dd-checklist/tailor/${proposed.id}/review`, { decision: "approved" });
+    const proposed = db
+      .query("SELECT id, domain FROM project_checklist_item_custom WHERE project_id = ? AND target_id = ? LIMIT 1")
+      .get(projectId, targetB) as { id: string; domain: string };
+    expect(
+      count(
+        "SELECT COUNT(*) c FROM project_checklist_item_custom WHERE project_id = ? AND target_id IS NULL",
+        projectId,
+      ),
+    ).toBe(0);
+    const review = await put(`/api/projects/${projectId}/dd-checklist/tailor/${proposed.id}/review`, {
+      decision: "approved",
+    });
     expect(review.status).toBe(200);
-    const stateRow = db.query("SELECT target_id FROM project_checklist_item_state WHERE item_id = ?").get(proposed.id) as { target_id: string | null };
+    const stateRow = db
+      .query("SELECT target_id FROM project_checklist_item_state WHERE item_id = ?")
+      .get(proposed.id) as { target_id: string | null };
     expect(stateRow.target_id).toBe(targetB);
     // Judging it from the gate scope is rejected (not an applied item of that scope).
-    const wrongScope = await put(`/api/projects/${projectId}/dd-checklist/state`, { checklist_id: `custom:${proposed.domain}`, item_id: proposed.id, status: "pass" });
+    const wrongScope = await put(`/api/projects/${projectId}/dd-checklist/state`, {
+      checklist_id: `custom:${proposed.domain}`,
+      item_id: proposed.id,
+      status: "pass",
+    });
     expect(wrongScope.status).toBe(404);
-    const ok = await put(`/api/projects/${projectId}/dd-checklist/state`, { checklist_id: `custom:${proposed.domain}`, item_id: proposed.id, status: "pass", target_id: targetB });
+    const ok = await put(`/api/projects/${projectId}/dd-checklist/state`, {
+      checklist_id: `custom:${proposed.domain}`,
+      item_id: proposed.id,
+      status: "pass",
+      target_id: targetB,
+    });
     expect(ok.status).toBe(200);
   });
 
@@ -302,25 +422,56 @@ describe("ADR-0157 gate isolation — other-target DD never affects S9", () => {
     const docId = ulid();
     db.run(
       "INSERT INTO governance_doc (id, layer, key, title, version, enforceability, owner_agent, doc_path, effective_from) VALUES (?,?,?,?,?,?,?,?,?)",
-      [docId, "checklist", "dt-doc", "DT doc", "1", "mandatory", "process-governance-manager", "checklists/dt.yaml", NOW],
+      [
+        docId,
+        "checklist",
+        "dt-doc",
+        "DT doc",
+        "1",
+        "mandatory",
+        "process-governance-manager",
+        "checklists/dt.yaml",
+        NOW,
+      ],
     );
     const future = new Date(Date.now() + 864e5 * 30).toISOString();
     const waiverRes = await post(`/api/projects/${projectId}/waivers`, {
-      target_id: targetB, governance_doc_id: docId, clause_ref: "b-clause", reason: "B 한정", approver_role: "pm", expires_at: future, approved_by: "pm",
+      target_id: targetB,
+      governance_doc_id: docId,
+      clause_ref: "b-clause",
+      reason: "B 한정",
+      approver_role: "pm",
+      expires_at: future,
+      approved_by: "pm",
     });
     expect(waiverRes.status).toBe(201);
     const waiverId = ((await waiverRes.json()) as { data: { id: string } }).data.id;
     expect(count("SELECT COUNT(*) c FROM waiver WHERE id = ? AND target_id = ?", waiverId, targetB)).toBe(1);
 
-    const listB = (await (await get(`/api/projects/${projectId}/waivers?target_id=${targetB}`)).json()) as { data: { waivers: Array<{ id: string }> } };
-    const listA = (await (await get(`/api/projects/${projectId}/waivers`)).json()) as { data: { waivers: Array<{ id: string }> } };
+    const listB = (await (await get(`/api/projects/${projectId}/waivers?target_id=${targetB}`)).json()) as {
+      data: { waivers: Array<{ id: string }> };
+    };
+    const listA = (await (await get(`/api/projects/${projectId}/waivers`)).json()) as {
+      data: { waivers: Array<{ id: string }> };
+    };
     expect(listB.data.waivers.map((w) => w.id)).toContain(waiverId);
     expect(listA.data.waivers.map((w) => w.id)).not.toContain(waiverId);
 
-    const link = await put(`/api/projects/${projectId}/dd-checklist/state`, { checklist_id: commercialChecklist, item_id: commercialItems[5].id, status: "waived", waiver_id: waiverId });
+    const link = await put(`/api/projects/${projectId}/dd-checklist/state`, {
+      checklist_id: commercialChecklist,
+      item_id: commercialItems[5].id,
+      status: "waived",
+      waiver_id: waiverId,
+    });
     expect(link.status).toBe(400);
     expect(((await link.json()) as { error: { code: string } }).error.code).toBe("waiver_target_mismatch");
-    const linkB = await put(`/api/projects/${projectId}/dd-checklist/state`, { checklist_id: commercialChecklist, item_id: commercialItems[5].id, status: "waived", waiver_id: waiverId, target_id: targetB });
+    const linkB = await put(`/api/projects/${projectId}/dd-checklist/state`, {
+      checklist_id: commercialChecklist,
+      item_id: commercialItems[5].id,
+      status: "waived",
+      waiver_id: waiverId,
+      target_id: targetB,
+    });
     expect(linkB.status).toBe(200);
   });
 });
@@ -334,30 +485,65 @@ describe("ADR-0157 re-selection keeps evidence and re-points the gate", () => {
 
   test("A→B: no deletes, A stamped + auto-opened, B's DD becomes the gate scope, dd decision stale", async () => {
     const dd = ulid();
-    db.run("INSERT INTO gate_decision (id, entity_type, entity_id, gate, decision, rationale, decided_by, decided_at) VALUES (?,?,?,?,?,?,?,?)", [dd, "project", projectId, "dd", "go", "A 기준 판정", ANALYST, NOW]);
+    db.run(
+      "INSERT INTO gate_decision (id, entity_type, entity_id, gate, decision, rationale, decided_by, decided_at) VALUES (?,?,?,?,?,?,?,?)",
+      [dd, "project", projectId, "dd", "go", "A 기준 판정", ANALYST, NOW],
+    );
     expect(latestGateDecisions("project", projectId).get("dd")?.decision).toBe("go");
     const rowsBefore = total();
-    const aRows = count("SELECT COUNT(*) c FROM project_checklist_item_state WHERE project_id = ? AND target_id IS NULL", projectId);
-    const bRows = count("SELECT COUNT(*) c FROM project_checklist_item_state WHERE project_id = ? AND target_id = ?", projectId, targetB);
+    const aRows = count(
+      "SELECT COUNT(*) c FROM project_checklist_item_state WHERE project_id = ? AND target_id IS NULL",
+      projectId,
+    );
+    const bRows = count(
+      "SELECT COUNT(*) c FROM project_checklist_item_state WHERE project_id = ? AND target_id = ?",
+      projectId,
+      targetB,
+    );
     expect(aRows).toBeGreaterThan(0);
 
     await selectTarget(targetB, "B로 재선정");
 
     expect(total()).toBe(rowsBefore);
-    expect(count("SELECT COUNT(*) c FROM project_checklist_item_state WHERE project_id = ? AND target_id = ?", projectId, targetA)).toBe(aRows);
-    expect(count("SELECT COUNT(*) c FROM project_checklist_item_state WHERE project_id = ? AND target_id IS NULL", projectId)).toBe(bRows);
-    const open = db.query("SELECT source FROM dd_target_open WHERE project_id = ? AND target_id = ?").get(projectId, targetA) as { source: string };
+    expect(
+      count(
+        "SELECT COUNT(*) c FROM project_checklist_item_state WHERE project_id = ? AND target_id = ?",
+        projectId,
+        targetA,
+      ),
+    ).toBe(aRows);
+    expect(
+      count(
+        "SELECT COUNT(*) c FROM project_checklist_item_state WHERE project_id = ? AND target_id IS NULL",
+        projectId,
+      ),
+    ).toBe(bRows);
+    const open = db
+      .query("SELECT source FROM dd_target_open WHERE project_id = ? AND target_id = ?")
+      .get(projectId, targetA) as { source: string };
     expect(open.source).toBe("reselection");
     // B's open row is kept for the audit trail.
-    expect(count("SELECT COUNT(*) c FROM dd_target_open WHERE project_id = ? AND target_id = ?", projectId, targetB)).toBe(1);
+    expect(
+      count("SELECT COUNT(*) c FROM dd_target_open WHERE project_id = ? AND target_id = ?", projectId, targetB),
+    ).toBe(1);
 
     // The dd decision is stale: kept in history, no longer counted.
-    const stale = db.query("SELECT stale_at, stale_reason FROM gate_decision_stale WHERE decision_id = ?").get(dd) as { stale_at: string; stale_reason: string };
+    const stale = db.query("SELECT stale_at, stale_reason FROM gate_decision_stale WHERE decision_id = ?").get(dd) as {
+      stale_at: string;
+      stale_reason: string;
+    };
     expect(stale.stale_at).toBeTruthy();
     // The human decision row itself is never edited.
-    expect((db.query("SELECT decision, rationale FROM gate_decision WHERE id = ?").get(dd) as { decision: string; rationale: string })).toEqual({ decision: "go", rationale: "A 기준 판정" });
+    expect(
+      db.query("SELECT decision, rationale FROM gate_decision WHERE id = ?").get(dd) as {
+        decision: string;
+        rationale: string;
+      },
+    ).toEqual({ decision: "go", rationale: "A 기준 판정" });
     expect(latestGateDecisions("project", projectId).has("dd")).toBe(false);
-    const history = (await (await get(`/api/projects/${projectId}/gate-decisions`)).json()) as { data: { history: Array<{ id: string; stale_at: string | null }> } };
+    const history = (await (await get(`/api/projects/${projectId}/gate-decisions`)).json()) as {
+      data: { history: Array<{ id: string; stale_at: string | null }> };
+    };
     expect(history.data.history.find((h) => h.id === dd)?.stale_at).toBeTruthy();
 
     // The gate scope is now B's evidence; A is ordinary per-target evidence and is reachable.
@@ -369,13 +555,37 @@ describe("ADR-0157 re-selection keeps evidence and re-points the gate", () => {
 
   test("A→B→A round trip restores A as the gate scope with the same rows", async () => {
     const rowsBefore = total();
-    const gateRows = count("SELECT COUNT(*) c FROM project_checklist_item_state WHERE project_id = ? AND target_id IS NULL", projectId);
-    const aRows = count("SELECT COUNT(*) c FROM project_checklist_item_state WHERE project_id = ? AND target_id = ?", projectId, targetA);
+    const gateRows = count(
+      "SELECT COUNT(*) c FROM project_checklist_item_state WHERE project_id = ? AND target_id IS NULL",
+      projectId,
+    );
+    const aRows = count(
+      "SELECT COUNT(*) c FROM project_checklist_item_state WHERE project_id = ? AND target_id = ?",
+      projectId,
+      targetA,
+    );
     await selectTarget(targetA, "다시 A");
     expect(total()).toBe(rowsBefore);
-    expect(count("SELECT COUNT(*) c FROM project_checklist_item_state WHERE project_id = ? AND target_id IS NULL", projectId)).toBe(aRows);
-    expect(count("SELECT COUNT(*) c FROM project_checklist_item_state WHERE project_id = ? AND target_id = ?", projectId, targetB)).toBe(gateRows);
-    expect(count("SELECT COUNT(*) c FROM project_checklist_item_state WHERE project_id = ? AND target_id = ?", projectId, targetA)).toBe(0);
+    expect(
+      count(
+        "SELECT COUNT(*) c FROM project_checklist_item_state WHERE project_id = ? AND target_id IS NULL",
+        projectId,
+      ),
+    ).toBe(aRows);
+    expect(
+      count(
+        "SELECT COUNT(*) c FROM project_checklist_item_state WHERE project_id = ? AND target_id = ?",
+        projectId,
+        targetB,
+      ),
+    ).toBe(gateRows);
+    expect(
+      count(
+        "SELECT COUNT(*) c FROM project_checklist_item_state WHERE project_id = ? AND target_id = ?",
+        projectId,
+        targetA,
+      ),
+    ).toBe(0);
   });
 
   test("re-selecting to C (no prior DD) starts the gate scope empty; nothing is deleted", async () => {
@@ -383,7 +593,13 @@ describe("ADR-0157 re-selection keeps evidence and re-points the gate", () => {
     await selectTarget(targetC, "C로 변경");
     expect(total()).toBe(rowsBefore);
     expect(ddCompletionSummary(projectId).total).toBe(0);
-    expect(count("SELECT COUNT(*) c FROM project_checklist_item_state WHERE project_id = ? AND target_id = ?", projectId, targetA)).toBeGreaterThan(0);
+    expect(
+      count(
+        "SELECT COUNT(*) c FROM project_checklist_item_state WHERE project_id = ? AND target_id = ?",
+        projectId,
+        targetA,
+      ),
+    ).toBeGreaterThan(0);
     // Selecting the same target again is a no-op for DD rows.
     await selectTarget(targetC, "같은 대상 재기록");
     expect(total()).toBe(rowsBefore);
@@ -412,7 +628,15 @@ describe("ADR-0157 grandfathering and track rules", () => {
 
   test("a project without any open record renders exactly the single-subject workspace", async () => {
     const res = await get(`/api/projects/${projectId}/dd`);
-    const data = ((await res.json()) as { data: { scope_target_id: string | null; selected_target_id: string | null; targets: Array<{ opened: boolean; is_selected: boolean }> } }).data;
+    const data = (
+      (await res.json()) as {
+        data: {
+          scope_target_id: string | null;
+          selected_target_id: string | null;
+          targets: Array<{ opened: boolean; is_selected: boolean }>;
+        };
+      }
+    ).data;
     expect(data.scope_target_id).toBeNull();
     expect(data.selected_target_id).toBe(targetA);
     expect(data.targets.filter((t) => t.opened && !t.is_selected).length).toBeGreaterThanOrEqual(0);
@@ -433,13 +657,21 @@ describe("ADR-0157 MCP surface", () => {
     expect(ok.ok).toBe(true);
     expect(validatePayload("approval", { subject: "dd_target_open", target_id: targetB }).ok).toBe(false);
     expect(stageFor("approval", { subject: "dd_target_open" })).toBe("S9");
-    expect(targetFor("approval", "project", projectId, { subject: "dd_target_open", target_id: targetB, rationale: "r" }).path).toBe(`/api/projects/${projectId}/dd/targets`);
+    expect(
+      targetFor("approval", "project", projectId, { subject: "dd_target_open", target_id: targetB, rationale: "r" })
+        .path,
+    ).toBe(`/api/projects/${projectId}/dd/targets`);
   });
 
   test("get_project_dd_workspace forwards target_id as a query; body tools document the passthrough", async () => {
     const tool = REGISTRY.find((t) => t.name === "get_project_dd_workspace")!;
     const seen: string[] = [];
-    const port = { get: async (p: string) => { seen.push(p); return { data: null, meta: {}, error: null }; } };
+    const port = {
+      get: async (p: string) => {
+        seen.push(p);
+        return { data: null, meta: {}, error: null };
+      },
+    };
     await tool.run({ port } as never, { projectId: "p1", target_id: "t1" });
     await tool.run({ port } as never, { projectId: "p1" });
     expect(seen).toEqual(["/api/projects/p1/dd?target_id=t1", "/api/projects/p1/dd"]);

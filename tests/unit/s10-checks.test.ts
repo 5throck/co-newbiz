@@ -3,10 +3,11 @@
 // S8 adopted investment (+/-5%), downside DSCR headroom (>= 1.3x), funding evidence
 // on every source. Unit level (scratch SQLite) plus the engine integration on the
 // seeded demo deals.
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { afterAll, describe, expect, test } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 
-const TEST_DB_PATH = "db/data/test-s10-checks.sqlite";
+const TEST_DB_PATH = testDataPath("test-s10-checks.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
 

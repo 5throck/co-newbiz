@@ -7,10 +7,11 @@
  *   - a LATER reference-rate change does not rewrite the earlier run's row
  *     (run immutability, ADR-0005) — the reproduction property the ADR asks for.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 
-const TEST_DB_PATH = "db/data/test-fx-rate-policy.sqlite";
+const TEST_DB_PATH = testDataPath("test-fx-rate-policy.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
 

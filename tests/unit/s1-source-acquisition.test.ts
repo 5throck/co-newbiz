@@ -5,6 +5,7 @@
  * snowballing/original-source lineage and diagnostics (design D-4/D-5/D-6/D-7/D-8/D-14).
  * All network/LLM paths are injected stubs (no real network/LLM/DB writes).
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { afterAll, afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -12,7 +13,7 @@ import type { SourceFetchResult } from "../../app/web-next/lib/source-fetch.ts";
 import { proseKo, proseListKo, summaryKo, pendingKo } from "./helpers/prose-render.ts";
 
 const ROOT = join(import.meta.dirname, "../..");
-const TEST_DB_PATH = join(ROOT, "db/data/test-s1-source-acquisition.sqlite");
+const TEST_DB_PATH = testDataPath("test-s1-source-acquisition.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 process.env.CO_NEWBIZ_QUEUE_NO_SPAWN = "1";
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);

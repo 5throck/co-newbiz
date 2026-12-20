@@ -2,14 +2,15 @@
 /**
  * POST /api/projects/:id/target-costing with the optional Idempotency-Key
  * header (ADR-0209, design 2026-12-09-server-side-idempotency-design D2/D4/D8)
- * against the REAL route handler and a scratch SQLite file (db/data/test-*.sqlite,
+ * against the REAL route handler and a scratch SQLite file (worker temporary directory,
  * never the dev database). target_costing_analysis stays an append-only history:
  * no key, no dedupe.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
 
-const TEST_DB_PATH = "db/data/test-target-costing-idempotency-route.sqlite";
+const TEST_DB_PATH = testDataPath("test-target-costing-idempotency-route.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
 
@@ -41,7 +42,12 @@ async function loginCookie(userId: string, password: string): Promise<string> {
   return (res.headers.getSetCookie()[0] ?? "").split(";")[0];
 }
 const path = () => `/api/projects/${projectId}/target-costing`;
-const body = (over: Record<string, unknown> = {}) => ({ market_price: 1000, target_margin: 0.2, estimated_unit_cost: 900, ...over });
+const body = (over: Record<string, unknown> = {}) => ({
+  market_price: 1000,
+  target_margin: 0.2,
+  estimated_unit_cost: 900,
+  ...over,
+});
 function post(payload: unknown, cookie: string, idemKey?: string, extra: Record<string, string> = {}) {
   return nextRequest(path(), {
     method: "POST",
@@ -70,16 +76,32 @@ beforeAll(async () => {
   cookieOutsider = await loginCookie(OUTSIDER, "pw-tc-o-12345678");
 
   const opp = ulid();
-  db.run("INSERT INTO opportunity (id, name, market_scope, status, created_by, created_at) VALUES (?,?,?,?,?,?)", [opp, "tc 기회", "테스트 산업", "selected", A, NOW]);
-  db.run("INSERT INTO route_decision (id, opportunity_id, track, rationale, decided_by, decided_at, is_current) VALUES (?,?,?,?,?,?,1)", [ulid(), opp, "greenfield", "test", A, NOW]);
+  db.run("INSERT INTO opportunity (id, name, market_scope, status, created_by, created_at) VALUES (?,?,?,?,?,?)", [
+    opp,
+    "tc 기회",
+    "테스트 산업",
+    "selected",
+    A,
+    NOW,
+  ]);
+  db.run(
+    "INSERT INTO route_decision (id, opportunity_id, track, rationale, decided_by, decided_at, is_current) VALUES (?,?,?,?,?,?,1)",
+    [ulid(), opp, "greenfield", "test", A, NOW],
+  );
   db.run(
     `INSERT INTO greenfield_assessment (id, opportunity_id, entry_strategy, alternatives_considered, rationale, created_by, created_at, updated_at)
      VALUES (?,?,?,?,?,?,?,?)`,
     [ulid(), opp, "직접 진출", "M&A 대안 검토", "test", A, NOW, NOW],
   );
-  db.run("UPDATE opportunity SET capability_gap_json = ? WHERE id = ?", [JSON.stringify({ rows: [{ id: "gap-1", capability: "g1", resolution: "hire" }], updatedAt: NOW }), opp]);
+  db.run("UPDATE opportunity SET capability_gap_json = ? WHERE id = ?", [
+    JSON.stringify({ rows: [{ id: "gap-1", capability: "g1", resolution: "hire" }], updatedAt: NOW }),
+    opp,
+  ]);
   for (const gate of ["screening", "pre_fs"]) {
-    db.run("INSERT INTO gate_decision (id, entity_type, entity_id, gate, decision, rationale, decided_by, decided_at) VALUES (?,?,?,?,?,?,?,?)", [ulid(), "opportunity", opp, gate, "go", "test", A, NOW]);
+    db.run(
+      "INSERT INTO gate_decision (id, entity_type, entity_id, gate, decision, rationale, decided_by, decided_at) VALUES (?,?,?,?,?,?,?,?)",
+      [ulid(), "opportunity", opp, gate, "go", "test", A, NOW],
+    );
   }
   projectId = promoteOpportunity(opp, { promotedBy: A, needToKnowBasis: "idempotency route test" }).project.id;
   for (const user of [B, VIEWER]) {
@@ -238,7 +260,9 @@ describe("expiry", () => {
     expect(res.status).toBe(201);
     expect(rows()).toBe(before + 1);
     expect((await res.json()).data.analysis.id).not.toBe(first.data.analysis.id);
-    const stored = db.query("SELECT resource_id FROM request_idempotency WHERE idem_key = ?").all(k) as { resource_id: string }[];
+    const stored = db.query("SELECT resource_id FROM request_idempotency WHERE idem_key = ?").all(k) as {
+      resource_id: string;
+    }[];
     expect(stored).toHaveLength(1); // old row purged, new one stored: no primary-key clash
   });
 

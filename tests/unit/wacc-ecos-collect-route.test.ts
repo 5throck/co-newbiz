@@ -12,11 +12,12 @@
  * partial failures (unpublished months) staying a success, global 409 already_running, and a run where
  * nothing landed ending failed (HTTP stays 202).
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, afterEach, describe, mock } from "bun:test";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
-const TEST_DB_PATH = "db/data/test-wacc-ecos-collect-route.sqlite";
+const TEST_DB_PATH = testDataPath("test-wacc-ecos-collect-route.sqlite");
 // Module-level env/mocks are process-wide (coverage runs every tests/unit file in ONE process): remember the
 // originals and restore them in afterAll so later files never see this file's DB path or ssrf mock.
 const ENV_ORIGINALS: Record<string, string | undefined> = {

@@ -1,4 +1,5 @@
 // M11: audit-token scan for state-changing routes + competitor registry audit rows.
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { afterAll, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -10,7 +11,7 @@ import {
   writeMethods,
 } from "../../scripts/co-newbiz/route-audit-scan.ts";
 
-const TEST_DB_PATH = "db/data/test-route-audit-competitors.sqlite";
+const TEST_DB_PATH = testDataPath("test-route-audit-competitors.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
 const { resetDb, getDb } = await import("../../db/client.ts");

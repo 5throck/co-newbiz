@@ -35,13 +35,14 @@
  * a reader could no longer tell "the schema moved" from "the doc is planning
  * ahead". Such names are reported on stderr instead, so they stay visible.
  */
+import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { getDb, resetDb } from "../../db/client.ts";
 import { runMigrations } from "../../db/migrate.ts";
 
-const TEST_DB_PATH = "db/data/test-db-schema-doc-drift.sqlite";
+const TEST_DB_PATH = testDataPath("test-db-schema-doc-drift.sqlite");
 const SCHEMA_DOC = join(import.meta.dirname, "../../docs/architecture/db-schema.md");
 
 /**
