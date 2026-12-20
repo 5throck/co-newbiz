@@ -457,7 +457,7 @@ describe("S8 financial-analysis, business-goals and target-check", () => {
     // Author locale en is not ja -> ja falls back per registry chain (served en).
     expect(goal._localization?.served["/rationale"]).toBe("en");
     expect(goal._localization?.fallbacks).toContain("/rationale");
-    expect(body.data.presets.find((p) => p.key === "npv")?.label).toBe("NPV (adopted scenario p50)");
+    expect(body.data.presets.find((p) => p.key === "npv")?.label).toBe("NPV\uFF08採用シナリオ p50\uFF09");
 
     const en = await nextRequest(`/api/projects/${pid}/business-goals?locale=en`, { headers: { cookie } });
     const enGoal = ((await en.json()) as { data: { goals: Array<Record<string, any>> } }).data.goals.find(
