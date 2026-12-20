@@ -33,7 +33,7 @@ function createFixtureDb(db: Database): Database {
   const migration = readFileSync(join(ROOT, "db", "migrations", "0225_localized_content.sql"), "utf-8");
   for (const statement of splitSqlStatements(migration)) db.run(statement);
   db.run("CREATE TABLE market_sizing_version (id TEXT PRIMARY KEY NOT NULL, payload TEXT NOT NULL)");
-  db.run("CREATE TABLE opportunity_sketch_version (id TEXT PRIMARY KEY NOT NULL, payload TEXT NOT NULL)");
+  db.run("CREATE TABLE opportunity_sketch_version (id TEXT PRIMARY KEY NOT NULL, sketch_json TEXT NOT NULL)");
   db.run("CREATE TABLE synergy_version (id TEXT PRIMARY KEY NOT NULL, payload TEXT NOT NULL)");
   db.run("CREATE TABLE company_profile_version (id TEXT PRIMARY KEY NOT NULL, payload TEXT NOT NULL)");
   db.run("CREATE TABLE brownfield_eval_draft_version (id TEXT PRIMARY KEY NOT NULL, payload TEXT NOT NULL)");
@@ -94,6 +94,17 @@ function insertVersion(db: Database, id: string, payload: unknown): string {
 function auditCount(db: Database, action: string): number {
   return (db.query("SELECT COUNT(*) AS n FROM audit_log WHERE action = ?").get(action) as { n: number }).n;
 }
+
+test("reads opportunity sketch source fields from the real sketch_json column", () => {
+  const db = memoryDb();
+  db.run("INSERT INTO opportunity_sketch_version (id, sketch_json) VALUES (?, ?)", [
+    "sketch-1",
+    JSON.stringify({ keyRisks: ["시장 위험"] }),
+  ]);
+  const report = runBackfillLocalizedSource(db, { apply: false, now: NOW });
+  expect(report.rows.some((row) => row.entity_id === "sketch-1" && row.field_path === "/keyRisks/0")).toBe(true);
+  db.close();
+});
 
 function allRows(db: Database, entityId?: string) {
   return db

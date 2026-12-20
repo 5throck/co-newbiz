@@ -257,7 +257,10 @@ function scanCandidates(
       if (row.is_source === 1 && row.locale !== BACKFILL_LOCALE) entry.hasOtherLocaleSource = true;
     }
 
-    const versionRows = db.query(`SELECT id, payload FROM "${entityType}" ORDER BY id`).all() as Array<{
+    const payloadColumn = entityType === "opportunity_sketch_version" ? "sketch_json" : "payload";
+    const versionRows = db
+      .query(`SELECT id, "${payloadColumn}" AS payload FROM "${entityType}" ORDER BY id`)
+      .all() as Array<{
       id: string;
       payload: string;
     }>;
