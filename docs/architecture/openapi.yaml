@@ -13255,7 +13255,7 @@ paths:
   /api/localization/requests:
     post:
       operationId: requestLocalization
-      summary: 'On-demand localization request (ADR-0230 / design 2026-12-16-llm-output-locale §7.5, §9.2-§9.3, §12 row 8). Enqueues (or reuses) one `localize_artifact` execution job for an entity and target locale; never translates synchronously. Body `{entity_type|entityType, entity_id|entityId, locale, fields?: string[]}` (locale defaults to resolveRequestLocale; fields are JSON Pointer paths limited to source field paths). 202 `{entityType, entityId, locale, jobId, status:"queued"|"running", reused, pendingFields}`; 200 `{..., status:"up_to_date", jobId:null}` when every requested field is already fresh with a matching source_hash. Idempotent: one active queued/running job per entity+target locale is reused. Per-user rate limit 10 requests / 60 s (429 `rate_limited`, `retry_after_seconds`); audit `localization.request` on a new job. Errors 400 `invalid_entity_type` / `invalid_locale` / `invalid_fields` / `invalid_request` / `invalid_json`, 403 `role_required` (viewer), 404 `not_found`, 409 `localization_source_missing`.'
+      summary: 'On-demand localization request (ADR-0230 / design 2026-12-16-llm-output-locale §7.5, §9.2-§9.3, §12 row 8). Enqueues (or reuses) one `localize_artifact` execution job for an entity and target locale; never translates synchronously. Body `{entity_type|entityType, entity_id|entityId, locale, fields?: string[]}` (locale defaults to resolveRequestLocale; fields are JSON Pointer paths limited to source field paths). 202 `{entityType, entityId, locale, jobId, status:"queued"|"running", reused, pendingFields}`; 200 `{..., status:"up_to_date", jobId:null}` when every requested field is already fresh with a matching source_hash. Idempotent: one active queued/running job per entity+target locale is reused. Per-user rate limit 10 requests / 60 s (429 `rate_limited`, `retry_after_seconds`); audit `localization.request` on a new job. Errors 400 `invalid_entity_type` / `invalid_locale` / `invalid_fields` / `invalid_request` / `invalid_json`, 403 `role_required` (viewer) / `localization_mnpi_refused` / `localization_membership_required`, 404 `not_found`, 409 `localization_source_missing`, 429 `localization_budget_exhausted` (design 2026-12-21-localization-request-workflow).'
       tags:
         - Analysis
       requestBody:
@@ -13292,6 +13292,83 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+
+  /api/localization/requests/batch:
+    post:
+      operationId: requestLocalizationBatch
+      summary: 'Batch on-demand localization request (design 2026-12-21-localization-request-workflow §5). Body `{items:[{entity_type|entityType, entity_id|entityId, locale, fields?}]}`, 1–50 items (duplicates coalesce), ≤200 fields/item. Fail-closed: invalid items 400 (`invalid_entity_type`/`invalid_locale`/`invalid_fields`/`invalid_request`/`localization_batch_too_large`), any MNPI/membership refusal 403 (`localization_mnpi_refused`/`localization_membership_required`, `details.item_index`) with zero jobs, exhausted monthly cap 429 `localization_budget_exhausted` with zero jobs. Source-less items `skipped`, fresh `up_to_date`, active jobs `reused`; new jobs in one transaction; one audit `localization.request.batch` when queued > 0. 202 `{results, totals}` when any queued/reused, 200 otherwise. Never calls an LLM.'
+      tags:
+        - Analysis
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [items]
+              properties:
+                items:
+                  type: array
+                  minItems: 1
+                  maxItems: 50
+                  items:
+                    type: object
+                    required: [entity_type, entity_id, locale]
+                    properties:
+                      entity_type:
+                        type: string
+                      entity_id:
+                        type: string
+                      locale:
+                        type: string
+                      fields:
+                        type: array
+                        items:
+                          type: string
+      responses:
+        '200':
+          $ref: '#/components/responses/Ok'
+        '202':
+          $ref: '#/components/responses/Ok'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /api/localization/requests/status:
+    get:
+      operationId: getLocalizationRequestStatus
+      summary: 'Read-only latest localization request state for one entity + target locale (design 2026-12-21-localization-request-workflow §4). Query `entity_type`, `entity_id`, optional `locale`. Returns 200 `{entityType, entityId, locale, state: idle|queued|running|succeeded|failed, jobId, updatedAt, errorCode, pendingFields}` from the latest `localize_artifact` execution_job; sanitized error code only, no content, no writes. Policy guards 403 `localization_mnpi_refused`/`localization_membership_required`; business read auth (viewer allowed, admin rejected).'
+      tags:
+        - Analysis
+      parameters:
+        - name: entity_type
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: entity_id
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: locale
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          $ref: '#/components/responses/Ok'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
 
 components:
   securitySchemes:

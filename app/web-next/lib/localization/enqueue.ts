@@ -6,8 +6,10 @@ import type { Database } from "bun:sqlite";
 import { submitJob, type ExecutionJobRow } from "../execution-jobs.ts";
 import { defaultLocale, defaultLocaleConfig, type Locale, type LocaleConfig } from "../../i18n/config.ts";
 import { manifestFor } from "./manifest.ts";
-import { loadCurrentLocalizedRows, resolveEntitySourceLocale } from "./read.ts";
+import { loadCurrentLocalizedRows, pendingLocalizationFieldsFromRows, resolveEntitySourceLocale } from "./read.ts";
 import { LOCALIZATION_JOB_KIND } from "./job.ts";
+import { LocalizationBudgetExhaustedError, localizationBudgetExhausted, localizationBudgetStatus } from "./budget.ts";
+import { assertLocalizationPolicy, localizationPolicyCheck } from "./scope.ts";
 
 export interface EnqueueLocalizationArgs {
   entityType: string;
@@ -22,6 +24,8 @@ export interface EnqueueLocalizationArgs {
   tokenCap?: number;
   /** Optional batch id (script-driven localize-backfill batches). */
   batchId?: string;
+  /** Requester identity re-checked for project membership at execution (ADR-0237 decision 8). */
+  requestedBy?: string;
 }
 
 export interface EnqueueLocalizationResult {
@@ -49,21 +53,7 @@ export function pendingLocalizationFields(
 ): string[] {
   const rows = loadCurrentLocalizedRows(db, entityType, entityId);
   const sourceLocale = resolveEntitySourceLocale(rows, config);
-  if (targetLocale === sourceLocale) return [];
-  const sourceRows = rows.filter((row) => row.is_source === 1 && row.locale === sourceLocale);
-  const targetByPath = new Map(
-    rows.filter((row) => row.locale === targetLocale).map((row) => [row.field_path, row] as const),
-  );
-  const selectedSet = fields && fields.length > 0 ? new Set(fields) : null;
-  const pending: string[] = [];
-  for (const source of sourceRows) {
-    if (selectedSet && !selectedSet.has(source.field_path)) continue;
-    const existing = targetByPath.get(source.field_path);
-    if (existing && existing.provenance === "human_edited") continue;
-    if (existing && existing.status === "fresh" && existing.source_hash === source.content_hash) continue;
-    pending.push(source.field_path);
-  }
-  return pending.sort();
+  return pendingLocalizationFieldsFromRows(rows, sourceLocale, targetLocale, fields);
 }
 
 /** Existing queued/running localization job for the same entity + target locale. */
@@ -99,6 +89,15 @@ export function enqueueLocalizationJob(db: Database, args: EnqueueLocalizationAr
   if (args.tokenCap !== undefined && (!Number.isInteger(args.tokenCap) || args.tokenCap <= 0)) {
     throw new Error("localize_artifact: tokenCap must be a positive integer when provided.");
   }
+  const requestedBy = args.requestedBy ?? args.createdBy;
+  const scope = assertLocalizationPolicy(db, {
+    entityType: args.entityType,
+    entityId: args.entityId,
+    actor: requestedBy,
+  });
+  if (localizationBudgetExhausted(db)) {
+    throw new LocalizationBudgetExhaustedError(localizationBudgetStatus(db));
+  }
   const existing = findActiveLocalizationJob(db, args.entityType, args.entityId, args.targetLocale);
   if (existing) return { job: existing, reused: true };
   const fields = args.fields && args.fields.length > 0 ? [...new Set(args.fields)] : undefined;
@@ -111,6 +110,9 @@ export function enqueueLocalizationJob(db: Database, args: EnqueueLocalizationAr
       ...(fields ? { fields } : {}),
       ...(args.tokenCap !== undefined ? { tokenCap: args.tokenCap } : {}),
       ...(args.batchId ? { batchId: args.batchId } : {}),
+      requestedBy,
+      ...(scope.projectId ? { projectId: scope.projectId } : {}),
+      ...(scope.opportunityId ? { opportunityId: scope.opportunityId } : {}),
     },
     resourceClass: "llm",
     createdBy: args.createdBy,
@@ -130,23 +132,49 @@ export function enqueueEagerLocalizationJobs(
     entityId: string;
     sourceLocale: string | null | undefined;
     createdBy: string;
+    requestedBy?: string;
     config?: LocaleConfig;
   },
 ): EnqueueLocalizationResult[] {
   const config = args.config ?? defaultLocaleConfig;
   const sourceLocale = config.isLocale(args.sourceLocale) ? (args.sourceLocale as string) : config.defaultLocale;
   const out: EnqueueLocalizationResult[] = [];
+  // Eager enqueue never breaks an already-committed source write: MNPI-flagged
+  // projects are silently excluded, and a monthly budget cap stops new jobs
+  // (existing queued jobs stay queued for the next tick). Membership refusal
+  // still throws so a real user without project access leaves a visible error
+  // in the caller's catch log.
+  const policy = localizationPolicyCheck(db, {
+    entityType: args.entityType,
+    entityId: args.entityId,
+    actor: args.requestedBy ?? args.createdBy,
+  });
+  if (!policy.allowed) {
+    if (policy.reason === "mnpi_refused") return out;
+    assertLocalizationPolicy(db, {
+      entityType: args.entityType,
+      entityId: args.entityId,
+      actor: args.requestedBy ?? args.createdBy,
+    });
+  }
+  if (localizationBudgetExhausted(db)) return out;
   for (const targetLocale of eagerLocalizationLocales(sourceLocale, config)) {
-    out.push(
-      enqueueLocalizationJob(db, {
-        entityType: args.entityType,
-        entityId: args.entityId,
-        targetLocale,
-        createdBy: args.createdBy,
-        outputLocale: sourceLocale,
-        config,
-      }),
-    );
+    try {
+      out.push(
+        enqueueLocalizationJob(db, {
+          entityType: args.entityType,
+          entityId: args.entityId,
+          targetLocale,
+          createdBy: args.createdBy,
+          requestedBy: args.requestedBy ?? args.createdBy,
+          outputLocale: sourceLocale,
+          config,
+        }),
+      );
+    } catch (err) {
+      if (err instanceof LocalizationBudgetExhaustedError) break;
+      throw err;
+    }
   }
   return out;
 }
@@ -155,7 +183,11 @@ export function enqueueEagerLocalizationJobs(
  * (10 requests / 60 s — the search-assist convention). */
 export const LOCALIZATION_REQUEST_RATE_LIMIT_MAX = 10;
 export const LOCALIZATION_REQUEST_RATE_LIMIT_WINDOW_MS = 60_000;
+/** Batch requests count every requested item against a higher per-user window
+ * (design 2026-12-21-localization-request-workflow §5): 200 items / 60 s. */
+export const LOCALIZATION_BATCH_RATE_LIMIT_MAX_ITEMS = 200;
 const rateBuckets = new Map<string, number[]>();
+const batchRateBuckets = new Map<string, number[]>();
 
 export function checkLocalizationRequestRateLimit(
   userId: string,
@@ -184,7 +216,37 @@ export function checkLocalizationRequestRateLimit(
   return { allowed: true };
 }
 
+export function checkLocalizationBatchRateLimit(
+  userId: string,
+  itemCount: number,
+  now: number = Date.now(),
+): { allowed: true } | { allowed: false; retryAfterSeconds: number } {
+  const count = Math.max(1, Math.trunc(itemCount));
+  const existing = batchRateBuckets.get(userId) ?? [];
+  const withinWindow = existing.filter((t) => now - t < LOCALIZATION_REQUEST_RATE_LIMIT_WINDOW_MS);
+  if (withinWindow.length + count > LOCALIZATION_BATCH_RATE_LIMIT_MAX_ITEMS) {
+    batchRateBuckets.set(userId, withinWindow);
+    const oldest = withinWindow[0] ?? now;
+    const retryAfterSeconds = Math.max(
+      1,
+      Math.ceil((LOCALIZATION_REQUEST_RATE_LIMIT_WINDOW_MS - (now - oldest)) / 1_000),
+    );
+    return { allowed: false, retryAfterSeconds };
+  }
+  for (let i = 0; i < count; i++) withinWindow.push(now);
+  batchRateBuckets.set(userId, withinWindow);
+  if (batchRateBuckets.size > 5_000) {
+    for (const [key, stamps] of batchRateBuckets) {
+      if (stamps.length === 0 || now - stamps[stamps.length - 1] >= LOCALIZATION_REQUEST_RATE_LIMIT_WINDOW_MS) {
+        batchRateBuckets.delete(key);
+      }
+    }
+  }
+  return { allowed: true };
+}
+
 /** Test seam: clear rate-limit buckets. */
 export function resetLocalizationRequestRateLimits(): void {
   rateBuckets.clear();
+  batchRateBuckets.clear();
 }

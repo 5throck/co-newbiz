@@ -12,6 +12,7 @@ import { authenticate } from "../../../../../lib/auth.ts";
 import { badRequest, forbidden, notFound, ok } from "../../../../../lib/envelope.ts";
 import { PROJECT_GATE_BRIEFS } from "../../../../../lib/gate-brief.ts";
 import { previewGateSnapshot } from "../../../../../lib/gate-snapshot.ts";
+import { gateLocalizationReadiness } from "../../../../../lib/localization/gate-readiness.ts";
 import { visibleProject } from "../../../../../lib/project-visibility.ts";
 import { route } from "../../../../../lib/route.ts";
 
@@ -40,5 +41,13 @@ export const GET = route(async (request: Request, { params }: { params: Promise<
     briefId,
     db: getDb(),
   });
-  return ok({ gate, snapshot_hash: built.hash, snapshot: built.snapshot, cached: built.cached, legacy: false });
+  const localizationReadiness = gateLocalizationReadiness(getDb(), "project", id, gate);
+  return ok({
+    gate,
+    snapshot_hash: built.hash,
+    snapshot: built.snapshot,
+    cached: built.cached,
+    legacy: false,
+    localization_readiness: localizationReadiness,
+  });
 });

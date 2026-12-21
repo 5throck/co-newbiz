@@ -98,9 +98,9 @@ describe("active ja negotiation semantics (design §4.1.1) and fourth-locale sea
     expect(negotiateLocale({ profile: "xx", acceptLanguage: "en" })).toBe("en");
   });
 
-  test("active locales include ja; ja stays non-eager until the OD-1 budget approval", () => {
+  test("active locales include ja; translation is request-only (no eager locales in the default registry)", () => {
     expect(defaultLocaleConfig.activeLocales).toEqual(["ko", "en", "ja"]);
-    expect(defaultLocaleConfig.eagerLocalizationLocales).toEqual(["ko", "en"]);
+    expect(defaultLocaleConfig.eagerLocalizationLocales).toEqual([]);
     expect(defaultLocaleConfig.previewLocaleEntries).toEqual([]);
   });
 

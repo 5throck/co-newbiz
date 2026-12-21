@@ -11,6 +11,7 @@
 import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { LocaleFallbackBadge } from "./LocaleFallbackBadge.tsx";
+import { LocalizationRequestControl } from "./LocalizationRequestControl.tsx";
 import type { LocalizationMeta } from "../lib/committee-minutes-view.ts";
 
 export interface CommitteeLocaleStatusProps {
@@ -81,6 +82,7 @@ export function CommitteeLocaleStatus({
           provenance={machine ? "machine_translated" : "generated"}
         />
       )}
+      <LocalizationRequestControl request={localization?.request ?? null} />
       {legacyMinutes && (
         <>
           <span className="status-chip status-amber" data-testid="committee-legacy-badge">

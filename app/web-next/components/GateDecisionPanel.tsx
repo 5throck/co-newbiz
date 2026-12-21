@@ -22,6 +22,7 @@ import { useTranslations } from "next-intl";
 import { renderMarkers } from "../lib/markers.ts";
 import { ConditionsEditor, GateCountersign, KillOverridePanel } from "./GateIntegrity.tsx";
 import { LocalizedContentStatus } from "./LocalizedContentStatus.tsx";
+import { RequestAllTranslationsButton } from "./RequestAllTranslationsButton.tsx";
 import { SeededBadge } from "./SeededBadge.tsx";
 import {
   KNOWN_HARD_BLOCKS,
@@ -562,6 +563,18 @@ export function GateDecisionPanel({
   const effectiveS1Ref = s1Reference !== undefined ? s1Reference : s1RefData;
   const snap = useGateSnapshot(entityBase, form.gate, briefData?.brief_id ?? null, canRecord);
   const snapshot = snap.env?.snapshot ?? null;
+  const localizationReadiness = snap.env?.localization_readiness ?? null;
+  const localizationRequestTargets = (localizationReadiness?.items ?? [])
+    .filter(
+      (item) =>
+        item.fields.length > 0 && (item.state === "idle" || item.state === "failed" || item.state === "succeeded"),
+    )
+    .map((item) => ({
+      entityType: item.entityType,
+      entityId: item.entityId,
+      locale: item.locale,
+      fields: item.fields,
+    }));
   const aiRec = snapshot?.ai?.recommended ?? null;
   const divergence = divergenceMode(aiRec, form.decision);
   // A different gate or entity starts a fresh acknowledgement list.
@@ -694,6 +707,15 @@ export function GateDecisionPanel({
       return;
     }
     const verb = form.decision.toUpperCase();
+    const readiness = snap.env?.localization_readiness;
+    const missingLocalization = Boolean(readiness && readiness.items.length > 0);
+    const localizationNote =
+      missingLocalization && readiness
+        ? ` ${tc("localeFallback.translationReadinessSummary", {
+            entities: readiness.totals.entities,
+            fields: readiness.totals.missing_fields,
+          })}`
+        : "";
     confirm(
       t("recordTheP1P2Decision", { gate: tr(GATE_LABEL_KEY[form.gate] ?? form.gate), decision: verb }),
       () => void record(),
@@ -706,8 +728,8 @@ export function GateDecisionPanel({
           gateState(latest, "pre_fs") === "go"
             ? ` ${tc("gate.preFsHoldRevokesGo")}`
             : ""
-        }`,
-        confirmLabel: tc("record"),
+        }${localizationNote}`,
+        confirmLabel: missingLocalization ? tc("localeFallback.recordAnyway") : tc("record"),
         tone: form.decision === "kill" ? "danger" : "neutral",
       },
     );
@@ -1402,6 +1424,55 @@ export function GateDecisionPanel({
             <div className="mt-3" aria-label={ts("summaryHeading")} role="group">
               <h4 className="text-[length:var(--fs-body)] mb-1">{ts("summaryHeading")}</h4>
               <GateSnapshotSummary snapshot={snapshot} gateLabel={labelOf} />
+              {localizationReadiness && localizationReadiness.items.length > 0 && (
+                <div className="mt-2" data-testid="gate-localization-readiness" role="note">
+                  <h5 className="text-[length:var(--fs-caption)] mb-1">{tc("localeFallback.translationReadiness")}</h5>
+                  <p className="text-[length:var(--fs-caption)] text-[color:var(--muted-fg)] m-0">
+                    {tc("localeFallback.translationReadinessSummary", {
+                      entities: localizationReadiness.totals.entities,
+                      fields: localizationReadiness.totals.missing_fields,
+                    })}
+                  </p>
+                  <ul className="sizing-note-list text-[length:var(--fs-caption)]">
+                    {localizationReadiness.locales.map((summary) => (
+                      <li key={summary.locale}>
+                        {summary.locale.toUpperCase()} —{" "}
+                        {tc("localeFallback.translationMissingCount", { count: summary.missing_fields })}
+                        {summary.queued > 0 ? ` · ${summary.queued} ${tc("localeFallback.translationQueued")}` : ""}
+                        {summary.running > 0
+                          ? ` · ${summary.running} ${tc("localeFallback.translationInProgress")}`
+                          : ""}
+                        {summary.failed > 0 ? ` · ${summary.failed} ${tc("localeFallback.translationFailed")}` : ""}
+                      </li>
+                    ))}
+                  </ul>
+                  <details className="text-[length:var(--fs-caption)]">
+                    <summary>{tc("localeFallback.translationReadiness")}</summary>
+                    <ul className="sizing-note-list">
+                      {localizationReadiness.items.map((item) => (
+                        <li key={`${item.entityType}:${item.entityId}:${item.locale}`}>
+                          {item.label} · {item.locale.toUpperCase()} ·{" "}
+                          {item.state === "source_missing"
+                            ? tc("localeFallback.translationSourceMissing")
+                            : item.state === "queued"
+                              ? tc("localeFallback.translationQueued")
+                              : item.state === "running"
+                                ? tc("localeFallback.translationInProgress")
+                                : item.state === "failed"
+                                  ? tc("localeFallback.translationFailed")
+                                  : tc("localeFallback.translationMissingCount", { count: item.pendingFields })}
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                  {localizationRequestTargets.length > 0 && (
+                    <RequestAllTranslationsButton
+                      items={localizationRequestTargets}
+                      onDone={() => void snap.reload()}
+                    />
+                  )}
+                </div>
+              )}
               <GateAckBlock
                 snapshot={snapshot}
                 state={ackState}

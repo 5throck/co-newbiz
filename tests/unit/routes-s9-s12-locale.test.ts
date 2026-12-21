@@ -331,27 +331,17 @@ describe("manifest extraction, localized source writes and legacy detection for 
     ).toBe(false);
   });
 
-  test("eager localization enqueues one job per other active eager locale", () => {
+  test("default request-only policy enqueues no automatic localization job", () => {
     const jobs = enqueue.enqueueEagerLocalizationJobs(db, {
       entityType: "project_checklist_item_custom",
       entityId: "custom-s912-eager",
       sourceLocale: "en",
       createdBy: "tester",
     });
-    expect(jobs.length).toBe(1);
-    expect(jobs[0]?.reused).toBe(false);
-    const payload = JSON.parse(
-      (
-        db.query("SELECT payload_json FROM execution_job WHERE id = ?").get(jobs[0]?.job.id) as {
-          payload_json: string;
-        }
-      ).payload_json,
-    ) as Record<string, unknown>;
-    expect(payload).toMatchObject({
-      entityType: "project_checklist_item_custom",
-      entityId: "custom-s912-eager",
-      targetLocale: "ko",
-      outputLocale: "en",
-    });
+    expect(jobs).toEqual([]);
+    const count = db.query(
+      "SELECT COUNT(*) c FROM execution_job WHERE kind = 'localize_artifact' AND json_extract(payload_json, '$.entityId') = 'custom-s912-eager'",
+    ).get() as { c: number };
+    expect(count.c).toBe(0);
   });
 });

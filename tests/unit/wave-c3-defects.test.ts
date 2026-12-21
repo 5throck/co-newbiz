@@ -411,6 +411,7 @@ describe("D-5 known-target entry", () => {
       )
       .all(id) as Array<{ field_path: string; locale: string; is_source: number }>;
     expect(lc).toContainEqual({ field_path: "/definition", locale: "ko", is_source: 1 });
+    // Request-only translation policy: a source write enqueues no automatic localization job.
     expect(
       (
         db
@@ -419,7 +420,7 @@ describe("D-5 known-target entry", () => {
           )
           .get(id) as { n: number }
       ).n,
-    ).toBeGreaterThanOrEqual(1);
+    ).toBe(0);
     const localized = db
       .query(
         "SELECT field_path, locale, is_source, content FROM localized_content WHERE entity_type = 'opportunity_target_universe' AND entity_id = ? AND field_path = '/definition' AND superseded_at IS NULL",

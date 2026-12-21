@@ -69,6 +69,16 @@ export interface LocalizationMeta {
   fallbacks: string[];
   stale: string[];
   provenance: Record<string, string>;
+  request?: {
+    entityType: string;
+    entityId: string;
+    locale: string;
+    fields: string[];
+    state: "idle" | "queued" | "running" | "succeeded" | "failed";
+    jobId: string | null;
+    updatedAt: string | null;
+    errorCode: string | null;
+  } | null;
 }
 
 /** Structural guard for a v2 minutes JSON (the backend zod schema is not imported client-side). */

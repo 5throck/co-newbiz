@@ -10,6 +10,7 @@ import type { Database } from "bun:sqlite";
 import { getDb } from "../../../../db/client.ts";
 import { defaultLocale, defaultLocaleConfig, type Locale, type LocaleConfig } from "../../i18n/config.ts";
 import { manifestFor, localizedFields } from "./manifest.ts";
+import { localizationRequestState, type LocalizationRequestState } from "./status.ts";
 
 export type LocalizedProvenance = "generated" | "machine_translated" | "human_edited";
 export type LocalizedStatus = "fresh" | "stale";
@@ -49,6 +50,22 @@ export interface LocalizedResolution extends Map<string, ResolvedLocalizedField>
   readonly sourceLocale: Locale;
 }
 
+export interface LocalizationRequestMetadata {
+  entityType: string;
+  entityId: string;
+  /** Requested (viewer/UI) locale this request targets. */
+  locale: Locale;
+  /** Paths still needing a current target row: fallbacks + stale paths,
+   * excluding fresh rows and human_edited rows (which are never overwritten). */
+  fields: string[];
+  /** Latest known job state for this entity + target locale. */
+  state: LocalizationRequestState;
+  jobId: string | null;
+  updatedAt: string | null;
+  /** Sanitized short error code for failed jobs; never source or prompt text. */
+  errorCode: string | null;
+}
+
 export interface LocalizationMetadata {
   requested: Locale;
   /** Concrete JSON pointer -> locale whose current row supplied the text. */
@@ -59,6 +76,35 @@ export interface LocalizationMetadata {
   stale: string[];
   /** Additive per-path provenance for the UI badge (machine_translated etc.). */
   provenance: Record<string, LocalizedProvenance>;
+  /** Additive (design 2026-12-21-localization-request-workflow): request
+   * target + latest job state. Present only when source rows exist and at
+   * least one field still needs a translation. */
+  request?: LocalizationRequestMetadata;
+}
+
+/** Pure pending-field computation shared by read/overlay and enqueue. Skips
+ * fresh matching target rows and human_edited target rows (never overwritten). */
+export function pendingLocalizationFieldsFromRows(
+  rows: readonly LocalizedContentRow[],
+  sourceLocale: string,
+  targetLocale: string,
+  fields?: readonly string[] | null,
+): string[] {
+  if (targetLocale === sourceLocale) return [];
+  const sourceRows = rows.filter((row) => row.is_source === 1 && row.locale === sourceLocale);
+  const targetByPath = new Map(
+    rows.filter((row) => row.locale === targetLocale).map((row) => [row.field_path, row] as const),
+  );
+  const selectedSet = fields && fields.length > 0 ? new Set(fields) : null;
+  const pending: string[] = [];
+  for (const source of sourceRows) {
+    if (selectedSet && !selectedSet.has(source.field_path)) continue;
+    const existing = targetByPath.get(source.field_path);
+    if (existing && existing.provenance === "human_edited") continue;
+    if (existing && existing.status === "fresh" && existing.source_hash === source.content_hash) continue;
+    pending.push(source.field_path);
+  }
+  return pending.sort();
 }
 
 export interface ReadLocalizationOptions {
@@ -325,6 +371,22 @@ export function overlayLocalized<T>(
     if (handled.has(path)) continue;
     const current = readPointer(copy, path);
     if (typeof current === "string") apply(path);
+  }
+
+  if (metadata.fallbacks.length > 0 || metadata.stale.length > 0) {
+    const db = opts.db ?? getDb();
+    const rows = loadCurrentLocalizedRows(db, entityType, entityId);
+    const requestFields = pendingLocalizationFieldsFromRows(rows, sourceLocale, locale);
+    if (requestFields.length > 0) {
+      const status = localizationRequestState(db, entityType, entityId, locale);
+      metadata.request = {
+        entityType,
+        entityId,
+        locale,
+        fields: requestFields,
+        ...status,
+      };
+    }
   }
 
   (copy as OverlaidPayload<T>)._localization = metadata;
