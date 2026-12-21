@@ -124,10 +124,15 @@ const KO_GATE_NAME: Record<string, string> = {
 export const NOT_RECORDED_LABEL = catalogText("ko", "components.labels.notRecorded");
 
 /** Display text for a possibly empty value; `empty` tells the caller to use the muted style. */
-export function displayOrNotRecorded(value: string | number | null | undefined): { text: string; empty: boolean } {
-  if (value === null || value === undefined) return { text: NOT_RECORDED_LABEL, empty: true };
+export function displayOrNotRecorded(
+  value: string | number | null | undefined,
+  locale = "ko",
+): { text: string; empty: boolean } {
+  const loc = isLocale(locale) ? locale : defaultLocale;
+  const notRecorded = loc === defaultLocale ? NOT_RECORDED_LABEL : catalogText(loc, "components.labels.notRecorded");
+  if (value === null || value === undefined) return { text: notRecorded, empty: true };
   const text = String(value).trim();
-  return text === "" ? { text: NOT_RECORDED_LABEL, empty: true } : { text, empty: false };
+  return text === "" ? { text: notRecorded, empty: true } : { text, empty: false };
 }
 
 /** Glossary category (glossary/_schema.yaml enum, stored lowercase; matched case-insensitively).
