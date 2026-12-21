@@ -43,7 +43,7 @@ describe("buildWikiDriftReport", () => {
       expect(locale.missing).toEqual([]);
       expect(locale.stale).toEqual([]);
       expect(locale.orphan).toEqual([]);
-      expect(locale.pageCount).toBe(37);
+      expect(locale.pageCount).toBe(42);
     }
   });
 

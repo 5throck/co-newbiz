@@ -15296,7 +15296,8 @@
         },
         "intro": "Read-only view of the repository's docs/training/ training documents.",
         "updated": "Updated {date}",
-        "missing": "That training document was not found."
+        "missing": "That training document was not found.",
+        "tokenUnresolved": "Training scenario {scenario} is not applied in this environment. Apply it via /admin/training on a training instance."
       }
     }
   },

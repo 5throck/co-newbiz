@@ -41,7 +41,7 @@ S12 is the regular checkup that confirms every quarter whether the business is o
 
 ## Steps
 
-1. In the project number strip, open `12 Post-management`. The large heading is `S12 Post-management`, and the subtitle is `Portfolio scorecard and transition decisions`. The top tabs are `Portfolio` and `More`, and the common links `Charter` and `Milestones` are always attached at the right end of the tab row.
+1. In the project number strip, open `12 Post-investment management`. The large heading is `S12 Post-investment management`, and the subtitle is `Portfolio scorecard and transition decisions`. The top tabs are `Portfolio` and `More`, and the common links `Charter` and `Milestones` are always attached at the right end of the tab row.
 2. Read the `What remains at this stage` list. You see the scorecard, the human transition decision record, the transition-specific supporting records, and the variance against the execution baseline. S12 has no gate, so nothing blocks the stage. The S12 completion criterion is met when the quarterly scorecard is updated (latest quarter or the previous quarter).
 3. In `Scorecard trend — quarterly summary`, read `Measurement count`, `Target met`, `Deviation`, and `Insufficient evidence` for each `Review cycle`. The `Latest cycle roll-up` directly below is the per-class total for the most recent quarter.
 4. In the `Applicable post-management items` table, read which checks apply to this project (for Green Field, the new-business checks and `New-business execution baseline (S11)`). This section is read-only.

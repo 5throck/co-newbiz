@@ -139,6 +139,11 @@ export function enqueueEagerLocalizationJobs(
   const config = args.config ?? defaultLocaleConfig;
   const sourceLocale = config.isLocale(args.sourceLocale) ? (args.sourceLocale as string) : config.defaultLocale;
   const out: EnqueueLocalizationResult[] = [];
+  // Request-only locales (eagerLocalization: false everywhere): nothing is
+  // enqueued, so skip the policy check entirely — a source write on a project
+  // without the actor's membership must not emit a spurious enqueue warning.
+  const eagerLocales = eagerLocalizationLocales(sourceLocale, config);
+  if (eagerLocales.length === 0) return out;
   // Eager enqueue never breaks an already-committed source write: MNPI-flagged
   // projects are silently excluded, and a monthly budget cap stops new jobs
   // (existing queued jobs stay queued for the next tick). Membership refusal
@@ -158,7 +163,7 @@ export function enqueueEagerLocalizationJobs(
     });
   }
   if (localizationBudgetExhausted(db)) return out;
-  for (const targetLocale of eagerLocalizationLocales(sourceLocale, config)) {
+  for (const targetLocale of eagerLocales) {
     try {
       out.push(
         enqueueLocalizationJob(db, {

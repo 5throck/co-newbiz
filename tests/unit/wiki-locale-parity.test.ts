@@ -61,18 +61,18 @@ describe("locale trees are projected with shared canonical ids", () => {
     expect(WIKI_ALIASES).toEqual(ko.aliases);
     expect(WIKI_IMAGE_FILES).toEqual(ko.imageFiles);
     expect(WIKI_LIBRARY_LINKS).toEqual(ko.libraryLinks);
-    expect(WIKI_PAGES.length).toBe(37);
+    expect(WIKI_PAGES.length).toBe(42);
     expect(WIKI_PAGES[0].slug).toBe("Home");
     expect(WIKI_PAGES[0].id).toBe("Home");
     expect(WIKI_PAGES.every((p) => p.lang === "ko" && p.id === p.slug)).toBe(true);
-    expect(listWikiPages("ko").length).toBe(37);
+    expect(listWikiPages("ko").length).toBe(42);
     expect(getWikiSidebarGroups("ko").length).toBeGreaterThan(0);
     expect(getWikiFooter("ko")).toBe(WIKI_FOOTER);
     expect(getWikiFooter("en").length).toBeGreaterThan(0);
     expect(getWikiFooter("ja").length).toBeGreaterThan(0);
   });
 
-  test("every locale tree carries the same 37 canonical page ids", () => {
+  test("every locale tree carries the same 42 canonical page ids", () => {
     const ids = (locale: "ko" | "en" | "ja") => WIKI_BY_LOCALE[locale].pages.map((p) => p.id).sort();
     expect(ids("en")).toEqual(ids("ko"));
     expect(ids("ja")).toEqual(ids("ko"));
@@ -131,7 +131,7 @@ describe("locale resolution and fallback metadata", () => {
   test("index and page lookups serve localized content", () => {
     const indexEn = getWikiIndex("en");
     expect(indexEn.locale).toEqual({ requested: "en", served: "en", isFallback: false });
-    expect(indexEn.pages.length).toBe(37);
+    expect(indexEn.pages.length).toBe(42);
     expect(indexEn.groups.length).toBeGreaterThan(0);
     const pageEn = resolveWikiPage("Home", "en");
     expect(pageEn?.page.slug).toBe("Home");
@@ -238,9 +238,9 @@ describe("locale-aware rendering and links", () => {
       "../../manuals/admin-manual_ko.md": "man-admin-manual_ja",
       "../../manuals/ops-manual_ko.md": "man-ops-manual_ko",
     });
-    // The projected en/ja trees resolve the ko manual link to their own manual doc ids.
-    expect(WIKI_BY_LOCALE.en.libraryLinks["../../manuals/admin-manual_ko.md"]).toMatch(/_en$|^man-admin-manual$/);
-    expect(WIKI_BY_LOCALE.ja.libraryLinks["../../manuals/admin-manual_ko.md"]).toMatch(/_ja$/);
+    // The projected en/ja trees link to their own manual files and resolve to their locale doc ids.
+    expect(WIKI_BY_LOCALE.en.libraryLinks["../../manuals/admin-manual.md"]).toMatch(/_en$|^man-admin-manual$/);
+    expect(WIKI_BY_LOCALE.ja.libraryLinks["../../manuals/admin-manual_ja.md"]).toMatch(/_ja$/);
   });
 
   test("localized wiki pages with localized captures carry no pending-capture flag", () => {

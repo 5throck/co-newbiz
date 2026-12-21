@@ -24,7 +24,7 @@ review_status: draft
 
 **Who and when:** Analyst. This is the first stage, so there is no preceding Stage Gate.
 
-**Prerequisites:** ① Preceding stage or gate: none (S1 is the first stage). ② Required permission: project member or above. A viewer can also read it. ③ What to prepare: the demo agenda item `S1-S12 데모 Brownfield 기회`.
+**Prerequisites:** ① Preceding stage or gate: none (S1 is the first stage). ② Required permission: project member or above. A viewer can also read it. ③ What to prepare: the demo deal `S1-S12 데모 Brownfield 기회`.
 
 > [!NOTE]
 > **Track:** Green Field and Brown Field use the same screen. The tracks diverge at [23-common-s4-entry-route-decision](23-common-s4-entry-route-decision.md).
@@ -50,7 +50,7 @@ S1 answers the first question of the journey, "Where are the opportunities?", by
 
 For read-only browsing, follow only steps 1–4 and 7–8.
 
-1. In the numbered strip above the agenda screen, click `1 Market analysis`. The title is `S1 Market analysis` and the question is "Where are the opportunities?" (If you have not yet opened an agenda item, go to the address `/market` and pick an agenda card first under `Review / select agenda`. The button at the upper right of this screen is `Start a new market analysis`.)
+1. In the numbered strip above the agenda screen, click `1 Market analysis`. The title is `S1 Market analysis` and the question is "Where are the opportunities?" (If you have not yet opened an deal, go to the address `/market` and pick an agenda card first under `Review / select agenda`. The button at the upper right of this screen is `Start a new market analysis`.)
 2. Expand `Inputs and outputs` and read what this stage receives and what it hands off.
 3. Check the industries in the `Industries in analysis scope` table. The columns are `Industry name`, `KSIC code`, `Linked driver`, `Analysis status`, and `Analysis date`. The filter chips are `All`, `Analyzing`, `Completed`, `Update recommended`, `Pending`, `Failed`, and `View all`. You can also type in the `Search by industry name or code` box above the table.
 4. Click an industry name (for example `S1-S12 데모 산업`) to open the report. The tabs are `Overview`, `Market structure`, `Competitive structure`, `Market size`, `Region and segment`, `Growth`, `Demand pipeline`, `Qualitative analysis`, `Regulatory environment`, `Confidence and risk`, `Verification and limits`, and `External data`. To return to the list, click `← Back to industry list`.
@@ -69,7 +69,7 @@ The criteria above apply to automatic analysis and re-analysis. A version saved 
 
 > **Search diagnostics and supporting-source acquisition (implemented).** The data-required notice has a collapsible `View search diagnostics` that shows the failure cause, search locale, per-round queries and origins, provider status, excluded candidates and reasons, candidate source URLs, the citation path (`Original source verified` or `Original source could not be verified`), and totals (viewers can read it too). In `Find sources · assisted search` in the same notice, an analyst or above can submit a public URL (web page or PDF) and `Extract from this source`, or `Search again with keywords` using keywords (up to 3, each 120 characters or fewer). Result candidates show a `Quote verified in source` or `Quote not verified` chip along with the quote and warnings, and `Extract from this source` fills only the empty boxes of the external-reference form. **There is no automatic save or automatic re-analysis**: check the values, click **Record**, and then re-analyze. After a keyword search, you can pass those keywords to the re-analysis with `Re-analyze with these keywords`. It uses only public pages, does not bypass logins, paywalls, or paid reports, and stores only short quotes and metadata. If there are too many requests, `Too many requests. Try again shortly.` appears. Basis: ADR-0223; design `docs/designs/2026-12-15-s1-search-source-acquisition-design.md`.
 
-> **S1 Source-Domain Registry (admin-managed, implemented).** S1 search uses the trusted source-domain registry that administrators manage on the `Source domains` (`/admin/source-domains`) screen **only as a hint** (query targets, ranking bonus, Playwright last resort). It is not a filter that excludes search results, so results from unregistered domains are valid and results from a deactivated domain may still appear. Only active rows are used, and an administrator's changes take effect from the next search. For how to manage it, see [70-admin-screen-guide](70-admin-screen-guide.md) and section 6.4 of the [Admin manual](../../manuals/admin-manual_ko.md).
+> **S1 Source-Domain Registry (admin-managed, implemented).** S1 search uses the trusted source-domain registry that administrators manage on the `Source domains` (`/admin/source-domains`) screen **only as a hint** (query targets, ranking bonus, Playwright last resort). It is not a filter that excludes search results, so results from unregistered domains are valid and results from a deactivated domain may still appear. Only active rows are used, and an administrator's changes take effect from the next search. For how to manage it, see [70-admin-screen-guide](70-admin-screen-guide.md) and section 6.4 of the [Admin manual](../../manuals/admin-manual.md).
 
 > **Common key-adjustment clauses and the `Notes` row (implemented).** In the `Key adjustments` column of the region table, common clauses that repeat across several rows are gathered into a single `Notes` row below the table, and each row keeps only the sentences specific to that region. If there are no common clauses, there is no `Notes` row. Stored strings do not change. Basis: design `docs/designs/2026-12-15-s1-region-adjustment-notes-display-design.md`.
 
@@ -119,7 +119,7 @@ The criteria above apply to automatic analysis and re-analysis. A version saved 
 
 ## Check yourself
 
-In S1 of the `S1-S12 데모 Brownfield 기회` agenda item, find the `Base market size (2026)` value and the `Data confidence grade` for `S1-S12 데모 산업` (read-only).
+In S1 of the `S1-S12 데모 Brownfield 기회` deal, find the `Base market size (2026)` value and the `Data confidence grade` for `S1-S12 데모 산업` (read-only).
 
 ## Key takeaways
 

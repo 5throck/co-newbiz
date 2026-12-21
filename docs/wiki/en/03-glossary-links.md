@@ -28,7 +28,7 @@ review_status: draft
 | Workforce and Organization Plan | One item in the due-diligence scope (people and organization plan). Not registered in the glossary |
 | Entity Investment Committee | Investment approval review at the level of an individual affiliate. A condition precedent to the group review |
 | Group Investment Committee | Group-level review (portfolio consistency, capital allocation priorities) |
-| IC package | Committee materials that bundle the investment structure, the adopted feasibility analysis, DD findings, and the grade proposal. Not an approval |
+| IC materials | Committee materials that bundle the investment structure, the adopted feasibility analysis, DD findings, and the grade proposal. Not an approval |
 | Overall Grade | The summary (RAG) of the six-dimension assessment. Data reliability sets the cap; it is only a proposal, and approval is made by a person |
 | Priority Investment Area | An investment area the group prioritizes. Not registered in the glossary |
 | Status Quo Option | The baseline option of doing nothing. Not registered in the glossary |

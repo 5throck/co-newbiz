@@ -229,6 +229,10 @@ export function ensurePlannedAccess(
     now: string;
     /** Practice runs: learner_no → that learner's independent deal-copy project id. */
     projectIdByLearner?: ReadonlyMap<number, string>;
+    /** Run-scoped project ids of every deal copy (showcase: the one shared copy). */
+    copyProjectIds: readonly string[];
+    /** Run-scoped project id of the shared (showcase) deal copy. */
+    sharedProjectId: string;
   },
 ): { membershipsGranted: number; grantsIssued: number } {
   let membershipsGranted = 0;
@@ -244,12 +248,10 @@ export function ensurePlannedAccess(
         account.account_kind === "system_fixture"
           ? opts.projectIdByLearner && opts.projectIdByLearner.size > 0
             ? [...new Set(opts.projectIdByLearner.values())]
-            : [opts.def.seed.projectId]
+            : [...new Set(opts.copyProjectIds)]
           : (() => {
               const projectId =
-                account.learner_no !== null
-                  ? opts.projectIdByLearner?.get(account.learner_no)
-                  : opts.def.seed.projectId;
+                account.learner_no !== null ? opts.projectIdByLearner?.get(account.learner_no) : opts.sharedProjectId;
               if (!projectId) {
                 throw new Error(
                   `training access: no deal copy project for learner ${account.learner_no ?? "shared"} (${account.user_id})`,

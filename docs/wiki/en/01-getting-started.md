@@ -16,7 +16,7 @@ source_verified_on: '2026-11-19'
 verified_on: '2026-12-21'
 verified_build: dev-7748
 translated_from_build: dev-7748
-translated_from_hash: 614cefc95041ce3dcc71915ca80136483092b27b9d9c30f324bd359e9be0beeb
+translated_from_hash: 4aad97d984ce66de167306658c2384425274ee3740409bbb2ca142609135d54b
 translator: claude-sonnet-5-5 (AI draft)
 review_status: draft
 ---
@@ -56,7 +56,7 @@ When you first sign in with the temporary password an administrator gave you, th
 ### 3. Skim the getting-started guide
 
 1. In the left menu, select `Deal board`, and then select `Getting-started guide` in the `Shortcuts` row (address `/onboarding`).
-2. The screen shows the four steps up to your first new-business review: 1 `Market selection and analysis (S1)`, 2 `Opportunity discovery and assessment (S2)`, 3 `Synergy check and selection (S3)`, 4 `Entry-route decision (S4)`. Each step has a **Go →** button.
+2. The screen shows the four steps up to your first new-business review: 1 `Market selection and analysis (S1)`, 2 `Opportunity discovery and assessment (S2)`, 3 `Synergy check and selection (S3)`, 4 `Entry mode decision (S4)`. Each step has a **Go →** button.
 3. At the bottom, use the link in "To look around with demo data first, see `Deal board`" to return to the board.
 
 ![Getting-started guide screen](images/common-03-onboarding.png)
@@ -77,17 +77,17 @@ When you first sign in with the temporary password an administrator gave you, th
 
 ### 5. Open a deal and read the numbered strip
 
-A card on the board opens the screen of a promoted Project (Deal) (S8 and later). To see the S1–S4 screens, go in through the opportunity.
+A card on the board opens the screen of a promoted Project (S8 and later). To see the S1–S4 screens, go in through the opportunity.
 
 1. On the board, select `View opportunity` below the Brown Field card. The deal overview screen (`Current deal overview`) opens.
-2. In the numbered strip at the top of the screen, select 1 `Market analysis` → 2 `Opportunity discovery` → 3 `Synergy and strategic fit` → 4 `Entry-route decision` in turn, and read the question under each title: "Where is the opportunity?", "What will we do?", "Should we do it?", "How will we enter?"
+2. In the numbered strip at the top of the screen, select 1 `Market analysis` → 2 `Opportunity discovery` → 3 `Synergy and strategic fit` → 4 `Entry mode decision` in turn, and read the question under each title: "Where is the opportunity?", "What will we do?", "Should we do it?", "How will we enter?"
 3. In `Key facts` on the right of the overview, read `Attractiveness`, `Synergy`, `Track`, and `Gate`, and then use the green badges below (such as `Screening · Proceed (GO)`) to check the gates passed so far.
 
 ![Project list](images/common-13-projects.png)
 *The project list. Each row has stage shortcuts (`Business case (S8)`, `Due diligence (S9)`, `Investment committee (S11)`, `Post-investment (S12)`).*
 
 ![Deal overview and numbered strip](images/common-06-deal-overview.png)
-*The deal overview. In the numbered strip at the top, 5 `Own entry` is marked as a stage that is not used, because this is a Brown Field deal.*
+*The deal overview. In the numbered strip at the top, 5 `Greenfield entry` is marked as a stage that is not used, because this is a Brown Field deal.*
 
 ### 6. Expand `Inputs and outputs` on each stage
 
@@ -95,7 +95,7 @@ On each stage screen, expand `Inputs and outputs` (what this stage receives and 
 
 ### 7. Read the S4 `Decision` tab
 
-1. In the numbered strip, select 4 `Entry-route decision`, and then open the `Decision` tab.
+1. In the numbered strip, select 4 `Entry mode decision`, and then open the `Decision` tab.
 2. Read the `Decision recorded` badge and `Decision history (1)` at the bottom.
 3. **Do not select any button.** `Save` and `Decision` both leave a record, and a `Decision` cannot be undone.
 
@@ -103,16 +103,16 @@ On each stage screen, expand `Inputs and outputs` (what this stage receives and 
 
 | Change you see on screen | Where you see it |
 |---|---|
-| Your current location | The path above the screen title (for example, `Deal board › S1-S12 데모 Brownfield 기회 › S4 Entry-route decision`) |
+| Your current location | The path above the screen title (for example, `Deal board › S1-S12 데모 Brownfield 기회 › S4 Entry mode decision`) |
 | Review approach | `Three-stage review` on the stage screen. Three zones appear: `Verified`, `Could not verify`, and `Judgement needed`, and there is no "passed" stamp. This approach is explained in [02-roles-and-permissions](02-roles-and-permissions.md) |
-| Stages not used | Stages that are not used, such as 5 `Own entry` in the numbered strip, are distinguished by a badge (which badge appears may differ by deal) |
+| Stages not used | Stages that are not used, such as 5 `Greenfield entry` in the numbered strip, are distinguished by a badge (which badge appears may differ by deal) |
 
 ## Common mistakes
 
 | Misconception | Correct reading |
 |---|---|
 | Trying `Save` or `Decision` on the demo deal | A record is left, and a `Decision` is an immutable record |
-| Selecting a board card and getting lost because a business case analysis screen opens instead of the S1–S4 screens | A card goes to the Project (Deal) screen (S8 and later). Open S1–S4 with the method in step 5 above |
+| Selecting a board card and getting lost because a business case analysis screen opens instead of the S1–S4 screens | A card goes to the Project screen (S8 and later). Open S1–S4 with the method in step 5 above |
 | Trying to reuse the temporary password as the new password | This is not allowed |
 
 ## Check yourself

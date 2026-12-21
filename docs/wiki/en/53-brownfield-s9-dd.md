@@ -34,7 +34,7 @@ review_status: draft
 
 ## Why this stage
 
-S9 is the stage that takes the target a person selected in S8 and confirms with a checklist "Is it true? What are the risks?" Because target selection fixes the `DD target` as the gate basis, the verdicts in this stage work like a health checkup that reveals the substance of the selected target. The checklist scope splits by `Route`, and `M&A` adds six mandatory verifications. Analysts record verdicts and findings, while waiver approvals and the `dd` gate decision are recorded by a person. The verdicts and findings you leave here flow straight into S10's Investment Vehicle and financing structure and into the `DD summary` of the S11 IC package.
+S9 is the stage that takes the target a person selected in S8 and confirms with a checklist "Is it true? What are the risks?" Because target selection fixes the `DD target` as the gate basis, the verdicts in this stage work like a health checkup that reveals the substance of the selected target. The checklist scope splits by `Route`, and `M&A` adds six mandatory verifications. Analysts record verdicts and findings, while waiver approvals and the `dd` gate decision are recorded by a person. The verdicts and findings you leave here flow straight into S10's Investment Vehicle and financing structure and into the `DD summary` of the S11 IC materials.
 
 ![S9 due-diligence workspace, full screen](images/s9-bf-01-validators.png)
 *Caption: `9 Due diligence & validation` in a demo Brown Field project. At the top is the `DD target`; in the middle are the tab row (`Commercial DD` to `M&A special topics`) and the verdict table; below are `Industry-tailored proposals`, `Findings`, `WAIVER management`, and the gate `Decision-making`. The open tab in this capture is `Commercial DD`.*
@@ -60,7 +60,7 @@ S9 is the stage that takes the target a person selected in S8 and confirms with 
 4. If needed, use the `Generate industry-tailored proposals` button to get proposed industry-tailored items. Proposals accumulate in `Industry-tailored proposals (proposed)` and enter the checklist only when a person approves them.
 5. Open the tabs one at a time and rule on the items. Each item row has `Required`/`Optional`, the current verdict, and a verdict-recording button. You can filter the view with `All`, `Only judgement-pending`, and `Only not-met`.
 6. On each item, click one of `Met`, `Not met`, or `N/A`. If you choose `N/A` on an item whose applicability is set by a detailed track rule, a dialog asks you to write the `Reason (required)`, and the reason is kept in the audit record.
-7. If a required item is `Not met` but you must move on, click `Waiver request and link` on that row to request a waiver. Approval is made by a holder of committee reviewer permission who isn't the requester, and the period is at most 90 days. Only an approved waiver with a recorded reason and expiry takes effect. You can see approval status in the `WAIVER management (S9 DD-WAIVER-REVIEW)` section. A new request is `+ waiver request`.
+7. If a required item is `Not met` but you must move on, click `Waiver request and link` on that row to request a waiver. Approval is made by a holder of committee reviewer permission who isn't the requester, and the period is at most 90 days. Only an approved waiver with a recorded reason and expiry takes effect. You can see approval status in the `WAIVER management (S9 DD-WAIVER-REVIEW)` section. A new request is `+ Request waiver`.
 8. Record facts learned during DD in `Findings (dd_finding)`. A finding that affects value must be linked to an assumption key or a value-impact figure, not left as narrative only.
 9. Follow the section [Six mandatory M&A verifications](#six-mandatory-m-a-verifications) below to complete the mandatory verifications for `M&A`.
 10. Click `Decision record (human)` in the body to go to the `Decision-making — approval record` card. The button at the top right of the header is a `Next: … →` navigation button, not a recording button. Read `DD current decision`, and if you need a draft rationale, click `Generate AI brief`.
@@ -113,7 +113,7 @@ For `M&A`, item `bf-01` asks whether you performed and recorded all six verifica
 
 - The `Verdicts complete · 0 required not met` badge appears, and the `Could not verify` count in `Three-stage review` goes down.
 - When you record the gate, `DD current decision` and `Decision history` are updated.
-- Even if an item badge stays at `Draft AI Status`, the gate isn't blocked, but the count remains in the `Areas we could not verify` notice. You read this count again in the S11 IC package.
+- Even if an item badge stays at `Draft AI Status`, the gate isn't blocked, but the count remains in the `Areas we could not verify` notice. You read this count again in the S11 IC materials.
 
 ## Common mistakes
 

@@ -13,13 +13,13 @@ source_verified_on: '2026-10-23'
 verified_on: '2026-12-21'
 verified_build: dev-7748
 translated_from_build: dev-7748
-translated_from_hash: d156cd8944529710eacfe16987111ee96a01998ebb931f3cbcdd3962da13a21d
+translated_from_hash: 32f967ea5ffa9efc20b791726a6505c3fb24a55f962e6b37c3b0dad930ff9877
 translator: claude-sonnet-5-5 (AI draft)
 review_status: draft
 ---
 # Walkthrough checklist: the Brown Field journey from start to finish
 
-**Purpose:** A human reviewer walks one Brown Field agenda item from S1 through S12 and confirms that the screens behave as the guide describes.
+**Purpose:** A human reviewer walks one Brown Field deal from S1 through S12 and confirms that the screens behave as the guide describes.
 
 **Who and when:** Guide reviewers and first-time project leads. Check one box at a time.
 
@@ -32,7 +32,7 @@ review_status: draft
 
 - [ ] I logged in and (if it was my first login) changed my password.
 - [ ] On the review/agenda board, I clicked the `Brown Field` filter and confirmed that the Brown Field card (`DEMO-S1-S12`) appears.
-- [ ] I opened the agenda item overview with `View opportunity` below the board card.
+- [ ] I opened the deal overview with `View opportunity` below the board card.
 
 ## 1. Common stages S1–S3
 
@@ -55,7 +55,7 @@ review_status: draft
 - [ ] Under the Final Candidate List, in the `Entry form evaluation` tab, I confirmed the recording order: choose `Viability` first (`Not viable` takes only the rationale; `Viable` takes the form, intent, and rationale per form).
 - [ ] In the same tab, I confirmed that **AI recommendation** (`Overall verdict` first) and **Fill into form** only fill in the form.
 - [ ] I confirmed that a person (the lead) records the target selection.
-- [ ] I confirmed that the `Target selection` gate decision appears in the agenda item overview.
+- [ ] I confirmed that the `Target selection` gate decision appears in the deal overview.
 - [ ] I confirmed that the approval record is in the `Decision — approval record` tab of S7, not S6.
 
 ## 4. Feasibility analysis, S8 ([30-common-s8-feasibility-analysis](30-common-s8-feasibility-analysis.md), [52-brownfield-s8-feasibility-analysis](52-brownfield-s8-feasibility-analysis.md))
@@ -81,7 +81,7 @@ review_status: draft
 
 ## 7. Investment Committee and closing, S11 ([33-common-s11-ic-and-execution](33-common-s11-ic-and-execution.md), [55-brownfield-s11-closing](55-brownfield-s11-closing.md))
 
-- [ ] I read the `IC package` and the `Overall grade` (`AI recommendation (not an approval)`).
+- [ ] I read the `IC materials` and the `Overall grade` (`AI recommendation (not an approval)`).
 - [ ] I confirmed the Entity-then-Group order and the `Decision history`.
 - [ ] I found the notice that the `Establishment execution, five steps` do not apply to an acquisition, and the `PMI kickoff` record.
 
@@ -95,7 +95,9 @@ review_status: draft
 
 - [ ] I compiled the page names and on-screen text for the boxes where I got stuck and reported them.
 - [ ] I can answer the "Check yourself" question at the end of each guide page.
-- [ ] If you walked both paths, apply the same order to a real agenda item review.
+- [ ] If you walked both paths, apply the same order to a real deal review.
 - [ ] If you get stuck, come back to [80-faq](80-faq.md) and [81-troubleshooting](81-troubleshooting.md).
 
-Previous: [90-walkthrough-checklist-greenfield](90-walkthrough-checklist-greenfield.md) | First: [Home](Home.md)
+To return to the start, open [Home](Home.md).
+
+Previous: [90-walkthrough-checklist-greenfield](90-walkthrough-checklist-greenfield.md) | Next: [95-training-getting-started](95-training-getting-started.md)

@@ -164,17 +164,18 @@ describe("deriveChainFromSidebar — derives the chain from the sidebar and spec
     const spec = loadNavSpec(wikiDir);
     const chain = deriveChainFromSidebar(readFileSync(join(wikiDir, "_Sidebar.md"), "utf-8"), slugs, spec);
     expect(chain.errors).toEqual([]);
-    expect(chain.order).toHaveLength(37);
+    expect(chain.order).toHaveLength(42);
     expect(chain.order[0]).toBe("Home");
-    expect(chain.order.at(-1)).toBe("91-따라하기-점검표-브라운필드");
+    expect(chain.order.at(-1)).toBe("99-훈련-설정-안내");
     expect(chain.expect.get("23-공통-S4-진출방식-결정")?.next).toEqual(["10-그린필드-여정", "11-브라운필드-여정"]);
     expect(chain.expect.get("30-공통-S8-사업성-분석")?.prev).toEqual([
       "45-그린필드-S12-사후-관리",
       "56-브라운필드-S12-통합-PMI",
     ]);
-    const last = chain.expect.get("91-따라하기-점검표-브라운필드");
+    const last = chain.expect.get("99-훈련-설정-안내");
     expect(last?.next).toEqual([]);
     expect(last?.first).toBe("Home");
+    expect(chain.expect.get("91-따라하기-점검표-브라운필드")?.next).toEqual(["95-훈련-시작하기"]);
   });
 
   test("removing a lane anchor group is reported as an error, not a silent pass", () => {

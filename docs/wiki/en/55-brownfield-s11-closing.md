@@ -18,9 +18,9 @@ translated_from_hash: 3f3cfce961b6929dd429691273a8efdb36db89e1366d9f561212ebee67
 translator: claude-sonnet-5-5 (AI draft)
 review_status: draft
 ---
-# Read the IC package and record the Investment Committee decisions
+# Read the IC materials and record the Investment Committee decisions
 
-**Purpose:** Read the IC package, have a person record the Entity Investment Committee and Group Investment Committee decisions in order, and leave the baseline (kickoff) from which integration (PMI) starts.
+**Purpose:** Read the IC materials, have a person record the Entity Investment Committee and Group Investment Committee decisions in order, and leave the baseline (kickoff) from which integration (PMI) starts.
 
 **Who and when:** Committee members and the project lead. This comes after S10, at the gate stages `Entity Investment Committee` (`entity_ic`) and `Group Investment Committee` (`group_ic`).
 
@@ -34,16 +34,16 @@ review_status: draft
 
 ## Why this stage
 
-S11 bundles the S10 investment structure hypothesis and funding plan into one IC package. Using this package, the Entity Investment Committee and then the Group Investment Committee review the question "Should we invest?" The package gathers the per-scenario NPV and IRR of the adopted case, the S9 `DD summary`, and the proposed `Overall grade`, and only a person records the decision (GO, HOLD, KILL) together with its evidence. Once written, a decision is not edited; you continue by writing a new decision. The IC package is a single set placed before the committee, and it is also the baseline from which post-approval integration work starts. After approval, an acquisition or minority investment records a `PMI kickoff` instead of establishment execution, leaving the starting point for integration (PMI).
+S11 bundles the S10 investment structure hypothesis and funding plan into one IC materials. Using this package, the Entity Investment Committee and then the Group Investment Committee review the question "Should we invest?" The package gathers the per-scenario NPV and IRR of the adopted case, the S9 `DD summary`, and the proposed `Overall grade`, and only a person records the decision (GO, HOLD, KILL) together with its evidence. Once written, a decision is not edited; you continue by writing a new decision. The IC materials is a single set placed before the committee, and it is also the baseline from which post-approval integration work starts. After approval, an acquisition or minority investment records a `PMI kickoff` instead of establishment execution, leaving the starting point for integration (PMI).
 
 ![S11 investment review screen](images/s11-bf-01-closing.png)
-*Caption: The whole `11 Investment review & execution` screen of a demo Brown Field project (the `IC package` inner tab). From the top come five inner tabs (`IC package` · `Investment review procedure steps` · `Execution · PMI` · `Execution baseline` · `Decision-making and approval record`) followed by the `IC package` (adopted business-case NPV and IRR, `DD summary (S9)`, `Overall grade`). The five establishment execution steps and the PMI kickoff are on the `Execution · PMI` inner tab.*
+*Caption: The whole `11 Investment review & execution` screen of a demo Brown Field project (the `IC materials` inner tab). From the top come five inner tabs (`IC materials` · `Investment review procedure steps` · `Execution · PMI` · `Execution baseline` · `Decision-making and approval record`) followed by the `IC materials` (adopted business-case NPV and IRR, `DD summary (S9)`, `Overall grade`). The five establishment execution steps and the PMI kickoff are on the `Execution · PMI` inner tab.*
 
 ## Steps
 
 1. Click `11 Investment review & execution` in the stage strip (`/projects/{id}/ic-review`, tab `Investment review`). The question is "Should we invest?"
 2. In the `Three-stage review` line, read the counts of `Verified`, `Could not verify`, and `Judgement needed`. This screen has no pass mark. It only tells you what was verified and what could not be verified.
-3. In the `IC package` card, read `Adopted Business Case (S8)`. There is a table of quantiles, `NPV (KRW millions)`, and `IRR` for each scenario (`base`, `downside`, `upside`) of the adopted case.
+3. In the `IC materials` card, read `Adopted Business Case (S8)`. There is a table of quantiles, `NPV (KRW millions)`, and `IRR` for each scenario (`base`, `downside`, `upside`) of the adopted case.
 4. Read the `DD summary (S9)` chip and its note on the same card. It shows the number of judgements and the number of unmet required items, and "areas that could not be verified" shows the number of checklist items still at `Draft AI Status`. This is a reference indicator and does not block the gate.
 5. Read the `Overall grade`. The overall grade appears only when all six dimensions have been evaluated. Missing dimensions are listed as `Unevaluated dimensions`. The `AI recommendation (not an approval)` chip means the value was proposed by AI.
 6. Read the `Establishment execution — five steps` card on the `Execution · PMI` inner tab. For an acquisition or minority investment it says, "The five establishment execution steps do not apply to this project's entry mode (acquisition)." For a project whose entry mode is joint venture, for example, the five steps apply.
@@ -70,7 +70,7 @@ S11 bundles the S10 investment structure hypothesis and funding plan into one IC
 
 ## Known discrepancies
 
-- English and abbreviations (`RAG`) remain in the card title `IC package — Business Case · DD · RAG proposal`, and English such as `not graded` and `amber` is mixed into the `Overall grade` chip. The agreed term is `Overall grade`.
+- English and abbreviations (`RAG`) remain in the card title `IC materials — Business Case · DD · RAG proposal`, and English such as `not graded` and `amber` is mixed into the `Overall grade` chip. The agreed term is `Overall grade`.
 - The `Establishment execution — five steps` card also appears for acquisition projects but contains only the explanation that it "does not apply". The guidance text shows a design number (ADR-0047) as is.
 
 ## Check yourself

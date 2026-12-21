@@ -16,7 +16,7 @@ source_verified_on: '2026-10-13'
 verified_on: '2026-12-21'
 verified_build: dev-7748
 translated_from_build: dev-7748
-translated_from_hash: fff9c11b75ffe5534681bf31da292ce71a91b040f21af9479883c64ab60162a0
+translated_from_hash: 2ca08b09ede6ea269ebabb2cf25db32b64de227f78d69b2123d2a6f2031b22c0
 translator: claude-sonnet-5-5 (AI draft)
 review_status: draft
 ---
@@ -34,8 +34,8 @@ review_status: draft
 | Role | What you do | Pages to read first |
 |---|---|---|
 | Analyst (project member) | Build the numbers and evidence, and request AI drafts | [01-getting-started](01-getting-started.md), [12-common-screen-tour](12-common-screen-tour.md) |
-| Project lead | Own the agenda item: route recommendation, target selection, baseline confirmation, and Stage Gate submission | [02-roles-and-permissions](02-roles-and-permissions.md), [23-common-s4-entry-route-decision](23-common-s4-entry-route-decision.md) |
-| Investment committee member (reviewer) | Read the IC package and record the Entity and Group Investment Committee decisions | [02-roles-and-permissions](02-roles-and-permissions.md), [33-common-s11-ic-and-execution](33-common-s11-ic-and-execution.md) |
+| Project lead | Own the deal: route decision, target selection, baseline confirmation, and Stage Gate submission | [02-roles-and-permissions](02-roles-and-permissions.md), [23-common-s4-entry-route-decision](23-common-s4-entry-route-decision.md) |
+| Investment committee member (reviewer) | Read the IC materials and record the Entity and Group Investment Committee decisions | [02-roles-and-permissions](02-roles-and-permissions.md), [33-common-s11-ic-and-execution](33-common-s11-ic-and-execution.md) |
 | Viewer | Read only | [01-getting-started](01-getting-started.md), [12-common-screen-tour](12-common-screen-tour.md) |
 | Operator (admin) | Manage users, master data, data sources, schedules, and the system mode | [70-admin-screen-guide](70-admin-screen-guide.md) |
 
@@ -51,7 +51,7 @@ You build the numbers and evidence and request AI drafts. For decisions that onl
 
 ## Project lead
 
-You own the agenda item: route recommendation, target selection, baseline confirmation, and Stage Gate submission.
+You own the deal: route decision, target selection, baseline confirmation, and Stage Gate submission.
 
 1. [01-getting-started](01-getting-started.md), [02-roles-and-permissions](02-roles-and-permissions.md)
 2. The fork in the road: [23-common-s4-entry-route-decision](23-common-s4-entry-route-decision.md)
@@ -62,9 +62,9 @@ You own the agenda item: route recommendation, target selection, baseline confir
 
 ## Investment committee member (reviewer)
 
-You read the IC package and record the Entity and Group Investment Committee decisions.
+You read the IC materials and record the Entity and Group Investment Committee decisions.
 
-1. [02-roles-and-permissions](02-roles-and-permissions.md): how to read the three zones, `Verified` / `Could not verify` / `Needs judgment`
+1. [02-roles-and-permissions](02-roles-and-permissions.md): how to read the three zones, `Verified` / `Could not verify` / `Judgement needed`
 2. [33-common-s11-ic-and-execution](33-common-s11-ic-and-execution.md)
 3. Viewing the evidence: the `Risk heatmap` and `Agent run history` in [60-project-screen-guide](60-project-screen-guide.md)
 4. Your pending decisions: the `Decision inbox` in [12-common-screen-tour](12-common-screen-tour.md)
@@ -83,7 +83,11 @@ You read only. It is normal that the write buttons cannot be clicked.
 You manage users, master data, data sources, schedules, and the system mode.
 
 1. [70-admin-screen-guide](70-admin-screen-guide.md)
-2. [Admin manual](../../manuals/admin-manual_ko.md), [Operations manual](../../manuals/operations-manual_ko.md)
+2. [Admin manual](../../manuals/admin-manual.md), [Operations manual](../../manuals/operations-manual.md)
 3. When you get stuck: [81-troubleshooting](81-troubleshooting.md)
+## Practice with training
+
+On the dedicated training instance, start with [95-training-getting-started](95-training-getting-started.md), then follow [96-training-practice-brownfield](96-training-practice-brownfield.md), [97-training-practice-greenfield](97-training-practice-greenfield.md), [98-training-exceptions](98-training-exceptions.md), and [99-training-setup](99-training-setup.md).
+
 
 Previous: [03-glossary-links](03-glossary-links.md) | Next: [12-common-screen-tour](12-common-screen-tour.md)

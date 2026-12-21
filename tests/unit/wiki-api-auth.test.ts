@@ -161,7 +161,7 @@ describe("wiki API locale resolution and fallback metadata (design 2026-12-19 §
       const index = await req(`/api/wiki?locale=${locale}`, { headers: { cookie: viewerCookie } });
       expect(index.status).toBe(200);
       const indexBody = await index.json();
-      expect(indexBody.data.pages.length).toBe(37);
+      expect(indexBody.data.pages.length).toBe(42);
       expect(indexBody.data._locale).toEqual({ requested: locale, served: locale, isFallback: false });
 
       const page = await req(`/api/wiki/Home?locale=${locale}`, { headers: { cookie: viewerCookie } });

@@ -55,18 +55,28 @@ function copyId(id: string | undefined, basePrefix: string, copyPrefix: string):
   return id.startsWith(basePrefix) ? `${copyPrefix}${id.slice(basePrefix.length)}` : id;
 }
 
-/** Deal-copy id prefix: `{idPrefix}-l<nn>` for practice, base/legacy prefix for showcase. */
-export function dealCopyPrefix(def: TrainingScenarioDef, learnerNo: number | null): string | undefined {
-  if (def.mode !== "practice" || learnerNo === null) return def.idPrefix;
-  const base = def.idPrefix ?? def.id;
-  return `${base}-l${String(learnerNo).padStart(2, "0")}`;
+/** Run-scoped entity id prefix: `trn-<track>-r<run_seq>` (ADR-0238). */
+export function runIdPrefix(track: TrainingScenarioDef["track"], runSeq: number): string {
+  const short = track === "brownfield" ? "bf" : "gf";
+  return `trn-${short}-r${runSeq}`;
 }
 
-/** Derive the per-learner seed IDs from the scenario's canonical seed template. */
-export function dealCopySeed(def: TrainingScenarioDef, learnerNo: number | null): TrainingScenarioSeed {
-  if (def.mode !== "practice" || learnerNo === null) return def.seed;
-  const base = def.idPrefix ?? def.id;
-  const copy = dealCopyPrefix(def, learnerNo) as string;
+/** Base template prefix used to derive local suffixes from the catalog seed ids. */
+function seedTemplateBase(def: TrainingScenarioDef): string {
+  return def.idPrefix ?? (def.track === "brownfield" ? "demo-s1-s12" : "demo-gf");
+}
+
+/** Deal-copy id prefix: `{runPrefix}-l<nn>` for practice, `{runPrefix}` for showcase. */
+export function dealCopyPrefix(def: TrainingScenarioDef, learnerNo: number | null, runSeq = 1): string {
+  const runPrefix = runIdPrefix(def.track, runSeq);
+  if (def.mode !== "practice" || learnerNo === null) return runPrefix;
+  return `${runPrefix}-l${String(learnerNo).padStart(2, "0")}`;
+}
+
+/** Derive the per-copy seed IDs from the scenario's canonical seed template. */
+export function dealCopySeed(def: TrainingScenarioDef, learnerNo: number | null, runSeq = 1): TrainingScenarioSeed {
+  const base = seedTemplateBase(def);
+  const copy = dealCopyPrefix(def, learnerNo, runSeq) as string;
   return {
     industryId: copyId(def.seed.industryId, base, copy) as string,
     companyId: copyId(def.seed.companyId, base, copy) as string,
@@ -81,17 +91,23 @@ export function dealCopySeed(def: TrainingScenarioDef, learnerNo: number | null)
 }
 
 /** Ordered deal copies for a run: one shared copy for showcase, N copies for practice. */
-export function scenarioDealCopies(def: TrainingScenarioDef, learners = 1): TrainingDealCopy[] {
+export function scenarioDealCopies(def: TrainingScenarioDef, learners = 1, runSeq = 1): TrainingDealCopy[] {
   if (def.mode !== "practice") {
-    return [{ learnerNo: null, ...(def.idPrefix ? { idPrefix: def.idPrefix } : {}), seed: def.seed }];
+    return [
+      {
+        learnerNo: null,
+        idPrefix: dealCopyPrefix(def, null, runSeq),
+        seed: dealCopySeed(def, null, runSeq),
+      },
+    ];
   }
   const count = Math.max(TRAINING_MIN_LEARNERS, Math.min(TRAINING_MAX_LEARNERS, Math.trunc(learners)));
   return Array.from({ length: count }, (_, index) => {
     const learnerNo = index + 1;
     return {
       learnerNo,
-      idPrefix: dealCopyPrefix(def, learnerNo),
-      seed: dealCopySeed(def, learnerNo),
+      idPrefix: dealCopyPrefix(def, learnerNo, runSeq),
+      seed: dealCopySeed(def, learnerNo, runSeq),
     };
   });
 }

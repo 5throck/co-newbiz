@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 /**
- * @version 2.2.0
+ * @version 2.3.0
  */
 // v2.2.0 (2026-12-21): localized capture availability — a non-master page
 // carries `captures_pending: true` when it references an image absent from its
@@ -34,6 +34,7 @@ import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "
 import { join } from "node:path";
 import * as yaml from "js-yaml";
 import { wikiHeadingSlugs } from "../../app/web-next/lib/wiki-heading-slug.ts";
+import { TRAINING_TOKENS } from "../../app/web-next/lib/training/tokens.ts";
 import type { WikiPageContent, WikiPageSummary, WikiSidebarGroup } from "../../app/web-next/lib/wiki.ts";
 
 const ROOT = join(import.meta.dir, "..", "..");
@@ -238,6 +239,9 @@ export function classifyPageLinks(body: string): PageLinkReport {
         report.images.push(path.slice("images/".length));
         continue;
       }
+      // Absolute app routes and training-token links are resolved at read time
+      // (the wiki API resolves training tokens against the active run).
+      if (path.startsWith("/") || path.startsWith("training-token:")) continue;
       const normalized = path.replace(/^\.\//, "").replace(/\.md$/, "");
       if (anchor) report.crossAnchors.push({ target: normalized, anchor, line: idx + 1 });
       else report.internalMd.push(normalized);
@@ -259,6 +263,11 @@ export function verifyPageBody(slug: string, body: string, ctx: VerifyContext): 
   const locale = ctx.locale ?? "ko";
   const errors: string[] = [];
   const report = classifyPageLinks(body);
+  for (const match of body.matchAll(/training-token:\{([A-Za-z0-9_]+)\}/g)) {
+    if (!Object.hasOwn(TRAINING_TOKENS, match[1])) {
+      errors.push(`docs/wiki/${locale}/${slug}.md — unknown training token '{${match[1]}}'`);
+    }
+  }
   for (const target of report.internalMd) {
     if (!ctx.slugs.has(target))
       errors.push(`docs/wiki/${locale}/${slug}.md — in-folder link is not a projected page: ${target}.md`);

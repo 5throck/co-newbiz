@@ -34,7 +34,7 @@ review_status: draft
 
 ## Why this stage
 
-S10 takes the facts and risks confirmed in S9 and decides, "In what vehicle and with what funding will we go in?" `Investing entity`, `Asset/share`, `Stake`, and `Consideration mix` set the vehicle that holds the deal, and you review four items (tax-efficient structure, responsibility separation, financial leverage, exit structure) with evidence. Recording the hypothesis and `Four-axis review complete` are irreversible human records, and the funding plan meets its completion requirement only when sources and uses add up to the same total. This stage has no gate of its own, but its result is an input to the S11 IC package. For a joint venture (`JV (joint venture)`), the JV terms are also reflected in the structure.
+S10 takes the facts and risks confirmed in S9 and decides, "In what vehicle and with what funding will we go in?" `Investing entity`, `Asset/share`, `Stake`, and `Consideration mix` set the vehicle that holds the deal, and you review four items (tax-efficient structure, responsibility separation, financial leverage, exit structure) with evidence. Recording the hypothesis and `Four-axis review complete` are irreversible human records, and the funding plan meets its completion requirement only when sources and uses add up to the same total. This stage has no gate of its own, but its result is an input to the S11 IC materials. For a joint venture (`JV (joint venture)`), the JV terms are also reflected in the structure.
 
 ![S10 investment structure hypothesis screen](images/s10-bf-01-deal-structure.png)
 *Caption: `10 Investment structure design` for a demo Brown Field project. Under `Investment structure hypothesis (1 item)` you can see the investing entity (`SPC/SPV (special purpose vehicle)`), `Share acquisition`, `Stake: Majority stake`, and the four-item notes.*
@@ -42,7 +42,7 @@ S10 takes the facts and risks confirmed in S9 and decides, "In what vehicle and 
 ## Steps
 
 1. In the stage strip, click `10 Investment structure design` (`/projects/{id}/deal-structure`). The question is "In what vehicle and with what funding will we go in?"
-2. Read the `Inputs and outputs` and `Three-stage review` lines. The outputs of this stage are the inputs to the S11 IC package.
+2. Read the `Inputs and outputs` and `Three-stage review` lines. The outputs of this stage are the inputs to the S11 IC materials.
 3. If needed, click `▶ Generate AI recommendation` on the `AI recommendation` tab. Based on the case adopted in S8, the S9 investigation log, and the WACC, it produces a draft of the investing entity, stake and consideration, the four-item notes, and the structure rationale. It is only a suggestion. If you like it, click `▶ Apply to hypothesis form` and then `Reflect` in the confirmation dialog, and the draft fills the input fields below. Registering is still done by a person.
 4. On the `Investment structure hypothesis` tab, open `Expand the investment structure hypothesis fields`.
 5. Choose the `Investing entity`. The values are `Direct investment`, `SPC/SPV (special purpose vehicle)`, `Via holding company (holdco)`, `Internal venture spin-off`, and `Joint venture (JV)`.
@@ -92,7 +92,7 @@ The `Debt & borrowing` tab is the most number-heavy screen in this stage. The te
 - The columns are `Min headroom`, `Tightest period`, `Breached periods`, and `Judgement`. The judgement is one of `Breached`, `Tight (<10%)`, `Headroom`, or `Direction unspecified` (the covenant has no upper or lower bound direction, so only whether it is breached is shown).
 - If there is no adopted case, or any of maturity, amortization, or rate is missing, `Covenant headroom cannot be computed` appears along with the names of the missing items. The screen does not estimate and fill in values.
 - If there is no debt, it shows `No debt is registered, so covenant headroom is not computed.`
-- The table judgements pass directly to the S9 `Risk heatmap` and the IC package (`Funding certainty and covenant headroom`).
+- The table judgements pass directly to the S9 `Risk heatmap` and the IC materials (`Funding certainty and covenant headroom`).
 
 **Criterion for finishing S10 (1.3x)**
 
@@ -172,7 +172,7 @@ In `10 Investment structure design` of the demo Brown Field project, find and re
 - S10 is the stage that sets the vehicle that holds the deal (`Investing entity`), the stake and consideration, and the funding. This stage has no gate of its own.
 - The four-axis review must be finished with the `Artifact reference (required)` for the chip to become `Four-axis review complete`, and this record is not reversed.
 - `Funding plan` becomes `Balanced` only when the difference between sources and uses reaches 0, and this is the completion requirement.
-- Covenant headroom on the `Debt & borrowing` tab is computed from the downside cash flow of the adopted S8 case, and if there is debt, the lowest Debt Service Coverage Ratio (DSCR) must be at least 1.3x for S10 to finish. The result passes to the IC package and the risk heatmap.
+- Covenant headroom on the `Debt & borrowing` tab is computed from the downside cash flow of the adopted S8 case, and if there is debt, the lowest Debt Service Coverage Ratio (DSCR) must be at least 1.3x for S10 to finish. The result passes to the IC materials and the risk heatmap.
 - Debt can be edited or deleted from the `Manage` column, and a deleted instrument drops out of the calculation.
 - JV terms are recorded on the `Partners & JV` screen under `More` on the S12 row.
 
