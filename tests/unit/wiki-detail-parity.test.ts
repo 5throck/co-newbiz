@@ -12,6 +12,7 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { parseFrontmatter } from "../../scripts/co-newbiz/sync-wiki-projection.ts";
 import {
   analyzeWikiTree,
   applyDeprecations,
@@ -183,6 +184,42 @@ describe("wiki detail parity gate (new locale pages)", () => {
       }
       const { open } = applyDeprecations(findings, ledger);
       expect(open, open.map((f) => `${f.page}: ${f.metric} — ${f.message}`).join("\n")).toEqual([]);
+    });
+  }
+});
+
+function markdownBulletCount(raw: string): number {
+  let count = 0;
+  let fence: string | null = null;
+  for (const line of parseFrontmatter(raw).body.split("\n")) {
+    const mark = line.match(/^ {0,3}(```+|~~~+)/);
+    if (mark) {
+      if (fence === null) fence = mark[1][0];
+      else if (mark[1][0] === fence) fence = null;
+      continue;
+    }
+    if (fence !== null) continue;
+    if (/^\s*[-*]\s+/.test(line)) count += 1;
+  }
+  return count;
+}
+
+describe("new locale pages keep every Markdown bullet of the ko counterpart", () => {
+  for (const locale of LOCALE_DIRS) {
+    if (locale === "ko") continue;
+    test(`${locale} pages do not drop list items relative to ko`, () => {
+      const drops: string[] = [];
+      for (const [slug, metrics] of Object.entries(baseline.pages)) {
+        const fm = metrics.frontmatter ?? {};
+        const id = typeof fm.id === "string" && fm.id.trim() !== "" ? fm.id.trim() : slug;
+        const localePath = join(WIKI_ROOT, locale, `${id}.md`);
+        const koPath = join(WIKI_ROOT, "ko", `${slug}.md`);
+        if (!existsSync(localePath) || !existsSync(koPath)) continue;
+        const koBullets = markdownBulletCount(readFileSync(koPath, "utf-8"));
+        const localeBullets = markdownBulletCount(readFileSync(localePath, "utf-8"));
+        if (localeBullets < koBullets) drops.push(`${id}: ko=${koBullets} ${locale}=${localeBullets}`);
+      }
+      expect(drops).toEqual([]);
     });
   }
 });

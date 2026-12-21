@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 /**
- * @version 2.0.0
+ * @version 2.1.0
  */
 // sync-wiki-projection.ts — full regeneration generator for the user-guide wiki
 // locale source trees under docs/wiki/<locale>/ (multilingual coverage design
@@ -26,6 +26,7 @@
 // Usage:
 //   bun scripts/co-newbiz/sync-wiki-projection.ts           # regenerate the projection
 //   bun scripts/co-newbiz/sync-wiki-projection.ts --check   # exit 1 if it is stale
+import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import * as yaml from "js-yaml";
@@ -84,6 +85,49 @@ export function pageIdentity(fileSlug: string, attrs: Record<string, unknown>): 
   const id = headField(attrs.id);
   if (id === undefined) return { slug: fileSlug, fileSlug, aliased: false };
   return { slug: id, fileSlug, aliased: id !== fileSlug };
+}
+
+export interface MasterWikiDriftSource {
+  body: string;
+  verified_on?: string;
+  verified_build?: string;
+}
+
+export interface TranslatedWikiDriftMeta {
+  translatedFromHash?: string;
+  sourceVerifiedOn?: string;
+  translatedFromBuild?: string;
+}
+
+/** Reasons a translated wiki page is stale against its current master page. */
+export function translationDriftReasons(translated: TranslatedWikiDriftMeta, master: MasterWikiDriftSource): string[] {
+  const reasons: string[] = [];
+  if (translated.translatedFromHash) {
+    const currentHash = createHash("sha256").update(master.body).digest("hex");
+    if (translated.translatedFromHash !== currentHash) reasons.push("source body hash changed");
+  }
+  if (translated.sourceVerifiedOn && master.verified_on && translated.sourceVerifiedOn !== master.verified_on) {
+    reasons.push(`source verified_on changed (${translated.sourceVerifiedOn} -> ${master.verified_on})`);
+  }
+  if (
+    translated.translatedFromBuild &&
+    master.verified_build &&
+    translated.translatedFromBuild !== master.verified_build
+  ) {
+    reasons.push(`source verified_build changed (${translated.translatedFromBuild} -> ${master.verified_build})`);
+  }
+  return reasons;
+}
+
+/** Resolve a counterpart id (canonical id or legacy alias) in the master projection. */
+export function resolveMasterWikiPageId(
+  counterpart: string,
+  master: { content: Record<string, unknown>; aliases: Record<string, string> },
+): string | null {
+  if (Object.hasOwn(master.content, counterpart)) return counterpart;
+  const alias = Object.hasOwn(master.aliases, counterpart) ? master.aliases[counterpart] : undefined;
+  if (alias && Object.hasOwn(master.content, alias)) return alias;
+  return null;
 }
 
 export interface SidebarParseResult {
@@ -473,6 +517,12 @@ async function buildProjection(): Promise<string> {
           ? { source_verified_on: headField(attrs.source_verified_on) }
           : {}),
         ...(headField(attrs.verified_build) !== undefined ? { verified_build: headField(attrs.verified_build) } : {}),
+        ...(headField(attrs.translated_from_build) !== undefined
+          ? { translated_from_build: headField(attrs.translated_from_build) }
+          : {}),
+        ...(headField(attrs.translated_from_hash) !== undefined
+          ? { translated_from_hash: headField(attrs.translated_from_hash) }
+          : {}),
         ...(headField(attrs.translator) !== undefined ? { translator: headField(attrs.translator) } : {}),
         ...(headField(attrs.scenario) !== undefined ? { scenario: headField(attrs.scenario) } : {}),
         ...(captureIds !== undefined ? { capture_ids: captureIds } : {}),
@@ -531,18 +581,50 @@ async function buildProjection(): Promise<string> {
     });
   }
 
-  // Counterpart validation: a translated page's `counterpart` must resolve in the master tree.
+  // Counterpart validation: a translated page must declare its master counterpart,
+  // and every counterpart must resolve in the master tree.
   const masterBuilt = built.get(masterLocale);
   if (masterBuilt) {
     const masterAccepted = new Set<string>([...Object.keys(masterBuilt.content), ...Object.keys(masterBuilt.aliases)]);
     for (const [locale, projection] of built) {
       if (locale === masterLocale) continue;
       for (const page of projection.pages) {
-        if (!page.counterpart) continue;
+        if (!page.counterpart) {
+          errors.push(`docs/wiki/${locale}/${page.slug}.md — missing frontmatter counterpart (master locale id)`);
+          continue;
+        }
         if (!masterAccepted.has(page.counterpart)) {
           errors.push(
             `docs/wiki/${locale}/${page.slug}.md — counterpart "${page.counterpart}" does not exist in docs/wiki/${masterLocale}/`,
           );
+          continue;
+        }
+        const masterId = resolveMasterWikiPageId(page.counterpart, masterBuilt);
+        const masterPage = masterId ? masterBuilt.content[masterId] : undefined;
+        if (!masterPage) {
+          errors.push(
+            `docs/wiki/${locale}/${page.slug}.md — counterpart "${page.counterpart}" could not be resolved in docs/wiki/${masterLocale}/`,
+          );
+          continue;
+        }
+        // Drift: body hash, source verified date and source build compared against
+        // the current master page; any change marks the translated page stale.
+        const reasons = translationDriftReasons(
+          {
+            translatedFromHash: page.translated_from_hash,
+            sourceVerifiedOn: page.source_verified_on,
+            translatedFromBuild: page.translated_from_build,
+          },
+          { body: masterPage.body, verified_on: masterPage.verified_on, verified_build: masterPage.verified_build },
+        );
+        if (reasons.length > 0) {
+          page.stale = true;
+          page.stale_source_date = masterPage.verified_on || undefined;
+          const existingContent = projection.content[page.slug];
+          if (existingContent) {
+            existingContent.stale = true;
+            existingContent.stale_source_date = masterPage.verified_on || undefined;
+          }
         }
       }
     }

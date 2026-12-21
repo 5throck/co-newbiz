@@ -6791,7 +6791,8 @@
         "IMPORTANT": "重要",
         "WARNING": "警告",
         "CAUTION": "注意"
-      }
+      },
+      "capturePending": "画面は韓国語 UI のキャプチャです — ローカライズ版のキャプチャは準備中です"
     },
     "s5ConnectStatus": {
       "label": {
@@ -15216,6 +15217,11 @@
       "tocAria": "ガイドの旅の目次",
       "home": "ホーム",
       "missing": "そのページは見つかりませんでした。左の一覧からページを選択してください。",
+      "sourcePath": "ソースフォルダ: docs/wiki/{locale}/",
+      "orphanGroup": "その他",
+      "fallbackNotice": "要求した言語（{requested}）の翻訳はまだありません — {served} 版を表示しています。",
+      "draftBadge": "草案翻訳",
+      "staleBadge": "翻訳が最新の原文と異なっている可能性があります — 韓国語原文は {date} に更新されました",
       "training": {
         "navAria": "トレーニング文書のナビゲーション",
         "backToWiki": "ユーザーガイドのホーム",

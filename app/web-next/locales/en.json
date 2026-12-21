@@ -6791,7 +6791,8 @@
         "IMPORTANT": "Important",
         "WARNING": "Warning",
         "CAUTION": "Caution"
-      }
+      },
+      "capturePending": "Screenshots show the Korean UI — localized captures are pending"
     },
     "s5ConnectStatus": {
       "label": {
@@ -15220,6 +15221,7 @@
       "orphanGroup": "Other",
       "fallbackNotice": "The {requested} translation is not available yet — showing the {served} version.",
       "draftBadge": "Draft translation",
+      "staleBadge": "Translation may be out of date — the Korean source was updated on {date}",
       "training": {
         "navAria": "Training document navigation",
         "backToWiki": "User guide home",

@@ -1,4 +1,5 @@
 ---
+id: Home
 lang: ko
 lang_reason: source-material
 doc_type: explanation

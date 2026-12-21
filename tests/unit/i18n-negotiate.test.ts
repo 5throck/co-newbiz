@@ -79,35 +79,29 @@ describe("negotiateLocale Accept-Language parsing", () => {
   });
 });
 
-describe("preview vs active negotiation semantics (design §4.1.1) and fourth-locale seam", () => {
+describe("active ja negotiation semantics (design §4.1.1) and fourth-locale seam", () => {
   const registry = registryJson as LocaleRegistry;
 
-  test("ja preview resolves only through explicit and reviewer cookie", () => {
+  test("active ja resolves through explicit, cookie, profile and Accept-Language", () => {
     expect(negotiateLocale({ explicit: "ja" })).toBe("ja");
     expect(negotiateLocale({ cookie: "ja" })).toBe("ja");
     expect(negotiateLocale({ explicit: "ja", cookie: "en", acceptLanguage: "ko" })).toBe("ja");
     expect(negotiateLocale({ cookie: "ja", profile: "en", acceptLanguage: "ko" })).toBe("ja");
-  });
-
-  test("preview ja is ignored by Accept-Language and defaults to the default locale", () => {
-    expect(negotiateLocale({ acceptLanguage: "ja-JP,ja;q=0.9" })).toBe("ko");
-    expect(negotiateLocale({ acceptLanguage: "ja" })).toBe("ko");
-    expect(negotiateLocale({ acceptLanguage: "fr-FR,ja;q=0.8,en;q=0.4" })).toBe("en");
-  });
-
-  test("a stored preview profile locale is treated as the default locale", () => {
-    expect(negotiateLocale({ profile: "ja" })).toBe("ko");
-    expect(negotiateLocale({ profile: "ja", acceptLanguage: "en-US,en;q=0.9" })).toBe("ko");
+    expect(negotiateLocale({ acceptLanguage: "ja-JP,ja;q=0.9" })).toBe("ja");
+    expect(negotiateLocale({ acceptLanguage: "ja" })).toBe("ja");
+    expect(negotiateLocale({ acceptLanguage: "en;q=0.4,ja;q=0.8" })).toBe("ja");
+    expect(negotiateLocale({ profile: "ja" })).toBe("ja");
+    expect(negotiateLocale({ profile: "ja", acceptLanguage: "en-US,en;q=0.9" })).toBe("ja");
     // An active profile still wins over Accept-Language.
     expect(negotiateLocale({ profile: "en", acceptLanguage: "ko" })).toBe("en");
     // A retired profile is ignored and falls through to Accept-Language.
     expect(negotiateLocale({ profile: "xx", acceptLanguage: "en" })).toBe("en");
   });
 
-  test("preview is not an eager localization target", () => {
-    expect(defaultLocaleConfig.activeLocales).toEqual(["ko", "en"]);
+  test("active locales include ja; ja stays non-eager until the OD-1 budget approval", () => {
+    expect(defaultLocaleConfig.activeLocales).toEqual(["ko", "en", "ja"]);
     expect(defaultLocaleConfig.eagerLocalizationLocales).toEqual(["ko", "en"]);
-    expect(defaultLocaleConfig.previewLocaleEntries.map((e) => e.code)).toEqual(["ja"]);
+    expect(defaultLocaleConfig.previewLocaleEntries).toEqual([]);
   });
 
   test("retired locale is skipped in negotiation", () => {

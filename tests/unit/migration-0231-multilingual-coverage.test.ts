@@ -204,14 +204,14 @@ describe("migration 0231 integration with runMigrations", () => {
       }
       expect(withContentLocale.sort()).toEqual([...CONTENT_LOCALE_TABLES].sort());
 
-      // md_locale sync: ja is present with registry preview status (PR-1a).
+      // md_locale sync: ja carries registry active status (activation PR).
       const locales = db.query("SELECT code, status FROM md_locale ORDER BY code").all() as Array<{
         code: string;
         status: string;
       }>;
       expect(locales).toEqual([
         { code: "en", status: "active" },
-        { code: "ja", status: "preview" },
+        { code: "ja", status: "active" },
         { code: "ko", status: "active" },
       ]);
       expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);

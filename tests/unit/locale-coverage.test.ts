@@ -127,11 +127,21 @@ describe("locale coverage — every active locale has one current row per manife
     expect(result.translated.sort()).toEqual(manifestPaths);
     expect(result.deferred).toEqual([]);
 
-    // Every active locale (ko, en) has exactly one current row for every
+    // ja is active but not eager (OD-1 pending): localize it through the same
+    // job path explicitly before checking full active coverage.
+    const jaResult = await runLocalizeArtifact(
+      { entityType: ENTITY, entityId: ENTITY_ID, targetLocale: "ja" },
+      { db },
+      { callLlm, now: () => LOCALIZATION_TEST_NOW },
+    );
+    expect(jaResult.translated.sort()).toEqual(manifestPaths);
+    expect(jaResult.deferred).toEqual([]);
+
+    // Every active locale (ko, en, ja) has exactly one current row for every
     // manifest field, and the check function passes.
     const coverage = checkLocaleCoverage(db, { entityType: ENTITY, entityId: ENTITY_ID, payload });
     expect(coverage.ok).toBe(true);
-    expect(coverage.activeLocales).toEqual(["ko", "en"]);
+    expect(coverage.activeLocales).toEqual(["ko", "en", "ja"]);
     expect(coverage.fieldPaths).toEqual(manifestPaths);
     expect(coverage.issues).toEqual([]);
     for (const locale of coverage.activeLocales) {

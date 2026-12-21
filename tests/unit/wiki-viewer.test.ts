@@ -7,17 +7,24 @@
  */
 
 import { test, expect, describe } from "bun:test";
-import { decodePathSegment, defaultRewriteContext, getWikiPage, renderWikiMarkdown, resolveWikiImageFile, rewriteWikiLinks } from "../../app/web-next/lib/wiki.ts";
+import {
+  decodePathSegment,
+  defaultRewriteContext,
+  getWikiPage,
+  renderWikiMarkdown,
+  resolveWikiImageFile,
+  rewriteWikiLinks,
+} from "../../app/web-next/lib/wiki.ts";
 import { wikiHeadingSlug, wikiHeadingSlugs, stripInlineMarkdown } from "../../app/web-next/lib/wiki-heading-slug.ts";
 
 const CTX = defaultRewriteContext();
 
 describe("link rewriting (design D5 — five rules)", () => {
   test("rule 1: in-folder .md links → /wiki/<slug>, hash preserved", () => {
-    expect(rewriteWikiLinks("[실사](31-공통-S9-실사.md)", CTX)).toBe("[실사](/wiki/31-공통-S9-실사)");
+    expect(rewriteWikiLinks("[실사](31-공통-S9-실사.md)", CTX)).toBe("[실사](/wiki/31-common-s9-dd)");
     // 원본에는 아직 없는(실측 0건) page.md#anchor 형태도 규칙상 해시를 보존한다
     expect(rewriteWikiLinks("[실사](31-공통-S9-실사.md#m-a-필수-검증-여섯-가지)", CTX)).toBe(
-      "[실사](/wiki/31-공통-S9-실사#m-a-필수-검증-여섯-가지)",
+      "[실사](/wiki/31-common-s9-dd#m-a-필수-검증-여섯-가지)",
     );
   });
 
@@ -52,7 +59,9 @@ describe("link rewriting (design D5 — five rules)", () => {
   });
 
   test("rule 5: pure in-page anchors, app-absolute and external URLs untouched", () => {
-    expect(rewriteWikiLinks("[여섯 가지](#m-a-필수-검증-여섯-가지)", CTX)).toBe("[여섯 가지](#m-a-필수-검증-여섯-가지)");
+    expect(rewriteWikiLinks("[여섯 가지](#m-a-필수-검증-여섯-가지)", CTX)).toBe(
+      "[여섯 가지](#m-a-필수-검증-여섯-가지)",
+    );
     expect(rewriteWikiLinks("[보드](/deals)", CTX)).toBe("[보드](/deals)");
     expect(rewriteWikiLinks("[GitHub](https://github.com)", CTX)).toBe("[GitHub](https://github.com)");
   });
@@ -93,7 +102,9 @@ describe("heading slugs (github-slugger compatible, measured anchors)", () => {
 
 describe("GitHub alert conversion (design D5 renderer add-on)", () => {
   test("NOTE blockquote becomes a callout div with a Korean label and parsed inner markdown", () => {
-    const html = renderWikiMarkdown(rewriteWikiLinks("> [!NOTE]\n> **데모 자료**로 찍었습니다. [시작하기](Home.md)\n", CTX));
+    const html = renderWikiMarkdown(
+      rewriteWikiLinks("> [!NOTE]\n> **데모 자료**로 찍었습니다. [시작하기](Home.md)\n", CTX),
+    );
     expect(html).toContain('class="wiki-callout wiki-callout-note"');
     expect(html).toContain("노트");
     expect(html).toContain("<strong>데모 자료</strong>");
@@ -181,7 +192,7 @@ describe("images render as figure + figcaption with a new-tab full-size link (20
   test("a lone image paragraph becomes <figure class=doc-figure> with alt as figcaption", () => {
     const html = renderWikiMarkdown("![로그인 화면](/api/wiki/images/login.png)");
     expect(html).toContain('<figure class="doc-figure">');
-    expect(html).toContain('<figcaption>로그인 화면</figcaption>');
+    expect(html).toContain("<figcaption>로그인 화면</figcaption>");
     expect(html).toContain('href="/api/wiki/images/login.png" target="_blank" rel="noopener"');
     expect(html).toContain('<img src="/api/wiki/images/login.png" alt="로그인 화면"');
     expect(html).not.toContain("<p><figure");
@@ -190,7 +201,7 @@ describe("images render as figure + figcaption with a new-tab full-size link (20
     const html = renderWikiMarkdown("![Login](/x.png)", { fullSizeLabel: (alt) => `Open full size: ${alt}` });
     expect(html).toContain('aria-label="Open full size: Login"');
   });
-  test("empty alt: no caption, alt=\"\" kept", () => {
+  test('empty alt: no caption, alt="" kept', () => {
     const html = renderWikiMarkdown("![](/x.png)");
     expect(html).not.toContain("<figcaption>");
     expect(html).toContain('alt=""');

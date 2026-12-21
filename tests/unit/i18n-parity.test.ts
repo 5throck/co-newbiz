@@ -373,10 +373,10 @@ describe("i18n catalog parity (registry-driven)", () => {
     }
   });
 
-  test("registry declares ko and en active plus ja preview today", () => {
+  test("registry declares ko, en and ja active today", () => {
     expect([...locales].sort()).toEqual(["en", "ja", "ko"]);
-    expect([...activeLocales].sort()).toEqual(["en", "ko"]);
-    expect(previewLocaleEntries.map((entry) => entry.code)).toEqual(["ja"]);
+    expect([...activeLocales].sort()).toEqual(["en", "ja", "ko"]);
+    expect(previewLocaleEntries).toEqual([]);
     expect(masterLocale).toBe("ko");
   });
 
@@ -396,7 +396,16 @@ describe("i18n catalog parity (registry-driven)", () => {
 });
 
 describe("parity guard fixtures", () => {
-  const config = defaultLocaleConfig;
+  // Fixture-level ko/en checks use a two-locale active config so the expected
+  // issue lists stay single-locale; active ja parity is covered by the
+  // production catalog tests above.
+  const fixtureRegistry = JSON.parse(
+    readFileSync(join(import.meta.dirname, "../../app/web-next/i18n/locales.json"), "utf8"),
+  ) as LocaleRegistry;
+  const config = createLocaleConfig({
+    ...fixtureRegistry,
+    locales: fixtureRegistry.locales.filter((entry) => entry.code !== "ja"),
+  });
   const baseMaster = "신규사업 검토";
   const clean = { common: { appName: baseMaster } };
 
@@ -485,23 +494,27 @@ describe("parity guard fixtures", () => {
   });
 });
 
-describe("ja preview catalog seam + fourth-locale extensibility (design §4.1.1, §11.4)", () => {
+describe("ja active catalog seam + preview/fourth-locale extensibility (design §4.1.1, §11.4)", () => {
   const baseRegistry = JSON.parse(
     readFileSync(join(import.meta.dirname, "../../app/web-next/i18n/locales.json"), "utf8"),
   ) as LocaleRegistry;
-  // The ja fixture uses the en text: a Hangul-free full catalog satisfying all
-  // parity guards, so the fixture exercises preview subset checks (present data
-  // must be valid; missing data is warning-only).
+  // A preview variant of the registry is used to exercise preview-subset rules
+  // (present data must be valid; missing data is warning-only).
+  const previewRegistry = createLocaleConfig({
+    ...baseRegistry,
+    locales: baseRegistry.locales.map((entry) =>
+      entry.code === "ja" ? { ...entry, status: "preview" as const } : entry,
+    ),
+  });
   const jaCatalog = structuredClone(productionCatalogs.get("en") as Catalog);
-  const jaCatalogs = new Map<string, Catalog>([...productionCatalogs, ["ja", jaCatalog]]);
 
-  test("registry declares ja as preview and preview semantics are derived", () => {
+  test("registry declares ja as active with its report font and derived semantics", () => {
     const ja = defaultLocaleConfig.getLocaleEntry("ja")!;
-    expect(ja.status).toBe("preview");
+    expect(ja.status).toBe("active");
     expect(defaultLocaleConfig.isLocale("ja")).toBe(true);
-    expect(defaultLocaleConfig.isActiveLocale("ja")).toBe(false);
-    expect(defaultLocaleConfig.activeLocaleEntries.map((e) => e.code)).toEqual(["ko", "en"]);
-    expect(defaultLocaleConfig.previewLocaleEntries.map((e) => e.code)).toEqual(["ja"]);
+    expect(defaultLocaleConfig.isActiveLocale("ja")).toBe(true);
+    expect(defaultLocaleConfig.activeLocaleEntries.map((e) => e.code)).toEqual(["ko", "en", "ja"]);
+    expect(defaultLocaleConfig.previewLocaleEntries).toEqual([]);
     expect(defaultLocaleConfig.locales).toContain("ja");
     expect(defaultLocaleConfig.intlTag("ja")).toBe("ja-JP");
     expect(ja.fallback).toEqual(["en", "ko"]);
@@ -518,13 +531,13 @@ describe("ja preview catalog seam + fourth-locale extensibility (design §4.1.1,
   test("a partial preview catalog passes and missing preview data is warning-only", () => {
     const partial = new Map(productionCatalogs);
     partial.set("ja", { common: { appName: "新規事業検討" } });
-    const report = catalogParityReport(defaultLocaleConfig, partial);
+    const report = catalogParityReport(previewRegistry, partial);
     expect(report.errors).toEqual([]);
     expect(report.warnings.some((w) => w.includes("ja preview catalog is partial"))).toBe(true);
 
     const absent = new Map(productionCatalogs);
     absent.delete("ja");
-    const missing = catalogParityReport(defaultLocaleConfig, absent);
+    const missing = catalogParityReport(previewRegistry, absent);
     expect(missing.errors).toEqual([]);
     expect(missing.warnings).toContain("missing catalog ja");
   });
@@ -533,7 +546,7 @@ describe("ja preview catalog seam + fourth-locale extensibility (design §4.1.1,
     const run = (mutate: (catalog: Catalog) => void): string[] => {
       const catalog = structuredClone(jaCatalog);
       mutate(catalog);
-      return catalogParityIssues(defaultLocaleConfig, new Map([...productionCatalogs, ["ja", catalog]]));
+      return catalogParityIssues(previewRegistry, new Map([...productionCatalogs, ["ja", catalog]]));
     };
     expect(
       run((c) => ((c.common as Record<string, unknown>).appName = "JA {wrong}")).some((i) =>
@@ -610,7 +623,7 @@ describe("ja preview catalog seam + fourth-locale extensibility (design §4.1.1,
     expect(catalogParityIssues(activeDe, fullDe)).toEqual([]);
   });
 
-  test("renderPrompt uses Japanese for the registered preview locale with no code change", () => {
+  test("renderPrompt uses Japanese for the active ja locale with no code change", () => {
     const rendered = renderPrompt("s11.report_narration", { outputLocale: "ja" });
     expect(rendered.messages[0].content).toContain("Write every narrative value in Japanese.");
     expect(rendered.messages[0].content).not.toContain("Write every narrative value in Korean.");

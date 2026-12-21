@@ -6791,7 +6791,8 @@
         "IMPORTANT": "중요",
         "WARNING": "주의",
         "CAUTION": "경고"
-      }
+      },
+      "capturePending": "화면 그림은 한국어 UI 캡처입니다 — 번역 화면 캡처는 준비 중입니다"
     },
     "s5ConnectStatus": {
       "label": {
@@ -15220,6 +15221,7 @@
       "orphanGroup": "기타",
       "fallbackNotice": "요청한 언어({requested})의 번역 문서가 아직 없어 {served} 문서를 표시합니다.",
       "draftBadge": "초안 번역",
+      "staleBadge": "번역이 최신 원문과 다를 수 있습니다 — 한국어 원문은 {date}에 바뀌었습니다",
       "training": {
         "navAria": "트레이닝 문서 탐색",
         "backToWiki": "사용 안내서 홈",

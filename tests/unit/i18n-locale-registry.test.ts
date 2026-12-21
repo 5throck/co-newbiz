@@ -34,7 +34,7 @@ import type { LocaleRegistry } from "../../app/web-next/i18n/config.ts";
 describe("i18n/locales.json registry SSOT", () => {
   const registry = registryJson as LocaleRegistry;
 
-  test("declares ko and en active plus ja preview with typography metadata", () => {
+  test("declares ko, en and ja active with typography metadata", () => {
     expect(typeof registry.$comment).toBe("string");
     expect(registry.$comment).toContain("ADR-0230");
     expect(registry.defaultLocale).toBe("ko");
@@ -66,7 +66,7 @@ describe("i18n/locales.json registry SSOT", () => {
     });
     expect(registry.locales[2]).toEqual({
       code: "ja",
-      status: "preview",
+      status: "active",
       intlTag: "ja-JP",
       direction: "ltr",
       endonym: "日本語",
@@ -89,12 +89,12 @@ describe("i18n/locales.json registry SSOT", () => {
     });
   });
 
-  test("config exports derive from the JSON with preview semantics", () => {
+  test("config exports derive from the JSON with active/preview semantics", () => {
     expect(locales).toEqual(["ko", "en", "ja"]);
-    expect(activeLocales).toEqual(["ko", "en"]);
+    expect(activeLocales).toEqual(["ko", "en", "ja"]);
     expect(localeEntries).toEqual(registry.locales);
-    expect(activeLocaleEntries.map((entry) => entry.endonym)).toEqual(["한국어", "English"]);
-    expect(previewLocaleEntries.map((entry) => entry.code)).toEqual(["ja"]);
+    expect(activeLocaleEntries.map((entry) => entry.endonym)).toEqual(["한국어", "English", "日本語"]);
+    expect(previewLocaleEntries).toEqual([]);
     expect(eagerLocalizationLocales).toEqual(["ko", "en"]);
     expect(defaultLocale).toBe("ko");
     expect(masterLocale).toBe("ko");
@@ -110,7 +110,7 @@ describe("i18n/locales.json registry SSOT", () => {
     expect(getLocaleEntry("ja")?.llmLanguageName).toBe("Japanese");
     expect(isActiveLocale("ko")).toBe(true);
     expect(isActiveLocale("en")).toBe(true);
-    expect(isActiveLocale("ja")).toBe(false);
+    expect(isActiveLocale("ja")).toBe(true);
     expect(typography("ja")?.lineBreak).toBe("strict");
     expect(typography("ja")?.reportFont?.family).toBe("Noto Sans JP");
     const style = typographyStyle("ja");
@@ -125,8 +125,8 @@ describe("i18n/locales.json registry SSOT", () => {
   test("isLocale validates against non-retired registry entries; isActiveLocale only active", () => {
     expect(isLocale("ko")).toBe(true);
     expect(isLocale("en")).toBe(true);
-    expect(isLocale("ja")).toBe(true); // preview is resolvable via explicit/cookie
-    expect(isActiveLocale("ja")).toBe(false);
+    expect(isLocale("ja")).toBe(true);
+    expect(isActiveLocale("ja")).toBe(true);
     expect(isLocale("")).toBe(false);
     expect(isLocale(null)).toBe(false);
     expect(isLocale(undefined)).toBe(false);
@@ -147,15 +147,28 @@ describe("i18n/locales.json registry SSOT", () => {
   });
 
   test("a preview locale is skipped as a fallback target for other locales", () => {
-    const pair = { ko: "한국어", ja: "日本語" };
-    // en falls back to ko, never to a preview entry even if listed.
+    const pair = { ko: "한국어", fr: "Français" };
+    // en falls back to ko, never to an injected preview entry even if listed.
     const injected = createLocaleConfig({
       ...registry,
-      locales: registry.locales.map((entry) => (entry.code === "en" ? { ...entry, fallback: ["ja", "ko"] } : entry)),
+      locales: [
+        ...registry.locales.map((entry) => (entry.code === "en" ? { ...entry, fallback: ["fr", "ko"] } : entry)),
+        {
+          code: "fr",
+          status: "preview",
+          intlTag: "fr-FR",
+          direction: "ltr",
+          endonym: "Français",
+          englishName: "French",
+          llmLanguageName: "French",
+          fallback: ["en", "ko"],
+          eagerLocalization: false,
+        },
+      ],
     });
     expect(pickLocalizedValue("en", pair, injected)).toBe("한국어");
-    expect(injected.previewLocaleEntries.map((e) => e.code)).toEqual(["ja"]);
-    expect(injected.activeLocales).toEqual(["ko", "en"]);
+    expect(injected.previewLocaleEntries.map((e) => e.code)).toEqual(["fr"]);
+    expect(injected.activeLocales).toEqual(["ko", "en", "ja"]);
   });
 
   test("cronstrueLocale maps UI locales through the registry (ko/en unchanged, unknown → default)", () => {

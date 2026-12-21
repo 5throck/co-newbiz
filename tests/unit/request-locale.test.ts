@@ -130,20 +130,20 @@ describe("resolveRequestLocale precedence", () => {
     expect(await r.json()).toEqual({ locale: "en", name: "kept" });
   });
 
-  test("preview locale ja resolves only through explicit ?locale= or the reviewer cookie", async () => {
+  test("active ja resolves through explicit ?locale=, cookie and Accept-Language", async () => {
     expect(await resolveRequestLocale(req("/api/example?locale=ja"))).toBe("ja");
     const cookieReq = req("/api/example", { headers: { cookie: "NEXT_LOCALE=ja" } });
     expect(await resolveRequestLocale(cookieReq)).toBe("ja");
     const acceptReq = req("/api/example", { headers: { "accept-language": "ja-JP,ja;q=0.9" } });
-    expect(await resolveRequestLocale(acceptReq)).toBe("ko");
+    expect(await resolveRequestLocale(acceptReq)).toBe("ja");
   });
 
-  test("stored preview preferred_locale is treated as the default locale", async () => {
+  test("stored active preferred_locale ja wins over Accept-Language", async () => {
     db.run("UPDATE app_user SET preferred_locale = 'ja' WHERE user_id = 'locale-alice'");
     try {
-      expect(await resolveRequestLocale(req("/api/example"), { userId: "locale-alice" })).toBe("ko");
+      expect(await resolveRequestLocale(req("/api/example"), { userId: "locale-alice" })).toBe("ja");
       const enHeader = req("/api/example", { headers: { "accept-language": "en-US,en;q=0.9" } });
-      expect(await resolveRequestLocale(enHeader, { userId: "locale-alice" })).toBe("ko");
+      expect(await resolveRequestLocale(enHeader, { userId: "locale-alice" })).toBe("ja");
     } finally {
       db.run("UPDATE app_user SET preferred_locale = 'en' WHERE user_id = 'locale-alice'");
     }

@@ -156,13 +156,13 @@ describe("PUT /api/me/preferences", () => {
     expect(((await badJson.json()) as { error: { code: string } }).error.code).toBe("invalid_json");
   });
 
-  test("accepts the preview ja locale and its stored profile falls back to the default", async () => {
+  test("accepts the active ja locale and its stored profile resolves ja", async () => {
     const res = await put({ preferredLocale: "ja" });
     expect(res.status).toBe(200);
     expect(((await res.json()) as { data: { preferredLocale: string } }).data.preferredLocale).toBe("ja");
     expect(prefOf("pref-analyst")).toBe("ja");
     const req = new Request("http://localhost/api/market-overview/analyses", { method: "POST" });
-    expect(await resolveRequestLocale(req, { userId: "pref-analyst" })).toBe("ko");
+    expect(await resolveRequestLocale(req, { userId: "pref-analyst" })).toBe("ja");
     await put({ preferredLocale: "en" });
   });
 

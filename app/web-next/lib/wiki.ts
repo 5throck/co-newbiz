@@ -40,6 +40,12 @@ export interface WikiPageSummary {
   review_status?: string;
   source_verified_on?: string;
   verified_build?: string;
+  translated_from_build?: string;
+  translated_from_hash?: string;
+  /** True when the master-locale counterpart changed after this translation was captured. */
+  stale?: boolean;
+  /** Master-locale verified_on date that triggered the stale badge. */
+  stale_source_date?: string;
   translator?: string;
   scenario?: string;
   capture_ids?: string[];

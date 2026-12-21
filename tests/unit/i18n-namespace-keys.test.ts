@@ -95,9 +95,9 @@ export function scanNamespaceKeys(): { doubled: string[]; unresolved: string[] }
 
 describe("i18n namespace-scoped keys", () => {
   const r = scanNamespaceKeys();
-  test("registry locales include the preview entry (data-driven list)", () => {
+  test("registry locales include all active entries (data-driven list)", () => {
     expect(registryLocales).toContain("ja");
-    expect(catalogs.map(([locale]) => locale)).toEqual(["ko", "en"]);
+    expect(catalogs.map(([locale]) => locale)).toEqual(["ko", "en", "ja"]);
   });
   test("no translator is called with its own namespace prefix", () => {
     expect(r.doubled).toEqual([]);

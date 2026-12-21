@@ -18,7 +18,7 @@ import {
   wikiHref,
 } from "../../../lib/wiki.ts";
 import type { WikiPageContent, WikiSidebarGroup, WikiLocaleInfo } from "../../../lib/wiki.ts";
-import { defaultLocale, getLocaleEntry, isLocale } from "../../../i18n/config.ts";
+import { defaultLocale, getLocaleEntry, isLocale, masterLocale } from "../../../i18n/config.ts";
 
 function localeDisplayName(code: string): string {
   return getLocaleEntry(code)?.endonym ?? code;
@@ -54,6 +54,11 @@ function PageBadges({ page }: { page: WikiPageContent }) {
         </li>
       ))}
       {page.review_status === "draft" && <li className="wiki-badge">{t("draftBadge")}</li>}
+      {page.stale && (
+        <li className="wiki-badge">
+          {t("staleBadge", { date: page.stale_source_date ?? page.source_verified_on ?? "" })}
+        </li>
+      )}
       {page.verified_on && (
         <li className="wiki-badge wiki-badge-verified">{t("verifiedSuffix", { date: page.verified_on })}</li>
       )}
@@ -110,6 +115,7 @@ type WikiPageData = WikiPageContent & { _locale?: WikiLocaleInfo };
 
 export function WikiPageView() {
   const t = useTranslations("pages.wiki");
+  const tw = useTranslations("components.wiki");
   const tc = useTranslations("common");
   const router = useRouter();
   const uiLocale = useLocale();
@@ -190,6 +196,9 @@ export function WikiPageView() {
           ) : (
             <>
               <PageBadges page={page} />
+              {page.lang !== masterLocale && /!\[[^\]]*\]\(images\//.test(page.body) && (
+                <p className="wiki-badge mb-3">{tw("capturePending")}</p>
+              )}
               <WikiMarkdown text={page.body} locale={servedLocale} lang={page.lang ?? servedLocale} />
               {footer && (
                 <div className="wiki-footer-note wiki-content-footer">

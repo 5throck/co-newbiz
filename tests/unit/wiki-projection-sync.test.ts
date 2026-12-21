@@ -12,6 +12,7 @@
  */
 
 import { test, expect, describe } from "bun:test";
+import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
@@ -21,6 +22,8 @@ import {
   pageOrder,
   parseFrontmatter,
   parseSidebarGroups,
+  resolveMasterWikiPageId,
+  translationDriftReasons,
   verifyPageBody,
 } from "../../scripts/co-newbiz/sync-wiki-projection.ts";
 import { wikiHeadingSlugs } from "../../app/web-next/lib/wiki-heading-slug.ts";
@@ -35,14 +38,17 @@ import {
 
 const ROOT = join(import.meta.dirname, "../..");
 
-describe("wiki.generated.ts matches docs/wiki/ko/ (drift guard)", () => {
-  test("generator --check passes (byte-identical regeneration)", () => {
+describe("wiki.generated.ts matches docs/wiki/<locale>/ trees (drift guard)", () => {
+  test("generator --check passes (byte-identical regeneration for every locale)", () => {
     const proc = Bun.spawnSync(["bun", join(ROOT, "scripts", "co-newbiz", "sync-wiki-projection.ts"), "--check"], {
       cwd: ROOT,
       stdout: "pipe",
       stderr: "pipe",
     });
-    expect(proc.exitCode, `stale projection — run: bun scripts/co-newbiz/sync-wiki-projection.ts\n${proc.stderr.toString()}`).toBe(0);
+    expect(
+      proc.exitCode,
+      `stale projection — run: bun scripts/co-newbiz/sync-wiki-projection.ts\n${proc.stderr.toString()}`,
+    ).toBe(0);
   });
 
   test("projection shape: 36 content pages + Home, numeric order, sorted", () => {
@@ -59,8 +65,11 @@ describe("wiki.generated.ts matches docs/wiki/ko/ (drift guard)", () => {
   });
 
   test("every projected body equals its source minus frontmatter (spot: Home, 53)", () => {
-    for (const slug of ["Home", "53-브라운필드-S9-실사"]) {
-      const { body } = parseFrontmatter(readFileSync(join(ROOT, "docs", "wiki", "ko", `${slug}.md`), "utf-8"));
+    for (const [slug, file] of [
+      ["Home", "Home"],
+      ["53-brownfield-s9-dd", "53-브라운필드-S9-실사"],
+    ]) {
+      const { body } = parseFrontmatter(readFileSync(join(ROOT, "docs", "wiki", "ko", `${file}.md`), "utf-8"));
       expect(WIKI_CONTENT[slug].body).toBe(body);
       expect(WIKI_CONTENT[slug].body).not.toMatch(/^---\n/); // frontmatter는 벗겨져 있다
     }
@@ -89,6 +98,40 @@ describe("wiki.generated.ts matches docs/wiki/ko/ (drift guard)", () => {
     for (const [target, id] of Object.entries(WIKI_LIBRARY_LINKS)) {
       expect(id, `${target} should map to a library doc`).toMatch(/^(man|run)-/);
     }
+  });
+});
+
+describe("translation drift metadata helpers (design §9.1)", () => {
+  const hashOf = (body: string): string => createHash("sha256").update(body).digest("hex");
+
+  test("translationDriftReasons: fresh metadata has no reasons; hash/date/build changes each flag stale", () => {
+    const master = { body: "# 제목\n\n본문\n", verified_on: "2026-11-19", verified_build: "dev-7748" };
+    const fresh = {
+      translatedFromHash: hashOf(master.body),
+      sourceVerifiedOn: master.verified_on,
+      translatedFromBuild: master.verified_build,
+    };
+    expect(translationDriftReasons(fresh, master)).toEqual([]);
+    expect(translationDriftReasons({ ...fresh, translatedFromHash: "old-hash" }, master).join(" ")).toContain(
+      "source body hash changed",
+    );
+    expect(translationDriftReasons({ ...fresh, sourceVerifiedOn: "2026-11-01" }, master).join(" ")).toContain(
+      "source verified_on changed",
+    );
+    expect(translationDriftReasons({ ...fresh, translatedFromBuild: "dev-7000" }, master).join(" ")).toContain(
+      "source verified_build changed",
+    );
+  });
+
+  test("resolveMasterWikiPageId resolves canonical ids and legacy aliases, and rejects unknown keys", () => {
+    const master = {
+      content: { "31-common-s9-dd": {} },
+      aliases: { "31-공통-S9-실사": "31-common-s9-dd" },
+    };
+    expect(resolveMasterWikiPageId("31-common-s9-dd", master)).toBe("31-common-s9-dd");
+    expect(resolveMasterWikiPageId("31-공통-S9-실사", master)).toBe("31-common-s9-dd");
+    expect(resolveMasterWikiPageId("unknown", master)).toBeNull();
+    expect(resolveMasterWikiPageId("__proto__", master)).toBeNull();
   });
 });
 
