@@ -52,6 +52,12 @@ import { manifestFor } from "../../app/web-next/lib/localization/manifest.ts";
 import { loadCurrentLocalizedRows, resolveEntitySourceLocale } from "../../app/web-next/lib/localization/read.ts";
 import { LOCALIZATION_PROMPT_KEY, localizationRunTokenCap } from "../../app/web-next/lib/localization/job.ts";
 import { enqueueLocalizationJob } from "../../app/web-next/lib/localization/enqueue.ts";
+import {
+  LocalizationBudgetExhaustedError,
+  localizationBudgetExhausted,
+  localizationBudgetStatus,
+} from "../../app/web-next/lib/localization/budget.ts";
+import { localizationPolicyCheck } from "../../app/web-next/lib/localization/scope.ts";
 import { renderPrompt } from "../../app/web-next/lib/prompts.ts";
 import { syncLocales } from "./sync-locales.ts";
 
@@ -102,6 +108,7 @@ export interface LocalizeBackfillReport {
     entities_pending: number;
     entities_selected: number;
     entities_deferred_by_cap: number;
+    entities_skipped_mnpi: number;
     fields_pending: number;
     fields_skipped_fresh: number;
     fields_skipped_human_edited: number;
@@ -230,6 +237,7 @@ function buildEntityPlans(
 ): {
   plans: EntityPlan[];
   entitiesTotal: number;
+  entitiesSkippedMnpi: number;
   fieldsSkippedFresh: number;
   fieldsSkippedHumanEdited: number;
   fieldsSkippedSourceLocale: number;
@@ -241,11 +249,23 @@ function buildEntityPlans(
     .all(entity) as Array<{ entity_id: string }>;
 
   const plans: EntityPlan[] = [];
+  let entitiesSkippedMnpi = 0;
   let fieldsSkippedFresh = 0;
   let fieldsSkippedHumanEdited = 0;
   let fieldsSkippedSourceLocale = 0;
 
   for (const { entity_id: entityId } of ids) {
+    // MNPI-flagged projects stay source-locale: never backfilled for external
+    // translation (ADR-0237 decision 8).
+    const policy = localizationPolicyCheck(db, {
+      entityType: entity,
+      entityId,
+      actor: BACKFILL_ACTOR,
+    });
+    if (!policy.allowed) {
+      entitiesSkippedMnpi += 1;
+      continue;
+    }
     const rows = loadCurrentLocalizedRows(db, entity, entityId);
     const sourceLocale = resolveEntitySourceLocale(rows, config);
     const sourceRows = rows
@@ -293,6 +313,7 @@ function buildEntityPlans(
   return {
     plans,
     entitiesTotal: ids.length,
+    entitiesSkippedMnpi,
     fieldsSkippedFresh,
     fieldsSkippedHumanEdited,
     fieldsSkippedSourceLocale,
@@ -361,8 +382,14 @@ export function runLocalizeBackfill(db: Database, opts: RunLocalizeBackfillOptio
     db.query("SELECT code FROM md_locale WHERE code = ?").get(opts.locale) as { code: string } | undefined,
   );
 
-  const { plans, entitiesTotal, fieldsSkippedFresh, fieldsSkippedHumanEdited, fieldsSkippedSourceLocale } =
-    buildEntityPlans(db, entity, opts.locale, config);
+  const {
+    plans,
+    entitiesTotal,
+    entitiesSkippedMnpi,
+    fieldsSkippedFresh,
+    fieldsSkippedHumanEdited,
+    fieldsSkippedSourceLocale,
+  } = buildEntityPlans(db, entity, opts.locale, config);
   const selected = selectPlans(plans, tokenCap);
   const selectedIds = new Set(selected.map((item) => item.plan.entity_id));
 
@@ -386,6 +413,7 @@ export function runLocalizeBackfill(db: Database, opts: RunLocalizeBackfillOptio
       entities_pending: plans.length,
       entities_selected: selected.length,
       entities_deferred_by_cap: plans.length - selected.length,
+      entities_skipped_mnpi: entitiesSkippedMnpi,
       fields_pending: plans.reduce((sum, plan) => sum + plan.pendingPaths.length, 0),
       fields_skipped_fresh: fieldsSkippedFresh,
       fields_skipped_human_edited: fieldsSkippedHumanEdited,
@@ -420,6 +448,10 @@ export function runLocalizeBackfill(db: Database, opts: RunLocalizeBackfillOptio
 
   if (dryRun) return report;
 
+  if (localizationBudgetExhausted(db)) {
+    throw new LocalizationBudgetExhaustedError(localizationBudgetStatus(db));
+  }
+
   const batchId = ulid();
   const jobByEntity = new Map<string, { jobId: string; reused: boolean }>();
   let auditsWritten = 0;
@@ -431,6 +463,7 @@ export function runLocalizeBackfill(db: Database, opts: RunLocalizeBackfillOptio
         targetLocale: opts.locale,
         fields: item.plan.pendingPaths,
         createdBy: BACKFILL_ACTOR,
+        requestedBy: BACKFILL_ACTOR,
         config,
         tokenCap: item.jobTokenCap,
         batchId,
@@ -482,7 +515,7 @@ function printHumanReport(report: LocalizeBackfillReport): void {
   );
   console.log(
     `  entities total=${c.entities_total} pending=${c.entities_pending} selected=${c.entities_selected} ` +
-      `deferred_by_cap=${c.entities_deferred_by_cap}; fields pending=${c.fields_pending} ` +
+      `deferred_by_cap=${c.entities_deferred_by_cap} skipped_mnpi=${c.entities_skipped_mnpi}; fields pending=${c.fields_pending} ` +
       `chars=${c.characters_pending} skipped(fresh=${c.fields_skipped_fresh}, human_edited=${c.fields_skipped_human_edited}, source_locale=${c.fields_skipped_source_locale})`,
   );
   console.log(

@@ -421,6 +421,331 @@ describe("POST /api/localization/requests", () => {
     expect(freshBody.data.jobId).toBeNull();
   });
 
+  test("budget cap returns 429 localization_budget_exhausted and enqueues nothing", async () => {
+    resetLocalizationRequestRateLimits();
+    const { versionId } = seedAnalysisVersion();
+    const logId = `budget-test-${Date.now()}`;
+    db.run(
+      `INSERT INTO llm_call_log (id, agent_key, purpose, source, created_by, created_at, cost_usd)
+       VALUES (?, 'i18n-specialist', 'localization test', 'llm', 'test', ?, 25)`,
+      [logId, new Date().toISOString()],
+    );
+    try {
+      const res = await nextRequest("/api/localization/requests", {
+        method: "POST",
+        headers: { cookie: analystCookie, "content-type": "application/json" },
+        body: JSON.stringify({ entity_type: "market_sizing_version", entity_id: versionId, locale: "en" }),
+      });
+      expect(res.status).toBe(429);
+      const body = (await res.json()) as {
+        error: { code: string; details?: { reason?: string; usd_spent?: number; usd_cap?: number } };
+      };
+      expect(body.error.code).toBe("localization_budget_exhausted");
+      expect(body.error.details?.reason).toBe("usd_cap");
+      expect(body.error.details?.usd_spent).toBeGreaterThanOrEqual(25);
+      expect(body.error.details?.usd_cap).toBe(25);
+      const jobs = db
+        .query(
+          "SELECT COUNT(*) AS n FROM execution_job WHERE kind = 'localize_artifact' AND json_extract(payload_json, '$.entityId') = ?",
+        )
+        .get(versionId) as { n: number };
+      expect(jobs.n).toBe(0);
+    } finally {
+      db.run("DELETE FROM llm_call_log WHERE id = ?", [logId]);
+    }
+  });
+
+  test("MNPI projects are refused (403 localization_mnpi_refused) and non-members are refused (403 localization_membership_required)", async () => {
+    resetLocalizationRequestRateLimits();
+    const projectId = `proj-locapi-${++seq}`;
+    const entityId = `custom-locapi-${++seq}`;
+    db.run("INSERT INTO md_project (id, project_no, created_at, status) VALUES (?,?,?,?)", [
+      projectId,
+      `LOC-API-${seq}`,
+      NOW,
+      "open",
+    ]);
+    db.run(
+      "INSERT INTO project_classification (project_id, sensitivity, mnpi_flag, classified_by, classified_at) VALUES (?,?,?,?,?)",
+      [projectId, "confidential", 1, "test", NOW],
+    );
+    db.run(
+      `INSERT INTO project_checklist_item_custom (id, project_id, domain, item_label, rationale, status, created_at)
+       VALUES (?,?,?,?,?,?,?)`,
+      [entityId, projectId, "technical", "검토 항목", "사유 설명", "proposed", NOW],
+    );
+    insertLocalizedSourceRows(db, {
+      entityType: "project_checklist_item_custom",
+      entityId,
+      payload: { item_label: "검토 항목", rationale: "사유 설명" },
+      locale: "ko",
+      createdBy: "test-source",
+      createdAt: NOW,
+    });
+    const post = () =>
+      nextRequest("/api/localization/requests", {
+        method: "POST",
+        headers: { cookie: analystCookie, "content-type": "application/json" },
+        body: JSON.stringify({
+          entity_type: "project_checklist_item_custom",
+          entity_id: entityId,
+          locale: "en",
+        }),
+      });
+
+    const mnpi = await post();
+    expect(mnpi.status).toBe(403);
+    expect(((await mnpi.json()) as { error: { code: string } }).error.code).toBe("localization_mnpi_refused");
+    const mnpiBatch = await nextRequest("/api/localization/requests/batch", {
+      method: "POST",
+      headers: { cookie: analystCookie, "content-type": "application/json" },
+      body: JSON.stringify({
+        items: [{ entity_type: "project_checklist_item_custom", entity_id: entityId, locale: "en" }],
+      }),
+    });
+    expect(mnpiBatch.status).toBe(403);
+    const mnpiBatchBody = (await mnpiBatch.json()) as {
+      error: { code: string; details?: { item_index: number } };
+    };
+    expect(mnpiBatchBody.error.code).toBe("localization_mnpi_refused");
+    expect(mnpiBatchBody.error.details?.item_index).toBe(0);
+
+    db.run("UPDATE project_classification SET mnpi_flag = 0 WHERE project_id = ?", [projectId]);
+    const nonMember = await post();
+    expect(nonMember.status).toBe(403);
+    expect(((await nonMember.json()) as { error: { code: string } }).error.code).toBe(
+      "localization_membership_required",
+    );
+
+    db.run(
+      "INSERT INTO project_member (project_id, user_id, project_role, granted_by, granted_at, need_to_know_basis) VALUES (?,?,?,?,?,?)",
+      [projectId, "loc-api-analyst", "member", "test", NOW, "localization test"],
+    );
+    const allowed = await post();
+    expect(allowed.status).toBe(202);
+    const body = (await allowed.json()) as { data: { jobId: string; locale: string } };
+    expect(body.data.locale).toBe("en");
+    expect(body.data.jobId).toBeTruthy();
+  });
+
+  test("status route reads the latest localization job state and pending field count", async () => {
+    resetLocalizationRequestRateLimits();
+    const { versionId } = seedAnalysisVersion();
+    const created = await nextRequest("/api/localization/requests", {
+      method: "POST",
+      headers: { cookie: analystCookie, "content-type": "application/json" },
+      body: JSON.stringify({ entity_type: "market_sizing_version", entity_id: versionId, locale: "en" }),
+    });
+    expect(created.status).toBe(202);
+    const createdBody = (await created.json()) as { data: { jobId: string; pendingFields: number } };
+    const statusRes = await nextRequest(
+      `/api/localization/requests/status?entity_type=market_sizing_version&entity_id=${versionId}&locale=en`,
+      { headers: { cookie: analystCookie } },
+    );
+    expect(statusRes.status).toBe(200);
+    const body = (await statusRes.json()) as {
+      data: { state: string; jobId: string; pendingFields: number; errorCode: string | null };
+    };
+    expect(body.data).toMatchObject({
+      state: "queued",
+      jobId: createdBody.data.jobId,
+      errorCode: null,
+      pendingFields: createdBody.data.pendingFields,
+    });
+    // Viewer may read status metadata; unauthenticated is rejected.
+    const viewer = await nextRequest(
+      `/api/localization/requests/status?entity_type=market_sizing_version&entity_id=${versionId}&locale=en`,
+      { headers: { cookie: viewerCookie } },
+    );
+    expect(viewer.status).toBe(200);
+    const unauth = await nextRequest(
+      `/api/localization/requests/status?entity_type=market_sizing_version&entity_id=${versionId}&locale=en`,
+    );
+    expect(unauth.status).toBe(401);
+    const bad = await nextRequest(
+      "/api/localization/requests/status?entity_type=market_sizing_version&entity_id=x&locale=zz",
+      { headers: { cookie: analystCookie } },
+    );
+    expect(bad.status).toBe(400);
+  });
+
+  test("batch route queues multiple entities once, coalesces audits and validates size", async () => {
+    resetLocalizationRequestRateLimits();
+    const a = seedAnalysisVersion();
+    const b = seedAnalysisVersion();
+    const res = await nextRequest("/api/localization/requests/batch", {
+      method: "POST",
+      headers: { cookie: analystCookie, "content-type": "application/json" },
+      body: JSON.stringify({
+        items: [
+          { entity_type: "market_sizing_version", entity_id: a.versionId, locale: "en" },
+          { entity_type: "market_sizing_version", entity_id: b.versionId, locale: "ja" },
+        ],
+      }),
+    });
+    expect(res.status).toBe(202);
+    const body = (await res.json()) as {
+      data: {
+        results: Array<{ entityId: string; locale: string; status: string; jobId: string }>;
+        totals: { queued: number; reused: number; up_to_date: number; skipped: number };
+      };
+    };
+    expect(body.data.totals).toEqual({ queued: 2, reused: 0, up_to_date: 0, skipped: 0 });
+    expect(body.data.results.map((r) => r.status)).toEqual(["queued", "queued"]);
+    const auditsBefore = (
+      db.query("SELECT COUNT(*) AS n FROM audit_log WHERE action = 'localization.request.batch'").get() as { n: number }
+    ).n;
+    expect(auditsBefore).toBe(1);
+
+    const again = await nextRequest("/api/localization/requests/batch", {
+      method: "POST",
+      headers: { cookie: analystCookie, "content-type": "application/json" },
+      body: JSON.stringify({
+        items: [
+          { entity_type: "market_sizing_version", entity_id: a.versionId, locale: "en" },
+          { entity_type: "market_sizing_version", entity_id: b.versionId, locale: "ja" },
+        ],
+      }),
+    });
+    expect(again.status).toBe(202);
+    const againBody = (await again.json()) as { data: { totals: { queued: number; reused: number } } };
+    expect(againBody.data.totals).toMatchObject({ queued: 0, reused: 2 });
+    expect(
+      (
+        db.query("SELECT COUNT(*) AS n FROM audit_log WHERE action = 'localization.request.batch'").get() as {
+          n: number;
+        }
+      ).n,
+    ).toBe(1);
+
+    const tooMany = await nextRequest("/api/localization/requests/batch", {
+      method: "POST",
+      headers: { cookie: analystCookie, "content-type": "application/json" },
+      body: JSON.stringify({
+        items: Array.from({ length: 51 }, () => ({
+          entity_type: "market_sizing_version",
+          entity_id: a.versionId,
+          locale: "en",
+        })),
+      }),
+    });
+    expect(tooMany.status).toBe(400);
+    expect(((await tooMany.json()) as { error: { code: string } }).error.code).toBe("localization_batch_too_large");
+    const invalid = await nextRequest("/api/localization/requests/batch", {
+      method: "POST",
+      headers: { cookie: analystCookie, "content-type": "application/json" },
+      body: JSON.stringify({ items: [{ entity_type: "market_sizing_version", entity_id: a.versionId, locale: "zz" }] }),
+    });
+    expect(invalid.status).toBe(400);
+    expect(((await invalid.json()) as { error: { code: string } }).error.code).toBe("invalid_locale");
+  });
+
+  test("batch route is fail-closed on budget exhaustion", async () => {
+    resetLocalizationRequestRateLimits();
+    const { versionId } = seedAnalysisVersion();
+    const logId = `batch-budget-${Date.now()}`;
+    db.run(
+      `INSERT INTO llm_call_log (id, agent_key, purpose, source, created_by, created_at, cost_usd)
+       VALUES (?, 'i18n-specialist', 'localization test', 'llm', 'test', ?, 25)`,
+      [logId, new Date().toISOString()],
+    );
+    try {
+      const res = await nextRequest("/api/localization/requests/batch", {
+        method: "POST",
+        headers: { cookie: analystCookie, "content-type": "application/json" },
+        body: JSON.stringify({
+          items: [{ entity_type: "market_sizing_version", entity_id: versionId, locale: "en" }],
+        }),
+      });
+      expect(res.status).toBe(429);
+      expect(((await res.json()) as { error: { code: string } }).error.code).toBe("localization_budget_exhausted");
+      const jobs = db
+        .query(
+          "SELECT COUNT(*) AS n FROM execution_job WHERE kind = 'localize_artifact' AND json_extract(payload_json, '$.entityId') = ?",
+        )
+        .get(versionId) as { n: number };
+      expect(jobs.n).toBe(0);
+    } finally {
+      db.run("DELETE FROM llm_call_log WHERE id = ?", [logId]);
+    }
+  });
+
+  test("gate snapshot exposes advisory localization readiness and a gate decision records the acknowledgement audit", async () => {
+    const projectId = `proj-locwk-${++seq}`;
+    const entityId = `custom-locwk-${++seq}`;
+    db.run("INSERT INTO md_project (id, project_no, created_at, status, track) VALUES (?,?,?,?,?)", [
+      projectId,
+      `LOC-WK-${seq}`,
+      NOW,
+      "open",
+      "brownfield",
+    ]);
+    db.run(
+      "INSERT INTO project_classification (project_id, sensitivity, mnpi_flag, classified_by, classified_at) VALUES (?,?,?,?,?)",
+      [projectId, "internal", 0, "test", NOW],
+    );
+    db.run(
+      "INSERT INTO project_member (project_id, user_id, project_role, granted_by, granted_at, need_to_know_basis) VALUES (?,?,?,?,?,?)",
+      [projectId, "loc-api-analyst", "member", "test", NOW, "localization workflow test"],
+    );
+    db.run(
+      `INSERT INTO project_checklist_item_custom (id, project_id, domain, item_label, rationale, status, created_at)
+       VALUES (?,?,?,?,?,?,?)`,
+      [entityId, projectId, "technical", "검토 항목", "사유 설명", "proposed", NOW],
+    );
+    insertLocalizedSourceRows(db, {
+      entityType: "project_checklist_item_custom",
+      entityId,
+      payload: { item_label: "검토 항목", rationale: "사유 설명" },
+      locale: "ko",
+      createdBy: "test-source",
+      createdAt: NOW,
+    });
+
+    const snapRes = await nextRequest(`/api/projects/${projectId}/gate-snapshot?gate=dd`, {
+      headers: { cookie: analystCookie },
+    });
+    expect(snapRes.status).toBe(200);
+    const snapBody = (await snapRes.json()) as {
+      data: {
+        localization_readiness: {
+          mode: string;
+          totals: { missing_fields: number };
+          items: Array<{ entityType: string; entityId: string; locale: string }>;
+        };
+      };
+    };
+    expect(snapBody.data.localization_readiness.mode).toBe("advisory");
+    expect(snapBody.data.localization_readiness.totals.missing_fields).toBeGreaterThan(0);
+    expect(
+      snapBody.data.localization_readiness.items.some(
+        (item) => item.entityType === "project_checklist_item_custom" && item.entityId === entityId,
+      ),
+    ).toBe(true);
+    // Readiness carries IDs/counts only, never the Korean narrative text.
+    expect(JSON.stringify(snapBody.data.localization_readiness)).not.toContain("사유 설명");
+
+    const decision = await nextRequest(`/api/projects/${projectId}/gate-decisions`, {
+      method: "POST",
+      headers: { cookie: analystCookie, "content-type": "application/json" },
+      body: JSON.stringify({
+        gate: "dd",
+        decision: "hold",
+        rationale: "Hold pending translation review.",
+        missing_artifacts: ["translation review pending"],
+      }),
+    });
+    expect(decision.status).toBe(201);
+    const audit = db
+      .query(
+        "SELECT actor_user_id, target FROM audit_log WHERE action = 'gate_decision.localization_ack' AND target LIKE ? ORDER BY created_at DESC LIMIT 1",
+      )
+      .get(`%${projectId}%`) as { actor_user_id: string; target: string } | null;
+    expect(audit).not.toBeNull();
+    expect(audit?.actor_user_id).toBe("loc-api-analyst");
+    expect(audit?.target).toContain("missing_fields:");
+  });
+
   test("per-user rate limit: 11th request in the window answers 429 rate_limited", async () => {
     resetLocalizationRequestRateLimits();
     const { versionId } = seedAnalysisVersion();

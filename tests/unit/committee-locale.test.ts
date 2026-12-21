@@ -214,19 +214,9 @@ describe("committee session on the convener locale", () => {
     expect(paths.some((p) => p.includes("excerpt") || p.includes("consensus") || p.includes("votes"))).toBe(false);
   });
 
-  test("eager localization enqueues one job for the other active eager locale (ko)", () => {
-    const jobs = db.query("SELECT * FROM execution_job WHERE kind = 'localize_artifact'").all() as Array<{
-      payload_json: string;
-      status: string;
-    }>;
-    expect(jobs.length).toBe(1);
-    const payload = JSON.parse(jobs[0]!.payload_json) as Record<string, unknown>;
-    expect(payload).toMatchObject({
-      entityType: "committee_minutes",
-      entityId: sessionId,
-      targetLocale: "ko",
-      outputLocale: "en",
-    });
+  test("source writes enqueue no automatic localization job (request-only policy)", () => {
+    const jobs = db.query("SELECT * FROM execution_job WHERE kind = 'localize_artifact'").all();
+    expect(jobs.length).toBe(0);
   });
 
   test("a failed source-row write rolls back the process_run meta update in regenerate", async () => {

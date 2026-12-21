@@ -114,10 +114,18 @@ export function submitJob(
  *  attempt는 "총 실행 횟수"로 선점 시점에 1씩 올린다(첫 실행 = 1). */
 export function claimNextJob(
   db: Db,
-  opts: { resourceClass?: ResourceClass; kinds?: readonly string[]; worker: string },
+  opts: {
+    resourceClass?: ResourceClass;
+    kinds?: readonly string[];
+    /** Kinds this drain must skip (used by the localization worker budget
+     * guard to keep non-localization jobs claimable when the cap is spent). */
+    excludeKinds?: readonly string[];
+    worker: string;
+  },
 ): ExecutionJobRow | null {
   const now = new Date().toISOString();
   const kinds = opts.kinds && opts.kinds.length > 0 ? [...new Set(opts.kinds)] : null;
+  const excludeKinds = opts.excludeKinds && opts.excludeKinds.length > 0 ? [...new Set(opts.excludeKinds)] : null;
   try {
     // db.transaction(fn)은 트랜잭션 함수를 반환한다 — 즉시 호출해 실행한다.
     const claimed = db
@@ -131,6 +139,10 @@ export function claimNextJob(
         if (kinds) {
           conditions.push(`kind IN (${kinds.map(() => "?").join(",")})`);
           params.push(...kinds);
+        }
+        if (excludeKinds) {
+          conditions.push(`kind NOT IN (${excludeKinds.map(() => "?").join(",")})`);
+          params.push(...excludeKinds);
         }
         const next = db
           .query(

@@ -12,6 +12,7 @@ import { getDb } from "../../../../../../db/client.ts";
 import { appendAudit } from "../../../../../../db/lib/access-control.ts";
 import { authenticate, requireBusinessActor } from "../../../../lib/auth.ts";
 import { badRequest, fail, notFound, ok } from "../../../../lib/envelope.ts";
+import { localizationBudgetRefusal, localizationPolicyRefusal } from "../../../../lib/localization/http.ts";
 import { isLocale } from "../../../../i18n/config.ts";
 import { manifestFor } from "../../../../lib/localization/manifest.ts";
 import { loadCurrentLocalizedRows } from "../../../../lib/localization/read.ts";
@@ -20,6 +21,12 @@ import {
   enqueueLocalizationJob,
   pendingLocalizationFields,
 } from "../../../../lib/localization/enqueue.ts";
+import { isLocalizationBudgetExhaustedError, localizationBudgetStatus } from "../../../../lib/localization/budget.ts";
+import {
+  isLocalizationPolicyError,
+  localizationPolicyCheck,
+  type LocalizationPolicyReason,
+} from "../../../../lib/localization/scope.ts";
 import { resolveRequestLocale } from "../../../../lib/request-locale.ts";
 import { route } from "../../../../lib/route.ts";
 
@@ -28,6 +35,14 @@ const MAX_FIELD_CHARS = 300;
 
 function asNonEmptyString(value: unknown): string | null {
   return typeof value === "string" && value.trim() !== "" ? value.trim() : null;
+}
+
+function policyRefusal(reason: LocalizationPolicyReason | null) {
+  return localizationPolicyRefusal(reason);
+}
+
+function budgetRefusal() {
+  return localizationBudgetRefusal(localizationBudgetStatus(getDb()));
 }
 
 export const POST = route(async (request: Request) => {
@@ -96,6 +111,15 @@ export const POST = route(async (request: Request) => {
     });
   }
 
+  // MNPI exclusion and requester project membership (ADR-0237 decision 8):
+  // checked before any read/enqueue so a refused request has no side effect.
+  const policy = localizationPolicyCheck(db, {
+    entityType,
+    entityId,
+    actor: auth.auth.userId,
+  });
+  if (!policy.allowed) return policyRefusal(policy.reason);
+
   if (entityType === "market_sizing_version") {
     const exists = db.query("SELECT id FROM market_sizing_version WHERE id = ?").get(entityId) as { id: string } | null;
     if (!exists) return notFound("Localization entity not found.");
@@ -128,14 +152,22 @@ export const POST = route(async (request: Request) => {
     });
   }
 
-  const enqueued = enqueueLocalizationJob(db, {
-    entityType,
-    entityId,
-    targetLocale,
-    fields,
-    createdBy: auth.auth.userId,
-    outputLocale: requestLocale,
-  });
+  let enqueued: ReturnType<typeof enqueueLocalizationJob>;
+  try {
+    enqueued = enqueueLocalizationJob(db, {
+      entityType,
+      entityId,
+      targetLocale,
+      fields,
+      createdBy: auth.auth.userId,
+      requestedBy: auth.auth.userId,
+      outputLocale: requestLocale,
+    });
+  } catch (err) {
+    if (isLocalizationBudgetExhaustedError(err)) return budgetRefusal();
+    if (isLocalizationPolicyError(err)) return policyRefusal(err.reason);
+    throw err;
+  }
   if (!enqueued.reused) {
     appendAudit(db, {
       actor: auth.auth.userId,

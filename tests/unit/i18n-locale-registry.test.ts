@@ -49,7 +49,7 @@ describe("i18n/locales.json registry SSOT", () => {
       englishName: "Korean",
       llmLanguageName: "Korean",
       fallback: [],
-      eagerLocalization: true,
+      eagerLocalization: false,
       typography: { script: "hangul", wordBreak: "keep-all", lineBreak: "strict" },
     });
     expect(registry.locales[1]).toEqual({
@@ -61,7 +61,7 @@ describe("i18n/locales.json registry SSOT", () => {
       englishName: "English",
       llmLanguageName: "English",
       fallback: ["ko"],
-      eagerLocalization: true,
+      eagerLocalization: false,
       typography: { script: "latin", wordBreak: "normal", lineBreak: "auto" },
     });
     expect(registry.locales[2]).toEqual({
@@ -95,7 +95,8 @@ describe("i18n/locales.json registry SSOT", () => {
     expect(localeEntries).toEqual(registry.locales);
     expect(activeLocaleEntries.map((entry) => entry.endonym)).toEqual(["한국어", "English", "日本語"]);
     expect(previewLocaleEntries).toEqual([]);
-    expect(eagerLocalizationLocales).toEqual(["ko", "en"]);
+    // Request-only policy: no locale is eagerly localized on source writes.
+    expect(eagerLocalizationLocales).toEqual([]);
     expect(defaultLocale).toBe("ko");
     expect(masterLocale).toBe("ko");
     expect(LOCALE_COOKIE).toBe("NEXT_LOCALE");

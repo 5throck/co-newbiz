@@ -54,6 +54,12 @@ export function useAuth(): AuthState {
   return ctx;
 }
 
+/** Optional read for shared components that also render in server/static tests
+ * without an AuthProvider (the server route stays authoritative). */
+export function useOptionalAuth(): AuthState | null {
+  return useContext(AuthContext);
+}
+
 /** User-facing auth error text. Codes resolve through the `errors.codes`
  * catalog when a translator is provided; the server message passes through
  * for codes that carry a more specific detail (e.g. locked). */

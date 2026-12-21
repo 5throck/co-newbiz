@@ -8,6 +8,7 @@ import { authenticate, requireBusinessActor } from "../../../../../lib/auth.ts";
 import { badRequest, notFound, ok } from "../../../../../lib/envelope.ts";
 import { OPPORTUNITY_GATE_BRIEFS } from "../../../../../lib/gate-brief.ts";
 import { previewGateSnapshot } from "../../../../../lib/gate-snapshot.ts";
+import { gateLocalizationReadiness } from "../../../../../lib/localization/gate-readiness.ts";
 import { route } from "../../../../../lib/route.ts";
 
 export const GET = route(async (request: Request, { params }: { params: Promise<{ id: string }> }) => {
@@ -30,5 +31,13 @@ export const GET = route(async (request: Request, { params }: { params: Promise<
   if (!db.query("SELECT id FROM opportunity WHERE id = ?").get(id)) return notFound();
   const briefId = url.searchParams.get("brief_id")?.trim() || null;
   const built = previewGateSnapshot({ entityType: "opportunity", entityId: id, gate, actor: ctx.userId, briefId, db });
-  return ok({ gate, snapshot_hash: built.hash, snapshot: built.snapshot, cached: built.cached, legacy: false });
+  const localizationReadiness = gateLocalizationReadiness(db, "opportunity", id, gate);
+  return ok({
+    gate,
+    snapshot_hash: built.hash,
+    snapshot: built.snapshot,
+    cached: built.cached,
+    legacy: false,
+    localization_readiness: localizationReadiness,
+  });
 });

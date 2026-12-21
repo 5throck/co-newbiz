@@ -89,12 +89,44 @@ export interface GateSnapshotView {
   required_acks: SnapshotRequiredAck[];
   hard_blocks: Array<{ code: string; keys: string[]; enforced?: boolean }>;
 }
+export interface GateLocalizationReadinessLike {
+  mode: "advisory";
+  checked_at: string;
+  totals: {
+    entities: number;
+    source_missing: number;
+    missing_fields: number;
+    queued: number;
+    running: number;
+    failed: number;
+  };
+  locales: Array<{
+    locale: string;
+    missing_entities: number;
+    missing_fields: number;
+    queued: number;
+    running: number;
+    failed: number;
+  }>;
+  items: Array<{
+    entityType: string;
+    entityId: string;
+    label: string;
+    locale: string;
+    pendingFields: number;
+    fields: string[];
+    state: "idle" | "queued" | "running" | "succeeded" | "failed" | "source_missing";
+    jobId: string | null;
+  }>;
+}
+
 export interface GateSnapshotEnvelope {
   gate: string;
   snapshot_hash: string;
   snapshot: GateSnapshotView;
   cached?: boolean;
   legacy?: boolean;
+  localization_readiness?: GateLocalizationReadinessLike;
 }
 
 /**

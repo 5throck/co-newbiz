@@ -12,7 +12,7 @@
       "englishName": "Korean",
       "llmLanguageName": "Korean",
       "fallback": [],
-      "eagerLocalization": true,
+      "eagerLocalization": false,
       "typography": { "script": "hangul", "wordBreak": "keep-all", "lineBreak": "strict" }
     },
     {
@@ -24,7 +24,7 @@
       "englishName": "English",
       "llmLanguageName": "English",
       "fallback": ["ko"],
-      "eagerLocalization": true,
+      "eagerLocalization": false,
       "typography": { "script": "latin", "wordBreak": "normal", "lineBreak": "auto" }
     },
     {

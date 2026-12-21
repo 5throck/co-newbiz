@@ -1,12 +1,13 @@
 "use client";
 
 // Split from components/stages/MarketAnalysisStage.tsx (Wave U-3 decomposition); behavior unchanged.
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { api } from "../../../lib/api.ts";
 import { useAuth } from "../../../lib/auth-client.tsx";
 import { canWriteBusiness } from "../../../lib/project-write-access.ts";
 import { isCompleteSizingMatrix, type SizingMatrix } from "../../../lib/market-sizing.ts";
 import { LocaleFallbackBadge } from "../../LocaleFallbackBadge.tsx";
+import { LocalizationRequestControl, type LocalizationRequestLike } from "../../LocalizationRequestControl.tsx";
 import { LegacyProseNotice } from "./LegacyProseNotice.tsx";
 import { detectLegacyProse } from "../../../lib/localization/legacy-prose.ts";
 import { parseStoredProseRef, proseT } from "../../../lib/localization/prose.ts";
@@ -51,10 +52,6 @@ export function MarketReport({
   const canCurate = canWriteBusiness(me?.role);
   const [analysis, setAnalysis] = useState<AnalysisDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
-  // On-demand localization (design §7.5): when a field is missing for the
-  // requested locale, call POST /api/localization/requests ONCE per
-  // version+locale; the GET itself stays side-effect free.
-  const localizationRequestedRef = useRef<string | null>(null);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: analysisRefreshKey intentionally refetches the same analysisId when the overview state changes (rerun start/finish)
   useEffect(() => {
@@ -100,33 +97,14 @@ export function MarketReport({
   const latestConfidenceGrade = latestVersion?.data_confidence_grade ?? null;
   const latestConfidenceBasis = latestVersion?.confidence_basis ?? null;
   const localization = latestVersion?.payload?._localization ?? null;
-  const localizationVersionId = latestVersion?.id ?? null;
+  const localizationRequest = (localization as { request?: LocalizationRequestLike | null } | null)?.request ?? null;
+  const localizationFallbacks = localization?.fallbacks ?? [];
   const legacyProse =
     latestVersion?.legacyProse ??
     detectLegacyProse("market_sizing_version", latestVersion?.payload, {
       extraTexts: [latestVersion?.changelog, latestVersion?.confidence_basis],
     });
   const versionHistory = currentAnalysis?.versions?.length ? currentAnalysis.versions : detail.versions;
-  const localizationRequestedLocale = localization?.requested ?? null;
-  const localizationFallbacks = localization?.fallbacks ?? [];
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the fallback path list is derived from the same payload metadata; keying on latestVersion id + requested locale makes this one-shot per version+locale.
-  useEffect(() => {
-    if (!canCurate || !localizationVersionId || !localizationRequestedLocale) return;
-    if (localizationFallbacks.length === 0) return;
-    const key = `${localizationVersionId}|${localizationRequestedLocale}`;
-    if (localizationRequestedRef.current === key) return;
-    localizationRequestedRef.current = key;
-    void api
-      .post("/api/localization/requests", {
-        entity_type: "market_sizing_version",
-        entity_id: localizationVersionId,
-        locale: localizationRequestedLocale,
-        fields: localizationFallbacks,
-      })
-      .catch(() => {
-        /* best-effort: the fallback badge stays visible */
-      });
-  }, [canCurate, localizationVersionId, localizationRequestedLocale, localizationFallbacks]);
   const localizationMachineTranslated =
     localization?.provenance !== undefined &&
     Object.values(localization.provenance).some((value) => value === "machine_translated");
@@ -312,6 +290,7 @@ export function MarketReport({
                 status={localization.stale.length > 0 ? "stale" : "fresh"}
                 provenance={localizationMachineTranslated ? "machine_translated" : "generated"}
               />
+              <LocalizationRequestControl request={localizationRequest} />
             </div>
           )}
           <LegacyProseNotice
