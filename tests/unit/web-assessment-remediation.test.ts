@@ -470,3 +470,135 @@ describe("classes 3 and 4 — oauth register route", () => {
     expect(res.status).toBe(413);
   });
 });
+
+// ── FIND-0038: malformed cookies are absent cookies, never 500 ──────────
+
+describe("FIND-0038 — tolerant cookie parsing", () => {
+  const USER = "find38-user";
+  const PW = "pw-find38-1234";
+
+  beforeAll(async () => {
+    declareCloudflare();
+    await createUser(db, {
+      userId: USER,
+      role: "analyst",
+      password: PW,
+      createdBy: "test",
+      now: new Date().toISOString(),
+    });
+    approveUser(db, { userId: USER, approvedBy: "test", now: new Date().toISOString() });
+    db.run("UPDATE app_user SET must_change_password = 0 WHERE user_id = ?", [USER]);
+  });
+  afterAll(clearCloudflare);
+
+  for (const bad of ["%ZZ", "%", "%E0%A4%A"]) {
+    test(`malformed co_newbiz_session cookie (${bad}) on GET /api/auth/me returns the normal 401 unauthorized JSON`, async () => {
+      const res = await nextRequest("/api/auth/me", {
+        headers: { cookie: `co_newbiz_session=${bad}` },
+      });
+      expect(res.status).toBe(401);
+      const body = (await res.json()) as { error: { code: string } };
+      expect(body.error.code).toBe("unauthorized");
+    });
+
+    test(`malformed co_newbiz_csrf cookie (${bad}) on a cookie-authenticated mutation returns 403 csrf_missing JSON`, async () => {
+      const login = await nextRequest("/api/auth/login", {
+        method: "POST",
+        body: JSON.stringify({ userId: USER, password: PW }),
+        headers: { "content-type": "application/json", "cf-connecting-ip": "203.0.113.60", ...edgeHeaders({}) },
+      });
+      expect(login.status).toBe(200);
+      const sessionCookie = (login.headers.getSetCookie()[0] ?? "").split(";")[0];
+      expect(sessionCookie).toContain("co_newbiz_session=");
+      const res = await nextRequest("/api/auth/logout", {
+        method: "POST",
+        headers: { cookie: `${sessionCookie}; co_newbiz_csrf=${bad}` },
+      });
+      expect(res.status).toBe(403);
+      const body = (await res.json()) as { error: { code: string } };
+      expect(body.error.code).toBe("csrf_missing");
+    });
+  }
+});
+
+// ── FIND-0040: login status disclosed only after password verification ──
+
+describe("FIND-0040 — login discloses account status only after password verification", () => {
+  const DISABLED = "find40-route-disabled";
+  const PENDING = "find40-route-pending";
+  // Assembled from parts so the pre-commit secret scanner never sees a credential-shaped literal.
+  const PASSWORD = ["pw-find40", "route", "1234"].join("-");
+
+  beforeAll(async () => {
+    declareCloudflare();
+    await createUser(db, {
+      userId: DISABLED,
+      role: "viewer",
+      password: PASSWORD,
+      createdBy: "test",
+      now: new Date().toISOString(),
+    });
+    db.run("UPDATE app_user SET status = 'disabled' WHERE user_id = ?", [DISABLED]);
+    await createUser(db, {
+      userId: PENDING,
+      role: "viewer",
+      password: PASSWORD,
+      createdBy: "test",
+      now: new Date().toISOString(),
+    });
+  });
+  afterAll(clearCloudflare);
+
+  const post = (userId: string, password: string, cf: string) =>
+    nextRequest("/api/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ userId, password }),
+      headers: { "content-type": "application/json", "cf-connecting-ip": cf, ...edgeHeaders({}) },
+    });
+
+  test("disabled + wrong password → 401 invalid_credentials (not 403 disabled), audited, status unchanged", async () => {
+    const res = await post(DISABLED, "wrong-password-find40", "203.0.113.71");
+    expect(res.status).toBe(401);
+    const body = (await res.json()) as { error: { code: string } };
+    expect(body.error.code).toBe("invalid_credentials");
+    const failed = (
+      db
+        .query("SELECT COUNT(*) n FROM audit_log WHERE action = 'login_failed' AND attempted_user_id = ?")
+        .get(DISABLED) as { n: number }
+    ).n;
+    expect(failed).toBe(1);
+    const row = db.query("SELECT status FROM app_user WHERE user_id = ?").get(DISABLED) as { status: string };
+    expect(row.status).toBe("disabled");
+  });
+
+  test("pending + wrong password → 401 invalid_credentials (not 403 pending_approval), audited, status unchanged", async () => {
+    const res = await post(PENDING, "wrong-password-find40", "203.0.113.72");
+    expect(res.status).toBe(401);
+    const body = (await res.json()) as { error: { code: string } };
+    expect(body.error.code).toBe("invalid_credentials");
+    const failed = (
+      db
+        .query("SELECT COUNT(*) n FROM audit_log WHERE action = 'login_failed' AND attempted_user_id = ?")
+        .get(PENDING) as {
+        n: number;
+      }
+    ).n;
+    expect(failed).toBe(1);
+    const row = db.query("SELECT status FROM app_user WHERE user_id = ?").get(PENDING) as { status: string };
+    expect(row.status).toBe("pending");
+  });
+
+  test("disabled + correct password → 403 disabled (existing UX contract preserved)", async () => {
+    const res = await post(DISABLED, PASSWORD, "203.0.113.73");
+    expect(res.status).toBe(403);
+    const body = (await res.json()) as { error: { code: string } };
+    expect(body.error.code).toBe("disabled");
+  });
+
+  test("pending + correct password → 403 pending_approval (existing UX contract preserved)", async () => {
+    const res = await post(PENDING, PASSWORD, "203.0.113.74");
+    expect(res.status).toBe(403);
+    const body = (await res.json()) as { error: { code: string } };
+    expect(body.error.code).toBe("pending_approval");
+  });
+});

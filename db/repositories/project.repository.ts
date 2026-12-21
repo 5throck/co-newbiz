@@ -133,9 +133,8 @@ function assertPromotionPreconditions(db: ReturnType<typeof getDb>, opp: Promoti
       "No route_decision exists for this opportunity — the S4 track decision (greenfield/brownfield) is required before promotion (S8+ surfaces key off the track).",
     );
   }
-  const requiredGates = opp.track === "brownfield"
-    ? ["screening", "pre_fs", "target_screening"]
-    : ["screening", "pre_fs"];
+  const requiredGates =
+    opp.track === "brownfield" ? ["screening", "pre_fs", "target_screening"] : ["screening", "pre_fs"];
   const verdicts = new Map(
     (
       db
@@ -167,10 +166,14 @@ function assertPromotionPreconditions(db: ReturnType<typeof getDb>, opp: Promoti
       .get(opp.id) as GreenfieldAssessmentCheck | undefined;
     // ADR-0136: 역량 격차 건수는 S3 레지스터(opportunity.capability_gap_json)에서
     // 센다 — greenfield_assessment.capability_gaps_json은 더 이상 채워지지 않는다.
-    const gapRow = db.query("SELECT capability_gap_json FROM opportunity WHERE id = ?").get(opp.id) as { capability_gap_json: string | null } | undefined;
+    const gapRow = db.query("SELECT capability_gap_json FROM opportunity WHERE id = ?").get(opp.id) as
+      | { capability_gap_json: string | null }
+      | undefined;
     let gapCount = 0;
     try {
-      gapCount = gapRow?.capability_gap_json ? ((JSON.parse(gapRow.capability_gap_json) as { rows?: unknown[] }).rows ?? []).length : 0;
+      gapCount = gapRow?.capability_gap_json
+        ? ((JSON.parse(gapRow.capability_gap_json) as { rows?: unknown[] }).rows ?? []).length
+        : 0;
     } catch {
       /* unparseable = empty */
     }
@@ -237,23 +240,31 @@ export function promoteOpportunity(
      * 포함돼도 무시된다. 각 행은 승격자가 입력한 동일한 needToKnowBasis로
      * grantProjectMembership을 거친다(개별 사유 입력은 받지 않음). */
     members?: Array<{ userId: string; projectRole: "lead" | "member" }>;
+    /** Trusted normalized client IP (resolveClientIdentity) for data_access_log. */
+    ip?: string | null;
   },
 ): PromotedProject {
   if (!opts.needToKnowBasis?.trim()) {
-    throw new PromotionError("precondition_failed", "needToKnowBasis is mandatory — the promoter's membership grant needs a recorded basis (FR-SEC-01).");
+    throw new PromotionError(
+      "precondition_failed",
+      "needToKnowBasis is mandatory — the promoter's membership grant needs a recorded basis (FR-SEC-01).",
+    );
   }
   const db = getDb();
   const now = new Date().toISOString();
 
   const run = db.transaction((): PromotedProject => {
-    const opp = db
-      .query("SELECT id, project_id FROM opportunity WHERE id = ?")
-      .get(opportunityId) as PromotionSourceRow | undefined;
+    const opp = db.query("SELECT id, project_id FROM opportunity WHERE id = ?").get(opportunityId) as
+      | PromotionSourceRow
+      | undefined;
     if (!opp) {
       throw new PromotionError("not_found", `opportunity '${opportunityId}' not found.`);
     }
     if (opp.project_id) {
-      throw new PromotionError("already_promoted", `opportunity '${opportunityId}' is already promoted to project '${opp.project_id}'.`);
+      throw new PromotionError(
+        "already_promoted",
+        `opportunity '${opportunityId}' is already promoted to project '${opp.project_id}'.`,
+      );
     }
 
     // ADR-0135: 권위 행은 is_current=1로 읽는다 — getCurrentRouteDecision 재사용.
@@ -276,7 +287,16 @@ export function promoteOpportunity(
     db.run(
       `INSERT INTO md_project (id, project_no, created_at, origin, source_opportunity_id, track, project_name, charter_json)
        VALUES (?,?,?,?,?,?,?,?)`,
-      [row.id, row.project_no, row.created_at, row.origin, row.source_opportunity_id, row.track, row.project_name, row.charter_json],
+      [
+        row.id,
+        row.project_no,
+        row.created_at,
+        row.origin,
+        row.source_opportunity_id,
+        row.track,
+        row.project_name,
+        row.charter_json,
+      ],
     );
 
     // Brownfield: link the top shortlisted target's md_company so project→company
@@ -292,7 +312,9 @@ export function promoteOpportunity(
         )
         .get(opportunityId) as { company_name: string } | undefined;
       if (top) {
-        const mc = db.query("SELECT id FROM md_company WHERE name_ko = ?").get(top.company_name) as { id: string } | undefined;
+        const mc = db.query("SELECT id FROM md_company WHERE name_ko = ?").get(top.company_name) as
+          | { id: string }
+          | undefined;
         if (mc) db.run("UPDATE md_project SET company_id = ? WHERE id = ?", [mc.id, id]);
       }
     }
@@ -304,7 +326,14 @@ export function promoteOpportunity(
     // is normalized into that same annual figure; lumpsum과 비KRW 통화는
     // 변환하지 않고 note 플래그로만 남긴다(경계 #2 — 위조하지 않는다).
     if (track === "greenfield") {
-      const copy = writeS5CostModel(db, { projectId: row.id, opportunityId, actor: opts.promotedBy, now, modelName: "S5 투자비 검토 요건 (자동 이관)", auditSkips: true });
+      const copy = writeS5CostModel(db, {
+        projectId: row.id,
+        opportunityId,
+        actor: opts.promotedBy,
+        now,
+        modelName: "S5 투자비 검토 요건 (자동 이관)",
+        auditSkips: true,
+      });
       // ADR-0178 slice 0 (OPEN-2): the copy above stays the default path. When the S5 source was
       // importable, also write the INITIAL pin row (reason=initial). It changes nothing in S8 until a
       // person sets bc.s5_source = 1 on the project - promotion never opts a project in.
@@ -321,6 +350,7 @@ export function promoteOpportunity(
       grantedBy: opts.promotedBy,
       needToKnowBasis: opts.needToKnowBasis,
       now,
+      ip: opts.ip ?? null,
     });
 
     // 승격 시점 팀원 배정 — 승격자 본인은 이미 lead로 등록했으므로 중복 배정을
@@ -334,10 +364,16 @@ export function promoteOpportunity(
         grantedBy: opts.promotedBy,
         needToKnowBasis: opts.needToKnowBasis,
         now,
+        ip: opts.ip ?? null,
       });
     }
 
-    appendAudit(db, { actor: opts.promotedBy, action: "opportunity_promoted", target: `${opportunityId}:${row.id}`, now });
+    appendAudit(db, {
+      actor: opts.promotedBy,
+      action: "opportunity_promoted",
+      target: `${opportunityId}:${row.id}`,
+      now,
+    });
 
     return { project: row, opportunityId, promotedAt: now };
   });
@@ -386,7 +422,6 @@ interface VisibleProjectRow extends ProjectRow {
   mnpi_flag: number;
 }
 
-
 // Wave D2 — derived project list freshness. This mirrors snapshot-filler's
 // fact_industry mapping but returns only list-row signal metadata; it never
 // stores stale state on md_project.
@@ -403,12 +438,16 @@ function ageInDaysForProjectList(periodEnd: string, now: Date): number {
 function marketStaleReasons(projectId: string, now = new Date()): string[] {
   const db = getDb();
   const industries = db
-    .query("SELECT industry_id FROM project_industry WHERE project_id = ? AND superseded_by IS NULL ORDER BY industry_id")
+    .query(
+      "SELECT industry_id FROM project_industry WHERE project_id = ? AND superseded_by IS NULL ORDER BY industry_id",
+    )
     .all(projectId) as Array<{ industry_id: string }>;
   if (industries.length === 0) return [];
   const reasons: string[] = [];
   for (const { varKey, metricKey, label } of PROJECT_STALE_METRICS) {
-    const maxAgeRow = db.query("SELECT max_age_days FROM evidence_var WHERE var_key = ?").get(varKey) as { max_age_days: number | null } | undefined;
+    const maxAgeRow = db.query("SELECT max_age_days FROM evidence_var WHERE var_key = ?").get(varKey) as
+      | { max_age_days: number | null }
+      | undefined;
     if (maxAgeRow?.max_age_days == null) continue;
     for (const { industry_id } of industries) {
       const row = db
@@ -420,7 +459,8 @@ function marketStaleReasons(projectId: string, now = new Date()): string[] {
         )
         .get(industry_id, metricKey) as { period_end: string } | undefined;
       if (!row) continue;
-      if (ageInDaysForProjectList(row.period_end, now) > maxAgeRow.max_age_days) reasons.push(`${label} ${row.period_end.slice(0, 10)} 기준`);
+      if (ageInDaysForProjectList(row.period_end, now) > maxAgeRow.max_age_days)
+        reasons.push(`${label} ${row.period_end.slice(0, 10)} 기준`);
     }
   }
   return [...new Set(reasons)];
@@ -440,12 +480,19 @@ function logMnpiReads(rows: VisibleProjectRow[], callerId: string, opts: Visibil
   const now = new Date().toISOString();
   for (const r of mnpiRows) {
     logDataAccess(db, {
-      userId: callerId, tableKey: "project", recordRef: r.id, projectId: r.id,
-      action: "read", at: now,
+      userId: callerId,
+      tableKey: "project",
+      recordRef: r.id,
+      projectId: r.id,
+      action: "read",
+      at: now,
     });
     if (opts.mnpiScopeOverrideBy) {
       appendAudit(db, {
-        actor: opts.mnpiScopeOverrideBy, action: "mnpi_scope_override", target: r.id, now,
+        actor: opts.mnpiScopeOverrideBy,
+        action: "mnpi_scope_override",
+        target: r.id,
+        now,
       });
     }
   }
@@ -473,7 +520,7 @@ export function listVisibleProjects(callerId: string, opts: VisibilityOptions = 
          AND (? = 1 OR p.status = 'open')
          AND (p.deleted_at IS NULL OR ? = 1)
          AND (? IS NULL OR p.status = ?)
-       ORDER BY p.created_at DESC`
+       ORDER BY p.created_at DESC`,
     )
     .all(
       callerId,
@@ -495,7 +542,7 @@ export function listVisibleProjects(callerId: string, opts: VisibilityOptions = 
 export function getProjectIfVisible(
   callerId: string,
   projectId: string,
-  opts: VisibilityOptions = {}
+  opts: VisibilityOptions = {},
 ): ProjectRow | null {
   const db = getDb();
   const row = db
@@ -510,15 +557,11 @@ export function getProjectIfVisible(
          AND (c.wall_group IS NULL OR u.wall_group IS NULL OR c.wall_group != u.wall_group)
          AND (? = 0 OR COALESCE(c.mnpi_flag, 0) = 0)
          AND (? = 1 OR p.status = 'open')
-         AND (p.deleted_at IS NULL OR ? = 1)`
+         AND (p.deleted_at IS NULL OR ? = 1)`,
     )
-    .get(
-      callerId,
-      projectId,
-      opts.excludeMnpi ? 1 : 0,
-      opts.includeClosed ? 1 : 0,
-      opts.includeDeleted ? 1 : 0,
-    ) as VisibleProjectRow | undefined;
+    .get(callerId, projectId, opts.excludeMnpi ? 1 : 0, opts.includeClosed ? 1 : 0, opts.includeDeleted ? 1 : 0) as
+    | VisibleProjectRow
+    | undefined;
   if (!row) return null;
   logMnpiReads([row], callerId, opts);
   const { mnpi_flag: _mnpi, ...rest } = row;
@@ -574,7 +617,10 @@ export function closeProject(
   const db = getDb();
   if (targetStatus === "closed") {
     if (!opts.closureType) {
-      throw new ProjectLifecycleError("precondition_failed", "closureType is required — a project can only be closed with a typed closure (ADR-0152).");
+      throw new ProjectLifecycleError(
+        "precondition_failed",
+        "closureType is required — a project can only be closed with a typed closure (ADR-0152).",
+      );
     }
     closeEntity({
       entityType: "project",
@@ -590,14 +636,22 @@ export function closeProject(
     return db.query("SELECT * FROM md_project WHERE id = ?").get(projectId) as ProjectRow;
   }
   if (opts.agentIds?.has(opts.closedBy)) {
-    throw new ClosureError("agent_forbidden", "Archival is a human decision; an agent identity cannot archive a project.");
+    throw new ClosureError(
+      "agent_forbidden",
+      "Archival is a human decision; an agent identity cannot archive a project.",
+    );
   }
   const now = new Date().toISOString();
   return db.transaction(() => {
-    const existing = db.query("SELECT id, status FROM md_project WHERE id = ?").get(projectId) as { id: string; status: string } | undefined;
+    const existing = db.query("SELECT id, status FROM md_project WHERE id = ?").get(projectId) as
+      | { id: string; status: string }
+      | undefined;
     if (!existing) throw new ProjectLifecycleError("not_found", `project '${projectId}' not found.`);
     if (existing.status !== "closed") {
-      throw new ProjectLifecycleError("precondition_failed", "A project can only be archived after it is closed (ADR-0152) — close it with a closure type first.");
+      throw new ProjectLifecycleError(
+        "precondition_failed",
+        "A project can only be archived after it is closed (ADR-0152) — close it with a closure type first.",
+      );
     }
     db.run("UPDATE md_project SET status = 'archived' WHERE id = ?", [projectId]);
     appendAudit(db, { actor: opts.closedBy, action: "project_archived", target: projectId, now });

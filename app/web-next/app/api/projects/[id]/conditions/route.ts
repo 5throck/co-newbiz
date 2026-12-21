@@ -10,6 +10,7 @@ import {
   type ConditionStatus,
 } from "../../../../../../../db/repositories/condition-precedent.repository.ts";
 import { authenticate } from "../../../../../lib/auth.ts";
+import { resolveClientIdentity } from "../../../../../lib/client-identity.ts";
 import { badRequest, forbidden, notFound, ok } from "../../../../../lib/envelope.ts";
 import { visibleProject } from "../../../../../lib/project-visibility.ts";
 import { route } from "../../../../../lib/route.ts";
@@ -32,6 +33,7 @@ export const GET = route(async (request: Request, { params }: { params: Promise<
     projectId: id,
     action: "read",
     at: new Date().toISOString(),
+    ip: resolveClientIdentity(request).ip,
   });
   const status = new URL(request.url).searchParams.get("status");
   if (status !== null && !["open", "cleared", "withdrawn"].includes(status))

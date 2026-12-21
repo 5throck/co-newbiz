@@ -2975,6 +2975,16 @@
       "last_updated": "2026-12-21"
     },
     {
+      "id": "2026-12-21-auth-audit-findings-remediation-design",
+      "title": "auth audit findings remediation design",
+      "file": "docs/designs/2026-12-21-auth-audit-findings-remediation-design.md",
+      "status": "implemented",
+      "source": "manual",
+      "created": "2026-12-21",
+      "last_updated": "2026-12-21",
+      "review_notes": "DEC-20261221-02 design approval 2026-12-21; Row 2 security review PASS 2026-12-21; targeted tests pass"
+    },
+    {
       "id": "2026-12-21-localization-request-workflow-design",
       "title": "localization request workflow design",
       "file": "docs/designs/2026-12-21-localization-request-workflow-design.md",
@@ -3001,6 +3011,16 @@
       "source": "manual",
       "created": "2026-12-21",
       "last_updated": "2026-12-21"
+    },
+    {
+      "id": "2026-12-21-web-assessment-dev-findings-remediation-design",
+      "title": "web assessment dev findings remediation design",
+      "file": "docs/designs/2026-12-21-web-assessment-dev-findings-remediation-design.md",
+      "status": "implemented",
+      "source": "manual",
+      "created": "2026-12-21",
+      "last_updated": "2026-12-21",
+      "review_notes": "DEC-20261221-01 design approval 2026-12-21; independent security review PASS 2026-12-21; targeted 142 tests pass"
     },
     {
       "id": "2026-12-21-wiki-localized-captures-design",
