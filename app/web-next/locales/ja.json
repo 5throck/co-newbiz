@@ -6539,6 +6539,45 @@
         "track": "トラック",
         "gate": "ゲート",
         "project": "プロジェクト"
+      },
+      "nextAction": {
+        "recordArtifact": {
+          "verb": "記録",
+          "what": "{subject} を記録",
+          "why": "{stageId} {stageName} の完了に必要です ({done}/{total} 完了)",
+          "cta": "{buttonTarget} を開く"
+        },
+        "requestGateDecision": {
+          "what": "{subject} の決定を依頼",
+          "why": "{subject} のゲート決定がないと次の段階へ進みません",
+          "cta": "{subject} の決定を開く"
+        },
+        "advanceStage": {
+          "what": "{subject} の段階へ進む",
+          "why": "{stageId} {stageName} の完了条件をすべて満たしました",
+          "cta": "{buttonTarget} を開く"
+        },
+        "resolveHold": {
+          "what": "{subject} の保留を解消",
+          "why": "保留が解消されるまで進行が止まります",
+          "cta": "{subject} の保留を解消する"
+        }
+      },
+      "hold": {
+        "today": "本日保留",
+        "days": "{days}日目として保留"
+      },
+      "status": {
+        "terminated": "終了した案件です",
+        "noStage": "進める段階がありません",
+        "promotionSubject": "プロジェクトへ推進",
+        "promotionCta": "プロジェクトへ推進 (昇格)"
+      },
+      "factNote": {
+        "synergyUnconfirmed": "提案値・未確定",
+        "pending": "段階の進行後に決定",
+        "none": "決定なし",
+        "projectFallback": "推進プロジェクト"
       }
     },
     "inbox": {
@@ -14083,7 +14122,10 @@
         "lblCounterparty": "取引先 *",
         "lblCocClause": "CoC条項あり",
         "lblConcentration": "集中度（%）",
-        "lblEstExit": "推定離脱損失（×100M KRW）"
+        "lblEstExit": "推定離脱損失（×100M KRW）",
+        "pushFindingDescription": "[{direction}] {counterparty} — 支配権変更 (CoC) 条項: {clause}{concentration}{summary}",
+        "pushFindingConcentration": "、集中度 {pct}",
+        "pushFindingSummary": " — {summary}"
       },
       "share": {
         "created": "共有リンクを作成しました（閲覧は記録されます）",

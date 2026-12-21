@@ -163,13 +163,21 @@ function CocView() {
                               try {
                                 await api.post(`/api/projects/${encodeURIComponent(id)}/dd/findings`, {
                                   category: COC_CATEGORY,
-                                  description: `[${r.direction === "customer" ? "고객" : "공급"}] ${r.counterparty} — 지위 변동(CoC) 조항 ${r.coc_clause_present ? "있음" : "없음"}${
-                                    r.concentration_pct != null
-                                      ? `, 집중도 ${formatPct(r.concentration_pct, {
-                                          unit: "percent",
-                                        })}`
-                                      : ""
-                                  }${r.clause_summary ? ` — ${r.clause_summary}` : ""}`,
+                                  description: t("pushFindingDescription", {
+                                    direction:
+                                      r.direction === "customer" ? t("dirCustomer") : t("dirSupplier"),
+                                    counterparty: r.counterparty,
+                                    clause: r.coc_clause_present ? t("clausePresent") : t("clauseAbsent"),
+                                    concentration:
+                                      r.concentration_pct != null
+                                        ? t("pushFindingConcentration", {
+                                            pct: formatPct(r.concentration_pct, { unit: "percent" }),
+                                          })
+                                        : "",
+                                    summary: r.clause_summary
+                                      ? t("pushFindingSummary", { summary: r.clause_summary })
+                                      : "",
+                                  }),
                                   value_impact: r.est_exit_loss != null ? Math.round(r.est_exit_loss * 100) : null,
                                   evidence_ref: `customer-coc:${r.id}`,
                                 });

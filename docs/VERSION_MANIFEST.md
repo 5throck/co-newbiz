@@ -326,7 +326,7 @@
 | lint-server-boundary.ts | 1.1.0 | scripts/co-newbiz/lint-server-boundary.ts | fs, path |
 | llm-suites.ts | 1.0.1 | scripts/eval/llm-suites.ts | crypto, zod |
 | loader.ts | 1.0.0 | scripts/eval/loader.ts | fs, js-yaml, path, zod |
-| locale-coverage.ts | 1.0.0 | scripts/co-newbiz/locale-coverage.ts | bun:sqlite |
+| locale-coverage.ts | 1.1.0 | scripts/co-newbiz/locale-coverage.ts | bun:sqlite |
 | locale-debt-census.ts | 1.0.0 | scripts/co-newbiz/locale-debt-census.ts | fs, path |
 | locale-format-lint.ts | 1.0.0 | scripts/co-newbiz/locale-format-lint.ts | fs, path |
 | locale-jargon-lint.ts | 1.0.0 | scripts/co-newbiz/locale-jargon-lint.ts | fs, path |
@@ -447,7 +447,7 @@
 | watch-evaluate.ts | 1.0.0 | scripts/co-newbiz/jobs/watch-evaluate.ts | N/A |
 | watch-run.ts | 1.1.1 | scripts/co-newbiz/watch-run.ts | bun:sqlite, fs, path |
 | wiki-baseline.ts | 1.0.0 | scripts/co-newbiz/wiki-baseline.ts | fs, path |
-| wiki-drift-report.ts | 1.0.0 | scripts/co-newbiz/wiki-drift-report.ts | crypto, fs, path |
+| wiki-drift-report.ts | 1.1.0 | scripts/co-newbiz/wiki-drift-report.ts | crypto, fs, path |
 
 ---
 

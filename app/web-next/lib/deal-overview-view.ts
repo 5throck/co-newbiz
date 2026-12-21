@@ -32,47 +32,59 @@ export interface NextActionCopy {
   cta: string;
 }
 
-// INTERIM-WORDING: all strings in this function.
-export function nextActionCopy(a: NextAction): NextActionCopy {
+export function nextActionCopy(a: NextAction, locale = "ko"): NextActionCopy {
   const r = a.reason;
+  const t = (key: string, params: Record<string, string | number> = {}): string =>
+    catalogText(locale, `components.dealOverviewView.${key}`, params);
   switch (a.type) {
-    case "record_artifact":
+    case "record_artifact": {
+      const verb = t("nextAction.recordArtifact.verb");
       return {
-        what: a.subject.endsWith("기록") ? a.subject : `${a.subject} 기록`,
+        what: a.subject.endsWith(verb) ? a.subject : t("nextAction.recordArtifact.what", { subject: a.subject }),
         why:
           r.type === "artifact_missing"
-            ? `${r.stageId} ${r.stageName} 완료에 필요합니다 (${r.done}/${r.total} 완료)`
+            ? t("nextAction.recordArtifact.why", {
+                stageId: r.stageId,
+                stageName: r.stageName,
+                done: r.done,
+                total: r.total,
+              })
             : "",
-        cta: `${a.buttonTarget} 열기`,
+        cta: t("nextAction.recordArtifact.cta", { buttonTarget: a.buttonTarget }),
       };
+    }
     case "request_gate_decision":
       return {
-        what: `${a.subject} 결정 요청`,
-        why: `${a.subject} 게이트 결정이 있어야 다음 단계로 진행합니다`,
-        cta: `${a.subject} 결정 열기`,
+        what: t("nextAction.requestGateDecision.what", { subject: a.subject }),
+        why: t("nextAction.requestGateDecision.why", { subject: a.subject }),
+        cta: t("nextAction.requestGateDecision.cta", { subject: a.subject }),
       };
     case "await_countersign":
       // Resolved through the catalog (pages.dealOverview.awaitCountersign*) by the page.
       return { what: "", why: "", cta: "" };
     case "advance_stage":
       return {
-        what: `${a.subject} 단계로 진행`,
-        why: r.type === "stage_complete" ? `${r.stageId} ${r.stageName}의 완료 조건을 모두 채웠습니다` : "",
-        cta: `${a.buttonTarget} 열기`,
+        what: t("nextAction.advanceStage.what", { subject: a.subject }),
+        why:
+          r.type === "stage_complete"
+            ? t("nextAction.advanceStage.why", { stageId: r.stageId, stageName: r.stageName })
+            : "",
+        cta: t("nextAction.advanceStage.cta", { buttonTarget: a.buttonTarget }),
       };
     case "resolve_hold":
       return {
-        what: `${a.subject} 보류 해소`,
-        why: "보류가 해소될 때까지 진행이 멈춥니다",
-        cta: `${a.subject} 보류 해소하기`,
+        what: t("nextAction.resolveHold.what", { subject: a.subject }),
+        why: t("nextAction.resolveHold.why"),
+        cta: t("nextAction.resolveHold.cta", { subject: a.subject }),
       };
   }
 }
 
-// INTERIM-WORDING
-export function holdAgeText(ageDays: number | null): string | null {
+export function holdAgeText(ageDays: number | null, locale = "ko"): string | null {
   if (ageDays == null) return null;
-  return ageDays === 0 ? "오늘 보류됨" : `${ageDays}일째 보류`;
+  return ageDays === 0
+    ? catalogText(locale, "components.dealOverviewView.hold.today")
+    : catalogText(locale, "components.dealOverviewView.hold.days", { days: ageDays });
 }
 
 // INTERIM-WORDING
@@ -126,7 +138,7 @@ export function factView(f: KeyFact, stageName: (id: string) => string | null, l
         ...base,
         text: f.value.text,
         note: f.note,
-        linkText: f.key === "gate" && f.href ? "결정 화면 열기" : null,
+        linkText: f.key === "gate" && f.href ? dv("factValue.openDecision") : null,
       };
   }
 }

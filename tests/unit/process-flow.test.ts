@@ -8,6 +8,7 @@ import { test, expect, describe, beforeAll, afterAll } from "bun:test";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import * as yaml from "js-yaml";
+import { catalogText } from "../../app/web-next/lib/localization/prose.ts";
 
 const ROOT = join(import.meta.dirname, "..", "..");
 const SPEC_PATH = join(ROOT, "process", "flow.spec.yaml");
@@ -252,8 +253,12 @@ describe("process flow spec integrity (ADR-0074)", () => {
     const specStages = (spec as { stages: Array<Stage> }).stages;
     expect(specStages.length).toBe(12);
     for (const st of specStages) {
-      const row = src.match(new RegExp(`id: "${st.id}",\\s*sequence: [0-9]+,?\\s*name: "${st.name}"`));
+      const row = src.match(
+        new RegExp(`id: "${st.id}",\\s*sequence: [0-9]+,?\\s*name: catalogText\\("ko", "payload\\.stage_names\\.${st.id}"\\)`),
+      );
       expect(row).not.toBeNull();
+      expect(catalogText("ko", `payload.stage_names.${st.id}`)).toBe(st.name);
+      expect(src).toContain(`objective: catalogText("ko", "payload.stage_objectives.${st.id}")`);
       const block = src.slice(src.indexOf(`id: "${st.id}",`));
       const end = block.indexOf("},");
       const body = block.slice(0, end);

@@ -8,6 +8,8 @@
 // vocabulary (T-20261022-009); render sites resolve them with the ROOT translator.
 // `transition` stays out of the flow.spec gate record — it is an S12 review
 // pseudo-gate, not a flow.spec gate.
+import { catalogText } from "./localization/prose.ts";
+
 export { GATE_LABEL_KEY } from "./label-keys.ts";
 
 export type StageMetaId = "S1" | "S2" | "S3" | "S4" | "S5" | "S6" | "S7" | "S8" | "S9" | "S10" | "S11" | "S12";
@@ -28,8 +30,8 @@ export const STAGE_META: StageMeta[] = [
   {
     id: "S1",
     sequence: 1,
-    name: "시장분석",
-    objective: "어디에 기회가 있는가?",
+    name: catalogText("ko", "payload.stage_names.S1"),
+    objective: catalogText("ko", "payload.stage_objectives.S1"),
     applicableTracks: ["greenfield", "brownfield"],
     gateIds: ["screening"],
     onComplete: "S2",
@@ -37,8 +39,8 @@ export const STAGE_META: StageMeta[] = [
   {
     id: "S2",
     sequence: 2,
-    name: "기회 발굴",
-    objective: "무엇을 할 것인가?",
+    name: catalogText("ko", "payload.stage_names.S2"),
+    objective: catalogText("ko", "payload.stage_objectives.S2"),
     applicableTracks: ["greenfield", "brownfield"],
     gateIds: ["screening"],
     onComplete: "S3",
@@ -46,8 +48,8 @@ export const STAGE_META: StageMeta[] = [
   {
     id: "S3",
     sequence: 3,
-    name: "시너지·전략적 적합성",
-    objective: "우리가 해야 하는가?",
+    name: catalogText("ko", "payload.stage_names.S3"),
+    objective: catalogText("ko", "payload.stage_objectives.S3"),
     applicableTracks: ["greenfield", "brownfield"],
     gateIds: ["screening"],
     onComplete: "S4",
@@ -55,8 +57,8 @@ export const STAGE_META: StageMeta[] = [
   {
     id: "S4",
     sequence: 4,
-    name: "진출방식 결정",
-    objective: "어떻게 들어갈 것인가?",
+    name: catalogText("ko", "payload.stage_names.S4"),
+    objective: catalogText("ko", "payload.stage_objectives.S4"),
     applicableTracks: ["greenfield", "brownfield"],
     gateIds: ["screening", "pre_fs"],
     onComplete: "S5",
@@ -64,8 +66,8 @@ export const STAGE_META: StageMeta[] = [
   {
     id: "S5",
     sequence: 5,
-    name: "자체 진출",
-    objective: "스스로 진입할 수 있는가?",
+    name: catalogText("ko", "payload.stage_names.S5"),
+    objective: catalogText("ko", "payload.stage_objectives.S5"),
     applicableTracks: ["greenfield"],
     gateIds: ["pre_fs"],
     onComplete: "S6",
@@ -73,8 +75,8 @@ export const STAGE_META: StageMeta[] = [
   {
     id: "S6",
     sequence: 6,
-    name: "대상 후보 발굴",
-    objective: "누구와 결합할 것인가?",
+    name: catalogText("ko", "payload.stage_names.S6"),
+    objective: catalogText("ko", "payload.stage_objectives.S6"),
     applicableTracks: ["brownfield"],
     gateIds: ["pre_fs"],
     onComplete: "S7",
@@ -82,8 +84,8 @@ export const STAGE_META: StageMeta[] = [
   {
     id: "S7",
     sequence: 7,
-    name: "대상 선정",
-    objective: "어떤 대상이 유망한가?",
+    name: catalogText("ko", "payload.stage_names.S7"),
+    objective: catalogText("ko", "payload.stage_objectives.S7"),
     applicableTracks: ["brownfield"],
     gateIds: ["target_screening"],
     onComplete: "S8",
@@ -91,8 +93,8 @@ export const STAGE_META: StageMeta[] = [
   {
     id: "S8",
     sequence: 8,
-    name: "사업성 분석",
-    objective: "돈이 되는가?",
+    name: catalogText("ko", "payload.stage_names.S8"),
+    objective: catalogText("ko", "payload.stage_objectives.S8"),
     applicableTracks: ["greenfield", "brownfield"],
     gateIds: ["fs"],
     onComplete: "S9",
@@ -100,8 +102,8 @@ export const STAGE_META: StageMeta[] = [
   {
     id: "S9",
     sequence: 9,
-    name: "실사·검증",
-    objective: "사실인가? 위험은 무엇인가?",
+    name: catalogText("ko", "payload.stage_names.S9"),
+    objective: catalogText("ko", "payload.stage_objectives.S9"),
     applicableTracks: ["greenfield", "brownfield"],
     gateIds: ["dd"],
     onComplete: "S10",
@@ -109,8 +111,8 @@ export const STAGE_META: StageMeta[] = [
   {
     id: "S10",
     sequence: 10,
-    name: "투자구조 설계",
-    objective: "어떤 그릇으로, 어떤 자금으로 들어갈 것인가?",
+    name: catalogText("ko", "payload.stage_names.S10"),
+    objective: catalogText("ko", "payload.stage_objectives.S10"),
     applicableTracks: ["greenfield", "brownfield"],
     gateIds: [],
     onComplete: "S11",
@@ -118,8 +120,8 @@ export const STAGE_META: StageMeta[] = [
   {
     id: "S11",
     sequence: 11,
-    name: "투자심사·실행",
-    objective: "투자할 것인가?",
+    name: catalogText("ko", "payload.stage_names.S11"),
+    objective: catalogText("ko", "payload.stage_objectives.S11"),
     applicableTracks: ["greenfield", "brownfield"],
     gateIds: ["entity_ic", "group_ic"],
     onComplete: "S12",
@@ -127,8 +129,8 @@ export const STAGE_META: StageMeta[] = [
   {
     id: "S12",
     sequence: 12,
-    name: "사후 관리",
-    objective: "투자 후 사업이 궤도에 올랐는가?",
+    name: catalogText("ko", "payload.stage_names.S12"),
+    objective: catalogText("ko", "payload.stage_objectives.S12"),
     applicableTracks: ["greenfield", "brownfield"],
     gateIds: [],
     onComplete: "terminal",

@@ -10,7 +10,11 @@ export async function generateMetadata({ params }: { params: Promise<{ stage: st
   const id = upper.startsWith("S") ? upper : `S${upper}`;
   const meta = STAGE_META.find((s) => s.id === id);
   const t = await getTranslations("pages.titles");
-  return { title: meta ? `${meta.id} ${meta.name}` : t("dealStage") };
+  const tr = await getTranslations();
+  if (!meta) return { title: t("dealStage") };
+  const key = `payload.stage_names.${meta.id}`;
+  const name = tr(key);
+  return { title: `${meta.id} ${name !== key ? name : meta.name}` };
 }
 
 export default function StageLayout({ children }: { children: ReactNode }) {

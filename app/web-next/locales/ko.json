@@ -6539,6 +6539,45 @@
         "track": "트랙",
         "gate": "게이트",
         "project": "프로젝트"
+      },
+      "nextAction": {
+        "recordArtifact": {
+          "verb": "기록",
+          "what": "{subject} 기록",
+          "why": "{stageId} {stageName} 완료에 필요합니다 ({done}/{total} 완료)",
+          "cta": "{buttonTarget} 열기"
+        },
+        "requestGateDecision": {
+          "what": "{subject} 결정 요청",
+          "why": "{subject} 게이트 결정이 있어야 다음 단계로 진행합니다",
+          "cta": "{subject} 결정 열기"
+        },
+        "advanceStage": {
+          "what": "{subject} 단계로 진행",
+          "why": "{stageId} {stageName}의 완료 조건을 모두 채웠습니다",
+          "cta": "{buttonTarget} 열기"
+        },
+        "resolveHold": {
+          "what": "{subject} 보류 해소",
+          "why": "보류가 해소될 때까지 진행이 멈춥니다",
+          "cta": "{subject} 보류 해소하기"
+        }
+      },
+      "hold": {
+        "today": "오늘 보류됨",
+        "days": "{days}일째 보류"
+      },
+      "status": {
+        "terminated": "종료된 딜입니다",
+        "noStage": "진행할 단계가 없습니다",
+        "promotionSubject": "프로젝트로 추진",
+        "promotionCta": "프로젝트로 추진 (승격)"
+      },
+      "factNote": {
+        "synergyUnconfirmed": "추천값, 미확정",
+        "pending": "단계 진행 후 결정",
+        "none": "결정 없음",
+        "projectFallback": "추진 프로젝트"
       }
     },
     "inbox": {
@@ -14083,7 +14122,10 @@
         "lblCounterparty": "상대 *",
         "lblCocClause": "CoC 조항 있음",
         "lblConcentration": "집중도 (%)",
-        "lblEstExit": "추정 이탈 (억원)"
+        "lblEstExit": "추정 이탈 (억원)",
+        "pushFindingDescription": "[{direction}] {counterparty} — 지위 변동(CoC) 조항 {clause}{concentration}{summary}",
+        "pushFindingConcentration": ", 집중도 {pct}",
+        "pushFindingSummary": " — {summary}"
       },
       "share": {
         "created": "공유 링크가 생성되었습니다 (열람 시 기록됩니다)",
