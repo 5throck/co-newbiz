@@ -218,11 +218,11 @@ bun run <alias>                     # via package.json alias (preferred for CI)
 | `agent-verify.ts` | L0 | 1.0.3 | active | —| —| L0+L1 | —|
 | `analyze-git-history.ts` | L0 | 1.0.2 | active | —| —| L0+L1 | —|
 | `archive-memory.ts` | L0 | 1.3.0 | active | —| —| L0+L1 | —|
-| `audit.ts` | L0 | 2.81.0 | active | —| —| L0+L1 | —|
+| `audit.ts` | L0 | 2.82.0 | active | —| —| L0+L1 | —|
 | `cleanup-completed-md.ts` | L0 | 1.1.0 | active | —| —| L0+L1 | —|
 | `clear-pm-approval.ts` | L0 | 1.0.0 | active | —| —| L0+L1 | —|
 | `compile-tokens.ts` | L0 | 1.3.0 | active | —| —| L0+L1 | —|
-| `dev-sync.ts` | L0 | 1.67.2 | active | — | —| L0+L1 | —|
+| `dev-sync.ts` | L0 | 1.67.4 | active | — | —| L0+L1 | —|
 | `dispatch-parallel.ts` | L0 | 1.1.2 | active | —| —| L0+L1 | —|
 | `dispatch-serial.ts` | L0 | 1.2.0 | active | —| —| L0+L1 | —|
 | `dispatch.ts` | L0 | 1.2.0 | active | —| —| L0+L1 | —|
@@ -239,7 +239,7 @@ bun run <alias>                     # via package.json alias (preferred for CI)
 | `hooks/pre-commit.ts` | L0 | 1.16.0 | active | —| —| L0+L1 | —|
 | `hooks/pre-push.ts` | L0 | 1.10.0 | active | — | —| L0+L1 | —|
 | `lib/auth.ts` | L0 | 1.0.0 | active | —| —| L0+L1 | —|
-| `lib/encoding-utils.ts` | L0 | 1.4.0 | active | —| —| L0+L1 | —|
+| `lib/encoding-utils.ts` | L0 | 1.6.1 | active | —| —| L0+L1 | —|
 | `lib/error-handling.ts` | L0 | 1.4.0 | active | —| —| L0+L1 | —|
 | `lib/prerelease-evidence-gate.ts` | co-newbiz | 1.0.0 | active | 2026-12-10 | — | L3-only (project-local pure helper for deploy-web.ts: parseEvidenceFlag and checkPrereleaseEvidence wrap verifyEvidence from co-newbiz/prerelease-db-check.ts with a 24h max age; docker-free, never opens a DB; unit-pinned by tests/unit/deploy-web-prerelease-evidence.test.ts) | — |
 | `lib/language-guard.ts` | L0 | 1.1.0 | active | —| —| L0+L1 | —|
@@ -269,7 +269,7 @@ bun run <alias>                     # via package.json alias (preferred for CI)
 | `test-runner.ts` | L0 | 1.26.2 | active | 2026-10-08 | —| L0+L1 (`--parallel`, `--sequential`, `--concurrency <n>`, `--timeout <ms>`, `--allow-empty`) — v1.5.0: empty suites fail by default and scripts suite scans `scripts/tests/*.test.ts`; v1.6.0: bun test runs with `--timeout=30000` (per-test/hook default 5s flaked fresh-DB migration hooks on CI runners); scenarios suite runs sequentially, *.test.ts only (Wave C); v1.10.2: catch handlers narrowed from `:any` to unknown + `Number.isNaN` (lint hygiene, no behavior change); v1.11.0 (review 2026-11-04 H1): the `scripts` suite scans `scripts/tests/*.test.ts` again — a `test-*.ts` filter over top-level `scripts/` matched only the self-excluded runner, so `test:scripts` resolved 0 files and passed vacuously while the three real tests never ran in CI; scripts-only name special-case removed (uniform extension matching), dead `bun-script` exec mode removed (members are bun:test files, per-test budget restored), and an empty suite now hard-fails unless `--allow-empty` is passed; v1.12.0 (review F-36 / DEC-20261122-02): the permanently-empty `integration` suite definition is removed — tests/*.test.ts held zero files for its entire existence and survived only via `--allow-empty`, a configured gate that always passes; `runTests` no longer defaults and the CLI errors on a missing suite name; the `test:integration` alias is gone; the --allow-empty mechanism itself is untouched for the other suites; v1.13.0 (review F-33 / DEC-20261123-01): the `visual` suite joins the runner — `bun run test:visual` previously shelled `bun test tests/e2e-visual` directly with no kill budget and no per-file budgets (the CI kill shape matched the missing ceiling); the suite scans tests/e2e-visual/*.test.ts, runs sequential (each member boots its own Next server + browser against a scratch SQLite) and carries a FILE_TIME_BUDGETS row for stage-visual-smoke.test.ts (darwin first observation 66.6s wall / 37.6s test, 1 pass / 269 expects; suite 900s keeps >6x headroom over the ~2x-slower CI projection, per-test ceiling 900s matches the file's own beforeAll/test declarations) | —|
 | `translate-readme.ts` | L0 | 1.0.0 | active | —| —| L0+L1 | —|
 | `validate-agents.ts` | L0 | 1.4.2 | active | —| —| L0+L1 | —|
-| `validate-doc-folder.ts` | L0 | 1.9.0 | active | —| —| L0+L1 | —|
+| `validate-doc-folder.ts` | L0 | 1.11.0 | active | —| —| L0+L1 | —|
 | `validate-docs-links.ts` | L0 | 1.6.2 | active | —| —| L0+L1 | —|
 | `validate-md-language.ts` | L0 | 1.17.0 | active | —| —| L0+L1 | —|
 | `validate-model-registry.ts` | L0 | 2.5.2 | active | —| —| L0+L1 (v1.6.0 adds ADR-0183 D3 runtime catalog parity: agent-registry.generated.ts / pm-catalog.generated.ts cross-validated against agents/*.md frontmatter; targets self-skip where the web runtime is not delivered) | —|
@@ -313,7 +313,7 @@ bun run <alias>                     # via package.json alias (preferred for CI)
 | `tests/check-structure.test.ts` | co-newbiz | 1.1.1 | active | —| —| L3-only (project-local bun:test regression tests for handbook/check-structure.ts, fixtures mirror real production bugs) | —|
 | `tests/deploy-readme-patch.test.ts` | co-newbiz | 1.0.2 | active | —| —| L3-only (project-local bun:test unit tests for patchReadmePagesUrl() in handbook/deploy-handbook.ts) | —|
 | `resolve-variants.ts` | L0 | 1.0.3 | active | —| —| L0+L1 | —|
-| `validate-variant-readiness.ts` | L0 | 2.1.0 | active | —| —| L0+L1 | —|
+| `validate-variant-readiness.ts` | L0 | 3.0.1 | active | —| —| L0+L1 | —|
 | `validate-templates.ts` | L0 | 1.96.0 | active | — | —| L0+L1 | —|
 | `helpers/upgrade-versions.ts` | L0+L1 | 1.3.0 | active | —| —| L0+L1 | —|
 | `lib/propagation-map-schema.ts` | L0 | 1.3.0 | active | —| —| L0+L1 | —|
@@ -324,10 +324,10 @@ bun run <alias>                     # via package.json alias (preferred for CI)
 | `generate-version-manifest.ts` | L0 | 1.16.0 | active | — | —| L0+L1 | —|
 | `lib/platform-delivery.ts` | L0 | 1.0.0 | active | —| —| L0+L1 | —|
 | `lib/managed-block-parity.ts` | L0 | 1.2.0 | active | —| —| L0+L1 | —|
-| `lib/variant-overlay-guard.ts` | L0 | 1.0.0 | active | —| —| L0+L1 | —|
+| `lib/variant-overlay-guard.ts` | L0 | 1.0.1 | active | —| —| L0+L1 | —|
 | `lib/platform-mirror-freshness.ts` | L0 | 1.1.0 | active | — | —| L0+L1 | —|
 | `helpers/rollback-partial-project.ts` | L0 | 1.1.0 | active | —| —| L0+L1 | —|
-| `helpers/scaffold-markers.ts` | L0 | 1.10.8 | active | — | —| L0+L1 | —|
+| `helpers/scaffold-markers.ts` | L0 | 1.11.1 | active | — | —| L0+L1 | —|
 | `lint-instructions.ts` | L0 | 1.0.0 | active | — | —| L0+L1 | —|
 | `helpers/merge-state.ts` | L0 | 1.1.0 | active | — | —| L0+L1 | —|
 | `bootstrap-stages.ts` | L0 | 1.1.1 | active | —| —| L0+L1 | —|
@@ -338,7 +338,7 @@ bun run <alias>                     # via package.json alias (preferred for CI)
 | `validate-process.ts` | L0 | 1.0.0 | active | — | —| L0+L1 | —|
 | `validate-raci.ts` | L0 | 1.2.1 | active | — | —| L0+L1 | —|
 | `lib/dependency-guard.ts` | L0 | 1.0.2 | active | — | —| L0+L1 | —|
-| `lib/upgrade-policy.ts` | L0 | 1.66.0 | active | — | —| L0+L1 | —|
+| `lib/upgrade-policy.ts` | L0 | 1.68.1 | active | — | —| L0+L1 | —|
 | `helpers/golden-reference-loader.ts` | L0 | 1.1.0 | active | —| —| L0+L1 | —|
 | `helpers/mirror-hygiene.ts` | L0 | 1.0.0 | active | — | —| L0+L1 | —|
 | `helpers/registries/capability-registry.ts` | L0 | 1.1.0 | active | —| —| L0+L1 | —|
@@ -371,7 +371,7 @@ bun run <alias>                     # via package.json alias (preferred for CI)
 | `hooks/pm-dispatch-gate.ts` | L0 | 1.3.1 | active | — | —| L0+L1 | —|
 | `render-commands.ts` | L0+L1 | 1.1.0 | active | — | — | L0+L1 | — |
 | `helpers/variant-context.ts` | L0+L1 | 1.0.0 | active | — | — | L0+L1 | — |
-| `lib/platform-skeleton-merge.ts` | L0 | 1.2.1 | active | — | —| L0+L1 | —|
+| `lib/platform-skeleton-merge.ts` | L0 | 1.2.2 | active | — | —| L0+L1 | —|
 | `helpers/design-lint-roots.ts` | L0+L1 | 1.1.0 | active | — | — | L0+L1 | — |
 | `helpers/pre-commit-script-gate.ts` | L0 | 1.2.0 | active | — | —| L0+L1 | —|
 | `helpers/theme-token-policy.ts` | L0 | 1.0.0 | active | — | —| L0+L1 | —|
@@ -389,12 +389,12 @@ bun run <alias>                     # via package.json alias (preferred for CI)
 | `helpers/memory-union-verify.ts` | L0+L1 | 1.10.0 | active | — | —| L0+L1 | —|
 | `helpers/ticket-drift.ts` | L0+L1 | 1.3.2 | active | — | —| L0+L1 | —|
 | `hooks/delete-guard.ts` | L0 | 1.2.1 | active | — | —| L0+L1 | —|
-| `lib/external-deps.ts` | L0 | 1.7.0 | active | — | —| L0+L1 | —|
+| `lib/external-deps.ts` | L0 | 1.8.0 | active | — | —| L0+L1 | —|
 | `lib/fleet.ts` | L0 | 1.4.0 | active | — | —| L0+L1 | —|
 | `lib/git-aware-scan.ts` | L0 | 1.1.0 | active | — | —| L0+L1 | —|
 | `lib/trail-block-parity.ts` | L0 | 1.1.0 | active | — | —| L0+L1 | —|
 | `detect-backport.ts` | L0 | 1.0.1 | active | — | —| L0+L1 | —|
-| `generate-skill-lifecycle-records.ts` | L0 | 1.5.0 | active | — | —| L0+L1 | —|
+| `generate-skill-lifecycle-records.ts` | L0 | 1.5.1 | active | — | —| L0+L1 | —|
 | `lib/country-scoped-agents.ts` | L0 | 1.2.0 | active | — | —| L0+L1 | —|
 | `lib/git-env.ts` | L0 | 1.2.0 | active | — | —| L0+L1 | —|
 | `lib/hermetic-test-roots.ts` | L0 | 1.0.0 | active | — | —| L0+L1 | —|
@@ -405,7 +405,7 @@ bun run <alias>                     # via package.json alias (preferred for CI)
 | `lib/workspace-hygiene.ts` | L0 | 1.0.0 | active | — | —| L0+L1 | —|
 | `handbook/check-generated-content.ts` | L0 | 1.0.1 | active | — | — | common | — |
 | `helpers/adoption-provenance.ts` | L0+L1 | 1.0.0 | active | v1.0.0 (2026-11-20, T-20261120-001 — design docs/designs/2026-11-20-adoption-gaps-batch-design.md): source-variant adoption-residue detection for the re-base prune — loadAdoptionProvenance reads the adopt-project decisions file (.claude/adopt-project-decisions.json, the provenance carrier that survives the settling variant.json removal), isAdoptionIdentityFlipped gates on the variant.json identity, declaredSkillNames parses a variant template skill set, selectSourceVariantPruneCandidates applies the fail-safe six-way conjunction (never guesses — every filter independently blocks), listSkillDirNames resolves template/project skill sets; pure + fs-guarded, unit-pinned by tests/unit/adoption-provenance.test.ts | — | L0+L1 | — |
-| `helpers/delivery-riding.ts` | L0+L1 | 1.0.0 | active | v1.0.0 (2026-11-19, T-20261119-005 residual + T-20261119-009 — spec docs/designs/2026-11-19-delivery-riding-records-design.md): pure delivery-riding helpers consumed by upgrade-project v1.112.0 — isSubRegistryGoverned (scripts/<variant>/ sub-registry governance scope), variantSubRegistryRowFor (unique bare-basename variant-sub-registry row lookup; ambiguous and absent are fail-closed upstream), buildMainRegistryRow (8-column deck-precedent main-registry row synthesis, cell-sanitized), synchronizeRecordMetadata (surgical hand-authored record Version/Owner alignment with deterministic Status/Skill/Metadata insertion anchoring, CRLF-preserving), recordBumpPlan (R1 arm decision among noop / refresh-template / derive / derive-failed / metadata-align), loadSkillOwnerMap (workspace skill-owner-map loader; generate-skill-lifecycle-records' loadOwnerMap is module-private). Unit-pinned in tests/unit/delivery-riding.test.ts (30 cases incl. the verdict-contract pins) | —| L0+L1 | —|
+| `helpers/delivery-riding.ts` | L0+L1 | 1.0.1 | active | v1.0.0 (2026-11-19, T-20261119-005 residual + T-20261119-009 — spec docs/designs/2026-11-19-delivery-riding-records-design.md): pure delivery-riding helpers consumed by upgrade-project v1.112.0 — isSubRegistryGoverned (scripts/<variant>/ sub-registry governance scope), variantSubRegistryRowFor (unique bare-basename variant-sub-registry row lookup; ambiguous and absent are fail-closed upstream), buildMainRegistryRow (8-column deck-precedent main-registry row synthesis, cell-sanitized), synchronizeRecordMetadata (surgical hand-authored record Version/Owner alignment with deterministic Status/Skill/Metadata insertion anchoring, CRLF-preserving), recordBumpPlan (R1 arm decision among noop / refresh-template / derive / derive-failed / metadata-align), loadSkillOwnerMap (workspace skill-owner-map loader; generate-skill-lifecycle-records' loadOwnerMap is module-private). Unit-pinned in tests/unit/delivery-riding.test.ts (30 cases incl. the verdict-contract pins) | —| L0+L1 | —|
 | `lib/audit-fail-hint.ts` | L0 | 1.0.0 | active | v1.0.0 (2026-11-22, T-20261122-004 / U-20261122-010 — design docs/designs/2026-11-22-dev-sync-skill-graph-preconvergence-design.md D2): pure audit.ts FAIL-line parser for dev-sync step 3.9's failing-sub-check hint — stripAnsi (audit's colors are unconditional constants), parseAuditFailLines (stderr lines, `[FAIL] ` prefix — the stable FAIL channel by audit's construction; stdout's [PASS]/[WARN] rows are not failures), failSubCheckName (text before the first " — "/": " separator — presentation only, the full message is always printed alongside), formatSpecCheckHint (`- <name>` + indented full message per FAIL, cap 10 + `… +N more`). audit.ts's output contract is consumed as-is; if audit.ts ever changes its FAIL shape only this parser needs a follow-up. Side-effect-free, no fs/spawn; unit-pinned by tests/unit/audit-fail-hint.test.ts (delivered: imported by the L0+L1 dev-sync.ts, so the L1 mirror rides the same propagation path — one derivation, two callers) | —| L0+L1 | —|
 | `lib/extends-resolution.ts` | L0 | 1.0.0 | active | v1.0.0 (2026-11-28, U-20261128-003 — spec docs/designs/2026-11-28-sync-worktree-robustness-design.md §3): the shared canonical extends-pointer resolver for the ADR-0033 `extends: ../../../agents/<name>.md` convention. resolveExtendsTarget({stubPath, extendsRaw, projectRoot, maxAncestors?, templatesRootOverride?}) is pure (no I/O beyond existsSync) and resolves `../`-anchored pointers by stripping the `../` run and anchoring the remainder at the discovered workspace root (bounded-8 ancestor walk for templates/common/agents, duplicated from sync-agent-mirrors' discoverTemplatesRoot semantics — drift pinned by tests/unit/extends-resolution.test.ts), then falling back to the exact legacy file-dir-relative target, then the templates-convention path; non-`../` pointers keep the naive-first chain with no discovery for step 1. Returns {target, source, candidates, searchedAncestors} — call sites own the error/warn emission naming every candidate searched. Canonical wins over naive when both exist (the L0-roster intent, owner-approved 2026-11-28); identical bytes at depth 2, so canonical-layout mirrors are unchanged. Consumers: sync-agent-mirrors v1.4.0 (stub-body source), audit.ts v2.74.0 (checkVariantAgentSections, silent-skip → WARN), upgrade-project v1.127.0 (D9 stub-compose arm) | —| L0+L1 | —|
 | `lib/skill-frontmatter-merge.ts` | L0 | 1.0.0 | active | v1.0.0 (2026-11-28, T-20261128-004 — design docs/designs/2026-11-28-origin-l2-drift-design.md §3.1): the origin-L2 authority model as pure functions — compareVersions (numeric componentwise semver; the 1.10.0-vs-1.6.0 lexicographic trap is the T-004 bug class), mergeStaleFrontmatter (preserve variant frontmatter verbatim except stamp advance on strictly-numerically-newer + absent-key fill; protects scope/lang/lang_reason/owner/audit_exception), healSkillFile (common-authoritative body swap + body-embedded audit_exception line preservation + WS-05a legalization of the re-synced body — table rows carrying actionable L0-only tool references dropped, prose names neutralized; pinned by tests/unit/skill-frontmatter-merge.test.ts). Consumers: sync-skills-to-l2.ts v2.0.0 (heal apply lane) | —| L0+L1 | —|
@@ -425,6 +425,7 @@ bun run <alias>                     # via package.json alias (preferred for CI)
 | `handbook/migrate-sidebar-drawer.ts` | L0 | 1.0.0 | active | — | — | common | — |
 | `helpers/context-current-state.ts` | L0+L1 | 1.0.0 | active | v1.0.0 (2026-12-14, context-document current-state rule): pure detection of dated history masquerading as current-state prose in context documents — dated implementation logs, numbered Wave N markers, post-Wave notes, dated wave markers, and legacy multi-version footers (`previous:` chains or a `— description`); `wave systems` and number-free prose never match. Plus parseContextVersionFooter/bumpContextFooterVersion (accepts the legacy footer form, writes the single-line `*context.md version: X.Y*` form). Consumed by validate-templates.ts CN-01 (template tree), audit.ts (fleet projects, WARN), and promote-context-section.ts (footer bump). Unit-pinned by tests/unit/context-current-state.test.ts. | — | L0+L1 | — |
 | `tests/handbook-mobile-drawer.test.ts` | L0 | 1.2.1 | active | — | — | common | — |
+| `lib/ai-governance.ts` | L0 | 1.0.1 | active | v1.0.1 (2026-12-19): biome formatting only — no behavior change. Prior: v1.0.0 (2026-12-19, design docs/designs/2026-12-19-ai-governance-and-audit-design.md): schema-driven AI governance assessment parser/validator (schema SSOT enums/IDs/risk triggers; scope/subject/domain/control validation, evidence path/ref, template-only delegated_to_project, risk-tier derivation, freshness, high-risk human legal review; renderAssessmentSeed). | — | L0+L1 | — |
 
 ---
 
