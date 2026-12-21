@@ -7,13 +7,13 @@ source_verified_on: '2026-11-19'
 verified_on: '2026-12-21'
 verified_build: dev-7748
 translated_from_build: dev-7748
-translated_from_hash: 64bc85f80cf43856981fa1d336d148fe0f94e0c2627a7a84450416abacf6030e
+translated_from_hash: 7b1af8c4931f8534a8937f987a6d1adefea0c737c6b5bf667c179c99ab29b4e0
 translator: claude-sonnet-5-5 (AI draft)
 review_status: draft
 ---
 # 新規事業レビュー ユーザーガイド
 
-**目的:** 画面のどこで何を押すかを、ユーザーの旅の順序に沿って説明します。規程と手順の内容は `procedures/*.yaml` が基準で、このガイドは「どこを押して行うか」だけを扱います。役割中心の従来の説明は、[業務マニュアル](../../manuals/business-manual_ko.md)、[管理者マニュアル](../../manuals/admin-manual_ko.md)、[運用マニュアル](../../manuals/operations-manual_ko.md)にあります。
+**目的:** 画面のどこで何を押すかを、ユーザーの旅の順序に沿って説明します。規程と手順の内容は `procedures/*.yaml` が基準で、このガイドは「どこを押して行うか」だけを扱います。役割中心の従来の説明は、[業務マニュアル](../../manuals/business-manual_ja.md)、[管理者マニュアル](../../manuals/admin-manual_ja.md)、[運用マニュアル](../../manuals/operations-manual_ja.md)にあります。
 
 > [!NOTE]
 > このシステムは意思決定支援ツールです。ゲートの承認、投資決定、進出方式(トラック)の決定は、人だけが記録します。AIは草案と提案のみを作成します。ガイドの画面画像はすべて**デモデータ**で撮影しています。名前や数字は、お手元の画面とは異なります。
@@ -99,13 +99,13 @@ review_status: draft
 
 二つの道はS4で分かれ、S8で再び合流します。
 
-| | グリーンフィールド(自社進出) | ブラウンフィールド(結合進出) |
+| | グリーンフィールド(グリーンフィールド進出) | ブラウンフィールド(結合進出) |
 |---|---|---|
 | 意味 | 自社の能力で新たに立ち上げて進出する | 既存企業・資産と組み合わせて進出する |
 | 道 | S1~S4 → **S5** → S8~S12 | S1~S4 → **S6~S7** → S8~S12 |
 | S4で記録するもの | `トラック` をGreenfieldに(`ルート` は任意) | `トラック` をBrownfieldに + `ルート`(M&A、JVなど、必須) |
 | 使わないステップ | S6、S7 | S5 |
-| S5~S7で行うこと | 能力ギャップ、用地、許認可、インセンティブ | 候補群の基準、ロングリスト(`候補全体リスト`)、ショートリスト(`最終候補リスト`)、対象選定 |
+| S5~S7で行うこと | 能力ギャップ、用地、許認可、インセンティブ | 候補群の基準、ロングリスト(`候補全体リスト`)、ショートリスト(`最終候補一覧`)、対象選定 |
 | S8 事業性 | 対象は1つ(単一範囲) | 対象別の分析 + 人が対象を選定 |
 | S9 デューデリジェンス | 指定会社なし、プロジェクト基準 | 選定対象が基準 + M&A 6大検証、特殊トピック |
 | S10 投資構造 | `設立法人形態`、実行基準線、投資の分割実行 | `投資主体`、取引構造、`債務・借入` |
@@ -134,7 +134,7 @@ review_status: draft
 
 ### 2. グリーンフィールド
 
-[10 グリーンフィールドの旅](10-greenfield-journey.md) → [40 S5 自社進出](40-greenfield-s5-own-entry.md) → [41 S8 事業性分析](41-greenfield-s8-feasibility-analysis.md) → [42 S9 デューデリジェンス](42-greenfield-s9-dd.md) → [43 S10 実行基準線](43-greenfield-s10-execution-baseline.md) → [44 S11 設立実行](44-greenfield-s11-establishment-execution.md) → [45 S12 投資後管理](45-greenfield-s12-post-management.md)
+[10 グリーンフィールドの旅](10-greenfield-journey.md) → [40 S5 グリーンフィールド進出](40-greenfield-s5-own-entry.md) → [41 S8 事業性分析](41-greenfield-s8-feasibility-analysis.md) → [42 S9 デューデリジェンス](42-greenfield-s9-dd.md) → [43 S10 実行基準線](43-greenfield-s10-execution-baseline.md) → [44 S11 設立実行](44-greenfield-s11-establishment-execution.md) → [45 S12 投資後管理](45-greenfield-s12-post-management.md)
 
 ### 3. ブラウンフィールド
 
@@ -167,7 +167,17 @@ review_status: draft
 | プロジェクトリード | [23 共通 S4 進出方式の決定](23-common-s4-entry-route-decision.md)、その後は自分のトラックの旅 |
 | 投資委員会委員 | [02 役割と権限](02-roles-and-permissions.md)、[33 共通 S11 投資委員会と実行](33-common-s11-ic-and-execution.md) |
 | 閲覧者 | [01 はじめに](01-getting-started.md)、[34 共通 S12 投資後管理](34-common-s12-post-management.md) |
-| 運用者(管理者) | [70 管理画面ガイド](70-admin-screen-guide.md)、[管理者マニュアル](../../manuals/admin-manual_ko.md) |
+| 運用者(管理者) | [70 管理画面ガイド](70-admin-screen-guide.md)、[管理者マニュアル](../../manuals/admin-manual_ja.md) |
+
+## 研修で練習する
+
+専用トレーニングインスタンスでシナリオを適用し、実際の流れを練習します。
+
+- [95-training-getting-started](95-training-getting-started.md)
+- [96-training-practice-brownfield](96-training-practice-brownfield.md)
+- [97-training-practice-greenfield](97-training-practice-greenfield.md)
+- [98-training-exceptions](98-training-exceptions.md)
+- [99-training-setup](99-training-setup.md)
 
 ## 要点
 

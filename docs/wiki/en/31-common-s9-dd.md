@@ -25,7 +25,7 @@ review_status: draft
 
 **Who and when:** The analyst records judgements and findings; people decide exceptions (waivers) and the gate. This stage follows the `FS` gate, and the next gate is `DD` (due diligence).
 
-**Prerequisites:** ① Previous stage and gate: the S8 business case has been adopted and the `FS` gate is recorded. ② Required permissions: the analyst records judgements and findings; a person approves waivers and decides the `DD` gate. ③ What to prepare: for the demo, the S9 screen of the agenda item `S1-S12 데모 Brownfield 기회`.
+**Prerequisites:** ① Previous stage and gate: the S8 business case has been adopted and the `FS` gate is recorded. ② Required permissions: the analyst records judgements and findings; a person approves waivers and decides the `DD` gate. ③ What to prepare: for the demo, the S9 screen of the deal `S1-S12 데모 Brownfield 기회`.
 
 > [!NOTE]
 > **Tracks:** The screen is the same, but the scope of checks differs. Brown Field adds the six verifications an acquisition needs (antitrust, customer churn, incentives, workforce integration, certification transfer, local labor review) and the `M&A special topics` tab. Green Field centers on items about establishment, sites, and permits. For track-specific procedures, see [42-greenfield-s9-dd](42-greenfield-s9-dd.md) and [53-brownfield-s9-dd](53-brownfield-s9-dd.md).
@@ -35,7 +35,7 @@ review_status: draft
 
 ## Why this stage
 
-S9 takes the business case adopted in S8 and answers the question "Is it true? What are the risks?" with a checklist. If S8 checked whether the deal makes money, S9 confirms and records, item by item, the facts and risks underneath that conclusion. The analyst leaves judgements and findings on the screen, but approving a waiver and deciding the `DD` gate are human acts. The screen also carries the notice `Agent proposal is not approval — approval is a human act`. Think of the checklist as a health checkup before a deal: the judgements you record here support the investment structure and the IC package that follow. The results go into the `DD summary` in the S10 investment structure and the S11 IC package.
+S9 takes the business case adopted in S8 and answers the question "Is it true? What are the risks?" with a checklist. If S8 checked whether the deal makes money, S9 confirms and records, item by item, the facts and risks underneath that conclusion. The analyst leaves judgements and findings on the screen, but approving a waiver and deciding the `DD` gate are human acts. The screen also carries the notice `Agent proposal is not approval — approval is a human act`. Think of the checklist as a health checkup before a deal: the judgements you record here support the investment structure and the IC materials that follow. The results go into the `DD summary` in the S10 investment structure and the S11 IC materials.
 
 | | Green Field | Brown Field |
 |---|---|---|
@@ -54,7 +54,7 @@ By default, the DD scope is "the selected target"; also running DD on the other 
 
 ## Steps
 
-1. In the project list, click `Due diligence (S9)` or the number strip item `9 DD & verification`. The main title is `S9 DD & verification` and the subtitle is `DD checklist judgement` (some Green Field branches show `Plan verification — checklist judgement`). The tabs at the top are `Due-diligence workspace` and `Value chain linkage` (there is no More menu; the investigation screens open from the DD investigation tools below). At the right end of the tab row, the `Charter` and `Milestones` links that are common to every stage are always attached.
+1. In the project list, click `Due diligence (S9)` or the number strip item `9 DD & verification`. The main title is `S9 Due diligence & verification` and the subtitle is `DD checklist judgement` (some Green Field branches show `Plan verification — checklist judgement`). The tabs at the top are `Due-diligence workspace` and `Value chain linkage` (there is no More menu; the investigation screens open from the DD investigation tools below). At the right end of the tab row, the `Charter` and `Milestones` links that are common to every stage are always attached.
 2. Read the `Three-stage review` and the `DD target` line. The green badge `Judged · 0 required items unmet` is the completion condition. The notice `Agent proposal is not approval — approval is a human act` also appears.
 3. If this is your first time, click **Generate industry-specific suggestions** to have the AI propose items that fit this industry. Suggestions are drafts, and a person makes the judgement.
 4. Pick a domain tab (for example, `Commercial DD`) and narrow the list with `View`: `All`, `Only judgement-pending`, or `Only not-met`. The columns are `Item`, `Required`, `Judgement`, and `Record judgement`.
@@ -81,7 +81,7 @@ Green Field has no customer CoC or executive compensation in scope, so only two 
 
 When you open the `Risk heatmap` card, a `Awaiting assessment — what is recorded where` strip appears at the top of the screen. For each source (`DD findings & registered risks`, `Customer & supplier contract CoC`, `Incentive clawback`, `Covenant headroom`) it shows a `Floating N` or `No records` chip, `N records`, and a note on where records are kept or why there are none, so you can see first what is available to judge.
 
-Below it is the `Register risk item (description *)` form. Enter a description, `Value impact (KRW M, negative)`, and `Evidence reference`, then click **Register risk**. It is saved as a DD item (category `Risk`) and reflected together in the heatmap, the investigation log, and the IC package. The heatmap snapshot is attached automatically to the IC package and the quarterly monitoring brief, and the mitigation decision is up to a person.
+Below it is the `Register risk item (description *)` form. Enter a description, `Value impact (KRW M, negative)`, and `Evidence reference`, then click **Register risk**. It is saved as a DD item (category `Risk`) and reflected together in the heatmap, the investigation log, and the IC materials. The heatmap snapshot is attached automatically to the IC materials and the quarterly monitoring brief, and the mitigation decision is up to a person.
 
 | Screen area | What you see |
 |---|---|
@@ -89,7 +89,7 @@ Below it is the `Register risk item (description *)` form. Enter a description, 
 | Bottom `Register risk item (description *)` form | Input fields for the description, `Value impact (KRW M, negative)`, and `Evidence reference`, plus the **Register risk** button |
 
 <svg viewBox="0 0 860 70" width="100%" role="img" xmlns="http://www.w3.org/2000/svg">
-  <title>Risk heatmap: check what is awaiting judgement, register an item, and see it reflected in the investigation log and IC package</title>
+  <title>Risk heatmap: check what is awaiting judgement, register an item, and see it reflected in the investigation log and IC materials</title>
   <defs>
     <marker id="wiki-ah" markerWidth="7" markerHeight="7" refX="5.5" refY="3" orient="auto">
       <path d="M0,0 L6,3 L0,6 z" fill="var(--border)"></path>
@@ -102,13 +102,13 @@ Below it is the `Register risk item (description *)` form. Enter a description, 
   <text x="430" y="37.5" text-anchor="middle" font-size="13" fill="var(--fg)">Register risk item</text>
   <line x1="540" y1="33" x2="592" y2="33" stroke="var(--border)" stroke-width="1.2" marker-end="url(#wiki-ah)"></line>
   <rect x="600" y="18" width="220" height="30" rx="6" fill="none" stroke="var(--border)"></rect>
-  <text x="710" y="37.5" text-anchor="middle" font-size="13" fill="var(--fg)">Auto-reflected in log and IC package</text>
+  <text x="710" y="37.5" text-anchor="middle" font-size="13" fill="var(--fg)">Auto-reflected in log and IC materials</text>
 </svg>
 
 ## Check the result
 
 - The `Judged · 0 required items unmet` badge and the `This stage meets its completion requirements` line appear.
-- The value impact of the judgements is reflected in the `DD summary` of the S10 investment structure and the S11 IC package.
+- The value impact of the judgements is reflected in the `DD summary` of the S10 investment structure and the S11 IC materials.
 
 ## Common mistakes
 

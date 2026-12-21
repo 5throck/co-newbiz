@@ -61,10 +61,10 @@ When you go into a deal, `Current deal overview` is added to the left menu and a
 
 1. Press a deal name to open `Current deal overview`. From the left, there are `Current stage` (what it receives and hands off), `Next action`, `Completion criteria`, and on the right `Key facts`.
 2. Press numbers 1–12 in the number strip to move between stages. The green mark next to a stage name means the stage is finished; stages that are not used show a separate mark. The large title of a stage screen is always the same official stage name as the number strip (for example, `S10 Investment structure design`), and this screen's own name is in the subtitle below it. For the rest of the header order, see `Read the screen header` in [60-project-screen-guide](60-project-screen-guide.md). Opening S8–S12 from a deal address redirects you to the Project screen.
-3. The blue button on the `Next action` card (for example, **Open feasibility analysis (FS) decision →**) goes to the next gate decision screen. On this screen you only read. If an Entity or Group Investment Committee GO is waiting for a second review, the same card shows `Awaiting second reviewer confirmation` and an `Open second review` button ([33-common-s11-ic-and-execution](33-common-s11-ic-and-execution.md)).
+3. The blue button on the `Next action` card (for example, **Open feasibility analysis (FS) decision →**) goes to the next gate decision screen. On this screen you only read. If an Entity or Group Investment Committee GO is waiting for a second review, the same card shows `Waiting for a second reviewer` and an `Open second review` button ([33-common-s11-ic-and-execution](33-common-s11-ic-and-execution.md)).
 
 ![Deal overview and number strip](images/common-06-deal-overview.png)
-*Deal overview (Brown Field demo). 5 `Self-entry` is a stage that is not used because this deal is Brown Field.*
+*Deal overview (Brown Field demo). 5 `Greenfield entry` is a stage that is not used because this deal is Brown Field.*
 
 ## 3. Read the project stage strip (process)
 
@@ -97,7 +97,7 @@ This screen gathers the items you need to decide in one place.
 
 ### Screen where a person confirms an AI proposal
 
-A person views a decision proposal created by an agent (AI) on the `/proposals/{id}/confirm` screen. This screen shows one of these states: `Awaiting confirmation`, `Verified`, `Rejected`, `Expired` (confirmation deadline 72 hours), or `Superseded`, and at the bottom there are **Confirm decision** and **Reject**. When you confirm, the decision is recorded under your own account, the one currently logged in. An agent can only propose a decision.
+A person views a decision proposal created by an agent (AI) on the `/proposals/{id}/confirm` screen. This screen shows one of these states: `Awaiting confirmation`, `Confirmed`, `Rejected`, `Expired` (confirmation deadline 72 hours), or `Superseded`, and at the bottom there are **Confirm decision** and **Reject**. When you confirm, the decision is recorded under your own account, the one currently logged in. An agent can only propose a decision.
 
 > [!NOTE]
 > The demo has no open proposals, so there is no screenshot of this screen. The screen cannot be opened without creating a proposal.
@@ -147,7 +147,7 @@ For a hosted AI app, enter the connector address from `Connect an app` above (`h
 
 | Misunderstanding | Correct reading |
 |---|---|
-| Pressing a board card and expecting the S1–S4 screens | A promoted project card goes to the Project screen (S8 and later). Use the 5-step method in [01-getting-started](01-getting-started.md) |
+| Pressing a board card and expecting the S1–S4 screens | A promoted project card goes to the Project screen (S8 and later). Use the the step 5 method in [01-getting-started](01-getting-started.md) |
 | Trying to record a decision in the decision inbox | The inbox is view-only |
 | Looking for more settings under `/settings` | For now, `Connected apps` is the only settings screen |
 | Pasting a personal API token into a hosted AI app | A personal token is for an MCP server or script on your own computer |

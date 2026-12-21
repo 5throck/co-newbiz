@@ -2,6 +2,7 @@ import type { Database } from "bun:sqlite";
 import { canonicalJson, sha256Hex } from "../gate-canonical.ts";
 import { assessPlannedAccounts } from "./accounts.ts";
 import { getScenarioDef, scenarioPublic } from "./catalog.ts";
+import { expectedLocalizedRowCount } from "./localized-content.ts";
 import type { TrainingScenarioCatalogEntry } from "./catalog.ts";
 import { TrainingError } from "./errors.ts";
 import { TRAINING_MAX_LEARNERS, TRAINING_MIN_LEARNERS } from "./limits.ts";
@@ -107,6 +108,8 @@ export function computeTrainingPlan(db: Database, opts: PlanOptions): TrainingPl
     }
   }
 
+  const localizedRows = expectedLocalizedRowCount(def, learners);
+
   const basePlan = {
     scenario: scenarioPublic(def),
     scenario_id: def.id,
@@ -129,7 +132,7 @@ export function computeTrainingPlan(db: Database, opts: PlanOptions): TrainingPl
     },
     rows_by_table: rowsByTable,
     row_count_source: rowCountSource,
-    localized_rows: 0,
+    localized_rows: localizedRows,
     backup_required: true,
   };
 
@@ -162,7 +165,7 @@ export function computeTrainingPlan(db: Database, opts: PlanOptions): TrainingPl
     })),
     rows_by_table: rowsByTable,
     row_count_source: rowCountSource,
-    localized_rows: 0,
+    localized_rows: localizedRows,
     backup_required: true,
   };
   const planHash = sha256Hex(canonicalJson(hashPayload));

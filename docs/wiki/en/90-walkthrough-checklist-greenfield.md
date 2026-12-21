@@ -39,7 +39,7 @@ review_status: draft
 
 - [ ] S1 ([20-common-s1-market-analysis](20-common-s1-market-analysis.md)): In `Industries in analysis scope`, I opened one industry and read `Base market size (2026)` and `Data confidence grade`.
 - [ ] S2 ([21-common-s2-opportunity-discovery](21-common-s2-opportunity-discovery.md)): In the opportunity funnel, I read the `Attractiveness` and `Synergy` markers (`Proposed`/`Recommended (unconfirmed)`/`Confirmed`) and told them apart.
-- [ ] S3 ([22-common-s3-synergy-strategic-fit](22-common-s3-synergy-strategic-fit.md)): I toggled `This deal only`/`All` and opened `Group and affiliate profile`.
+- [ ] S3 ([22-common-s3-synergy-strategic-fit](22-common-s3-synergy-strategic-fit.md)): I toggled `This deal only`/`All` and opened `Group & affiliate profiles`.
 
 ## 2. The fork, S4 ([23-common-s4-entry-route-decision](23-common-s4-entry-route-decision.md))
 
@@ -81,7 +81,7 @@ review_status: draft
 
 ## 7. Investment review and establishment execution S11 ([33-common-s11-ic-and-execution](33-common-s11-ic-and-execution.md), [44-greenfield-s11-establishment-execution](44-greenfield-s11-establishment-execution.md))
 
-- [ ] I read the `IC package` and the `Overall grade` (`AI recommendation (not approval)`).
+- [ ] I read the `IC materials` and the `Overall grade` (`AI recommendation (not approval)`).
 - [ ] I confirmed the order `Entity Investment Committee` → `Group Investment Committee` and the `Decision history`.
 - [ ] I found how many steps of `Establishment execution — 5 steps` are done (for example, `5/5`).
 - [ ] I confirmed that only a person completes and resumes steps.

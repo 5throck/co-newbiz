@@ -10,8 +10,21 @@ import { ulid } from "../../../../db/lib/ulid.ts";
 import { hashPassword } from "../../../../scripts/lib/auth.ts";
 import { withSeedAuditContext } from "../../../../db/lib/seed-audit.ts";
 import { runBackup } from "../../../../scripts/co-newbiz/backup.ts";
-import { seedGreenfieldS1ToS12Demo, seedS1ToS12Demo } from "../../../../scripts/co-newbiz/seed-s1-s12-demo.ts";
-import { seedCommitteeTurnDemo } from "../../../../scripts/co-newbiz/seed-committee-turn-demo.ts";
+import {
+  seedGreenfieldS1ToS12Demo,
+  seedGreenfieldS1ToS12GateContract,
+  seedS1ToS12Demo,
+  seedS1ToS12GateContract,
+} from "../../../../scripts/co-newbiz/seed-s1-s12-demo.ts";
+import {
+  seedCommitteeTurnDemo,
+  seedGreenfieldCommitteeDemo,
+  seedProjectIcCommitteeDemo,
+} from "../../../../scripts/co-newbiz/seed-committee-turn-demo.ts";
+import {
+  seedTrainingExceptions,
+  verifyTrainingExceptions,
+} from "../../../../scripts/co-newbiz/seed-training-exceptions.ts";
 import { evaluateProcess } from "../process-flow.ts";
 import { generateTemporaryPassword } from "../temp-password.ts";
 import {
@@ -23,12 +36,12 @@ import {
 } from "./accounts.ts";
 import type { PlannedAccountCheck, PrecomputedCredential } from "./accounts.ts";
 import { computeTrainingPlan, scenarioDefinitionOrThrow } from "./plan.ts";
-import { scenarioDealCopies } from "./catalog.ts";
+import { runIdPrefix, scenarioDealCopies } from "./catalog.ts";
+import { seedTrainingLocalizedContent, verifyTrainingLocalizedContent } from "./localized-content.ts";
 import type { TrainingDealCopy, TrainingScenarioCatalogEntry } from "./catalog.ts";
 import { TrainingError } from "./errors.ts";
 import {
   ACCESS_TABLES,
-  copyRetainedLedgerRows,
   dropAllOwnershipTriggers,
   dropOwnershipTriggers,
   findProtectedTables,
@@ -110,6 +123,7 @@ function verifyScenario(
   def: TrainingScenarioCatalogEntry,
   checks: PlannedAccountCheck[],
   runId: string,
+  runSeq: number,
   locale: string,
   copies: TrainingDealCopy[],
 ): TrainingVerificationSummary {
@@ -199,6 +213,7 @@ function verifyScenario(
         "md_project",
         "project_member",
         "app_user_human_role",
+        "localized_content",
         ...(expectedGateCount > 0 ? ["gate_decision"] : []),
       ]
     : [
@@ -210,9 +225,35 @@ function verifyScenario(
         "route_decision",
         "business_case_model",
         "process_run",
+        "localized_content",
+        "kill_criteria_override",
+        "gate_decision_stale",
+        "condition_precedent",
+        "waiver",
+        "s1_evidence_review",
+        "proxy_chain",
+        "rag_assessment",
       ];
   for (const table of requiredTables) {
     if ((counts.byTable[table] ?? 0) === 0) issues.push(`ownership ledger lacks ${table} rows`);
+  }
+
+  const localized = verifyTrainingLocalizedContent(db, {
+    track: def.track,
+    checkpoint: def.checkpoint,
+    copies,
+  });
+  issues.push(...localized.issues);
+  if (localized.verifiedFields === 0) issues.push("no authored localized_content fields were verified");
+  if (def.mode === "showcase" && localized.verifiedFields < 12) {
+    issues.push(`authored localized_content fields ${localized.verifiedFields} (expected at least 12)`);
+  }
+  if (def.mode === "showcase") {
+    const exceptions = verifyTrainingExceptions(db, {
+      track: def.track,
+      prefix: `${runIdPrefix(def.track, runSeq)}-ex`,
+    });
+    issues.push(...exceptions.issues);
   }
 
   let accountsActive = 0;
@@ -312,13 +353,12 @@ interface ApplyInternalArgs {
   locale: string;
   backupRef: string | null;
   replacesRunId: string | null;
-  previousRunId: string | null;
   dbPath: string;
   auditAction: string;
 }
 
 async function applyInTransaction(db: Database, args: ApplyInternalArgs): Promise<TrainingApplyResult> {
-  const { def, plan, checks, credentials, actor, now, locale, backupRef, replacesRunId, previousRunId, dbPath } = args;
+  const { def, plan, checks, credentials, actor, now, locale, backupRef, replacesRunId, dbPath } = args;
   const existingActive = getActiveRun(db, def.id);
   if (existingActive && existingActive.id !== replacesRunId) {
     throw new TrainingError("scenario_already_active", 409, `Scenario '${def.id}' already has an active run.`, {
@@ -326,14 +366,15 @@ async function applyInTransaction(db: Database, args: ApplyInternalArgs): Promis
       run_seq: existingActive.run_seq,
     });
   }
-  const copies = scenarioDealCopies(def, plan.learners);
+  const runSeq = nextRunSeq(db);
+  const runPrefix = runIdPrefix(def.track, runSeq);
+  const copies = scenarioDealCopies(def, plan.learners, runSeq);
   const copyProjectIds = new Set(copies.map((c) => c.seed.projectId));
   const projectIdByLearner = new Map<number, string>();
   for (const copy of copies) {
     if (copy.learnerNo !== null) projectIdByLearner.set(copy.learnerNo, copy.seed.projectId);
   }
 
-  const runSeq = nextRunSeq(db);
   const runId = ulid();
   db.run(
     `INSERT INTO training_scenario_run
@@ -361,49 +402,6 @@ async function applyInTransaction(db: Database, args: ApplyInternalArgs): Promis
       now,
     ],
   );
-
-  // Re-apply reuse: copy still-existing retained ledger rows from the previous
-  // removed run into the new run and restore the tombstoned md_project carrier.
-  if (previousRunId) {
-    copyRetainedLedgerRows(db, previousRunId, runId, def.ledgerModuleId ?? def.id, now);
-    // Reactivate retained membership/insider rows before re-running the seed:
-    // the seed's INSERT OR IGNORE memberships and its project-lead write checks
-    // require the prior retained rows to be active again.
-    const priorAccess = db
-      .query(
-        `SELECT table_name, pk_json
-           FROM training_scenario_owned_row
-          WHERE run_id = ? AND disposition != 'deleted' AND table_name IN ('project_member', 'insider_list')`,
-      )
-      .all(previousRunId) as Array<{ table_name: string; pk_json: string }>;
-    for (const access of priorAccess) {
-      const pk = safeParsePk(access.pk_json);
-      const projectId = String(pk.project_id ?? "");
-      // Only reactivate retained access rows belonging to deal copies still in
-      // this run (e.g. re-applying with fewer learners leaves stale copy rows
-      // tombstoned and inactive).
-      if (!copyProjectIds.has(projectId)) continue;
-      if (access.table_name === "project_member") {
-        db.run("UPDATE project_member SET revoked_at = NULL WHERE project_id = ? AND user_id = ?", [
-          projectId,
-          String(pk.user_id ?? ""),
-        ]);
-      } else if (access.table_name === "insider_list") {
-        db.run("UPDATE insider_list SET removed_at = NULL WHERE project_id = ? AND user_id = ?", [
-          projectId,
-          String(pk.user_id ?? ""),
-        ]);
-      }
-    }
-  }
-  for (const projectId of copyProjectIds) {
-    db.run(
-      `UPDATE md_project
-          SET deleted_at = NULL, deleted_by = NULL, delete_reason = NULL
-        WHERE id = ? AND deleted_at IS NOT NULL`,
-      [projectId],
-    );
-  }
 
   let accountsCreated = 0;
   let accountsReset = 0;
@@ -472,7 +470,7 @@ async function applyInTransaction(db: Database, args: ApplyInternalArgs): Promis
       for (const copy of copies) {
         const seedOpts = {
           humanDecisions: true,
-          gateDecisions: true,
+          gateDecisions: false,
           subTrackDd: true,
           ...(copy.idPrefix ? { idPrefix: copy.idPrefix } : {}),
           ...(seedCheckpoint ? { checkpoint: seedCheckpoint } : {}),
@@ -482,15 +480,48 @@ async function applyInTransaction(db: Database, args: ApplyInternalArgs): Promis
           if (seeded.opportunityId !== copy.seed.opportunityId || seeded.projectId !== copy.seed.projectId) {
             throw new Error("brownfield seed returned unexpected entity ids");
           }
-          if (def.committeeDemo) {
-            await seedCommitteeTurnDemo(dbPath, { opportunityId: copy.seed.opportunityId });
+          if (def.mode === "showcase") {
+            if (def.committeeDemo) {
+              await seedCommitteeTurnDemo(dbPath, { opportunityId: copy.seed.opportunityId });
+            }
+            await seedProjectIcCommitteeDemo(dbPath, { projectId: copy.seed.projectId, track: "brownfield" });
           }
+          seedS1ToS12GateContract(dbPath, {
+            ...(copy.idPrefix ? { idPrefix: copy.idPrefix } : {}),
+            ...(seedCheckpoint ? { checkpoint: seedCheckpoint } : {}),
+          });
         } else {
           const seeded = await seedGreenfieldS1ToS12Demo(dbPath, seedOpts);
           if (seeded.opportunityId !== copy.seed.opportunityId || seeded.projectId !== copy.seed.projectId) {
             throw new Error("greenfield seed returned unexpected entity ids");
           }
+          if (def.mode === "showcase") {
+            await seedGreenfieldCommitteeDemo(dbPath, {
+              opportunityId: copy.seed.opportunityId,
+              projectId: copy.seed.projectId,
+            });
+          }
+          seedGreenfieldS1ToS12GateContract(dbPath, {
+            ...(copy.idPrefix ? { idPrefix: copy.idPrefix } : {}),
+            ...(seedCheckpoint ? { checkpoint: seedCheckpoint } : {}),
+          });
         }
+        seedTrainingLocalizedContent(db, {
+          track: def.track,
+          checkpoint: def.checkpoint,
+          prefix: copy.idPrefix as string,
+          seed: copy.seed,
+          now,
+        });
+      }
+      if (def.mode === "showcase") {
+        seedTrainingExceptions(db, {
+          track: def.track,
+          prefix: `${runPrefix}-ex`,
+          locale,
+          actor,
+          now,
+        });
       }
     });
 
@@ -502,18 +533,21 @@ async function applyInTransaction(db: Database, args: ApplyInternalArgs): Promis
       actor,
       now,
       projectIdByLearner,
+      copyProjectIds: [...copyProjectIds],
+      sharedProjectId: copies[0]?.seed.projectId ?? def.seed.projectId,
     });
     dropOwnershipTriggers(db, installed);
     installed = [];
 
-    const verification = verifyScenario(db, def, checks, runId, locale, copies);
+    const verification = verifyScenario(db, def, checks, runId, runSeq, locale, copies);
     const counts = ledgerCounts(db, runId);
+    const localizedRows = counts.byTable.localized_content ?? 0;
     const countsJson = JSON.stringify({
       rows_by_table: counts.byTable,
       rows_total: counts.total,
       accounts_created: accountsCreated,
       accounts_reset: accountsReset,
-      localized_rows: 0,
+      localized_rows: localizedRows,
     });
     db.run("UPDATE training_scenario_run SET counts_json = ?, updated_at = ? WHERE id = ?", [countsJson, now, runId]);
     appendAudit(db, {
@@ -551,7 +585,7 @@ async function applyInTransaction(db: Database, args: ApplyInternalArgs): Promis
         rows_total: counts.total,
         accounts_created: accountsCreated,
         accounts_reset: accountsReset,
-        localized_rows: 0,
+        localized_rows: localizedRows,
       },
       accounts: checks.map((c) => ({
         user_id: c.user_id,
@@ -645,7 +679,6 @@ export async function applyTrainingScenario(opts: ApplyTrainingScenarioOptions):
       locale: plan.locale,
       backupRef,
       replacesRunId: prevRemoved?.id ?? null,
-      previousRunId: prevRemoved?.id ?? null,
       dbPath,
       auditAction: "training.scenario.apply",
     });
@@ -1218,7 +1251,6 @@ export async function resetTrainingScenario(opts: ResetTrainingScenarioOptions):
       locale: plan.locale,
       backupRef,
       replacesRunId: fresh.id,
-      previousRunId: fresh.id,
       dbPath,
       auditAction: "training.scenario.reset",
     });

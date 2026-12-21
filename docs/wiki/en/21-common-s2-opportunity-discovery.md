@@ -24,7 +24,7 @@ review_status: draft
 
 **Who and when:** Analyst. An S1 report must exist for an opportunity to link to an industry.
 
-**Prerequisites:** ① Preceding stage: the report from S1 market analysis. ② Required permission: project member or above. ③ What to prepare: the demo agenda item `S1-S12 데모 Brownfield 기회`.
+**Prerequisites:** ① Preceding stage: the report from S1 market analysis. ② Required permission: project member or above. ③ What to prepare: the demo deal `S1-S12 데모 Brownfield 기회`.
 
 > [!NOTE]
 > **Track:** Green Field and Brown Field use the same screen.
@@ -47,7 +47,7 @@ S2 answers the second question, "What will we do?" On the map that S1 drew, you 
 
 ## Steps
 
-1. In the numbered strip, click `2 Opportunity discovery` (question: "What will we do?"). If you arrive at the address `/opportunities` without opening an agenda item, the `Review / select agenda` card appears first. The button at the upper right is `Register a new opportunity`.
+1. In the numbered strip, click `2 Opportunity discovery` (question: "What will we do?"). If you arrive at the address `/opportunities` without opening an deal, the `Review / select agenda` card appears first. The button at the upper right is `Register a new opportunity`.
 2. At the top, in the `Three-stage review`, first read the counts for `Verified`, `Could not verify`, and `Judgement needed`. Use `Expand` to open the detail.
 3. Look at the current distribution in the funnel counts `All`, `Discovered`, `Assessed`, `Shortlisted`, and `Excluded`.
 4. Choose an industry in `Analyzed industries — pick one to discover opportunities`. For each industry, the CAGR and the `Gap` versus the S1 external forecast are shown.
@@ -55,7 +55,7 @@ S2 answers the second question, "What will we do?" On the map that S1 drew, you 
 6. Read the table columns. `Status` is `Discovered`, `Assessed`, `Shortlisted`, or `Excluded`, and the `Proposed`, `Recommended (unconfirmed)`, and `Confirmed` markers appear under `Attractiveness` and `Synergy`. Only `Confirmed` is a value a person has confirmed.
 7. Register a new opportunity by clicking `+ Register opportunity` or `Register opportunity directly` at the bottom.
 8. Click **Assess attractiveness** on an opportunity row to open the opportunity detail screen and enter the scores. The only way an opportunity moves from `Discovered` to `Assessed` is the attractiveness assessment on this detail screen. The list has no shortcut button that changes the status. Entering factors and the `Business model review` are also done on the detail screen. **Delete** cannot be undone, and an opportunity that has been promoted to a project is not deleted.
-9. To hand the agenda item on, click **Proceed to S3** on the row of an opportunity whose assessment is finished (there is also `To S3: <agenda name>` at the top of the screen). Changing the status to `Shortlisted` is done not in S2 but in the `Decision-making` tab of S3 ([22-common-s3-synergy-strategic-fit](22-common-s3-synergy-strategic-fit.md)).
+9. To hand the deal on, click **Proceed to S3** on the row of an opportunity whose assessment is finished (there is also `To S3: <agenda name>` at the top of the screen). Changing the status to `Shortlisted` is done not in S2 but in the `Decision-making` tab of S3 ([22-common-s3-synergy-strategic-fit](22-common-s3-synergy-strategic-fit.md)).
 
 > [!NOTE]
 > **Regions and countries from the linked S1 (implemented).** The regions in the target scope are based on the regional axis adopted by the linked S1 version, and only countries with country data stored in that version appear as choices. Each country value is shown together with whether it is a value the source stated or one we derived, plus the source and year. If there is no stored country data, no country choices appear, and region-level behavior stays as before. Basis: ADR-0217; design `docs/designs/2026-12-14-s1-single-source-pinning-design.md`.

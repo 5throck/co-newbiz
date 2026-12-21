@@ -56,7 +56,7 @@ S3 answers the third question, "Should we do this?" It works like a jigsaw puzzl
 4. To start an analysis, click **Start analysis for this deal** (or `+ New analysis`, `New synergy evaluation input`). You choose the analysis target yourself on the next screen; nothing is submitted automatically.
 5. Open a completed analysis and read the priority synergy areas and the evidence. When you link an opportunity and complete the analysis, a `synergy_score` recommendation is recorded on that opportunity.
 6. A person confirms the synergy value. It shows as `Confirmed` in S2 and S4 only after the project lead confirms it.
-7. To move the opportunity to `Screened`, confirm the synergy score on the `Decision-making` tab, write the rationale, and click **Select this opportunity**. This button requires analyst permission, and the opportunity must already be in `Evaluating` status in S2. Confirming the score alone does not change the opportunity to `Screened`.
+7. To move the opportunity to `Shortlisted`, confirm the synergy score on the `Decision-making` tab, write the rationale, and click **Select this opportunity**. This button requires analyst permission, and the opportunity must already be in `Assessed` status in S2. Confirming the score alone does not change the opportunity to `Shortlisted`.
 8. On the score breakdown tab, read the `Required capability fit` factor. This factor is calculated when the analysis runs. If the required capabilities were judged after the analysis, the factor is not reflected, so a notice appears with a **Recalculate with the current framework** button. Clicking it adds a new version, and if the score changes, any confirmation a person already made becomes invalid and must be redone.
 
 ![Our company (subsidiary) profile](images/s3-02-our-company.png)
@@ -95,7 +95,7 @@ To finish S3, there must be at least one `Required capability list` with sources
 | Mistaking the list you see under `All` for this deal's analyses | Switch to `This deal only` to check |
 | Reading a synergy recommendation as a confirmed value | Only the `Confirmed` label marks a confirmed value |
 | Assuming the agent that found the synergy also set the score | Finding, quantifying, and challenging are separate, and a person confirms |
-| Assuming the opportunity became `Screened` because you confirmed the score | Confirmation and selection are separate. The opportunity becomes `Screened` only when you click **Select this opportunity** |
+| Assuming the opportunity became `Shortlisted` because you confirmed the score | Confirmation and selection are separate. The opportunity becomes `Shortlisted` only when you click **Select this opportunity** |
 
 ## Known discrepancies
 
@@ -111,7 +111,7 @@ In S3 of `S1-S12 데모 Brownfield 기회`, switch between `This deal only` and 
 - The synergy value is recorded as a recommendation and shows as `Confirmed` only after the project lead confirms it.
 - The result appears in the `Synergy` column of the S2 table and in the signals of the S4 `Route recommendation` card.
 - Human-confirmation checks in the `Three-stage review` are saved the moment you click them.
-- After confirming the score, you must click **Select this opportunity** for the opportunity to become `Screened` and move on to S4.
+- After confirming the score, you must click **Select this opportunity** for the opportunity to become `Shortlisted` and move on to S4.
 - `market-intelligence-agent` finds the synergy, `financial-analyst` quantifies it, and `risk-officer` challenges it. The track owner manages the required capability list.
 
 Previous: [21-common-s2-opportunity-discovery](21-common-s2-opportunity-discovery.md) | Next: [23-common-s4-entry-route-decision](23-common-s4-entry-route-decision.md)

@@ -87,7 +87,7 @@ review_status: draft
 - [ ] ステップの完了と再開は人のみが行うことを確認した。
 - [ ] GOを記録するときに`このゲートの状態`を読んで項目ごとの理由を書くこと、および法人・グループのGOは別のレビュー担当者による第二レビューがあってはじめて効力が生じることを説明できる。
 
-## 8. 事後管理 S12([34-common-s12-post-management](34-common-s12-post-management.md)、[45-greenfield-s12-post-management](45-greenfield-s12-post-management.md))
+## 8. 投資後管理 S12([34-common-s12-post-management](34-common-s12-post-management.md)、[45-greenfield-s12-post-management](45-greenfield-s12-post-management.md))
 
 - [ ] 四半期ごとの`スコアカード推移`で、`目標達成`、`乖離`、`根拠不足`の件数を読んだ。
 - [ ] `実行基準線との差異`を見つけた。

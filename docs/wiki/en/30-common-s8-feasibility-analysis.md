@@ -12,10 +12,10 @@ personas:
 - P2
 route: /projects/{id}/business-case
 source_verified_on: '2026-11-19'
-verified_on: '2026-12-21'
+verified_on: '2026-12-22'
 verified_build: dev-7748
 translated_from_build: dev-7748
-translated_from_hash: 397d2b8fdf5e3c2563b476aaa63b8254d209bb0d80f7976f3a13f650fa4ed922
+translated_from_hash: 0f4dbed1c2b058e0f7a25b5ed492569da4a4226969807febda1f29b2bd541d52
 translator: claude-sonnet-5-5 (AI draft)
 review_status: draft
 ---
@@ -23,9 +23,9 @@ review_status: draft
 
 **Purpose:** See whether the business pays off ("Will it make money?") through net present value (NPV) and internal rate of return (IRR) by scenario, set the discount rate (WACC), and have a person record which business case is adopted.
 
-**Who and when:** Analysts produce the numbers, and the project lead records the adoption and the decision. This stage follows the `Pre-FS` gate (Green Field) or the `Target selection` gate (Brown Field), and the next gate is `FS` (feasibility analysis).
+**Who and when:** Analysts produce the numbers, and the project lead records the adoption and the decision. This stage follows the `Pre-FS` gate (Green Field) or the `Target Screening` gate (Brown Field), and the next gate is `FS` (feasibility analysis).
 
-**Prerequisites:** ① Previous stage and gate: for Green Field it is `Pre-FS`, and for Brown Field it is `Target selection`. ② Required permissions: numbers and analysis are for analysts; adoption and recording the gate decision are done by a person (the project lead). ③ What to have ready: a deal promoted to a Project (from S8 on it is a "Project"). For Brown Field, the targets on the Final Candidate List are what gets analyzed.
+**Prerequisites:** ① Previous stage and gate: for Green Field it is `Pre-FS`, and for Brown Field it is `Target Screening`. ② Required permissions: numbers and analysis are for analysts; adoption and recording the gate decision are done by a person (the project lead). ③ What to have ready: a deal promoted to a Project (from S8 on it is a "Project"). For Brown Field, the targets on the Final Candidate List are what gets analyzed.
 
 > [!NOTE]
 > **Track:** The screens and gates are the same, but the analysis subject differs. Green Field has one subject (a single scope). Brown Field analyzes each target on the short list, and then a person picks one. For the track-specific procedures, see [Green Field S8 business feasibility analysis](41-greenfield-s8-feasibility-analysis.md) and [Brown Field S8 business feasibility analysis](52-brownfield-s8-feasibility-analysis.md).
@@ -35,7 +35,7 @@ review_status: draft
 
 ## Why this stage
 
-S8 is the stage where the two paths merge and answer the question "Will it make money?" The earlier stages worked differently. Green Field builds a business case from the S5 entry strategy, and Brown Field builds and compares a valuation for each target on the Final Candidate List narrowed down in S6–S7. From this stage on, though, the procedure becomes one again. Whatever you build new and whoever you combine with, the ledger that checks whether it pays off has to be one book. On screen the engine calculates the numbers, but adoption is a human act, and the NPV of the adopted case is quoted as-is in the S11 IC package, so the judgment made in this stage shapes the investment committee review that follows.
+S8 is the stage where the two paths merge and answer the question "Will it make money?" The earlier stages worked differently. Green Field builds a business case from the S5 entry strategy, and Brown Field builds and compares a valuation for each target on the Final Candidate List narrowed down in S6–S7. From this stage on, though, the procedure becomes one again. Whatever you build new and whoever you combine with, the ledger that checks whether it pays off has to be one book. On screen the engine calculates the numbers, but adoption is a human act, and the NPV of the adopted case is quoted as-is in the S11 IC materials, so the judgment made in this stage shapes the investment committee review that follows.
 
 | | Green Field | Brown Field |
 |---|---|---|
@@ -46,7 +46,7 @@ S8 is the stage where the two paths merge and answer the question "Will it make 
 | Guide | [Green Field S8 business feasibility analysis](41-greenfield-s8-feasibility-analysis.md) | [Brown Field S8 business feasibility analysis](52-brownfield-s8-feasibility-analysis.md) |
 
 ![Business feasibility overview tab, Brown Field](images/s8-01-business-case.png)
-*The S8 `Overview` tab (Brown Field demo). The top tabs include `Target comparison and selection`. In `Process status` below, S5 `Own entry` is `Not applicable` because Brown Field doesn't use it.*
+*The S8 `Overview` tab (Brown Field demo). The top tabs include `Target comparison and selection`. In `Process status` below, S5 `Greenfield entry` is `Not applicable` because Brown Field doesn't use it.*
 
 ![Business feasibility overview tab, Green Field](images/s8-gf-01-business-case.png)
 *The `Overview` tab of the Green Field demo. The top tabs have no `Target comparison and selection`, and there is a single subject. In `Process status`, S6 and S7 are `Not applicable`.*
@@ -86,11 +86,11 @@ The tab row of the S8 screen has two layers. The top row holds the main branches
 ## Steps
 
 1. From the board's `Shortcuts`, click `Business case (S8)` on the project's row in `Project list`, or inside the project click the number strip `8 Business feasibility analysis`. Either way, the `Overview` tab opens first (title `Project overview — {project name}`). Read `Charter summary` and `Process status`, and then open the other tabs. On the other tabs, the large title is the stage name `S8 Business feasibility analysis`, and the name of the screen appears below it as a subtitle (Green Field: `Market-based valuation`; Brown Field: `Dual-perspective valuation comparison`). The question is "Will it make money?"
-2. When you open an S8 tab such as `Business goals`, there is a guide line at the top and `Three-stage review` (`Verified`, `Could not verify`, `Needs judgment`). Read it first.
+2. When you open an S8 tab such as `Business goals`, there is a guide line at the top and `Three-stage review` (`Verified`, `Could not verify`, `Judgement needed`). Read it first.
 3. Set the business goals in the `Business goals` tab. If there are no goals, a `No goals set` warning line appears with a **Set goals** (or **Go to business goals**) button. Scenario comparison continues even without goals. Whether a goal is attained is judged by the per-scenario median (`NPV p50`) of the **adopted case**, and until a case is adopted it is judged against the Base case. The attainment verdict in the adoption window and the S8 summary use the same standard.
 4. Clicking `Financial feasibility` brings up the second row below. In its `Scenario comparison` sub-tab, read `Base`, `Upside`, and `Downside`. The same scenario is evaluated from two perspectives, `Market basis (first-pass judgement)` and `Past-based (comparison evidence)`, and shown side by side. The columns are `NPV p05`, `NPV p50`, `NPV p95`, `IRR (%)`, `p50 difference`, and `Paper DCF p50`. The p50 cell also shows `Deterministic NPV` when one is recorded. It comes from confirmed cash flows and differs from the probabilistic p50. If the case list is empty, an auto-generation guide appears. Also read the small print below the table: `Band reflects revenue-growth uncertainty only; capex/opex/WACC held constant.` The width from `NPV p05` to `p95` captures only the swings in revenue growth. It doesn't capture the swings when capex, opex, or WACC vary. If a run varied other factors too, the factors reflected are listed, as in `Uncertainty reflected in the confidence band: …. Held constant: ….`
 5. To regenerate the numbers, click the generate button in the `Explanation, generation, recommendation` sub-tab (Green Field: `Auto-generation (market basis × 3 scenarios)`; Brown Field: `Dual-perspective auto-generation (market + past basis × 3 scenarios)`). Generation runs on the server, so it continues even if you refresh or leave the screen. To read progress, see `Following generation progress and resuming` below.
-6. In the `WACC` sub-tab under `Financial feasibility`, read `Current confirmed value` (WACC, `Hurdle IRR`, `WACC applies to`) and treat `WACC reference` only as a suggestion. When you set the values, fill them in with a button such as `Apply all to CAPM breakdown`, and then a person confirms. The screen also says `Suggestion — a person confirms`. All three of `WACC applies to`, `WACC`, and `Hurdle IRR` must be entered by a person to count as confirmed (for Brown Field per-target sessions, the applying entity must be that target). Until all three are confirmed, the S8 result, the IC package, and the brief carry a `Provisional discount rate` badge and `Remaining items` (`WACC applies to`, `WACC`, `Hurdle IRR`), and a `Confirm the discount rate` link appears. In this state, S8 can't be completed and an `FS` GO can't be recorded (`GO is blocked: the discount rate is not confirmed`, with no way to waive it). If the warning `The WACC is at or above the hurdle IRR; check the two rates.` appears, review the two rates again.
+6. In the `WACC` sub-tab under `Financial feasibility`, read `Current confirmed value` (WACC, `Hurdle IRR`, `WACC applies to`) and treat `WACC reference` only as a suggestion. When you set the values, fill them in with a button such as `Apply all to CAPM breakdown`, and then a person confirms. The screen also says `Suggestion — a person confirms`. All three of `WACC applies to`, `WACC`, and `Hurdle IRR` must be entered by a person to count as confirmed (for Brown Field per-target sessions, the applying entity must be that target). Until all three are confirmed, the S8 result, the IC materials, and the brief carry a `Provisional discount rate` badge and `Remaining items` (`WACC applies to`, `WACC`, `Hurdle IRR`), and a `Confirm the discount rate` link appears. In this state, S8 can't be completed and an `FS` GO can't be recorded (`GO is blocked: the discount rate is not confirmed`, with no way to waive it). If the warning `The WACC is at or above the hurdle IRR; check the two rates.` appears, review the two rates again.
    For what the reference values mean and how to fill them in, see `Reading and applying the WACC reference` below.
 7. In the `Target company` sub-tab, check the target company's revenue, operating margin, debt ratio, and ROE. A value of `N/A` means it hasn't been synced yet. Read break-even in the neighboring `Financial analysis` sub-tab (see `Reading break-even (BEP)` below). Input parameters and the input snapshot are in `Parameters and snapshot`, and the allowable-cost gap is in `Target costing`.
 8. Once the business case to adopt is settled, click `Adopt` on the case row in `Scenario comparison`, and then a person records the `FS` gate decision with **Record decision (person)** at the top right or in the `Decision` tab. `🤖 AI decision support` in the `Decision` tab suggests the `Case to adopt` and a `Draft rationale for adoption`, but that is only a suggestion. This is what the on-screen message `Engine recommendation is not adoption — adoption is a human act` means.
@@ -149,7 +149,7 @@ The `WACC reference` card in the `WACC` sub-tab under `Financial feasibility` on
 | Change left on screen | Where you see it |
 |---|---|
 | Completion requirement indicator | The green line at the top reads `This stage meets its completion requirements — you can move to the next stage` |
-| Carry-over | The NPV of the adopted case is quoted as-is in the next stage's IC package ([S11 investment committee and execution (common)](33-common-s11-ic-and-execution.md)) |
+| Carry-over | The NPV of the adopted case is quoted as-is in the next stage's IC materials ([S11 investment committee and execution (common)](33-common-s11-ic-and-execution.md)) |
 | Gate | A person records the `FS` gate decision from **Open Feasibility (FS) decision →** on the deal overview |
 
 ## Common mistakes
@@ -167,7 +167,7 @@ The `WACC reference` card in the `WACC` sub-tab under `Financial feasibility` on
 | Reading the spread for a `Default` rating (BBB−) as the company's actual rating | It is a placeholder used when there is no evidence. Collect disclosed ratings with `Run credit rating collection`, or confirm the rating and then apply it individually |
 | Treating a rating that couldn't be read as unrated | Not being able to read a rating is different from having no rating. Read the reason text (`Disclosed credit rating …`, `A credit rating entry exists but the rating could not be read …`) and check the original filing |
 | Thinking generation stops if you refresh the screen while it runs | Generation keeps running on the server. When you reopen the screen, the progress panel revives |
-| Reading the confirmed NPV and the probabilistic p50 as the same value | The probabilistic p50 is the median of a seeded simulation, and the confirmed NPV is a separate value from confirmed cash flows |
+| Reading the Deterministic NPV and the probabilistic p50 as the same value | The probabilistic p50 is the median of a seeded simulation, and the Deterministic NPV is a separate value from confirmed cash flows |
 | Thinking turning on corporate income tax also calculates depreciation, loss carryforward, and tax credits | As the screen notes, it applies only to the positive annual operating profit approximation, and depreciation, loss carryforward, deductions and exemptions, and group allocation aren't reflected |
 
 ## Known discrepancies
@@ -189,6 +189,6 @@ Compare the S8 top tab names of the demo Green Field and Brown Field to find whi
 - The `WACC reference` (ECOS rates, spreads by credit rating, published ERP values, statutory marginal tax rate, observed D/E) is a suggestion that only helps with filling. If there is no credit rating read from DART filings (`Disclosed`), it is the `Default` BBB−, and in that case you check and apply it individually. You can run rate and beta collection from the screen, but a server key and approval are required.
 - Business case generation runs separately on the server, continues across a refresh, and runs only one at a time per project. `View step progress` in the progress panel is collapsed. If it is interrupted midway, it is wrapped up as failed, so click again.
 - Business goal attainment is judged by the `NPV p50` of the adopted case. The confidence band reflects only revenue-growth uncertainty.
-- The NPV of the adopted case is carried as-is into the S11 IC package.
+- The NPV of the adopted case is carried as-is into the S11 IC materials.
 
 Previous: [45-greenfield-s12-post-management](45-greenfield-s12-post-management.md) · [56-brownfield-s12-integration-pmi](56-brownfield-s12-integration-pmi.md) | Next: [31-common-s9-dd](31-common-s9-dd.md)

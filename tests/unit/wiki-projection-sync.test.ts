@@ -52,7 +52,7 @@ describe("wiki.generated.ts matches docs/wiki/<locale>/ trees (drift guard)", ()
   });
 
   test("projection shape: 36 content pages + Home, numeric order, sorted", () => {
-    expect(WIKI_PAGES.length).toBe(37);
+    expect(WIKI_PAGES.length).toBe(42);
     expect(WIKI_PAGES[0].slug).toBe("Home");
     const orders = WIKI_PAGES.map((p) => p.order);
     expect([...orders].sort((a, b) => a - b)).toEqual(orders);
@@ -108,7 +108,7 @@ describe("wiki.generated.ts matches docs/wiki/<locale>/ trees (drift guard)", ()
     const targets = Object.keys(WIKI_LIBRARY_LINKS);
     expect(targets.length).toBeGreaterThan(0);
     for (const [target, id] of Object.entries(WIKI_LIBRARY_LINKS)) {
-      expect(id, `${target} should map to a library doc`).toMatch(/^(man|run)-/);
+      expect(id, `${target} should map to a library doc`).toMatch(/^(man|rb|run)-/);
     }
   });
 });

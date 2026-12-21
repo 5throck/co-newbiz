@@ -22,7 +22,7 @@ review_status: draft
 ---
 # Project screen guide: supporting screens outside the stages
 
-**Purpose:** See on one page where to open the supporting screens of a Project (Deal) (S8 and later) and what each one does.
+**Purpose:** See on one page where to open the supporting screens of a Project (S8 and later) and what each one does.
 
 **Who and when:** Analysts, project leads, investment committee members, and viewers. Use it when you are reading a stage screen and want to see more of the evidence.
 
@@ -71,7 +71,7 @@ The header of every stage screen from S1 to S12 follows the same order.
 | 2 | Subtitle | The name of that stage screen. Examples: `Portfolio scorecard and transition decisions`; for S10, `Investing entity, four-axis review, funding`. Some screens have no subtitle |
 | 3 | Question line | The question of the stage. Example: "In what vehicle and with what funding will we enter?" |
 | 4 | `Inputs and outputs` line | What this stage receives and what it hands over |
-| 5 | Numbered strip (agenda item) or stage tab row (project) | Moving between stages |
+| 5 | Numbered strip (deal) or stage tab row (project) | Moving between stages |
 | 6 | Entry market line (project S8–S12) | `Entry market (S2 estimate)` with its size and growth rate. If it was not linked in S2, `Not linked` and a `Go to the S2 entry market estimate` link appear |
 | 7 | Guidance and notices | `What remains at this stage`, re-confirmation notices, and so on |
 
@@ -138,7 +138,7 @@ A project recorded under an older gate rule may need a person to re-confirm it b
 1. In the S9 `Due-diligence workspace`, open the `Risk heatmap` card under `DD investigation tools` (screen title `Review/agenda risk heatmap`).
 2. In the `Awaiting assessment — what is recorded where` strip at the top of the screen, read the `Plotted N` or `No records` chip and `N records` for each source.
 3. In the 3×3 grid, the horizontal axis is impact (`Impact low`, `Impact medium`, `Impact high`), and the lower part of the vertical axis is higher likelihood. Only actual records are plotted.
-4. The `Risk list` below is aggregated automatically from due-diligence findings, contracts, incentives, and covenant headroom (the covenant margin in S10 `Debt & borrowing`, based on the downside cash flow of the adopted S8 case). If there are no records, the cells are empty. The automatically estimated likelihood and impact are defaults, and when an analyst or higher records a judgement for an item, that value takes precedence (`Judged` chip, audit log). If you register an item directly with the `Register risk item (description *)` form, it is saved as a due-diligence item (category `Risk`) and is reflected in the investigation record and the IC package. The snapshot is attached to the IC package and the quarterly briefing, and a person decides on mitigation.
+4. The `Risk list` below is aggregated automatically from due-diligence findings, contracts, incentives, and covenant headroom (the covenant margin in S10 `Debt & borrowing`, based on the downside cash flow of the adopted S8 case). If there are no records, the cells are empty. The automatically estimated likelihood and impact are defaults, and when an analyst or higher records a judgement for an item, that value takes precedence (`Judged` chip, audit log). If you register an item directly with the `Register risk item (description *)` form, it is saved as a due-diligence item (category `Risk`) and is reflected in the investigation record and the IC materials. The snapshot is attached to the IC materials and the quarterly briefing, and a person decides on mitigation.
 
 ![Risk heatmap](images/proj-risk-heatmap.png)
 *The risk heatmap. The demo has no records, so the cells are empty.*

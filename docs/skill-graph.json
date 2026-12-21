@@ -1193,6 +1193,11 @@
       "layer": "L3"
     },
     {
+      "id": "adr:0239",
+      "type": "adr",
+      "layer": "L3"
+    },
+    {
       "id": "agent:root/antitrust-agent",
       "type": "agent",
       "layer": "L3",
@@ -4235,8 +4240,8 @@
         ".hermes/skills/sync/SKILL.md"
       ],
       "usage": {
-        "sessions": 8,
-        "last_used": "2026-12-19"
+        "sessions": 9,
+        "last_used": "2026-12-21"
       }
     },
     {

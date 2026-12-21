@@ -69,7 +69,7 @@ S10 asks, "In what vehicle and with what funding will we go in?" S9 confirmed th
 | `Investment structure hypothesis` tab | Confirm with the number next to the title and the `Four-axis review complete` chip |
 | `Funding plan` | The `Balanced` chip must appear for S10 to finish |
 | Execution stages | Status appears as one of `Planned`, `Released`, or `On hold` |
-| Continuity | This record carries over to the S11 `IC package`, and the S11 `Execution baseline` is checked against these execution stages (tranches) |
+| Continuity | This record carries over to the S11 `IC materials`, and the S11 `Execution baseline` is checked against these execution stages (tranches) |
 
 ## Common mistakes
 

@@ -26,7 +26,7 @@ review_status: draft
 **Prerequisites:** The `admin` role. Other roles cannot enter these screens.
 
 > [!NOTE]
-> All screen images on this page are **demo data**. User IDs are masked, and the numbers and dates differ from your environment. Operating procedures and policies are defined in the [Admin manual](../../manuals/admin-manual_ko.md) and the [Operations manual](../../manuals/operations-manual_ko.md); this page covers only "where to click." If you get stuck, see [81-troubleshooting](81-troubleshooting.md).
+> All screen images on this page are **demo data**. User IDs are masked, and the numbers and dates differ from your environment. Operating procedures and policies are defined in the [Admin manual](../../manuals/admin-manual.md) and the [Operations manual](../../manuals/operations-manual.md); this page covers only "where to click." If you get stuck, see [81-troubleshooting](81-troubleshooting.md).
 
 ## Admin console left menu
 
@@ -115,7 +115,7 @@ An administrator only grants permissions and does not record or confirm decision
 
 5. The `Switch-on indicator` section holds the metrics to check before changing a rule set to enforcement. G12's `14 days reached` must be `Yes`, and the number of decisions in that period must be at least `Minimum decisions`.
 6. If `Some database changes are not applied yet` appears at the top, some metrics show as `Waiting for a database change`. Apply the changes, then reload.
-7. `Open reconfirmation requirement` on the same page is an input for administrators. Use it to open a Reconfirmation Requirement on a project recorded under the old rules ([60-project-screen-guide](60-project-screen-guide.md)).
+7. `Open a re-confirmation requirement` on the same page is an input for administrators. Use it to open a Reconfirmation Requirement on a project recorded under the old rules ([60-project-screen-guide](60-project-screen-guide.md)).
 
 ## Manage master data
 
@@ -129,7 +129,7 @@ An administrator only grants permissions and does not record or confirm decision
 ## Read data sources and schedules
 
 1. In `Data sources`, read the table of `Source`, `Reliability grade`, `Environment variable`, and `Key set`. The key value itself is not shown, only whether it is set. The demo is empty.
-2. A key being set does not mean approval exists. Each source needs its own application and approval: KRX requires a usage application per service, the Public Data Portal (data.go.kr) requires a usage application per dataset, and the National Law Information Center, KOSIS, ECOS, and DART each issue their own keys. The environment variable for each source, where to apply, the app features that depend on the key, and the symptoms when a key is missing are in section 6 of the [Admin manual](../../manuals/admin-manual_ko.md).
+2. A key being set does not mean approval exists. Each source needs its own application and approval: KRX requires a usage application per service, the Public Data Portal (data.go.kr) requires a usage application per dataset, and the National Law Information Center, KOSIS, ECOS, and DART each issue their own keys. The environment variable for each source, where to apply, the app features that depend on the key, and the symptoms when a key is missing are in section 6 of the [Admin manual](../../manuals/admin-manual.md).
 3. All Public Data Portal datasets are listed in a single file in the repository, `docs/runbooks/data-go-kr-datasets.yaml`. For a new dataset, first apply for usage, add it to that list, and then write the code. The application status in the list is only a record, so compare it with `My Page > Usage application status` and fix the list if they differ. Checked against the confirmation date at the head of the list, all nine applications are approved and all are development accounts. Approvals have an expiry (`expires_on`), so renew them with a usage extension before then. The planned credit rating cross-check feature has not yet applied for `Financial Services Commission bond price information`, so it does not work until that application is made.
 4. The DART key (`DART_API_KEY`) is used not only for company financial sync but also for `Run credit rating collection` on the WACC screen. Without the key, that collection does not start and returns `503 dart_api_key_missing`, and the WACC card shows the default rating BBB− and the collection notice unchanged. After you add or change the key, the server must be restarted for it to be read. This collection is something the analyst clicks directly on screen, not a job the operator puts on the schedule.
 5. In `Collection schedule`, read the registered scheduled jobs. The demo shows `No data — no scheduled jobs registered.` How to use it is in [Use the collection schedule screen](#use-the-collection-schedule-screen) below.
@@ -142,7 +142,7 @@ An administrator only grants permissions and does not record or confirm decision
 
 ## Manage S1 source domains
 
-This screen manages the trusted source-domain registry that S1 search uses as hints. There is no image of this screen yet (awaiting a retake). The content below is based on the screen text (`ko.json`) and the code, and the images were not retaken. What the registry does for search and the procedure based on the admin manual are in section 6.4 of the [Admin manual](../../manuals/admin-manual_ko.md).
+This screen manages the trusted source-domain registry that S1 search uses as hints. There is no image of this screen yet (awaiting a retake). The content below is based on the screen text (`ko.json`) and the code, and the images were not retaken. What the registry does for search and the procedure based on the admin manual are in section 6.4 of the [Admin manual](../../manuals/admin-manual.md).
 
 1. Open `Source domains` (`/admin/source-domains`) in the left menu. The title is `S1 source domains`, and the notice states that this registry is used only as hints for query targets, ranking boosts, and the Playwright last resort, and that it is not a filter that excludes search results. Results from unregistered domains are equally valid.
 2. The columns of the `Source-domain registry` table are `ID`, `Site name`, `Domain`, `Category`, `Market`, `Priority`, `Status`, `Source type`, and `Last updated`. The filters at the top are search (`Domain or site name`), `Category` (`All categories`), `Market` (`All markets`/`Domestic`/`International`), and `Status` (`All statuses`/`Active`/`Inactive`), plus a `Refresh` button. `Source type` appears as one of `Seed`, `Admin`, or `Learned`. If there are no entries, `No source domains are registered.` appears; if no entries match the filters, `No source domains match the filters.` appears.
@@ -154,7 +154,7 @@ This screen manages the trusted source-domain registry that S1 search uses as hi
 
 ## Use the collection schedule screen
 
-The functions, default times, and required keys for the eleven jobs (`collect.dart`, `collect.ecos`, `collect.kofia`, `collect.kosis`, `collect.krx`, `collect.law`, `gate_integrity.shadow_report`, `notify.deliver`, `notify.digest`, `retention.cleanup`, `watch.evaluate`) are defined in section 6.3 of the [Admin manual](../../manuals/admin-manual_ko.md). This section covers only where to click on screen.
+The functions, default times, and required keys for the eleven jobs (`collect.dart`, `collect.ecos`, `collect.kofia`, `collect.kosis`, `collect.krx`, `collect.law`, `gate_integrity.shadow_report`, `notify.deliver`, `notify.digest`, `retention.cleanup`, `watch.evaluate`) are defined in section 6.3 of the [Admin manual](../../manuals/admin-manual.md). This section covers only where to click on screen.
 
 1. Open `Collection schedule` in the left menu. The table columns are `Job`, `Schedule`, `Status`, `Next run`, and `Last run`. The status shows `Active` (●) or `Inactive` (○).
 2. If the list is empty, click **Register default jobs**. Every job you register starts as `Inactive` and does not run on schedule until you turn it on.
@@ -168,16 +168,16 @@ The functions, default times, and required keys for the eleven jobs (`collect.da
 
 ## GPU setup for the Monte Carlo engine (outside the screen)
 
-This setup is not done on an admin console screen but on the computer that runs the server. Detailed procedures and commands are in section 3.3 of the [Operations manual](../../manuals/operations-manual_ko.md).
+This setup is not done on an admin console screen but on the computer that runs the server. Detailed procedures and commands are in section 3.3 of the [Operations manual](../../manuals/operations-manual.md).
 
 1. The S8 Monte Carlo engine always runs on the CPU, and the GPU is optional. The engine uses the GPU only for large computations where `iterations x number of cases` is 200,000 or more. For small computations, the CPU is faster even if a GPU is present.
 2. When you start the development server with `bun run dev`, `bun run setup:python` runs automatically first. It detects an accelerator (Apple Silicon `mps`, NVIDIA `cuda`, Intel `xpu`, AMD `rocm`) and installs the right packages into the repository's `.venv`. The server starts even if this fails, and it does not retry within 6 hours.
 3. `CO_NEWBIZ_SIM_GPU` in `.env` (`auto` by default, `none`, `cuda`, `mps`, `rocm`, `xpu`) decides **which packages to install**. It is not a switch that pins execution to the CPU at run time. After changing it, restart the server and rerun the installation.
-4. Check that the installation is correct with `bun run setup:python --check` (it verifies without changing anything). Production containers have no Python by default, and GPU images are built separately with the build argument `SIM_GPU` (section 3.3 of the [Operations manual](../../manuals/operations-manual_ko.md)). For symptoms when the GPU is unavailable, see [81-troubleshooting](81-troubleshooting.md).
+4. Check that the installation is correct with `bun run setup:python --check` (it verifies without changing anything). Production containers have no Python by default, and GPU images are built separately with the build argument `SIM_GPU` (section 3.3 of the [Operations manual](../../manuals/operations-manual.md)). For symptoms when the GPU is unavailable, see [81-troubleshooting](81-troubleshooting.md).
 
 ## Use the connected apps admin screen
 
-This operator screen stops and restarts registered external apps (OAuth clients) in bulk. What `Stop` and `Start` each do is defined in section 7 of the [Admin manual](../../manuals/admin-manual_ko.md); this section covers only where to click on screen. There is no image of this screen yet (awaiting a retake).
+This operator screen stops and restarts registered external apps (OAuth clients) in bulk. What `Stop` and `Start` each do is defined in section 7 of the [Admin manual](../../manuals/admin-manual.md); this section covers only where to click on screen. There is no image of this screen yet (awaiting a retake).
 
 1. Open `Connected apps (admin)` (`/admin/connected-apps`) in the left menu. The table columns are `App name`, `client_id`, `Verification`, `Connected users`, `Status`, and `Stopped at`, with action buttons on each row. If no apps are registered, "No apps are registered yet." appears.
 2. The search field at the top filters the list by app name or `client_id`, and the `Status` chips (`All`, `Operating`, `Stopped`) narrow it down.
@@ -189,7 +189,7 @@ This operator screen stops and restarts registered external apps (OAuth clients)
 ## Change the system mode
 
 1. Open `System mode`. The `Current: Operating (production)` badge shows the current state.
-2. In production mode, all deletion of projects and reviews/agenda items (including tombstones) is blocked. This is to prevent real deal materials from being deleted by mistake.
+2. In production mode, all deletion of projects and reviews/deals (including tombstones) is blocked. This is to prevent real deal materials from being deleted by mistake.
 3. (Write, operator only) Switch with the `Switch to production — block deletion` or `Switch to development — allow deletion` button. Development mode is for cleaning up test data. Only an administrator can change this setting.
 
 ![System mode](images/admin-system-mode.png)

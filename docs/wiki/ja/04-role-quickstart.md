@@ -16,7 +16,7 @@ source_verified_on: '2026-10-13'
 verified_on: '2026-12-21'
 verified_build: dev-7748
 translated_from_build: dev-7748
-translated_from_hash: fff9c11b75ffe5534681bf31da292ce71a91b040f21af9479883c64ab60162a0
+translated_from_hash: 2ca08b09ede6ea269ebabb2cf25db32b64de227f78d69b2123d2a6f2031b22c0
 translator: claude-sonnet-5-5 (AI draft)
 review_status: draft
 ---
@@ -83,7 +83,11 @@ review_status: draft
 ユーザー、基準情報、データソース、スケジュール、システムモードを管理します。
 
 1. [70-admin-screen-guide](70-admin-screen-guide.md)
-2. [管理者マニュアル](../../manuals/admin-manual_ko.md), [運用マニュアル](../../manuals/operations-manual_ko.md)
+2. [管理者マニュアル](../../manuals/admin-manual_ja.md), [運用マニュアル](../../manuals/operations-manual_ja.md)
 3. 困ったとき: [81-troubleshooting](81-troubleshooting.md)
+## 研修で練習する
+
+専用トレーニングインスタンスで [95-training-getting-started](95-training-getting-started.md) から始め、[96-training-practice-brownfield](96-training-practice-brownfield.md)、[97-training-practice-greenfield](97-training-practice-greenfield.md)、[98-training-exceptions](98-training-exceptions.md)、[99-training-setup](99-training-setup.md) の順に練習します。
+
 
 前へ: [03-glossary-links](03-glossary-links.md) | 次へ: [12-common-screen-tour](12-common-screen-tour.md)

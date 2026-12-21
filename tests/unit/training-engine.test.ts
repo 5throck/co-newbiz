@@ -115,6 +115,8 @@ afterAll(() => {
 
 let bfRunId = "";
 let bfRunSeq = 0;
+let bfProjectId = "";
+let bfOppId = "";
 let bfCredentials: Array<{ user_id: string; temporary_password: string; persona_key: string; role: string }> = [];
 
 describe("training scenario engine", () => {
@@ -131,6 +133,12 @@ describe("training scenario engine", () => {
     bfRunId = res.run_id;
     bfRunSeq = res.run_seq;
     bfCredentials = res.credentials;
+    const bfCopy = res.verification.deal_copies[0];
+    if (!bfCopy) throw new Error("bf deal copy missing");
+    bfProjectId = bfCopy.project_id;
+    bfOppId = bfCopy.opportunity_id;
+    expect(bfOppId).toBe(`trn-bf-r${res.run_seq}-opportunity`);
+    expect(bfProjectId).toBe(`trn-bf-r${res.run_seq}-project`);
 
     // run row
     expect(res.run.status).toBe("active");
@@ -212,7 +220,7 @@ describe("training scenario engine", () => {
       .query(
         "SELECT user_id, project_role FROM project_member WHERE project_id = ? AND revoked_at IS NULL ORDER BY user_id",
       )
-      .all("demo-s1-s12-project") as Array<{ user_id: string; project_role: string }>;
+      .all(bfProjectId) as Array<{ user_id: string; project_role: string }>;
     expect(memberships.find((m) => m.user_id === "trn-bf-s1-s12-lead")?.project_role).toBe("lead");
     expect(memberships.find((m) => m.user_id === "trn-bf-s1-s12-viewer")?.project_role).toBe("member");
     const entityGrants = db
@@ -228,8 +236,8 @@ describe("training scenario engine", () => {
     );
 
     // process predicates + gates
-    const opp = evaluateProcess({ type: "opportunity", id: "demo-s1-s12-opportunity" });
-    const proj = evaluateProcess({ type: "project", id: "demo-s1-s12-project" });
+    const opp = evaluateProcess({ type: "opportunity", id: bfOppId });
+    const proj = evaluateProcess({ type: "project", id: bfProjectId });
     expect(opp.track).toBe("brownfield");
     expect(opp.gateStatus).toEqual({ screening: "go", pre_fs: "go", target_screening: "go" });
     expect(opp.stages.find((s) => s.id === "S5")?.status).toBe("skipped");
@@ -239,8 +247,9 @@ describe("training scenario engine", () => {
     expect(res.verification.fk_violations).toBe(0);
     expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
 
-    // committee demo (BF) sessions exist
-    expect(listCommitteeSessions("demo-s1-s12-opportunity").length).toBeGreaterThanOrEqual(3);
+    // committee demo (BF) sessions exist on the opportunity and IC sessions on the project
+    expect(listCommitteeSessions(bfOppId).length).toBeGreaterThanOrEqual(3);
+    expect(listCommitteeSessions(bfProjectId, "project").length).toBeGreaterThanOrEqual(2);
 
     // provenance: gate decisions owned by ledger, decided_by fixture only, not learners
     expect(n("SELECT COUNT(*) n FROM gate_decision")).toBeGreaterThan(0);
@@ -262,7 +271,7 @@ describe("training scenario engine", () => {
       seeded_run_id: bfRunId,
     });
     // composite PK row_ref joins
-    const leadRef = canonicalRowRef(["demo-s1-s12-project", "trn-bf-s1-s12-lead"]);
+    const leadRef = canonicalRowRef([bfProjectId, "trn-bf-s1-s12-lead"]);
     expect(isSeededRow(db, "project_member", leadRef).seeded).toBe(true);
     const unownedMemberships = n(
       `SELECT COUNT(*) n FROM project_member pm
@@ -311,7 +320,9 @@ describe("training scenario engine", () => {
       ),
     ).toBe(0);
     // row actors remain the labeled fixture actors (not the applying admin or learner personas)
-    const waiverRow = db.query("SELECT requested_by, approved_by FROM waiver LIMIT 1").get() as {
+    const waiverRow = db
+      .query("SELECT requested_by, approved_by FROM waiver WHERE approved_by IS NOT NULL LIMIT 1")
+      .get() as {
       requested_by: string;
       approved_by: string;
     };
@@ -319,18 +330,19 @@ describe("training scenario engine", () => {
     expect(waiverRow.approved_by).toBe("demo-entity-reviewer");
 
     // seeded provenance flags on key read surfaces
-    const waiverId = (db.query("SELECT id FROM waiver LIMIT 1").get() as { id: string }).id;
+    const waiverId = (db.query("SELECT id FROM waiver WHERE approved_by IS NOT NULL LIMIT 1").get() as { id: string })
+      .id;
     expect(isSeededRow(db, "waiver", canonicalRowRef([waiverId]))).toEqual({
       seeded: true,
       seeded_run_id: bfRunId,
     });
-    const sessions = listCommitteeSessions("demo-s1-s12-opportunity");
+    const sessions = listCommitteeSessions(bfOppId);
     expect(sessions.length).toBeGreaterThanOrEqual(3);
     for (const session of sessions) {
       expect(session.seeded).toBe(true);
       expect(session.seeded_run_id).toBe(bfRunId);
     }
-    const dd = listDdWorkspace("demo-s1-s12-project");
+    const dd = listDdWorkspace(bfProjectId);
     const seededItems = dd.domains.flatMap((d) => d.items).filter((i) => i.state?.seeded);
     expect(seededItems.length).toBeGreaterThan(0);
     expect(seededItems.every((i) => i.state?.seeded_run_id === bfRunId)).toBe(true);
@@ -403,10 +415,8 @@ describe("training scenario engine", () => {
     ).toBe(res.retained.revoked_total);
 
     // access rows remain, revoked (never deleted)
-    expect(
-      n("SELECT COUNT(*) n FROM project_member WHERE project_id = 'demo-s1-s12-project' AND revoked_at IS NULL"),
-    ).toBe(0);
-    expect(n("SELECT COUNT(*) n FROM project_member WHERE project_id = 'demo-s1-s12-project'")).toBeGreaterThan(0);
+    expect(n("SELECT COUNT(*) n FROM project_member WHERE project_id = ? AND revoked_at IS NULL", bfProjectId)).toBe(0);
+    expect(n("SELECT COUNT(*) n FROM project_member WHERE project_id = ?", bfProjectId)).toBeGreaterThan(0);
     expect(n("SELECT COUNT(*) n FROM app_user_human_role WHERE revoked_at IS NULL")).toBe(0);
     expect(n("SELECT COUNT(*) n FROM app_user_human_role")).toBeGreaterThan(0);
 
@@ -420,8 +430,8 @@ describe("training scenario engine", () => {
     // immutable gate rows retained; carrier project tombstoned; FK check clean
     expect(n("SELECT COUNT(*) n FROM gate_decision")).toBeGreaterThan(0);
     const project = db
-      .query("SELECT deleted_at, deleted_by, delete_reason FROM md_project WHERE id = 'demo-s1-s12-project'")
-      .get() as {
+      .query("SELECT deleted_at, deleted_by, delete_reason FROM md_project WHERE id = ?")
+      .get(bfProjectId) as {
       deleted_at: string | null;
       deleted_by: string | null;
       delete_reason: string | null;
@@ -448,12 +458,13 @@ describe("training scenario engine", () => {
     expect(n("SELECT COUNT(*) n FROM audit_log")).toBe(auditAfter);
   }, 180_000);
 
-  test("re-apply bf-s1-s12 reuses retained rows without collision; reset replaces atomically", async () => {
+  test("re-apply bf-s1-s12 creates a new run-scoped namespace; reset replaces atomically", async () => {
     const plan = computeTrainingPlan(db, { scenarioId: "bf-s1-s12", locale: "ko" });
     expect(plan.allowed).toBe(true);
     expect(plan.accounts.reset_count).toBe(6);
     expect(plan.accounts.create_count).toBe(0);
     const oldRunId = bfRunId;
+    const oldProjectId = bfProjectId;
     const oldRetainedSample = db
       .query(
         "SELECT disposition FROM training_scenario_owned_row WHERE run_id = ? AND table_name = 'gate_decision' LIMIT 1",
@@ -477,11 +488,20 @@ describe("training scenario engine", () => {
       expect(c.temporary_password).not.toBe(firstPasswords.get(c.user_id));
     }
     assertNoCredentialStored(res.credentials);
-    // carrier restored, old run retained rows untouched
-    const project = db.query("SELECT deleted_at FROM md_project WHERE id = 'demo-s1-s12-project'").get() as {
+    const newCopy = res.verification.deal_copies[0];
+    if (!newCopy) throw new Error("re-applied bf deal copy missing");
+    const newProjectId = newCopy.project_id;
+    expect(newProjectId).toBe(`trn-bf-r${res.run_seq}-project`);
+    expect(newProjectId).not.toBe(oldProjectId);
+    // old run's project stays tombstoned; the new run has its own project/opportunity rows
+    const oldProject = db.query("SELECT deleted_at FROM md_project WHERE id = ?").get(oldProjectId) as {
       deleted_at: string | null;
     };
-    expect(project.deleted_at).toBeNull();
+    expect(oldProject.deleted_at).toBeTruthy();
+    const newProject = db.query("SELECT deleted_at FROM md_project WHERE id = ?").get(newProjectId) as {
+      deleted_at: string | null;
+    };
+    expect(newProject.deleted_at).toBeNull();
     expect(
       (db.query("SELECT status FROM training_scenario_run WHERE id = ?").get(oldRunId) as { status: string }).status,
     ).toBe("removed");
@@ -496,10 +516,10 @@ describe("training scenario engine", () => {
     ).toBe("immutable_retained");
     expect(n("SELECT COUNT(*) n FROM app_user_human_role WHERE revoked_at IS NULL")).toBeGreaterThan(0);
     expect(n("SELECT COUNT(*) n FROM app_user WHERE user_id = 'trn-bf-s1-s12-lead' AND status = 'active'")).toBe(1);
-    expect(evaluateProcess({ type: "project", id: "demo-s1-s12-project" }).currentStage).toBeNull();
+    expect(evaluateProcess({ type: "project", id: newProjectId }).currentStage).toBeNull();
     expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
 
-    // reset: remove + apply in one transaction, new run replaces the active run
+    // reset: remove + apply in one transaction, new run namespace replaces the active run
     const reset = await resetTrainingScenario({ runId: res.run_id, actor: ACTOR, locale: "en" });
     expect(reset.run.status).toBe("active");
     expect(reset.run.requested_locale).toBe("en");
@@ -509,6 +529,9 @@ describe("training scenario engine", () => {
     expect(reset.removed.status).toBe("removed");
     expect(reset.credentials).toHaveLength(6);
     assertNoCredentialStored(reset.credentials);
+    const resetCopy = reset.verification.deal_copies[0];
+    if (!resetCopy) throw new Error("reset bf deal copy missing");
+    expect(resetCopy.project_id).toBe(`trn-bf-r${reset.run_seq}-project`);
     expect(
       (db.query("SELECT status FROM training_scenario_run WHERE id = ?").get(res.run_id) as { status: string }).status,
     ).toBe("removed");
@@ -526,6 +549,9 @@ describe("training scenario engine", () => {
     expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
     // leave BF active for the cross-track test
     bfRunId = reset.run_id;
+    bfRunSeq = reset.run_seq;
+    bfProjectId = resetCopy.project_id;
+    bfOppId = resetCopy.opportunity_id;
   }, 240_000);
 
   test("apply gf-s1-s12 while BF is active, remove GF without harming BF, then remove BF", async () => {
@@ -540,8 +566,11 @@ describe("training scenario engine", () => {
     expect(res.run.status).toBe("active");
     expect(res.credentials).toHaveLength(6);
     assertNoCredentialStored(res.credentials);
-    const opp = evaluateProcess({ type: "opportunity", id: "demo-gf-opportunity" });
-    const proj = evaluateProcess({ type: "project", id: "demo-gf-project" });
+    const gfCopy = res.verification.deal_copies[0];
+    if (!gfCopy) throw new Error("gf deal copy missing");
+    expect(gfCopy.project_id).toBe(`trn-gf-r${res.run_seq}-project`);
+    const opp = evaluateProcess({ type: "opportunity", id: gfCopy.opportunity_id });
+    const proj = evaluateProcess({ type: "project", id: gfCopy.project_id });
     expect(opp.track).toBe("greenfield");
     expect(opp.gateStatus).toEqual({ screening: "go", pre_fs: "go" });
     expect(opp.stages.find((s) => s.id === "S6")?.status).toBe("skipped");
@@ -550,6 +579,9 @@ describe("training scenario engine", () => {
     expect(proj.blockers).toEqual([]);
     expect(proj.gateStatus).toEqual({ fs: "go", dd: "go", entity_ic: "go", group_ic: "go" });
     expect(res.verification.fk_violations).toBe(0);
+    // GF committees: route-steering on the opportunity + project IC sessions
+    expect(listCommitteeSessions(gfCopy.opportunity_id).length).toBeGreaterThanOrEqual(1);
+    expect(listCommitteeSessions(gfCopy.project_id, "project").length).toBeGreaterThanOrEqual(2);
 
     const gfRemove = removeTrainingScenario({ runId: res.run_id, actor: ACTOR });
     expect(gfRemove.status).toBe("removed");
@@ -560,7 +592,7 @@ describe("training scenario engine", () => {
     ).toBe("active");
     expect(
       (
-        db.query("SELECT deleted_at FROM md_project WHERE id = 'demo-s1-s12-project'").get() as {
+        db.query("SELECT deleted_at FROM md_project WHERE id = ?").get(bfProjectId) as {
           deleted_at: string | null;
         }
       ).deleted_at,
@@ -568,9 +600,9 @@ describe("training scenario engine", () => {
     expect(
       (db.query("SELECT status FROM app_user WHERE user_id = 'trn-bf-s1-s12-lead'").get() as { status: string }).status,
     ).toBe("active");
-    expect(evaluateProcess({ type: "project", id: "demo-s1-s12-project" }).currentStage).toBeNull();
+    expect(evaluateProcess({ type: "project", id: bfProjectId }).currentStage).toBeNull();
 
-    // GF re-apply after removal works without colliding, even while BF stays active
+    // GF re-apply after removal works with a new run-scoped namespace, even while BF stays active
     const gfPlan2 = computeTrainingPlan(db, { scenarioId: "gf-s1-s12", locale: "ko" });
     expect(gfPlan2.allowed).toBe(true);
     const gfAgain = await applyTrainingScenario({
@@ -581,7 +613,10 @@ describe("training scenario engine", () => {
     expect(gfAgain.run_seq).toBeGreaterThan(res.run_seq);
     expect(gfAgain.run.replaces_run_id).toBe(res.run_id);
     expect(gfAgain.run.status).toBe("active");
-    expect(evaluateProcess({ type: "project", id: "demo-gf-project" }).currentStage).toBeNull();
+    const gfAgainCopy = gfAgain.verification.deal_copies[0];
+    if (!gfAgainCopy) throw new Error("re-applied gf deal copy missing");
+    expect(gfAgainCopy.project_id).not.toBe(gfCopy.project_id);
+    expect(evaluateProcess({ type: "project", id: gfAgainCopy.project_id }).currentStage).toBeNull();
     expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
     const gfRemove2 = removeTrainingScenario({ runId: gfAgain.run_id, actor: ACTOR });
     expect(gfRemove2.status).toBe("removed");

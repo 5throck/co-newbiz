@@ -7,7 +7,7 @@ counterpart: training-environment.md
 
 **オーナー**: platform-lead、release-engineer、sre
 **設計記録**: ADR-0238 (トレーニングデモシナリオとトレーニングプロファイル)、`docs/designs/2026-12-19-training-demo-scenarios-design.md`、`docs/training/README.md`
-**ステータス**: 初期バーティカルスライス実装済み — 専用トレーニングプロファイルガード、`/admin/training`、ショーケースシナリオ `bf-s1-s12` と `gf-s1-s12` (適用/削除/リセット、所有権台帳、KPI 除外、トレーニングアカウント)、およびスケジュールジョブと送信インテグレーションの自動トレーニングプロファイル抑制 (`training_profile_skipped` / `training_blocked`)、設定済みインテグレーション環境変数名を示す起動時警告。7 つのすべての実践チェックポイント (`bf-practice-s4`、`bf-practice-s8`、`bf-practice-s11`、`gf-practice-s4`、`gf-practice-s5`、`gf-practice-s8`、`gf-practice-s11`) が、番号付き学習者アカウント (`learners` 1–20) と学習者ごとに 1 つの独立した案件コピー (`{idPrefix}-l<nn>-...`) で実装され、メンバーシップはその学習者コピーにスコープされます。ショーケースは `learners` が 1 に固定された 1 つの共有読み取り専用案件を保持します。キャプチャのパラメーター化 (`manual-capture.ts`/`capture-training.ts`: シナリオ、ロケール、トレーニングペルソナログイン、エントリ単位およびマニフェストレベルのロケールメタデータ) と `/wiki/training/<locale>/...` トレーニングドキュメント投影は実装されています。トレーニングキャプチャマニフェストは `training/captures/` の下にあります。ローカライズされたシナリオコンテンツ / 日本語ランタイムと完全な一般 wiki のローカライズは保留中です。**手動分離は、いくつかの間接的な低レベルサーフェスがガードされていないため、多層防御として引き続き推奨されます。**
+**ステータス**: 実装済み — 専用トレーニングプロファイルガード、`/admin/training`、ショーケースシナリオ `bf-s1-s12`・`gf-s1-s12` (適用/削除/リセット、所有権台帳、KPI 除外、トレーニングアカウント、実行スコープのエンティティ ID `trn-<track>-r<seq>[-l<nn>]-<local>`)、7 つの実践チェックポイント (`learners` 1–20、学習者ごとの案件コピー)、両トラックの 10 例外モジュールカタログと IC 委員会セッション、ko/en/ja シナリオ叙述の `localized_content` シード、スケジュールジョブと送信インテグレーションの自動抑制 (`training_profile_skipped` / `training_blocked`)、キャプチャのパラメーター化、`/wiki/training/<locale>/...` ドキュメント投影、サーバー側トークンリゾルバー付きの研修専用一般 wiki ページ `95-training-getting-started` … `99-training-setup`。**手動分離は、いくつかの間接的な低レベルサーフェスがガードされていないため、多層防御として引き続き推奨されます。**
 
 ## 1. スコープとサポートされるトポロジー
 
@@ -72,7 +72,7 @@ counterpart: training-environment.md
 ## 4. 管理コンソールワークフロー (`/admin/training`)
 
 1. **カードを確認する。** 各シナリオカードはタイトル、トラック、モード、バージョン、ステータス (`Active` / `Removed` / `Never applied`)、カタログ古いチップ、ロケール登録 (`ko`/`en` は本日登録済み、`ja` は保留中)、アクティブ/最新実行の詳細、カウント、保持カウント、バックアップ参照、アクティブアカウントを表示します。
-2. **プランをプレビューする。** 任意のシナリオカード (`bf-s1-s12`、`gf-s1-s12`、または実践チェックポイント) で **Preview plan** を押し、適用ロケールと `learners` を選択し (ショーケースでは無効化され 1 に固定)、**Compute plan** を押します。読み取り専用プランはブロッカー (`training_profile_required`、`locale_not_registered`、`scenario_already_active`、`account_collision`、無効な learners)、警告、アクション付きの計画アカウント (`Create` / `Reset password` / `Reuse system fixture` / `Collision`)、次の実行シーケンス、および以前の実行がある場合の行数 (初回適用時はなし) を表示します。`localized_rows` は現在 `0` です。
+2. **プランをプレビューする。** 任意のシナリオカード (`bf-s1-s12`、`gf-s1-s12`、または実践チェックポイント) で **Preview plan** を押し、適用ロケールと `learners` を選択し (ショーケースでは無効化され 1 に固定)、**Compute plan** を押します。読み取り専用プランはブロッカー (`training_profile_required`、`locale_not_registered`、`scenario_already_active`、`account_collision`、無効な learners)、警告、アクション付きの計画アカウント (`Create` / `Reset password` / `Reuse system fixture` / `Collision`)、次の実行シーケンス、および以前の実行がある場合の行数 (初回適用時はなし) を表示します。`localized_rows` はシナリオのモデル叙述フィールドに対する ko/en/ja ローカライズ行の予定数を表示します。
 3. **適用する。** 正確なシナリオ ID を入力し、現在の管理者パスワードを入力します。Apply はプランハッシュを送信します。DB/リクエストが変更された場合、レスポンスは `409 plan_stale` です — プランを再計算してください。成功時はレスポンスは no-store で、1 回限りの認証情報ダイアログを開きます。
 4. **リセットまたは削除。** アクティブなカードで **Reset** (1 トランザクションで削除 + 適用、1 バックアップ、`replaces_run_id` による新規実行) または **Remove** (変更可能な所有行を削除し、不変/取り消し済み行を保持し、すでに削除済みなら冪等な no-op) を押します。どちらも正確なシナリオ ID と現在の管理者パスワードを要求します。Remove はサマリーダイアログを開いたままにし (削除/保持/取り消しカウント、無効化アカウント、グラント/メンバーシップの取り消し、FK 違反、バックアップ参照)、Reset は新しい認証情報ダイアログを開き、以前のトレーニング管理者パスワードが無効であることを示します。
 5. **履歴とアカウント。** 履歴パネルは最近の実行とアクティブアカウントのサマリーを一覧表示します。アカウント操作は `/admin/users` を再利用します: `reset_password`、`disable`、`enable` は通常どおり動作します。トレーニング所有アカウントに対する `delete` は `409 training_account_disable_only` を返します。`set_role` は `400 training_account_role_fixed` を返します。台帳テーブル、監査行、不変ゲート行を編集しないでください。
@@ -122,15 +122,15 @@ counterpart: training-environment.md
 ## 8. 現在の制限とギャップ
 
 - **実践スコープ:** ショーケース `bf-s1-s12` と `gf-s1-s12` (`learners` は 1 に固定、1 つの共有読み取り専用案件) に加え、7 つのすべての実践チェックポイント (`bf-practice-s4`、`bf-practice-s8`、`bf-practice-s11`、`gf-practice-s4`、`gf-practice-s5`、`gf-practice-s8`、`gf-practice-s11`) が `learners` 1–20、学習者ごとの案件コピー (`{idPrefix}-l<nn>-...`)、スコープ付きメンバーシップで実装されています。コホートは削除されました。より少ない learners で再適用すると、削除されたコピーの保持された不変履歴が非アクティブ/トゥームストーン化されたままになります。
-- **ローカライゼーション:** シナリオナラティブは `localized_content` にシードされません (`localized_rows: 0`)。UI カタログは韓国語と英語のみです (`ja` カタログなし、`app/web-next/i18n/locales.json` で `ja` はアクティブでない)。`locale=ja` の適用は `md_locale` に `ja` 行があるまでブロックされます。`docs/training/ja/` の日本語トレーニングドキュメントは対象コンテンツです。完全な日本語ランタイム/wiki/レポート/通知のローカライズは多言語設計 PR (ADR-0236/ADR-0237) 待ちです。
+- **ローカライゼーション:** シナリオ叙述は ko ソースミラーと作成済み en・ja の `human_edited` 行として `localized_content` にシードされ(機械契約の同等性を検証、実行時 LLM 翻訳なし)、UI カタログと wiki ツリーは `ko`・`en`・`ja` に対応します(すべて有効、ステージ翻訳はリクエストベース)。
 - **トレーニングプロファイル抑制は実装済み、間接サーフェスは残る:** スケジューラティックとジョブ実行は副作用前に `training_profile_skipped` を返し、送信インテグレーションクライアント (LLM、OTel、Web 調査/検索/取得、DART、公共データコレクター、通知メール/Webhook) は `training_blocked` でフェイルクローズし、起動時は設定済みインテグレーション環境変数名のみを警告します。いくつかの間接的な低レベルサーフェス (直接のジョブハンドラー呼び出し、レガシー `watch-run.ts`、低レベルデフォルト) がガードされていないため、セクション 3 の明示的な空キーによる手動分離が多層防御として引き続き推奨されます。
 - **シードの出所:** 台帳所有権とゲート整合性 KPI 除外は実装済みです。シードされた監査は適用管理者に `training.seed.<original>` と `<run_id>:` ターゲットプレフィックスで帰属され、Seeded バッジはゲート、委員会、免除、DD サーフェスに配線されています。
-- **Wiki と投影:** `docs/training/**` は `/wiki/training/<locale>/...` に投影され、管理ページはそこにリンクします。トレーニング固有の一般 wiki ページと wiki ローカライズは保留中です (既存 wiki は韓国語のみ)。
-- **固定 ID の再シード:** シードは固定 ID (`demo-s1-s12-*`、`demo-gf-*`) を使用します。再適用/リセットは前回の削除済み実行から保持された台帳行をコピーし、トゥームストーン化されたプロジェクトを復元します。実行スコープの `trn-<track>-r<seq>` ID を作成するわけではありません。保持された不変行は再利用されます。
-- **例外と委員会のカバレッジ:** ブラウンフィールドには、セカンダリの中止されたオポチュニティ (`demo-s1-s12-killed-opportunity`)、メインチェーン上の HOLD-before-GO、アクティブな免除、クリアされた停止条件、および 3 つのターンエンジン委員会セッション (2 つの S4 ルートステアリング (1 つは再開された 2 回開催会議を含む)、1 つの S7 ターゲットロングリスト-ショートリスト) が含まれます。グリーンフィールドは委員会セッションも別の例外案件もシードしません。IC 委員会セッションと設計からの完全な例外モジュールカタログは実装されていません。
+- **Wiki と投影:** `docs/training/**` は `/wiki/training/<locale>/...` に投影され、研修専用一般 wiki ページ `95-training-getting-started` … `99-training-setup` が ko/en/ja にあり、サーバー側トークンリゾルバーが有効な実行のリンクと未適用時のプレーンテキスト+注記を処理します。
+- **実行スコープ ID:** 適用・リセットごとに新しい実行スコープの名前空間 (`trn-<track>-r<seq>[-l<nn>]-<local>`) を割り当て、以前の実行の行と不変履歴はそのまま残します。
+- **例外と委員会のカバレッジ:** 両ショーケーストラックが補助案件に 10 の例外経路をシードし(`bf-exceptions` / `gf-exceptions`)、進出方式委員会(ブラウンフィールドは対象ロングリスト・ショートリストを含む)とプロジェクトの `entity-ic-committee`・`group-ic-committee` セッションを作成します。
 - **キャプチャパイプライン:** `manual-capture.ts` + `capture-training.ts` は `--scenario`、`--locale ko|en|ja`、`--only`、`--out-dir`、`--manifest`、`--metadata-out`、および繰り返し可能な `--actor <actor>=<persona>` をサポートします。シナリオキャプチャはトレーニングエンジンを通じてシードし、シナリオペルソナアカウントでログインし (デフォルト `analyst`→`lead`、`admin`→トレーニング管理者、`password-change`→`lead`)、エントリレベルの `locales` とマニフェストレベルの `locales.<locale>.captures` メタデータを解決します。レガシーのデフォルトは変更されていません。トレーニングキャプチャマニフェストは `training/captures/` (`bf-practice-s4`、`gf-practice-s5`) にあります。レガシー `docs/wiki/ko/capture-manifest.json` は引き続きサポートされます。
 - **適用後の書き込み:** 所有権トリガーは適用後に削除されます。適用後の学習者編集は台帳の対象外であり、Remove によって削除されません。ショーケースデータは読み取り専用として扱い、セッション間でリセット/復元してください。
-- **その他の設計サーフェス:** 実装済みの 5 つのフラットルート (`/api/admin/training/scenarios|plan|apply|remove|reset`) と `/admin/training` の概要/履歴エンドポイントを超える、設計が提案したトレーニング API ルート、およびトレーニング wiki/トークンリゾルバーは後のフェーズのままです。Seeded バッジとキャプチャパイプラインは実装済みです。
+- **その他の設計サーフェス:** 5 つのフラット研修ルート、`/admin/training` の概要・履歴エンドポイント、Seeded バッジ、キャプチャパイプライン、研修 wiki・トークンリゾルバーが実装済みです。
 
 ## 9. 関連
 

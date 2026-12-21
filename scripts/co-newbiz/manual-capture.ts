@@ -1,4 +1,4 @@
-// @version 1.5.0
+// @version 1.6.0
 // User-manual screenshot capture. Boots the E2E harness (isolated production
 // build, throwaway SQLite DB, free port; never 7748/7749), seeds BOTH S1-S12
 // demo chains (Brown Field M&A + Green Field) into that one DB, plus finished turn-engine
@@ -324,6 +324,7 @@ async function main(): Promise<void> {
         // scoped memberships and verification match a real /admin/training apply.
         const savedProfile = process.env.CO_NEWBIZ_DEPLOYMENT_PROFILE;
         process.env.CO_NEWBIZ_DEPLOYMENT_PROFILE = "training";
+        let applied: Awaited<ReturnType<typeof applyTrainingScenario>> | null = null;
         try {
           const db = getDb(dbPath);
           const applyLocale = isLocaleRegistered(db, paths.locale) ? paths.locale : "ko";
@@ -332,7 +333,7 @@ async function main(): Promise<void> {
             learners: 1,
             locale: applyLocale,
           });
-          const applied = await applyTrainingScenario({
+          applied = await applyTrainingScenario({
             scenarioId: scenarioPlan.scenarioId,
             actor: "manual-capture",
             learners: 1,
@@ -348,6 +349,18 @@ async function main(): Promise<void> {
           else process.env.CO_NEWBIZ_DEPLOYMENT_PROFILE = savedProfile;
         }
         Object.assign(ids, scenarioPlan.tokens);
+        const appliedCopy = applied?.verification.deal_copies[0];
+        if (appliedCopy) {
+          const prefix = appliedCopy.opportunity_id.replace(/-opportunity$/, "");
+          Object.assign(ids, {
+            bfOpp: appliedCopy.opportunity_id,
+            bfProj: appliedCopy.project_id,
+            bfTarget: `${prefix}-target-1`,
+            bfCompany: `${prefix}-company`,
+            gfOpp: appliedCopy.opportunity_id,
+            gfProj: appliedCopy.project_id,
+          });
+        }
         return;
       }
       const bf = seedS1ToS12Demo(dbPath, { humanDecisions: true, subTrackDd: true });

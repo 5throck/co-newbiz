@@ -9,10 +9,10 @@ personas:
 - P2
 - P1
 source_verified_on: '2026-10-13'
-verified_on: '2026-12-21'
+verified_on: '2026-12-22'
 verified_build: dev-7748
 translated_from_build: dev-7748
-translated_from_hash: a8eb978390b322f5da79bec36c3e8efb4a7feee6192cde4f628628caa12285a5
+translated_from_hash: 8485dfc2ca7d09e115b17bd307255d65a4a012e94bc38f304933313115a9c9a9
 translator: claude-sonnet-5-5 (AI draft)
 review_status: draft
 ---
@@ -100,8 +100,8 @@ Gate names are written exactly as they appear on screen (`Screening`, `Pre-FS`, 
 | S8 Business case analysis | Yes (single scope) | Single-target business case and Weighted Average Cost of Capital | `FS` | [Green Field S8 business case analysis](41-greenfield-s8-feasibility-analysis.md), common explanation [S8 business case analysis (common)](30-common-s8-feasibility-analysis.md) |
 | S9 Due diligence and verification | Yes | Judge the Green Field due-diligence checklist | `DD` | [Green Field S9 due diligence](42-greenfield-s9-dd.md), common explanation [S9 due diligence (common)](31-common-s9-dd.md) |
 | S10 Investment structure design | Yes | Establishment Entity Form, four-axis review, financing, tranche-based investment release | None | [Green Field S10 execution baseline](43-greenfield-s10-execution-baseline.md), common explanation [S10 before investment committee (common)](32-common-s10-pre-ic.md) |
-| S11 Investment review and execution | Yes | IC package, Entity and Group committee review, five establishment-execution steps, execution baseline | `Entity Investment Committee`, `Group Investment Committee` | [Green Field S11 establishment execution](44-greenfield-s11-establishment-execution.md), common explanation [S11 investment committee and execution (common)](33-common-s11-ic-and-execution.md) |
-| S12 Post-management | Yes | Quarterly review, transition decision, variance against the execution baseline | None | [Green Field S12 post-management](45-greenfield-s12-post-management.md), common explanation [S12 post-management (common)](34-common-s12-post-management.md) |
+| S11 Investment review and execution | Yes | IC materials, Entity and Group committee review, five establishment-execution steps, execution baseline | `Entity Investment Committee`, `Group Investment Committee` | [Green Field S11 establishment execution](44-greenfield-s11-establishment-execution.md), common explanation [S11 investment committee and execution (common)](33-common-s11-ic-and-execution.md) |
+| S12 Post-investment management | Yes | Quarterly review, transition decision, variance against the execution baseline | None | [Green Field S12 post-management](45-greenfield-s12-post-management.md), common explanation [S12 post-management (common)](34-common-s12-post-management.md) |
 
 The "Gate opened at the end" column in this table is the per-stage gate recorded in `process/flow.spec.yaml`. The process specification does not record how long each stage takes. Durations differ by opportunity, so this guide makes no promises about them. Plan only on the ordering: a stage opens once the previous stage is complete (see the section "Dependencies between stages" below).
 

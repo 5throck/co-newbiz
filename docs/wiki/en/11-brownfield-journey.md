@@ -30,8 +30,8 @@ review_status: draft
 > [!NOTE]
 > The screenshots on this page were taken with fictional test data (demo). The company names and numbers you see on screen differ from your own data.
 
-![Stage strip: for a Brown Field deal, 5 Own entry appears as not applicable](images/s7-03-target-selection.png)
-*Caption: The `7 Target selection` screen of the demo Brown Field deal. In the stage strip, `5 Own entry` carries a `Not applicable` mark, and the current marker appears in only one place (in the figure, `7 Target selection`).*
+![Stage strip: for a Brown Field deal, 5 Greenfield entry appears as not applicable](images/s7-03-target-selection.png)
+*Caption: The `7 Target selection` screen of the demo Brown Field deal. In the stage strip, `5 Greenfield entry` carries a `Not applicable` mark, and the current marker appears in only one place (in the figure, `7 Target selection`).*
 
 ## Journey overview
 
@@ -89,8 +89,8 @@ review_status: draft
 | Stage | Used? | One-line description | Guide |
 |---|---|---|---|
 | S1–S3 | Yes (common) | Market, opportunity, synergy and strategic fit | [20-common-s1-market-analysis](20-common-s1-market-analysis.md), [21-common-s2-opportunity-discovery](21-common-s2-opportunity-discovery.md), [22-common-s3-synergy-strategic-fit](22-common-s3-synergy-strategic-fit.md) |
-| S4 Entry-route decision | Yes | You record the `Track` and `Route` here | [23-common-s4-entry-route-decision](23-common-s4-entry-route-decision.md) |
-| S5 Own entry | Skipped | Green Field only. Shown as `Not applicable` in the stage strip | None |
+| S4 Entry mode decision | Yes | You record the `Track` and `Route` here | [23-common-s4-entry-route-decision](23-common-s4-entry-route-decision.md) |
+| S5 Greenfield entry | Skipped | Green Field only. Shown as `Not applicable` in the stage strip | None |
 | S6 Target candidate discovery | Yes | Define the target market, fill the candidate list (`Full candidate list`), and have a person close the stage by recording `GO` at the `Pre-FS` gate | [50-brownfield-s6-target-sourcing](50-brownfield-s6-target-sourcing.md) |
 | S7 Target selection | Yes | Opens after S6 ends with a `Pre-FS` GO. Finish candidate screening to build the Final Candidate List, then record the entry-form assessment and the `Target Screening` gate | [51-brownfield-s7-target-selection](51-brownfield-s7-target-selection.md) |
 | S8 Business case analysis | Yes | Compare the business case of each target in the candidate set, and a person selects the target | [52-brownfield-s8-feasibility-analysis](52-brownfield-s8-feasibility-analysis.md) |
@@ -127,7 +127,7 @@ If you find it hard to choose, refer to the `Route recommendation` on the S4 scr
 S5 is the stage that weighs capability gaps and sites, which you need when you build something new on your own. Brown Field combines with an existing company or assets, so it skips this stage and asks "Who will we combine with?" in S6.
 
 > [!NOTE]
-> What you see on screen: in the stage strip, `5 Own entry` carries a `Not applicable` mark (see the figure above). It is not an empty stage; it is a stage that is not used.
+> What you see on screen: in the stage strip, `5 Greenfield entry` carries a `Not applicable` mark (see the figure above). It is not an empty stage; it is a stage that is not used.
 
 ## Where a person decides
 
@@ -135,10 +135,10 @@ AI only produces drafts and proposals. A person records all of the following.
 
 | Decision point | Stage | Who records it |
 |---|---|---|
-| Entry-route decision (`Track` and `Route`) | S4 | Project lead |
+| Entry mode decision (`Track` and `Route`) | S4 | Project lead |
 | `Pre-FS` gate decision (GO, HOLD, or KILL that closes this stage) | S6 | Project lead (a person approves the gate) |
 | Closing candidate screening (registering the Final Candidate List), adjusting the ranking, recording the entry-form assessment, and the `Target Screening` gate decision | S6–S7 | Analyst or higher (only a person can complete the review) |
-| Promote to project (the conversion in which a deal becomes a Project (Deal)) | S7 → S8 | Analyst or higher |
+| Promote to project (the conversion in which a deal becomes a Project) | S7 → S8 | Analyst or higher |
 | Target selection (evidence must be recorded) | S8 | A person (leaves the evidence) |
 | `fs` and `dd` gate decisions | S8, S9 | Reviewer |
 | Entity Investment Committee and Group Investment Committee decisions | S11 | Committee members |
@@ -168,7 +168,7 @@ On the S6–S7 screens, English labels such as `Long List` remain in the input/o
 
 ## Check yourself
 
-In the stage strip of the `7 Target selection` screen of the demo Brown Field deal, check that `5 Own entry` carries `Not applicable` and that the `Current` marker appears only on `7 Target selection`. Do not select any button.
+In the stage strip of the `7 Target selection` screen of the demo Brown Field deal, check that `5 Greenfield entry` carries `Not applicable` and that the `Current` marker appears only on `7 Target selection`. Do not select any button.
 
 ## Key takeaways
 

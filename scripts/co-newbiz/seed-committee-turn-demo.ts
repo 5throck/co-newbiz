@@ -1,4 +1,4 @@
-// @version 1.1.0
+// @version 1.2.0
 // Demo committee meetings for the user-manual screenshots (ADR-0204, turn-based meetings).
 //
 // The S1-S12 demo seed carries no committee sessions, so the S4 / S7 committee history and the meeting window
@@ -164,6 +164,154 @@ export async function seedCommitteeTurnDemo(
   await backdate(s7, nowMs, S7_TIMING);
 
   return { s4SessionIds: [s4a, s4b], s7SessionId: s7 };
+}
+
+export interface IcCommitteeDemoResult {
+  entityIcSessionId: string;
+  groupIcSessionId: string;
+  routeSteeringSessionId?: string;
+}
+
+const ENTITY_IC_AGENDA = ["Investment case and risk review", "Conditions before group review"];
+const GROUP_IC_AGENDA = ["Portfolio fit and capital allocation", "Conditions and approval"];
+const GF_ROUTE_AGENDA = ["Entry route and prerequisites", "Funding and capability build"];
+
+function existingCommitteeSessionId(
+  db: ReturnType<typeof getDb>,
+  entityType: "opportunity" | "project",
+  entityId: string,
+  committeeKey: string,
+): string | null {
+  const rows = db
+    .query("SELECT id, meta_json FROM process_run WHERE entity_type = ? AND entity_id = ? AND meta_json IS NOT NULL")
+    .all(entityType, entityId) as Array<{ id: string; meta_json: string }>;
+  for (const row of rows) {
+    try {
+      const meta = JSON.parse(row.meta_json) as { committee_key?: string };
+      if (meta.committee_key === committeeKey) return row.id;
+    } catch {
+      // ignore malformed meta
+    }
+  }
+  return null;
+}
+
+/** Convene the two project-scoped IC committee sessions (entity_ic + group_ic) through the real turn engine. */
+export async function seedProjectIcCommitteeDemo(
+  dbPath: string | undefined,
+  opts: { projectId: string; track?: "brownfield" | "greenfield" },
+  internal: { skipMigrations?: boolean } = {},
+): Promise<IcCommitteeDemoResult> {
+  if (!internal.skipMigrations) runMigrations(dbPath);
+  const db = getDb(dbPath);
+  const agents = await import("../../app/web-next/lib/committee-agents.ts");
+  const session = await import("../../app/web-next/lib/committee-session.ts");
+  const turns = await import("../../app/web-next/lib/committee-turns.ts");
+  agents.setCallAgentFactory(null);
+  const det = turns.deterministicTurnCaller();
+  const conveneAndRun = async (
+    entity: { entityType: "project" | "opportunity"; entityId: string },
+    committeeKey: string,
+    gate: "entity_ic" | "group_ic" | "pre_fs",
+    agenda: string[],
+  ): Promise<string> => {
+    const existing = existingCommitteeSessionId(db, entity.entityType, entity.entityId, committeeKey);
+    if (existing) return existing;
+    const created = session.createCommitteeSession(entity, {
+      committeeKey,
+      decisionMode: "agent_team",
+      gate,
+      engine: "turns",
+      actor: ACTOR,
+      callAgent: agents.deterministicCallAgent(),
+      source: "web",
+      ...(opts.track ? { track: opts.track } : {}),
+    });
+    session.patchMeta(created.sessionId, { agenda: agenda.map((title, i) => ({ id: `I${i + 1}`, title })) });
+    appendAudit(db, {
+      actor: ACTOR,
+      action: "committee_session.convene",
+      target: `${entity.entityId}:${created.sessionId}:${committeeKey}`,
+      now: new Date().toISOString(),
+    });
+    await session.runCommitteeSession(created.sessionId, { callTurn: det });
+    appendAudit(db, {
+      actor: ACTOR,
+      action: "committee_session.synthesized",
+      target: `${entity.entityId}:${created.sessionId}`,
+      now: new Date().toISOString(),
+    });
+    return created.sessionId;
+  };
+  const entityIcSessionId = await conveneAndRun(
+    { entityType: "project", entityId: opts.projectId },
+    "entity-ic-committee",
+    "entity_ic",
+    ENTITY_IC_AGENDA,
+  );
+  const groupIcSessionId = await conveneAndRun(
+    { entityType: "project", entityId: opts.projectId },
+    "group-ic-committee",
+    "group_ic",
+    GROUP_IC_AGENDA,
+  );
+  return { entityIcSessionId, groupIcSessionId };
+}
+
+/** Green Field showcase committees: S4 route-steering on the opportunity + project IC sessions. */
+export async function seedGreenfieldCommitteeDemo(
+  dbPath: string | undefined,
+  opts: { opportunityId: string; projectId: string },
+): Promise<IcCommitteeDemoResult> {
+  runMigrations(dbPath);
+  const db = getDb(dbPath);
+  const agents = await import("../../app/web-next/lib/committee-agents.ts");
+  const session = await import("../../app/web-next/lib/committee-session.ts");
+  const turns = await import("../../app/web-next/lib/committee-turns.ts");
+  agents.setCallAgentFactory(null);
+  const det = turns.deterministicTurnCaller();
+  let routeSteeringSessionId = existingCommitteeSessionId(
+    db,
+    "opportunity",
+    opts.opportunityId,
+    "route-steering-committee",
+  );
+  if (!routeSteeringSessionId) {
+    const created = session.createCommitteeSession(
+      { entityType: "opportunity", entityId: opts.opportunityId },
+      {
+        committeeKey: "route-steering-committee",
+        decisionMode: "agent_team",
+        gate: "pre_fs",
+        engine: "turns",
+        actor: ACTOR,
+        callAgent: agents.deterministicCallAgent(),
+        source: "web",
+        track: "greenfield",
+      },
+    );
+    session.patchMeta(created.sessionId, { agenda: GF_ROUTE_AGENDA.map((title, i) => ({ id: `I${i + 1}`, title })) });
+    appendAudit(db, {
+      actor: ACTOR,
+      action: "committee_session.convene",
+      target: `${opts.opportunityId}:${created.sessionId}:route-steering-committee`,
+      now: new Date().toISOString(),
+    });
+    await session.runCommitteeSession(created.sessionId, { callTurn: det });
+    appendAudit(db, {
+      actor: ACTOR,
+      action: "committee_session.synthesized",
+      target: `${opts.opportunityId}:${created.sessionId}`,
+      now: new Date().toISOString(),
+    });
+    routeSteeringSessionId = created.sessionId;
+  }
+  const ic = await seedProjectIcCommitteeDemo(
+    dbPath,
+    { projectId: opts.projectId, track: "greenfield" },
+    { skipMigrations: true },
+  );
+  return { ...ic, routeSteeringSessionId };
 }
 
 /** Rewrite one finished session's clock to `timing` (see the header), then regenerate its (fallback) minutes. */

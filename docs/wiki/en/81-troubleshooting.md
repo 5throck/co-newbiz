@@ -44,7 +44,7 @@ review_status: draft
 | The green `Stage completion criteria met` line is missing on a stage screen | The completion criteria are not yet met | Read `Could not verify` and `Judgement needed` in the `Three-stage review`, and fill in the missing records |
 | The criteria are met but the next stage is locked | There is no gate decision yet | A person records the gate decision using the `Next action` button in the agenda overview (for example, **Open the feasibility analysis (FS) decision →**) |
 | An S6 candidate row shows `Already running` and the evaluation is skipped | That candidate is already waiting or running in another run. A paused or interrupted run may be holding it | Wait in the progress panel for that run to finish. If the run is paused, release it with `Resume` or `Stop`, and then start again |
-| Starting an S6 evaluation shows `The evaluation queue is full` | The agenda item has reached its limit of 200 queued items | Try again after some have finished, or reduce unneeded items with `Cancel waiting` or by stopping the run |
+| Starting an S6 evaluation shows `The evaluation queue is full` | The deal has reached its limit of 200 queued items | Try again after some have finished, or reduce unneeded items with `Cancel waiting` or by stopping the run |
 | An S6 run changes to `Interrupted — resume` | There was no progress for 10 minutes | Press `Resume`. If a single item stalls for more than 10 minutes, only that item ends as failed |
 | A `Not applicable` marker in the process overview | The stage is not used on this track (for example, S5 on Brown Field, S6 and S7 on Green Field) | This is not an error. Go to the stage for your track |
 | The **Decision** and `Decision record (human)` buttons cannot be pressed | Your role has no decision permission, or the input is incomplete | Fill in every required (`*`) field and check that your role is lead or reviewer ([02-roles-and-permissions](02-roles-and-permissions.md)) |
@@ -53,7 +53,7 @@ review_status: draft
 
 1. **Symptom:** Yesterday S9 was complete, but today `Judged · 0 required items unmet` has disappeared and the number of unjudged items has grown.
 2. **Cause:** When the due-diligence scope changes (target change, adding optional items, changing the scope-effective date basis), items that newly enter the scope are in an unjudged state. Judgements you already entered are not erased. For a project whose `DD` gate decision is already recorded, the scope at that time is fixed.
-3. **What to do:** In the S9 area tabs, narrow `View` to `Only judgement-pending` and judge the new items. Handle items you do not need as **Not applicable** or **Waiver request / link**. The screens where a person sets the scope are [53-brownfield-s9-dd](53-brownfield-s9-dd.md) and [42-greenfield-s9-dd](42-greenfield-s9-dd.md).
+3. **What to do:** In the S9 area tabs, narrow `View` to `Only judgement-pending` and judge the new items. Handle items you do not need as **Not applicable** or **Waiver request and link**. The screens where a person sets the scope are [53-brownfield-s9-dd](53-brownfield-s9-dd.md) and [42-greenfield-s9-dd](42-greenfield-s9-dd.md).
 
 ### I cannot complete a step (task)
 
@@ -75,7 +75,7 @@ review_status: draft
 | `The AI brief recommended a different outcome. Explain in your own words why you are deciding differently.` | The GO differs from the saved AI recommendation | Write the reason in the `Why does your decision differ from the AI recommendation (…)?` field |
 | `GO is blocked: no committee session convened` | No committee session has been convened for this investment committee | Convene a committee session, record confirmed minutes, and record again. A gate cannot be passed with a committee that has never met ([33-common-s11-ic-and-execution](33-common-s11-ic-and-execution.md)) |
 | `GO cannot be recorded because the required M&A verification is not recorded` | One of the six Brown Field verifications is missing | Record the verifications listed. There is no way to waive them |
-| `GO is blocked: the discount rate is not confirmed` | A person has not confirmed the investment vehicle, WACC, and Hurdle IRR | Confirm them in the `WACC` sub-tab under S8 `Financial feasibility`. There is no way to waive this |
+| `GO is blocked: the discount rate is not confirmed` | A person has not confirmed the WACC application subject, WACC, and Hurdle IRR | Confirm them in the `WACC` sub-tab under S8 `Financial feasibility`. There is no way to waive this |
 | `GO is blocked: a certification is not confirmed` | Whether a key certification can transfer after acquisition has not been confirmed against the certifying body's rules | Record the result you confirmed against the certifying body's own rules |
 | `GO is blocked by a stop condition` | A triggered kill criterion has no exception from the Group Investment Committee | Get a `Stop-condition exceptions` entry from a Group Investment Committee reviewer, or record HOLD or KILL |
 | `GO is blocked: a condition is still open` | A condition that must be resolved before the group review is open | Resolve the condition (a note and, if needed, supporting evidence) |
@@ -101,8 +101,8 @@ HOLD and KILL can be recorded in any of the cases above. A rule that is at a pre
 
 | What you see | Cause | What to do |
 |---|---|---|
-| `The meeting was cut off partway` | Progress was interrupted, for example because the server restarted | Press **Restart from the stalled agenda item**. Statements on finished items are kept, and the meeting continues from the stalled item. The header of the resumed minutes states `Run in N parts`, and the statements from the interrupted attempt are kept in an appendix |
-| `The meeting stopped partway` and a note about where it stopped | An error occurred during the meeting | Check the stopped location (agenda item number) shown and press **Restart from the stalled agenda item** |
+| `The meeting was cut off partway` | Progress was interrupted, for example because the server restarted | Press **Restart from the stalled deal**. Statements on finished items are kept, and the meeting continues from the stalled item. The header of the resumed minutes states `Run in N parts`, and the statements from the interrupted attempt are kept in an appendix |
+| `The meeting stopped partway` and a note about where it stopped | An error occurred during the meeting | Check the stopped location (deal number) shown and press **Restart from the stalled deal** |
 | Stuck for a long time on a human member's turn (`Your turn`) | The meeting is waiting for a human member's statement. It waits 3 minutes at a time and up to 20 minutes in total per meeting | Submit your statement (analyst permission or higher). When time runs out, the chair records `No response (timed out)` and moves on to the next turn |
 | The meeting seems to have stopped after you closed the meeting window | The window and the meeting are separate | It has not stopped. The meeting continues even if you close the window. Reopen it with **View meeting** |
 
@@ -156,7 +156,7 @@ This applies when you are stuck on the `WACC reference` card on the WACC screen,
 |---|---|---|
 | `Not available yet` lists the risk-free rate and the spread | ECOS rates have not been collected yet | Press `Run ECOS rate collection` (analyst permission). When it finishes, the reference values are loaded again |
 | `Could not start the collection.` or `Could not start the ECOS rate collection.` | The server has no key (responses `503 krx_api_key_missing` and `503 ecos_api_key_missing`), another collection is already running (`409`), or you have viewer permission (`403`) | Tell the operator the response code as is. If another collection is running, press again after it finishes. If you are a viewer, ask an analyst |
-| The collection ends with `Collection failed: …` | The key exists, but the source has not approved the service (KRX requires a usage application for each service) or the source is not responding | Tell the operator the reason text. The operator checks the key and approval in section 6 of the [Admin manual](../../manuals/admin-manual_ko.md) |
+| The collection ends with `Collection failed: …` | The key exists, but the source has not approved the service (KRX requires a usage application for each service) or the source is not responding | Tell the operator the reason text. The operator checks the key and approval in section 6 of the [Admin manual](../../manuals/admin-manual.md) |
 | ERP carries `⚠ Out of date — check for the latest edition` and is left out of fill-all | The published data's as-of date or verification date is more than 12 months old | Check the latest edition through the row's source link, and then apply it individually with `Apply ERP` or enter it directly. The operations side refreshes the stale list |
 | ERP shows `Non-KR market — no published ERP is registered` | The target region of this project's opportunity is not Korea alone | Enter the ERP directly, citing a supporting document |
 | The statutory marginal tax rate shows `Top-rate fallback` | No target company is linked, there is no collected operating income, or recent income is 0 or below | Link a company, sync the financials, and look again. You can also enter a tax rate that a person has verified |
@@ -187,7 +187,7 @@ This applies when you are stuck on the spread on the WACC screen and the `Grade 
 
 | Screen | Cause | What to do |
 |---|---|---|
-| There is no `Grade yields` row under `Reference data collection`, and the spread is calculated from ECOS values | The Korea Financial Investment Association automatic-collection switch (`CO_NEWBIZ_KOFIA_COLLECT`) is off (the default). It is kept off on purpose until the association confirms in writing that automatic collection is permitted. The collection path responds `503 kofia_collect_disabled` | Tell the operator. Turning it on is not an analyst's decision; the operator decides after written confirmation (section 6.1 of the [Admin manual](../../manuals/admin-manual_ko.md)). In the meantime, use the spread calculated from ECOS values |
+| There is no `Grade yields` row under `Reference data collection`, and the spread is calculated from ECOS values | The Korea Financial Investment Association automatic-collection switch (`CO_NEWBIZ_KOFIA_COLLECT`) is off (the default). It is kept off on purpose until the association confirms in writing that automatic collection is permitted. The collection path responds `503 kofia_collect_disabled` | Tell the operator. Turning it on is not an analyst's decision; the operator decides after written confirmation (section 6.1 of the [Admin manual](../../manuals/admin-manual.md)). In the meantime, use the spread calculated from ECOS values |
 | `Not collected yet. Until then the spread is calculated from the ECOS values.` | It has never been collected | If the switch is on and the job is on, wait for the first scheduled collection (weekdays 18:45) or press `Collect grade yields` (analyst permission) |
 | `Scheduled collection is switched off (an administrator can enable it on the schedule page).` | The scheduled job `collect.kofia` is `Inactive` | Tell the operator. The operator **enables** `collect.kofia` in `Collection schedule` ([70-admin-screen-guide](70-admin-screen-guide.md)) |
 | `No scheduled collection is registered yet (an administrator seeds it on the schedule page).` | There is no `collect.kofia` job row | Tell the operator. The operator presses **Register default jobs** in `Collection schedule` or runs the registration command, and turns the job on |
@@ -197,17 +197,17 @@ This applies when you are stuck on the spread on the WACC screen and the `Grade 
 
 ### A scheduled job does not run or is skipped (for operators)
 
-This applies when you are stuck on the `Collection schedule` screen (`/admin/schedule`). The list of jobs and the order to turn them on are in section 6.3 of the [Admin manual](../../manuals/admin-manual_ko.md), and the daily checks are in section 3.4 of the [Operations manual](../../manuals/operations-manual_ko.md).
+This applies when you are stuck on the `Collection schedule` screen (`/admin/schedule`). The list of jobs and the order to turn them on are in section 6.3 of the [Admin manual](../../manuals/admin-manual.md), and the daily checks are in section 3.4 of the [Operations manual](../../manuals/operations-manual.md).
 
 | Symptom | Cause | What to do |
 |---|---|---|
 | A job's `Last run` is empty and there is no `Next run` | The job is `Inactive`. A registered job starts switched off | Press **Enable** on the row. It takes effect within 1 minute |
 | The job is `Active`, nothing runs, and `The scheduler is not firing` appears at the top | The OS tick that wakes jobs every minute is not installed or has stopped. In production, the `co-newbiz-web` container may also have stopped | Follow the table in section 9 of `docs/runbooks/scheduler_ko.md` to find the cause. Do not reinstall on a host where the tick is already installed |
-| Status `Skipped`, reason `credential_missing` | The source key for that job is not on the server (`DART_API_KEY` for `collect.dart`, `ECOS_API_KEY` for `collect.ecos`, `KOSIS_API_KEY` for `collect.kosis`, `KRX_API_KEY` for `collect.krx`, and `LAW_API_OC` for `collect.law`) | Put the key in `.env` and restart the server. For per-source applications and approvals, see section 6.1 of the [Admin manual](../../manuals/admin-manual_ko.md) |
+| Status `Skipped`, reason `credential_missing` | The source key for that job is not on the server (`DART_API_KEY` for `collect.dart`, `ECOS_API_KEY` for `collect.ecos`, `KOSIS_API_KEY` for `collect.kosis`, `KRX_API_KEY` for `collect.krx`, and `LAW_API_OC` for `collect.law`) | Put the key in `.env` and restart the server. For per-source applications and approvals, see section 6.1 of the [Admin manual](../../manuals/admin-manual.md) |
 | Status `Skipped`, reason `kofia_collect_off` | `CO_NEWBIZ_KOFIA_COLLECT` is not `on` | This is the intended default. Do not turn it on without written permission from the association. The reason is in `job_run.detail_json` (the screen shows only the status) |
-| `collect.krx` is `Failed` and the error contains `respCode 401 - Unauthorized API Call` | The key exists, but KRX has not approved some of the six services needed | Check the per-service usage applications and approvals on the KRX My Page (section 6.1 of the [Admin manual](../../manuals/admin-manual_ko.md)) |
+| `collect.krx` is `Failed` and the error contains `respCode 401 - Unauthorized API Call` | The key exists, but KRX has not approved some of the six services needed | Check the per-service usage applications and approvals on the KRX My Page (section 6.1 of the [Admin manual](../../manuals/admin-manual.md)) |
 | `Look up outstanding bonds` on the WACC screen answers `The Public Data Portal service key is not yet registered for this data …` | The data.go.kr key has not been approved for use of that dataset, the new approval has not taken effect yet, or the key was escaped twice (HTTP 403 `SERVICE_KEY_IS_NOT_REGISTERED_ERROR`) | Press `Look up again` after a short while. If it persists, the operator checks data.go.kr `My Page > Application status` and the key in `.env` (kept in its Encoding form). If the server has no key, it is `503 data_go_kr_api_key_missing` |
-| A job shows `N consecutive failures` | A recurring cause such as the key, the network, or a change on the source side | Read the reason with `View error` in the history window, fix the cause, and verify with **Run now**. Three failures in a row is a high-grade alert |
+| A job shows `N consecutive failures` | A recurring cause such as the key, the network, or a change on the source side | Read the reason with `View error` in the history window, fix the cause, and verify with **Run now**. Three failures in a row is a high-severity alert |
 
 ### "The server response was empty or malformed" appears
 
@@ -275,7 +275,7 @@ This applies when you are stuck on the `Collection schedule` screen (`/admin/sch
 
 ### The GPU does not seem to be used (for operators)
 
-The S8 Monte Carlo engine can always run on CPU, and the GPU is used only for large calculations where `iterations x number of cases` is 200,000 or more. The setup procedure is in section 3.3 of the [Operations manual](../../manuals/operations-manual_ko.md).
+The S8 Monte Carlo engine can always run on CPU, and the GPU is used only for large calculations where `iterations x number of cases` is 200,000 or more. The setup procedure is in section 3.3 of the [Operations manual](../../manuals/operations-manual.md).
 
 | Symptom | Cause | What to do |
 |---|---|---|
