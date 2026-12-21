@@ -973,5 +973,323 @@
    "page": "70-관리자-화면-안내.md",
    "caption": "거버넌스"
   }
- ]
+ ],
+ "locales": {
+  "en": {
+   "captures": {
+    "s1-03-competition": {
+     "steps": [
+      {
+       "click": "text=S1-S12 데모 산업"
+      },
+      {
+       "click": "role=tab[name=/Competitive structure/]"
+      }
+     ]
+    },
+    "s4-02-evaluation-basis": {
+     "steps": [
+      {
+       "click": "role=tab[name=/Evaluation evidence/]"
+      }
+     ]
+    },
+    "s4-03-decision-recorded": {
+     "steps": [
+      {
+       "click": "role=tab[name=/^Decision$/]"
+      }
+     ]
+    },
+    "s4-04-gf-decision": {
+     "steps": [
+      {
+       "click": "role=tab[name=/^Decision$/]"
+      }
+     ]
+    },
+    "s4-07-committee-history": {
+     "waitFor": "section[aria-label='Committee deliberation']",
+     "crop": "section[aria-label='Committee deliberation']",
+     "steps": [
+      {
+       "click": "summary:has-text(\"Committee convening history\")",
+       "openOnly": true
+      },
+      {
+       "click": "button[aria-expanded]:has-text(\"S4 route steering committee\")",
+       "openOnly": true,
+       "waitFor": "[data-testid='committee-open-record']"
+      }
+     ]
+    },
+    "s4-08-meeting-window-minutes": {
+     "waitFor": "section[aria-label='Committee deliberation']",
+     "crop": "section[aria-label='Committee deliberation']",
+     "steps": [
+      {
+       "click": "summary:has-text(\"Committee convening history\")",
+       "openOnly": true
+      },
+      {
+       "click": "button[aria-expanded]:has-text(\"S4 route steering committee\")",
+       "openOnly": true,
+       "waitFor": "[data-testid='committee-open-record']"
+      },
+      {
+       "click": "[data-testid='committee-open-record']",
+       "openOnly": true,
+       "waitFor": "[data-testid='committee-window-tab-transcript']"
+      }
+     ]
+    },
+    "s4-09-meeting-window-transcript": {
+     "waitFor": "section[aria-label='Committee deliberation']",
+     "crop": "section[aria-label='Committee deliberation']",
+     "steps": [
+      {
+       "click": "summary:has-text(\"Committee convening history\")",
+       "openOnly": true
+      },
+      {
+       "click": "button[aria-expanded]:has-text(\"S4 route steering committee\")",
+       "openOnly": true,
+       "waitFor": "[data-testid='committee-open-record']"
+      },
+      {
+       "click": "[data-testid='committee-open-record']",
+       "openOnly": true,
+       "waitFor": "[data-testid='committee-window-tab-transcript']"
+      },
+      {
+       "click": "[data-testid='committee-window-tab-transcript']",
+       "openOnly": true
+      }
+     ]
+    },
+    "s4-10-decision-committee-history": {
+     "steps": [
+      {
+       "click": "summary:has-text(\"Decision history\")",
+       "openOnly": true,
+       "waitFor": "[data-testid='route-history-open-minutes']"
+      }
+     ]
+    },
+    "s5-02-scope-panel": {
+     "steps": [
+      {
+       "scrollTo": "text=Verify required capabilities (S3) and judge attainability"
+      }
+     ]
+    },
+    "s10-gf-02-capex-tranches": {
+     "steps": [
+      {
+       "click": "role=tab[name=/Capex execution stage/]"
+      }
+     ]
+    },
+    "s10-gf-03-baseline-confirm-dialog": {
+     "steps": [
+      {
+       "click": "role=tab[name=/Execution baseline/]"
+      },
+      {
+       "fill": {
+        "selector": "form[aria-label='Confirm execution baseline'] textarea",
+        "text": "Demo capture rationale — opens the dialog only and records nothing."
+       }
+      },
+      {
+       "click": "form[aria-label='Confirm execution baseline'] button[type=submit]",
+       "openOnly": true,
+       "waitFor": "[role='alertdialog'][aria-label='Confirm execution baseline']"
+      }
+     ]
+    },
+    "s11-gf-01-establishment": {
+     "steps": [
+      {
+       "click": "role=tab[name=/Execution · PMI/]",
+       "waitFor": "#ic-panel-establishment section[aria-label='Establishment execution, five steps']"
+      }
+     ]
+    },
+    "s7-04-committee-history": {
+     "waitFor": "section[aria-label='Committee deliberation']",
+     "crop": "section[aria-label='Committee deliberation']",
+     "steps": [
+      {
+       "click": "summary:has-text(\"Committee convening history\")",
+       "openOnly": true
+      },
+      {
+       "click": "section[aria-label=\"Committee deliberation\"] button[aria-expanded]",
+       "openOnly": true,
+       "waitFor": "[data-testid='committee-open-record']"
+      }
+     ]
+    }
+   }
+  },
+  "ja": {
+   "captures": {
+    "s1-03-competition": {
+     "steps": [
+      {
+       "click": "text=S1-S12 데모 산업"
+      },
+      {
+       "click": "role=tab[name=/競争構造/]"
+      }
+     ]
+    },
+    "s4-02-evaluation-basis": {
+     "steps": [
+      {
+       "click": "role=tab[name=/評価根拠/]"
+      }
+     ]
+    },
+    "s4-03-decision-recorded": {
+     "steps": [
+      {
+       "click": "role=tab[name=/^決定$/]"
+      }
+     ]
+    },
+    "s4-04-gf-decision": {
+     "steps": [
+      {
+       "click": "role=tab[name=/^決定$/]"
+      }
+     ]
+    },
+    "s4-07-committee-history": {
+     "waitFor": "section[aria-label='委員会審議']",
+     "crop": "section[aria-label='委員会審議']",
+     "steps": [
+      {
+       "click": "summary:has-text(\"委員会招集履歴\")",
+       "openOnly": true
+      },
+      {
+       "click": "button[aria-expanded]:has-text(\"S4 進出方式ステアリング委員会\")",
+       "openOnly": true,
+       "waitFor": "[data-testid='committee-open-record']"
+      }
+     ]
+    },
+    "s4-08-meeting-window-minutes": {
+     "waitFor": "section[aria-label='委員会審議']",
+     "crop": "section[aria-label='委員会審議']",
+     "steps": [
+      {
+       "click": "summary:has-text(\"委員会招集履歴\")",
+       "openOnly": true
+      },
+      {
+       "click": "button[aria-expanded]:has-text(\"S4 進出方式ステアリング委員会\")",
+       "openOnly": true,
+       "waitFor": "[data-testid='committee-open-record']"
+      },
+      {
+       "click": "[data-testid='committee-open-record']",
+       "openOnly": true,
+       "waitFor": "[data-testid='committee-window-tab-transcript']"
+      }
+     ]
+    },
+    "s4-09-meeting-window-transcript": {
+     "waitFor": "section[aria-label='委員会審議']",
+     "crop": "section[aria-label='委員会審議']",
+     "steps": [
+      {
+       "click": "summary:has-text(\"委員会招集履歴\")",
+       "openOnly": true
+      },
+      {
+       "click": "button[aria-expanded]:has-text(\"S4 進出方式ステアリング委員会\")",
+       "openOnly": true,
+       "waitFor": "[data-testid='committee-open-record']"
+      },
+      {
+       "click": "[data-testid='committee-open-record']",
+       "openOnly": true,
+       "waitFor": "[data-testid='committee-window-tab-transcript']"
+      },
+      {
+       "click": "[data-testid='committee-window-tab-transcript']",
+       "openOnly": true
+      }
+     ]
+    },
+    "s4-10-decision-committee-history": {
+     "steps": [
+      {
+       "click": "summary:has-text(\"決定履歴\")",
+       "openOnly": true,
+       "waitFor": "[data-testid='route-history-open-minutes']"
+      }
+     ]
+    },
+    "s5-02-scope-panel": {
+     "steps": [
+      {
+       "scrollTo": "text=必要能力 (S3) の確認 · 達成可能性の判定"
+      }
+     ]
+    },
+    "s10-gf-02-capex-tranches": {
+     "steps": [
+      {
+       "click": "role=tab[name=/設備投資の執行段階/]"
+      }
+     ]
+    },
+    "s10-gf-03-baseline-confirm-dialog": {
+     "steps": [
+      {
+       "click": "role=tab[name=/実行基準線/]"
+      },
+      {
+       "fill": {
+        "selector": "form[aria-label='実行基準線の確認'] textarea",
+        "text": "デモキャプチャ用の根拠 — ダイアログを開くだけで記録しません。"
+       }
+      },
+      {
+       "click": "form[aria-label='実行基準線の確認'] button[type=submit]",
+       "openOnly": true,
+       "waitFor": "[role='alertdialog'][aria-label='実行基準線の確認']"
+      }
+     ]
+    },
+    "s11-gf-01-establishment": {
+     "steps": [
+      {
+       "click": "role=tab[name=/実行 · PMI/]",
+       "waitFor": "#ic-panel-establishment section[aria-label='設立実行 5 ステップ']"
+      }
+     ]
+    },
+    "s7-04-committee-history": {
+     "waitFor": "section[aria-label='委員会審議']",
+     "crop": "section[aria-label='委員会審議']",
+     "steps": [
+      {
+       "click": "summary:has-text(\"委員会招集履歴\")",
+       "openOnly": true
+      },
+      {
+       "click": "section[aria-label=\"委員会審議\"] button[aria-expanded]",
+       "openOnly": true,
+       "waitFor": "[data-testid='committee-open-record']"
+      }
+     ]
+    }
+   }
+  }
+ }
 }

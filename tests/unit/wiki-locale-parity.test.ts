@@ -190,10 +190,16 @@ describe("legacy filename-slug aliases and canonical ids", () => {
 });
 
 describe("locale-aware rendering and links", () => {
-  test("non-default requested locale adds ?locale= to rewritten wiki links", () => {
+  test("non-default requested locale adds ?locale= to rewritten wiki and image links", () => {
     const ctx = defaultRewriteContext("en");
     expect(rewriteWikiLinks("[Home](Home.md)", ctx)).toBe("[Home](/wiki?locale=en)");
     expect(rewriteWikiLinks(`[S9](${CANONICAL_S9}.md#m-a)`, ctx)).toBe(`[S9](/wiki/${CANONICAL_S9}?locale=en#m-a)`);
+    expect(rewriteWikiLinks("![Login](images/common-01-login.png)", ctx)).toBe(
+      "![Login](/api/wiki/images/common-01-login.png?locale=en)",
+    );
+    expect(rewriteWikiLinks("![Login](images/common-01-login.png)", defaultRewriteContext("ja"))).toBe(
+      "![Login](/api/wiki/images/common-01-login.png?locale=ja)",
+    );
     expect(wikiHref(null, "en")).toBe("/wiki?locale=en");
     expect(wikiHref(CANONICAL_S9, "en")).toBe(`/wiki/${CANONICAL_S9}?locale=en`);
     expect(wikiHref("Home", "ko")).toBe("/wiki/Home");
@@ -237,6 +243,14 @@ describe("locale-aware rendering and links", () => {
     expect(WIKI_BY_LOCALE.ja.libraryLinks["../../manuals/admin-manual_ko.md"]).toMatch(/_ja$/);
   });
 
+  test("localized wiki pages with localized captures carry no pending-capture flag", () => {
+    for (const locale of ["en", "ja"] as const) {
+      for (const page of WIKI_BY_LOCALE[locale].pages) {
+        expect(page.captures_pending, `${locale}/${page.slug}`).toBeUndefined();
+      }
+    }
+  });
+
   test("wiki viewer sources no longer hardcode catalogText('ko') or docs/wiki/ko path text", () => {
     const lib = readFileSync(join(ROOT, "app/web-next/lib/wiki.ts"), "utf-8");
     const indexPage = readFileSync(join(ROOT, "app/web-next/app/wiki/page.tsx"), "utf-8");
@@ -250,6 +264,8 @@ describe("locale-aware rendering and links", () => {
     expect(detailPage).toContain("fallbackNotice");
     expect(indexPage).toContain("capturePending");
     expect(detailPage).toContain("capturePending");
+    expect(indexPage).toContain("home.captures_pending");
+    expect(detailPage).toContain("page.captures_pending");
     expect(detailPage).toContain("staleBadge");
   });
 

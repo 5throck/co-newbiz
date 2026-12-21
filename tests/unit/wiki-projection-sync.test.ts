@@ -92,6 +92,18 @@ describe("wiki.generated.ts matches docs/wiki/<locale>/ trees (drift guard)", ()
     expect(WIKI_IMAGE_FILES.every((f) => f.endsWith(".png"))).toBe(true);
   });
 
+  test("en and ja localized capture sets exist and mirror the master image filenames", () => {
+    const master = readdirSync(join(ROOT, "docs", "wiki", "ko", "images"))
+      .filter((f) => f.endsWith(".png"))
+      .sort();
+    for (const locale of ["en", "ja"] as const) {
+      const localized = readdirSync(join(ROOT, "docs", "wiki", locale, "images"))
+        .filter((f) => f.endsWith(".png"))
+        .sort();
+      expect(localized, locale).toEqual(master);
+    }
+  });
+
   test("out-of-folder manual links all resolve to library doc ids (no demotion)", () => {
     const targets = Object.keys(WIKI_LIBRARY_LINKS);
     expect(targets.length).toBeGreaterThan(0);

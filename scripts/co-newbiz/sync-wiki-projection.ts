@@ -1,7 +1,10 @@
 #!/usr/bin/env bun
 /**
- * @version 2.1.0
+ * @version 2.2.0
  */
+// v2.2.0 (2026-12-21): localized capture availability — a non-master page
+// carries `captures_pending: true` when it references an image absent from its
+// own locale images/ directory (the viewer then shows the capture-pending notice).
 // sync-wiki-projection.ts — full regeneration generator for the user-guide wiki
 // locale source trees under docs/wiki/<locale>/ (multilingual coverage design
 // 2026-12-19 §9). Locales come from app/web-next/i18n/locales.json: every
@@ -414,13 +417,21 @@ async function buildProjection(): Promise<string> {
     }
   }
 
-  // Shared image allowlist: union of every locale tree's images/ directory (ko holds
-  // the existing shared captures; future locale trees may add their own files).
+  // Image allowlist: union of every locale tree's images/ directory; each
+  // locale's own capture set decides whether localized screens are available.
+  const localeImages = new Map<string, Set<string>>();
   const imageSet = new Set<string>();
   for (const locale of availableLocales) {
     const dir = join(treeDir(locale), "images");
-    if (!isDir(dir)) continue;
-    for (const file of readdirSync(dir)) if (file.endsWith(".png")) imageSet.add(file);
+    const own = new Set<string>();
+    if (isDir(dir)) {
+      for (const file of readdirSync(dir)) {
+        if (!file.endsWith(".png")) continue;
+        own.add(file);
+        imageSet.add(file);
+      }
+    }
+    localeImages.set(locale, own);
   }
   const imageFiles = [...imageSet].sort();
   const sharedImages = new Set(imageFiles);
@@ -498,6 +509,9 @@ async function buildProjection(): Promise<string> {
       const tracks = Array.isArray(attrs.tracks) ? (attrs.tracks as string[]) : undefined;
       const personas = Array.isArray(attrs.personas) ? (attrs.personas as string[]) : undefined;
       const captureIds = Array.isArray(attrs.capture_ids) ? (attrs.capture_ids as string[]) : undefined;
+      const localizedImages = localeImages.get(locale) ?? new Set<string>();
+      const capturesPending =
+        locale !== masterLocale && classifyPageLinks(body).images.some((file) => !localizedImages.has(file));
       const slug = identity.slug;
       const canonicalOrder = pageOrder(slug);
       const summary: WikiPageSummary = {
@@ -526,6 +540,7 @@ async function buildProjection(): Promise<string> {
         ...(headField(attrs.translator) !== undefined ? { translator: headField(attrs.translator) } : {}),
         ...(headField(attrs.scenario) !== undefined ? { scenario: headField(attrs.scenario) } : {}),
         ...(captureIds !== undefined ? { capture_ids: captureIds } : {}),
+        ...(capturesPending ? { captures_pending: true } : {}),
       };
       pages.push({ summary, body });
       const slugsForPage = wikiHeadingSlugs(extractHeadings(body));

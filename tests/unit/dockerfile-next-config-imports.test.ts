@@ -203,6 +203,8 @@ describe(".dockerignore database and docs family patterns", () => {
       "docs/adr/0001-adopt-sqlite-as-the-database-engine.md",
       "docs/governance/governance-registry.generated.json",
       "docs/wiki/ko/images/admin-adr.png",
+      "docs/wiki/en/images/admin-adr.png",
+      "docs/wiki/ja/images/admin-adr.png",
     ];
     for (const p of included) {
       expect(existsSync(join(ROOT, p))).toBe(true);
@@ -229,7 +231,7 @@ describe(".dockerignore database and docs family patterns", () => {
 // The app reads only three docs/ paths at build/runtime:
 //   - docs/adr (GET /api/admin/adr)
 //   - docs/governance/governance-registry.generated.json (POST /api/admin/governance/sync)
-//   - docs/wiki/ko/images (GET /api/wiki/images/[file])
+//   - docs/wiki/<locale>/images (GET /api/wiki/images/[file], ko/en/ja)
 // Copying docs/ wholesale shipped ~62MB of designs, evidence, media, runbooks,
 // and client drafts into the production image.
 
@@ -249,6 +251,8 @@ const REQUIRED_DOCS_PATHS = [
   "/repo/docs/adr",
   "/repo/docs/governance/governance-registry.generated.json",
   "/repo/docs/wiki/ko/images",
+  "/repo/docs/wiki/en/images",
+  "/repo/docs/wiki/ja/images",
 ];
 
 describe("Dockerfile copies only the selective runtime/build docs subset", () => {

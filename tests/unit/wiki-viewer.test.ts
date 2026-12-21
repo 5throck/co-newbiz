@@ -40,6 +40,12 @@ describe("link rewriting (design D5 — five rules)", () => {
     expect(rewriteWikiLinks("![로그인 화면](images/common-01-login.png)", CTX)).toBe(
       "![로그인 화면](/api/wiki/images/common-01-login.png)",
     );
+    expect(rewriteWikiLinks("![Login screen](images/common-01-login.png)", defaultRewriteContext("en"))).toBe(
+      "![Login screen](/api/wiki/images/common-01-login.png?locale=en)",
+    );
+    expect(rewriteWikiLinks("![ログイン画面](images/common-01-login.png)", defaultRewriteContext("ja"))).toBe(
+      "![ログイン画面](/api/wiki/images/common-01-login.png?locale=ja)",
+    );
     expect(rewriteWikiLinks("![없는 그림](images/없는-그림.png)", CTX)).toBe("![없는 그림](images/없는-그림.png)");
   });
 

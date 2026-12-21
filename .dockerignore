@@ -23,6 +23,8 @@ db/dev.db
 !docs/adr/**
 !docs/governance/governance-registry.generated.json
 !docs/wiki/ko/images/**
+!docs/wiki/en/images/**
+!docs/wiki/ja/images/**
 !mcp/**
 !packages/**
 !glossary/**

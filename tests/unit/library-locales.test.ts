@@ -2,8 +2,8 @@
 // (multilingual coverage design 2026-12-19 §9.4): the filter lists `all` plus
 // every non-retired registry locale (ko/en/ja) with catalog label keys, and
 // the counterpart graph resolves all locale versions through frontmatter
-// `counterpart:` edges — no hardcoded ko/en branches. Also guards the six
-// Japanese manual counterparts and their registry/projection wiring.
+// `counterpart:` edges — no hardcoded ko/en branches. Also guards the Japanese
+// counterparts (manuals, runbooks and guidelines) and their registry/projection wiring.
 import { describe, expect, test } from "bun:test";
 import { readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
@@ -21,6 +21,45 @@ const MANUAL_BASES = [
   "archive-manual",
   "training-instance-manual",
 ] as const;
+const RUNBOOK_BASES = [
+  "rag-host-scheduler",
+  "scheduler",
+  "beta-series-collection",
+  "gate-integrity-enforce-flip",
+  "prj-dse4pw-reconfirmation",
+  "deployment",
+  "backup-restore",
+  "deal-deletion-playbook",
+  "training-environment",
+] as const;
+const GUIDELINE_BASES = [
+  "evidence-file-policy",
+  "expert-interview-conduct",
+  "proxy-chain-hop-classification",
+  "number-format",
+] as const;
+const JA_RUNBOOK_IDS: Record<(typeof RUNBOOK_BASES)[number], string> = {
+  "rag-host-scheduler": "rb-rag-host-scheduler-ja",
+  scheduler: "rb-scheduler-ja",
+  "beta-series-collection": "rb-beta-series-ja",
+  "gate-integrity-enforce-flip": "rb-gate-integrity-enforce-flip-ja",
+  "prj-dse4pw-reconfirmation": "rb-prj-dse4pw-reconfirmation-ja",
+  deployment: "rb-deployment-ja",
+  "backup-restore": "rb-backup-restore-ja",
+  "deal-deletion-playbook": "rb-deal-deletion-ja",
+  "training-environment": "rb-training-environment-ja",
+};
+const JA_GUIDELINE_IDS: Record<(typeof GUIDELINE_BASES)[number], string> = {
+  "evidence-file-policy": "gdl-evidence-file-policy-ja",
+  "expert-interview-conduct": "gdl-expert-interview-conduct-ja",
+  "proxy-chain-hop-classification": "gdl-proxy-chain-hop-classification-ja",
+  "number-format": "gdl-number-format-ja",
+};
+const JA_DOC_FILES = [
+  ...MANUAL_BASES.map((base) => `docs/manuals/${base}_ja.md`),
+  ...RUNBOOK_BASES.map((base) => `docs/runbooks/${base}_ja.md`),
+  ...GUIDELINE_BASES.map((base) => `docs/guidelines/${base}_ja.md`),
+];
 
 function catalog(locale: "ko" | "en"): Record<string, unknown> {
   return JSON.parse(readFileSync(join(ROOT, "app/web-next/locales", `${locale}.json`), "utf8")) as Record<
@@ -54,11 +93,9 @@ describe("library filter is registry-driven (3 locales)", () => {
     }
   });
 
-  test("filtering the library projection by ja returns the seven translated manuals", () => {
+  test("filtering the library projection by ja returns all translated manuals, runbooks and guidelines", () => {
     const jaDocs = listLibrary().filter((doc) => doc.lang === "ja");
-    expect(jaDocs.map((doc) => doc.file).sort()).toEqual(
-      MANUAL_BASES.map((base) => `docs/manuals/${base}_ja.md`).sort(),
-    );
+    expect(jaDocs.map((doc) => doc.file).sort()).toEqual([...JA_DOC_FILES].sort());
   });
 });
 
@@ -114,6 +151,35 @@ describe("Japanese manual counterparts and metadata", () => {
       expect(content).toMatch(new RegExp(`^counterpart: ${base}\\.md$`, "m"));
       expect(registry).toContain(`ja: ${file}`);
       const doc = getLibraryDoc(base === "archive-manual" ? "man-archive-manual-ja" : `man-${base}_ja`);
+      expect(doc, `${base} projection entry`).not.toBeNull();
+      expect(doc?.lang).toBe("ja");
+      expect(doc?.content).toContain(`counterpart: ${base}.md`);
+    }
+  });
+
+  test("all ja runbooks and guidelines exist with lang: ja and counterpart pointing to the en source", () => {
+    const registry = readFileSync(join(ROOT, "docs/runbooks/registry.yaml"), "utf8");
+    const entries = [
+      ...RUNBOOK_BASES.map((base) => ({
+        dir: "runbooks",
+        base,
+        id: JA_RUNBOOK_IDS[base],
+      })),
+      ...GUIDELINE_BASES.map((base) => ({
+        dir: "guidelines",
+        base,
+        id: JA_GUIDELINE_IDS[base],
+      })),
+    ];
+    for (const { dir, base, id } of entries) {
+      const file = `docs/${dir}/${base}_ja.md`;
+      const abs = join(ROOT, file);
+      expect(existsSync(abs), file).toBe(true);
+      const content = readFileSync(abs, "utf8");
+      expect(content).toMatch(/^---\n[\s\S]*^lang: ja$/m);
+      expect(content).toMatch(new RegExp(`^counterpart: ${base}\\.md$`, "m"));
+      expect(registry).toContain(`ja: ${file}`);
+      const doc = getLibraryDoc(id);
       expect(doc, `${base} projection entry`).not.toBeNull();
       expect(doc?.lang).toBe("ja");
       expect(doc?.content).toContain(`counterpart: ${base}.md`);

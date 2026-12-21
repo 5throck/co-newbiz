@@ -1,6 +1,7 @@
-// @version 1.1.0
+// @version 1.2.0
 // Parameterization helpers for manual-capture.ts: scenario + locale selection,
-// configurable output/manifest paths, and locale-aware capture metadata.
+// configurable output/manifest paths, and locale-aware capture metadata and
+// localized selector/operation overrides.
 // Pure functions (no browser/DB) so they are unit-testable; the capture runner
 // delegates its CLI, path and metadata decisions here.
 import { existsSync } from "node:fs";
@@ -70,6 +71,11 @@ export interface CaptureLocaleMetadata {
   caption?: string;
   state?: string;
   page?: string;
+  /** Locale-specific navigation/selection operations for localized UI captures. */
+  steps?: CaptureStep[];
+  waitFor?: string;
+  scrollTo?: string;
+  crop?: string;
 }
 
 export interface CaptureEntry {
@@ -261,6 +267,28 @@ export function resolveCaptureMetadata(
     caption: localized?.caption ?? manifestLocalized?.caption ?? entry.caption,
     state: localized?.state ?? manifestLocalized?.state ?? entry.state,
     page: localized?.page ?? manifestLocalized?.page ?? entry.page,
+  };
+}
+
+/** Resolve locale-specific selector/operation overrides with the same
+ * entry-level-first precedence as resolveCaptureMetadata. */
+export function resolveCaptureOperations(
+  entry: CaptureEntry,
+  locale: CaptureLocale,
+  manifest?: CaptureManifest,
+): CaptureEntry {
+  const localized = entry.locales?.[locale];
+  const manifestLocalized = manifest?.locales?.[locale]?.captures?.[entry.id];
+  const steps = localized?.steps ?? manifestLocalized?.steps;
+  const waitFor = localized?.waitFor ?? manifestLocalized?.waitFor;
+  const scrollTo = localized?.scrollTo ?? manifestLocalized?.scrollTo;
+  const crop = localized?.crop ?? manifestLocalized?.crop;
+  return {
+    ...entry,
+    ...(steps !== undefined ? { steps } : {}),
+    ...(waitFor !== undefined ? { waitFor } : {}),
+    ...(scrollTo !== undefined ? { scrollTo } : {}),
+    ...(crop !== undefined ? { crop } : {}),
   };
 }
 
