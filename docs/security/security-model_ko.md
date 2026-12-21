@@ -55,6 +55,7 @@ counterpart: security-model.md
 - 평문 비밀번호는 오류 메시지나 감사 로그 페이로드를 포함하여 절대 로깅하지 않음.
 - 비밀번호 재설정: 관리자가 임시 비밀번호 설정 → `must_change_password=1` + 기존 세션 폐기 → 사용자가 다른 작업 전에 전체 화면 변경 플로우를 강제 통과 → 새 비밀번호를 `password_history`와 대조.
 - N회 실패 후 계정 잠금; 세션은 서버 측(DB)에 저장되어 강제 종료 가능.
+- 인증 이벤트 감사 출처와 익명 센티널(마이그레이션 0234, 설계 `2026-12-21-auth-audit-findings-remediation-design`): 인증 이벤트 `audit_log` 행은 신뢰된 출처 메타데이터(`ip`는 신뢰된 엣지 신원에서만, `user_agent`, `route`, 제한된 `detail`, 정제된 `attempted_user_id`)를 기록합니다. 인증 전 실패(`login_failed` / `account_locked` / `auth_denied.unauthorized`)는 고정 `(anonymous)` 행위자 센티널을 사용하며, 호출자가 입력한 사용자 id는 정제된 데이터로만 `target` / `attempted_user_id`에 기록되고 `actor_user_id`로는 기록되지 않습니다. 중앙 게이트 거절(스코프, CSRF, 비밀번호 변경 필수, human-only, admin 및 업무 역할 검사)은 `auth_denied.<code>` 행으로 감사되며, 신뢰된 신원 버킷 + 경로 접두사 + 코드 기준 60초 창 안에서 중복 제거됩니다. 헤더, 쿠키, 베어러 토큰, 비밀번호는 절대 기록하지 않습니다.
 - 공개 엣지·브라우저 통제(설계 `2026-12-18-web-assessment-residual-remediation-design`):
   - `/_next/image*`는 프록시에서 404 JSON 응답으로 차단(접두사 일치로 `/_next/imageX`, 하위 경로, 인코딩 변형 포함); `images.unoptimized: true`로 Next 자체 최적화 핸들러가 최적화 전에 404를 반환(FIND-0031). `next/image` 사용처는 없음.
   - 공개 OAuth/well-known 엔드포인트(`/api/oauth/register`, `/api/oauth/token`, `/api/oauth/revoke`, `/.well-known/*`)는 명시적 CORS origin 허용 목록(`CO_NEWBIZ_PUBLIC_ORIGIN` + `CO_NEWBIZ_MCP_ALLOWED_ORIGINS`)을 사용: 허용된 요청 `Origin`은 정규화된 값으로 반환되고 모든 응답에 `Vary: Origin`이 붙으며 `Access-Control-Allow-Origin: *`와 `Access-Control-Allow-Credentials`는 절대 내보내지 않음; 비브라우저 클라이언트(`Origin` 없음)는 영향 없음(FIND-0032).

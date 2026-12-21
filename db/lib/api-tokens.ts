@@ -183,6 +183,46 @@ export function validateApiToken(db: Database, token: string): ValidApiToken | n
   };
 }
 
+export type ApiTokenRejection =
+  | "token_unknown"
+  | "token_not_personal"
+  | "token_revoked"
+  | "token_expired"
+  | "token_inactive_account"
+  | "token_rejected";
+
+/**
+ * Read-only classification of why a bearer token was rejected (finding #6
+ * remediation). Hashes the token exactly as validateApiToken does and writes
+ * nothing; never returns token material. Precedence: unknown → not_personal →
+ * revoked → expired → inactive account → generic rejected.
+ */
+export function classifyApiTokenRejection(
+  db: Database,
+  token: string,
+  nowIso: string = new Date().toISOString(),
+): ApiTokenRejection {
+  const row = db
+    .query(
+      `SELECT t.kind AS kind, t.revoked_at AS revoked_at, t.expires_at AS expires_at,
+              u.status AS account_status
+       FROM api_token t LEFT JOIN app_user u ON u.user_id = t.user_id
+       WHERE t.token_hash = ?`,
+    )
+    .get(hashToken(token)) as {
+    kind: string | null;
+    revoked_at: string | null;
+    expires_at: string | null;
+    account_status: string | null;
+  } | null;
+  if (!row) return "token_unknown";
+  if (row.kind !== "personal") return "token_not_personal";
+  if (row.revoked_at !== null && row.revoked_at !== undefined) return "token_revoked";
+  if (row.expires_at !== null && row.expires_at !== undefined && row.expires_at <= nowIso) return "token_expired";
+  if (!row.account_status || row.account_status !== "active") return "token_inactive_account";
+  return "token_rejected";
+}
+
 export function revokeApiToken(db: Database, opts: { tokenId: string; revokedBy: string; now: string }): boolean {
   return db.transaction((): boolean => {
     const res = db.run("UPDATE api_token SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL", [

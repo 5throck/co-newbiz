@@ -241,13 +241,23 @@ describe("failed-login auditing via the login route (D3/SR2-min)", () => {
 
     const res = await get("/api/admin/audit-log?action=login_failed", adminCookie);
     expect(res.status).toBe(200);
-    const body = (await res.json()) as { data: { actor_user_id: string; action: string; target: string }[] };
+    const body = (await res.json()) as {
+      data: { actor_user_id: string; action: string; target: string; attempted_user_id: string | null }[];
+    };
     const mine = body.data.filter((r) => r.target === "crud-fail" || r.target === "crud-ghost");
     expect(mine).toHaveLength(4);
     for (const row of mine) {
       expect(row.action).toBe("login_failed");
-      expect(row.actor_user_id).toBe(row.target); // attempted id is both actor and target
+      expect(row.actor_user_id).toBe("(anonymous)");
+      expect(row.target).toBe(row.attempted_user_id); // attempted id is data, never the actor
     }
+    // The ?actor= filter still finds the failed rows through the attempted-id branch.
+    const byActor = await get("/api/admin/audit-log?action=login_failed&actor=crud-ghost", adminCookie);
+    expect(byActor.status).toBe(200);
+    const filtered = (await byActor.json()) as { data: { actor_user_id: string; target: string }[] };
+    expect(filtered.data).toHaveLength(1);
+    expect(filtered.data[0].target).toBe("crud-ghost");
+    expect(filtered.data[0].actor_user_id).toBe("(anonymous)");
     // The nonexistent id left an audit trail without creating an account.
     expect(db.query("SELECT 1 FROM app_user WHERE user_id = 'crud-ghost'").get()).toBeNull();
   });

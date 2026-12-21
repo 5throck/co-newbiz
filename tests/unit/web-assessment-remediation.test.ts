@@ -563,7 +563,7 @@ describe("FIND-0040 — login discloses account status only after password verif
     expect(body.error.code).toBe("invalid_credentials");
     const failed = (
       db
-        .query("SELECT COUNT(*) n FROM audit_log WHERE action = 'login_failed' AND actor_user_id = ?")
+        .query("SELECT COUNT(*) n FROM audit_log WHERE action = 'login_failed' AND attempted_user_id = ?")
         .get(DISABLED) as { n: number }
     ).n;
     expect(failed).toBe(1);
@@ -577,7 +577,9 @@ describe("FIND-0040 — login discloses account status only after password verif
     const body = (await res.json()) as { error: { code: string } };
     expect(body.error.code).toBe("invalid_credentials");
     const failed = (
-      db.query("SELECT COUNT(*) n FROM audit_log WHERE action = 'login_failed' AND actor_user_id = ?").get(PENDING) as {
+      db
+        .query("SELECT COUNT(*) n FROM audit_log WHERE action = 'login_failed' AND attempted_user_id = ?")
+        .get(PENDING) as {
         n: number;
       }
     ).n;

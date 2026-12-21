@@ -56,10 +56,16 @@ export async function POST(request: Request) {
       return badRequest("invalid_request", "userId and password are required.");
     }
 
+    const origin = {
+      ip: identity.ip,
+      userAgent: request.headers.get("user-agent"),
+      route: "POST /api/auth/login",
+    };
     const result = await authenticateAccount(getDb(), {
       userId,
       password: rawPassword,
       now: new Date().toISOString(),
+      origin,
     });
     if (!result.ok) {
       // Uniform for every credential failure (wrong password, unknown id,

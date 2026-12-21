@@ -2966,6 +2966,16 @@
       "review_notes": "Implemented 2026-12-20; revision 2026-12-21 raises practice learners capacity 8 -> 20 (TRAINING_MAX_LEARNERS, migration 0232_training_learners_cap20.sql; showcase fixed 1)."
     },
     {
+      "id": "2026-12-21-auth-audit-findings-remediation-design",
+      "title": "auth audit findings remediation design",
+      "file": "docs/designs/2026-12-21-auth-audit-findings-remediation-design.md",
+      "status": "implemented",
+      "source": "manual",
+      "created": "2026-12-21",
+      "last_updated": "2026-12-21",
+      "review_notes": "DEC-20261221-02 design approval 2026-12-21; Row 2 security review PASS 2026-12-21; targeted tests pass"
+    },
+    {
       "id": "2026-12-21-localization-request-workflow-design",
       "title": "localization request workflow design",
       "file": "docs/designs/2026-12-21-localization-request-workflow-design.md",

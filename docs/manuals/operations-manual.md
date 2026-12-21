@@ -181,7 +181,7 @@ Never drive a real account to the threshold. Verify on a disposable account:
    curl -sS "$BASE/api/admin/audit-log?action=login_failed&actor=lockout-probe&limit=20" -H "Authorization: Bearer $ADMIN_TOKEN"
    ```
 
-   Expect exactly **one `account_locked` row** and **five `login_failed` rows**, all with `actor_user_id = lockout-probe`.
+   Expect exactly **one `account_locked` row** and **five `login_failed` rows**. Their actor is `(anonymous)`; the attempted id is in `attempted_user_id` and `target`; the `?actor=` filter still finds the rows (it matches `actor_user_id` or `attempted_user_id`).
 
 4. **Read the counter itself** (the API does not expose it; read-only query inside the container):
 

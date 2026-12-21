@@ -17,6 +17,7 @@ import {
   revokeKillOverride,
 } from "../../../db/repositories/kill-override.repository.ts";
 import { authenticate, requireBusinessActor } from "./auth.ts";
+import { resolveClientIdentity } from "./client-identity.ts";
 import { fail, forbidden, notFound, ok } from "./envelope.ts";
 import {
   grantFailure,
@@ -96,6 +97,7 @@ export async function listOverridesHandler(
       projectId: entityId,
       action: "read",
       at: new Date().toISOString(),
+      ip: resolveClientIdentity(request).ip,
     });
   }
   const includeRevoked = new URL(request.url).searchParams.get("include_revoked") === "1";

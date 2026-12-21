@@ -237,6 +237,8 @@ export function promoteOpportunity(
      * 포함돼도 무시된다. 각 행은 승격자가 입력한 동일한 needToKnowBasis로
      * grantProjectMembership을 거친다(개별 사유 입력은 받지 않음). */
     members?: Array<{ userId: string; projectRole: "lead" | "member" }>;
+    /** Trusted normalized client IP (resolveClientIdentity) for data_access_log. */
+    ip?: string | null;
   },
 ): PromotedProject {
   if (!opts.needToKnowBasis?.trim()) {
@@ -321,6 +323,7 @@ export function promoteOpportunity(
       grantedBy: opts.promotedBy,
       needToKnowBasis: opts.needToKnowBasis,
       now,
+      ip: opts.ip ?? null,
     });
 
     // 승격 시점 팀원 배정 — 승격자 본인은 이미 lead로 등록했으므로 중복 배정을
@@ -334,6 +337,7 @@ export function promoteOpportunity(
         grantedBy: opts.promotedBy,
         needToKnowBasis: opts.needToKnowBasis,
         now,
+        ip: opts.ip ?? null,
       });
     }
 

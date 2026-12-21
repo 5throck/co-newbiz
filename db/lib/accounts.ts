@@ -32,7 +32,7 @@ import { createHash, randomBytes } from "node:crypto";
 import type { Database } from "bun:sqlite";
 import { hashPassword, PBKDF2_ITERATIONS, verifyPassword } from "../../scripts/lib/auth.ts";
 import { ulid } from "./ulid.ts";
-import { appendAudit } from "./access-control.ts";
+import { ANONYMOUS_ACTOR, appendAudit, sanitizeAuditText } from "./access-control.ts";
 
 export const MAX_FAILED_ATTEMPTS = 5;
 export const LOCKOUT_MINUTES = 30;
@@ -181,10 +181,17 @@ export type AuthenticateResult =
   | { ok: true; mustChangePassword: boolean; session: { token: string; expiresAt: string } }
   | { ok: false; reason: "invalid_credentials" | "pending_approval" | "disabled" };
 
+export interface AuthenticateOrigin {
+  ip?: string | null;
+  userAgent?: string | null;
+  route?: string | null;
+}
+
 export interface AuthenticateOptions {
   userId: string;
   password: string;
   now: string;
+  origin?: AuthenticateOrigin;
 }
 
 /**
@@ -211,6 +218,26 @@ export async function authenticate(db: Database, rawOpts: AuthenticateOptions): 
   // password is never trimmed (spaces may be intentional). Ids stay
   // case-sensitive.
   const opts = { ...rawOpts, userId: rawOpts.userId.trim() };
+  // Pre-authentication attribution: the caller-chosen id is untrusted data, so
+  // it is only ever recorded (sanitized) as target/attempted_user_id; the
+  // actor is the fixed anonymous sentinel until a credential is verified.
+  const attemptedId = sanitizeAuditText(opts.userId, 128) ?? "";
+  const origin = {
+    ip: rawOpts.origin?.ip ?? null,
+    userAgent: rawOpts.origin?.userAgent ?? null,
+    route: rawOpts.origin?.route ?? null,
+  };
+  const auditLoginFailure = (action: "login_failed" | "account_locked", detail: string): void => {
+    appendAudit(db, {
+      actor: ANONYMOUS_ACTOR,
+      action,
+      target: attemptedId,
+      now: opts.now,
+      ...origin,
+      attemptedUserId: attemptedId,
+      detail,
+    });
+  };
   const row = db.query("SELECT * FROM app_user WHERE user_id = ?").get(opts.userId) as
     | (StoredHash & {
         user_id: string;
@@ -224,7 +251,7 @@ export async function authenticate(db: Database, rawOpts: AuthenticateOptions): 
   if (!row) {
     // Same PBKDF2 cost as a real row so timing does not reveal existence.
     await verifyPasswordSafe(opts.password, DUMMY_STORED_HASH);
-    appendAudit(db, { actor: opts.userId, action: "login_failed", target: opts.userId, now: opts.now });
+    auditLoginFailure("login_failed", "unknown_user");
     return { ok: false, reason: "invalid_credentials" };
   }
 
@@ -247,25 +274,28 @@ export async function authenticate(db: Database, rawOpts: AuthenticateOptions): 
           until,
           opts.userId,
         ]);
-        appendAudit(db, { actor: opts.userId, action: "account_locked", target: opts.userId, now: opts.now });
-        appendAudit(db, { actor: opts.userId, action: "login_failed", target: opts.userId, now: opts.now });
+        auditLoginFailure("account_locked", "lockout_threshold");
+        auditLoginFailure("login_failed", "wrong_password");
         return { ok: false, reason: "invalid_credentials" };
       }
       db.run("UPDATE app_user SET failed_attempts = ? WHERE user_id = ?", [attempts, opts.userId]);
     }
     // Pending/disabled rows with a wrong password get the same uniform answer
     // and are left untouched (no status disclosure, no status change).
-    appendAudit(db, { actor: opts.userId, action: "login_failed", target: opts.userId, now: opts.now });
+    auditLoginFailure(
+      "login_failed",
+      row.status === "disabled" ? "account_disabled" : row.status === "pending" ? "account_pending" : "wrong_password",
+    );
     return { ok: false, reason: "invalid_credentials" };
   }
 
   // Password is correct: administrative status may now be disclosed.
   if (row.status === "disabled") {
-    appendAudit(db, { actor: opts.userId, action: "login_failed", target: opts.userId, now: opts.now });
+    auditLoginFailure("login_failed", "account_disabled");
     return { ok: false, reason: "disabled" };
   }
   if (row.status === "pending") {
-    appendAudit(db, { actor: opts.userId, action: "login_failed", target: opts.userId, now: opts.now });
+    auditLoginFailure("login_failed", "account_pending");
     return { ok: false, reason: "pending_approval" };
   }
 
@@ -274,7 +304,13 @@ export async function authenticate(db: Database, rawOpts: AuthenticateOptions): 
     opts.userId,
   ]);
   const session = issueSession(db, { userId: opts.userId, now: opts.now });
-  appendAudit(db, { actor: opts.userId, action: "login", target: session.sessionId, now: opts.now });
+  appendAudit(db, {
+    actor: row.user_id,
+    action: "login",
+    target: session.sessionId,
+    now: opts.now,
+    ...origin,
+  });
   return { ok: true, mustChangePassword: row.must_change_password === 1, session };
 }
 

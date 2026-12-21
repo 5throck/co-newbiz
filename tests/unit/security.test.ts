@@ -565,7 +565,7 @@ describe("failed-login auditing (design 2026-11-11-admin-security-and-board-fixe
   const failedCount = (userId: string, action = "login_failed"): number =>
     (
       db
-        .query("SELECT COUNT(*) n FROM audit_log WHERE action = ? AND actor_user_id = ? AND target = ?")
+        .query("SELECT COUNT(*) n FROM audit_log WHERE action = ? AND attempted_user_id = ? AND target = ?")
         .get(action, userId, userId) as { n: number }
     ).n;
 
@@ -580,7 +580,7 @@ describe("failed-login auditing (design 2026-11-11-admin-security-and-board-fixe
   test("the attempted id is trimmed exactly like the lookup (paste artifact never shadows the trail)", async () => {
     const res = await authenticate(db, { userId: "  aud-ghost  ", password: "whatever-123", now: NOW });
     expect(res).toEqual({ ok: false, reason: "invalid_credentials" });
-    expect(failedCount("aud-ghost")).toBe(2); // trimmed id, same actor/target as the raw attempt above
+    expect(failedCount("aud-ghost")).toBe(2); // trimmed id, same attempted id/target as the raw attempt above
   });
 
   test("a wrong password below the lockout threshold audits login_failed", async () => {
@@ -665,7 +665,9 @@ describe("FIND-0040 — password verified before status disclosure", () => {
   const failedCount = (userId: string): number =>
     (
       db
-        .query("SELECT COUNT(*) n FROM audit_log WHERE action = 'login_failed' AND actor_user_id = ? AND target = ?")
+        .query(
+          "SELECT COUNT(*) n FROM audit_log WHERE action = 'login_failed' AND attempted_user_id = ? AND target = ?",
+        )
         .get(userId, userId) as { n: number }
     ).n;
   const statusOf = (userId: string): string =>

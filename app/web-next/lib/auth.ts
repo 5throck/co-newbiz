@@ -12,12 +12,16 @@
 // side-by-side Hono server shared these db/lib modules too, and web-next
 // is now the only HTTP layer.
 
+import type { Database } from "bun:sqlite";
 import { getDb } from "../../../db/client.ts";
+import { ANONYMOUS_ACTOR } from "../../../db/lib/access-control.ts";
 import { validateSession, type UserRole } from "../../../db/lib/accounts.ts";
-import { validateApiToken, type TokenScope } from "../../../db/lib/api-tokens.ts";
+import { classifyApiTokenRejection, validateApiToken, type TokenScope } from "../../../db/lib/api-tokens.ts";
 import { forbidden, unauthorized } from "./envelope.ts";
 import { AGENT_KEYS } from "./agent-registry.generated.ts";
 import { currentPrincipal } from "./mcp/principal-context.ts";
+import { resolveClientIdentity } from "./client-identity.ts";
+import { recordAuthDenial, type AuthDenialCode } from "./auth-refusal-audit.ts";
 
 export const SESSION_COOKIE = "co_newbiz_session";
 export const CSRF_COOKIE = "co_newbiz_csrf";
@@ -43,6 +47,17 @@ export function sessionCookieOpts(secure: boolean) {
   };
 }
 
+export interface AuthRequestContext {
+  method: string;
+  /** Pathname only, query string stripped (falls back to "/" on a malformed URL). */
+  path: string;
+  /** resolveClientIdentity(request).key — trusted bucket key. */
+  identityKey: string;
+  /** resolveClientIdentity(request).ip — trusted normalized IP or null. */
+  ip: string | null;
+  userAgent: string | null;
+}
+
 export interface AuthContext {
   userId: string;
   role: UserRole;
@@ -51,6 +66,31 @@ export interface AuthContext {
   mustChangePassword: boolean;
   sessionId?: string;
   tokenId?: string;
+  requestContext?: AuthRequestContext;
+}
+
+function buildRequestContext(request: Request): AuthRequestContext {
+  let path = "/";
+  try {
+    path = new URL(request.url).pathname;
+  } catch {
+    path = "/";
+  }
+  const identity = resolveClientIdentity(request);
+  return {
+    method: request.method,
+    path,
+    identityKey: identity.key,
+    ip: identity.ip,
+    userAgent: request.headers.get("user-agent"),
+  };
+}
+
+function auditAuthenticatedRefusal(auth: AuthContext, code: AuthDenialCode, detail: string): void {
+  // Synthetic AuthContext literals (tests / in-process helpers) carry no
+  // request context: skip auditing with no DB access and no side effects.
+  if (!auth.requestContext) return;
+  recordAuthDenial(null, { code, actor: auth.userId, context: auth.requestContext, detail });
 }
 
 const MUST_CHANGE_ALLOWLIST = new Set(["/api/auth/me", "/api/auth/logout", "/api/auth/password-change"]);
@@ -99,6 +139,19 @@ function restScopesFor(request: Request, granted: readonly string[]): TokenScope
 export type AuthResult = { ok: true; auth: AuthContext } | { ok: false; response: Response };
 
 /**
+ * Fail-safe wrapper around classifyApiTokenRejection for the invalid-bearer
+ * path: an unexpected classifier error must never turn a 401 refusal into a
+ * 500, so it falls back to the generic `token_rejected` detail.
+ */
+export function classifyBearerRejectionSafe(db: Database, token: string): string {
+  try {
+    return classifyApiTokenRejection(db, token);
+  } catch {
+    return "token_rejected";
+  }
+}
+
+/**
  * The single entry point every app/api/** Route Handler calls first. Same
  * ordering as Hono's requireAuth: authenticate -> scope -> CSRF ->
  * must-change-password gate.
@@ -106,7 +159,14 @@ export type AuthResult = { ok: true; auth: AuthContext } | { ok: false; response
 export function authenticate(request: Request): AuthResult {
   const db = getDb();
   const header = request.headers.get("authorization") ?? "";
+  const requestContext = buildRequestContext(request);
   let auth: AuthContext | null = null;
+  let bearerRejection: string | null = null;
+  let sessionInvalid = false;
+  const refuse = (code: AuthDenialCode, actor: string, detail: string, makeResponse: () => Response): AuthResult => {
+    recordAuthDenial(db, { code, actor, context: requestContext, detail });
+    return { ok: false, response: makeResponse() };
+  };
 
   // ADR-0154: a route invoked in-process by /api/mcp runs as the OAuth-
   // delegated human. Only InProcessRestPort can enter this scope; no header
@@ -120,9 +180,11 @@ export function authenticate(request: Request): AuthResult {
       scopes: restScopesFor(request, delegated.scopes),
       mustChangePassword: delegated.mustChangePassword,
       tokenId: delegated.tokenId,
+      requestContext,
     };
   } else if (header.toLowerCase().startsWith("bearer ")) {
-    const valid = validateApiToken(db, header.slice(7).trim());
+    const token = header.slice(7).trim();
+    const valid = validateApiToken(db, token);
     if (valid) {
       auth = {
         userId: valid.userId,
@@ -131,7 +193,11 @@ export function authenticate(request: Request): AuthResult {
         scopes: valid.scopes,
         mustChangePassword: valid.mustChangePassword,
         tokenId: valid.tokenId,
+        requestContext,
       };
+    } else {
+      // Invalid token path only: classify the rejection for the audit detail.
+      bearerRejection = classifyBearerRejectionSafe(db, token);
     }
   } else {
     const token = readCookie(request, SESSION_COOKIE);
@@ -145,16 +211,19 @@ export function authenticate(request: Request): AuthResult {
           scopes: ["read", "write"],
           mustChangePassword: valid.mustChangePassword,
           sessionId: valid.sessionId,
+          requestContext,
         };
+      } else {
+        sessionInvalid = true;
       }
     }
   }
 
   if (!auth) {
-    return {
-      ok: false,
-      response: unauthorized("unauthorized", "Authentication required (session cookie or Bearer token)."),
-    };
+    const detail = bearerRejection ?? (sessionInvalid ? "invalid_session" : "no_credentials");
+    return refuse("unauthorized", ANONYMOUS_ACTOR, detail, () =>
+      unauthorized("unauthorized", "Authentication required (session cookie or Bearer token)."),
+    );
   }
 
   if (
@@ -163,13 +232,9 @@ export function authenticate(request: Request): AuthResult {
     request.method !== "HEAD" &&
     !auth.scopes.includes("write")
   ) {
-    return {
-      ok: false,
-      response: forbidden(
-        "insufficient_scope",
-        "This token is read-scoped; the requested mutation needs the 'write' scope.",
-      ),
-    };
+    return refuse("insufficient_scope", auth.userId, "bearer_read_scope_mutation", () =>
+      forbidden("insufficient_scope", "This token is read-scoped; the requested mutation needs the 'write' scope."),
+    );
   }
 
   if (auth.via === "cookie" && request.method !== "GET" && request.method !== "HEAD") {
@@ -178,7 +243,9 @@ export function authenticate(request: Request): AuthResult {
       const originHost = safeHost(origin);
       const host = request.headers.get("host");
       if (originHost && host && originHost !== host) {
-        return { ok: false, response: forbidden("csrf_rejected", "Cross-origin request rejected.") };
+        return refuse("csrf_rejected", auth.userId, "origin_mismatch", () =>
+          forbidden("csrf_rejected", "Cross-origin request rejected."),
+        );
       }
     }
     // Double-submit requires BOTH halves. Skipping the check when the CSRF
@@ -186,20 +253,23 @@ export function authenticate(request: Request): AuthResult {
     // token (SameSite=lax was the only backstop) — now rejected.
     const cookieToken = readCookie(request, CSRF_COOKIE);
     if (!cookieToken) {
-      return { ok: false, response: forbidden("csrf_missing", "CSRF cookie missing — reload the page and retry.") };
+      return refuse("csrf_missing", auth.userId, "csrf_cookie_missing", () =>
+        forbidden("csrf_missing", "CSRF cookie missing — reload the page and retry."),
+      );
     }
     const headerToken = request.headers.get("x-csrf-token");
     if (!headerToken || headerToken !== cookieToken) {
-      return { ok: false, response: forbidden("csrf_token_mismatch", "CSRF token mismatch — refresh and retry.") };
+      return refuse("csrf_token_mismatch", auth.userId, "csrf_header_mismatch_or_absent", () =>
+        forbidden("csrf_token_mismatch", "CSRF token mismatch — refresh and retry."),
+      );
     }
   }
 
-  const path = new URL(request.url).pathname;
+  const path = requestContext.path;
   if (auth.mustChangePassword && !MUST_CHANGE_ALLOWLIST.has(path)) {
-    return {
-      ok: false,
-      response: forbidden("must_change_password", "Password change is required before any other action."),
-    };
+    return refuse("must_change_password", auth.userId, "password_change_required", () =>
+      forbidden("must_change_password", "Password change is required before any other action."),
+    );
   }
 
   return { ok: true, auth };
@@ -223,13 +293,16 @@ export function callPathOf(auth: AuthContext): "ui" | "api" | "mcp" {
  * the caller is a human in the web app.
  */
 export function humanOnlyDenied(auth: AuthContext, message: string): Response | null {
-  if (auth.via !== "cookie" || currentPrincipal() || AGENT_KEYS.has(auth.userId))
+  if (auth.via !== "cookie" || currentPrincipal() || AGENT_KEYS.has(auth.userId)) {
+    auditAuthenticatedRefusal(auth, "human_only", "bearer_or_agent_identity");
     return forbidden("human_only", message);
+  }
   return null;
 }
 
 export function requireAdmin(auth: AuthContext): Response | null {
   if (auth.role !== "admin") {
+    auditAuthenticatedRefusal(auth, "admin_required", "role_not_admin");
     return forbidden("admin_required", "Administrator role required.");
   }
   return null;
@@ -248,8 +321,12 @@ export function requireBusinessActor(
   mode: "read" | "write",
   opts?: { viewerMessage?: string },
 ): Response | null {
-  if (auth.role === "admin") return forbidden("role_forbidden", ADMIN_BUSINESS_FORBIDDEN_MESSAGE);
+  if (auth.role === "admin") {
+    auditAuthenticatedRefusal(auth, "role_forbidden", "admin_business_separation");
+    return forbidden("role_forbidden", ADMIN_BUSINESS_FORBIDDEN_MESSAGE);
+  }
   if (mode === "write" && auth.role === "viewer") {
+    auditAuthenticatedRefusal(auth, "role_required", "viewer_write_denied");
     return forbidden("role_required", opts?.viewerMessage ?? VIEWER_WRITE_FORBIDDEN_MESSAGE);
   }
   return null;

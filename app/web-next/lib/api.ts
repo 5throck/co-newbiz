@@ -277,6 +277,11 @@ export interface AuditLogRow {
   action: string;
   target: string;
   created_at: string;
+  ip?: string | null;
+  user_agent?: string | null;
+  route?: string | null;
+  detail?: string | null;
+  attempted_user_id?: string | null;
 }
 
 export interface DataSourceRow {

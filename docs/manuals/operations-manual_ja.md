@@ -181,7 +181,7 @@ S8 レビューツールキットはオペレーターとレビュアー向け�
    curl -sS "$BASE/api/admin/audit-log?action=login_failed&actor=lockout-probe&limit=20" -H "Authorization: Bearer $ADMIN_TOKEN"
    ```
 
-   `account_locked` 行が**ちょうど 1 行**、`login_failed` 行が**5 行**、すべて `actor_user_id = lockout-probe` を期待します。
+   `account_locked` 行が**ちょうど 1 行**、`login_failed` 行が**5 行**を期待します。行のアクターは `(anonymous)` で、試行された id は `attempted_user_id` と `target` にあります。`?actor=` フィルターは引き続き該当行を返します(`actor_user_id` または `attempted_user_id` と一致)。
 
 4. **カウンター自体を読む**(API は公開しない。コンテナ内での読み取り専用クエリ):
 
