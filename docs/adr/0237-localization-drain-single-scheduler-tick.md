@@ -41,6 +41,13 @@ The owner requires that localization run reliably in development and production 
 
 10. **Health and queue monitoring.** No resident process heartbeats; sre wires alerts on stale tick heartbeat, oldest pending age, failure rate and missing recent `localization.drain` `job_run`, and exposes the queue summary in the existing health/admin surface. `queue-status.ts` provides per-kind/per-status/per-locale backlog; `locale-coverage.ts` reports per entity type per locale expected fields, source rows, fresh target rows, stale and missing rows as acceptance evidence.
 
+## Implementation note (2026-12-21)
+
+- Decisions 1–10's localization drain/caps/guards are implemented. Decision 6 monthly caps are enforced with environment-overridable default values (`LOCALIZATION_MONTHLY_USD_CAP` 25 USD/month, `LOCALIZATION_MONTHLY_TOKEN_CAP` 2,000,000 tokens/month) in `app/web-next/lib/localization/budget.ts`; the layered enforcement points are `enqueue.ts`, the `POST /api/localization/requests` route (429 `localization_budget_exhausted`), `localize-backfill.ts` apply, and the pre-claim check in `scripts/co-newbiz/job-worker.ts` (`stoppedBy: "budget_exhausted"` leaving jobs queued).
+- Decision 8's MNPI default exclusion and requester membership check are implemented in `app/web-next/lib/localization/scope.ts` and re-checked at job execution. On-demand route refusals are `403 localization_mnpi_refused` / `403 localization_membership_required`; backfill skips MNPI entities.
+- Owner direction (2026-12-21) for the OD-1 eager-mode question: translation of S1–S12 generated content is request-only for all active locales (`ko`, `en`, `ja` all carry `eagerLocalization: false`); the S1 report requires an explicit request action. Design record: `docs/designs/2026-12-21-od1-localization-budget-and-request-only-design.md`.
+- OD-2 (production stale non-translation queue disposition) remains an operational owner decision before production enablement.
+
 ## Consequences
 
 - Localization runs reliably in development and production through the existing single minute tick, inside the production container against the right database, without a new service or OS registration.

@@ -110,7 +110,7 @@ describe("eval-draft manifest, source rows, overlay and eager enqueue", () => {
     expect(pendingLocalizationFields(db, "brownfield_eval_draft_version", entityId, "ko")).toEqual(["/items/0/note"]);
   });
 
-  test("eager enqueue accepts the new manifest entity and reuses active jobs", () => {
+  test("default request-only policy enqueues no automatic job for the new manifest entity", () => {
     const db = localizationMemoryDb();
     insertLocalizedSourceRows(db, {
       entityType: "brownfield_eval_draft_version",
@@ -126,18 +126,8 @@ describe("eval-draft manifest, source rows, overlay and eager enqueue", () => {
       sourceLocale: "ko",
       createdBy: "bulk-eval",
     });
-    expect(jobs).toHaveLength(1);
-    expect(jobs[0]!.reused).toBe(false);
-    const payloadJson = JSON.parse(jobs[0]!.job.payload_json) as Record<string, unknown>;
-    expect(payloadJson.entityType).toBe("brownfield_eval_draft_version");
-    expect(payloadJson.targetLocale).toBe("en");
-    const again = enqueueEagerLocalizationJobs(db, {
-      entityType: "brownfield_eval_draft_version",
-      entityId: "bedv-eager",
-      sourceLocale: "ko",
-      createdBy: "bulk-eval",
-    });
-    expect(again[0]!.reused).toBe(true);
+    expect(jobs).toEqual([]);
+    expect((db.query("SELECT COUNT(*) AS n FROM execution_job").get() as { n: number }).n).toBe(0);
   });
 
   test("eval-draft catalog strings render in English with no Hangul and exact ko wording", () => {

@@ -8,7 +8,7 @@ import { localizationMemoryDb, LOCALIZATION_TEST_NOW } from "./helpers/localizat
 import { insertLocalizedSourceRows } from "../../app/web-next/lib/localization/source-writes.ts";
 import { localizedFields } from "../../app/web-next/lib/localization/manifest.ts";
 import { enqueueEagerLocalizationJobs } from "../../app/web-next/lib/localization/enqueue.ts";
-import { runLocalizeArtifact, LOCALIZATION_JOB_KIND } from "../../app/web-next/lib/localization/job.ts";
+import { runLocalizeArtifact } from "../../app/web-next/lib/localization/job.ts";
 import { checkLocaleCoverage, checkEntityTypeCoverage } from "../../app/web-next/lib/localization/coverage.ts";
 import { buildAllLocaleCoverageReport, buildLocaleCoverageReport } from "../../scripts/co-newbiz/locale-coverage.ts";
 import { LOCALIZATION_MANIFEST } from "../../app/web-next/lib/localization/manifest.ts";
@@ -102,17 +102,14 @@ describe("locale coverage — every active locale has one current row per manife
       .sort();
     expect(manifestPaths.length).toBeGreaterThan(8);
 
-    // Eager localization after the source write: en source -> one ko job.
+    // Request-only policy: a source write enqueues no automatic localization job.
     const jobs = enqueueEagerLocalizationJobs(db, {
       entityType: ENTITY,
       entityId: ENTITY_ID,
       sourceLocale: "en",
       createdBy: "test-writer",
     });
-    expect(jobs).toHaveLength(1);
-    expect(jobs[0]!.job.kind).toBe(LOCALIZATION_JOB_KIND);
-    const jobPayload = JSON.parse(jobs[0]!.job.payload_json) as { targetLocale: string };
-    expect(jobPayload.targetLocale).toBe("ko");
+    expect(jobs).toEqual([]);
 
     // Fake translator: returns the same key set with target-locale text.
     const callLlm = async (messages: Array<{ role: string; content: string }>) => {
@@ -128,8 +125,8 @@ describe("locale coverage — every active locale has one current row per manife
     expect(result.translated.sort()).toEqual(manifestPaths);
     expect(result.deferred).toEqual([]);
 
-    // ja is active but not eager (OD-1 pending): localize it through the same
-    // job path explicitly before checking full active coverage.
+    // ja is request-only like every other locale; exercise its explicit job
+    // path before checking full active coverage.
     const jaResult = await runLocalizeArtifact(
       { entityType: ENTITY, entityId: ENTITY_ID, targetLocale: "ja" },
       { db },

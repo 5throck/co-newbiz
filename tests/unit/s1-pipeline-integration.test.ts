@@ -561,23 +561,16 @@ describe("pipeline single-source pinning (stubbed LLM)", () => {
     }
     expect(localized.find((r) => r.field_path === "/stepSummaries/0/summary")?.prompt_key).toBe("s1.sizing_summarize");
 
-    // PR 8 eager localization: the en source version enqueues one job for ko.
+    // Request-only policy: the en source version enqueues no automatic localization job.
     const jobs = db
       .query(
         "SELECT kind, resource_class, payload_json FROM execution_job WHERE kind = 'localize_artifact' AND json_extract(payload_json, '$.entityId') = ?",
       )
       .all(version.id) as Array<{ kind: string; resource_class: string; payload_json: string }>;
-    expect(jobs).toHaveLength(1);
-    expect(jobs[0]!.resource_class).toBe("llm");
-    expect(JSON.parse(jobs[0]!.payload_json)).toMatchObject({
-      entityType: "market_sizing_version",
-      entityId: version.id,
-      targetLocale: "ko",
-      outputLocale: "en",
-    });
+    expect(jobs).toHaveLength(0);
   });
 
-  test("S1 rerun requested with locale en stores output_locale=en, en source rows, code fields and one ko localize job", async () => {
+  test("S1 rerun requested with locale en stores output_locale=en, en source rows and code fields (no automatic localize job)", async () => {
     scenario = "domestic_segmented";
     agentCalls.length = 0;
     prompts.length = 0;
@@ -678,12 +671,6 @@ describe("pipeline single-source pinning (stubbed LLM)", () => {
         "SELECT payload_json FROM execution_job WHERE kind = 'localize_artifact' AND json_extract(payload_json, '$.entityId') = ?",
       )
       .all(version!.id) as Array<{ payload_json: string }>;
-    expect(jobs).toHaveLength(1);
-    expect(JSON.parse(jobs[0]!.payload_json)).toMatchObject({
-      entityType: "market_sizing_version",
-      entityId: version!.id,
-      targetLocale: "ko",
-      outputLocale: "en",
-    });
+    expect(jobs).toHaveLength(0);
   });
 });

@@ -6,6 +6,8 @@
 // former /api/projects/:id/gate-decisions tree was deleted with the project
 // workflow (ADR-0074) and opportunity is the S1~S7 lifecycle carrier.
 import { getDb } from "../../../../../../../db/client.ts";
+import { appendAudit } from "../../../../../../../db/lib/access-control.ts";
+import { gateLocalizationReadiness } from "../../../../../lib/localization/gate-readiness.ts";
 import { authenticate, requireBusinessActor } from "../../../../../lib/auth.ts";
 import { gateGoPrerequisiteGaps, latestGateDecisions, type GateId } from "../../../../../lib/process-flow.ts";
 import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
@@ -284,6 +286,26 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   const gid = recorded.id;
   // ADR-0153 — human_final review row: a side effect of THIS human POST only.
   recordHumanFinalReview(reviewSnapshot, ctx.userId, body.decision);
+  // Advisory pre-gate localization acknowledgement (design
+  // 2026-12-21-localization-request-workflow §6): never blocks the decision,
+  // records counts/locales only when gate artifacts still lack translations.
+  try {
+    const readiness = gateLocalizationReadiness(db, "opportunity", id, body.gate);
+    if (readiness.totals.missing_fields > 0 || readiness.totals.source_missing > 0) {
+      appendAudit(db, {
+        actor: ctx.userId,
+        action: "gate_decision.localization_ack",
+        target: `opportunity:${id}#gate:${body.gate}#decision:${body.decision}#locales:${readiness.locales.map((l) => l.locale).join(",")}#missing_fields:${readiness.totals.missing_fields}#source_missing:${readiness.totals.source_missing}`,
+        now: new Date().toISOString(),
+      });
+    }
+  } catch (err) {
+    // Advisory audit must never turn a recorded decision into a 500.
+    console.error(
+      `[gate-decision] localization acknowledgement audit failed for opportunity:${id}:`,
+      err instanceof Error ? err.message : err,
+    );
+  }
   return ok(
     {
       id: gid,

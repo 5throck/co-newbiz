@@ -40,13 +40,22 @@ import {
 import { getExecutionJobHandler } from "../../app/web-next/lib/execution-job-handlers.ts";
 import { loadRootEnvPipelineKeys } from "../../app/web-next/lib/llm.ts";
 import { isTrainingProfile } from "../../app/web-next/lib/training/profile.ts";
+import { localizationBudgetExhausted } from "../../app/web-next/lib/localization/budget.ts";
+import { LOCALIZATION_JOB_KIND } from "../../app/web-next/lib/localization/job.ts";
 
 export const DEFAULT_MAX_JOBS = 50;
 export const DEFAULT_MAX_SECONDS = 480;
 export const DEFAULT_STALE_RECLAIM_SEC = 3600;
 
 export type WorkerStoppedBy =
-  "empty" | "single" | "max_jobs" | "max_seconds" | "failed" | "aborted" | "training_profile_skipped";
+  | "empty"
+  | "single"
+  | "max_jobs"
+  | "max_seconds"
+  | "failed"
+  | "aborted"
+  | "budget_exhausted"
+  | "training_profile_skipped";
 
 export interface WorkerJobOutcome {
   id: string;
@@ -234,11 +243,39 @@ export async function runJobWorker(opts: JobWorkerOptions = {}): Promise<WorkerR
       stoppedBy = "max_seconds";
       break;
     }
+    // Monthly localization budget cap (ADR-0237 decision 6): localize_artifact
+    // jobs stay queued (no claim, no attempt increment, no LLM call). Other
+    // queued kinds remain claimable even when the filter is unfiltered or mixed.
+    let budgetSkippedLocalization = false;
+    let excludeKinds: readonly string[] | undefined;
+    if (localizationBudgetExhausted(db)) {
+      if (opts.jobId) {
+        const target = db.query("SELECT kind FROM execution_job WHERE id = ?").get(opts.jobId) as
+          | { kind: string }
+          | undefined;
+        if (target?.kind === LOCALIZATION_JOB_KIND) {
+          stoppedBy = "budget_exhausted";
+          break;
+        }
+      } else if (!kinds || kinds.includes(LOCALIZATION_JOB_KIND)) {
+        excludeKinds = [LOCALIZATION_JOB_KIND];
+        budgetSkippedLocalization = true;
+      }
+    }
 
     const job: ExecutionJobRow | null = opts.jobId
       ? claimJobById(db, opts.jobId, { worker, kinds })
-      : claimNextJob(db, { resourceClass, kinds, worker });
+      : claimNextJob(db, { resourceClass, kinds, excludeKinds, worker });
     if (!job) {
+      if (budgetSkippedLocalization) {
+        const queuedLocalization = db
+          .query("SELECT COUNT(*) AS n FROM execution_job WHERE kind = ? AND status = 'queued'")
+          .get(LOCALIZATION_JOB_KIND) as { n: number } | undefined;
+        if ((queuedLocalization?.n ?? 0) > 0) {
+          stoppedBy = "budget_exhausted";
+          break;
+        }
+      }
       stoppedBy = claimed === 0 ? "empty" : loop ? "empty" : "single";
       break;
     }

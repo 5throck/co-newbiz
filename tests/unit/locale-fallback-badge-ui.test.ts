@@ -118,10 +118,12 @@ describe("LocaleFallbackBadge", () => {
     });
     expect(enHtml).toContain("Shown in Korean — English not available yet");
     expect(enHtml).toContain("Machine-translated");
-    // market report wiring present (the GET stays side-effect free; the UI POSTs once on fallback)
+    // market report uses the shared explicit request control (no render-time POST)
     const report = readFileSync(join(WEB, "components/stages/market/MarketReport.tsx"), "utf8");
     expect(report).toContain("LocaleFallbackBadge");
-    expect(report).toContain("/api/localization/requests");
-    expect(report).toContain("localizationRequestedRef");
+    expect(report).toContain("LocalizationRequestControl");
+    const control = readFileSync(join(WEB, "components/LocalizationRequestControl.tsx"), "utf8");
+    expect(control).toContain("/api/localization/requests");
+    expect(control).toContain("localization-request-button");
   });
 });

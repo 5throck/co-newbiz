@@ -9,6 +9,7 @@
 // new version through the artifact's own write path.
 import { useTranslations } from "next-intl";
 import { LocaleFallbackBadge } from "./LocaleFallbackBadge.tsx";
+import { LocalizationRequestControl, type LocalizationRequestLike } from "./LocalizationRequestControl.tsx";
 
 export interface LocalizationLike {
   requested?: string | null;
@@ -16,6 +17,7 @@ export interface LocalizationLike {
   fallbacks?: string[];
   stale?: string[];
   provenance?: Record<string, string>;
+  request?: LocalizationRequestLike | null;
 }
 
 export interface LegacyProseLike {
@@ -28,11 +30,13 @@ export function LocalizedContentStatus({
   localization,
   legacyProse,
   onRerun,
+  canRequestOverride,
   className,
 }: {
   localization?: LocalizationLike | null;
   legacyProse?: LegacyProseLike | null;
   onRerun?: () => void;
+  canRequestOverride?: boolean;
   className?: string;
 }) {
   const t = useTranslations("common.localeFallback");
@@ -59,6 +63,7 @@ export function LocalizedContentStatus({
           provenance={machine ? "machine_translated" : "generated"}
         />
       )}
+      <LocalizationRequestControl request={localization?.request ?? null} canRequestOverride={canRequestOverride} />
       {legacy && (
         <>
           <span className="status-chip status-amber" data-testid="legacy-prose-badge">

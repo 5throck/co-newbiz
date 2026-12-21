@@ -10,7 +10,7 @@
 // retry also fails) and appends machine_translated rows in one transaction.
 import type { Database } from "bun:sqlite";
 import { ulid } from "../../../../db/lib/ulid.ts";
-import { defaultLocaleConfig, isLocale, getLocaleEntry, type Locale, type LocaleConfig } from "../../i18n/config.ts";
+import { defaultLocaleConfig, getLocaleEntry, type Locale, type LocaleConfig } from "../../i18n/config.ts";
 import { completeDetailed, type AgentCallMeta, type LlmMessage } from "../llm.ts";
 import { estimateTokens, totalTokens, type LlmUsage } from "../llm-usage.ts";
 import { NonRetryableJobError } from "../execution-jobs.ts";
@@ -19,6 +19,7 @@ import { manifestFor } from "./manifest.ts";
 import { loadCurrentLocalizedRows, resolveEntitySourceLocale, type LocalizedContentRow } from "./read.ts";
 import { sha256Hex } from "./source-writes.ts";
 import { validateTranslation, type TranslationViolation } from "./validator.ts";
+import { localizationPolicyCheck, resolveLocalizationScope } from "./scope.ts";
 
 export const LOCALIZATION_JOB_KIND = "localize_artifact";
 export const LOCALIZATION_JOB_ACTOR = "localization-job";
@@ -46,6 +47,11 @@ export interface LocalizeArtifactPayload {
   tokenCap?: number;
   /** Optional batch id carried by backfill batch jobs (diagnostics only). */
   batchId?: string;
+  /** Requester identity re-checked for project membership at execution. */
+  requestedBy?: string;
+  /** Owning project/opportunity ids captured at enqueue (audit/policy scope). */
+  projectId?: string | null;
+  opportunityId?: string | null;
 }
 
 export interface LocalizeLlmResult {
@@ -135,6 +141,9 @@ interface ParsedPayload {
   targetLocale: Locale;
   fields: string[] | null;
   tokenCap: number | null;
+  requestedBy: string | null;
+  projectId: string | null;
+  opportunityId: string | null;
 }
 
 function parsePayload(payload: unknown, config: LocaleConfig): ParsedPayload {
@@ -175,7 +184,16 @@ function parsePayload(payload: unknown, config: LocaleConfig): ParsedPayload {
     }
     tokenCap = record.tokenCap;
   }
-  return { entityType, entityId, targetLocale: targetRaw, fields, tokenCap };
+  return {
+    entityType,
+    entityId,
+    targetLocale: targetRaw,
+    fields,
+    tokenCap,
+    requestedBy: asString(record.requestedBy),
+    projectId: asString(record.projectId),
+    opportunityId: asString(record.opportunityId),
+  };
 }
 
 function ensureLocaleRow(db: Database, code: string, nowIso: string): void {
@@ -201,8 +219,29 @@ export async function runLocalizeArtifact(
   deps: LocalizeDeps = {},
 ): Promise<LocalizeArtifactResult> {
   const config = deps.config ?? defaultLocaleConfig;
-  const { entityType, entityId, targetLocale, fields, tokenCap } = parsePayload(payload, config);
+  const { entityType, entityId, targetLocale, fields, tokenCap, requestedBy, projectId, opportunityId } = parsePayload(
+    payload,
+    config,
+  );
   const db = ctx.db;
+  // Re-check MNPI exclusion and requester membership at execution (ADR-0237
+  // decision 8): a project classified MNPI or a revoked member stops the job
+  // before any source text is rendered or sent to the provider.
+  const resolvedScope = resolveLocalizationScope(db, entityType, entityId);
+  const policy = localizationPolicyCheck(db, {
+    entityType,
+    entityId,
+    actor: requestedBy,
+    projectId: resolvedScope.projectId ?? projectId,
+    opportunityId: resolvedScope.opportunityId ?? opportunityId,
+  });
+  if (!policy.allowed) {
+    throw new NonRetryableJobError(
+      policy.reason === "mnpi_refused"
+        ? "localize_artifact: localization refused — MNPI-flagged project content is not machine-translated."
+        : "localize_artifact: localization refused — requester is not an active member of the project.",
+    );
+  }
   const rows = loadCurrentLocalizedRows(db, entityType, entityId);
   const sourceLocale = resolveEntitySourceLocale(rows, config);
   const sourceRows = rows
@@ -299,12 +338,15 @@ export async function runLocalizeArtifact(
   const maxTokens = Math.min(8000, Math.max(1000, estimateTokens(JSON.stringify(selectedMap)) * 2 + 300));
   const agent: AgentCallMeta = {
     ...rendered.agent,
+    functionName: LOCALIZATION_PROMPT_KEY,
+    ...(policy.projectId ? { projectId: policy.projectId } : {}),
     detail: {
       ...(rendered.agent.detail ?? {}),
       outputLocale: targetLocale,
       entityType,
       entityId,
       fields: selected.length,
+      ...(requestedBy ? { requestedBy } : {}),
     },
   };
   const callLlm = deps.callLlm ?? defaultCallLlm();

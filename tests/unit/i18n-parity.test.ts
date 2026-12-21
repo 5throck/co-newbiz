@@ -519,7 +519,7 @@ describe("ja active catalog seam + preview/fourth-locale extensibility (design Â
     expect(defaultLocaleConfig.intlTag("ja")).toBe("ja-JP");
     expect(ja.fallback).toEqual(["en", "ko"]);
     expect(ja.eagerLocalization).toBe(false);
-    expect(defaultLocaleConfig.eagerLocalizationLocales).toEqual(["ko", "en"]);
+    expect(defaultLocaleConfig.eagerLocalizationLocales).toEqual([]);
     expect(ja.typography?.reportFont).toEqual({
       family: "Noto Sans JP",
       regular: "NotoSansJP-Regular.ttf",
