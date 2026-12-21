@@ -2,7 +2,7 @@
 // @version 1.0.0
 /**
  * verify-audit-chain.ts — read-only tamper-evidence verifier for audit_log
- * (ADR-0239, design 2026-12-22-audit-followups-design §4.4).
+ * (ADR-0240, design 2026-12-22-audit-followups-design §4.4).
  *
  * Usage:
  *   bun scripts/co-newbiz/verify-audit-chain.ts [--db-path <path>] [--json] [--require-hmac]

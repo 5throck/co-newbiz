@@ -25,7 +25,7 @@
 --   audit_log_no_delete and audit_log_no_update triggers remain present;
 --   PRAGMA foreign_key_check returns no rows.
 --
--- Design 2026-12-22-audit-followups-design §4.1 and ADR-0239: tamper-evident
+-- Design 2026-12-22-audit-followups-design §4.1 and ADR-0240: tamper-evident
 -- audit_log hash chain. Chain columns stay NULL on every pre-0235 row; the
 -- legacy prefix count is recorded on the singleton head row.
 

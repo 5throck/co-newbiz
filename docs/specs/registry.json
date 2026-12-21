@@ -2966,6 +2966,15 @@
       "review_notes": "Implemented 2026-12-20; revision 2026-12-21 raises practice learners capacity 8 -> 20 (TRAINING_MAX_LEARNERS, migration 0232_training_learners_cap20.sql; showcase fixed 1)."
     },
     {
+      "id": "2026-12-21-agents-full-domain-workspace-design",
+      "title": "agents full domain workspace design",
+      "file": "docs/designs/2026-12-21-agents-full-domain-workspace-design.md",
+      "status": "implemented",
+      "source": "manual",
+      "created": "2026-12-21",
+      "last_updated": "2026-12-21"
+    },
+    {
       "id": "2026-12-21-auth-audit-findings-remediation-design",
       "title": "auth audit findings remediation design",
       "file": "docs/designs/2026-12-21-auth-audit-findings-remediation-design.md",
@@ -2979,10 +2988,11 @@
       "id": "2026-12-21-localization-request-workflow-design",
       "title": "localization request workflow design",
       "file": "docs/designs/2026-12-21-localization-request-workflow-design.md",
-      "status": "draft",
+      "status": "implemented",
       "source": "manual",
       "created": "2026-12-21",
-      "last_updated": "2026-12-21"
+      "last_updated": "2026-12-21",
+      "review_notes": "Implemented in PR #1316 (branch feat/od1-localization-caps-guards); CI green (lint, typecheck-core/web, Unit Tests, e2e, coverage, App Build); migration 0233 index-only @reversible; verification report docs/reports/2026-12-21-multilingual-coverage-acceptance.md."
     },
     {
       "id": "2026-12-21-multilingual-residuals-closeout-design",

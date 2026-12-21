@@ -20,7 +20,7 @@ review_status: draft
 ---
 # Narrow the candidates and prepare target selection
 
-**Purpose:** Promote only the viable candidates from the candidate list (`Long List`) to the Final Candidate List, check the knock-out criteria, and then have a person record the `Target Screening` gate so the agenda item moves on as a Project (Deal).
+**Purpose:** Promote only the viable candidates from the candidate list (`Long List`) to the Final Candidate List, check the knock-out criteria, and then have a person record the `Target Screening` gate so the deal moves on as a Project.
 
 **Who and when:** Analysts run the evaluations and checks, and the project lead records the gate. Do this after S6 is finished (a person has recorded `GO` on the `Pre-FS` gate) and before the `Target Screening` gate.
 
@@ -37,10 +37,10 @@ review_status: draft
 
 ## Why this stage
 
-S7 is the narrowing stage that asks, "Which targets look promising?" You narrow the `Long List` gathered in S6 to a Final Candidate List using financial and technical evaluations and a knock-out check, and when a person records the `Target Screening` gate, the agenda item is promoted to a Project (Deal). It is like picking the first-round passers from an audition by reviewing applications. The final casting (selecting one target) does not happen at this stage; it happens on the S8 `Target comparison and selection` tab. The pre-review judgement table is not an official judgement, but the committee uses it as the basis for its deliberation, and if any deliverable is incomplete you cannot record even `HOLD`.
+S7 is the narrowing stage that asks, "Which targets look promising?" You narrow the `Long List` gathered in S6 to a Final Candidate List using financial and technical evaluations and a knock-out check, and when a person records the `Target Screening` gate, the deal is promoted to a Project. It is like picking the first-round passers from an audition by reviewing applications. The final casting (selecting one target) does not happen at this stage; it happens on the S8 `Target comparison and selection` tab. The pre-review judgement table is not an official judgement, but the committee uses it as the basis for its deliberation, and if any deliverable is incomplete you cannot record even `HOLD`.
 
 ![S7 short list and gate screen](images/s7-02-short-list.png)
-*The `7 Target selection` screen for a demo Brown Field agenda item. From top to bottom: the `Full candidate list` table, pre-review, deal-shape evaluation and approval record, and project promotion.*
+*The `7 Target selection` screen for a demo Brown Field deal. From top to bottom: the `Full candidate list` table, pre-review, deal-shape evaluation and approval record, and project promotion.*
 
 ## Steps
 
@@ -59,7 +59,7 @@ S7 is the narrowing stage that asks, "Which targets look promising?" You narrow 
 9. Below the Final Candidate List there are two tabs: `Deal-shape evaluation` (the default) and `Decision-making — approval record`. Open the `Decision-making — approval record` tab (the approval record exists only here, not in S6). Read the decision currently recorded (for example, `GO`) under `Current decision:` in the gate panel. If no candidate has passed knock-out screening (all were excluded), a red warning says a Kill Criteria condition applies. If any Final Candidate List candidate has an unfinished evaluation, it is shown only as a separate reference note (it is not a gate condition). The actual verification of required capabilities happens on the S9 `Required capability verification` tab.
 10. If you need a draft of the rationale, click `Generate AI brief`. The brief is a proposal and does not change the decision selection.
 11. Under `Decision`, choose one of `GO`, `HOLD`, or `KILL`, write `Evidence *`, and click `Decision`. You can read earlier records under `Decision history`, and records can only be appended. If any deliverable is incomplete, you cannot record `HOLD`. When the request is rejected with `Gate prerequisites are incomplete.`, the unfinished stages are listed on the same line. If any candidate judgement is an AI draft that no person has reviewed yet, `GO` is not recorded and the list shows `n AI-draft Verdict items are waiting for human review`. When you review the AI judgement items one by one on the `Evaluation` tab of the candidate detail screen and save them, they become `Person` judgements and drop out of the count. After you handle them all, record `GO` again. Auto Rule Verdicts and person judgements do not block `GO`.
-12. When the gate is recorded as `GO`, the `Promote to project` card below opens. Its title is `<agenda item name> — Promote to project (after target selection approval, S7 → S8)`. Write `Your reason for needing project access *`, add team members with `Search name or user id` if needed, write the `Project name`, and click `Promote to project`.
+12. When the gate is recorded as `GO`, the `Promote to project` card below opens. Its title is `<deal name> — Promote to project (after target selection approval, S7 → S8)`. Write `Your reason for needing project access *`, add team members with `Search name or user id` if needed, write the `Project name`, and click `Promote to project`.
 
 ![Candidate detail screen](images/bf-01-target-detail.png)
 *The detail screen of the demo candidate `S1-S12 데모 대상회사`. You can see the `Final Candidate List #1` chip, the `Exclusion reason` and `Exclude`, and below them the `Company profile` tab and the `S6 candidate qualification` chips (`Attributes met`, `Sources met`). Use `← Back to Full candidate list` at the upper left to return.*
@@ -83,7 +83,7 @@ The `Deal-shape evaluation` tab is where, once the Final Candidate List is set, 
 | Deal-shape evaluation | It appears in the `Recorded deal-shape evaluation` list on the `Deal-shape evaluation` tab and in the evaluation status line at the top (`Not viable` or `n viable shapes`). `Not viable` means Kill Criteria #9 applies |
 | Candidate table | The `Final Candidate List #n` chip appears |
 | `Target Screening Current decision` | The decision you just recorded appears and the `Decision history` count increases |
-| `Promote to project` | The card changes to `Promoted` and a `View project overview` link appears. From then on, the project (instead of the agenda item) carries S8–S12, and the stage strip at the top also switches to the project screen |
+| `Promote to project` | The card changes to `Promoted` and a `View project overview` link appears. From then on, the project (instead of the deal) carries S8–S12, and the stage strip at the top also switches to the project screen |
 
 ## Common mistakes
 
@@ -93,7 +93,7 @@ The `Deal-shape evaluation` tab is where, once the Final Candidate List is set, 
 | Leaving a candidate whose `t-01` (equity acquisition feasibility) or `t-02` (regulatory screening) is `Not met` on the Final Candidate List | These two are knock-out criteria and cannot be waived |
 | Worrying that the rank disappears after you click **Review Completion** (formerly `Promote`) | The `Provisional ranking` is kept for all candidates except excluded ones, and `Final Candidate List #n` is the rank a person adjusted |
 | Assuming **AI recommendation** or **Fill into form** records the evaluation | They are only proposals and only fill the form. A person clicks **Record evaluation** |
-| Trying to record deal shapes one at a time or leave `failed` per shape | Choose the single `Viability` first. If `Not viable`, write only the evidence and do not choose shapes. If the overall evaluation is `Not viable`, Kill Criteria #9 applies |
+| Trying to record deal shapes one at a time or leave `Not viable` per shape | Choose the single `Viability` first. If `Not viable`, write only the evidence and do not choose shapes. If the overall evaluation is `Not viable`, Kill Criteria #9 applies |
 | Clicking **AI recommendation** without a Final Candidate List | The AI recommends only when candidates exist. First promote candidates with **Review Completion** |
 | Looking for `Promote to project` without recording the gate | `GO` is needed first |
 | Trying to record `GO` while unreviewed AI-draft Verdicts remain | It is rejected with `n AI-draft Verdict items are waiting for human review`. Review and save the AI judgement items on the candidate detail `Evaluation` tab, then record again |
@@ -106,7 +106,7 @@ The `Deal-shape evaluation` tab is where, once the Final Candidate List is set, 
 
 ## Check yourself
 
-In `7 Target selection` for the demo Brown Field agenda item, find and read the `Final Candidate List #1` candidate, the `Target Screening Current decision`, and the `Decision history` count. Do not click any buttons.
+In `7 Target selection` for the demo Brown Field deal, find and read the `Final Candidate List #1` candidate, the `Target Screening Current decision`, and the `Decision history` count. Do not click any buttons.
 
 ## Key takeaways
 

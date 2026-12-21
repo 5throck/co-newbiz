@@ -27,7 +27,7 @@ trusted request identity from `app/web-next/lib/auth.ts` (`AuthRequestContext.ip
 | 1 | Repository-layer `data_access_log.ip` propagation | `db/repositories/*.repository.ts`, `app/web-next/lib/project-visibility.ts`, `app/web-next/lib/pipeline.ts`, `app/web-next/lib/greenfield-execution.ts`, `app/web-next/lib/training/engine.ts`, route handlers listed in §1.3 | Every request-origin write reachable from a Route Handler stores the trusted normalized IP; CLI/library calls stay NULL; no signature breaks existing callers |
 | 2 | Route-local inline authorization refusal auditing | `app/web-next/lib/auth-refusal-audit.ts`, `app/web-next/lib/auth.ts`, shared helpers and route handlers listed in §2.2 | Route-local role/session/human/insider/grant/agent refusals write one bounded `auth_denied.<code>` row through the existing dedupe map; envelopes and status codes are byte-for-byte unchanged |
 | 3 | Small hardening from the Row 2 security review | `db/lib/access-control.ts`, `app/web-next/lib/auth.ts`, `app/web-next/lib/auth-refusal-audit.ts` | C1 and bidi controls are stripped; malformed/empty session cookies record `invalid_session`; invalid-bearer classifier is skipped when the refusal is already throttled and remains fail-safe |
-| 4 | Tamper-evident `audit_log` | new `db/migrations/0235_audit_log_chain.sql`, new `db/lib/audit-chain.ts`, `db/lib/access-control.ts`, new `scripts/co-newbiz/verify-audit-chain.ts`, new `docs/adr/0239-audit-log-tamper-evidence.md` | Nullable chain columns + singleton head table, no legacy rewrite, serialized append under SQLite concurrency/transactions, optional env HMAC, read-only verification script |
+| 4 | Tamper-evident `audit_log` | new `db/migrations/0235_audit_log_chain.sql`, new `db/lib/audit-chain.ts`, `db/lib/access-control.ts`, new `scripts/co-newbiz/verify-audit-chain.ts`, new `docs/adr/0240-audit-log-tamper-evidence.md` | Nullable chain columns + singleton head table, no legacy rewrite, serialized append under SQLite concurrency/transactions, optional env HMAC, read-only verification script |
 | 5 | Admin audit UI display of new audit columns | `app/web-next/components/admin/console/AuditSection.tsx`, `useAdminData.ts`, `app/web-next/lib/api.ts` (type already carries fields), `app/web-next/locales/{ko,en,ja}.json` | Accessible expandable row detail for `ip`, `user_agent`, `route`, `detail`, `attempted_user_id`; no layout breakpoint regression; WCAG 2.1 AA and ADR-0070 preview evidence requirements recorded |
 
 ## 1. Repository-layer `data_access_log.ip` propagation
@@ -378,8 +378,10 @@ if (!isAuthDenialThrottled({ code: "unauthorized", actor: ANONYMOUS_ACTOR, conte
 
 ### 4.1 Migration `0235_audit_log_chain.sql`
 
-Next free migration after `0234_audit_origin_context.sql` is `0235`; next free ADR after
-`0238` is `0239`. Create `db/migrations/0235_audit_log_chain.sql` with the standard header
+Next free migration after `0234_audit_origin_context.sql` is `0235`. The next free ADR after
+`0238` was `0239`, but the parallel main delivery took `0239`
+(`0239-agent-workspace-scope-model.md`), so this design's ADR is `0240`. Create
+`db/migrations/0235_audit_log_chain.sql` with the standard header
 (`-- @version 1.0.0`, `-- @reversible: true`, `-- ROLLBACK-SQL-BEGIN/END`, pre/post hook
 comments) and purely additive statements:
 
@@ -429,7 +431,7 @@ END;
   `bun run db:prisma-sync` (never hand-edited) and `bun run db:prisma-check` must pass;
   `docs/architecture/db-schema.md` gains the three nullable chain columns, the head table and
   the partial index in the `audit_log` row/section. The migration header cites this design and
-  ADR-0239; `tests/unit/prisma-schema-structure.test.ts` stays green.
+  ADR-0240; `tests/unit/prisma-schema-structure.test.ts` stays green.
 
 ### 4.2 Hash calculation and canonical row payload
 
@@ -577,8 +579,8 @@ implementation PR, per script lifecycle governance):
 
 ### 4.5 ADR and documentation obligations
 
-Draft Proposed `docs/adr/0239-audit-log-tamper-evidence.md` (same date/spec reference, status
-Proposed pending owner acceptance) and add its `[0239](0239-audit-log-tamper-evidence.md)` row
+Draft Proposed `docs/adr/0240-audit-log-tamper-evidence.md` (same date/spec reference, status
+Proposed pending owner acceptance) and add its `[0240](0240-audit-log-tamper-evidence.md)` row
 to `docs/adr/README.md` so the ADR-index completeness gate in
 `scripts/co-newbiz/audit-variant.ts` stays green. Implementation updates:
 
@@ -701,7 +703,7 @@ design-only row):
 - Workstream 5 keeps the default collapsed table visually equivalent to today (four columns +
   one details toggle); additive fields stay hidden until expanded; all JSON API fields were
   already additive from the prior design. Active locale catalogs gain the same keys.
-- ADR-0239 is Proposed and must be accepted by the owner before implementation; acceptance is
+- ADR-0240 is Proposed and must be accepted by the owner before implementation; acceptance is
   not assumed by this design.
 
 ## 7. Tests and verification commands
@@ -750,7 +752,7 @@ design-only row):
 - UI: `bun run design:lint` (from `app/web-next`/root alias per repo), `bun run typecheck:web`,
   i18n tests, preview verification §5.3 with axe-core output attached.
 - Governance: `bun scripts/co-newbiz/audit-variant.ts` (ADR-index and design-registry
-  completeness gates) after ADR-0239 is indexed and this design is registered.
+  completeness gates) after ADR-0240 is indexed and this design is registered.
 
 ## 8. Out of scope
 
@@ -794,7 +796,7 @@ design-only row):
 | D15 | New `db/lib/audit-chain.ts`: canonical v1 JSON payload, `sha256`/`hmac-sha256:<kid>` hashes, env key map `CO_NEWBIZ_AUDIT_CHAIN_HMAC_KEYS` / `_KEY_ID` / `_KEY`, fail-closed malformed config, one-time unkeyed warning fallback, key rotation via map. | Tamper-evident chain with optional keyed protection; no secrets in rows/logs; rotation verifiable for old key ids. |
 | D16 | `appendAudit` feature-detects chain schema per `Database` (old 9/5-column fallback; partial schema fails closed); chained write uses `BEGIN IMMEDIATE` at top level, nested `SAVEPOINT` inside existing transactions, head-row update lock before read, insert + head update in one atomic unit; missing head fails closed. | Serializes chain safely under WAL concurrency and existing transactions; no forks or silent unchained rows; preserve old stub compatibility. |
 | D17 | New read-only `scripts/co-newbiz/verify-audit-chain.ts` checks schema, legacy prefix count, contiguous seq, prev_hash linkage, recomputed row hashes, head match, key resolution; exit 0/1/2; `--json` head digest for manual off-host anchoring; no automatic export. | Operationally verifiable tamper evidence with honest legacy-prefix limitation; external WORM export deferred. |
-| D18 | Draft Proposed `docs/adr/0239-audit-log-tamper-evidence.md` and index row `[0239]` in `docs/adr/README.md`; implementation updates db-schema, security-model, operations manuals, root-env allowlist, `.env.sample`, `scripts/SCRIPTS.md`. | Records the schema/auth-model decision (ADR trigger) and keeps ADR-index completeness gate green; owner acceptance pending. |
+| D18 | Draft Proposed `docs/adr/0240-audit-log-tamper-evidence.md` and index row `[0240]` in `docs/adr/README.md`; implementation updates db-schema, security-model, operations manuals, root-env allowlist, `.env.sample`, `scripts/SCRIPTS.md`. | Records the schema/auth-model decision (ADR trigger) and keeps ADR-index completeness gate green; owner acceptance pending. |
 | D19 | Admin `AuditSection.tsx` keeps four columns, adds fifth per-row Details toggle (`aria-expanded`/`aria-controls`, one open row) and expanded `<tr><td colSpan={5}>` `<dl>` for `ip`, `user_agent`, `route`, `detail`, `attempted_user_id`; nulls show localized "Not recorded"; `useAdminData.ts` uses `AuditLogRow[]`; no API change. | Minimal accessible display consistent with existing DecisionHistory expandable-row pattern and Onyx tokens; preserves current scanability and mobile layout. |
 | D20 | Add keys `colDetails`, `detailsToggle`, `collapseToggle`, `detailsAria`, `detailPanelAria`, `fieldIp`, `fieldUserAgent`, `fieldRoute`, `fieldDetail`, `fieldAttemptedUserId`, `notRecorded` under `admin.audit` in `app/web-next/locales/{ko,en,ja}.json`; include WCAG 2.1 AA Accessibility section and ADR-0070 Preview Verification evidence requirement. | All active locale catalogs remain key-parity clean; UI change carries required accessibility/preview verification before completion. |
 
@@ -823,5 +825,5 @@ design-only row):
   always-visible columns to keep the four-column audit table scannable and mobile-safe; the
   trade-off is one extra interaction per row for origin inspection. Preview verification
   evidence is required before completion.
-- **ADR-0239 status**: Proposed — implementation must wait for owner acceptance of the design
+- **ADR-0240 status**: Proposed — implementation must wait for owner acceptance of the design
   and ADR (this row does not claim acceptance).

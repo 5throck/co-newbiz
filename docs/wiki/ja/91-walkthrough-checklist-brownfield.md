@@ -13,7 +13,7 @@ source_verified_on: '2026-10-23'
 verified_on: '2026-12-21'
 verified_build: dev-7748
 translated_from_build: dev-7748
-translated_from_hash: d156cd8944529710eacfe16987111ee96a01998ebb931f3cbcdd3962da13a21d
+translated_from_hash: 32f967ea5ffa9efc20b791726a6505c3fb24a55f962e6b37c3b0dad930ff9877
 translator: claude-sonnet-5-5 (AI draft)
 review_status: draft
 ---
@@ -44,15 +44,15 @@ review_status: draft
 
 - [ ] `決定` タブで、`トラック` が `Brownfield — 既存企業・資産と組み合わせる` で、`ルート`(必須)が入力されていることを確認した。
 - [ ] ブラウンフィールドがM&Aと同じ意味ではないことを説明できる。
-- [ ] 番号バンドで、5 `自社進出` が使わないステップとして表示されることを確認した。
+- [ ] 番号バンドで、5 `グリーンフィールド進出` が使わないステップとして表示されることを確認した。
 
 ## 3. 対象の探索と選定 S6~S7([50 ブラウンフィールド S6 対象候補の発掘](50-brownfield-s6-target-sourcing.md)、[51 ブラウンフィールド S7 対象選定](51-brownfield-s7-target-selection.md))
 
 - [ ] 候補群の基準(`評価対象方向性`)と候補リスト(`候補全体リスト`)を読んだ。
 - [ ] S6を閉じる `Pre-FS` ゲート決定は人が記録し、`GO` が記録されるまではS7がロックされていることを確認した。
 - [ ] 候補行の**AI評価**、**項目レビュー**、**バージョン比較**と**審査終了**(以前の `昇格`)を読み、AI評価の結果が確認ステップなしで、出典バッジ(`人`、`自動ルール`、`AI`)とともにそのまま反映されること、評価が候補別のキュー(`待機中`)で一度に3件ずつ実行されることを確認した。
-- [ ] スクリーニングと最終候補リストを読んだ。
-- [ ] 最終候補リストの下の `進出形態評価` タブで、`可否` を先に選び(`不可` なら根拠のみ、`可能` なら形態・意図・形態別の根拠)、記録する順序を確認した。
+- [ ] スクリーニングと最終候補一覧を読んだ。
+- [ ] 最終候補一覧の下の `進出形態評価` タブで、`可否` を先に選び(`不可` なら根拠のみ、`可能` なら形態・意図・形態別の根拠)、記録する順序を確認した。
 - [ ] 同じタブで、**AI推奨**(まず `全体判断`)と**フォームに入力**がフォームを埋めるだけであることを確認した。
 - [ ] 対象選定は人(リード)が記録することを確認した。
 - [ ] ゲート `対象選定` の決定が案件概要に表示されることを確認した。
@@ -98,4 +98,6 @@ review_status: draft
 - [ ] 両方の道を歩いたなら、同じ順序を実際の案件の検収に適用する。
 - [ ] 行き詰まったら、[80 よくある質問](80-faq.md) と [81 トラブルシューティング](81-troubleshooting.md) に戻って参照する。
 
-前へ: [90-walkthrough-checklist-greenfield](90-walkthrough-checklist-greenfield.md) | 最初: [Home](Home.md)
+最初に戻るには [Home](Home.md) を開きます。
+
+前へ: [90-walkthrough-checklist-greenfield](90-walkthrough-checklist-greenfield.md) | 次へ: [95-training-getting-started](95-training-getting-started.md)

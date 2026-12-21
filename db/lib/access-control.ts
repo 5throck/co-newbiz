@@ -107,7 +107,7 @@ function resolveAuditSchemaSupport(db: Database): AuditSchemaSupport {
  *
  * When migration 0235's chain schema is present the row is written inside a
  * serialized transaction/savepoint together with the singleton chain head, and
- * `row_hash`/`prev_hash`/`chain_seq` are populated (ADR-0239). Pre-0235 schema
+ * `row_hash`/`prev_hash`/`chain_seq` are populated (ADR-0240). Pre-0235 schema
  * stubs keep the existing 9-column origin / 5-column legacy insert.
  */
 export function appendAudit(db: Database, entry: AuditEntry): string {

@@ -5,6 +5,7 @@
 | Date | Summary |
 |------|---------|
 | [2026-12-22](2026-12-22.md) | fix(security): complete audit follow-ups and tamper-evident audit chain |
+| [2026-12-22](2026-12-22.md) | chore: merge origin/main into feat/training-remaining-phases |
 | [2026-12-21](2026-12-21.md) | docs(docs): workspace sync (13 files) |
 | [2026-12-21](2026-12-21.md) | feat(data): consolidate reference and isolate test databases |
 | [2026-12-20](2026-12-20.md) | feat(i18n): localize S8 business-case and financial surfaces |

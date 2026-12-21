@@ -1,4 +1,4 @@
-// Read-only audit-chain verifier CLI (design 2026-12-22-audit-followups-design §4.4, ADR-0239).
+// Read-only audit-chain verifier CLI (design 2026-12-22-audit-followups-design §4.4, ADR-0240).
 import { afterAll, describe, expect, test } from "bun:test";
 import { Database } from "bun:sqlite";
 import { createHash } from "node:crypto";

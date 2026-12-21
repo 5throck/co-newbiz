@@ -11,11 +11,11 @@
 - [20 S1 Market analysis](20-common-s1-market-analysis.md)
 - [21 S2 Opportunity discovery](21-common-s2-opportunity-discovery.md)
 - [22 S3 Synergy and strategic fit](22-common-s3-synergy-strategic-fit.md)
-- [23 S4 Entry route decision](23-common-s4-entry-route-decision.md)
+- [23 S4 Entry mode decision](23-common-s4-entry-route-decision.md)
 
 **2. Greenfield journey**
 - [10 Greenfield journey](10-greenfield-journey.md)
-- [40 S5 Own entry](40-greenfield-s5-own-entry.md)
+- [40 S5 Greenfield entry](40-greenfield-s5-own-entry.md)
 - [41 S8 Feasibility analysis](41-greenfield-s8-feasibility-analysis.md)
 - [42 S9 Due diligence](42-greenfield-s9-dd.md)
 - [43 S10 Execution baseline](43-greenfield-s10-execution-baseline.md)
@@ -49,3 +49,10 @@
 - [82 Change history](82-change-history.md)
 - [90 Walkthrough checklist (Greenfield)](90-walkthrough-checklist-greenfield.md)
 - [91 Walkthrough checklist (Brownfield)](91-walkthrough-checklist-brownfield.md)
+
+**7. Training**
+- [95 Training: getting started](95-training-getting-started.md)
+- [96 Brown Field exercises](96-training-practice-brownfield.md)
+- [97 Green Field exercises](97-training-practice-greenfield.md)
+- [98 Exception paths](98-training-exceptions.md)
+- [99 Training setup](99-training-setup.md)

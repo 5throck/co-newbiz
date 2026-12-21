@@ -141,7 +141,7 @@ S8 검토 도구 묶음은 운영자와 검토자를 위한 읽기 전용 결정
 
 ### 3.7 감사 로그 체인 검증
 
-`audit_log` 해시 체인(마이그레이션 0235, ADR-0239)은 읽기 전용 스크립트로 검증합니다. 데이터베이스를 `{ readonly: true }`로 열며 쓰기나 생성을 하지 않습니다:
+`audit_log` 해시 체인(마이그레이션 0235, ADR-0240)은 읽기 전용 스크립트로 검증합니다. 데이터베이스를 `{ readonly: true }`로 열며 쓰기나 생성을 하지 않습니다:
 
 ```bash
 bun scripts/co-newbiz/verify-audit-chain.ts [--db-path <path>] [--json] [--require-hmac]

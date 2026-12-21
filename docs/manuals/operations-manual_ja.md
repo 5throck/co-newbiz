@@ -140,7 +140,7 @@ S8 レビューツールキットはオペレーターとレビュアー向け�
 
 ### 3.7 監査ログチェーンの検証
 
-`audit_log` ハッシュチェーン(マイグレーション 0235、ADR-0239)は読み取り専用スクリプトで検証します。データベースを `{ readonly: true }` で開き、書き込みや作成は行いません:
+`audit_log` ハッシュチェーン(マイグレーション 0235、ADR-0240)は読み取り専用スクリプトで検証します。データベースを `{ readonly: true }` で開き、書き込みや作成は行いません:
 
 ```bash
 bun scripts/co-newbiz/verify-audit-chain.ts [--db-path <path>] [--json] [--require-hmac]

@@ -1,5 +1,5 @@
 // Migration 0235 — tamper-evident audit_log chain columns, partial index,
-// singleton head table and triggers (design 2026-12-22-audit-followups-design §4.1, ADR-0239).
+// singleton head table and triggers (design 2026-12-22-audit-followups-design §4.1, ADR-0240).
 import { afterAll, describe, expect, test } from "bun:test";
 import { Database } from "bun:sqlite";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";

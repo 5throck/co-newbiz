@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 /**
- * @version 2.0.0
+ * @version 2.1.0
  */
 // check-wiki-nav.ts — locale-parameterized wiki navigation chain and sentence-norm
 // checker (design 2026-10-23 wiki handbook standard rebuild §3.3 ③; parameterized
@@ -131,7 +131,14 @@ export function pageType(slug: string): PageType | null {
   const m = slug.match(/^(\d+)/);
   if (!m) return null;
   const n = Number.parseInt(m[1], 10);
-  if ((n >= 20 && n <= 23) || (n >= 30 && n <= 34) || (n >= 40 && n <= 45) || (n >= 50 && n <= 56)) return "how-to";
+  if (
+    (n >= 20 && n <= 23) ||
+    (n >= 30 && n <= 34) ||
+    (n >= 40 && n <= 45) ||
+    (n >= 50 && n <= 56) ||
+    (n >= 95 && n <= 99)
+  )
+    return "how-to";
   if (n === 10 || n === 11) return "narrative";
   if (n === 1 || n === 90 || n === 91) return "practice";
   if (n === 2 || n === 3 || n === 4 || n === 12 || n === 60 || n === 70 || n === 80 || n === 81 || n === 82)

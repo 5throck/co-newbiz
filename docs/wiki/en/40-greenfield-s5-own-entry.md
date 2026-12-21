@@ -38,7 +38,7 @@ S5 answers the question "Can we enter on our own?" If you chose the build-it-new
 
 ## Steps
 
-1. In the numbered strip on the deal screen, select `5 Own entry`. The title `S5 Own entry` and the question "Can we enter on our own?" appear. The `TabNav` at the top of the screen shows six tabs, and the tab you are viewing is remembered in the `?tab=` value of the address.
+1. In the numbered strip on the deal screen, select `5 Greenfield entry`. The title `S5 Greenfield entry` and the question "Can we enter on our own?" appear. The `TabNav` at the top of the screen shows six tabs, and the tab you are viewing is remembered in the `?tab=` value of the address.
 2. On the `Entry strategy` tab, choose the entry mode. You can select multiple of `Build`, `Partnership`, `Hire`, and `Investment`, and you must set exactly one of them as the `Primary mode`. In `Selection rationale`, write why you chose this mode and how it closes the capability gaps, and in `Alternatives considered but not chosen, and reasons (optional)`, write the options you dropped. If the resolution mode in a capability judgement (see the judgement below) differs from the entry strategy chosen here, a caution is shown.
 3. Select `Save entry strategy`. This button saves only the entry strategy fields (mode, rationale, alternatives) and does not touch values on other tabs. `Entry strategy proposal (AI)` is a proposal that fills only the empty fields with a draft; it is not a save.
 4. On the `Required capabilities` tab, read the list of required capabilities from S3 and judge achievability row by row (resolution mode, expected level, cost, duration, achievability). If capabilities have not yet been defined in S3, use the link in the notice to go to S3 and define them first. If a capability brought in from the S2 sketch has not yet been saved to the S3 register, first save it with the `Save to the S3 register` button. An AI judgement draft is only a proposal, and a person saves and confirms.
@@ -92,7 +92,7 @@ Open S5 in the practice demo deal (read-only) and read through the six tab names
 - Saving is split by tab. `Save entry strategy`, the staffing and investment item saves, and `Evaluation record (confirmed by a person)` each record only their own scope.
 - Investment items are the starting point of the S8 business case rows and use the same categories.
 - AI only proposes drafts, and a person makes the judgements, the records, and the `Pre-FS` gate record.
-- A deal becomes a Project (Deal) only after a `Pre-FS` GO and `Promote to project`, and only with an `Origin` value does the five-step establishment execution appear in S11.
+- A deal becomes a Project only after a `Pre-FS` GO and `Promote to project`, and only with an `Origin` value does the five-step establishment execution appear in S11.
 - 6 and 7 in the numbered strip are `Not applicable` for Green Field.
 
 Previous: [10-greenfield-journey](10-greenfield-journey.md) | Next: [41-greenfield-s8-feasibility-analysis](41-greenfield-s8-feasibility-analysis.md)

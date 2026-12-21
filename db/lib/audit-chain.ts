@@ -1,5 +1,5 @@
 // @version 1.0.0
-// Tamper-evident audit_log chain primitives (ADR-0239, design
+// Tamper-evident audit_log chain primitives (ADR-0240, design
 // 2026-12-22-audit-followups-design §4.2).
 //
 // Pure module shared by the append writer (db/lib/access-control.ts) and the

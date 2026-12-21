@@ -21,7 +21,7 @@ review_status: draft
 ---
 # Investment structure design (S10): what to do before the investment committee
 
-**Purpose:** Decide "In what vehicle, and with what funding, will we enter?" Review the investment structure hypothesis across four axes (tax structure, liability isolation, financial leverage, exit structure) and match the uses and sources in the financing plan. The result becomes the input to the S11 IC package.
+**Purpose:** Decide "In what vehicle, and with what funding, will we enter?" Review the investment structure hypothesis across four axes (tax structure, liability isolation, financial leverage, exit structure) and match the uses and sources in the financing plan. The result becomes the input to the S11 IC materials.
 
 **Who and when:** The project lead records and the analyst assists. It comes after S9 (the `DD` Stage Gate) and before the investment review (S11).
 
@@ -35,7 +35,7 @@ review_status: draft
 
 ## Why this stage
 
-S10 takes the S9 due diligence verdict and answers the question "In what vehicle, and with what funding, will we enter?" Only after facts and risks are confirmed can you decide the vehicle that will hold the transaction (the Investment Vehicle or the Establishment Entity Form) and the funding design. The four-axis review is recorded together with its supporting evidence, and `Four-axis review complete` is a record that is never reversed. The financing plan meets its completion requirement only when the total of sources matches the total of uses. This stage designs the input to the investment committee: the hypothesis and financing plan you build here go straight into the S11 IC package.
+S10 takes the S9 due diligence verdict and answers the question "In what vehicle, and with what funding, will we enter?" Only after facts and risks are confirmed can you decide the vehicle that will hold the transaction (the Investment Vehicle or the Establishment Entity Form) and the funding design. The four-axis review is recorded together with its supporting evidence, and `Four-axis review complete` is a record that is never reversed. The financing plan meets its completion requirement only when the total of sources matches the total of uses. This stage designs the input to the investment committee: the hypothesis and financing plan you build here go straight into the S11 IC materials.
 
 | | Green Field | Brown Field |
 |---|---|---|
@@ -53,7 +53,7 @@ S10 takes the S9 due diligence verdict and answers the question "In what vehicle
 4. On the `Investment structure hypothesis` tab, read the recorded hypothesis card. Next to the structure name you see the equity composition (for example, `Stake: majority stake`), the payment method, and the `Four-axis review complete` badge, along with the descriptions of the four axes (tax, liability isolation, financial leverage, exit structure), and the name of the person who completed it, the date, and the supporting evidence references.
 5. Write a new hypothesis with **Record investment structure hypothesis** at the top right. `Four-axis review complete` is reached only when all four axes are filled in with supporting evidence. If even one axis is empty, the completion record is rejected and the complete button is disabled.
 6. On the `Financing plan` tab, check that the total of sources and the total of uses are equal and greater than zero. This is the completion condition. The total uses must match the investment amount adopted in S8 to within ±5% (if it cannot be determined, nothing is blocked and only an advisory note appears). Register funding-certainty evidence (type and reference) with each source row. Evidence is accepted only when type and reference are entered together.
-7. On the `Debt & borrowing` tab, register, edit, and delete borrowings and check the loan Covenants. The title of the main section is `Debt and loan management (debt and covenants)`. For each borrowing, enter `Amortization` (`Level payment (annuity)`, `Equal principal`, `Bullet at maturity`), `Security`, and `Seniority`; the `Covenant headroom` table calculates the Debt Service Coverage Ratio (DSCR) from the **downside cash flow of the adopted S8 case**. If there is borrowing, the minimum DSCR must be **at least 1.3x** for S10 to finish. This verdict is not a value taken from a simulation. For details on how to read it, see the section `Reading the debt and loan screen` in [54-brownfield-s10-deal-structure](54-brownfield-s10-deal-structure.md). Covenant headroom is also passed on to the IC package and the risk heat map (especially important for Brown Field).
+7. On the `Debt & borrowing` tab, register, edit, and delete borrowings and check the loan Covenants. The title of the main section is `Debt and loan management (debt and covenants)`. For each borrowing, enter `Amortization` (`Level payment (annuity)`, `Equal principal`, `Bullet at maturity`), `Security`, and `Seniority`; the `Covenant headroom` table calculates the Debt Service Coverage Ratio (DSCR) from the **downside cash flow of the adopted S8 case**. If there is borrowing, the minimum DSCR must be **at least 1.3x** for S10 to finish. This verdict is not a value taken from a simulation. For details on how to read it, see the section `Reading the debt and loan screen` in [54-brownfield-s10-deal-structure](54-brownfield-s10-deal-structure.md). Covenant headroom is also passed on to the IC materials and the risk heat map (especially important for Brown Field).
 
 ### Registration lifecycle
 
@@ -89,7 +89,7 @@ A site with an address gets a **⚖ Legal draft** button. Clicking it produces a
 ## Check the result
 
 - The hypothesis card carries `Four-axis review complete` and the totals in the `Financing plan` match.
-- This output goes into the S11 `IC package` ([33-common-s11-ic-and-execution](33-common-s11-ic-and-execution.md)).
+- This output goes into the S11 `IC materials` ([33-common-s11-ic-and-execution](33-common-s11-ic-and-execution.md)).
 
 ## Common mistakes
 
@@ -110,7 +110,7 @@ Read the two S10 screen titles for the demo Green Field and Brown Field, and nam
 - `Four-axis review complete` is reached only when all four axes (tax structure, liability isolation, financial leverage, exit structure) are filled in with supporting evidence, and the completion record is not reversed.
 - The completion requirement is met only when the sources and uses totals in the `Financing plan` are equal and greater than zero.
 - The `AI recommendation` is an unregistered draft. A person records the hypothesis.
-- This output is the input to the S11 `IC package`.
+- This output is the input to the S11 `IC materials`.
 - If there is borrowing, the minimum Debt Service Coverage Ratio (DSCR) on the downside cash flow of the adopted S8 case must be at least 1.3x for S10 to finish.
 - Every S10 tab (`Investment structure`, `Debt & borrowing`, and the screens under `More`) uses the same heading `S10 Investment structure design` and the same subtitle.
 

@@ -83,7 +83,7 @@ Usually they mean the data is not there yet. Entering or syncing the relevant da
 This is a known screen label. This guide follows the on-screen text as it is ([03-glossary-links](03-glossary-links.md)).
 
 **Q. Currency units look different from screen to screen.**
-Units differ by screen: industry market size (S1) is in dollars, business cases (S8–S11) are in millions of won, and backtests are in hundreds of millions of won. Check the unit before comparing numbers (see the defect record).
+Units differ by screen: industry market size (S1) is in dollars, business cases (S8–S11) are in millions of won, and backtests are in 100 million won. Check the unit before comparing numbers (see the defect record).
 
 ## Due diligence and investment committee
 
@@ -94,13 +94,13 @@ The required scope is the selected target. Due diligence on the other shortliste
 The Entity review comes first, and the Group review comes after. The Group review requires Entity review approval.
 
 **Q. How does a committee meeting run? Is it a meeting where people gather?**
-No. It is a meeting that AI members hold interactively. The chair picks 3–5 members for each agenda item along with reasons, and the members call each other by display name (such as `Legal seat`) as they ask, answer, and rebut. When an agenda item ends, the chair presents a consensus draft, and only the members who took part in that item vote. In a meeting with people (`Human input per round`), a `Your turn` mark appears at a person's turn. The decision is made by a person. How the meeting proceeds and how to read the minutes are covered in [23-common-s4-entry-route-decision](23-common-s4-entry-route-decision.md).
+No. It is a meeting that AI members hold interactively. The chair picks 3–5 members for each deal along with reasons, and the members call each other by display name (such as `Legal seat`) as they ask, answer, and rebut. When an deal ends, the chair presents a consensus draft, and only the members who took part in that item vote. In a meeting with people (`Human input per round`), a `Your turn` mark appears at a person's turn. The decision is made by a person. How the meeting proceeds and how to read the minutes are covered in [23-common-s4-entry-route-decision](23-common-s4-entry-route-decision.md).
 
 **Q. Where do I see meeting progress? Can I close the meeting window?**
-When you convene a meeting, a one-line status appears on screen (agenda item number, the member speaking, number of statements, elapsed time). To read earlier statements, press **View meeting** to open the meeting window. The meeting continues even if you close the window.
+When you convene a meeting, a one-line status appears on screen (deal number, the member speaking, number of statements, elapsed time). To read earlier statements, press **View meeting** to open the meeting window. The meeting continues even if you close the window.
 
 **Q. In the minutes, did a member marked `Not participating` vote in favor?**
-No. That member was not picked by the chair for that agenda item. They are not counted as in favor in the vote, because silence is not read as agreement.
+No. That member was not picked by the chair for that deal. They are not counted as in favor in the vote, because silence is not read as agreement.
 
 **Q. I see old minutes that are not interactive.**
 Meetings held before interactive became the default stay in the old format. Rewriting position statements into dialogue would invent dialogue that never happened, so they are not rewritten. If a history row has the `Interactive` mark, it is the new method. New meetings are interactive by default, and the previous method opens only in an environment where the operator has set `CO_NEWBIZ_COMMITTEE_ENGINE=rounds`.
@@ -112,10 +112,10 @@ A GO is a record that a person has read and takes responsibility for the Kill Cr
 A field appears: `Why is your decision different from the AI recommendation (…)?` If the GO differs from the AI recommendation, this field is required; for HOLD and KILL it is optional. The reason you write is kept in the decision history.
 
 **Q. I recorded an Entity or Group Investment Committee GO, so why does it say it has no effect?**
-A reviewer other than the person who recorded the GO must confirm it as `Second review of this GO` before it takes effect. Until then it shows `Awaiting second reviewer confirmation`. The person who will confirm must get that committee's reviewer permission from an administrator ([70-admin-screen-guide](70-admin-screen-guide.md)).
+A reviewer other than the person who recorded the GO must confirm it as `Second review of this GO` before it takes effect. Until then it shows `Waiting for a second reviewer`. The person who will confirm must get that committee's reviewer permission from an administrator ([70-admin-screen-guide](70-admin-screen-guide.md)).
 
 **Q. By when must the discount rate be confirmed?**
-Before recording the `FS` GO in S8, a person must confirm all of the `WACC applicant`, `WACC`, and `Hurdle IRR`. Until then the result carries a `Provisional discount rate` mark and S8 cannot be completed.
+Before recording the `FS` GO in S8, a person must confirm all of the `WACC application subject`, `WACC`, and `Hurdle IRR`. Until then the result carries a `Provisional discount rate` mark and S8 cannot be completed.
 
 **Q. If there is borrowing in S10, what threshold must be cleared?**
 The minimum Debt Service Coverage Ratio (DSCR) is calculated by applying the registered debt terms to the downside cash flows of the adopted S8 case, and must be at least 1.3x. Simulation results are not used.

@@ -8,6 +8,7 @@ import { authenticate } from "../../../../lib/auth.ts";
 import { getDb } from "../../../../../../db/client.ts";
 import { decodePathSegment, resolveWikiPage } from "../../../../lib/wiki.ts";
 import { resolveRequestLocale } from "../../../../lib/request-locale.ts";
+import { resolveTrainingTokens } from "../../../../lib/training/tokens.ts";
 import { notFound, ok } from "../../../../lib/envelope.ts";
 
 export async function GET(request: Request, { params }: { params: Promise<{ slug: string }> }) {
@@ -23,5 +24,6 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
     next.pathname = `/api/wiki/${encodeURIComponent(resolved.canonicalSlug)}`;
     return new Response(null, { status: 308, headers: { Location: next.toString() } });
   }
-  return ok({ ...resolved.page, _locale: resolved.locale }, 200);
+  const tokenized = resolveTrainingTokens(resolved.page.body, { db: getDb(), locale: resolved.locale.served });
+  return ok({ ...resolved.page, body: tokenized.body, _locale: resolved.locale }, 200);
 }

@@ -25,7 +25,7 @@ review_status: draft
 
 **Who and when:** The project lead records the decision. Analysts go as far as scoring and a draft rationale. It comes after the `Screening` Stage Gate; the next Stage Gate is `Pre-FS`.
 
-**Prerequisites:** ① Previous stage and gate: S3 complete and the `Screening` Stage Gate. ② Required permission: project `lead` (to record the decision). ③ What to have ready: S1 to S3 outputs and the demo agenda item `S1-S12 데모 Brownfield 기회`.
+**Prerequisites:** ① Previous stage and gate: S3 complete and the `Screening` Stage Gate. ② Required permission: project `lead` (to record the decision). ③ What to have ready: S1 to S3 outputs and the demo deal `S1-S12 데모 Brownfield 기회`.
 
 > [!NOTE]
 > **Track:** The `Track` you choose here determines the path that follows. Green Field goes to S5 (enter on our own), and Brown Field goes to S6 to S7 (target candidate discovery and target selection). For Brown Field the `Route` is required; for Green Field it is `Route (optional)` (as labeled on screen). Brown Field is not the same thing as M&A. For the paths that follow, see [40-greenfield-s5-own-entry](40-greenfield-s5-own-entry.md) and [50-brownfield-s6-target-sourcing](50-brownfield-s6-target-sourcing.md).
@@ -50,7 +50,7 @@ S4 answers the last question of the common stages, "How will we enter?", and it 
     </marker>
   </defs>
   <rect x="8" y="46" width="140" height="28" rx="6" fill="none" stroke="var(--border)"></rect>
-  <text x="78" y="64.5" text-anchor="middle" font-size="13" fill="var(--fg)">S4 Entry route decision</text>
+  <text x="78" y="64.5" text-anchor="middle" font-size="13" fill="var(--fg)">S4 Entry mode decision</text>
   <line x1="148" y1="60" x2="162" y2="60" stroke="var(--border)" stroke-width="1.2"></line>
   <line x1="162" y1="30" x2="162" y2="90" stroke="var(--border)" stroke-width="1.2"></line>
   <line x1="162" y1="30" x2="174" y2="30" stroke="var(--border)" stroke-width="1.2" marker-end="url(#wiki-ah)"></line>
@@ -76,15 +76,15 @@ S4 answers the last question of the common stages, "How will we enter?", and it 
 
 ## Steps
 
-1. In the number strip, click `4 Entry route decision` (the question: "How will we enter?"). Keep `Inputs and outputs` expanded.
-2. Read the `Route recommendation` card. It shows `Recommendation: Brownfield`, `Greenfield 0` and `Brownfield 100`, "3 of 4 signals point to Brownfield, 1 is neutral," and the list of signals. This card is only an AI proposal ("A person records the final decision"). On a Green Field agenda item the same card can give a different recommendation, and the decision is made by a person regardless of the card. The AI recommendation and the entry route decision work only on Opportunities in the `Screened` state. If the Opportunity is not yet `Screened`, a reason message appears in place of the card with a link to **Go to the S3 decision tab**. In S3, confirm the synergy score and click **Select this opportunity** (the Opportunity must already be in the `Evaluated` state from S2). The server checks this condition as well as the screen, so both the recommendation and the decision are rejected unless the Opportunity is `Screened`.
+1. In the number strip, click `4 Entry mode decision` (the question: "How will we enter?"). Keep `Inputs and outputs` expanded.
+2. Read the `Route recommendation` card. It shows `Recommendation: Brownfield`, `Greenfield 0` and `Brownfield 100`, "3 of 4 signals point to Brownfield, 1 is neutral," and the list of signals. This card is only an AI proposal ("A person records the final decision"). On a Green Field deal the same card can give a different recommendation, and the decision is made by a person regardless of the card. The AI recommendation and the entry route decision work only on Opportunities in the `Shortlisted` state. If the Opportunity is not yet `Shortlisted`, a reason message appears in place of the card with a link to **Go to the S3 decision tab**. In S3, confirm the synergy score and click **Select this opportunity** (the Opportunity must already be in the `Assessed` state from S2). The server checks this condition as well as the screen, so both the recommendation and the decision are rejected unless the Opportunity is `Shortlisted`.
 3. On the `Competitive structure` tab, read the S1 competitive structure (the major-companies table: company, tier, notes).
 4. Open the `Evaluation evidence` tab. Read `Evidence by signal` and `Required capability level` (`Required capability`, `Met`, `Partially met`, `Not met`, `Coverage rate`).
 5. In `Five-criteria scoring (Stage 2, 20% each)` on the same tab, choose `Intent (Stage 1)` (`Consolidated` or `Capability approach`). For each of the five criteria (`Need for control`, `Capability determinism`, `Market uncertainty`, `Integration capability`, `Speed of capability acquisition`), choose one of `1 · Low`, `2 · Medium`, `3 · High` and enter a `Rationale`, then click **Save**. When you finish the inputs, there is **To the decision tab →**.
 6. If needed, run a deliberation from `Convene committee` on the `Committee deliberation` tab. The options are `Committee review, then proposal`, `Human input per round`, and `Human review only`, along with an item to `Proceed` with the `Preliminary feasibility study (Pre-FS)`. In environments where the interactive meeting is on, convening shows a one-line status and a **View meeting** button on the screen (see the section `Following a committee meeting in progress` below). When the deliberation ends, `Deliberation result` shows `Chair synthesis (proposal)` (with a GO, HOLD, or KILL badge) next to `Minority opinion (verbatim preserved)`. Below that, read the minutes with **View minutes** and have a person confirm them with **Confirm minutes** (see the section `Reading the committee minutes` below).
 
 ![S4 Committee deliberation tab with the convening history expanded](images/s4-07-committee-history.png)
-*Caption: The `Committee deliberation` tab for the demo Brown Field agenda item. `Committee convening history` (2 entries) is expanded and the first row is open. You can see `Chair synthesis (proposal)` (`GO` and `Veto dissent reflected`), `Minority opinion (verbatim preserved)`, and **View minutes**. The second row was opened at a different time, so it is a separate meeting stacked in the history.*
+*Caption: The `Committee deliberation` tab for the demo Brown Field deal. `Committee convening history` (2 entries) is expanded and the first row is open. You can see `Chair synthesis (proposal)` (`GO` and `Veto dissent reflected`), `Minority opinion (verbatim preserved)`, and **View minutes**. The second row was opened at a different time, so it is a separate meeting stacked in the history.*
 
 7. Open the `Decision` tab. Read the `Reviewed deal facts` table at the top (market, discovery rationale).
 8. In `Track *`, choose `Greenfield — enter on our own capabilities` or `Brownfield — combine with an existing company or assets`.
@@ -103,8 +103,8 @@ S4 answers the last question of the common stages, "How will we enter?", and it 
 ![S4 Decision recorded (Decision tab), Brown Field](images/s4-03-decision-recorded.png)
 *The `Decision` tab. The `Decision recorded` badge sits beside the title, `Track` is filled in as `Brownfield — combine with an existing company or assets`, and `Route` as `M&A`.*
 
-![S4 decision for a Green Field agenda item](images/s4-04-gf-decision.png)
-*The `Decision` tab for a Green Field agenda item. `Track` is `Greenfield — enter on our own capabilities` and `Route (optional)` is blank. The `Route recommendation` card at the top points to Brownfield in the demo, which differs from the recorded decision.*
+![S4 decision for a Green Field deal](images/s4-04-gf-decision.png)
+*The `Decision` tab for a Green Field deal. `Track` is `Greenfield — enter on our own capabilities` and `Route (optional)` is blank. The `Route recommendation` card at the top points to Brownfield in the demo, which differs from the recorded decision.*
 
 ## Legal and regulatory screening and checklist records
 
@@ -126,14 +126,14 @@ The committee holds an **interactive** meeting, as if people were gathered in on
 
 **How the meeting proceeds**
 
-- For each agenda item, the chair picks 3 to 5 attending members and writes one line giving the reason for each pick. Members with a veto or a mandatory review role (the `Risk review seat`) are always included.
+- For each deal, the chair picks 3 to 5 attending members and writes one line giving the reason for each pick. Members with a veto or a mandatory review role (the `Risk review seat`) are always included.
 - Members address each other by display name (`Legal seat`, `Financing seat`, and so on), asking questions, answering, and rebutting.
-- When an agenda item ends, the chair proposes a consensus and only the members attending that item vote. Members who were not picked are recorded as `Not participating` and are not counted as in favor. Silence is not read as agreement.
-- A member who is not participating may also request the floor once per agenda item if their own area has a serious issue. The record shows whether the chair accepted or declined.
+- When an deal ends, the chair proposes a consensus and only the members attending that item vote. Members who were not picked are recorded as `Not participating` and are not counted as in favor. Silence is not read as agreement.
+- A member who is not participating may also request the floor once per deal if their own area has a serious issue. The record shows whether the chair accepted or declined.
 
 **What you see while it runs**
 
-1. When you convene, a one-line status appears on the screen. It shows the current agenda item number (`Item 2/4`), the member speaking, the number of statements, and the elapsed time on one line.
+1. When you convene, a one-line status appears on the screen. It shows the current deal number (`Item 2/4`), the member speaking, the number of statements, and the elapsed time on one line.
 2. Click **View meeting** to open the meeting window. The window opens only when you click; it never opens by itself.
 3. The window follows the newest statement. While you scroll up to read earlier statements, it stops following and a `To the latest (N new statements)` button appears. Click it to return to the newest statement.
 4. Closing the window does not stop the meeting (`Closing this window does not stop the meeting.`). Reopen it with **View meeting**.
@@ -162,15 +162,15 @@ You open a finished meeting with a single **View minutes** action. **View minute
 *Caption: The `Minutes` tab. From the top, it shows the `Held` and `Held in N sessions` badges, `Attendees` and `Not participating`, `Discussion by issue`, `Key statements`, the chair's `Consensus proposal`, and the vote summary. This meeting stopped once and then resumed, so it appears as `Held in 2 sessions`. In the demo meeting, key statements were chosen by rule, so the `Some issues lack the chair's selection` badge is attached.*
 
 ![Full transcript tab of the meeting window](images/s4-09-meeting-window-transcript.png)
-*Caption: The `Full transcript` tab. For each agenda item, it shows the attending members and the statements exchanged (proposals, concessions, questions, answers, rebuttals) in speaking order.*
+*Caption: The `Full transcript` tab. For each deal, it shows the attending members and the statements exchanged (proposals, concessions, questions, answers, rebuttals) in speaking order.*
 
 Read the interactive minutes (minutes v2) in the following order.
 
 | Section | What you see |
 |---|---|
 | Header | The notice `AI committee meeting record — not a meeting of people; decisions are made by people.`, `Held` (date and time), `Recorder` (the chair), and `Attendees`. If the meeting ran in parts, `Held in N sessions` |
-| `Discussion by issue` | For each agenda item, the attending members on one comma-separated line, with the reasons for picking them under `Why they were selected`. Members who did not attend are recorded as `Not participating` |
-| `Key statements` | The questions, answers, and rebuttals the chair picked, quoted verbatim. If a quote was repaired automatically, a `Quote auto-repaired` chip is attached. For an agenda item where the chair made no selection, the exchange picked by rule is shown with a `Some issues lack the chair's selection` chip |
+| `Discussion by issue` | For each deal, the attending members on one comma-separated line, with the reasons for picking them under `Why they were selected`. Members who did not attend are recorded as `Not participating` |
+| `Key statements` | The questions, answers, and rebuttals the chair picked, quoted verbatim. If a quote was repaired automatically, a `Quote auto-repaired` chip is attached. For an deal where the chair made no selection, the exchange picked by rule is shown with a `Some issues lack the chair's selection` chip |
 | `Consensus proposal (chair)` | The consensus the chair proposed |
 | Result and vote | One of `Agreed`, `Partly agreed (reservations)`, or `Unresolved`, plus the tally `Vote: in favor · reserved · abstained · not participating`. `Not participating` is not counted as in favor |
 | `Seat recommendations` | Each member's GO, HOLD, or KILL recommendation. If it is a veto dissent, a `Veto dissent` chip is attached |
@@ -211,17 +211,17 @@ Meetings opened before interactive became the default (and meetings opened by an
 | Looking for the "decision tab" named in the text at the top of the screen as some other tab | The actual tab name is `Decision` |
 | Treating it as an error that **Decision** cannot be clicked with an analyst account | Only the project lead records the track decision |
 | Reading an `[advisory·shadow]` line as a block | It is an advisory line. It does not block the stage until it moves to enforcement |
-| Treating it as an error that the AI recommendation does not appear on an Opportunity that has not been screened | It works only on Opportunities in the `Screened` state. The server rejects the AI recommendation and the entry route decision record on the same condition (an error that the Opportunity is not a `Screened` one). Follow the S3 link in the notice and click **Select this opportunity** |
+| Treating it as an error that the AI recommendation does not appear on an Opportunity that has not been screened | It works only on Opportunities in the `Shortlisted` state. The server rejects the AI recommendation and the entry route decision record on the same condition (an error that the Opportunity is not a `Shortlisted` one). Follow the S3 link in the notice and click **Select this opportunity** |
 | Reading the `Proposed recommendation` in the minutes or the `Committee deliberation` result as a decision | It is a proposal. The track and route decision is recorded only by **Decision** (people only) on the `Decision` tab |
 | Reading the minutes but not clicking **Confirm minutes** | The minutes are an AI draft and need a person's confirmation. A person with analyst permission or higher clicks it |
 | Thinking that closing the meeting window stops the meeting | The meeting continues when you close the window. Reopen it with **View meeting** |
-| Reading `Not participating` in the minutes as in favor | It is a member who was not picked for that agenda item. It is not counted as in favor in the vote tally |
+| Reading `Not participating` in the minutes as in favor | It is a member who was not picked for that deal. It is not counted as in favor in the vote tally |
 
 ## Known discrepancies
 
 - Some text in the review panel appears in English ("Stage S4 (entry route decision) completion predicate is satisfied" and similar; defect record D-12).
 - The notice at the top says "on the decision tab," but the tab name is `Decision` (D-11).
-- There are demo screens in which the `Route recommendation` card recommends Brownfield even for a Green Field agenda item. Read them knowing that the card and the recorded decision can differ.
+- There are demo screens in which the `Route recommendation` card recommends Brownfield even for a Green Field deal. Read them knowing that the card and the recorded decision can differ.
 
 ## Check yourself
 
@@ -234,6 +234,6 @@ On the S4 `Decision` tab of `S1-S12 데모 Brownfield 기회`, find and read the
 - **Save** is a draft and **Decision** is an immutable record; only the project lead clicks Decision.
 - The `Route recommendation` card is only an AI proposal.
 - The legal and regulatory checklist (`lr-01` to `lr-07`) is judged by the legal counsel agent. It is currently an advisory stage, so you see only the `[advisory·shadow]` line, and it does not block S4.
-- Running a `Committee deliberation` leaves AI-draft minutes. In an interactive meeting, 3 to 5 members picked by the chair for each agenda item exchange questions, answers, and rebuttals; only attending members vote, and `Not participating` is not counted as in favor. Follow progress through the one-line status and **View meeting**, and when it ends, read it with **View minutes**. A person confirms it with **Confirm minutes**, and the `Proposed` item in the minutes is not a decision.
+- Running a `Committee deliberation` leaves AI-draft minutes. In an interactive meeting, 3 to 5 members picked by the chair for each deal exchange questions, answers, and rebuttals; only attending members vote, and `Not participating` is not counted as in favor. Follow progress through the one-line status and **View meeting**, and when it ends, read it with **View minutes**. A person confirms it with **Confirm minutes**, and the `Proposed` item in the minutes is not a decision.
 
 Previous: [22-common-s3-synergy-strategic-fit](22-common-s3-synergy-strategic-fit.md) | Next: [10-greenfield-journey](10-greenfield-journey.md) · [11-brownfield-journey](11-brownfield-journey.md)

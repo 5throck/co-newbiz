@@ -82,7 +82,7 @@ describe("mobile contained content", () => {
   }, 90_000);
 
   test("agent roster text wraps and a touch does not leave motion hover active", async () => {
-    await visit(page, app, "/agents");
+    await visit(page, app, "/agents?tab=roster");
     const cell = page.locator(".cell-truncate").first();
     const css = await cell.evaluate((e) => ({
       whiteSpace: getComputedStyle(e).whiteSpace,

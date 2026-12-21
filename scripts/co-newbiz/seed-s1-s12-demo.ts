@@ -1,4 +1,4 @@
-// @version 1.19.0
+// @version 1.20.0
 // Idempotent S1→S12 demo chain seeds — BROWNFIELD (seedS1ToS12Demo) and
 // GREENFIELD (seedGreenfieldS1ToS12Demo), one full lifecycle per track.
 //
@@ -2106,6 +2106,42 @@ function seedGreenfieldGateContract(
       clock,
     );
   });
+}
+
+/**
+ * Record the Brown Field gate ladder after the seed transaction (training engine
+ * path: committee sessions are convened between the seed and the gate contract
+ * so the IC GOs see real project-scoped committee sessions). Checkpoint stops
+ * mirror seedS1ToS12Demo's own contractOn path.
+ */
+export function seedS1ToS12GateContract(
+  dbPath: string | undefined,
+  opts: { idPrefix?: string; checkpoint?: "S4" | "S5" | "S8" | "S11" } = {},
+): void {
+  if (opts.checkpoint === "S4") return;
+  const P = opts.idPrefix ?? "demo-s1-s12";
+  const db = getDb(dbPath);
+  const stopAfterGate = opts.checkpoint === "S8" ? "target_screening" : opts.checkpoint === "S11" ? "dd" : undefined;
+  seedBrownfieldGateContract(db, brownfieldDemo(P), { stopAfterGate });
+}
+
+/** Green Field gate-contract twin for the training engine path (see seedS1ToS12GateContract). */
+export function seedGreenfieldS1ToS12GateContract(
+  dbPath: string | undefined,
+  opts: { idPrefix?: string; checkpoint?: "S4" | "S5" | "S8" | "S11" } = {},
+): void {
+  if (opts.checkpoint === "S4") return;
+  const P = opts.idPrefix ?? "demo-gf";
+  const db = getDb(dbPath);
+  const stopAfterGate =
+    opts.checkpoint === "S5"
+      ? "screening"
+      : opts.checkpoint === "S8"
+        ? "pre_fs"
+        : opts.checkpoint === "S11"
+          ? "dd"
+          : undefined;
+  seedGreenfieldGateContract(db, greenfieldIds(P), { stopAfterGate });
 }
 
 if (import.meta.main) {

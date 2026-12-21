@@ -7,13 +7,13 @@ source_verified_on: '2026-11-19'
 verified_on: '2026-12-21'
 verified_build: dev-7748
 translated_from_build: dev-7748
-translated_from_hash: 64bc85f80cf43856981fa1d336d148fe0f94e0c2627a7a84450416abacf6030e
+translated_from_hash: 7b1af8c4931f8534a8937f987a6d1adefea0c737c6b5bf667c179c99ab29b4e0
 translator: claude-sonnet-5-5 (AI draft)
 review_status: draft
 ---
 # New business review user guide
 
-**Purpose:** Explains what to click and where on the screen, in the order of the user journey. The content of policies and procedures is defined by `procedures/*.yaml`; this guide covers only "where to click to do it." The existing role-based explanations are in the [Business manual](../../manuals/business-manual_ko.md), the [Admin manual](../../manuals/admin-manual_ko.md), and the [Operations manual](../../manuals/operations-manual_ko.md).
+**Purpose:** Explains what to click and where on the screen, in the order of the user journey. The content of policies and procedures is defined by `procedures/*.yaml`; this guide covers only "where to click to do it." The existing role-based explanations are in the [Business manual](../../manuals/business-manual.md), the [Admin manual](../../manuals/admin-manual.md), and the [Operations manual](../../manuals/operations-manual.md).
 
 > [!NOTE]
 > This system is a decision-support tool. Only people record gate approvals, investment decisions, and entry-mode (track) decisions. AI only creates drafts and proposals. All screenshots in this guide were taken with **demo data**. The names and numbers differ from your screen.
@@ -91,7 +91,7 @@ The common stages S1–S4 come first, the path splits at S4, and the two paths r
 
 | Situation | Page to read |
 |---|---|
-| 15 minutes from logging in to reading the demo agenda item | [01-getting-started](01-getting-started.md) |
+| 15 minutes from logging in to reading the demo deal | [01-getting-started](01-getting-started.md) |
 | Reading order for your role (analyst, project lead, Investment Committee member, viewer, operator) | [04-role-quickstart](04-role-quickstart.md) |
 | If you get stuck | [81-troubleshooting](81-troubleshooting.md), [80-faq](80-faq.md) |
 
@@ -167,7 +167,17 @@ Brown Field does not simply mean a merger and acquisition (M&A). The on-screen n
 | Project lead | [23-common-s4-entry-route-decision](23-common-s4-entry-route-decision.md), then the journey for my track |
 | Investment Committee member | [02-roles-and-permissions](02-roles-and-permissions.md), [33-common-s11-ic-and-execution](33-common-s11-ic-and-execution.md) |
 | Viewer | [01-getting-started](01-getting-started.md), [34-common-s12-post-management](34-common-s12-post-management.md) |
-| Operator (administrator) | [70-admin-screen-guide](70-admin-screen-guide.md), [Admin manual](../../manuals/admin-manual_ko.md) |
+| Operator (administrator) | [70-admin-screen-guide](70-admin-screen-guide.md), [Admin manual](../../manuals/admin-manual.md) |
+
+## Practice with training scenarios
+
+Apply training scenarios on the dedicated training instance to practice the real flow.
+
+- [95-training-getting-started](95-training-getting-started.md)
+- [96-training-practice-brownfield](96-training-practice-brownfield.md)
+- [97-training-practice-greenfield](97-training-practice-greenfield.md)
+- [98-training-exceptions](98-training-exceptions.md)
+- [99-training-setup](99-training-setup.md)
 
 ## Key takeaways
 

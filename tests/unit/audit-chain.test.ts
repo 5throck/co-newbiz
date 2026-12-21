@@ -1,4 +1,4 @@
-// Tamper-evident audit_log chain (ADR-0239, design 2026-12-22-audit-followups-design §4.2-§4.4).
+// Tamper-evident audit_log chain (ADR-0240, design 2026-12-22-audit-followups-design §4.2-§4.4).
 import { afterAll, describe, expect, test } from "bun:test";
 import { Database } from "bun:sqlite";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";

@@ -31,13 +31,13 @@ review_status: draft
 
 | Role | What they do | What they cannot do |
 |---|---|---|
-| `admin` (administrator) | Manage users, reference data, data sources, schedules, and system mode | Does not record decisions inside a Project (Deal) on anyone's behalf |
-| Project `lead` (project lead) | Owns the agenda item; decides the entry route, selects targets, confirms the baseline, submits to the Stage Gate | None |
+| `admin` (administrator) | Manage users, reference data, data sources, schedules, and system mode | Does not record decisions inside a Project on anyone's behalf |
+| Project `lead` (project lead) | Owns the deal; decides the entry route, selects targets, confirms the baseline, submits to the Stage Gate | None |
 | Project `member` (analyst) | Enters analysis, requests AI drafts, records due diligence results | For decisions only a person can make, proposes only |
 | `viewer` (read-only user) | Reads status and reports | All write actions |
 | Committee reviewer permission (`Entity Investment Committee reviewer`, `Group Investment Committee reviewer`) | Gives the second review of entity and group GO decisions recorded by someone else, resolves conditions, approves Waivers; Group Investment Committee reviewers also issue Kill Criteria exceptions | Confirming a GO they recorded themselves. An administrator grants this permission separately on top of a role, and it does not grant access to materials |
 
-AI agents have no accounts of their own. An agent inherits the permissions of the person who invokes it, so an agent cannot see a Project (Deal) that the person cannot see.
+AI agents have no accounts of their own. An agent inherits the permissions of the person who invokes it, so an agent cannot see a Project that the person cannot see.
 
 ## What only a person can do
 
@@ -61,7 +61,7 @@ The `Three-stage review` on each stage screen runs in this order: "AI first pass
 |---|---|
 | `Verified` | What the AI confirmed, with evidence |
 | `Could not verify` | What the AI could not confirm. Do not read silence as approval |
-| `Needs judgment` | What a person must decide |
+| `Judgement needed` | What a person must decide |
 
 The screen states that "Review results are not an approval or pass mark." Regulations, Stage Gate approvals, investment decisions, and the security and privacy model cannot pass on AI review alone.
 

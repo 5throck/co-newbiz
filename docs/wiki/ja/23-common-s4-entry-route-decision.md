@@ -28,7 +28,7 @@ review_status: draft
 **前提条件:** ① 直前のステージ・ゲート: S3の完了とゲート `Screening`。② 必要な権限: プロジェクト `lead`(決定の記録)。③ 準備物: S1〜S3の成果物、デモ案件 `S1-S12 데모 Brownfield 기회`。
 
 > [!NOTE]
-> **トラック:** ここで選んだ `トラック` が以降の進路を決めます。グリーンフィールドならS5(自社進出)、ブラウンフィールドならS6〜S7(対象候補の発掘・対象選定)に進みます。ブラウンフィールドでは `ルート` が必須で、グリーンフィールドでは `ルート (選択)` です(画面表記)。ブラウンフィールドはM&Aと同じ意味ではありません。以降の進路の案内: [40-greenfield-s5-own-entry](40-greenfield-s5-own-entry.md)、[50-brownfield-s6-target-sourcing](50-brownfield-s6-target-sourcing.md)。
+> **トラック:** ここで選んだ `トラック` が以降の進路を決めます。グリーンフィールドならS5(グリーンフィールド進出)、ブラウンフィールドならS6〜S7(対象候補の発掘・対象選定)に進みます。ブラウンフィールドでは `ルート` が必須で、グリーンフィールドでは `ルート (選択)` です(画面表記)。ブラウンフィールドはM&Aと同じ意味ではありません。以降の進路の案内: [40-greenfield-s5-own-entry](40-greenfield-s5-own-entry.md)、[50-brownfield-s6-target-sourcing](50-brownfield-s6-target-sourcing.md)。
 
 > [!NOTE]
 > このページの画面図は**デモ用の資料**です。案件名、規模、スコアはお使いの資料とは異なります。
@@ -39,7 +39,7 @@ S4は共通ステージの最後の問い「どのように参入するのか?�
 
 | 選んだもの | 以降の進路 |
 |---|---|
-| `Greenfield — 自社能力で進出` | S5 自社進出に進む |
+| `Greenfield — 自社能力で進出` | S5 グリーンフィールド進出に進む |
 | `Brownfield — 既存企業・資産と組み合わせる` + `ルート *`(必須) | S6〜S7 対象候補の発掘・対象選定に進む |
 
 <svg viewBox="0 0 860 120" width="100%" role="img" xmlns="http://www.w3.org/2000/svg">
@@ -61,7 +61,7 @@ S4は共通ステージの最後の問い「どのように参入するのか?�
   <text x="285" y="94.5" text-anchor="middle" font-size="13" fill="var(--fg)">ブラウンフィールド · ルート必須</text>
   <line x1="390" y1="30" x2="408" y2="30" stroke="var(--border)" stroke-width="1.2" marker-end="url(#wiki-ah)"></line>
   <rect x="414" y="16" width="140" height="28" rx="6" fill="none" stroke="var(--border)"></rect>
-  <text x="484" y="34.5" text-anchor="middle" font-size="13" fill="var(--fg)">S5 自社進出</text>
+  <text x="484" y="34.5" text-anchor="middle" font-size="13" fill="var(--fg)">S5 グリーンフィールド進出</text>
   <line x1="390" y1="90" x2="408" y2="90" stroke="var(--border)" stroke-width="1.2" marker-end="url(#wiki-ah)"></line>
   <rect x="414" y="76" width="200" height="28" rx="6" fill="none" stroke="var(--border)"></rect>
   <text x="514" y="94.5" text-anchor="middle" font-size="13" fill="var(--fg)">S6 候補発掘 · S7 対象選定</text>
@@ -198,7 +198,7 @@ S4には、進出方式の決定とは別に法務・規制スクリーニング
 | 画面に残る変化 | どこで見えるか |
 |---|---|
 | 決定の表示 | `決定` タブのタイトルの横に `決定記録済み` が表示され、`決定履歴 (1件)` が作られます |
-| 番号バー | 選択したトラックの次のステージ(S5またはS6)が開きます。使わない側は `適用外` と表示されます |
+| 番号バー | 選択したトラックの次のステージ(S5またはS6)が開きます。使わない側は `該当なし` と表示されます |
 | 記録の性格 | `決定` は不変の記録です。修正するには新しい決定として記録します(改訂手順は別途案内予定) |
 
 ## よくある間違い

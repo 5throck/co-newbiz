@@ -431,6 +431,8 @@ describe("repository writers forward optional ip and default NULL", () => {
       planned: [{ ...plannedBase, user_id: "ip-grantee-a" }],
       actor: U,
       now: NOW,
+      copyProjectIds: [projectId],
+      sharedProjectId: projectId,
       ip: "203.0.113.24",
     });
     expect(out1.membershipsGranted).toBe(1);
@@ -443,6 +445,8 @@ describe("repository writers forward optional ip and default NULL", () => {
       planned: [{ ...plannedBase, user_id: "ip-grantee-b" }],
       actor: U,
       now: NOW,
+      copyProjectIds: [projectId],
+      sharedProjectId: projectId,
     });
     expect(out2.membershipsGranted).toBe(1);
     expect(latestAccess("project_member", "record_ref = ?", `${projectId}:ip-grantee-b`).ip).toBeNull();

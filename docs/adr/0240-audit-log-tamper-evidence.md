@@ -1,4 +1,4 @@
-# ADR-0239: Tamper-evident audit_log hash chain with optional HMAC
+# ADR-0240: Tamper-evident audit_log hash chain with optional HMAC
 
 **Status**: Proposed — pending owner acceptance of the design (`docs/designs/2026-12-22-audit-followups-design.md`, spec `2026-12-22-audit-followups-design`). Implementation is not started by the design row.
 **Date**: 2026-12-22
@@ -34,8 +34,9 @@ Constraints verified on the branch:
   (sometimes nested).
 - Existing tests stub a 5-column `audit_log` table; eight legacy tests depend on the fallback
   insert. `GET /api/admin/audit-log` reads additive columns and must keep its response shape.
-- Migration numbering: next free file after `0234_audit_origin_context.sql` is `0235`; next
-  free ADR number after `0238` is `0239`.
+- Migration numbering: next free file after `0234_audit_origin_context.sql` is `0235`. The
+  next free ADR number after `0238` was `0239`, but the parallel main delivery took `0239`
+  (`0239-agent-workspace-scope-model.md`), so this ADR is numbered `0240`.
 
 ## Decision
 
@@ -104,7 +105,7 @@ Constraints verified on the branch:
    updates `docs/architecture/db-schema.md`, `docs/security/security-model.md` (+ Korean
    counterpart), `docs/manuals/operations-manual.md` (+ counterparts),
    `app/web-next/lib/root-env.ts`, `.env.sample`, and registers the verification script in
-   `scripts/SCRIPTS.md`. This ADR is indexed as `[0239]` in `docs/adr/README.md` so the
+   `scripts/SCRIPTS.md`. This ADR is indexed as `[0240]` in `docs/adr/README.md` so the
    ADR-index completeness gate stays green.
 
 ## Consequences

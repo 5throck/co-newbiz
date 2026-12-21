@@ -63,7 +63,7 @@ describe("ui label sweep (design 2026-10-11)", () => {
     expect(read("app/agents/layout.tsx")).toMatch(/pages\.titles/);
     expect(read("app/our-company/layout.tsx")).toMatch(/pages\.titles/);
     const koTitles = await import("../../app/web-next/locales/ko.json");
-    expect(koTitles.pages.titles.agents).toBe("에이전트 질의");
+    expect(koTitles.pages.titles.agents).toBe("에이전트 워크스페이스");
     expect(koTitles.pages.titles.ourCompany).toBe("그룹/계열사 분석");
     expect(read("app/agents/layout.tsx")).not.toMatch(/S2/);
     expect(read("app/our-company/layout.tsx")).not.toMatch(/S3/);

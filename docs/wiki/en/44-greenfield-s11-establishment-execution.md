@@ -21,7 +21,7 @@ review_status: draft
 ---
 # Complete the investment review and execute establishment (S11)
 
-**Purpose:** Review the IC package, record the `Entity Investment Committee` and `Group Investment Committee` decisions, and then complete the five establishment execution steps for the new entity and the execution baseline.
+**Purpose:** Review the IC materials, record the `Entity Investment Committee` and `Group Investment Committee` decisions, and then complete the five establishment execution steps for the new entity and the execution baseline.
 
 **Who and when:** A person records the committee decisions. Analysts and designated owners carry out establishment execution, and the project lead confirms the execution baseline. This comes after S10 is complete.
 
@@ -35,7 +35,7 @@ review_status: draft
 
 ## Why this stage
 
-S11 is the stage that asks "Should we invest?" It is also a place where the approval desk and the construction site sit on two floors of one building. The structure and funding plan designed in S10 are bundled into the `IC package`, and on the upper floor the `Entity Investment Committee` and the `Group Investment Committee` stack up approvals in turn. A person records both decisions, and the decision history can't be erased. On the lower floor, once approved, the five establishment execution steps and the execution baseline confirmation get moving. Approval records don't change automatically, so if a step is resumed after approval, the upper floor must judge again.
+S11 is the stage that asks "Should we invest?" It is also a place where the approval desk and the construction site sit on two floors of one building. The structure and funding plan designed in S10 are bundled into the `IC materials`, and on the upper floor the `Entity Investment Committee` and the `Group Investment Committee` stack up approvals in turn. A person records both decisions, and the decision history can't be erased. On the lower floor, once approved, the five establishment execution steps and the execution baseline confirmation get moving. Approval records don't change automatically, so if a step is resumed after approval, the upper floor must judge again.
 
 ![Top of the Green Field S11 screen](images/s11-gf-01-establishment.png)
 *The `Execution · PMI` inner tab of the S11 `Investment review` tab. The `Establishment execution — 5 steps` table and the `Investment committee 2/2 GO` and `Establishment execution complete (5/5)` badges are visible. Demo project.*
@@ -44,13 +44,13 @@ S11 is the stage that asks "Should we invest?" It is also a place where the appr
 
 ### Order of this screen
 
-The `Investment review` tab is divided into five inner tabs in procedural order: ① `IC package`, ② `Investment review procedure steps`, ③ `Execution · PMI` (for a Green Field, the five establishment execution steps), ④ `Execution baseline`, ⑤ `Decision-making and approval record`. Committee approval comes first; the project lead confirms the execution baseline after approval (the `What remains at this stage` list on screen also says "Project lead confirms after S11 approval"). The shared links at the right end of the tab row, `Charter` and `Milestones`, open the charter and the schedule ledger from any stage.
+The `Investment review` tab is divided into five inner tabs in procedural order: ① `IC materials`, ② `Investment review procedure steps`, ③ `Execution · PMI` (for a Green Field, the five establishment execution steps), ④ `Execution baseline`, ⑤ `Decision-making and approval record`. Committee approval comes first; the project lead confirms the execution baseline after approval (the `What remains at this stage` list on screen also says "Project lead confirms after S11 approval"). The shared links at the right end of the tab row, `Charter` and `Milestones`, open the charter and the schedule ledger from any stage.
 
-### IC package and committee decisions
+### IC materials and committee decisions
 
 1. In the project number strip, open `11 Investment review & execution`. The large heading is `S11 Investment review & execution` and the subtitle is `IC materials · entity and group investment committees · establishment execution`.
-2. Read the `What remains at this stage` list. It shows the IC package, the charter baseline, final human approval, the establishment execution record, and, for a new business, execution baseline confirmation. The `View the project charter →` link opens the charter.
-3. Read the `IC package` (its title reads `Business Case · DD · RAG proposal`). It shows the business case you set to `Adopted` in S8, along with `Scenario comparison`, the percentiles, `NPV (KRW millions)`, and `IRR`. The DD results and the overall grade proposal follow below. The grade is only a proposal, and a person makes the final decision.
+2. Read the `What remains at this stage` list. It shows the IC materials, the charter baseline, final human approval, the establishment execution record, and, for a new business, execution baseline confirmation. The `View the project charter →` link opens the charter.
+3. Read the `IC materials` (its title reads `Business Case · DD · RAG proposal`). It shows the business case you set to `Adopted` in S8, along with `Scenario comparison`, the percentiles, `NPV (KRW millions)`, and `IRR`. The DD results and the overall grade proposal follow below. The grade is only a proposal, and a person makes the final decision.
 4. Expand `Three-stage review` at the top and read the three sections `Verified`, `Could not verify`, and `Judgement needed`. There is no "pass" marker.
 5. In the committee decision area at the bottom, record the `Entity Investment Committee` first. Choose the `Decision` (GO, HOLD, KILL), write the `Evidence *`, and then click `Decision`.
 6. Once the `Entity Investment Committee` is GO, record the `Group Investment Committee` in the same area. Without an entity GO, you see the message "You can record the Group Investment Committee decision after the Entity Investment Committee GO is recorded."
@@ -145,7 +145,7 @@ The `Execution baseline` inner tab has the `New business execution baseline — 
 
 ## Known discrepancies
 
-- English (`Business Case`, `RAG`) remains in the `IC package` title at the top. This page spells it out as the overall grade.
+- English (`Business Case`, `RAG`) remains in the `IC materials` title at the top. This page spells it out as the overall grade.
 - The screen heading `Establishment execution — 5 steps (internal and joint venture projects)` is not a Green Field–only expression. For a Green Field project with an empty origin, the table doesn't appear, which can be confusing.
 
 ## Check yourself

@@ -73,7 +73,7 @@ The question in S8 is "Does it make money?", but Brown Field has several targets
 
 | Misunderstanding | Correct reading |
 |---|---|
-| Trying to record an `FS` GO while the discount rate is `Provisional` | For a per-target session, the `WACC applicant` must be the selected target, and a person must confirm the applicant, WACC, and Hurdle IRR. Until then, the result carries a `Provisional discount rate` mark and the `FS` GO is blocked |
+| Trying to record an `FS` GO while the discount rate is `Provisional` | For a per-target session, the `WACC application subject` must be the selected target, and a person must confirm the applicant, WACC, and Hurdle IRR. Until then, the result carries a `Provisional discount rate` mark and the `FS` GO is blocked |
 | Mistaking `★ Recommendation` for the selection | Selection happens only when a person leaves a rationale through `Selection record` |
 | Trying to press `Selection record` with the rationale left empty | If the rationale is empty, the button cannot be pressed |
 | Trying to link a target company directly on the `Target company` sub-tab | In Brown Field, go to `Open S8 target comparison and selection →` and select the target; the selected target's financials appear on that sub-tab |

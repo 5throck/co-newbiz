@@ -227,21 +227,21 @@ describe("capture-training helpers", () => {
   test("scenarioCaptureSeedPlan resolves showcase and practice prefixes/tokens", () => {
     const showcase = scenarioCaptureSeedPlan("bf-s1-s12");
     expect(showcase?.track).toBe("brownfield");
-    expect(showcase?.tokens.bfOpp).toBe("demo-s1-s12-opportunity");
-    expect(showcase?.tokens.bfTarget).toBe("demo-s1-s12-target-1");
+    expect(showcase?.tokens.bfOpp).toBe("trn-bf-r1-opportunity");
+    expect(showcase?.tokens.bfTarget).toBe("trn-bf-r1-target-1");
     expect(showcase?.committeeDemo).toBe(true);
 
     const practice = scenarioCaptureSeedPlan("bf-practice-s4");
     expect(practice?.mode).toBe("practice");
     expect(practice?.checkpoint).toBe("S4");
-    expect(practice?.idPrefix).toBe("trn-bf-p4-l01");
-    expect(practice?.tokens.bfOpp).toBe("trn-bf-p4-l01-opportunity");
-    expect(practice?.tokens.bfTarget).toBe("trn-bf-p4-l01-target-1");
+    expect(practice?.idPrefix).toBe("trn-bf-r1-l01");
+    expect(practice?.tokens.bfOpp).toBe("trn-bf-r1-l01-opportunity");
+    expect(practice?.tokens.bfTarget).toBe("trn-bf-r1-l01-target-1");
     expect(practice?.committeeDemo).toBe(false);
 
     const gfPractice = scenarioCaptureSeedPlan("gf-practice-s11");
     expect(gfPractice?.track).toBe("greenfield");
-    expect(gfPractice?.tokens.gfProj).toBe("trn-gf-p11-l01-project");
+    expect(gfPractice?.tokens.gfProj).toBe("trn-gf-r1-l01-project");
     expect(scenarioCaptureSeedPlan("nope")).toBeNull();
   });
 

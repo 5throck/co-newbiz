@@ -120,6 +120,6 @@ In S12 of the demo project, find which quarter the `Latest cycle` is and read th
 - Green Field also looks at `Variance vs execution baseline`, and Brown Field looks at the `PMI` tab (key-talent retention, synergy certification).
 - The backtest is a learning tool that compares S8 forecasts with S12 actuals, and it is in the S12 More menu.
 - Learning records accumulate in the learning corpus and appear on the S1 and S2 screens and in the base-rate table of the entry-mode recommendation.
-- The place for closed agenda items is `Archives` in the left menu (this guide does not describe that screen yet). If something goes wrong, see [81-troubleshooting](81-troubleshooting.md).
+- The place for closed deals is `Archives` in the left menu (this guide does not describe that screen yet). If something goes wrong, see [81-troubleshooting](81-troubleshooting.md).
 
 Previous: [33-common-s11-ic-and-execution](33-common-s11-ic-and-execution.md) | Next: [60-project-screen-guide](60-project-screen-guide.md)

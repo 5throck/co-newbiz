@@ -140,7 +140,7 @@ Commands exit non-zero when the audit finds a problem; the output is a report, n
 
 ### 3.7 Audit log chain verification
 
-The `audit_log` hash chain (migration 0235, ADR-0239) is verified with a read-only script; it opens the database with `{ readonly: true }` and never writes or creates it:
+The `audit_log` hash chain (migration 0235, ADR-0240) is verified with a read-only script; it opens the database with `{ readonly: true }` and never writes or creates it:
 
 ```bash
 bun scripts/co-newbiz/verify-audit-chain.ts [--db-path <path>] [--json] [--require-hmac]

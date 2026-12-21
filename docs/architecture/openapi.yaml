@@ -5514,10 +5514,10 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
 
-  /api/agents/query:
-    post:
-      operationId: submitAgentQuery
-      summary: PM-routed agent query — single agent or evaluation chain, proposal-only (ADR-0128).
+  /api/agents/contexts:
+    get:
+      operationId: listAgentContexts
+      summary: Selector options for the full-domain /agents workspace — visible projects and opportunities plus global stage knowledge (ADR-0239). requireBusinessActor read gate (admin gets role_forbidden, ADR-0146); viewer gets canQuery false; project options come from listVisibleProjectsFor with MNPI non-insider filtering.
       tags:
         - Agents
       responses:
@@ -5525,6 +5525,46 @@ paths:
           $ref: '#/components/responses/Ok'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/agents/history:
+    get:
+      operationId: listAgentHistory
+      summary: Caller's own agent query/chain runs with read-time visibility re-check — revoked or unavailable project/opportunity contexts are returned as restricted without ids or names (ADR-0239).
+      tags:
+        - Agents
+      responses:
+        '200':
+          $ref: '#/components/responses/Ok'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/agents/query:
+    post:
+      operationId: submitAgentQuery
+      summary: "PM-routed agent query — single agent or evaluation chain, proposal-only (ADR-0128). ADR-0239 scope model — body scope {kind: global | opportunity | project} (legacy opportunityId/projectId mapped into scope) is resolved server-side before any provider runs; unknown, invisible and MNPI non-insider contexts return identical 404 context_not_found (admin is refused earlier with 403 role_forbidden, ADR-0146, independent of context). Global scope covers S1-S12 stage knowledge, library, wiki, glossary, R&BD strategy, flows and roster; project scope requires active membership/wall_group/MNPI insider. Response adds citations[] and scopeEcho. Per-user in-memory rate limit (20/5 min, 200/day) returns 429 rate_limited with retryAfterSeconds; audit targets carry scope kind/id/agentKey without raw query text. requireBusinessActor write (analyst+); admin 403 role_forbidden, viewer 403 role_required."
+      tags:
+        - Agents
+      responses:
+        '200':
+          $ref: '#/components/responses/Ok'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          description: Per-user rate limit exceeded — error.code rate_limited; error.details.retryAfterSeconds carries the wait seconds. The limiter runs before scope resolution, so invalid/unauthorized probes are throttled too.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
 
   /api/market-overview/related-candidates:
     get:
