@@ -1539,7 +1539,7 @@
         "localeField": "適用ロケール",
         "learnersField": "学習者数",
         "learnersShowcaseHint": "ショーケースシナリオは学習者1名に固定されています。",
-        "learnersHint": "1〜8の整数を選択してください。",
+        "learnersHint": "1〜20の整数を選択してください。",
         "computeButton": "計画を計算",
         "computing": "計画を計算中...",
         "computeFailed": "計画を計算できませんでした。",
@@ -7257,7 +7257,7 @@
       "verification_failed": "シナリオの検証に失敗しました。",
       "remove_failed": "シナリオの削除に失敗しました。",
       "apply_failed": "シナリオの適用に失敗しました。",
-      "invalid_learners": "学習者数は1から8の整数である必要があります。",
+      "invalid_learners": "学習者数は1から20の整数である必要があります。",
       "confirmation_mismatch": "入力したシナリオIDが一致しません。",
       "training_account_disable_only": "トレーニングアカウントは無効化のみ可能です。",
       "training_account_role_fixed": "トレーニングアカウントのロールは変更できません。"

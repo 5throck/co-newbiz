@@ -8,7 +8,7 @@ review_status: draft
 
 # Brown Field training scenario — bf-s1-s12 (instructor and operator companion)
 
-> **Current implementation note (2026-12-20)** — Brown Field practice checkpoints (`bf-practice-s4`, `bf-practice-s8`, `bf-practice-s11`) and Green Field practice checkpoints (`gf-practice-s4`, `gf-practice-s5`, `gf-practice-s8`, `gf-practice-s11`) are implemented. Practice runs seed one independent deal copy per learner (`{idPrefix}-l<nn>-...`) with memberships scoped to that copy; showcase runs seed one shared read-only deal with `learners` fixed to 1. The capture pipeline is parameterized by scenario and locale, uses training persona logins, and supports per-entry and manifest-level locale metadata; training capture manifests live under `training/captures/`. Training-profile suppression is implemented; UI catalogs are Korean and English only and scenario narrative is not yet seeded into `localized_content`. Manual isolation remains recommended defense in depth — see [setup.md](../setup.md). The showcase is read-only by convention: ownership triggers are dropped after apply, so post-apply learner writes are outside the ledger.
+> **Current implementation note (2026-12-21)** — Brown Field practice checkpoints (`bf-practice-s4`, `bf-practice-s8`, `bf-practice-s11`) and Green Field practice checkpoints (`gf-practice-s4`, `gf-practice-s5`, `gf-practice-s8`, `gf-practice-s11`) are implemented. Practice runs seed one independent deal copy per learner (`{idPrefix}-l<nn>-...`) with memberships scoped to that copy; showcase runs seed one shared read-only deal with `learners` fixed to 1. The capture pipeline is parameterized by scenario and locale, uses training persona logins, and supports per-entry and manifest-level locale metadata; training capture manifests live under `training/captures/`. Training-profile suppression is implemented; UI catalogs are Korean and English only and scenario narrative is not yet seeded into `localized_content`. Manual isolation remains recommended defense in depth — see [setup.md](../setup.md). The showcase is read-only by convention: ownership triggers are dropped after apply, so post-apply learner writes are outside the ledger.
 
 ## 1. Scenario overview — bf-s1-s12
 
@@ -122,7 +122,7 @@ Skipped stage: S5. S6 and S7 are present. Project current stage is `null` with n
 
 ## 7. Track-specific limitations
 
-- Showcase `learners` is fixed to 1; all practice checkpoints apply with `learners` 1–8, numbered learner accounts and one independent deal copy per learner (`{idPrefix}-l<nn>-...`) with memberships scoped per learner. Cohorts remain dropped.
+- Showcase `learners` is fixed to 1; all practice checkpoints apply with `learners` 1–20, numbered learner accounts and one independent deal copy per learner (`{idPrefix}-l<nn>-...`) with memberships scoped per learner. Cohorts remain dropped.
 - Fixed IDs: entity rows use `demo-s1-s12-*` rather than run-scoped `trn-bf-r<seq>-...` IDs; re-apply/reset copies retained ledger rows from the previous removed run and reuses retained immutable rows.
 - Committee coverage: three turn-engine sessions are seeded on the opportunity (S4/S7); IC committee sessions and their minutes are design targets, not seeded.
 - Exception coverage: the secondary killed opportunity, HOLD-before-GO, waiver, cleared condition, divergence record, non-pass/NA DD rows and six validators are seeded; the full exception-module catalog is not.

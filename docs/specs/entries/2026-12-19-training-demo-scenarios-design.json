@@ -5,6 +5,6 @@
   "status": "approved",
   "source": "manual",
   "created": "2026-12-19",
-  "last_updated": "2026-12-19",
-  "review_notes": "Design approved 2026-12-19 after Claude Code Opus 5.5 effort-low review cycles (all blockers/majors/nits fixed); implementation pending; ADR-0238, ADR-0236"
+  "last_updated": "2026-12-21",
+  "review_notes": "Design approved 2026-12-19; revision 2026-12-21 raises practice learner capacity 8 -> 20 (migration 0232_training_learners_cap20.sql; showcase remains fixed 1). Implementation across training scenarios/practice isolation complete."
 }

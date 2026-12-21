@@ -4,6 +4,7 @@ import { assessPlannedAccounts } from "./accounts.ts";
 import { getScenarioDef, scenarioPublic } from "./catalog.ts";
 import type { TrainingScenarioCatalogEntry } from "./catalog.ts";
 import { TrainingError } from "./errors.ts";
+import { TRAINING_MAX_LEARNERS, TRAINING_MIN_LEARNERS } from "./limits.ts";
 import { deploymentProfile } from "./profile.ts";
 import { getActiveRun, getLatestRun, isLocaleRegistered, nextRunSeq } from "./runs.ts";
 import type { TrainingPlan, TrainingPlanBlocker, TrainingPlanAccount } from "./types.ts";
@@ -21,8 +22,16 @@ export function computeTrainingPlan(db: Database, opts: PlanOptions): TrainingPl
   if (!def) throw new TrainingError("scenario_not_found", 404, `Unknown training scenario '${opts.scenarioId}'.`);
 
   const requestedLearners = opts.learners ?? 1;
-  if (!Number.isInteger(requestedLearners) || requestedLearners < 1 || requestedLearners > 8) {
-    throw new TrainingError("invalid_learners", 400, "learners must be an integer between 1 and 8.");
+  if (
+    !Number.isInteger(requestedLearners) ||
+    requestedLearners < TRAINING_MIN_LEARNERS ||
+    requestedLearners > TRAINING_MAX_LEARNERS
+  ) {
+    throw new TrainingError(
+      "invalid_learners",
+      400,
+      `learners must be an integer between ${TRAINING_MIN_LEARNERS} and ${TRAINING_MAX_LEARNERS}.`,
+    );
   }
   const learners = def.mode === "showcase" ? 1 : requestedLearners;
   const locale = typeof opts.locale === "string" && opts.locale.trim() ? opts.locale.trim() : "ko";

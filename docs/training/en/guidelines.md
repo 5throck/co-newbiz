@@ -8,7 +8,7 @@ review_status: draft
 
 # Instructor guidelines — facilitating the training demo scenarios
 
-> **Current implementation note (2026-12-20)** — Practice checkpoints `bf-practice-s4`, `bf-practice-s8`, `bf-practice-s11`, `gf-practice-s4`, `gf-practice-s5`, `gf-practice-s8` and `gf-practice-s11` are implemented for numbered learner accounts (`learners` 1–8). Each learner gets an independent deal copy (`{idPrefix}-l<nn>-...`) with memberships scoped to that copy; showcase classes remain read-only walkthroughs with `learners` fixed to 1. Training-profile suppression is implemented; UI catalogs are Korean and English only and scenario narrative is not yet seeded into `localized_content`.
+> **Current implementation note (2026-12-21)** — Practice checkpoints `bf-practice-s4`, `bf-practice-s8`, `bf-practice-s11`, `gf-practice-s4`, `gf-practice-s5`, `gf-practice-s8` and `gf-practice-s11` are implemented for numbered learner accounts (`learners` 1–20). Each learner gets an independent deal copy (`{idPrefix}-l<nn>-...`) with memberships scoped to that copy; showcase classes remain read-only walkthroughs with `learners` fixed to 1. Training-profile suppression is implemented; UI catalogs are Korean and English only and scenario narrative is not yet seeded into `localized_content`.
 
 ## 1. Learning objectives
 
@@ -72,7 +72,7 @@ For operators and instructors who run the training instance; uses an admin accou
 
 ### 3.3 Practice checkpoint sessions
 
-Implemented checkpoints are `bf-practice-s4`, `bf-practice-s8`, `bf-practice-s11`, `gf-practice-s4`, `gf-practice-s5`, `gf-practice-s8` and `gf-practice-s11`. Practice runs apply `learners` 1–8, create numbered per-learner accounts (`-01`..`-NN`) and seed one independent deal copy per learner (`{idPrefix}-l<nn>-...`, e.g. `trn-bf-p4-l01-opportunity`). Learner accounts are members only of their own copy, so learners never collide on decisions, gates or WACC; showcase stays one shared read-only deal.
+Implemented checkpoints are `bf-practice-s4`, `bf-practice-s8`, `bf-practice-s11`, `gf-practice-s4`, `gf-practice-s5`, `gf-practice-s8` and `gf-practice-s11`. Practice runs apply `learners` 1–20, create numbered per-learner accounts (`-01`..`-NN`) and seed one independent deal copy per learner (`{idPrefix}-l<nn>-...`, e.g. `trn-bf-p4-l01-opportunity`). Learner accounts are members only of their own copy, so learners never collide on decisions, gates or WACC; showcase stays one shared read-only deal.
 
 ## 4. Per-stage exercises and expected outcomes (showcase)
 
@@ -130,7 +130,7 @@ Use the checklist as an observation record per participant or cohort. A learner 
 - **Thinking the training profile is active without restarting.** `CO_NEWBIZ_DEPLOYMENT_PROFILE` is read from the process environment (not the repo-root `.env` loader); the server must be started with `training` in its environment. The `/admin/training` card buttons stay disabled with the Standard profile banner until then.
 - **Leaving `.env` keys to be loaded implicitly.** The repo-root `.env` loader fills unset allowlisted keys. Explicitly export blank values for external integration variables in the launch environment; do not rely on the absence of keys from the shell alone.
 - **Assuming runtime suppression replaces manual isolation.** The training profile already suppresses scheduler ticks/jobs (`training_profile_skipped`) and outbound integrations (`training_blocked`), but a few indirect low-level surfaces are unguarded (direct job-handler calls, legacy `watch-run.ts`, low-level defaults). Keep the defense-in-depth checklist in [setup.md](setup.md) section 7 (explicit blank keys, disabled/not-registered jobs).
-- **Expecting cohort labels or shared practice deals.** Seven practice checkpoints exist with numbered learner accounts (`learners` 1–8) and independent per-learner deal copies; cohorts are dropped and showcase `learners` stays fixed to 1.
+- **Expecting cohort labels or shared practice deals.** Seven practice checkpoints exist with numbered learner accounts (`learners` 1–20) and independent per-learner deal copies; cohorts are dropped and showcase `learners` stays fixed to 1.
 - **Writing to the showcase deal.** Ownership triggers are dropped after apply; learner edits after apply are outside the ledger and can leave untracked rows after Remove. Treat showcase data as read-only and reset between sessions.
 - **Expecting row counts on the first plan or localized row counts.** The plan's row counts come from a previous run; a first apply has none. `localized_rows` is `0` because scenario narrative seeding into `localized_content` is not implemented yet.
 - **Losing one-time credentials.** Passwords are shown once and never stored in plaintext. Reset a password on `/admin/users` or Reset the scenario; never ask the server to reveal an existing password.
