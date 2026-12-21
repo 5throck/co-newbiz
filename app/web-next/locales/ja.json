@@ -641,6 +641,17 @@
       "colActor": "実行者",
       "colAction": "アクション",
       "colTarget": "対象",
+      "colDetails": "詳細",
+      "detailsToggle": "詳細",
+      "collapseToggle": "折りたたむ",
+      "detailsAria": "{action} の詳細",
+      "detailPanelAria": "監査詳細項目",
+      "fieldIp": "IPアドレス",
+      "fieldUserAgent": "ユーザーエージェント",
+      "fieldRoute": "ルート",
+      "fieldDetail": "詳細コード",
+      "fieldAttemptedUserId": "試行ユーザーID",
+      "notRecorded": "記録なし",
       "pageAria": "監査ログのページ移動"
     },
     "actions": {

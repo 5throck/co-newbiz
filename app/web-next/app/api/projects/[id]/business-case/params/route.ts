@@ -1,3 +1,4 @@
+import { withRouteRefusalAudit } from "../../../../../../lib/auth-refusal-audit.ts";
 import { contractScheduleSchema } from "../../../../../../lib/s8-contract-schedule.ts";
 // Business-case parameter session (design 2026-09-18-s8-business-case-
 // evaluation REQ-W6-1..3) — GET resolves the live bc.* parameter set with
@@ -91,7 +92,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
   if (auth.auth.role === "viewer")
-    return forbidden("role_required", "Confirming parameters requires the analyst role or higher.");
+    return withRouteRefusalAudit(auth.auth, { code: "role_required", detail: "analyst_role_required" }, () =>
+      forbidden("role_required", "Confirming parameters requires the analyst role or higher."),
+    );
   const { id } = await params;
   if (!visibleProject(auth.auth, id)) return notFound();
   const body = (await request.json().catch(() => null)) as {
@@ -111,7 +114,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   }
   // ADR-0178: switching a project to the pinned S5 reference is a person's opt-in - never an agent's.
   if (raw["s5_source"] !== undefined && raw["s5_source"] !== null && raw["s5_source"] !== "" && currentPrincipal()) {
-    return forbidden("human_only", "Only a human can confirm the switch to pinned S5 reference (boundary #2).");
+    return withRouteRefusalAudit(auth.auth, { code: "human_only", detail: "human_session_required" }, () =>
+      forbidden("human_only", "Only a human can confirm the switch to pinned S5 reference (boundary #2)."),
+    );
   }
   // ADR-0178 slice 2 (s5_pnl): switching to the plan P&L basis is a person's act too, and it is
   // Green Field + pinned-path only (OD-5/OD-6). Checked before the other field validations.
@@ -122,7 +127,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         : String(raw["investment_basis"]);
     if (nb === "s5_pnl") {
       if (currentPrincipal())
-        return forbidden("human_only", "Only a human can confirm the switch to the s5_pnl basis (boundary #2).");
+        return withRouteRefusalAudit(auth.auth, { code: "human_only", detail: "human_session_required" }, () =>
+          forbidden("human_only", "Only a human can confirm the switch to the s5_pnl basis (boundary #2)."),
+        );
       const proj = getDb().query("SELECT track FROM md_project WHERE id = ?").get(id) as
         | { track: string | null }
         | undefined;

@@ -8,6 +8,8 @@ import {
 } from "../../../db/repositories/closure.repository.ts";
 import { badRequest, fail, forbidden, notFound } from "./envelope.ts";
 import { AGENT_KEYS } from "./agent-registry.generated.ts";
+import type { AuthContext } from "./auth.ts";
+import { withRouteRefusalAudit } from "./auth-refusal-audit.ts";
 
 /** Agent persona ids — never a valid human closer/decider (boundary #1/#2). */
 export const AGENT_IDS: ReadonlySet<string> = AGENT_KEYS;
@@ -45,7 +47,7 @@ export function parseCloseBody(
   };
 }
 
-export function closureErrorResponse(err: ClosureError): Response {
+export function closureErrorResponse(err: ClosureError, refusalSubject?: AuthContext | Request | null): Response {
   switch (err.code) {
     case "precondition_failed":
       return fail(409, "precondition_failed", `Missing precondition record(s): ${err.missing.join(", ")}.`);
@@ -53,7 +55,11 @@ export function closureErrorResponse(err: ClosureError): Response {
     case "invalid_state":
       return fail(409, err.code, err.message);
     case "agent_forbidden":
-      return forbidden("agent_forbidden", err.message);
+      return withRouteRefusalAudit(
+        refusalSubject,
+        { code: "agent_forbidden", detail: "agent_identity_forbidden" },
+        () => forbidden("agent_forbidden", err.message),
+      );
     case "not_found":
       return notFound();
     default:

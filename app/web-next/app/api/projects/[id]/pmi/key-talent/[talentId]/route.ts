@@ -1,5 +1,6 @@
 // PMI 핵심인력 상태 갱신/삭제 — retention 상태(active|departed_regretted|departed_planned, DB CHECK와 동일) 변경,
 // departed_* 전환 시 exit_date 자동 기록 (active 복귀 시 exit_date 해제 — DB CHECK: active 여부 = exit_date 없음).
+import { withRouteRefusalAudit } from "../../../../../../../lib/auth-refusal-audit.ts";
 import { getDb } from "../../../../../../../../../db/client.ts";
 import { appendAudit } from "../../../../../../../../../db/lib/access-control.ts";
 import { authenticate } from "../../../../../../../lib/auth.ts";
@@ -16,7 +17,9 @@ export const PUT = route(
     if (!auth.ok) return auth.response;
     const ctx = auth.auth;
     if (ctx.role === "viewer")
-      return forbidden("role_required", "Updating key-talent status requires the analyst role or higher.");
+      return withRouteRefusalAudit(auth.auth, { code: "role_required", detail: "analyst_role_required" }, () =>
+        forbidden("role_required", "Updating key-talent status requires the analyst role or higher."),
+      );
     const { id, talentId } = await params;
     if (!visibleProject(ctx, id)) return notFound();
     if (!pmiApplicability(getDb(), id).applies) return forbidden("not_applicable_track", PMI_NOT_APPLICABLE_MESSAGE);
@@ -66,7 +69,9 @@ export const DELETE = route(
     if (!auth.ok) return auth.response;
     const ctx = auth.auth;
     if (ctx.role === "viewer")
-      return forbidden("role_required", "Deleting key talent requires the analyst role or higher.");
+      return withRouteRefusalAudit(auth.auth, { code: "role_required", detail: "analyst_role_required" }, () =>
+        forbidden("role_required", "Deleting key talent requires the analyst role or higher."),
+      );
     const { id, talentId } = await params;
     if (!visibleProject(ctx, id)) return notFound();
     if (!pmiApplicability(getDb(), id).applies) return forbidden("not_applicable_track", PMI_NOT_APPLICABLE_MESSAGE);

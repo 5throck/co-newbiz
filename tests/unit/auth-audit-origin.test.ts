@@ -98,6 +98,46 @@ describe("appendAudit origin columns and sanitization", () => {
     expect(sanitizeAuditText(null, 10)).toBeNull();
   });
 
+  test("sanitizeAuditText strips C1 controls and bidi embedding/override/isolate characters", () => {
+    // C1 controls (U+0080-U+009F), bidi embeddings/overrides (U+202A-U+202E)
+    // and isolates (U+2066-U+2069) collapse to a single space with controls.
+    const raw = "ab\u0085cd\u009Fef\u202Agh\u202Eij\u2066kl\u2069mn";
+    expect(sanitizeAuditText(raw, 100)).toBe("ab cd ef gh ij kl mn");
+    expect(sanitizeAuditText("\u202Eevil\u2067", 100)).toBe("evil");
+    // Valid printable text is unchanged.
+    expect(sanitizeAuditText("Valid UA/1.0 (한글)", 100)).toBe("Valid UA/1.0 (한글)");
+  });
+
+  test("appendAudit strips C1/bidi characters in user_agent, route, detail and attempted_user_id", () => {
+    appendAudit(db, {
+      actor: "u",
+      action: "origin_bidi_probe",
+      target: "bidi",
+      now: NOW,
+      userAgent: "UA\u0085\u202Eagent",
+      route: "GET /api/\u2066x",
+      detail: "detail\u202A\u009F",
+      attemptedUserId: "att\u2069empt",
+    });
+    const row = db.query("SELECT * FROM audit_log WHERE action = 'origin_bidi_probe'").get() as Record<
+      string,
+      string | null
+    >;
+    expect(row.user_agent).toBe("UA agent");
+    expect(row.route).toBe("GET /api/ x");
+    expect(row.detail).toBe("detail");
+    expect(row.attempted_user_id).toBe("att empt");
+    for (const key of ["user_agent", "route", "detail", "attempted_user_id"]) {
+      const value = row[key] ?? "";
+      for (const ch of value) {
+        const code = ch.codePointAt(0) ?? 0;
+        expect(code >= 0x80 && code <= 0x9f).toBe(false);
+        expect(code >= 0x202a && code <= 0x202e).toBe(false);
+        expect(code >= 0x2066 && code <= 0x2069).toBe(false);
+      }
+    }
+  });
+
   test("legacy fallback: a 5-column stub audit_log still accepts appendAudit with origin fields", () => {
     const stub = new Database(":memory:");
     stub.run(

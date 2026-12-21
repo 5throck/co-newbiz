@@ -1,4 +1,5 @@
 // PMI 시너지 인증 해제 — 인증 레코드 삭제(=un-certify). viewer 불가, analyst+.
+import { withRouteRefusalAudit } from "../../../../../../../lib/auth-refusal-audit.ts";
 import { getDb } from "../../../../../../../../../db/client.ts";
 import { appendAudit } from "../../../../../../../../../db/lib/access-control.ts";
 import { authenticate } from "../../../../../../../lib/auth.ts";
@@ -13,7 +14,9 @@ export const DELETE = route(
     if (!auth.ok) return auth.response;
     const ctx = auth.auth;
     if (ctx.role === "viewer")
-      return forbidden("role_required", "Unconfirming a synergy requires the analyst role or higher.");
+      return withRouteRefusalAudit(auth.auth, { code: "role_required", detail: "analyst_role_required" }, () =>
+        forbidden("role_required", "Unconfirming a synergy requires the analyst role or higher."),
+      );
     const { id, certificationId } = await params;
     if (!visibleProject(ctx, id)) return notFound();
     if (!pmiApplicability(getDb(), id).applies) return forbidden("not_applicable_track", PMI_NOT_APPLICABLE_MESSAGE);

@@ -52,7 +52,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     });
     return ok({ closure: record }, 200, { closure_type: record.closure_type });
   } catch (err) {
-    if (err instanceof ClosureError) return closureErrorResponse(err);
+    if (err instanceof ClosureError) return closureErrorResponse(err, auth.auth);
     throw err;
   }
 }

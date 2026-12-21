@@ -5,6 +5,7 @@
 // are not applied items and are rejected here — an unapproved proposal cannot
 // be judged into coverage. 'waived' requires a waiver_id (0039 discipline).
 // Analyst+; deny-by-default visibility; unknown (checklist, item) → 404.
+import { withRouteRefusalAudit } from "../../../../../../lib/auth-refusal-audit.ts";
 import { authenticate } from "../../../../../../lib/auth.ts";
 import { visibleProject } from "../../../../../../lib/project-visibility.ts";
 import {
@@ -32,7 +33,9 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
   if (!auth.ok) return auth.response;
   const ctx = auth.auth;
   if (ctx.role === "viewer")
-    return forbidden("role_required", "Recording checklist judgements requires the analyst role or higher.");
+    return withRouteRefusalAudit(auth.auth, { code: "role_required", detail: "analyst_role_required" }, () =>
+      forbidden("role_required", "Recording checklist judgements requires the analyst role or higher."),
+    );
   const { id } = await params;
   if (!visibleProject(ctx, id)) return notFound();
   const body = (await request.json().catch(() => null)) as {

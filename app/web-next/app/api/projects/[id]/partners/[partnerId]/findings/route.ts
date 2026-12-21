@@ -1,6 +1,7 @@
 // 파트너 실사 지적사항 등록 (partner_dd_finding) — 검증 어휘는 테이블
 // CHECK(마이그레이션 0031)가 SSOT다: severity-red|amber|green,
 // workstream-financial_distress|ip_chain|general.
+import { withRouteRefusalAudit } from "../../../../../../../lib/auth-refusal-audit.ts";
 import { getDb } from "../../../../../../../../../db/client.ts";
 import { appendAudit } from "../../../../../../../../../db/lib/access-control.ts";
 import { ulid } from "../../../../../../../../../db/lib/ulid.ts";
@@ -20,7 +21,9 @@ export const POST = route(
     if (!auth.ok) return auth.response;
     const ctx = auth.auth;
     if (ctx.role === "viewer")
-      return forbidden("role_required", "Registering DD findings requires the analyst role or higher.");
+      return withRouteRefusalAudit(auth.auth, { code: "role_required", detail: "analyst_role_required" }, () =>
+        forbidden("role_required", "Registering DD findings requires the analyst role or higher."),
+      );
     const { id, partnerId } = await params;
     if (!visibleProject(ctx, id)) return notFound();
     const body = (await request.json().catch(() => null)) as {

@@ -56,6 +56,8 @@ export interface RecordKillCriteriaInput {
   evaluatedByLabel?: string;
   industryIds?: readonly string[];
   now?: string;
+  /** Trusted normalized client IP (resolveClientIdentity) when the caller has a Request. */
+  ip?: string | null;
 }
 
 export interface RecordKillCriteriaResult {
@@ -149,6 +151,7 @@ export function recordKillCriteriaEvaluation(
       projectId: input.projectId,
       action: "write",
       at: now,
+      ip: input.ip ?? null,
     });
     appendAudit(db, {
       actor: input.evaluatedBy,

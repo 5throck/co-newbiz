@@ -233,6 +233,8 @@ export function ensurePlannedAccess(
     copyProjectIds: readonly string[];
     /** Run-scoped project id of the shared (showcase) deal copy. */
     sharedProjectId: string;
+    /** Trusted normalized client IP (resolveClientIdentity) when the caller has a Request. */
+    ip?: string | null;
   },
 ): { membershipsGranted: number; grantsIssued: number } {
   let membershipsGranted = 0;
@@ -271,6 +273,7 @@ export function ensurePlannedAccess(
             grantedBy: opts.actor,
             needToKnowBasis: `training scenario ${opts.def.id}/${opts.runSeq}`,
             now: opts.now,
+            ip: opts.ip ?? null,
           });
           membershipsGranted += 1;
         }

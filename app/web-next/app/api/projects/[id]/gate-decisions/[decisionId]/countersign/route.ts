@@ -5,6 +5,7 @@
 // analyst-or-higher non-admin, project visible (404 otherwise), insider when MNPI. The checker differs from the
 // recorder (403 checker_must_differ), holds the matching grant read inside the transaction (403 human_role_required,
 // 409 grant_revoked), and a decision is countersigned once. Rate limited. An IC GO is effective only after this.
+import { withRouteRefusalAudit } from "../../../../../../../lib/auth-refusal-audit.ts";
 import { getDb } from "../../../../../../../../../db/client.ts";
 import { requireInsiderIfMnpi } from "../../../../../../../../../db/lib/access-control.ts";
 import { authenticate, requireBusinessActor } from "../../../../../../../lib/auth.ts";
@@ -33,7 +34,9 @@ export const POST = route(
     try {
       requireInsiderIfMnpi(db, id, ctx.userId);
     } catch (e) {
-      return forbidden("insider_required", (e as Error).message);
+      return withRouteRefusalAudit(auth.auth, { code: "insider_required", detail: "not_current_insider" }, () =>
+        forbidden("insider_required", (e as Error).message),
+      );
     }
     const limited = rateLimited("countersign", ctx.userId);
     if (limited) return limited;

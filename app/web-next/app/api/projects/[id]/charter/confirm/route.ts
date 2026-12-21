@@ -5,6 +5,7 @@
 // baseline as confirmed. Re-confirming after an amendment re-baselines the
 // latest version (idempotent re-stamp, not a new version). Human action,
 // analyst+, member-visible only, audit-recorded.
+import { withRouteRefusalAudit } from "../../../../../../lib/auth-refusal-audit.ts";
 import { getDb } from "../../../../../../../../db/client.ts";
 import { appendAudit } from "../../../../../../../../db/lib/access-control.ts";
 import { authenticate } from "../../../../../../lib/auth.ts";
@@ -17,7 +18,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!auth.ok) return auth.response;
   const ctx = auth.auth;
   if (ctx.role === "viewer")
-    return forbidden("role_required", "Confirming the charter baseline requires the analyst role or higher.");
+    return withRouteRefusalAudit(auth.auth, { code: "role_required", detail: "analyst_role_required" }, () =>
+      forbidden("role_required", "Confirming the charter baseline requires the analyst role or higher."),
+    );
   const { id } = await params;
   if (!visibleProject(ctx, id)) return notFound();
   const db = getDb();

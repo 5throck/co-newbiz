@@ -89,6 +89,8 @@ export interface HypothesizeInput {
   now?: string;
   /** Authoring locale of the human-entered rationale/axis notes (migration 0231). */
   contentLocale?: string | null;
+  /** Trusted normalized client IP (resolveClientIdentity) when the caller has a Request. */
+  ip?: string | null;
   // NOTE: deliberately no four_axis_review_completed field — completion is
   // a separate deliberate act (completeFourAxisReview), never an insert-time
   // default carried by the hypothesis author.
@@ -102,6 +104,8 @@ export interface CompleteFourAxisReviewInput {
   /** Reference to the deal_structure_review artifact (PR-10 brownfield-fs step output) — mandatory. */
   artifact_ref: string;
   now?: string;
+  /** Trusted normalized client IP (resolveClientIdentity) when the caller has a Request. */
+  ip?: string | null;
 }
 
 const SELECT_BY_ID = `SELECT id, project_id, run_id, asset_or_stock, stake_type, instrument_mix, vehicle,
@@ -209,6 +213,7 @@ export function hypothesize(input: HypothesizeInput, db: ReturnType<typeof getDb
       projectId: input.project_id,
       action: "write",
       at: now,
+      ip: input.ip ?? null,
     });
     appendAudit(db, {
       actor: input.hypothesized_by,
@@ -274,6 +279,7 @@ export function completeFourAxisReview(
       projectId: row.project_id,
       action: "write",
       at: now,
+      ip: input.ip ?? null,
     });
     appendAudit(db, {
       actor: input.reviewed_by,

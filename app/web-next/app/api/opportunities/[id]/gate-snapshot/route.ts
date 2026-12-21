@@ -10,6 +10,7 @@ import { OPPORTUNITY_GATE_BRIEFS } from "../../../../../lib/gate-brief.ts";
 import { previewGateSnapshot } from "../../../../../lib/gate-snapshot.ts";
 import { gateLocalizationReadiness } from "../../../../../lib/localization/gate-readiness.ts";
 import { route } from "../../../../../lib/route.ts";
+import { resolveClientIdentity } from "../../../../../lib/client-identity.ts";
 
 export const GET = route(async (request: Request, { params }: { params: Promise<{ id: string }> }) => {
   const auth = authenticate(request);
@@ -30,7 +31,15 @@ export const GET = route(async (request: Request, { params }: { params: Promise<
   const db = getDb();
   if (!db.query("SELECT id FROM opportunity WHERE id = ?").get(id)) return notFound();
   const briefId = url.searchParams.get("brief_id")?.trim() || null;
-  const built = previewGateSnapshot({ entityType: "opportunity", entityId: id, gate, actor: ctx.userId, briefId, db });
+  const built = previewGateSnapshot({
+    entityType: "opportunity",
+    entityId: id,
+    gate,
+    actor: ctx.userId,
+    briefId,
+    db,
+    ip: resolveClientIdentity(request).ip,
+  });
   const localizationReadiness = gateLocalizationReadiness(db, "opportunity", id, gate);
   return ok({
     gate,

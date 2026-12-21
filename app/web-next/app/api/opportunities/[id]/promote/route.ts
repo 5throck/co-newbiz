@@ -4,6 +4,7 @@
 // are FACT checks (greenfield S5 artifacts / brownfield S7 Short List), enforced
 // inside promoteOpportunity; this route only maps the typed results to the
 // envelope. Analyst+ role: a promotion is a funnel-state write, not a read.
+import { withRouteRefusalAudit } from "../../../../../lib/auth-refusal-audit.ts";
 import { getDb } from "../../../../../../../db/client.ts";
 import { promoteOpportunity, PromotionError } from "../../../../../../../db/repositories/project.repository.ts";
 import { authenticate } from "../../../../../lib/auth.ts";
@@ -17,15 +18,19 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!auth.ok) return auth.response;
   const ctx = auth.auth;
   if (ctx.role === "viewer")
-    return forbidden("role_required", "Promoting to a project requires the analyst role or higher.");
+    return withRouteRefusalAudit(auth.auth, { code: "role_required", detail: "analyst_role_required" }, () =>
+      forbidden("role_required", "Promoting to a project requires the analyst role or higher."),
+    );
   if (ctx.role === "admin") {
     // ADR-0091 역할-화면 분리: admin은 시스템 운영자로 검토/안건 콘텐츠에 접근하지
     // 않는다(visibleProject도 admin을 차단). admin이 승격하면 본인이 lead가
     // 되면서 모든 검토/안건 라우트에서 404로 막히는 모순이 생기므로 진입 단계에서
     // 차단하고 analyst 계정으로 수행하도록 안내한다.
-    return forbidden(
-      "role_forbidden",
-      "Admin accounts are segregated from review/case content (ADR-0091) — promote to an analyst account instead.",
+    return withRouteRefusalAudit(auth.auth, { code: "role_forbidden", detail: "admin_business_separation" }, () =>
+      forbidden(
+        "role_forbidden",
+        "Admin accounts are segregated from review/case content (ADR-0091) — promote to an analyst account instead.",
+      ),
     );
   }
 

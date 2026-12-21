@@ -5,6 +5,7 @@
 // add/remove financing lines via the financing-plan repository. Member-
 // visible only (FR-SEC-01); the four-axis completion flag has exactly one
 // setter and demands an artifact reference — the route just forwards to it.
+import { withRouteRefusalAudit } from "../../../../../lib/auth-refusal-audit.ts";
 import { getDb } from "../../../../../../../db/client.ts";
 import { authenticate } from "../../../../../lib/auth.ts";
 import {
@@ -27,6 +28,7 @@ import { visibleProject } from "../../../../../lib/project-visibility.ts";
 import { greenfieldHypothesisIssue } from "../../../../../lib/greenfield-structure.ts";
 import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
 import { overlayDealStructureHypothesis, overlayFinancingEntry } from "../../../../../lib/localization/s9-s12.ts";
+import { resolveClientIdentity } from "../../../../../lib/client-identity.ts";
 
 interface DealStructureView {
   hypotheses: HypothesisRow[];
@@ -62,10 +64,13 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   if (!auth.ok) return auth.response;
   const ctx = auth.auth;
   if (ctx.role === "viewer")
-    return forbidden("role_required", "Recording deal-structure design requires the analyst role or higher.");
+    return withRouteRefusalAudit(auth.auth, { code: "role_required", detail: "analyst_role_required" }, () =>
+      forbidden("role_required", "Recording deal-structure design requires the analyst role or higher."),
+    );
   const { id } = await params;
   if (!visibleProject(ctx, id)) return notFound();
   const db = getDb();
+  const ip = resolveClientIdentity(request).ip;
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   const action = body?.action;
   const contentLocale = await resolveRequestLocale(request, ctx, {
@@ -95,6 +100,7 @@ export const POST = route(async (request: Request, { params }: { params: Promise
           hypothesized_by: ctx.userId,
           rationale: (body?.rationale as string | undefined) ?? "",
           contentLocale,
+          ip,
         },
         db,
       );
@@ -110,7 +116,7 @@ export const POST = route(async (request: Request, { params }: { params: Promise
         );
       }
       const row = completeFourAxisReview(
-        { hypothesis_id: hypothesisId, reviewed_by: ctx.userId, artifact_ref: artifactRef.trim() },
+        { hypothesis_id: hypothesisId, reviewed_by: ctx.userId, artifact_ref: artifactRef.trim(), ip },
         db,
       );
       // ADR-0153: the human's four-axis completion (reviewed_by recorded) is the
@@ -131,6 +137,7 @@ export const POST = route(async (request: Request, { params }: { params: Promise
           evidence_kind: (body?.evidence_kind as string | undefined) ?? null,
           evidence_ref: (body?.evidence_ref as string | undefined) ?? null,
           created_by: ctx.userId,
+          ip,
         },
         db,
       );
@@ -139,7 +146,7 @@ export const POST = route(async (request: Request, { params }: { params: Promise
     if (action === "remove_financing_entry") {
       const entryId = body?.entry_id as string | undefined;
       if (!entryId) return badRequest("invalid_request", "entry_id is required.");
-      const removed = removeFinancingEntry(id, entryId, ctx.userId, db);
+      const removed = removeFinancingEntry(id, entryId, ctx.userId, db, ip);
       if (!removed) return notFound();
       return ok({ ok: true }, 200);
     }

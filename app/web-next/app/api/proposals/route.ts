@@ -5,6 +5,7 @@
 // charter-confirmation row is created here (boundary #2). A human confirms
 // the proposal on /proposals/{id}/confirm in their own web session.
 // GET lists the caller's own proposals (the propose tools' status view).
+import { withRouteRefusalAudit } from "../../../lib/auth-refusal-audit.ts";
 import { getDb } from "../../../../../db/client.ts";
 import { appendAudit } from "../../../../../db/lib/access-control.ts";
 import {
@@ -55,9 +56,11 @@ export const POST = route(async (request: Request) => {
   // alone never creates a proposal and no scope executes a decision.
   const delegated = currentPrincipal();
   if (delegated && !delegated.scopes.includes("propose")) {
-    return forbidden(
-      "insufficient_scope",
-      "This token lacks the 'propose' scope required to record a decision proposal.",
+    return withRouteRefusalAudit(
+      auth.auth,
+      { code: "insufficient_scope", detail: "bearer_propose_scope_required" },
+      () =>
+        forbidden("insufficient_scope", "This token lacks the 'propose' scope required to record a decision proposal."),
     );
   }
 

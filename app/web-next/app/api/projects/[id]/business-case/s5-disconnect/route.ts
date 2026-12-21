@@ -3,6 +3,7 @@
 // bc.investment_basis are kept; audit `s5_plan_pin.disconnected`. Existing cases are not
 // recalculated. Human only (boundary #2), analyst+, deny-by-default visibility, Green Field only,
 // 409 `not_connected` when the project is not on the pinned path.
+import { withRouteRefusalAudit } from "../../../../../../lib/auth-refusal-audit.ts";
 import { authenticate, requireBusinessActor } from "../../../../../../lib/auth.ts";
 import { currentPrincipal } from "../../../../../../lib/mcp/principal-context.ts";
 import { visibleProject } from "../../../../../../lib/project-visibility.ts";
@@ -23,7 +24,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
   const ctx = auth.auth;
-  if (currentPrincipal()) return forbidden("human_only", "Only a human can restore from a copy (boundary #2).");
+  if (currentPrincipal())
+    return withRouteRefusalAudit(auth.auth, { code: "human_only", detail: "human_session_required" }, () =>
+      forbidden("human_only", "Only a human can restore from a copy (boundary #2)."),
+    );
   const denied = requireBusinessActor(ctx, "write", {
     viewerMessage: "Restore from copy requires the analyst role or higher.",
   });

@@ -33,13 +33,7 @@ export function useAdminData({ section }: { section: Section }) {
   const { me } = useAuth();
   const ct = useChartTheme();
   const [auditStats, setAuditStats] = useState<AuditStats | null>(null);
-  const [auditLog, setAuditLog] = useState<Array<{
-    id: string;
-    actor_user_id: string;
-    action: string;
-    target: string;
-    created_at: string;
-  }> | null>(null);
+  const [auditLog, setAuditLog] = useState<AuditLogRow[] | null>(null);
   const [auditFilters, setAuditFilters] = useState<{ actor: string; action: string; days: number }>({
     actor: "",
     action: "",

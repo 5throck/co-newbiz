@@ -2,6 +2,7 @@
 // (ADR-0186 D4, design 3.4). Body: { note, evidence_ref? } - a `closing` condition needs evidence_ref. Human cookie
 // session only; the clearer holds an entity-ic-reviewer or group-ic-reviewer grant (403 human_role_required) and is
 // not the person who created the condition (403 clearer_must_differ). Audited (condition.clear).
+import { withRouteRefusalAudit } from "../../../../../../../lib/auth-refusal-audit.ts";
 import { getDb } from "../../../../../../../../../db/client.ts";
 import { appendAudit, requireInsiderIfMnpi } from "../../../../../../../../../db/lib/access-control.ts";
 import {
@@ -39,7 +40,9 @@ export const POST = route(
     try {
       requireInsiderIfMnpi(db, id, ctx.userId);
     } catch (e) {
-      return forbidden("insider_required", (e as Error).message);
+      return withRouteRefusalAudit(auth.auth, { code: "insider_required", detail: "not_current_insider" }, () =>
+        forbidden("insider_required", (e as Error).message),
+      );
     }
     const limited = rateLimited("condition_clear", ctx.userId);
     if (limited) return limited;

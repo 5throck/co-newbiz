@@ -59,9 +59,7 @@ export interface EvidenceVarRegistryRow {
 }
 
 export type AssertValue =
-  | { kind: "num"; value: number }
-  | { kind: "text"; value: string }
-  | { kind: "bool"; value: boolean };
+  { kind: "num"; value: number } | { kind: "text"; value: string } | { kind: "bool"; value: boolean };
 
 export interface AssertInput {
   project_id: string;
@@ -82,6 +80,8 @@ export interface AssertInput {
    */
   effective_on?: string | null;
   now?: string;
+  /** Trusted normalized client IP (resolveClientIdentity) when the caller has a Request. */
+  ip?: string | null;
 }
 
 export interface ReviewInput {
@@ -90,6 +90,8 @@ export interface ReviewInput {
   /** Cross-domain second reviewer (Decision 3) — must differ from asserted_by. */
   reviewed_by: string;
   now?: string;
+  /** Trusted normalized client IP (resolveClientIdentity) when the caller has a Request. */
+  ip?: string | null;
 }
 
 const SELECT_BY_ID = `SELECT id, run_id, project_id, var_key, value_kind, value_text, value_num,
@@ -101,7 +103,11 @@ const SELECT_LIVE = `SELECT id, run_id, project_id, var_key, value_kind, value_t
   FROM dimension_input WHERE project_id = ? AND var_key = ? AND superseded_by IS NULL`;
 
 /** The live assertion for one (project, var), or null — what applies-when reads. */
-export function getLiveAssertion(projectId: string, varKey: string, db: ReturnType<typeof getDb> = getDb()): DimensionInputRow | null {
+export function getLiveAssertion(
+  projectId: string,
+  varKey: string,
+  db: ReturnType<typeof getDb> = getDb(),
+): DimensionInputRow | null {
   return (db.query(SELECT_LIVE).get(projectId, varKey) as DimensionInputRow | undefined) ?? null;
 }
 
@@ -109,19 +115,23 @@ export function getLiveAssertion(projectId: string, varKey: string, db: ReturnTy
 export function getAssertionHistory(
   projectId: string,
   varKey: string,
-  db: ReturnType<typeof getDb> = getDb()
+  db: ReturnType<typeof getDb> = getDb(),
 ): DimensionInputRow[] {
   return db
     .query(
       `SELECT id, run_id, project_id, var_key, value_kind, value_text, value_num,
        unit, evidence_ref, asserted_by, reviewed_by, rationale, observed_at, effective_on, superseded_by
-       FROM dimension_input WHERE project_id = ? AND var_key = ? ORDER BY observed_at DESC, id DESC`
+       FROM dimension_input WHERE project_id = ? AND var_key = ? ORDER BY observed_at DESC, id DESC`,
     )
     .all(projectId, varKey) as DimensionInputRow[];
 }
 
 /** Every assertion row of a project (all vars, or one), newest observed_at first. Membership is the caller's check. */
-export function listProjectAssertions(db: ReturnType<typeof getDb>, projectId: string, varKey?: string): DimensionInputRow[] {
+export function listProjectAssertions(
+  db: ReturnType<typeof getDb>,
+  projectId: string,
+  varKey?: string,
+): DimensionInputRow[] {
   return db
     .query(
       `SELECT id, run_id, project_id, var_key, value_kind, value_text, value_num,
@@ -145,11 +155,27 @@ export const PLAN_FINALIZED_ON_VAR = "infra.plan_finalized_on";
  * The variables the REST assertion route accepts: registry source_kind 'asserted', minus the filler-owned
  * infra.plan_finalized_on and the single-person routing var (which has its own route, greenfield-scope).
  */
-export function listAssertableVars(db: ReturnType<typeof getDb>): Array<{ var_key: string; label_ko: string; value_type: "number" | "string" | "boolean"; unit: string | null; requires_evidence_ref: number }> {
+export function listAssertableVars(db: ReturnType<typeof getDb>): Array<{
+  var_key: string;
+  label_ko: string;
+  value_type: "number" | "string" | "boolean";
+  unit: string | null;
+  requires_evidence_ref: number;
+}> {
   const rows = db
-    .query("SELECT var_key, label_ko, value_type, unit, requires_evidence_ref FROM evidence_var WHERE source_kind = 'asserted' ORDER BY var_key")
-    .all() as Array<{ var_key: string; label_ko: string; value_type: "number" | "string" | "boolean"; unit: string | null; requires_evidence_ref: number }>;
-  return rows.filter((r) => r.var_key !== PLAN_FINALIZED_ON_VAR && !SINGLE_PERSON_CONFIRMATION_VARS.includes(r.var_key));
+    .query(
+      "SELECT var_key, label_ko, value_type, unit, requires_evidence_ref FROM evidence_var WHERE source_kind = 'asserted' ORDER BY var_key",
+    )
+    .all() as Array<{
+    var_key: string;
+    label_ko: string;
+    value_type: "number" | "string" | "boolean";
+    unit: string | null;
+    requires_evidence_ref: number;
+  }>;
+  return rows.filter(
+    (r) => r.var_key !== PLAN_FINALIZED_ON_VAR && !SINGLE_PERSON_CONFIRMATION_VARS.includes(r.var_key),
+  );
 }
 
 /**
@@ -160,15 +186,22 @@ export function listAssertableVars(db: ReturnType<typeof getDb>): Array<{ var_ke
  *  - infra.plan_finalized = 'no' refuses it (a plan that is not finalized has no finalization date).
  */
 function validateEffectiveOn(input: AssertInput, now: string): string | null {
-  const supplied = input.effective_on === undefined || input.effective_on === null || input.effective_on === "" ? null : input.effective_on;
+  const supplied =
+    input.effective_on === undefined || input.effective_on === null || input.effective_on === ""
+      ? null
+      : input.effective_on;
   const isPlanFinalized = input.var_key === PLAN_FINALIZED_VAR && input.value.kind === "text";
   const planAnswer = isPlanFinalized ? (input.value as { value: string }).value.trim() : null;
   if (supplied !== null) {
     if (!isIsoCalendarDate(supplied)) {
-      throw new Error(`dimension_input_write_rejected: effective_on '${String(supplied)}' must be a real calendar date in YYYY-MM-DD form.`);
+      throw new Error(
+        `dimension_input_write_rejected: effective_on '${String(supplied)}' must be a real calendar date in YYYY-MM-DD form.`,
+      );
     }
     if (supplied > seoulToday(now)) {
-      throw new Error(`dimension_input_write_rejected: effective_on '${supplied}' is later than today - a fact cannot have taken effect in the future (ADR-0194, risk-officer B-2).`);
+      throw new Error(
+        `dimension_input_write_rejected: effective_on '${supplied}' is later than today - a fact cannot have taken effect in the future (ADR-0194, risk-officer B-2).`,
+      );
     }
   }
   if (planAnswer === "yes") {
@@ -184,7 +217,9 @@ function validateEffectiveOn(input: AssertInput, now: string): string | null {
       );
     }
   } else if (planAnswer === "no" && supplied !== null) {
-    throw new Error(`dimension_input_write_rejected: '${PLAN_FINALIZED_VAR}' = 'no' cannot carry effective_on - a plan that is not finalized has no finalization date.`);
+    throw new Error(
+      `dimension_input_write_rejected: '${PLAN_FINALIZED_VAR}' = 'no' cannot carry effective_on - a plan that is not finalized has no finalization date.`,
+    );
   }
   return supplied;
 }
@@ -256,10 +291,14 @@ export function assert(input: AssertInput, db: ReturnType<typeof getDb> = getDb(
     }
   }
   if (input.value.kind === "num" && (typeof input.value.value !== "number" || !Number.isFinite(input.value.value))) {
-    throw new Error(`dimension_input_write_rejected: a num assertion of '${input.var_key}' requires a finite value_num.`);
+    throw new Error(
+      `dimension_input_write_rejected: a num assertion of '${input.var_key}' requires a finite value_num.`,
+    );
   }
   if (input.value.kind === "text" && !(input.value.value ?? "").trim()) {
-    throw new Error(`dimension_input_write_rejected: a text assertion of '${input.var_key}' requires a non-empty value_text.`);
+    throw new Error(
+      `dimension_input_write_rejected: a text assertion of '${input.var_key}' requires a non-empty value_text.`,
+    );
   }
 
   const effectiveOn = validateEffectiveOn(input, now);
@@ -268,7 +307,9 @@ export function assert(input: AssertInput, db: ReturnType<typeof getDb> = getDb(
     | { id: string; project_id: string }
     | undefined;
   if (!run) {
-    throw new Error(`dimension_input_write_rejected: run '${input.run_id}' does not exist — assertions are run-scoped (migration 0013).`);
+    throw new Error(
+      `dimension_input_write_rejected: run '${input.run_id}' does not exist — assertions are run-scoped (migration 0013).`,
+    );
   }
   if (run.project_id !== input.project_id) {
     throw new Error(
@@ -279,15 +320,15 @@ export function assert(input: AssertInput, db: ReturnType<typeof getDb> = getDb(
   requireActiveMember(db, input.project_id, input.asserted_by);
   requireInsiderIfMnpi(db, input.project_id, input.asserted_by);
 
-  const valueText = input.value.kind === "num" ? null : input.value.kind === "bool" ? String(input.value.value) : input.value.value;
+  const valueText =
+    input.value.kind === "num" ? null : input.value.kind === "bool" ? String(input.value.value) : input.value.value;
   const valueNum = input.value.kind === "num" ? input.value.value : null;
 
   let id = "";
   db.transaction(() => {
-    const live = db.query("SELECT id FROM dimension_input WHERE project_id = ? AND var_key = ? AND superseded_by IS NULL").get(
-      input.project_id,
-      input.var_key
-    ) as { id: string } | undefined;
+    const live = db
+      .query("SELECT id FROM dimension_input WHERE project_id = ? AND var_key = ? AND superseded_by IS NULL")
+      .get(input.project_id, input.var_key) as { id: string } | undefined;
 
     id = ulid();
     // (1) successor born non-live when a live row exists (superseded_by
@@ -314,7 +355,7 @@ export function assert(input: AssertInput, db: ReturnType<typeof getDb> = getDb(
         observedAt,
         effectiveOn,
         live?.id ?? null,
-      ]
+      ],
     );
     if (live) {
       // (2) predecessor retires, (3) successor goes live — same 0013-documented
@@ -330,6 +371,7 @@ export function assert(input: AssertInput, db: ReturnType<typeof getDb> = getDb(
       projectId: input.project_id,
       action: "write",
       at: now,
+      ip: input.ip ?? null,
     });
     appendAudit(db, {
       actor: input.asserted_by,
@@ -357,7 +399,9 @@ export function review(input: ReviewInput, db: ReturnType<typeof getDb> = getDb(
   const now = input.now ?? new Date().toISOString();
   const row = db.query(SELECT_BY_ID).get(input.input_id) as DimensionInputRow | undefined;
   if (!row) {
-    throw new Error(`dimension_input_write_rejected: assertion '${input.input_id}' does not exist — there is nothing to review.`);
+    throw new Error(
+      `dimension_input_write_rejected: assertion '${input.input_id}' does not exist — there is nothing to review.`,
+    );
   }
   if (row.superseded_by !== null) {
     throw new Error(
@@ -386,6 +430,7 @@ export function review(input: ReviewInput, db: ReturnType<typeof getDb> = getDb(
       projectId: row.project_id,
       action: "write",
       at: now,
+      ip: input.ip ?? null,
     });
     appendAudit(db, {
       actor: input.reviewed_by,
@@ -414,7 +459,10 @@ export const SINGLE_PERSON_CONFIRMATION_VARS: readonly string[] = ["project.site
  * assert() does. The audit trail carries a 'single_person_confirmation'
  * entry with the rationale so the weaker review is visible after the fact.
  */
-export function assertWithSinglePersonConfirmation(input: AssertInput, db: ReturnType<typeof getDb> = getDb()): DimensionInputRow {
+export function assertWithSinglePersonConfirmation(
+  input: AssertInput,
+  db: ReturnType<typeof getDb> = getDb(),
+): DimensionInputRow {
   if (!SINGLE_PERSON_CONFIRMATION_VARS.includes(input.var_key)) {
     throw new Error(
       `dimension_input_write_rejected: '${input.var_key}' is not eligible for single-person confirmation — its assertion needs a review by a different person (Decision 3, non-negotiable boundary #2).`,
@@ -432,6 +480,7 @@ export function assertWithSinglePersonConfirmation(input: AssertInput, db: Retur
       projectId: input.project_id,
       action: "write",
       at: now,
+      ip: input.ip ?? null,
     });
     appendAudit(db, {
       actor: input.asserted_by,

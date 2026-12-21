@@ -641,6 +641,17 @@
       "colActor": "Actor",
       "colAction": "Action",
       "colTarget": "Target",
+      "colDetails": "Details",
+      "detailsToggle": "Details",
+      "collapseToggle": "Collapse",
+      "detailsAria": "Details for {action}",
+      "detailPanelAria": "Audit detail fields",
+      "fieldIp": "IP address",
+      "fieldUserAgent": "User agent",
+      "fieldRoute": "Route",
+      "fieldDetail": "Detail code",
+      "fieldAttemptedUserId": "Attempted user ID",
+      "notRecorded": "Not recorded",
       "pageAria": "Audit log pages"
     },
     "actions": {

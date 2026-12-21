@@ -4,6 +4,7 @@
 import { badRequest, forbidden, notFound, ok } from "./envelope.ts";
 import { insertEntity, updateEntity, deleteEntity, type EntitySpec } from "./entity-crud.ts";
 import type { AuthContext } from "./auth.ts";
+import { withRouteRefusalAudit } from "./auth-refusal-audit.ts";
 
 export interface CrudEnv {
   ctx: AuthContext;
@@ -14,7 +15,10 @@ export interface CrudEnv {
 }
 
 export function handleCreate(env: CrudEnv) {
-  if (env.ctx.role === "viewer") return forbidden("role_required", "Viewer role cannot create records.");
+  if (env.ctx.role === "viewer")
+    return withRouteRefusalAudit(env.ctx, { code: "role_required", detail: "analyst_role_required" }, () =>
+      forbidden("role_required", "Viewer role cannot create records."),
+    );
   const res = insertEntity(
     env.spec,
     { actor: env.ctx.userId, projectId: env.project.id, projectNo: env.project.project_no },
@@ -25,7 +29,10 @@ export function handleCreate(env: CrudEnv) {
 }
 
 export function handleUpdate(env: CrudEnv) {
-  if (env.ctx.role === "viewer") return forbidden("role_required", "Viewer role cannot update records.");
+  if (env.ctx.role === "viewer")
+    return withRouteRefusalAudit(env.ctx, { code: "role_required", detail: "analyst_role_required" }, () =>
+      forbidden("role_required", "Viewer role cannot update records."),
+    );
   if (!env.rowId) return badRequest("invalid_request", "rowId is required.");
   const res = updateEntity(
     env.spec,
@@ -41,7 +48,10 @@ export function handleUpdate(env: CrudEnv) {
 }
 
 export function handleDelete(env: CrudEnv) {
-  if (env.ctx.role === "viewer") return forbidden("role_required", "Viewer role cannot delete records.");
+  if (env.ctx.role === "viewer")
+    return withRouteRefusalAudit(env.ctx, { code: "role_required", detail: "analyst_role_required" }, () =>
+      forbidden("role_required", "Viewer role cannot delete records."),
+    );
   if (!env.rowId) return badRequest("invalid_request", "rowId is required.");
   const res = deleteEntity(
     env.spec,

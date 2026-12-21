@@ -2,6 +2,7 @@
 // 읽는다. 채택할 case와 "무엇이 바꾸면 뒤집히는가" 초안을 제안하며, 채택
 // (adopt API)은 사람의 행위다. 폴백은 결정론 RECOMMENDED(market_forward 진행
 // 1차 기준)를 그대로 echo한다 — 위조가 아니라 기존 산출물의 인용.
+import { withRouteRefusalAudit } from "../../../../../../lib/auth-refusal-audit.ts";
 import { getDb } from "../../../../../../../../db/client.ts";
 import { appendAudit } from "../../../../../../../../db/lib/access-control.ts";
 import { listBusinessCases } from "../../../../../../lib/business-case.ts";
@@ -57,7 +58,9 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   if (!auth.ok) return auth.response;
   const ctx = auth.auth;
   if (ctx.role === "viewer")
-    return forbidden("role_required", "Adoption-recommendation generation requires the analyst role or higher.");
+    return withRouteRefusalAudit(auth.auth, { code: "role_required", detail: "analyst_role_required" }, () =>
+      forbidden("role_required", "Adoption-recommendation generation requires the analyst role or higher."),
+    );
   const { id } = await params;
   if (!visibleProject(ctx, id, { includeClosed: true, includeDeleted: true })) return notFound();
   const db = getDb();

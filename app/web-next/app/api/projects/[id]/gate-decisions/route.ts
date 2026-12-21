@@ -4,6 +4,7 @@
 // one. HOLD requires an explicit missing-artifacts list. The v1
 // /api/projects/:id/gate-decisions tree was removed with the project
 // workflow (ADR-0074); this is the S8+ project-entity carrier's surface.
+import { withRouteRefusalAudit } from "../../../../../lib/auth-refusal-audit.ts";
 import { reconfirmNotice } from "../../../../../lib/reconfirm.ts";
 import { getDb } from "../../../../../../../db/client.ts";
 import { appendAudit } from "../../../../../../../db/lib/access-control.ts";
@@ -11,6 +12,7 @@ import { gateLocalizationReadiness } from "../../../../../lib/localization/gate-
 import { authenticate } from "../../../../../lib/auth.ts";
 import { visibleProject } from "../../../../../lib/project-visibility.ts";
 import { route } from "../../../../../lib/route.ts";
+import { resolveClientIdentity } from "../../../../../lib/client-identity.ts";
 import { gateGoPrerequisiteGaps, latestGateDecisions, type GateId } from "../../../../../lib/process-flow.ts";
 import { badRequest, fail, forbidden, notFound, ok, unprocessable } from "../../../../../lib/envelope.ts";
 import { IC_GAP_GATES, composeRationale, icGoGapItems, parseRationale } from "../../../../../lib/ic-gap-override.ts";
@@ -176,7 +178,9 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   if (!auth.ok) return auth.response;
   const ctx = auth.auth;
   if (ctx.role === "viewer")
-    return forbidden("role_required", "Recording gate decisions requires the analyst role or higher.");
+    return withRouteRefusalAudit(auth.auth, { code: "role_required", detail: "analyst_role_required" }, () =>
+      forbidden("role_required", "Recording gate decisions requires the analyst role or higher."),
+    );
   const { id } = await params;
   if (!visibleProject(ctx, id)) return notFound();
   const body = (await request.json().catch(() => null)) as {
@@ -385,6 +389,7 @@ export const POST = route(async (request: Request, { params }: { params: Promise
     s1StaleAckReason: parseS1StaleAckReason(body as unknown as Record<string, unknown>),
     contentLocale: outputLocale,
     now: nowTs,
+    ip: resolveClientIdentity(request).ip,
   });
   if (!recorded.ok) {
     if (recorded.built)

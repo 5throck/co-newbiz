@@ -363,7 +363,7 @@ function latestRunId(projectId: string, db: Database): string | null {
 }
 
 export function confirmSiteRequired(
-  input: { projectId: string; value: unknown; rationale: unknown; actor: string; now?: string },
+  input: { projectId: string; value: unknown; rationale: unknown; actor: string; now?: string; ip?: string | null },
   db: Database = getDb(),
   locale = "ko",
 ): ScopeResult<{ assertion_id: string }> {
@@ -390,6 +390,7 @@ export function confirmSiteRequired(
         asserted_by: input.actor,
         rationale,
         now: input.now,
+        ip: input.ip ?? null,
       },
       db,
     );

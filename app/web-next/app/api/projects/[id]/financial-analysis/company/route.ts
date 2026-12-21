@@ -9,6 +9,7 @@
 // Brownfield is closed to this route: the gate-bound target (company_id) comes
 // only from S8 target selection (lib/business-case.ts), so a free company
 // search here would bypass the s8_target_select record — 409.
+import { withRouteRefusalAudit } from "../../../../../../lib/auth-refusal-audit.ts";
 import { getDb } from "../../../../../../../../db/client.ts";
 import { appendAudit } from "../../../../../../../../db/lib/access-control.ts";
 import { authenticate } from "../../../../../../lib/auth.ts";
@@ -19,7 +20,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
   if (auth.auth.role === "viewer")
-    return forbidden("role_required", "Company linking requires the analyst role or higher.");
+    return withRouteRefusalAudit(auth.auth, { code: "role_required", detail: "analyst_role_required" }, () =>
+      forbidden("role_required", "Company linking requires the analyst role or higher."),
+    );
   const { id } = await params;
   const project = visibleProject(auth.auth, id);
   if (!project) return notFound();

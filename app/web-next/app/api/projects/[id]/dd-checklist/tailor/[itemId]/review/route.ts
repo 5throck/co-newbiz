@@ -11,6 +11,7 @@
 // must differ from the human proposer (409 second_person_required).
 // The route itself enforces the human: cookie session only, no MCP principal,
 // not an agent account — otherwise 403 human_only (bearer/OAuth/agent).
+import { withRouteRefusalAudit } from "../../../../../../../../lib/auth-refusal-audit.ts";
 import { authenticate } from "../../../../../../../../lib/auth.ts";
 import { visibleProject } from "../../../../../../../../lib/project-visibility.ts";
 import { DdCustomReviewError, reviewDdCustomItem } from "../../../../../../../../lib/dd-checklist-tailor.ts";
@@ -25,15 +26,16 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
   if (!auth.ok) return auth.response;
   const ctx = auth.auth;
   if (ctx.via !== "cookie" || currentPrincipal() || AGENT_KEYS.has(ctx.userId)) {
-    return forbidden(
-      "human_only",
-      "Only a human can approve/reject proposals (boundary #2) — agents may only propose.",
+    return withRouteRefusalAudit(auth.auth, { code: "human_only", detail: "human_session_required" }, () =>
+      forbidden("human_only", "Only a human can approve/reject proposals (boundary #2) — agents may only propose."),
     );
   }
   if (ctx.role === "viewer")
-    return forbidden(
-      "role_required",
-      "Approving/rejecting proposals is a human decision requiring the analyst role or higher.",
+    return withRouteRefusalAudit(auth.auth, { code: "role_required", detail: "analyst_role_required" }, () =>
+      forbidden(
+        "role_required",
+        "Approving/rejecting proposals is a human decision requiring the analyst role or higher.",
+      ),
     );
   const { id, itemId } = await params;
   if (!visibleProject(ctx, id)) return notFound();

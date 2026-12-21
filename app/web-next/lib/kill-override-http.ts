@@ -17,6 +17,7 @@ import {
   revokeKillOverride,
 } from "../../../db/repositories/kill-override.repository.ts";
 import { authenticate, requireBusinessActor } from "./auth.ts";
+import { withRouteRefusalAudit } from "./auth-refusal-audit.ts";
 import { resolveClientIdentity } from "./client-identity.ts";
 import { fail, forbidden, notFound, ok } from "./envelope.ts";
 import {
@@ -88,7 +89,9 @@ export async function listOverridesHandler(
     try {
       requireInsiderIfMnpi(db, entityId, auth.auth.userId);
     } catch (e) {
-      return forbidden("insider_required", (e as Error).message);
+      return withRouteRefusalAudit(auth.auth, { code: "insider_required", detail: "not_current_insider" }, () =>
+        forbidden("insider_required", (e as Error).message),
+      );
     }
     logDataAccess(db, {
       userId: auth.auth.userId,
@@ -128,7 +131,9 @@ export async function issueOverrideHandler(
     try {
       requireInsiderIfMnpi(db, entityId, ctx.userId);
     } catch (e) {
-      return forbidden("insider_required", (e as Error).message);
+      return withRouteRefusalAudit(ctx, { code: "insider_required", detail: "not_current_insider" }, () =>
+        forbidden("insider_required", (e as Error).message),
+      );
     }
   }
   const limited = rateLimited("kill_override", ctx.userId);

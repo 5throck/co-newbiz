@@ -3,6 +3,7 @@
 // the IC package inputs (adopted BC, DD state, RAG proposal, deal-structure
 // hypothesis, prior gate decisions); the human records the gate. On-demand,
 // nothing persisted.
+import { withRouteRefusalAudit } from "../../../../../lib/auth-refusal-audit.ts";
 import { reconfirmNotice } from "../../../../../lib/reconfirm.ts";
 import { waccStatusView } from "../../../../../lib/wacc-status.ts";
 import { resolveS8Staleness } from "../../../../../lib/business-case.ts";
@@ -31,13 +32,16 @@ import {
   persistBriefRecord,
 } from "../../../../../lib/gate-brief-integrity.ts";
 import { resolveProjectS1Reference, s1ReferenceSummary } from "../../../../../lib/s1-reference.ts";
+import { resolveClientIdentity } from "../../../../../lib/client-identity.ts";
 
 export const POST = route(async (request: Request, { params }: { params: Promise<{ id: string }> }) => {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
   const ctx = auth.auth;
   if (ctx.role === "viewer")
-    return forbidden("role_required", "Gate-brief generation requires the analyst role or higher.");
+    return withRouteRefusalAudit(auth.auth, { code: "role_required", detail: "analyst_role_required" }, () =>
+      forbidden("role_required", "Gate-brief generation requires the analyst role or higher."),
+    );
   const { id } = await params;
   const body = (await request.json().catch(() => null)) as { gate?: string; locale?: unknown } | null;
   const gate = body?.gate?.trim() ?? "";
@@ -51,7 +55,13 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   );
 
   // ADR-0186 D3: kill-criteria outcomes are evaluated (and, for a project gate, persisted) before the brief is composed.
-  const killEval = briefKillEvaluation(db, { entityType: "project", entityId: id, gate, actor: ctx.userId });
+  const killEval = briefKillEvaluation(db, {
+    entityType: "project",
+    entityId: id,
+    gate,
+    actor: ctx.userId,
+    ip: resolveClientIdentity(request).ip,
+  });
   const baseManifest = projectGateManifest(db, id, gate, outputLocale);
   if (!baseManifest) return badRequest("invalid_request", `unknown project gate: ${gate}.`);
   const manifest = killEval ? [...baseManifest, KILL_MANIFEST_ENTRY] : baseManifest;

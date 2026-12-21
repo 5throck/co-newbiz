@@ -355,6 +355,8 @@ interface ApplyInternalArgs {
   replacesRunId: string | null;
   dbPath: string;
   auditAction: string;
+  /** Trusted normalized client IP (resolveClientIdentity) when the caller has a Request. */
+  ip?: string | null;
 }
 
 async function applyInTransaction(db: Database, args: ApplyInternalArgs): Promise<TrainingApplyResult> {
@@ -535,6 +537,7 @@ async function applyInTransaction(db: Database, args: ApplyInternalArgs): Promis
       projectIdByLearner,
       copyProjectIds: [...copyProjectIds],
       sharedProjectId: copies[0]?.seed.projectId ?? def.seed.projectId,
+      ip: args.ip ?? null,
     });
     dropOwnershipTriggers(db, installed);
     installed = [];
@@ -618,6 +621,8 @@ export interface ApplyTrainingScenarioOptions {
   backupDir?: string | null;
   dbPath?: string;
   now?: string;
+  /** Trusted normalized client IP (resolveClientIdentity) when the caller has a Request. */
+  ip?: string | null;
 }
 
 export async function applyTrainingScenario(opts: ApplyTrainingScenarioOptions): Promise<TrainingApplyResult> {
@@ -681,6 +686,7 @@ export async function applyTrainingScenario(opts: ApplyTrainingScenarioOptions):
       replacesRunId: prevRemoved?.id ?? null,
       dbPath,
       auditAction: "training.scenario.apply",
+      ip: opts.ip ?? null,
     });
     db.run("COMMIT");
     return result;
@@ -1189,6 +1195,8 @@ export interface ResetTrainingScenarioOptions {
   backupDir?: string | null;
   dbPath?: string;
   now?: string;
+  /** Trusted normalized client IP (resolveClientIdentity) when the caller has a Request. */
+  ip?: string | null;
 }
 
 export async function resetTrainingScenario(opts: ResetTrainingScenarioOptions): Promise<TrainingResetResult> {
@@ -1253,6 +1261,7 @@ export async function resetTrainingScenario(opts: ResetTrainingScenarioOptions):
       replacesRunId: fresh.id,
       dbPath,
       auditAction: "training.scenario.reset",
+      ip: opts.ip ?? null,
     });
     db.run("COMMIT");
     return {

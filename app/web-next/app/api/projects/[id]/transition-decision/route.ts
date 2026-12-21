@@ -21,6 +21,7 @@
 // never updates; readers surface the latest by (decided_at, id).
 // Deny-by-default: non-members 404 (FR-SEC-01); viewer 403; admins excluded
 // by role separation.
+import { withRouteRefusalAudit } from "../../../../../lib/auth-refusal-audit.ts";
 import { getDb } from "../../../../../../../db/client.ts";
 import { appendAudit, logDataAccess } from "../../../../../../../db/lib/access-control.ts";
 import { ulid } from "../../../../../../../db/lib/ulid.ts";
@@ -63,7 +64,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!auth.ok) return auth.response;
   const ctx = auth.auth;
   if (ctx.role === "viewer")
-    return forbidden("role_required", "Recording portfolio transition decisions requires the analyst role or higher.");
+    return withRouteRefusalAudit(auth.auth, { code: "role_required", detail: "analyst_role_required" }, () =>
+      forbidden("role_required", "Recording portfolio transition decisions requires the analyst role or higher."),
+    );
   const { id } = await params;
   const project = visibleProject(ctx, id);
   if (!project) return notFound();

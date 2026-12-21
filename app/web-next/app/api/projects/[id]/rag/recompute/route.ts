@@ -5,6 +5,7 @@
 // (boundary #2); it runs as the calling user (boundary #1), and the
 // data-confidence grade from the S1 sizing (migration 0125) caps it
 // (boundary #4). analyst+ only (viewer is read-only).
+import { withRouteRefusalAudit } from "../../../../../../lib/auth-refusal-audit.ts";
 import { getDb } from "../../../../../../../../db/client.ts";
 import { appendAudit } from "../../../../../../../../db/lib/access-control.ts";
 import { recomputeRag, readRagView } from "../../../../../../../../db/lib/rag-service.ts";
@@ -18,7 +19,9 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   if (!auth.ok) return auth.response;
   const ctx = auth.auth;
   if (ctx.role === "viewer")
-    return forbidden("role_required", "RAG recomputation requires the analyst role or higher.");
+    return withRouteRefusalAudit(auth.auth, { code: "role_required", detail: "analyst_role_required" }, () =>
+      forbidden("role_required", "RAG recomputation requires the analyst role or higher."),
+    );
   const { id } = await params;
   if (!visibleProject(ctx, id, { includeClosed: true, includeDeleted: true })) return notFound();
 

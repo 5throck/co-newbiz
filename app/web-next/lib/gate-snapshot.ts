@@ -252,6 +252,8 @@ export interface BuildOptions {
   briefId?: string | null;
   now?: string;
   db?: Database;
+  /** Trusted normalized client IP (resolveClientIdentity) for data_access_log. */
+  ip?: string | null;
 }
 
 export interface BuiltSnapshot {
@@ -426,6 +428,7 @@ function evaluateProjectKill(
         evaluatedBy: o.actor,
         evaluatedByLabel: `gate-${o.event === "snapshot" ? "decision" : o.event}:${o.actor}`,
         now,
+        ip: o.ip ?? null,
       },
       db,
     );
