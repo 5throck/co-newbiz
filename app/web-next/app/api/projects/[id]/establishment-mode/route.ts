@@ -15,6 +15,7 @@
 //  - the audit entry (action establishment_mode.set | .change, target
 //    "<projectId>#mode@<via>") and an establishment_mode_event row are written
 //    in the same transaction.
+import { withRouteRefusalAudit } from "../../../../../lib/auth-refusal-audit.ts";
 import { authenticate, callPathOf, humanOnlyDenied } from "../../../../../lib/auth.ts";
 import { getEstablishmentModeState, setEstablishmentMode } from "../../../../../lib/establishment.ts";
 import { establishmentErrorResponse } from "../../../../../lib/establishment-http.ts";
@@ -41,7 +42,9 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
   );
   if (denied) return denied;
   if (ctx.role === "viewer")
-    return forbidden("role_required", "Choosing the establishment mode requires the analyst role or higher.");
+    return withRouteRefusalAudit(auth.auth, { code: "role_required", detail: "analyst_role_required" }, () =>
+      forbidden("role_required", "Choosing the establishment mode requires the analyst role or higher."),
+    );
   const { id } = await params;
   if (!visibleProject(ctx, id)) return notFound();
   const body = (await request.json().catch(() => null)) as { mode?: unknown; reason?: unknown } | null;

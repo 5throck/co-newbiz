@@ -9,6 +9,7 @@ import { getDb } from "../../../../../../../../db/client.ts";
 import { startPipeline, advancePipeline, PipelineError } from "../../../../../../../../app/web-next/lib/pipeline.ts";
 import { authenticate, requireBusinessActor } from "../../../../../../lib/auth.ts";
 import { badRequest, notFound, ok } from "../../../../../../lib/envelope.ts";
+import { resolveClientIdentity } from "../../../../../../lib/client-identity.ts";
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = authenticate(request);
@@ -57,6 +58,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
   // First synchronous pass; the run lands in its terminal-for-now state
   // (paused_for_human on the first human gate, or completed/failed/killed).
-  const result = await advancePipeline(run.id, { actor: ctx.userId });
+  const result = await advancePipeline(run.id, { actor: ctx.userId, ip: resolveClientIdentity(request).ip });
   return ok({ pipelineRunId: result.run.id, status: result.run.status, actions: result.actions }, 200);
 }

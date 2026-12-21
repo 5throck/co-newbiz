@@ -6,6 +6,7 @@
 // HUMAN_ONLY_ROUTES. Goals are reference evidence only (ADR-0114): they never
 // block a gate, change RAG or re-rank scenarios. Every write is append-only
 // history with an audit entry (project_goal.create|supersede|retire).
+import { withRouteRefusalAudit } from "../../../../../lib/auth-refusal-audit.ts";
 import { getDb } from "../../../../../../../db/client.ts";
 import { authenticate } from "../../../../../lib/auth.ts";
 import { visibleProject } from "../../../../../lib/project-visibility.ts";
@@ -88,10 +89,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const ctx = auth.auth;
   // Human-only: only a cookie session (the person in the web app) may write.
   if (ctx.via !== "cookie" || currentPrincipal() || AGENT_KEYS.has(ctx.userId)) {
-    return forbidden("human_only", "Only a human can set business goals (boundary #2) — agents may only propose.");
+    return withRouteRefusalAudit(auth.auth, { code: "human_only", detail: "human_session_required" }, () =>
+      forbidden("human_only", "Only a human can set business goals (boundary #2) — agents may only propose."),
+    );
   }
   if (ctx.role === "viewer")
-    return forbidden("role_required", "Setting business goals requires the analyst role or higher.");
+    return withRouteRefusalAudit(auth.auth, { code: "role_required", detail: "analyst_role_required" }, () =>
+      forbidden("role_required", "Setting business goals requires the analyst role or higher."),
+    );
   const { id } = await params;
   if (!visibleProject(ctx, id)) return notFound();
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;

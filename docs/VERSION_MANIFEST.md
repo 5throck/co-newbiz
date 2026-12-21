@@ -10,7 +10,7 @@
 
 - **Agents**: 45
 - **Skills**: 110
-- **Scripts**: 257 *(top-level CLI scripts; library/helper modules under `scripts/lib/`, `scripts/helpers/`, `scripts/hooks/`, and `scripts/validators/` plus experiment files under `scripts/experiments/` are excluded here — `scripts/SCRIPTS.md` is the full registry)*
+- **Scripts**: 258 *(top-level CLI scripts; library/helper modules under `scripts/lib/`, `scripts/helpers/`, `scripts/hooks/`, and `scripts/validators/` plus experiment files under `scripts/experiments/` are excluded here — `scripts/SCRIPTS.md` is the full registry)*
 - **Commands**: 7
 
 ---
@@ -437,6 +437,7 @@
 | validate-templates.ts | 1.96.0 | scripts/validate-templates.ts | child_process, crypto, fs, js-yaml, path, url |
 | validate-variant-readiness.ts | 3.0.1 | scripts/validate-variant-readiness.ts | child_process, fs, path |
 | verify-agent-deliverables.ts | 1.0.1 | scripts/verify-agent-deliverables.ts | fs |
+| verify-audit-chain.ts | 1.0.0 | scripts/co-newbiz/verify-audit-chain.ts | bun:sqlite, fs, path |
 | verify-memory.ts | 1.5.0 | scripts/verify-memory.ts | fs, path |
 | verify-platform-lifecycle.ts | 1.6.2 | scripts/verify-platform-lifecycle.ts | fs, path |
 | verify-readme-sync.ts | 1.5.0 | scripts/verify-readme-sync.ts | bun, crypto, fs, path |

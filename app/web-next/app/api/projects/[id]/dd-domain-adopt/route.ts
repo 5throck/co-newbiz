@@ -4,6 +4,7 @@
 // greenfield hr exception). Analyst+ only, rationale mandatory (10자+), audited.
 // POST adopts; DELETE reverts to grandfathered reference-only. Agents can never
 // set this (boundary #2 — a gate-rule change is a person's recorded decision).
+import { withRouteRefusalAudit } from "../../../../../lib/auth-refusal-audit.ts";
 import { getDb } from "../../../../../../../db/client.ts";
 import { authenticate } from "../../../../../lib/auth.ts";
 import { visibleProject } from "../../../../../lib/project-visibility.ts";
@@ -22,7 +23,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
   if (auth.auth.role === "viewer")
-    return forbidden("role_required", "Reflecting additional DD domains requires the analyst role or higher.");
+    return withRouteRefusalAudit(auth.auth, { code: "role_required", detail: "analyst_role_required" }, () =>
+      forbidden("role_required", "Reflecting additional DD domains requires the analyst role or higher."),
+    );
   const { id } = await params;
   if (!visibleProject(auth.auth, id)) return notFound();
   const body = (await request.json().catch(() => null)) as { rationale?: unknown; adopt?: unknown } | null;
@@ -44,7 +47,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
-  if (auth.auth.role === "viewer") return forbidden("role_required", "Reverting requires the analyst role or higher.");
+  if (auth.auth.role === "viewer")
+    return withRouteRefusalAudit(auth.auth, { code: "role_required", detail: "analyst_role_required" }, () =>
+      forbidden("role_required", "Reverting requires the analyst role or higher."),
+    );
   const { id } = await params;
   if (!visibleProject(auth.auth, id)) return notFound();
   const db = getDb();

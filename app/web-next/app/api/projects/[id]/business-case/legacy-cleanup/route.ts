@@ -2,6 +2,7 @@
 // pre-ADR-0143 (target_id NULL) models (ADR-0158). Unreferenced models are
 // deleted, referenced ones archived. Analyst+; deny-by-default visibility.
 // OAuth-delegated (agent) principals are rejected: this is a human click.
+import { withRouteRefusalAudit } from "../../../../../../lib/auth-refusal-audit.ts";
 import { authenticate, requireBusinessActor } from "../../../../../../lib/auth.ts";
 import { currentPrincipal } from "../../../../../../lib/mcp/principal-context.ts";
 import { visibleProject } from "../../../../../../lib/project-visibility.ts";
@@ -12,7 +13,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
   const ctx = auth.auth;
-  if (currentPrincipal()) return forbidden("human_only", "Only a human can run old-model cleanup (boundary #2).");
+  if (currentPrincipal())
+    return withRouteRefusalAudit(auth.auth, { code: "human_only", detail: "human_session_required" }, () =>
+      forbidden("human_only", "Only a human can run old-model cleanup (boundary #2)."),
+    );
   const denied = requireBusinessActor(ctx, "write", {
     viewerMessage: "Old-model cleanup requires the analyst role or higher.",
   });

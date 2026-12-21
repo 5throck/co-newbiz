@@ -7,6 +7,7 @@
 // Existing cases / simulations / adopted results are never recalculated. Human only (agent
 // principals are rejected, boundary #2), analyst+, deny-by-default visibility, Green Field only,
 // 409 `no_importable_lines` when S5 has nothing importable.
+import { withRouteRefusalAudit } from "../../../../../../lib/auth-refusal-audit.ts";
 import { authenticate, requireBusinessActor, type AuthContext } from "../../../../../../lib/auth.ts";
 import { currentPrincipal } from "../../../../../../lib/mcp/principal-context.ts";
 import { visibleProject } from "../../../../../../lib/project-visibility.ts";
@@ -24,7 +25,12 @@ async function guard(
   const auth = authenticate(request);
   if (!auth.ok) return { response: auth.response };
   const ctx = auth.auth;
-  if (currentPrincipal()) return { response: forbidden("human_only", "Only a human can link to S5 (boundary #2).") };
+  if (currentPrincipal())
+    return {
+      response: withRouteRefusalAudit(auth.auth, { code: "human_only", detail: "human_session_required" }, () =>
+        forbidden("human_only", "Only a human can link to S5 (boundary #2)."),
+      ),
+    };
   const denied = requireBusinessActor(ctx, "write", {
     viewerMessage: "Linking to S5 requires the analyst role or higher.",
   });

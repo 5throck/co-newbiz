@@ -2,6 +2,7 @@
 // 실행 계획) + 자기 단계 기록(스코어카드·시너지 인증·핵심인재·전환 이력)만
 // 컨텍스트로 읽는다. 투자 상태 평가·전환 제안 초안을 제안하며, 전환 결정
 // (venture_transition_decision)은 사람이 기록한다. On-demand, 비영속.
+import { withRouteRefusalAudit } from "../../../../../lib/auth-refusal-audit.ts";
 import { waccStatusView } from "../../../../../lib/wacc-status.ts";
 import { effectiveState } from "../../../../../../../db/lib/gate-effective.ts";
 import { getDb } from "../../../../../../../db/client.ts";
@@ -70,7 +71,9 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   if (!auth.ok) return auth.response;
   const ctx = auth.auth;
   if (ctx.role === "viewer")
-    return forbidden("role_required", "Monitoring-brief generation requires the analyst role or higher.");
+    return withRouteRefusalAudit(auth.auth, { code: "role_required", detail: "analyst_role_required" }, () =>
+      forbidden("role_required", "Monitoring-brief generation requires the analyst role or higher."),
+    );
   const { id } = await params;
   if (!visibleProject(ctx, id, { includeClosed: true, includeDeleted: true })) return notFound();
   const db = getDb();

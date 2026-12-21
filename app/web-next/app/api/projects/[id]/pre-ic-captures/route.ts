@@ -7,6 +7,7 @@
 // (visibleProject + MNPI insider check), person-attributed and audited
 // (permit.pre_ic_captured / incentive.pre_ic_captured). Greenfield only (the
 // S11 execution-baseline scope); an incentive candidate requires type and clawback_rule (no defaults).
+import { withRouteRefusalAudit } from "../../../../../lib/auth-refusal-audit.ts";
 import { getDb } from "../../../../../../../db/client.ts";
 import { requireInsiderIfMnpi } from "../../../../../../../db/lib/access-control.ts";
 import { authenticate, requireBusinessActor } from "../../../../../lib/auth.ts";
@@ -32,7 +33,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   try {
     requireInsiderIfMnpi(db, id, auth.auth.userId);
   } catch (e) {
-    return forbidden("insider_required", (e as Error).message);
+    return withRouteRefusalAudit(auth.auth, { code: "insider_required", detail: "not_current_insider" }, () =>
+      forbidden("insider_required", (e as Error).message),
+    );
   }
   const captures = listPreIcCaptures(id, db);
   const links = preIcLinkStatus(id, latestExecutionBaseline(id, db)?.entries ?? EMPTY_ENTRIES, db);
@@ -56,7 +59,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   try {
     requireInsiderIfMnpi(db, id, auth.auth.userId);
   } catch (e) {
-    return forbidden("insider_required", (e as Error).message);
+    return withRouteRefusalAudit(auth.auth, { code: "insider_required", detail: "not_current_insider" }, () =>
+      forbidden("insider_required", (e as Error).message),
+    );
   }
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   if (!body || typeof body !== "object") return badRequest("invalid_request", "A JSON body is required.");
@@ -97,6 +102,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       "kind_required",
       "kind must be permit or incentive (certifications are registered separately, boundary 5).",
     );
-  if (!r.ok) return captureFailure(r);
+  if (!r.ok) return captureFailure(r, auth.auth);
   return ok({ id: r.id, kind: body.kind }, 201);
 }

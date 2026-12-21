@@ -8,6 +8,7 @@
 // (cookie session, not bearer / OAuth-delegated / agent), analyst+,
 // need-to-know (visibleProject + MNPI insider), audited
 // (execution_baseline.entries_recorded + execution_baseline.pre_ic_adopted).
+import { withRouteRefusalAudit } from "../../../../../../lib/auth-refusal-audit.ts";
 import { getDb } from "../../../../../../../../db/client.ts";
 import { requireInsiderIfMnpi } from "../../../../../../../../db/lib/access-control.ts";
 import { authenticate, requireBusinessActor } from "../../../../../../lib/auth.ts";
@@ -22,9 +23,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!auth.ok) return auth.response;
   const ctx = auth.auth;
   if (ctx.via !== "cookie" || currentPrincipal() || AGENT_KEYS.has(ctx.userId)) {
-    return forbidden(
-      "human_only",
-      "Only a human can adopt captures into the execution baseline (boundary #2) — agents may only draft.",
+    return withRouteRefusalAudit(auth.auth, { code: "human_only", detail: "human_session_required" }, () =>
+      forbidden(
+        "human_only",
+        "Only a human can adopt captures into the execution baseline (boundary #2) — agents may only draft.",
+      ),
     );
   }
   const denied = requireBusinessActor(ctx, "write");
@@ -35,10 +38,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   try {
     requireInsiderIfMnpi(db, id, ctx.userId);
   } catch (e) {
-    return forbidden("insider_required", (e as Error).message);
+    return withRouteRefusalAudit(auth.auth, { code: "insider_required", detail: "not_current_insider" }, () =>
+      forbidden("insider_required", (e as Error).message),
+    );
   }
   const body = (await request.json().catch(() => ({}))) as Record<string, unknown> | null;
   const r = adoptPreIcCaptures({ projectId: id, permitTargetDates: body?.permit_target_dates, actor: ctx.userId }, db);
-  if (!r.ok) return captureFailure(r);
+  if (!r.ok) return captureFailure(r, ctx);
   return ok({ record: r.record, adopted: r.adopted, skipped: r.skipped }, 200);
 }

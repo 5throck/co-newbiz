@@ -3,6 +3,7 @@
 // filters. Conditions are created with an IC GO (POST gate-decisions { conditions[] }) or a conditional countersign and
 // are closed through POST .../conditions/:conditionId/clear | withdraw (human session, IC reviewer grant, a different
 // person than the creator).
+import { withRouteRefusalAudit } from "../../../../../lib/auth-refusal-audit.ts";
 import { getDb } from "../../../../../../../db/client.ts";
 import { logDataAccess, requireInsiderIfMnpi } from "../../../../../../../db/lib/access-control.ts";
 import {
@@ -24,7 +25,9 @@ export const GET = route(async (request: Request, { params }: { params: Promise<
   try {
     requireInsiderIfMnpi(getDb(), id, auth.auth.userId);
   } catch (e) {
-    return forbidden("insider_required", (e as Error).message);
+    return withRouteRefusalAudit(auth.auth, { code: "insider_required", detail: "not_current_insider" }, () =>
+      forbidden("insider_required", (e as Error).message),
+    );
   }
   logDataAccess(getDb(), {
     userId: auth.auth.userId,

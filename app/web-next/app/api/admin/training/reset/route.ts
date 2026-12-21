@@ -4,6 +4,7 @@ import { badRequest, fail, ok } from "../../../../../lib/envelope.ts";
 import { backupDirFromEnv, checkReauth, noStore, trainingErrorResponse } from "../../../../../lib/training/api.ts";
 import { resetTrainingScenario } from "../../../../../lib/training/engine.ts";
 import { getActiveRun, getRunById } from "../../../../../lib/training/runs.ts";
+import { resolveClientIdentity } from "../../../../../lib/client-identity.ts";
 
 export async function POST(request: Request) {
   const auth = authenticate(request);
@@ -50,6 +51,7 @@ export async function POST(request: Request) {
       locale: body?.locale,
       learners: body?.learners,
       backupDir: backupDirFromEnv(),
+      ip: resolveClientIdentity(request).ip,
     });
     return noStore(ok(result));
   } catch (err) {

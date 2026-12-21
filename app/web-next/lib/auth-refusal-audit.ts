@@ -11,7 +11,7 @@
 import type { Database } from "bun:sqlite";
 import { getDb } from "../../../db/client.ts";
 import { ANONYMOUS_ACTOR, appendAudit, sanitizeAuditText } from "../../../db/lib/access-control.ts";
-import type { AuthRequestContext } from "./auth.ts";
+import { buildAuditRequestContext, type AuthContext, type AuthRequestContext } from "./auth.ts";
 
 export type AuthDenialCode =
   | "unauthorized"
@@ -23,7 +23,43 @@ export type AuthDenialCode =
   | "human_only"
   | "admin_required"
   | "role_forbidden"
-  | "role_required";
+  | "role_required"
+  | "session_required"
+  | "agent_forbidden"
+  | "insider_required"
+  | "human_role_required"
+  | "lead_required"
+  | "access_denied";
+
+/** Closed union of compile-time-constant audit details (never caller input/credentials). */
+export type AuthRefusalDetail =
+  | "no_credentials"
+  | "invalid_session"
+  | "token_revoked"
+  | "token_expired"
+  | "token_inactive_account"
+  | "token_unknown"
+  | "token_not_personal"
+  | "token_rejected"
+  | "bearer_read_scope_mutation"
+  | "bearer_propose_scope_required"
+  | "origin_mismatch"
+  | "csrf_cookie_missing"
+  | "csrf_header_mismatch_or_absent"
+  | "password_change_required"
+  | "bearer_or_agent_identity"
+  | "human_session_required"
+  | "role_not_admin"
+  | "admin_business_separation"
+  | "viewer_write_denied"
+  | "analyst_role_required"
+  | "project_lead_required"
+  | "admin_role_required"
+  | "cookie_session_required"
+  | "agent_identity_forbidden"
+  | "not_current_insider"
+  | "human_role_grant_required"
+  | "membership_or_insider_required";
 
 export const AUTH_DENIAL_AUDIT_WINDOW_MS = 60_000;
 export const AUTH_DENIAL_AUDIT_MAX_KEYS = 5_000;
@@ -32,7 +68,7 @@ export interface RecordAuthDenialInput {
   code: AuthDenialCode;
   actor: string;
   context: AuthRequestContext;
-  detail?: string | null;
+  detail?: AuthRefusalDetail | null;
   nowMs?: number;
 }
 
@@ -118,3 +154,115 @@ export function recordAuthDenial(db: Database | null | undefined, input: RecordA
 
 /** Convenience actor for the pre-authentication `unauthorized` refusal. */
 export const ANONYMOUS_REFUSAL_ACTOR = ANONYMOUS_ACTOR;
+
+/**
+ * Read-only dedupe check (design §3.3): true only when the same key already
+ * has an unexpired entry. Never mutates the map or sweeps.
+ */
+export function isAuthDenialThrottled(input: {
+  code: AuthDenialCode;
+  actor: string;
+  context: AuthRequestContext;
+  nowMs?: number;
+}): boolean {
+  const now = input.nowMs ?? Date.now();
+  const key = dedupeKey(input.actor, input.context, input.code);
+  const seenAt = denialWindows.get(key);
+  return seenAt !== undefined && now - seenAt < AUTH_DENIAL_AUDIT_WINDOW_MS;
+}
+
+export interface RouteRefusalDenial {
+  code: AuthDenialCode;
+  detail: AuthRefusalDetail;
+  /** Defaults to auth.userId; anonymous only for pre-auth request refusals. */
+  actor?: string;
+}
+
+/**
+ * Wrap one route-local authorization refusal return (design §2.1): build the
+ * caller's original response expression unchanged, record one bounded
+ * `auth_denied.<code>` row through the existing dedupe/recorder path, and
+ * return the response. With no request context (synthetic AuthContext
+ * literals) it skips auditing with no side effect. Audit failures never throw.
+ */
+export function withRouteRefusalAudit<T extends Response>(
+  subject: AuthContext | Request | null | undefined,
+  denial: RouteRefusalDenial,
+  makeResponse: () => T,
+): T {
+  const response = makeResponse();
+  try {
+    if (!subject) return response;
+    let context: AuthRequestContext | undefined;
+    let actor: string;
+    if (typeof (subject as AuthContext).userId === "string") {
+      const auth = subject as AuthContext;
+      context = auth.requestContext;
+      actor = denial.actor ?? auth.userId;
+    } else {
+      context = buildAuditRequestContext(subject as Request);
+      actor = denial.actor ?? ANONYMOUS_ACTOR;
+    }
+    if (!context) return response;
+    recordAuthDenial(null, { code: denial.code, actor, context, detail: denial.detail });
+  } catch (err) {
+    console.error(
+      JSON.stringify({
+        event: "auth_refusal_audit_failed",
+        action: `auth_denied.${denial.code}`,
+        code: denial.code,
+        error: err instanceof Error ? err.message : String(err),
+      }),
+    );
+  }
+  return response;
+}
+
+/**
+ * Fixed external-envelope-code → internal denial mapping for dynamic
+ * `forbidden(err.code, …)` branches (design §2.2). Excluded domain/policy
+ * codes return null so the original response passes through untouched.
+ */
+export function routeRefusalDenialForEnvelopeCode(code: string): RouteRefusalDenial | null {
+  switch (code) {
+    case "role_required":
+      return { code: "role_required", detail: "analyst_role_required" };
+    case "role_forbidden":
+      return { code: "role_forbidden", detail: "admin_business_separation" };
+    case "admin_required":
+      return { code: "admin_required", detail: "admin_role_required" };
+    case "human_only":
+      return { code: "human_only", detail: "human_session_required" };
+    case "session_required":
+      return { code: "session_required", detail: "cookie_session_required" };
+    case "insufficient_scope":
+      return { code: "insufficient_scope", detail: "bearer_propose_scope_required" };
+    case "agent_forbidden":
+      return { code: "agent_forbidden", detail: "agent_identity_forbidden" };
+    case "insider_required":
+      return { code: "insider_required", detail: "not_current_insider" };
+    case "human_role_required":
+      return { code: "human_role_required", detail: "human_role_grant_required" };
+    case "lead_required":
+      return { code: "lead_required", detail: "project_lead_required" };
+    case "forbidden":
+      return { code: "access_denied", detail: "membership_or_insider_required" };
+    default:
+      return null;
+  }
+}
+
+/**
+ * Convenience wrapper for dynamic `forbidden(err.code, …)` branches: maps the
+ * external envelope code through the fixed mapper and wraps only when a
+ * mapping exists; excluded domain/policy codes fall through untouched.
+ */
+export function withMappedRouteRefusalAudit<T extends Response>(
+  subject: AuthContext | Request | null | undefined,
+  envelopeCode: string,
+  makeResponse: () => T,
+): T {
+  const denial = routeRefusalDenialForEnvelopeCode(envelopeCode);
+  if (!denial) return makeResponse();
+  return withRouteRefusalAudit(subject, denial, makeResponse);
+}

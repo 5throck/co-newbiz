@@ -1,3 +1,4 @@
+import { withRouteRefusalAudit } from "../../../../../lib/auth-refusal-audit.ts";
 import { getDb } from "../../../../../../../db/client.ts";
 import { appendAudit } from "../../../../../../../db/lib/access-control.ts";
 import { ulid } from "../../../../../../../db/lib/ulid.ts";
@@ -26,7 +27,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
   if (auth.auth.role === "viewer")
-    return forbidden("role_required", "Registering incentives requires the analyst role or higher.");
+    return withRouteRefusalAudit(auth.auth, { code: "role_required", detail: "analyst_role_required" }, () =>
+      forbidden("role_required", "Registering incentives requires the analyst role or higher."),
+    );
   const { id } = await params;
   if (!visibleProject(auth.auth, id)) return notFound();
   const body = (await request.json().catch(() => null)) as {
@@ -73,7 +76,9 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
   if (auth.auth.role === "viewer")
-    return forbidden("role_required", "Deleting incentives requires the analyst role or higher.");
+    return withRouteRefusalAudit(auth.auth, { code: "role_required", detail: "analyst_role_required" }, () =>
+      forbidden("role_required", "Deleting incentives requires the analyst role or higher."),
+    );
   const { id } = await params;
   if (!visibleProject(auth.auth, id)) return notFound();
   const iid = new URL(request.url).searchParams.get("id") ?? "";
@@ -93,7 +98,9 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
   if (auth.auth.role === "viewer")
-    return forbidden("role_required", "Updating incentives requires the analyst role or higher.");
+    return withRouteRefusalAudit(auth.auth, { code: "role_required", detail: "analyst_role_required" }, () =>
+      forbidden("role_required", "Updating incentives requires the analyst role or higher."),
+    );
   const { id } = await params;
   if (!visibleProject(auth.auth, id)) return notFound();
   const body = (await request.json().catch(() => null)) as { id?: unknown; direction?: unknown } | null;

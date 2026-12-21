@@ -4,6 +4,7 @@
 // of the project's IC decisions (403 reconfirm_clearer_is_maker), every item is satisfied (409 reconfirm_items_unmet),
 // and the reason meets the ack substance profile (422). 409 reconfirm_not_open when nothing is open. Audited
 // reconfirm.clear; refusals leave a reconfirm.refused audit row. No system or agent path clears a requirement.
+import { withRouteRefusalAudit } from "../../../../../../lib/auth-refusal-audit.ts";
 import { getDb } from "../../../../../../../../db/client.ts";
 import { requireInsiderIfMnpi } from "../../../../../../../../db/lib/access-control.ts";
 import { authenticate, requireBusinessActor } from "../../../../../../lib/auth.ts";
@@ -29,7 +30,9 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   try {
     requireInsiderIfMnpi(db, id, ctx.userId);
   } catch (e) {
-    return forbidden("insider_required", (e as Error).message);
+    return withRouteRefusalAudit(auth.auth, { code: "insider_required", detail: "not_current_insider" }, () =>
+      forbidden("insider_required", (e as Error).message),
+    );
   }
   const limited = rateLimited("reconfirm_clear", ctx.userId);
   if (limited) return limited;

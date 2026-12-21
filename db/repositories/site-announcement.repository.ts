@@ -25,7 +25,12 @@ import { isIsoCalendarDate, seoulToday } from "../lib/iso-date.ts";
 import { ulid } from "../lib/ulid.ts";
 
 /** Closed vocabulary, byte-identical to the migration 0189 CHECK. */
-export const ANNOUNCEMENT_KINDS = ["board_resolution", "public_announcement", "mou_signing", "regulatory_filing"] as const;
+export const ANNOUNCEMENT_KINDS = [
+  "board_resolution",
+  "public_announcement",
+  "mou_signing",
+  "regulatory_filing",
+] as const;
 export type AnnouncementKind = (typeof ANNOUNCEMENT_KINDS)[number];
 
 export const EVIDENCE_REF_MAX = 2000;
@@ -51,17 +56,23 @@ export interface RecordSiteAnnouncementInput {
   /** The calling human's user id, taken from the session by the route - never from a request body. */
   recordedBy: string;
   now: string;
+  /** Trusted normalized client IP (resolveClientIdentity) when the caller has a Request. */
+  ip?: string | null;
 }
 
 /** `invalid` = request shape/vocabulary/date problem (route: 400 invalid_request); `project_not_found` = route: 404. */
 export class SiteAnnouncementError extends Error {
-  constructor(readonly kind: "invalid" | "project_not_found", message: string) {
+  constructor(
+    readonly kind: "invalid" | "project_not_found",
+    message: string,
+  ) {
     super(message);
     this.name = "SiteAnnouncementError";
   }
 }
 
-const COLUMNS = "id, project_id, site_id, announced_on, announcement_kind, evidence_ref, recorded_by, recorded_at, superseded_by";
+const COLUMNS =
+  "id, project_id, site_id, announced_on, announcement_kind, evidence_ref, recorded_by, recorded_at, superseded_by";
 
 /**
  * Record (or correct) one announcement event. Validates the closed vocabulary, the real calendar date, the not-in-the-future
@@ -74,24 +85,39 @@ export function recordSiteAnnouncement(db: Database, input: RecordSiteAnnounceme
     throw new SiteAnnouncementError("invalid", `announcement_kind must be one of: ${ANNOUNCEMENT_KINDS.join(" | ")}.`);
   }
   if (!isIsoCalendarDate(input.announcedOn)) {
-    throw new SiteAnnouncementError("invalid", "announced_on is required and must be a real calendar date in YYYY-MM-DD form (never inferred from a recording or gate date).");
+    throw new SiteAnnouncementError(
+      "invalid",
+      "announced_on is required and must be a real calendar date in YYYY-MM-DD form (never inferred from a recording or gate date).",
+    );
   }
   const announcedOn = input.announcedOn;
   if (announcedOn > seoulToday(input.now)) {
-    throw new SiteAnnouncementError("invalid", "announced_on cannot be later than today: a site announcement is a past event, and a future date would move the criterion's reference date later.");
+    throw new SiteAnnouncementError(
+      "invalid",
+      "announced_on cannot be later than today: a site announcement is a past event, and a future date would move the criterion's reference date later.",
+    );
   }
   const evidenceRef = typeof input.evidenceRef === "string" ? input.evidenceRef.trim() : "";
-  if (!evidenceRef) throw new SiteAnnouncementError("invalid", "evidence_ref is required: the document or URL of the announcement itself.");
-  if (evidenceRef.length > EVIDENCE_REF_MAX) throw new SiteAnnouncementError("invalid", `evidence_ref must be at most ${EVIDENCE_REF_MAX} characters.`);
+  if (!evidenceRef)
+    throw new SiteAnnouncementError(
+      "invalid",
+      "evidence_ref is required: the document or URL of the announcement itself.",
+    );
+  if (evidenceRef.length > EVIDENCE_REF_MAX)
+    throw new SiteAnnouncementError("invalid", `evidence_ref must be at most ${EVIDENCE_REF_MAX} characters.`);
   if (!isValidEvidenceRef(evidenceRef)) {
-    throw new SiteAnnouncementError("invalid", `evidence_ref must be a resolvable citation (${EVIDENCE_REF_SHAPES.join(" | ")}).`);
+    throw new SiteAnnouncementError(
+      "invalid",
+      `evidence_ref must be a resolvable citation (${EVIDENCE_REF_SHAPES.join(" | ")}).`,
+    );
   }
   let siteId: string | null = null;
   if (input.siteId !== undefined && input.siteId !== null && input.siteId !== "") {
     if (typeof input.siteId !== "string") throw new SiteAnnouncementError("invalid", "site_id must be a string.");
     siteId = input.siteId;
   }
-  if (!input.recordedBy) throw new SiteAnnouncementError("invalid", "An announcement needs the calling user's identity.");
+  if (!input.recordedBy)
+    throw new SiteAnnouncementError("invalid", "An announcement needs the calling user's identity.");
 
   const id = ulid();
   const write = db.transaction(() => {
@@ -105,11 +131,16 @@ export function recordSiteAnnouncement(db: Database, input: RecordSiteAnnounceme
       // Not a member / not an insider: indistinguishable from a missing project (404-not-403, FR-SEC-03).
       throw new SiteAnnouncementError("project_not_found", "Project not found.");
     }
-    if (siteId !== null && !db.query("SELECT 1 AS x FROM site WHERE id = ? AND project_id = ?").get(siteId, input.projectId)) {
+    if (
+      siteId !== null &&
+      !db.query("SELECT 1 AS x FROM site WHERE id = ? AND project_id = ?").get(siteId, input.projectId)
+    ) {
       throw new SiteAnnouncementError("invalid", "site_id must name a site of this project.");
     }
     const previous = db
-      .query("SELECT id, announced_on FROM site_announcement WHERE project_id = ? AND announcement_kind = ? AND superseded_by IS NULL")
+      .query(
+        "SELECT id, announced_on FROM site_announcement WHERE project_id = ? AND announcement_kind = ? AND superseded_by IS NULL",
+      )
       .get(input.projectId, kind) as { id: string; announced_on: string } | null;
     // The unique live index forbids two live rows of a kind, so the old row leaves the live set first; superseded_by points at
     // the row inserted next, hence the self-FK is checked at commit, not per statement.
@@ -120,7 +151,15 @@ export function recordSiteAnnouncement(db: Database, input: RecordSiteAnnounceme
        VALUES (?,?,?,?,?,?,?,?,NULL)`,
       [id, input.projectId, siteId, announcedOn, kind, evidenceRef, input.recordedBy, input.now],
     );
-    logDataAccess(db, { userId: input.recordedBy, tableKey: "site_announcement", recordRef: `${input.projectId}:${kind}:${id}`, projectId: input.projectId, action: "write", at: input.now });
+    logDataAccess(db, {
+      userId: input.recordedBy,
+      tableKey: "site_announcement",
+      recordRef: `${input.projectId}:${kind}:${id}`,
+      projectId: input.projectId,
+      action: "write",
+      at: input.now,
+      ip: input.ip ?? null,
+    });
     appendAudit(db, {
       actor: input.recordedBy,
       action: previous ? "project.site_announcement.correct" : "project.site_announcement.record",
@@ -145,9 +184,13 @@ export interface SiteAnnouncementList {
 
 /** Live (one per kind) and superseded history for one project, plus the earliest live date the criterion reads. */
 export function listSiteAnnouncements(db: Database, projectId: string): SiteAnnouncementList {
-  const rows = db.query(`SELECT ${COLUMNS} FROM site_announcement WHERE project_id = ? ORDER BY recorded_at DESC, id DESC`).all(projectId) as SiteAnnouncementRow[];
+  const rows = db
+    .query(`SELECT ${COLUMNS} FROM site_announcement WHERE project_id = ? ORDER BY recorded_at DESC, id DESC`)
+    .all(projectId) as SiteAnnouncementRow[];
   const order = (k: AnnouncementKind) => ANNOUNCEMENT_KINDS.indexOf(k);
-  const live = rows.filter((r) => r.superseded_by === null).sort((a, b) => order(a.announcement_kind) - order(b.announcement_kind));
+  const live = rows
+    .filter((r) => r.superseded_by === null)
+    .sort((a, b) => order(a.announcement_kind) - order(b.announcement_kind));
   return {
     live,
     history: rows.filter((r) => r.superseded_by !== null),

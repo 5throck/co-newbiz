@@ -3,6 +3,7 @@
 // the previous active target-less greenfield_cost models are ARCHIVED (never deleted) in the
 // same transaction. Existing cases are not recalculated; bc.investment_basis is never changed.
 // Analyst+, deny-by-default visibility, Green Field only; agent principals are rejected (boundary #2).
+import { withRouteRefusalAudit } from "../../../../../../lib/auth-refusal-audit.ts";
 import { authenticate, requireBusinessActor, type AuthContext } from "../../../../../../lib/auth.ts";
 import { currentPrincipal } from "../../../../../../lib/mcp/principal-context.ts";
 import { visibleProject } from "../../../../../../lib/project-visibility.ts";
@@ -22,7 +23,11 @@ async function guard(
   if (!auth.ok) return { response: auth.response };
   const ctx = auth.auth;
   if (currentPrincipal())
-    return { response: forbidden("human_only", "Only a human can re-import the S5 investment plan (boundary #2).") };
+    return {
+      response: withRouteRefusalAudit(auth.auth, { code: "human_only", detail: "human_session_required" }, () =>
+        forbidden("human_only", "Only a human can re-import the S5 investment plan (boundary #2)."),
+      ),
+    };
   const denied = requireBusinessActor(ctx, "write", {
     viewerMessage: "S5 investment-plan re-import requires the analyst role or higher.",
   });

@@ -1,0 +1,276 @@
+{
+  "startedAt": "2026-12-21T22:46:45.377Z",
+  "breakpoints": [
+    "1440x900",
+    "390x844"
+  ],
+  "locales": [
+    "ko",
+    "en",
+    "ja"
+  ],
+  "screenshots": [
+    "preview/admin-audit-1440-collapsed-ko.png",
+    "preview/admin-audit-1440-expanded-ko.png",
+    "preview/admin-audit-1440-null-ko.png",
+    "preview/admin-audit-390-collapsed-ko.png",
+    "preview/admin-audit-390-expanded-ko.png",
+    "preview/admin-audit-390-null-ko.png",
+    "preview/admin-audit-1440-collapsed-en.png",
+    "preview/admin-audit-1440-expanded-en.png",
+    "preview/admin-audit-1440-collapsed-ja.png",
+    "preview/admin-audit-1440-expanded-ja.png"
+  ],
+  "axe": [
+    {
+      "label": "ko 1440 collapsed",
+      "url": "http://127.0.0.1:60653/admin/audit",
+      "violations": [],
+      "blocking": []
+    },
+    {
+      "label": "ko 1440 expanded",
+      "url": "http://127.0.0.1:60653/admin/audit",
+      "violations": [],
+      "blocking": []
+    },
+    {
+      "label": "ko 390 collapsed",
+      "url": "http://127.0.0.1:60653/admin/audit",
+      "violations": [],
+      "blocking": []
+    },
+    {
+      "label": "ko 390 expanded",
+      "url": "http://127.0.0.1:60653/admin/audit",
+      "violations": [],
+      "blocking": []
+    },
+    {
+      "label": "en 1440 collapsed",
+      "url": "http://127.0.0.1:60653/admin/audit",
+      "violations": [],
+      "blocking": []
+    },
+    {
+      "label": "en 1440 expanded",
+      "url": "http://127.0.0.1:60653/admin/audit",
+      "violations": [],
+      "blocking": []
+    },
+    {
+      "label": "ja 1440 expanded",
+      "url": "http://127.0.0.1:60653/admin/audit",
+      "violations": [],
+      "blocking": []
+    }
+  ],
+  "checks": {
+    "ko_1440_collapsed": {
+      "headers": [
+        "시각",
+        "행위자",
+        "동작",
+        "대상",
+        "상세"
+      ],
+      "dlCount": 0,
+      "buttonCount": 10,
+      "allCollapsed": true,
+      "toggleHasControls": true,
+      "toggleType": true
+    },
+    "ko_1440_expanded": {
+      "dts": [
+        "IP 주소",
+        "사용자 에이전트",
+        "라우트",
+        "상세 코드",
+        "시도 사용자 아이디"
+      ],
+      "ddValues": [
+        "203.0.113.7",
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36",
+        "POST /api/auth/login-preview-full",
+        "invalid_session",
+        "attempted-user-1"
+      ],
+      "colSpan": 5,
+      "panelId": "audit-detail-_r_0_-01MADCKP9Q1A5JWMCPFNHV5M6J",
+      "controlsMatchesId": true,
+      "openButtonText": "접기",
+      "openButtonAriaLabel": "접기 — 로그인 상세 보기",
+      "openButtons": 1,
+      "dlCount": 1,
+      "dlAriaLabel": "감사 상세 항목",
+      "uaComputed": {
+        "overflowWrap": "anywhere",
+        "whiteSpace": "pre-wrap",
+        "className": "m-0 break-words whitespace-pre-wrap"
+      },
+      "detailCodeClass": "m-0 break-words whitespace-pre-wrap font-mono",
+      "attemptedClass": "m-0 break-words whitespace-pre-wrap font-mono",
+      "detailCellOverflow": false
+    },
+    "one_open_at_a_time": {
+      "openButtonCount": 1,
+      "openButtonLabels": [
+        "접기 — 로그아웃 상세 보기"
+      ],
+      "dlCount": 1,
+      "panelText": "IP 주소기록 없음사용자 에이전트기록 없음라우트기록 없음상세 코드기록 없음시도 사용자 아이디기록 없음",
+      "nullRowStillPresent": true,
+      "notRecordedCount": 5
+    },
+    "ko_390_expanded": {
+      "ddValues": [
+        "203.0.113.7",
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36",
+        "POST /api/auth/login-preview-full",
+        "invalid_session",
+        "attempted-user-1"
+      ],
+      "detailCellOverflow": false,
+      "dlOverflow": false,
+      "bodyOverflow": false,
+      "headers": [
+        "시각",
+        "행위자",
+        "동작",
+        "대상",
+        "상세"
+      ]
+    },
+    "en_1440_expanded": {
+      "dlAriaLabel": "Audit detail fields",
+      "dts": [
+        "IP address",
+        "User agent",
+        "Route",
+        "Detail code",
+        "Attempted user ID"
+      ],
+      "ddValues": [
+        "203.0.113.7",
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36",
+        "POST /api/auth/login-preview-full",
+        "invalid_session",
+        "attempted-user-1"
+      ],
+      "openText": "Collapse",
+      "openAriaLabel": "Collapse — Details for Sign-in"
+    },
+    "en_null_fallback": {
+      "text": "IP addressNot recordedUser agentNot recordedRouteNot recordedDetail codeNot recordedAttempted user IDNot recorded",
+      "notRecordedCount": 5
+    },
+    "ja_1440_expanded": {
+      "dlAriaLabel": "監査詳細項目",
+      "dts": [
+        "IPアドレス",
+        "ユーザーエージェント",
+        "ルート",
+        "詳細コード",
+        "試行ユーザーID"
+      ],
+      "ddValues": [
+        "203.0.113.7",
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36",
+        "POST /api/auth/login-preview-full",
+        "invalid_session",
+        "attempted-user-1"
+      ]
+    },
+    "ja_null_fallback": {
+      "notRecordedCount": 5,
+      "text": "IPアドレス記録なしユーザーエージェント記録なしルート記録なし詳細コード記録なし試行ユーザーID記録なし"
+    }
+  },
+  "keyboard": {
+    "tabsFromQueryButtonToToggle": 3,
+    "focusedToggle": true,
+    "stateAfterTab": {
+      "tag": "BUTTON",
+      "text": "접기",
+      "expanded": "true"
+    },
+    "keyStates": [
+      {
+        "key": "Enter",
+        "focusStillOnToggle": true,
+        "expanded": "false",
+        "dlCount": 0,
+        "activeText": "상세"
+      },
+      {
+        "key": "Enter",
+        "focusStillOnToggle": true,
+        "expanded": "true",
+        "dlCount": 1,
+        "activeText": "접기"
+      },
+      {
+        "key": "Space",
+        "focusStillOnToggle": true,
+        "expanded": "false",
+        "dlCount": 0,
+        "activeText": "상세"
+      },
+      {
+        "key": "Space",
+        "focusStillOnToggle": true,
+        "expanded": "true",
+        "dlCount": 1,
+        "activeText": "접기"
+      }
+    ]
+  },
+  "iterations": {
+    "ko_1440_collapsed": {
+      "docScrollWidth": 1440,
+      "innerWidth": 1440,
+      "bodyOverflow": false,
+      "tableScrollWidth": 1096,
+      "tableClientWidth": 1096,
+      "scrollerScrollWidth": 1096,
+      "scrollerClientWidth": 1096,
+      "mainScrollWidth": 1176,
+      "mainClientWidth": 1176
+    },
+    "ko_1440_expanded": {
+      "docScrollWidth": 1440,
+      "innerWidth": 1440,
+      "bodyOverflow": false,
+      "tableScrollWidth": 1096,
+      "tableClientWidth": 1096,
+      "scrollerScrollWidth": 1096,
+      "scrollerClientWidth": 1096,
+      "mainScrollWidth": 1176,
+      "mainClientWidth": 1176
+    },
+    "ko_390_collapsed": {
+      "docScrollWidth": 390,
+      "innerWidth": 390,
+      "bodyOverflow": false,
+      "tableScrollWidth": 758,
+      "tableClientWidth": 758,
+      "scrollerScrollWidth": 758,
+      "scrollerClientWidth": 358,
+      "mainScrollWidth": 358,
+      "mainClientWidth": 358
+    },
+    "ko_390_expanded": {
+      "docScrollWidth": 390,
+      "innerWidth": 390,
+      "bodyOverflow": false,
+      "tableScrollWidth": 758,
+      "tableClientWidth": 758,
+      "scrollerScrollWidth": 758,
+      "scrollerClientWidth": 358,
+      "mainScrollWidth": 358,
+      "mainClientWidth": 358
+    }
+  },
+  "finishedAt": "2026-12-21T22:47:46.795Z",
+  "ok": true
+}

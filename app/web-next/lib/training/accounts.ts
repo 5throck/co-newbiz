@@ -229,6 +229,8 @@ export function ensurePlannedAccess(
     now: string;
     /** Practice runs: learner_no → that learner's independent deal-copy project id. */
     projectIdByLearner?: ReadonlyMap<number, string>;
+    /** Trusted normalized client IP (resolveClientIdentity) when the caller has a Request. */
+    ip?: string | null;
   },
 ): { membershipsGranted: number; grantsIssued: number } {
   let membershipsGranted = 0;
@@ -269,6 +271,7 @@ export function ensurePlannedAccess(
             grantedBy: opts.actor,
             needToKnowBasis: `training scenario ${opts.def.id}/${opts.runSeq}`,
             now: opts.now,
+            ip: opts.ip ?? null,
           });
           membershipsGranted += 1;
         }

@@ -167,6 +167,8 @@ interface RuleCtx {
   entity: ProcessEntity;
   ev: ProcessEvaluation;
   actor: string;
+  /** Trusted normalized client IP (resolveClientIdentity) when a request drove the advance. */
+  ip: string | null;
 }
 
 interface Rule {
@@ -336,10 +338,11 @@ const OPPORTUNITY_RULES: Rule[] = [
       return !!row && row.project_id === null;
     },
     signature: () => "promote",
-    run: async ({ entity, actor }) => {
+    run: async ({ entity, actor, ip }) => {
       const result = promoteOpportunity(entity.id, {
         promotedBy: actor,
         needToKnowBasis: "ADR-0102 pipeline promotion — S1–S7 track artifacts complete (flow.spec completionCriteria)",
+        ip,
       });
       return { promotedProjectId: result.project.id };
     },
@@ -471,7 +474,10 @@ export function maybeReopenStaleS12(
  * terminal-for-now state: completed / killed / failed, or paused_for_human
  * with a machine-readable paused_reason and a notification row.
  */
-export async function advancePipeline(pipelineRunId: string, opts: { actor?: string } = {}): Promise<AdvanceResult> {
+export async function advancePipeline(
+  pipelineRunId: string,
+  opts: { actor?: string; ip?: string | null } = {},
+): Promise<AdvanceResult> {
   const actions: string[] = [];
   let run = getRun(pipelineRunId);
   const reopened = maybeReopenStaleS12(run);
@@ -534,7 +540,7 @@ export async function advancePipeline(pipelineRunId: string, opts: { actor?: str
       return { run: getRun(run.id), actions };
     }
 
-    const ctx: RuleCtx = { run, entity, ev, actor };
+    const ctx: RuleCtx = { run, entity, ev, actor, ip: opts.ip ?? null };
     const rule = rulesFor(entity).find((r) => r.when(ctx));
 
     if (!rule) {
@@ -727,7 +733,9 @@ export interface PipelineResumeOutcome {
  * "No change = no action": otherwise the run stays paused and nothing is
  * written.
  */
-export async function resumePausedPipelines(opts: { actor?: string } = {}): Promise<PipelineResumeOutcome[]> {
+export async function resumePausedPipelines(
+  opts: { actor?: string; ip?: string | null } = {},
+): Promise<PipelineResumeOutcome[]> {
   const db = getDb();
   const rows = db
     .query(
@@ -791,7 +799,7 @@ function firstHumanRuleKey(entity: ProcessEntity, ev: ProcessEvaluation): string
     updated_at: "",
   };
   const rule = rulesFor(entity).find(
-    (r) => r.kind === "human" && r.when({ run: placeholderRun, entity, ev, actor: "" }),
+    (r) => r.kind === "human" && r.when({ run: placeholderRun, entity, ev, actor: "", ip: null }),
   );
   return rule ? humanKey(rule, ev) : null;
 }

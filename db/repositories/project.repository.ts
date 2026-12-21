@@ -416,6 +416,8 @@ export interface VisibilityOptions {
   includeDeleted?: boolean;
   /** Restrict to one lifecycle status ('open' | 'closed' | 'archived'). */
   status?: "open" | "closed" | "archived";
+  /** Trusted normalized client IP for MNPI read logs (resolveClientIdentity). */
+  ip?: string | null;
 }
 
 interface VisibleProjectRow extends ProjectRow {
@@ -486,6 +488,7 @@ function logMnpiReads(rows: VisibleProjectRow[], callerId: string, opts: Visibil
       projectId: r.id,
       action: "read",
       at: now,
+      ip: opts.ip ?? null,
     });
     if (opts.mnpiScopeOverrideBy) {
       appendAudit(db, {

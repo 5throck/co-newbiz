@@ -3,6 +3,7 @@
 // the approver record; reject records the schema-reserved 'rejected' state;
 // revoke is only for invalidated justification — otherwise expiry IS the
 // enforcement mechanism (skills/waiver-management).
+import { withRouteRefusalAudit } from "../../../../../../lib/auth-refusal-audit.ts";
 import { getDb } from "../../../../../../../../db/client.ts";
 import { appendAudit } from "../../../../../../../../db/lib/access-control.ts";
 import { decideWaiver, type WaiverDecision } from "../../../../../../../../db/lib/compliance.ts";
@@ -18,7 +19,10 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
   const ctx = auth.auth;
-  if (ctx.role === "viewer") return forbidden("role_required", "Waiver judgements require the analyst role or higher.");
+  if (ctx.role === "viewer")
+    return withRouteRefusalAudit(auth.auth, { code: "role_required", detail: "analyst_role_required" }, () =>
+      forbidden("role_required", "Waiver judgements require the analyst role or higher."),
+    );
   const { id, waiverId } = await params;
   if (!visibleProject(ctx, id)) return notFound();
   const body = (await request.json().catch(() => null)) as { decision?: string } | null;

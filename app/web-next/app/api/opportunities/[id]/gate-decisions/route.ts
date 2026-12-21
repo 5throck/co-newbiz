@@ -13,6 +13,7 @@ import { gateGoPrerequisiteGaps, latestGateDecisions, type GateId } from "../../
 import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
 import { badRequest, fail, notFound, ok, unprocessable } from "../../../../../lib/envelope.ts";
 import { route } from "../../../../../lib/route.ts";
+import { resolveClientIdentity } from "../../../../../lib/client-identity.ts";
 import { goLadderCheck, goRationaleCheck } from "../../../../../lib/gate-write-checks.ts";
 import {
   checkExtrasReferences,
@@ -268,6 +269,7 @@ export const POST = route(async (request: Request, { params }: { params: Promise
     extras,
     s1StaleAckReason: parseS1StaleAckReason(body as unknown as Record<string, unknown>),
     now: nowTs,
+    ip: resolveClientIdentity(request).ip,
   });
   if (!recorded.ok) {
     if (recorded.built)

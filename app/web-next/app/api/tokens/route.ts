@@ -6,6 +6,7 @@
 // capped (5 active) and rate-limited (10 per user per hour, in-memory —
 // same pattern as /api/oauth/register). All refusals are audited through
 // the existing append-only audit_log — no new tables.
+import { withRouteRefusalAudit } from "../../../lib/auth-refusal-audit.ts";
 import { getDb } from "../../../../../db/client.ts";
 import {
   addDays,
@@ -46,9 +47,11 @@ function sessionGate(request: Request): { ok: true; auth: AuthContext } | { ok: 
   if ((request.headers.get("authorization") ?? "").toLowerCase().startsWith("bearer ")) {
     return {
       ok: false,
-      response: forbidden(
-        "session_required",
-        "Personal API tokens are issued and revoked from your own web session; bearer tokens cannot authorize this action.",
+      response: withRouteRefusalAudit(request, { code: "session_required", detail: "cookie_session_required" }, () =>
+        forbidden(
+          "session_required",
+          "Personal API tokens are issued and revoked from your own web session; bearer tokens cannot authorize this action.",
+        ),
       ),
     };
   }
@@ -57,9 +60,11 @@ function sessionGate(request: Request): { ok: true; auth: AuthContext } | { ok: 
   if (auth.auth.via !== "cookie") {
     return {
       ok: false,
-      response: forbidden(
-        "session_required",
-        "Personal API tokens are issued and revoked from your own web session; bearer tokens cannot authorize this action.",
+      response: withRouteRefusalAudit(auth.auth, { code: "session_required", detail: "cookie_session_required" }, () =>
+        forbidden(
+          "session_required",
+          "Personal API tokens are issued and revoked from your own web session; bearer tokens cannot authorize this action.",
+        ),
       ),
     };
   }
@@ -99,7 +104,9 @@ export async function POST(request: Request) {
   // token stays valid until expiry/revocation (validateApiToken is untouched).
   if (auth.role === "admin") {
     denyIssue(db, auth.userId, now, "role:admin");
-    return forbidden("role_forbidden", "Administrator accounts cannot issue personal API tokens.");
+    return withRouteRefusalAudit(auth, { code: "role_forbidden", detail: "admin_business_separation" }, () =>
+      forbidden("role_forbidden", "Administrator accounts cannot issue personal API tokens."),
+    );
   }
 
   // Viewer cannot hold write-scoped tokens (ADR-0146); admin never reaches
@@ -107,7 +114,9 @@ export async function POST(request: Request) {
   // ruling names admins only.
   if (scopes.includes("write") && auth.role === "viewer") {
     denyIssue(db, auth.userId, now, "role:viewer");
-    return forbidden("role_required", "Personal tokens with the 'write' scope require an analyst account.");
+    return withRouteRefusalAudit(auth, { code: "role_required", detail: "analyst_role_required" }, () =>
+      forbidden("role_required", "Personal tokens with the 'write' scope require an analyst account."),
+    );
   }
 
   const ttl = body.expiresInDays ?? DEFAULT_TTL_DAYS;

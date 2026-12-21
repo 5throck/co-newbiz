@@ -3,6 +3,7 @@
 // Full replacement of the value fields plus a required reason; the successor is
 // created and the target superseded in one repository transaction. Optional
 // Idempotency-Key (ADR-0209). Never edits a row in place.
+import { withRouteRefusalAudit } from "../../../../../../../lib/auth-refusal-audit.ts";
 import { getDb } from "../../../../../../../../../db/client.ts";
 import { authenticate } from "../../../../../../../lib/auth.ts";
 import { badRequest, fail, forbidden, notFound, ok } from "../../../../../../../lib/envelope.ts";
@@ -22,7 +23,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
   if (auth.auth.role === "viewer")
-    return forbidden("role_required", "Revising value-chain links requires the analyst role or higher.");
+    return withRouteRefusalAudit(auth.auth, { code: "role_required", detail: "analyst_role_required" }, () =>
+      forbidden("role_required", "Revising value-chain links requires the analyst role or higher."),
+    );
   const { id, linkId } = await params;
   if (!visibleProject(auth.auth, id)) return notFound();
 

@@ -641,6 +641,17 @@
       "colActor": "행위자",
       "colAction": "동작",
       "colTarget": "대상",
+      "colDetails": "상세",
+      "detailsToggle": "상세",
+      "collapseToggle": "접기",
+      "detailsAria": "{action} 상세 보기",
+      "detailPanelAria": "감사 상세 항목",
+      "fieldIp": "IP 주소",
+      "fieldUserAgent": "사용자 에이전트",
+      "fieldRoute": "라우트",
+      "fieldDetail": "상세 코드",
+      "fieldAttemptedUserId": "시도 사용자 아이디",
+      "notRecorded": "기록 없음",
       "pageAria": "감사 로그 쪽 이동"
     },
     "actions": {

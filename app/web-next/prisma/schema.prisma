@@ -232,10 +232,21 @@ model audit_log {
   route             String?
   detail            String?
   attempted_user_id String?
+  chain_seq         Int?    @unique(map: "idx_audit_log_chain_seq", where: raw("og_chain_seq\n  ON audit_log(chain_seq) WHERE chain_seq IS NOT NULL"))
+  prev_hash         String?
+  row_hash          String?
 
   @@index([attempted_user_id, created_at(sort: Desc)], map: "idx_audit_log_attempted_user", where: raw("INDEX idx_audit_log_attempted_user\n  ON audit_log(attempted_user_id, created_at DESC)\n  WHERE attempted_user_id IS NOT NULL"))
   @@index([created_at(sort: Desc), id(sort: Desc)], map: "idx_audit_log_created_at")
   @@index([actor_user_id, created_at(sort: Desc)], map: "idx_audit_log_actor")
+}
+
+model audit_log_chain_head {
+  id                 Int     @id @default(autoincrement())
+  last_seq           Int
+  last_hash          String
+  legacy_prefix_rows Int
+  updated_at         String?
 }
 
 model base_rate {

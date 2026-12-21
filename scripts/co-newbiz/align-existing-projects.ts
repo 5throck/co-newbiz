@@ -38,6 +38,7 @@ import { Database } from "bun:sqlite";
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { appendAudit } from "../../db/lib/access-control.ts";
 
 export const ACTOR = "system:data-alignment";
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -471,13 +472,12 @@ export function applyPlan(dbPath: string, now: string = new Date().toISOString()
         const res = db.run(f.change!.sql, f.change!.params);
         if (res.changes === 0) continue;
         applied++;
-        db.run("INSERT INTO audit_log (id, actor_user_id, action, target, created_at) VALUES (?, ?, ?, ?, ?)", [
-          ulid(),
-          ACTOR,
-          `data_alignment.${f.item}`,
-          `${f.project_id}#before=${f.current};after=${f.proposed}`,
+        appendAudit(db, {
+          actor: ACTOR,
+          action: `data_alignment.${f.item}`,
+          target: `${f.project_id}#before=${f.current};after=${f.proposed}`,
           now,
-        ]);
+        });
       }
     })();
 
@@ -607,13 +607,12 @@ export function buildApprovedPlan(db: Database): { items: ApprovedItem[]; skippe
           );
           d.run("UPDATE project_policy_pin SET superseded_by = ? WHERE id = ?", [id, live.id]);
           d.run("UPDATE project_policy_pin SET superseded_by = NULL WHERE id = ?", [id]);
-          d.run("INSERT INTO audit_log (id, actor_user_id, action, target, created_at) VALUES (?,?,?,?,?)", [
-            ulid(),
-            ACTOR,
-            "policy_pin_migrated",
-            `${p.id}:${doc}:${cur} migration_note=${REPIN_NOTE}`,
+          appendAudit(d, {
+            actor: ACTOR,
+            action: "policy_pin_migrated",
+            target: `${p.id}:${doc}:${cur} migration_note=${REPIN_NOTE}`,
             now,
-          ]);
+          });
         },
       });
   }
@@ -658,13 +657,12 @@ export function applyApproved(dbPath: string, now: string = new Date().toISOStri
     db.transaction(() => {
       for (const it of items) {
         it.run(db, now);
-        db.run("INSERT INTO audit_log (id, actor_user_id, action, target, created_at) VALUES (?,?,?,?,?)", [
-          ulid(),
-          ACTOR,
-          `data_alignment.approved.${it.item}`,
-          `${it.project_id}#${it.description}`,
+        appendAudit(db, {
+          actor: ACTOR,
+          action: `data_alignment.approved.${it.item}`,
+          target: `${it.project_id}#${it.description}`,
           now,
-        ]);
+        });
       }
     })();
     const after = rowCounts(db);

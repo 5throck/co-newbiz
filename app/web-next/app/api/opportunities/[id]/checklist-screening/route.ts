@@ -12,6 +12,7 @@ import { appendAudit } from "../../../../../../../db/lib/access-control.ts";
 import { authenticate, requireBusinessActor } from "../../../../../lib/auth.ts";
 import { badRequest, forbidden, notFound, ok } from "../../../../../lib/envelope.ts";
 import { route } from "../../../../../lib/route.ts";
+import { withMappedRouteRefusalAudit } from "../../../../../lib/auth-refusal-audit.ts";
 import {
   ChecklistRecordError,
   GATE_CHECKLISTS,
@@ -82,7 +83,7 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   } catch (err) {
     if (err instanceof ChecklistRecordError) {
       return err.code === "agent_forbidden"
-        ? forbidden(err.code, err.message)
+        ? withMappedRouteRefusalAudit(auth.auth, err.code, () => forbidden(err.code, err.message))
         : badRequest("invalid_request", err.message);
     }
     throw err;

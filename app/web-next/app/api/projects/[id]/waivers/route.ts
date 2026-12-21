@@ -4,6 +4,7 @@
 // time, never rewritten); POST files a request. A waiver is a HUMAN-owned
 // instrument (boundary #2): approval routing (Group IC / PGM / domain lead by
 // layer) is process discipline recorded via the PATCH decision route.
+import { withRouteRefusalAudit } from "../../../../../lib/auth-refusal-audit.ts";
 import { getDb } from "../../../../../../../db/client.ts";
 import { appendAudit } from "../../../../../../../db/lib/access-control.ts";
 import { issueWaiver, listProjectWaivers } from "../../../../../../../db/lib/compliance.ts";
@@ -50,7 +51,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
   const ctx = auth.auth;
-  if (ctx.role === "viewer") return forbidden("role_required", "Waiver requests require the analyst role or higher.");
+  if (ctx.role === "viewer")
+    return withRouteRefusalAudit(auth.auth, { code: "role_required", detail: "analyst_role_required" }, () =>
+      forbidden("role_required", "Waiver requests require the analyst role or higher."),
+    );
   const locale = await resolveRequestLocale(request, ctx, { db: getDb() });
   const { id } = await params;
   if (!visibleProject(ctx, id)) return notFound();

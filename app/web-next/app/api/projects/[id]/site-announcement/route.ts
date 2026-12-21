@@ -18,6 +18,7 @@ import { authenticate, requireBusinessActor } from "../../../../../lib/auth.ts";
 import { badRequest, notFound, ok } from "../../../../../lib/envelope.ts";
 import { visibleProject } from "../../../../../lib/project-visibility.ts";
 import { route } from "../../../../../lib/route.ts";
+import { resolveClientIdentity } from "../../../../../lib/client-identity.ts";
 
 export const GET = route(async (request: Request, { params }: { params: Promise<{ id: string }> }) => {
   const auth = authenticate(request);
@@ -74,6 +75,7 @@ export const POST = route(async (request: Request, { params }: { params: Promise
       siteId: body.site_id,
       recordedBy: ctx.userId,
       now: new Date().toISOString(),
+      ip: resolveClientIdentity(request).ip,
     });
     return ok(row, 201);
   } catch (e) {

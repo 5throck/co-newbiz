@@ -55,6 +55,11 @@ const SSOT_EXTRA_KEYS = [
   "CO_NEWBIZ_PUBLIC_ORIGIN",
   "CO_NEWBIZ_OAUTH_REDIRECT_HOST_ALLOWLIST",
   "CO_NEWBIZ_AUDIT_IP_HMAC_KEY",
+  // ADR-0239 / design 2026-12-22-audit-followups-design §4: optional HMAC
+  // protection for the tamper-evident audit_log hash chain.
+  "CO_NEWBIZ_AUDIT_CHAIN_HMAC_KEY",
+  "CO_NEWBIZ_AUDIT_CHAIN_HMAC_KEY_ID",
+  "CO_NEWBIZ_AUDIT_CHAIN_HMAC_KEYS",
   "CO_NEWBIZ_TRUST_PROXY_HEADERS",
   // T-20261208-007 item 1: second half of edge trust. A Transform Rule at the
   // Cloudflare edge injects X-Co-Newbiz-Edge; CF-Connecting-IP is honoured only

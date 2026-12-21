@@ -5,6 +5,7 @@
 // INVALID_ISO_CODE otherwise. Success is audit-logged COMPANY_JURISDICTION_UPDATED.
 import { getDb } from "../../../../../../db/client.ts";
 import { appendAudit } from "../../../../../../db/lib/access-control.ts";
+import { withRouteRefusalAudit } from "../../../../lib/auth-refusal-audit.ts";
 import { authenticate } from "../../../../lib/auth.ts";
 import { fail, ok } from "../../../../lib/envelope.ts";
 import {
@@ -18,7 +19,9 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ co
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
   if (auth.auth.role === "viewer") {
-    return fail(403, "FORBIDDEN", "This action requires the analyst or admin role.");
+    return withRouteRefusalAudit(auth.auth, { code: "role_required", detail: "analyst_role_required" }, () =>
+      fail(403, "FORBIDDEN", "This action requires the analyst or admin role."),
+    );
   }
   const { companyId } = await params;
   const db = getDb();
