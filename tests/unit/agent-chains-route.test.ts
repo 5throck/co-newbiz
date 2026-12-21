@@ -3,9 +3,7 @@
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
-import { join } from "node:path";
 
-const PROJECT_ROOT = join(import.meta.dirname, "../..");
 const TEST_DB_PATH = testDataPath("test-agent-chains-route.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 process.env.CO_NEWBIZ_QUEUE_NO_SPAWN = "1";
@@ -123,6 +121,10 @@ describe("POST /api/agents/query chain locale", () => {
     const logged = db.query("SELECT detail_json FROM llm_call_log").all() as Array<{ detail_json: string | null }>;
     const chainRows = logged.filter((r) => (r.detail_json ?? "").includes('"outputLocale":"en"'));
     expect(chainRows.length).toBeGreaterThanOrEqual(4);
+    const scopedRows = db
+      .query("SELECT COUNT(*) AS n FROM llm_call_log WHERE context_type = 'opportunity' AND context_id = ?")
+      .get(opportunityId) as { n: number };
+    expect(scopedRows.n).toBeGreaterThanOrEqual(4);
   });
 
   test("explicit body locale wins over Accept-Language and reverts chain prose to Korean", async () => {

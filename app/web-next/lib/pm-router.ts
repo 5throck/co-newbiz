@@ -10,6 +10,9 @@ import { AGENT_REGISTRY, AGENT_KEYS } from "./agent-registry.generated.ts";
 import { PM_CATALOG, type PmCatalogEntry } from "./pm-catalog.generated.ts";
 import { renderPrompt, type PromptKey } from "./prompts.ts";
 import { defaultLocale, type Locale } from "../i18n/config.ts";
+import routerKeywords from "./agent-context/router-keywords.json";
+
+export type AgentDomain = "knowledge" | "stage" | "flows" | "deal";
 
 export interface PmDecision {
   mode: "single" | "chain";
@@ -22,12 +25,15 @@ export interface PmDecision {
   /** 분류 근거 — 라우터는 "rules" | "llm"만 생산하고, "catalog"은 단계 산출물
    * provenance용으로 후속 로우가 표면화한다 (ADR-0183 D2). */
   classifiedBy: ClassifiedBy;
+  /** Workspace domain for the full-domain /agents screen (ADR-0239). */
+  domain?: AgentDomain;
 }
 
 interface RouteContext {
   opportunityId?: string;
   projectId?: string;
   industryName?: string;
+  scopeKind?: "global" | "opportunity" | "project";
 }
 
 /** 카탈로그에서 유도한 라우팅 허용 목록 — 프롬프트를 보유한 에이전트(동적 항목 제외).
@@ -62,7 +68,74 @@ function classifyByRules(query: string, ctx: RouteContext): PmDecision {
       chain: "opportunity_evaluation",
       task: "기회 종합 평가 체인 (요인→매력도→적합성→종합)",
       classifiedBy: "rules",
+      domain: "deal",
     };
+  }
+  // Full-domain workspace rules (design 2026-12-21-agents-full-domain-workspace §2.4):
+  // global knowledge / flow-console / stage questions before deal-specific fallbacks.
+  const hasKeyword = (key: keyof typeof routerKeywords): boolean =>
+    routerKeywords[key].some((word) => q.includes(word.toLowerCase()));
+  if (!hasOpp && !ctx.projectId) {
+    if (hasKeyword("glossary")) {
+      return {
+        mode: "single",
+        agentKey: "glossary-curator",
+        task: "Glossary term explanation",
+        classifiedBy: "rules",
+        domain: "knowledge",
+      };
+    }
+    if (hasKeyword("flows")) {
+      return {
+        mode: "single",
+        agentKey: "platform-lead",
+        task: "Flow console and activity guide",
+        classifiedBy: "rules",
+        domain: "flows",
+      };
+    }
+    if (hasKeyword("strategy")) {
+      return {
+        mode: "single",
+        agentKey: catalogAgent(null, "market-intelligence-agent"),
+        task: "R&BD strategy view",
+        classifiedBy: "rules",
+        domain: "knowledge",
+      };
+    }
+    if (hasKeyword("docs")) {
+      return {
+        mode: "single",
+        agentKey: catalogAgent("opportunity.gate_brief", "process-governance-manager"),
+        task: "Documentation and governance guide",
+        classifiedBy: "rules",
+        domain: "knowledge",
+      };
+    }
+    if (hasKeyword("wiki")) {
+      return {
+        mode: "single",
+        agentKey: "docs-writer",
+        task: "User guide navigation",
+        classifiedBy: "rules",
+        domain: "knowledge",
+      };
+    }
+    const stageMatch = query.match(/\bS(1[0-2]|[1-9])\b/i);
+    if (stageMatch) {
+      const stageId = `S${stageMatch[1]}`;
+      const stageAgents = Object.values(PM_CATALOG)
+        .filter((e) => e.stageId === stageId && e.agentKey)
+        .map((e) => e.agentKey as string)
+        .sort();
+      return {
+        mode: "single",
+        agentKey: stageAgents[0] ?? catalogAgent("opportunity.gate_brief", "risk-officer"),
+        task: `${stageId} stage guide`,
+        classifiedBy: "rules",
+        domain: "stage",
+      };
+    }
   }
   if (/마력도|매력도|attractiveness/.test(q)) {
     return {
@@ -70,6 +143,7 @@ function classifyByRules(query: string, ctx: RouteContext): PmDecision {
       agentKey: catalogAgent("s3.attractiveness_recommendation", "risk-officer"),
       task: "매력도 평가 초안",
       classifiedBy: "rules",
+      domain: "deal",
     };
   }
   if (/(시너지|적합성|synergy|fit)/.test(q)) {
@@ -78,6 +152,7 @@ function classifyByRules(query: string, ctx: RouteContext): PmDecision {
       agentKey: catalogAgent("s3.synergy_ic", "risk-officer"),
       task: "시너지·적합성 관점 분석",
       classifiedBy: "rules",
+      domain: "deal",
     };
   }
   if (/(시장|규모|산업|cagr|market)/.test(q)) {
@@ -86,6 +161,7 @@ function classifyByRules(query: string, ctx: RouteContext): PmDecision {
       agentKey: catalogAgent("s1.sizing_ask_json", "market-intelligence-agent"),
       task: "시장·산업 관점 분석",
       classifiedBy: "rules",
+      domain: "deal",
     };
   }
   if (/(인허가|규제|법|permit|legal|regulat)/.test(q)) {
@@ -94,6 +170,7 @@ function classifyByRules(query: string, ctx: RouteContext): PmDecision {
       agentKey: catalogAgent("s10.site_regulatory_draft", "legal-counsel"),
       task: "법무·규제 관점 분석",
       classifiedBy: "rules",
+      domain: "deal",
     };
   }
   if (/(인증|certif)/.test(q)) {
@@ -102,6 +179,7 @@ function classifyByRules(query: string, ctx: RouteContext): PmDecision {
       agentKey: catalogAgent(null, "certification-agent"),
       task: "인증 관점 분석",
       classifiedBy: "rules",
+      domain: "deal",
     };
   }
   if (/(재무|밸류에이션|valuation|irr|wacc|dcf)/.test(q)) {
@@ -110,6 +188,7 @@ function classifyByRules(query: string, ctx: RouteContext): PmDecision {
       agentKey: catalogAgent("s8.business_case_adoption", "valuation-agent"),
       task: "재무·밸류에이션 관점 분석",
       classifiedBy: "rules",
+      domain: "deal",
     };
   }
   if (/(인수|m&a|deal|구조|jv)/.test(q)) {
@@ -118,6 +197,7 @@ function classifyByRules(query: string, ctx: RouteContext): PmDecision {
       agentKey: catalogAgent("s7.screening_draft", "brownfield-agent"),
       task: "인수·딜 구조 관점 분석",
       classifiedBy: "rules",
+      domain: "deal",
     };
   }
   if (/(신규|자체 진출|greenfield)/.test(q)) {
@@ -126,6 +206,7 @@ function classifyByRules(query: string, ctx: RouteContext): PmDecision {
       agentKey: catalogAgent("s5.greenfield_recommendation", "greenfield-agent"),
       task: "자체 진출 관점 분석",
       classifiedBy: "rules",
+      domain: "deal",
     };
   }
   // 기본: 리스크 관점 재검증 (risk-officer가 이 플랫폼의 기본 검토 시선).
@@ -177,10 +258,17 @@ export async function routeTask(
           chain: "opportunity_evaluation",
           task: parsed.task ?? decision.task,
           classifiedBy: "llm",
+          domain: "deal",
         };
       }
       if (parsed.mode === "single" && parsed.agentKey && AGENT_REGISTRY.some((a) => a.key === parsed.agentKey)) {
-        return { mode: "single", agentKey: parsed.agentKey, task: parsed.task ?? decision.task, classifiedBy: "llm" };
+        return {
+          mode: "single",
+          agentKey: parsed.agentKey,
+          task: parsed.task ?? decision.task,
+          classifiedBy: "llm",
+          domain: decision.domain ?? "deal",
+        };
       }
     } catch {
       /* 규칙 판정 사용 */
