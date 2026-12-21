@@ -22,8 +22,8 @@ review_status: draft
 
 | Term | Meaning (one line) |
 |---|---|
-| Investment Vehicle | The entity and channel through which the investment is made (direct investment, SPC, holding company, joint venture, and so on). Decided in S10 |
-| Establishment Entity Form | The form of the entity that will hold the business when a Green Field is newly established. The term used in S10 in place of Investment Vehicle for a Green Field |
+| Investing entity | The entity and channel through which the investment is made (direct investment, SPC, holding company, joint venture, and so on). Decided in S10 |
+| Established entity form | The form of the entity that will hold the business when a Green Field is newly established. The term used in S10 in place of Investing entity for a Green Field |
 | New Business | The business this system reviews (both Green Field and Brown Field). Not registered in the glossary |
 | Workforce and Organization Plan | One item in the due-diligence scope (people and organization plan). Not registered in the glossary |
 | Entity Investment Committee | Investment approval review at the level of an individual affiliate. A condition precedent to the group review |

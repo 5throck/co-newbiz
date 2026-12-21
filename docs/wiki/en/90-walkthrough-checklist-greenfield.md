@@ -73,7 +73,7 @@ review_status: draft
 
 ## 6. Investment structure S10 ([32-common-s10-pre-ic](32-common-s10-pre-ic.md), [43-greenfield-s10-execution-baseline](43-greenfield-s10-execution-baseline.md))
 
-- [ ] I confirmed that the large heading is `S10 Investment structure design` and the subtitle is `Establishment structure — Establishment Entity Form · …`.
+- [ ] I confirmed that the large heading is `S10 Investment structure design` and the subtitle is `Establishment structure — Established entity form · …`.
 - [ ] I read the four axes of the `Investment structure hypothesis` (tax savings, liability isolation, financial leverage, exit) and the `Four-axis review complete` marker.
 - [ ] I checked the `Capex execution stage` tab and the `Financing plan` (the totals of sources and uses).
 - [ ] I confirmed that a person confirms the execution baseline.

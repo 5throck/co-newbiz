@@ -63,7 +63,7 @@ Because each S6 AI evaluation goes into a queue one candidate at a time, and thr
 Because accountability has to stay with a person, and when AI reviews AI they share the same blind spots. Agents and tokens are rejected by the server ([81-troubleshooting](81-troubleshooting.md)).
 
 **Q. Why does `Three-stage review` have no "Passed" mark?**
-Because it is shown divided into `Verified`, `Could not verify`, and `Judgment needed`. It shows even what the AI could not verify, so that silence is not read as approval.
+Because it is shown divided into `Verified`, `Could not verify`, and `Judgement needed`. It shows even what the AI could not verify, so that silence is not read as approval.
 
 **Q. Why does the Overall Grade never come out Green?**
 Data confidence sets the cap. For example, if confidence is B, the Overall Grade is at most Amber. If all six dimensions are not evaluated, an Overall Grade cannot be produced at all.
@@ -74,7 +74,7 @@ Data confidence sets the cap. For example, if confidence is B, the Overall Grade
 All screenshots in this guide were taken with demo data. Screen text and button names are the same; the values differ.
 
 **Q. If I only want to read, can I accidentally leave a record?**
-Do not press buttons that leave a record, such as `Save`, `Decision`, `Delete`, `Reanalyze`, and `Create link`, while you are only reading. In a tour, read the screen and skip the button steps like these. Note, however, that opening a stage screen can leave a `Three-stage review` record on the server.
+Do not press buttons that leave a record, such as `Save`, `Decision`, `Delete`, `Re-analyze`, and `Create link`, while you are only reading. In a tour, read the screen and skip the button steps like these. Note, however, that opening a stage screen can leave a `Three-stage review` record on the server.
 
 **Q. Are `N/A`, `—`, and `Insufficient evidence` errors?**
 Usually they mean the data is not there yet. Entering or syncing the relevant data fills them in.
@@ -109,7 +109,7 @@ Meetings held before interactive became the default stay in the old format. Rewr
 A GO is a record that a person has read and takes responsibility for the Kill Criteria, Overall Grade, and unfinished required items at that point. When you read `State of this gate` and write a reason for each item that is flagged, that state and the reasons are saved together with the decision. HOLD and KILL do not need this confirmation. For the detailed flow, see [33-common-s11-ic-and-execution](33-common-s11-ic-and-execution.md).
 
 **Q. What changes if I make a decision different from the AI recommendation?**
-A field appears: `Why is your decision different from the AI recommendation (…)?` If the GO differs from the AI recommendation, this field is required; for HOLD and KILL it is optional. The reason you write is kept in the decision history.
+A field appears: `Why does your decision differ from the AI recommendation ({ai})?` If the GO differs from the AI recommendation, this field is required; for HOLD and KILL it is optional. The reason you write is kept in the decision history.
 
 **Q. I recorded an Entity or Group Investment Committee GO, so why does it say it has no effect?**
 A reviewer other than the person who recorded the GO must confirm it as `Second review of this GO` before it takes effect. Until then it shows `Waiting for a second reviewer`. The person who will confirm must get that committee's reviewer permission from an administrator ([70-admin-screen-guide](70-admin-screen-guide.md)).

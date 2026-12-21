@@ -121,7 +121,7 @@ review_status: draft
 ### 0. 開始と画面に慣れる
 
 - [01 はじめに](01-getting-started.md)、[02 役割と権限](02-roles-and-permissions.md)、[03 用語集リンク](03-glossary-links.md)、[04 役割別スタートページ](04-role-quickstart.md)
-- [12 共通画面の見て回り](12-common-screen-tour.md):ボード、決定待ち受信箱、連携アプリ、用語集
+- [12 共通画面の見て回り](12-common-screen-tour.md):ボード、未処理の決定、連携アプリ、用語集
 
 ### 1. 共通ステップ(S1~S4)
 

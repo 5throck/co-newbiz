@@ -35,7 +35,7 @@ review_status: draft
 
 ## Why this stage
 
-S3 answers the third question, "Should we do this?" It works like a jigsaw puzzle: you match the pieces the market demands (the S1 and S2 results) with the pieces we hold (the group and affiliate profile). You cannot start the analysis without a profile, so this stage opens right after S2, together with the profile check. The synergy value is first recorded as a recommendation, and it shows as `Confirmed` in S2 and S4 only after the project lead confirms it. This boundary between recommendation and confirmation keeps AI values and human judgment from mixing on screen. The steps below cover the flow from checking the profile to confirmation.
+S3 answers the third question, "Should we do this?" It works like a jigsaw puzzle: you match the pieces the market demands (the S1 and S2 results) with the pieces we hold (the group and affiliate profile). You cannot start the analysis without a profile, so this stage opens right after S2, together with the profile check. The synergy value is first recorded as a recommendation, and it shows as `Confirmed` in S2 and S4 only after the project lead confirms it. This boundary between recommendation and confirmation keeps AI values and human judgement from mixing on screen. The steps below cover the flow from checking the profile to confirmation.
 
 | Input | Source |
 |---|---|
@@ -57,7 +57,7 @@ S3 answers the third question, "Should we do this?" It works like a jigsaw puzzl
 5. Open a completed analysis and read the priority synergy areas and the evidence. When you link an opportunity and complete the analysis, a `synergy_score` recommendation is recorded on that opportunity.
 6. A person confirms the synergy value. It shows as `Confirmed` in S2 and S4 only after the project lead confirms it.
 7. To move the opportunity to `Shortlisted`, confirm the synergy score on the `Decision-making` tab, write the rationale, and click **Select this opportunity**. This button requires analyst permission, and the opportunity must already be in `Assessed` status in S2. Confirming the score alone does not change the opportunity to `Shortlisted`.
-8. On the score breakdown tab, read the `Required capability fit` factor. This factor is calculated when the analysis runs. If the required capabilities were judged after the analysis, the factor is not reflected, so a notice appears with a **Recalculate with the current framework** button. Clicking it adds a new version, and if the score changes, any confirmation a person already made becomes invalid and must be redone.
+8. On the score breakdown tab, read the `Required capability coverage` factor. This factor is calculated when the analysis runs. If the required capabilities were judged after the analysis, the factor is not reflected, so a notice appears with a **Recalculate with the current framework** button. Clicking it adds a new version, and if the score changes, any confirmation a person already made becomes invalid and must be redone.
 
 ![Our company (subsidiary) profile](images/s3-02-our-company.png)
 *`Group/affiliate profile`. The demo has no registered group, so only `+ Register group` appears.*

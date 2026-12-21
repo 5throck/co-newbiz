@@ -36,10 +36,10 @@ review_status: draft
 
 | Location | Name | What it does |
 |---|---|---|
-| Left menu `Work` | `Decision inbox`, `Deal board`, `Archives` | What you need to decide, all deals in progress, finished deals |
-| Left menu `Analysis & reference` | `Benchmarking cases`, `Document hub`, `Glossary`, `R&BD strategy` | Reference material |
+| Left menu `Work` | `Pending decisions`, `Deal board`, `Archives` | What you need to decide, all deals in progress, finished deals |
+| Left menu `Analysis & reference` | `Benchmarks`, `Document hub`, `Glossary`, `R&BD strategy` | Reference material |
 | Left menu `Settings` | `Connected apps` | AI app and token connections |
-| Top right | `Display language`, `Dark mode`, `Notifications 0`, `Change password`, `Log out` | Screen language, screen color, notifications, your account |
+| Top right | `Display language`, `Dark mode`, `Notifications 0`, `Change password`, `Sign out` | Screen language, screen color, notifications, your account |
 | Bottom-left text | "This is a decision-support tool. Gate approvals and investment decisions are recorded by people." | The promise of this system |
 
 `Display language` has two word buttons side by side, `한국어` and `English`, and only the language you are currently using appears pressed. If you press the other one, the screen is redrawn in the chosen language with the address and screen position unchanged. The chosen language is saved in your browser and kept the next time you connect. Date, number, and amount formats on screen also follow the conventions of the chosen language. Text that has not been translated yet appears in Korean.
@@ -87,7 +87,7 @@ When you go into a deal, `Current deal overview` is added to the left menu and a
 
 This screen gathers the items you need to decide in one place.
 
-1. Open `Decision inbox` (`/inbox`) in the left menu.
+1. Open `Pending decisions` (`/inbox`) in the left menu.
 2. Pick a type with the chips at the top (`All`, `Gate decision proposal`, `Decision proposal`, `Gate HOLD`, `Closure/transition precondition`, `Notifications`) and pick a deal with the `Review/deal` list.
 3. Press an item to go to its screen. This screen is view-only; decisions are recorded only on each item's human-only screen.
 4. If it is empty, you see "No decisions are waiting. There is nothing to handle right now."
@@ -154,6 +154,6 @@ For a hosted AI app, enter the connector address from `Connect an app` above (`h
 
 ## Check yourself
 
-Open `Decision inbox`, name the six chips, and find `Investing entity` in `Glossary` and read its meaning (read-only).
+Open `Pending decisions`, name the six chips, and find `Investing entity` in `Glossary` and read its meaning (read-only).
 
 Previous: [04-role-quickstart](04-role-quickstart.md) | Next: [20-common-s1-market-analysis](20-common-s1-market-analysis.md)
