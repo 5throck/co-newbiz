@@ -1,4 +1,5 @@
 // 파트너 후보 수정/삭제 — project-scoped (partner must belong to the deal).
+import { withRouteRefusalAudit } from "../../../../../../lib/auth-refusal-audit.ts";
 import { getDb } from "../../../../../../../../db/client.ts";
 import { appendAudit } from "../../../../../../../../db/lib/access-control.ts";
 import { authenticate } from "../../../../../../lib/auth.ts";
@@ -14,7 +15,9 @@ export const PUT = route(
     if (!auth.ok) return auth.response;
     const ctx = auth.auth;
     if (ctx.role === "viewer")
-      return forbidden("role_required", "Updating partner candidates requires the analyst role or higher.");
+      return withRouteRefusalAudit(auth.auth, { code: "role_required", detail: "analyst_role_required" }, () =>
+        forbidden("role_required", "Updating partner candidates requires the analyst role or higher."),
+      );
     const { id, partnerId } = await params;
     if (!visibleProject(ctx, id)) return notFound();
     const db = getDb();
@@ -79,7 +82,9 @@ export const DELETE = route(
     if (!auth.ok) return auth.response;
     const ctx = auth.auth;
     if (ctx.role === "viewer")
-      return forbidden("role_required", "Deleting partner candidates requires the analyst role or higher.");
+      return withRouteRefusalAudit(auth.auth, { code: "role_required", detail: "analyst_role_required" }, () =>
+        forbidden("role_required", "Deleting partner candidates requires the analyst role or higher."),
+      );
     const { id, partnerId } = await params;
     if (!visibleProject(ctx, id)) return notFound();
     const db = getDb();

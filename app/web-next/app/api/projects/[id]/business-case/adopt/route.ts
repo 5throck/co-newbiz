@@ -4,6 +4,7 @@
 // This endpoint is the ONLY writer of the s8_case_adopt adoption marker —
 // the generation engine never writes it (regression:
 // tests/unit/business-case.test.ts). Analyst+; deny-by-default visibility.
+import { withRouteRefusalAudit } from "../../../../../../lib/auth-refusal-audit.ts";
 import { getDb } from "../../../../../../../../db/client.ts";
 import { reconfirmBlock } from "../../../../../../lib/reconfirm.ts";
 import { authenticate } from "../../../../../../lib/auth.ts";
@@ -23,9 +24,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!auth.ok) return auth.response;
   const ctx = auth.auth;
   if (ctx.role === "viewer")
-    return forbidden(
-      "role_required",
-      "Business-case adoption requires the analyst role or higher — adoption is a human judgement.",
+    return withRouteRefusalAudit(auth.auth, { code: "role_required", detail: "analyst_role_required" }, () =>
+      forbidden(
+        "role_required",
+        "Business-case adoption requires the analyst role or higher — adoption is a human judgement.",
+      ),
     );
   const { id } = await params;
   if (!visibleProject(ctx, id)) return notFound();

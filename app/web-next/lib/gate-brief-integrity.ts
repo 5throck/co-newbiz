@@ -28,11 +28,13 @@ export interface BriefKillEvaluation {
  */
 export function briefKillEvaluation(
   db: Database,
-  input: { entityType: SnapshotEntity; entityId: string; gate: string; actor: string },
+  input: { entityType: SnapshotEntity; entityId: string; gate: string; actor: string; ip?: string | null },
 ): BriefKillEvaluation | null {
   if (gateIntegrityMode("snapshot_ack") === "off" && gateIntegrityMode("kill_binding") === "off") return null;
   try {
-    const built = db.transaction(() => buildGateSnapshot({ ...input, event: "brief", briefId: null, db }))();
+    const built = db.transaction(() =>
+      buildGateSnapshot({ ...input, ip: input.ip ?? null, event: "brief", briefId: null, db }),
+    )();
     return { kill: built.snapshot.kill, evalRunId: built.evalRunId };
   } catch (e) {
     console.error(

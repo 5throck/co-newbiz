@@ -3,6 +3,7 @@
 // at the MCP port AND 403 human_only here for bearer / OAuth / agent callers
 // (assigning a person is an accountability act). analyst+; the assignee must be
 // an active member of the project. Allowed on a done step.
+import { withRouteRefusalAudit } from "../../../../../../lib/auth-refusal-audit.ts";
 import { authenticate, callPathOf, humanOnlyDenied } from "../../../../../../lib/auth.ts";
 import { assignEstablishmentStep, establishmentProgress } from "../../../../../../lib/establishment.ts";
 import { establishmentErrorResponse } from "../../../../../../lib/establishment-http.ts";
@@ -16,7 +17,9 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
   const denied = humanOnlyDenied(ctx, "설립 실행 담당자 지정은 사람만 할 수 있습니다 (boundary #2).");
   if (denied) return denied;
   if (ctx.role === "viewer")
-    return forbidden("role_required", "Assigning the establishment owner requires the analyst role or higher.");
+    return withRouteRefusalAudit(auth.auth, { code: "role_required", detail: "analyst_role_required" }, () =>
+      forbidden("role_required", "Assigning the establishment owner requires the analyst role or higher."),
+    );
   const { id } = await params;
   if (!visibleProject(ctx, id)) return notFound();
   const body = (await request.json().catch(() => null)) as {

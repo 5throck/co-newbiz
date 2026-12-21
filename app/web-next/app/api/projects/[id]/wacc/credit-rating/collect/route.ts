@@ -13,6 +13,7 @@
 // wacc_credit_rating.collect_requested, actor = the calling user (ADR-0012). Errors: 400 no_subject_company /
 // no_dart_corp_code, 409 already_running, 503 dart_api_key_missing. A failure inside the run lands on the run
 // (status "failed"), not an HTTP error.
+import { withRouteRefusalAudit } from "../../../../../../../lib/auth-refusal-audit.ts";
 import { getDb } from "../../../../../../../../../db/client.ts";
 import { appendAudit } from "../../../../../../../../../db/lib/access-control.ts";
 import { listProjectAnalysisTargets } from "../../../../../../../../../db/lib/wacc.ts";
@@ -36,7 +37,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
   if (auth.auth.role === "viewer") {
-    return forbidden("role_required", "Collecting credit ratings requires the analyst role or higher.");
+    return withRouteRefusalAudit(auth.auth, { code: "role_required", detail: "analyst_role_required" }, () =>
+      forbidden("role_required", "Collecting credit ratings requires the analyst role or higher."),
+    );
   }
   const { id } = await params;
   if (!visibleProject(auth.auth, id)) return notFound();

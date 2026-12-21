@@ -12,6 +12,7 @@
 // Deny-by-default: getProjectIfVisible via visibleProject — non-members get
 // 404 (FR-SEC-01); admins are excluded by role separation.
 import { previewGateSnapshot } from "../../../../../lib/gate-snapshot.ts";
+import { resolveClientIdentity } from "../../../../../lib/client-identity.ts";
 import { reconfirmNotice } from "../../../../../lib/reconfirm.ts";
 import { waccStatusView } from "../../../../../lib/wacc-status.ts";
 import { getDb } from "../../../../../../../db/client.ts";
@@ -192,6 +193,7 @@ export const GET = route(async (request: Request, { params }: { params: Promise<
       gate: icGate,
       actor: auth.auth.userId,
       db,
+      ip: resolveClientIdentity(request).ip,
     });
     const pick = (c: (typeof snapshot.kill.carried_in)[number]) => ({
       key: c.key,

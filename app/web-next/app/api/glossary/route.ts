@@ -1,4 +1,5 @@
 // Port of app/server/glossary.ts GET /api/glossary + admin registration POST
+import { withRouteRefusalAudit } from "../../../lib/auth-refusal-audit.ts";
 import { appendAudit } from "../../../../../db/lib/access-control.ts";
 import { getDb } from "../../../../../db/client.ts";
 import { authenticate } from "../../../lib/auth.ts";
@@ -292,7 +293,9 @@ export async function POST(request: Request) {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
   if (auth.auth.role !== "admin") {
-    return forbidden("role_required", "Glossary registration is an admin operation (glossary-curator review applies).");
+    return withRouteRefusalAudit(auth.auth, { code: "role_required", detail: "admin_role_required" }, () =>
+      forbidden("role_required", "Glossary registration is an admin operation (glossary-curator review applies)."),
+    );
   }
   if (isGlossaryWriteBlocked()) {
     return forbidden(

@@ -9,6 +9,7 @@
 // propose it (propose_approval). A rationale is required, the target must be
 // shortlisted on the source opportunity, the call is idempotent on
 // (project, target) and writes an audit entry on first open.
+import { withRouteRefusalAudit } from "../../../../../../lib/auth-refusal-audit.ts";
 import { AGENT_KEYS } from "../../../../../../lib/agent-registry.generated.ts";
 import { authenticate, requireBusinessActor } from "../../../../../../lib/auth.ts";
 import { DdTargetError, openDdTarget } from "../../../../../../lib/dd-target.ts";
@@ -22,13 +23,17 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   if (!auth.ok) return auth.response;
   const ctx = auth.auth;
   if (ctx.via !== "cookie") {
-    return forbidden(
-      "session_required",
-      "Target DD can be opened only from a logged-in human web session — agents/tokens may only propose via propose_approval.",
+    return withRouteRefusalAudit(auth.auth, { code: "session_required", detail: "cookie_session_required" }, () =>
+      forbidden(
+        "session_required",
+        "Target DD can be opened only from a logged-in human web session — agents/tokens may only propose via propose_approval.",
+      ),
     );
   }
   if (AGENT_KEYS.has(ctx.userId)) {
-    return forbidden("agent_forbidden", "Agent identities cannot open target DD (boundaries #1/#2).");
+    return withRouteRefusalAudit(auth.auth, { code: "agent_forbidden", detail: "agent_identity_forbidden" }, () =>
+      forbidden("agent_forbidden", "Agent identities cannot open target DD (boundaries #1/#2)."),
+    );
   }
   const denied = requireBusinessActor(ctx, "write", {
     viewerMessage: "Opening per-target DD requires the analyst role or higher.",

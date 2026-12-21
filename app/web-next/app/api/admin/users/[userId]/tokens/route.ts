@@ -5,6 +5,7 @@
 // RAW body.scopes and no scope validation, and the whole handler is removed
 // with that hole (no separate scope validation needed). db/lib/api-tokens.ts
 // validation is untouched, so existing tokens stay valid until expiry.
+import { withRouteRefusalAudit } from "../../../../../../lib/auth-refusal-audit.ts";
 import { getDb } from "../../../../../../../../db/client.ts";
 import { listApiTokens, revokeApiToken } from "../../../../../../../../db/lib/api-tokens.ts";
 import { appendAudit } from "../../../../../../../../db/lib/access-control.ts";
@@ -46,7 +47,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ use
   const db = getDb();
   const now = new Date().toISOString();
   appendAudit(db, { actor: guard.ctx.userId, action: "api_token_admin_issue_denied", target: targetUser, now });
-  return forbidden("role_forbidden", "Administrators cannot issue API tokens on behalf of users.");
+  return withRouteRefusalAudit(guard.ctx, { code: "role_forbidden", detail: "admin_business_separation" }, () =>
+    forbidden("role_forbidden", "Administrators cannot issue API tokens on behalf of users."),
+  );
 }
 
 export async function DELETE(request: Request, { params }: { params: Promise<{ userId: string }> }) {

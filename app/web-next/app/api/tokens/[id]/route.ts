@@ -2,6 +2,7 @@
 // indistinguishable from one that does not exist). Human web session only:
 // a bearer token cannot revoke sibling tokens
 // (docs/designs/2026-10-11-self-service-api-tokens-design.md §4.1.1).
+import { withRouteRefusalAudit } from "../../../../lib/auth-refusal-audit.ts";
 import { getDb } from "../../../../../../db/client.ts";
 import { revokeApiToken } from "../../../../../../db/lib/api-tokens.ts";
 import { authenticate, type AuthContext } from "../../../../lib/auth.ts";
@@ -14,9 +15,11 @@ function sessionGate(request: Request): { ok: true; auth: AuthContext } | { ok: 
   if ((request.headers.get("authorization") ?? "").toLowerCase().startsWith("bearer ")) {
     return {
       ok: false,
-      response: forbidden(
-        "session_required",
-        "Personal API tokens are issued and revoked from your own web session; bearer tokens cannot authorize this action.",
+      response: withRouteRefusalAudit(request, { code: "session_required", detail: "cookie_session_required" }, () =>
+        forbidden(
+          "session_required",
+          "Personal API tokens are issued and revoked from your own web session; bearer tokens cannot authorize this action.",
+        ),
       ),
     };
   }
@@ -25,9 +28,11 @@ function sessionGate(request: Request): { ok: true; auth: AuthContext } | { ok: 
   if (auth.auth.via !== "cookie") {
     return {
       ok: false,
-      response: forbidden(
-        "session_required",
-        "Personal API tokens are issued and revoked from your own web session; bearer tokens cannot authorize this action.",
+      response: withRouteRefusalAudit(auth.auth, { code: "session_required", detail: "cookie_session_required" }, () =>
+        forbidden(
+          "session_required",
+          "Personal API tokens are issued and revoked from your own web session; bearer tokens cannot authorize this action.",
+        ),
       ),
     };
   }

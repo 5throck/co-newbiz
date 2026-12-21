@@ -1312,7 +1312,7 @@ function finiteOrNull(v: unknown, field: string): { ok: true; value: number | nu
  * only when the project has no analysis run at all.
  */
 export function recordGreenfieldScorecardFromRequest(
-  input: { projectId: string; body: unknown; actor: string; now?: string },
+  input: { projectId: string; body: unknown; actor: string; now?: string; ip?: string | null },
   db: Database = getDb(),
 ): ScorecardResult {
   if (AGENT_KEYS.has(input.actor))
@@ -1450,6 +1450,7 @@ export function recordGreenfieldScorecardFromRequest(
         now,
         rows,
         note: note || null,
+        ip: input.ip ?? null,
       },
       db,
     );

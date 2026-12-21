@@ -3,6 +3,7 @@
 // kickoff (recorded_by = the session user, analyst+; agents have no accounts
 // and cannot call this — boundary #1/#2). Append-only: a new POST supersedes
 // the previous record, history stays in process_run.
+import { withMappedRouteRefusalAudit, withRouteRefusalAudit } from "../../../../../../lib/auth-refusal-audit.ts";
 import { getDb } from "../../../../../../../../db/client.ts";
 import { appendAudit } from "../../../../../../../../db/lib/access-control.ts";
 import { authenticate } from "../../../../../../lib/auth.ts";
@@ -34,7 +35,9 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   if (!auth.ok) return auth.response;
   const ctx = auth.auth;
   if (ctx.role === "viewer")
-    return forbidden("role_required", "Recording the PMI kickoff requires the analyst role or higher.");
+    return withRouteRefusalAudit(auth.auth, { code: "role_required", detail: "analyst_role_required" }, () =>
+      forbidden("role_required", "Recording the PMI kickoff requires the analyst role or higher."),
+    );
   const { id } = await params;
   if (!visibleProject(ctx, id)) return notFound();
   const a = applicability(id);
@@ -64,7 +67,7 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   } catch (err) {
     if (err instanceof PmiKickoffError) {
       return err.code === "agent_forbidden"
-        ? forbidden(err.code, err.message)
+        ? withMappedRouteRefusalAudit(auth.auth, err.code, () => forbidden(err.code, err.message))
         : badRequest("invalid_request", err.message);
     }
     throw err;

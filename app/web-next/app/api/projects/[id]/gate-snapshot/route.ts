@@ -7,6 +7,7 @@
 // and the result is cached per (project, gate, user, brief, input version).
 // Same visibleProject / information-wall check as the decision route; analyst role or higher (it exists to
 // support recording). The snapshot never contains data the caller could not already read on the project.
+import { withRouteRefusalAudit } from "../../../../../lib/auth-refusal-audit.ts";
 import { getDb } from "../../../../../../../db/client.ts";
 import { authenticate } from "../../../../../lib/auth.ts";
 import { badRequest, forbidden, notFound, ok } from "../../../../../lib/envelope.ts";
@@ -15,15 +16,18 @@ import { previewGateSnapshot } from "../../../../../lib/gate-snapshot.ts";
 import { gateLocalizationReadiness } from "../../../../../lib/localization/gate-readiness.ts";
 import { visibleProject } from "../../../../../lib/project-visibility.ts";
 import { route } from "../../../../../lib/route.ts";
+import { resolveClientIdentity } from "../../../../../lib/client-identity.ts";
 
 export const GET = route(async (request: Request, { params }: { params: Promise<{ id: string }> }) => {
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
   const ctx = auth.auth;
   if (ctx.role === "viewer")
-    return forbidden(
-      "role_required",
-      "The gate snapshot supports recording a decision and requires the analyst role or higher.",
+    return withRouteRefusalAudit(auth.auth, { code: "role_required", detail: "analyst_role_required" }, () =>
+      forbidden(
+        "role_required",
+        "The gate snapshot supports recording a decision and requires the analyst role or higher.",
+      ),
     );
   const { id } = await params;
   const url = new URL(request.url);
@@ -40,6 +44,7 @@ export const GET = route(async (request: Request, { params }: { params: Promise<
     actor: ctx.userId,
     briefId,
     db: getDb(),
+    ip: resolveClientIdentity(request).ip,
   });
   const localizationReadiness = gateLocalizationReadiness(getDb(), "project", id, gate);
   return ok({

@@ -2,6 +2,7 @@
 // Boundary #1: every review runs with the CALLING user's permissions and is
 // attributed to them (requested_by); no service account exists.
 import { authenticate, requireBusinessActor, type AuthContext } from "../auth.ts";
+import { withRouteRefusalAudit } from "../auth-refusal-audit.ts";
 import { badRequest, notFound, ok, forbidden } from "../envelope.ts";
 import { getDb } from "../../../../db/client.ts";
 import { visibleProject } from "../project-visibility.ts";
@@ -91,7 +92,11 @@ function authorize(
   const ctx = auth.auth;
   if (entityType === "project") {
     if (mode === "write" && ctx.role === "viewer")
-      return { response: forbidden("role_required", "AI review requests require the analyst role or higher.") };
+      return {
+        response: withRouteRefusalAudit(ctx, { code: "role_required", detail: "analyst_role_required" }, () =>
+          forbidden("role_required", "AI review requests require the analyst role or higher."),
+        ),
+      };
     if (!visibleProject(ctx, entityId, { includeClosed: true })) return { response: notFound() };
   } else {
     const denied = requireBusinessActor(ctx, mode, {

@@ -6,6 +6,7 @@
 // the ONLY writer of the s8_target_select process_run stage and finalizes
 // md_project.company_id (the rank-1 binding at promotion was provisional).
 // Analyst+; deny-by-default visibility. GET returns the latest record.
+import { withRouteRefusalAudit } from "../../../../../lib/auth-refusal-audit.ts";
 import { authenticate } from "../../../../../lib/auth.ts";
 import { visibleProject } from "../../../../../lib/project-visibility.ts";
 import { NotFoundError, latestTargetSelection, selectTarget } from "../../../../../lib/business-case.ts";
@@ -25,9 +26,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!auth.ok) return auth.response;
   const ctx = auth.auth;
   if (ctx.role === "viewer")
-    return forbidden(
-      "role_required",
-      "Target selection requires the analyst role or higher — selection is a human judgement.",
+    return withRouteRefusalAudit(auth.auth, { code: "role_required", detail: "analyst_role_required" }, () =>
+      forbidden(
+        "role_required",
+        "Target selection requires the analyst role or higher — selection is a human judgement.",
+      ),
     );
   const { id } = await params;
   if (!visibleProject(ctx, id)) return notFound();

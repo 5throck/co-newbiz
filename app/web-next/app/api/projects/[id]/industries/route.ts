@@ -3,10 +3,12 @@
 // repository (bind/retire with mandatory rationale, supersede history,
 // audit + data-access rows) — the repository had zero callers until now,
 // so agents could not reach it through ADR-0011's REST-only rule.
+import { withRouteRefusalAudit } from "../../../../../lib/auth-refusal-audit.ts";
 import { getDb } from "../../../../../../../db/client.ts";
 import { authenticate } from "../../../../../lib/auth.ts";
 import { badRequest, forbidden, notFound, ok } from "../../../../../lib/envelope.ts";
 import { visibleProject } from "../../../../../lib/project-visibility.ts";
+import { resolveClientIdentity } from "../../../../../lib/client-identity.ts";
 import {
   bindIndustry,
   getLiveBindings,
@@ -32,7 +34,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
   if (auth.auth.role === "viewer")
-    return forbidden("role_required", "Industry binding requires the analyst role or higher.");
+    return withRouteRefusalAudit(auth.auth, { code: "role_required", detail: "analyst_role_required" }, () =>
+      forbidden("role_required", "Industry binding requires the analyst role or higher."),
+    );
   const { id } = await params;
   if (!visibleProject(auth.auth, id)) return notFound();
 
@@ -54,6 +58,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         industry_id: industryId,
         bound_by: auth.auth.userId,
         rationale,
+        ip: resolveClientIdentity(request).ip,
       },
       db,
     );
@@ -67,7 +72,9 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
   if (auth.auth.role === "viewer")
-    return forbidden("role_required", "Revoking an industry binding requires the analyst role or higher.");
+    return withRouteRefusalAudit(auth.auth, { code: "role_required", detail: "analyst_role_required" }, () =>
+      forbidden("role_required", "Revoking an industry binding requires the analyst role or higher."),
+    );
   const { id } = await params;
   if (!visibleProject(auth.auth, id)) return notFound();
 
@@ -84,6 +91,7 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
         industry_id: industryId,
         retired_by: auth.auth.userId,
         rationale,
+        ip: resolveClientIdentity(request).ip,
       },
       getDb(),
     );

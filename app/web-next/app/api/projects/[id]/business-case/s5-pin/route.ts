@@ -5,6 +5,7 @@
 // `s5_plan_pin.repinned` - one transaction). Existing cases/simulations/adopted results are never
 // touched and bc.s5_source / bc.investment_basis are never changed. Human only (agent principals are
 // rejected, boundary #2), analyst+, deny-by-default visibility, Green Field only.
+import { withRouteRefusalAudit } from "../../../../../../lib/auth-refusal-audit.ts";
 import { authenticate, requireBusinessActor, type AuthContext } from "../../../../../../lib/auth.ts";
 import { currentPrincipal } from "../../../../../../lib/mcp/principal-context.ts";
 import { visibleProject } from "../../../../../../lib/project-visibility.ts";
@@ -27,7 +28,11 @@ async function guard(
   if (!auth.ok) return { response: auth.response };
   const ctx = auth.auth;
   if (currentPrincipal())
-    return { response: forbidden("human_only", "Only a human can refresh the pinned S5 reference (boundary #2).") };
+    return {
+      response: withRouteRefusalAudit(auth.auth, { code: "human_only", detail: "human_session_required" }, () =>
+        forbidden("human_only", "Only a human can refresh the pinned S5 reference (boundary #2)."),
+      ),
+    };
   const denied = requireBusinessActor(ctx, "write", {
     viewerMessage: "Pinned S5 reference refresh requires the analyst role or higher.",
   });

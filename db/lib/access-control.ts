@@ -23,6 +23,13 @@ import type { Database } from "bun:sqlite";
 import { isIP } from "node:net";
 import { applySeedAuditContext } from "./seed-audit.ts";
 import { ulid } from "./ulid.ts";
+import {
+  AUDIT_CHAIN_HEAD_MISSING,
+  AUDIT_CHAIN_SCHEMA_MISMATCH,
+  canonicalAuditChainPayload,
+  hashAuditChainRow,
+  resolveAuditChainKeys,
+} from "./audit-chain.ts";
 
 /** Fixed sentinel actor for pre-authentication / unauthenticated audit rows. */
 export const ANONYMOUS_ACTOR = "(anonymous)";
@@ -40,43 +47,74 @@ export interface AuditEntry {
 }
 
 /**
- * Sanitize a free-text audit field: replace C0 controls, DEL and the Unicode
- * line/paragraph separators with a single space, trim, slice to `maxLen`.
+ * Sanitize a free-text audit field: replace C0 controls, DEL, C1 controls,
+ * the Unicode line/paragraph separators and bidi embedding/override/isolate
+ * controls with a single space, trim, slice to `maxLen`.
  * Returns null for absent/empty values so the column stays NULL.
  */
 export function sanitizeAuditText(value: string | null | undefined, maxLen: number): string | null {
   if (value === null || value === undefined) return null;
   const cleaned = String(value)
     // biome-ignore lint/suspicious/noControlCharactersInRegex: deliberate control-character strip
-    .replace(/[\u0000-\u001F\u007F\u2028\u2029]+/g, " ")
+    .replace(/[\u0000-\u001F\u007F-\u009F\u2028\u2029\u202A-\u202E\u2066-\u2069]+/g, " ")
     .trim()
     .slice(0, maxLen);
   return cleaned.length > 0 ? cleaned : null;
 }
 
-// Feature-detect the origin columns once per Database connection: old backups,
-// CLI runs against a pre-0234 DB and unit-test stub tables keep the legacy
-// five-column INSERT.
-const originColumnSupport = new WeakMap<Database, boolean>();
+// Feature-detect the audit_log schema once per Database connection: old
+// backups, CLI runs against pre-0234/0235 DBs and unit-test stub tables keep
+// the legacy 5-column / origin 9-column INSERT; a partially applied chain
+// schema fails closed (never writes an unchained row into it).
+type AuditSchemaSupport = { kind: "legacy" } | { kind: "origin" } | { kind: "chain" };
 
-function hasAuditOriginColumns(db: Database): boolean {
-  const cached = originColumnSupport.get(db);
-  if (cached !== undefined) return cached;
-  const cols = db.query("PRAGMA table_info(audit_log)").all() as Array<{ name: string }>;
-  const supported = cols.some((c) => c.name === "ip");
-  originColumnSupport.set(db, supported);
-  return supported;
+const auditSchemaSupport = new WeakMap<Database, AuditSchemaSupport>();
+
+const ORIGIN_COLUMNS = ["ip", "user_agent", "route", "detail", "attempted_user_id"] as const;
+const CHAIN_COLUMNS = ["chain_seq", "prev_hash", "row_hash"] as const;
+
+function resolveAuditSchemaSupport(db: Database): AuditSchemaSupport {
+  const cached = auditSchemaSupport.get(db);
+  if (cached) return cached;
+  let support: AuditSchemaSupport;
+  try {
+    const cols = db.query("PRAGMA table_info(audit_log)").all() as Array<{ name: string }>;
+    const names = new Set(cols.map((c) => c.name));
+    const hasAllOrigin = ORIGIN_COLUMNS.every((c) => names.has(c));
+    const chainPresent = CHAIN_COLUMNS.filter((c) => names.has(c)).length;
+    const headTable = Boolean(
+      db.query("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'audit_log_chain_head'").get(),
+    );
+    if (chainPresent === 0 && !headTable) {
+      support = { kind: hasAllOrigin ? "origin" : "legacy" };
+    } else if (chainPresent === CHAIN_COLUMNS.length && headTable && hasAllOrigin) {
+      support = { kind: "chain" };
+    } else {
+      throw new Error(`${AUDIT_CHAIN_SCHEMA_MISMATCH}: audit_log chain schema is partially applied`);
+    }
+  } catch (err) {
+    if (err instanceof Error && err.message.startsWith(AUDIT_CHAIN_SCHEMA_MISMATCH)) throw err;
+    throw err;
+  }
+  auditSchemaSupport.set(db, support);
+  return support;
 }
 
 /**
  * Append one audit_log row. There is deliberately no update or delete
  * counterpart — migration 0008's triggers abort any attempt at the DB level
  * (FR-SEC-07), so this function is the only write shape that can exist.
+ *
+ * When migration 0235's chain schema is present the row is written inside a
+ * serialized transaction/savepoint together with the singleton chain head, and
+ * `row_hash`/`prev_hash`/`chain_seq` are populated (ADR-0240). Pre-0235 schema
+ * stubs keep the existing 9-column origin / 5-column legacy insert.
  */
 export function appendAudit(db: Database, entry: AuditEntry): string {
   const id = ulid();
   const attributed = applySeedAuditContext(entry);
-  if (!hasAuditOriginColumns(db)) {
+  const support = resolveAuditSchemaSupport(db);
+  if (support.kind === "legacy") {
     db.run("INSERT INTO audit_log (id, actor_user_id, action, target, created_at) VALUES (?,?,?,?,?)", [
       id,
       attributed.actor,
@@ -87,23 +125,105 @@ export function appendAudit(db: Database, entry: AuditEntry): string {
     return id;
   }
   const ip = typeof attributed.ip === "string" && isIP(attributed.ip) ? attributed.ip : null;
-  db.run(
-    `INSERT INTO audit_log
-       (id, actor_user_id, action, target, created_at, ip, user_agent, route, detail, attempted_user_id)
-     VALUES (?,?,?,?,?,?,?,?,?,?)`,
-    [
+  const sanitized = {
+    actor_user_id: attributed.actor,
+    action: attributed.action,
+    target: attributed.target,
+    created_at: entry.now,
+    ip,
+    user_agent: sanitizeAuditText(attributed.userAgent, 256),
+    route: sanitizeAuditText(attributed.route, 256),
+    detail: sanitizeAuditText(attributed.detail, 128),
+    attempted_user_id: sanitizeAuditText(attributed.attemptedUserId, 128),
+  };
+  if (support.kind === "origin") {
+    db.run(
+      `INSERT INTO audit_log
+         (id, actor_user_id, action, target, created_at, ip, user_agent, route, detail, attempted_user_id)
+       VALUES (?,?,?,?,?,?,?,?,?,?)`,
+      [
+        id,
+        sanitized.actor_user_id,
+        sanitized.action,
+        sanitized.target,
+        sanitized.created_at,
+        sanitized.ip,
+        sanitized.user_agent,
+        sanitized.route,
+        sanitized.detail,
+        sanitized.attempted_user_id,
+      ],
+    );
+    return id;
+  }
+
+  const keys = resolveAuditChainKeys();
+  const writeChain = () => {
+    // Acquiring the head-row write lock BEFORE reading the head serializes
+    // writers across connections under WAL; a stale read snapshot raises
+    // SQLITE_BUSY_SNAPSHOT and rolls back instead of forking the chain.
+    const locked = db.run("UPDATE audit_log_chain_head SET updated_at = ? WHERE id = 1", [entry.now]);
+    if (locked.changes !== 1) {
+      throw new Error(`${AUDIT_CHAIN_HEAD_MISSING}: audit_log_chain_head row (id=1) is missing`);
+    }
+    const head = db.query("SELECT last_seq, last_hash FROM audit_log_chain_head WHERE id = 1").get() as
+      | { last_seq: number; last_hash: string }
+      | undefined;
+    if (!head) {
+      throw new Error(`${AUDIT_CHAIN_HEAD_MISSING}: audit_log_chain_head row (id=1) is missing`);
+    }
+    const chainSeq = head.last_seq + 1;
+    const prevHash = head.last_hash;
+    const payload = canonicalAuditChainPayload({
       id,
-      attributed.actor,
-      attributed.action,
-      attributed.target,
-      entry.now,
-      ip,
-      sanitizeAuditText(attributed.userAgent, 256),
-      sanitizeAuditText(attributed.route, 256),
-      sanitizeAuditText(attributed.detail, 128),
-      sanitizeAuditText(attributed.attemptedUserId, 128),
-    ],
-  );
+      actor_user_id: sanitized.actor_user_id,
+      action: sanitized.action,
+      target: sanitized.target,
+      created_at: sanitized.created_at,
+      ip: sanitized.ip,
+      user_agent: sanitized.user_agent,
+      route: sanitized.route,
+      detail: sanitized.detail,
+      attempted_user_id: sanitized.attempted_user_id,
+      chain_seq: chainSeq,
+      prev_hash: prevHash,
+    });
+    const rowHash = hashAuditChainRow(payload, keys);
+    db.run(
+      `INSERT INTO audit_log
+         (id, actor_user_id, action, target, created_at, ip, user_agent, route, detail, attempted_user_id,
+          chain_seq, prev_hash, row_hash)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      [
+        id,
+        sanitized.actor_user_id,
+        sanitized.action,
+        sanitized.target,
+        sanitized.created_at,
+        sanitized.ip,
+        sanitized.user_agent,
+        sanitized.route,
+        sanitized.detail,
+        sanitized.attempted_user_id,
+        chainSeq,
+        prevHash,
+        rowHash,
+      ],
+    );
+    const advanced = db.run(
+      "UPDATE audit_log_chain_head SET last_seq = ?, last_hash = ?, updated_at = ? WHERE id = 1",
+      [chainSeq, rowHash, entry.now],
+    );
+    if (advanced.changes !== 1) {
+      throw new Error(`${AUDIT_CHAIN_HEAD_MISSING}: audit_log_chain_head row (id=1) is missing`);
+    }
+  };
+  const tx = db.transaction(writeChain);
+  if (db.inTransaction) {
+    tx();
+  } else {
+    tx.immediate();
+  }
   return id;
 }
 

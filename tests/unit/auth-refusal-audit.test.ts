@@ -27,8 +27,13 @@ const {
   SESSION_COOKIE,
   CSRF_COOKIE,
 } = await import("../../app/web-next/lib/auth.ts");
-const { recordAuthDenial, resetAuthRefusalAuditForTests, AUTH_DENIAL_AUDIT_WINDOW_MS, AUTH_DENIAL_AUDIT_MAX_KEYS } =
-  await import("../../app/web-next/lib/auth-refusal-audit.ts");
+const {
+  recordAuthDenial,
+  isAuthDenialThrottled,
+  resetAuthRefusalAuditForTests,
+  AUTH_DENIAL_AUDIT_WINDOW_MS,
+  AUTH_DENIAL_AUDIT_MAX_KEYS,
+} = await import("../../app/web-next/lib/auth-refusal-audit.ts");
 const { createUser, approveUser, issueSession } = await import("../../db/lib/accounts.ts");
 const { issueApiToken, revokeApiToken } = await import("../../db/lib/api-tokens.ts");
 
@@ -122,6 +127,54 @@ describe("the ten refusal branches each write one auth_denied.<code> row", () =>
     expect(row.actor_user_id).toBe("(anonymous)");
     expect(row.detail).toBe("invalid_session");
     expect(row.target).toBe("/api/projects/p1");
+  });
+
+  test("unauthorized — empty or malformed-percent session cookie → invalid_session with identical 401", async () => {
+    const expected = {
+      code: "unauthorized",
+      message: "Authentication required (session cookie or Bearer token).",
+    };
+    for (const cookie of [`${SESSION_COOKIE}=`, `${SESSION_COOKIE}=%E0%A4%A`]) {
+      resetAuthRefusalAuditForTests();
+      const res = authenticate(mkReq("/api/projects/p1", { headers: { cookie } }));
+      expect(res.ok).toBe(false);
+      if (res.ok) return;
+      expect(res.response.status).toBe(401);
+      const body = (await res.response.json()) as { data: unknown; error: typeof expected };
+      expect(body.data).toBeNull();
+      expect(body.error).toEqual(expected);
+      const row = lastRow();
+      expect(row.action).toBe("auth_denied.unauthorized");
+      expect(row.detail).toBe("invalid_session");
+    }
+  });
+
+  test("absent session cookie → no_credentials with identical 401", async () => {
+    resetAuthRefusalAuditForTests();
+    const res = authenticate(mkReq("/api/projects/p1"));
+    expect(res.ok).toBe(false);
+    if (res.ok) return;
+    expect(res.response.status).toBe(401);
+    expect(lastRow().detail).toBe("no_credentials");
+  });
+
+  test("malformed CSRF cookie with a valid session still yields csrf_missing", async () => {
+    resetAuthRefusalAuditForTests();
+    const res = authenticate(
+      mkReq("/api/projects/p1/conditions", {
+        method: "POST",
+        headers: {
+          cookie: `${SESSION_COOKIE}=${sessions["rf-analyst"]}; ${CSRF_COOKIE}=%E0%A4%A`,
+          "x-csrf-token": "anything",
+        },
+      }),
+    );
+    expect(res.ok).toBe(false);
+    if (res.ok) return;
+    expect(res.response.status).toBe(403);
+    const body = (await res.response.json()) as { error: { code: string } };
+    expect(body.error.code).toBe("csrf_missing");
+    expect(lastRow().detail).toBe("csrf_cookie_missing");
   });
 
   test("insufficient_scope — bearer read token on POST", async () => {
@@ -628,6 +681,97 @@ describe("invalid bearer token rejection details", () => {
     expect(classifyBearerRejectionSafe(brokenDb, "cnb_pat_anything")).toBe("token_rejected");
     // The real classifier still returns a specific detail on a healthy DB.
     expect(classifyBearerRejectionSafe(db, "cnb_pat_unknown_random_token_value_0123456789")).toBe("token_unknown");
+  });
+
+  test("isAuthDenialThrottled is read-only: expired entries return false and nothing is mutated", () => {
+    resetAuthRefusalAuditForTests();
+    const context = { method: "GET", path: "/api/throttle/a", identityKey: "id-th", ip: null, userAgent: null };
+    expect(isAuthDenialThrottled({ code: "unauthorized", actor: "(anonymous)", context, nowMs: 10_000 })).toBe(false);
+    recordAuthDenial(db, {
+      code: "unauthorized",
+      actor: "(anonymous)",
+      context,
+      detail: "no_credentials",
+      nowMs: 10_000,
+    });
+    expect(isAuthDenialThrottled({ code: "unauthorized", actor: "(anonymous)", context, nowMs: 10_000 })).toBe(true);
+    expect(
+      isAuthDenialThrottled({
+        code: "unauthorized",
+        actor: "(anonymous)",
+        context,
+        nowMs: 10_000 + AUTH_DENIAL_AUDIT_WINDOW_MS - 1,
+      }),
+    ).toBe(true);
+    expect(
+      isAuthDenialThrottled({
+        code: "unauthorized",
+        actor: "(anonymous)",
+        context,
+        nowMs: 10_000 + AUTH_DENIAL_AUDIT_WINDOW_MS,
+      }),
+    ).toBe(false);
+    // Different code is not throttled.
+    expect(isAuthDenialThrottled({ code: "admin_required", actor: "(anonymous)", context, nowMs: 10_000 })).toBe(false);
+  });
+
+  test("repeat invalid-bearer requests inside the window reuse the deduped row and skip the classifier", async () => {
+    resetAuthRefusalAuditForTests();
+    const token = "cnb_pat_unknown_repeat_throttle_token_0123456789";
+    const path = "/api/throttle-bearer/repeat";
+    const first = authenticate(mkReq(path, { headers: { authorization: `Bearer ${token}` } }));
+    expect(first.ok).toBe(false);
+    const firstRow = lastRow();
+    expect(firstRow.action).toBe("auth_denied.unauthorized");
+    expect(firstRow.detail).toBe("token_unknown");
+    expect(countRows("auth_denied.unauthorized", path)).toBe(1);
+
+    // Force the classifier's query (LEFT JOIN app_user) to throw: if the
+    // throttle pre-check skips classifyBearerRejectionSafe, the second 401
+    // stays token_unknown-free and no extra row is written.
+    const originalQuery = db.query.bind(db);
+    let classifierQueries = 0;
+    (db as unknown as { query: typeof db.query }).query = ((sql: string) => {
+      if (/LEFT JOIN app_user/.test(sql)) {
+        classifierQueries += 1;
+        throw new Error("forced classifier failure");
+      }
+      return originalQuery(sql);
+    }) as typeof db.query;
+    try {
+      const second = authenticate(mkReq(path, { headers: { authorization: `Bearer ${token}` } }));
+      expect(second.ok).toBe(false);
+      if (second.ok) return;
+      expect(second.response.status).toBe(401);
+      const body = (await second.response.json()) as { error: { code: string } };
+      expect(body.error.code).toBe("unauthorized");
+      expect(classifierQueries).toBe(0);
+      expect(countRows("auth_denied.unauthorized", path)).toBe(1);
+    } finally {
+      (db as unknown as { query: typeof db.query }).query = originalQuery;
+    }
+  });
+
+  test("classifier failure on a not-yet-throttled invalid bearer returns 401 token_rejected (fail-safe)", async () => {
+    resetAuthRefusalAuditForTests();
+    const token = "cnb_pat_unknown_classifier_fail_token_0123456789";
+    const path = "/api/throttle-bearer/classifier-fail";
+    const originalQuery = db.query.bind(db);
+    (db as unknown as { query: typeof db.query }).query = ((sql: string) => {
+      if (/LEFT JOIN app_user/.test(sql)) throw new Error("forced classifier failure");
+      return originalQuery(sql);
+    }) as typeof db.query;
+    try {
+      const res = authenticate(mkReq(path, { headers: { authorization: `Bearer ${token}` } }));
+      expect(res.ok).toBe(false);
+      if (res.ok) return;
+      expect(res.response.status).toBe(401);
+      const row = lastRow();
+      expect(row.action).toBe("auth_denied.unauthorized");
+      expect(row.detail).toBe("token_rejected");
+    } finally {
+      (db as unknown as { query: typeof db.query }).query = originalQuery;
+    }
   });
 
   test("synthetic AuthContext without requestContext skips refusal auditing", () => {

@@ -12,6 +12,7 @@
 // body, the stored values are preserved (a bare `확인` save must not change what the ADR-0171 capability-judgement eval
 // hash covers — status + note + evidence_ref). Sending a key (even "") overwrites it; a status change with the keys
 // omitted clears them, as before. The same rule keeps the stored `source_version_id` for an unchanged-status human save.
+import { withRouteRefusalAudit } from "../../../../../../../../lib/auth-refusal-audit.ts";
 import { getDb } from "../../../../../../../../../../db/client.ts";
 import { appendAudit } from "../../../../../../../../../../db/lib/access-control.ts";
 import { authenticate, callPathOf, humanOnlyDenied, requireBusinessActor } from "../../../../../../../../lib/auth.ts";
@@ -80,16 +81,20 @@ export async function PUT(
       target: `${oppId}:${targetId}:${criterionId}:reason=forbidden_status:via=${via}`,
       now: new Date().toISOString(),
     });
-    return forbidden(
-      "human_only",
-      "na/waived exclude a criterion from the score: only a person can set them (boundary #2).",
+    return withRouteRefusalAudit(auth.auth, { code: "human_only", detail: "human_session_required" }, () =>
+      forbidden(
+        "human_only",
+        "na/waived exclude a criterion from the score: only a person can set them (boundary #2).",
+      ),
     );
   }
   const requestedVersion = body.source_version_id ?? body.confirmed_from_version_id;
   let fromVersion: string | null = null;
   if (requestedVersion != null) {
     if (!human)
-      return forbidden("human_only", "초안 근거 연결(source_version_id)은 사람만 기록할 수 있습니다 (boundary #2).");
+      return withRouteRefusalAudit(auth.auth, { code: "human_only", detail: "human_session_required" }, () =>
+        forbidden("human_only", "초안 근거 연결(source_version_id)은 사람만 기록할 수 있습니다 (boundary #2)."),
+      );
     if (typeof requestedVersion !== "string")
       return badRequest("invalid_request", "source_version_id must be a string.");
     const v = getVersion(db, requestedVersion);
@@ -142,9 +147,11 @@ export async function PUT(
       });
       return fail(409, "human_verdict_locked", "A person already judged this item; only a person can change it.");
     }
-    return forbidden(
-      "human_only",
-      "na/waived exclude a criterion from the score: only a person can set them (boundary #2).",
+    return withRouteRefusalAudit(auth.auth, { code: "human_only", detail: "human_session_required" }, () =>
+      forbidden(
+        "human_only",
+        "na/waived exclude a criterion from the score: only a person can set them (boundary #2).",
+      ),
     );
   }
   const state = res.row;

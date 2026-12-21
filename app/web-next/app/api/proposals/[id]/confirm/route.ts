@@ -20,6 +20,7 @@
 // A bearer token — OAuth-delegated or personal — is refused outright: an agent
 // can propose but never confirm (boundary #2), and an elicitation answer
 // arriving through the agent's client cannot prove a human web session.
+import { withRouteRefusalAudit } from "../../../../../lib/auth-refusal-audit.ts";
 import { getDb } from "../../../../../../../db/client.ts";
 import { appendAudit } from "../../../../../../../db/lib/access-control.ts";
 import { readRagView } from "../../../../../../../db/lib/rag-service.ts";
@@ -52,15 +53,19 @@ function humanSession(request: Request): { ctx: AuthContext } | { response: Resp
   const ctx = auth.auth;
   if (ctx.via !== "cookie") {
     return {
-      response: forbidden(
-        "session_required",
-        "A proposal can be confirmed only from a logged-in human web session; tokens may propose but never confirm.",
+      response: withRouteRefusalAudit(auth.auth, { code: "session_required", detail: "cookie_session_required" }, () =>
+        forbidden(
+          "session_required",
+          "A proposal can be confirmed only from a logged-in human web session; tokens may propose but never confirm.",
+        ),
       ),
     };
   }
   if (AGENT_KEYS.has(ctx.userId)) {
     return {
-      response: forbidden("agent_forbidden", "An agent identity cannot confirm a decision proposal (boundary #1/#2)."),
+      response: withRouteRefusalAudit(auth.auth, { code: "agent_forbidden", detail: "agent_identity_forbidden" }, () =>
+        forbidden("agent_forbidden", "An agent identity cannot confirm a decision proposal (boundary #1/#2)."),
+      ),
     };
   }
   const denied = requireBusinessActor(ctx, "write", {
@@ -92,6 +97,7 @@ function gateSnapshotContext(ctx: AuthContext, p: DecisionProposal) {
       actor: ctx.userId,
       briefId: typeof p.payload.brief_id === "string" ? p.payload.brief_id : null,
       db: getDb(),
+      ip: ctx.requestContext?.ip ?? null,
     });
     return { gate: String(p.payload.gate), snapshot_hash: built.hash, snapshot: built.snapshot, cached: built.cached };
   } catch (err) {

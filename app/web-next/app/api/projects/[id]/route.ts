@@ -7,6 +7,7 @@
 // Every list/read surface filters the mark, so the deal disappears from
 // 파이프라인·진출방식 결정·기회 발굴 while staying fully inspectable for audit.
 // audit_log records the delete itself (FR-SEC-07).
+import { withRouteRefusalAudit } from "../../../../lib/auth-refusal-audit.ts";
 import { getDb } from "../../../../../../db/client.ts";
 import { appendAudit } from "../../../../../../db/lib/access-control.ts";
 import { getSystemMode } from "../../../../../../db/lib/system-mode.ts";
@@ -20,7 +21,9 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
   if (!auth.ok) return auth.response;
   const ctx = auth.auth;
   if (ctx.role === "viewer")
-    return forbidden("role_required", "Deleting a project requires the analyst role or higher.");
+    return withRouteRefusalAudit(auth.auth, { code: "role_required", detail: "analyst_role_required" }, () =>
+      forbidden("role_required", "Deleting a project requires the analyst role or higher."),
+    );
   // ADR-0133 — production 모드에서는 딜 데이터 삭제(톰스톤 포함)를 전면 차단한다.
   // 관리자가 /admin/system-mode에서 development로 전환해야 다시 허용된다.
   if (getSystemMode(getDb()) === "production") {
@@ -32,7 +35,10 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
   const { id } = await params;
   const project = visibleProject(ctx, id, { includeClosed: true, includeDeleted: true });
   if (!project) return notFound();
-  if (!isLead(ctx, id)) return forbidden("role_required", "Only the project lead can delete the project.");
+  if (!isLead(ctx, id))
+    return withRouteRefusalAudit(auth.auth, { code: "role_required", detail: "project_lead_required" }, () =>
+      forbidden("role_required", "Only the project lead can delete the project."),
+    );
 
   const db = getDb();
   const now = new Date().toISOString();

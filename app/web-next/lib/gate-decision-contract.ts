@@ -377,6 +377,8 @@ export function runDecisionContract(
     actor: string;
     extras: DecisionExtras;
     now: string;
+    /** Trusted normalized client IP (resolveClientIdentity) for data_access_log. */
+    ip?: string | null;
   },
 ): ContractResult {
   const ctx: IntegrityContext = {
@@ -394,6 +396,7 @@ export function runDecisionContract(
     briefId: input.extras.briefId,
     now: input.now,
     db,
+    ip: input.ip ?? null,
   });
   const { snapshot } = built;
   const reject = (failure: IntegrityFailure | null) => {
@@ -666,6 +669,8 @@ export interface DecisionRecordInput {
   /** Authoring locale of the human-entered decision rationale (migration 0231). */
   contentLocale?: string | null;
   now: string;
+  /** Trusted normalized client IP (resolveClientIdentity) for data_access_log. */
+  ip?: string | null;
 }
 
 /** Design 2026-12-15 D-7 — extract the optional Phase-2 acknowledgement reason
@@ -1007,6 +1012,7 @@ export function recordGateDecisionRow(db: Database, input: DecisionRecordInput):
           actor: input.actor,
           extras,
           now: input.now,
+          ip: input.ip ?? null,
         });
         insertRow({ aiRecommended: c.aiRecommended, aiBriefId: c.aiBriefId, divergenceReason: c.divergenceReason });
         insertGateSnapshot(db, {

@@ -4,6 +4,7 @@
 // session + CSRF (authenticate()), analyst+, project visibility; agents and
 // bearer callers get 403 human_only and the in-process MCP port refuses the
 // route via HUMAN_ONLY_ROUTES. Actions: create | update | set_status | retire.
+import { withRouteRefusalAudit } from "../../../../../lib/auth-refusal-audit.ts";
 import { authenticate } from "../../../../../lib/auth.ts";
 import { visibleProject } from "../../../../../lib/project-visibility.ts";
 import { badRequest, fail, forbidden, notFound, ok } from "../../../../../lib/envelope.ts";
@@ -39,12 +40,17 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!auth.ok) return auth.response;
   const ctx = auth.auth;
   if (ctx.via !== "cookie" || currentPrincipal() || AGENT_KEYS.has(ctx.userId)) {
-    return forbidden(
-      "human_only",
-      "Only a human can record capex tranches and decide release (boundary #2) — agents may only propose.",
+    return withRouteRefusalAudit(auth.auth, { code: "human_only", detail: "human_session_required" }, () =>
+      forbidden(
+        "human_only",
+        "Only a human can record capex tranches and decide release (boundary #2) — agents may only propose.",
+      ),
     );
   }
-  if (ctx.role === "viewer") return forbidden("role_required", "Requires the analyst role or higher.");
+  if (ctx.role === "viewer")
+    return withRouteRefusalAudit(auth.auth, { code: "role_required", detail: "analyst_role_required" }, () =>
+      forbidden("role_required", "Requires the analyst role or higher."),
+    );
   const { id } = await params;
   if (!visibleProject(ctx, id)) return notFound();
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;

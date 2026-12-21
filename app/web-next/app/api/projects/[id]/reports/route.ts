@@ -3,6 +3,7 @@
 // existing python/report renderers without statically importing the CLI facade
 // (that facade performs filesystem discovery which triggers Turbopack NFT
 // trace warnings in production builds).
+import { withRouteRefusalAudit } from "../../../../../lib/auth-refusal-audit.ts";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { join } from "node:path";
@@ -109,7 +110,9 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
   if (auth.auth.role === "viewer")
-    return forbidden("role_required", "Report-snapshot creation requires the analyst role or higher.");
+    return withRouteRefusalAudit(auth.auth, { code: "role_required", detail: "analyst_role_required" }, () =>
+      forbidden("role_required", "Report-snapshot creation requires the analyst role or higher."),
+    );
   const { id } = await params;
   const project = visibleProject(auth.auth, id);
   if (!project) return notFound();

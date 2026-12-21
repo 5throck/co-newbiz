@@ -1,4 +1,5 @@
 // Port of app/server/governance.ts GET/POST /api/interpretations
+import { withRouteRefusalAudit } from "../../../lib/auth-refusal-audit.ts";
 import { getDb } from "../../../../../db/client.ts";
 import { appendAudit } from "../../../../../db/lib/access-control.ts";
 import { recordInterpretation, searchInterpretations } from "../../../../../db/lib/compliance.ts";
@@ -22,7 +23,9 @@ export async function POST(request: Request) {
   if (!auth.ok) return auth.response;
   const ctx = auth.auth;
   if (ctx.role !== "admin") {
-    return forbidden("admin_required", "Interpretations are recorded by the governance administrator.");
+    return withRouteRefusalAudit(auth.auth, { code: "admin_required", detail: "admin_role_required" }, () =>
+      forbidden("admin_required", "Interpretations are recorded by the governance administrator."),
+    );
   }
   const body = (await request.json().catch(() => null)) as {
     governance_doc_id?: string;

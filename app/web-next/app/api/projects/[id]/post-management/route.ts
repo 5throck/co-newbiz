@@ -5,6 +5,7 @@
 // EXISTING ledgers (pmi_synergy_certification, pmi_key_talent, jv_term,
 // venture_scorecard). Greenfield ramp-up resolves goal:<metric_key> rows to
 // ADR-0159 goals as reference evidence only. No new tables, no writes.
+import { withRouteRefusalAudit } from "../../../../../lib/auth-refusal-audit.ts";
 import { authenticate } from "../../../../../lib/auth.ts";
 import { visibleProject } from "../../../../../lib/project-visibility.ts";
 import { forbidden, notFound, ok } from "../../../../../lib/envelope.ts";
@@ -28,7 +29,9 @@ export const GET = route(async (request: Request, { params }: { params: Promise<
   try {
     requireInsiderIfMnpi(getDb(), id, auth.auth.userId);
   } catch (e) {
-    return forbidden("insider_required", (e as Error).message);
+    return withRouteRefusalAudit(auth.auth, { code: "insider_required", detail: "not_current_insider" }, () =>
+      forbidden("insider_required", (e as Error).message),
+    );
   }
   const locale = await resolveRequestLocale(request, auth.auth, { db: getDb() });
   const applicability = postManagementApplicability(id);

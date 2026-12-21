@@ -18,6 +18,8 @@ import { appendAudit } from "../../../db/lib/access-control.ts";
 import { isValidEvidenceRef } from "../../../db/lib/evidence-ref.ts";
 import { AGENT_KEYS } from "./agent-registry.generated.ts";
 import { badRequest, fail, forbidden, notFound } from "./envelope.ts";
+import type { AuthContext } from "./auth.ts";
+import { withRouteRefusalAudit } from "./auth-refusal-audit.ts";
 import {
   EMPTY_ENTRIES,
   executionBaselineScope,
@@ -384,10 +386,20 @@ export function adoptPreIcCaptures(
 }
 
 /** HTTP mapping for a capture/adoption failure (shared by the two pre-IC routes). */
-export function captureFailure(r: Extract<CaptureResult<object>, { ok: false }>) {
+export function captureFailure(
+  r: Extract<CaptureResult<object>, { ok: false }>,
+  refusalSubject?: AuthContext | Request | null,
+) {
   if (r.code === "invalid_request") return badRequest(r.code, r.message);
   if (r.code === "not_found") return notFound(r.message);
-  if (r.code === "agent_forbidden" || r.code === "insider_required" || r.code === "lead_required")
-    return forbidden(r.code, r.message);
+  if (r.code === "agent_forbidden" || r.code === "insider_required" || r.code === "lead_required") {
+    const detail =
+      r.code === "agent_forbidden"
+        ? "agent_identity_forbidden"
+        : r.code === "insider_required"
+          ? "not_current_insider"
+          : "project_lead_required";
+    return withRouteRefusalAudit(refusalSubject, { code: r.code, detail }, () => forbidden(r.code, r.message));
+  }
   return fail(409, r.code, r.message);
 }

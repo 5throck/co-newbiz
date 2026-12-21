@@ -20,7 +20,13 @@ import { getDb } from "../client.ts";
 import { ulid } from "../lib/ulid.ts";
 import { appendAudit, logDataAccess, requireActiveMember } from "../lib/access-control.ts";
 
-export const FINANCING_EVIDENCE_KINDS = ["commitment_letter", "internal_approval", "term_sheet", "subsidy_grant", "other"] as const;
+export const FINANCING_EVIDENCE_KINDS = [
+  "commitment_letter",
+  "internal_approval",
+  "term_sheet",
+  "subsidy_grant",
+  "other",
+] as const;
 export type FinancingEvidenceKind = (typeof FINANCING_EVIDENCE_KINDS)[number];
 
 export interface FinancingRow {
@@ -64,9 +70,12 @@ export interface AddFinancingEntryInput {
   evidence_ref?: string | null;
   created_by: string;
   now?: string;
+  /** Trusted normalized client IP (resolveClientIdentity) when the caller has a Request. */
+  ip?: string | null;
 }
 
-const SELECT_COLS = "id, project_id, kind, name, amount_krw_m, note, evidence_kind, evidence_ref, created_by, created_at";
+const SELECT_COLS =
+  "id, project_id, kind, name, amount_krw_m, note, evidence_kind, evidence_ref, created_by, created_at";
 
 export function listFinancingEntries(projectId: string, db: ReturnType<typeof getDb> = getDb()): FinancingRow[] {
   return db
@@ -112,11 +121,15 @@ export function addFinancingEntry(input: AddFinancingEntryInput, db: ReturnType<
   }
   const evidenceKind = input.evidence_kind?.trim() || null;
   if (evidenceKind && !(FINANCING_EVIDENCE_KINDS as readonly string[]).includes(evidenceKind)) {
-    throw new Error(`financing_plan_write_rejected: evidence_kind must be one of ${FINANCING_EVIDENCE_KINDS.join(" | ")}.`);
+    throw new Error(
+      `financing_plan_write_rejected: evidence_kind must be one of ${FINANCING_EVIDENCE_KINDS.join(" | ")}.`,
+    );
   }
   const evidenceRef = input.evidence_ref?.trim() || null;
   if ((evidenceKind === null) !== (evidenceRef === null)) {
-    throw new Error("financing_plan_write_rejected: evidence_kind and evidence_ref go together — a kind without a reference (or a reference without a kind) is not evidence.");
+    throw new Error(
+      "financing_plan_write_rejected: evidence_kind and evidence_ref go together — a kind without a reference (or a reference without a kind) is not evidence.",
+    );
   }
   requireActiveMember(db, input.project_id, input.created_by);
 
@@ -125,7 +138,18 @@ export function addFinancingEntry(input: AddFinancingEntryInput, db: ReturnType<
     db.run(
       `INSERT INTO financing_sources_uses (id, project_id, kind, name, amount_krw_m, note, evidence_kind, evidence_ref, created_by, created_at)
        VALUES (?,?,?,?,?,?,?,?,?,?)`,
-      [id, input.project_id, input.kind, input.name.trim(), input.amount_krw_m, input.note ?? null, evidenceKind, evidenceRef, input.created_by, now],
+      [
+        id,
+        input.project_id,
+        input.kind,
+        input.name.trim(),
+        input.amount_krw_m,
+        input.note ?? null,
+        evidenceKind,
+        evidenceRef,
+        input.created_by,
+        now,
+      ],
     );
     logDataAccess(db, {
       userId: input.created_by,
@@ -134,6 +158,7 @@ export function addFinancingEntry(input: AddFinancingEntryInput, db: ReturnType<
       projectId: input.project_id,
       action: "write",
       at: now,
+      ip: input.ip ?? null,
     });
     appendAudit(db, {
       actor: input.created_by,
@@ -145,7 +170,13 @@ export function addFinancingEntry(input: AddFinancingEntryInput, db: ReturnType<
   return db.query(`SELECT ${SELECT_COLS} FROM financing_sources_uses WHERE id = ?`).get(id) as FinancingRow;
 }
 
-export function removeFinancingEntry(projectId: string, entryId: string, removedBy: string, db: ReturnType<typeof getDb> = getDb()): boolean {
+export function removeFinancingEntry(
+  projectId: string,
+  entryId: string,
+  removedBy: string,
+  db: ReturnType<typeof getDb> = getDb(),
+  ip?: string | null,
+): boolean {
   requireActiveMember(db, projectId, removedBy);
   const row = db
     .query("SELECT id, project_id FROM financing_sources_uses WHERE id = ? AND project_id = ?")
@@ -161,8 +192,14 @@ export function removeFinancingEntry(projectId: string, entryId: string, removed
       projectId,
       action: "write", // logDataAccess has no "delete" kind — the audit row records the removal
       at: now,
+      ip: ip ?? null,
     });
-    appendAudit(db, { actor: removedBy, action: "financing_plan_entry_removed", target: `${projectId}:${entryId}`, now });
+    appendAudit(db, {
+      actor: removedBy,
+      action: "financing_plan_entry_removed",
+      target: `${projectId}:${entryId}`,
+      now,
+    });
   })();
   return true;
 }

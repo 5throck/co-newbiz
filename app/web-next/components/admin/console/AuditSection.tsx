@@ -2,14 +2,134 @@
 
 // Split from components/admin/AdminConsole.tsx (Wave U-3 decomposition); behavior unchanged.
 import { useLocale, useTranslations } from "next-intl";
+import { Fragment, useId, useState } from "react";
 import { SectionToolbar } from "../../layout.tsx";
-import { api } from "../../../lib/api.ts";
+import { api, type AuditLogRow } from "../../../lib/api.ts";
 import { EChartsCore } from "./constants.ts";
 import type { AdminConsoleState } from "./useAdminActions.ts";
 import { formatDateTime, formatInteger } from "../../../lib/format.ts";
 import { Pager, useAdminLabel, usePaged } from "./admin-ui.tsx";
 
 const AUDIT_PAGE_SIZE = 20;
+const DETAIL_WRAP_STYLE = { whiteSpace: "pre-wrap", overflowWrap: "anywhere" } as const;
+
+function AuditDetailField({
+  label,
+  value,
+  notRecorded,
+  mono = false,
+}: {
+  label: string;
+  value: string | null | undefined;
+  notRecorded: string;
+  mono?: boolean;
+}) {
+  const text = value !== null && value !== undefined && value.trim().length > 0 ? value : null;
+  return (
+    <div>
+      <dt className="font-semibold">{label}</dt>
+      <dd className={`m-0 break-words whitespace-pre-wrap${mono ? " font-mono" : ""}`} style={DETAIL_WRAP_STYLE}>
+        {text ?? <span className="text-[color:var(--muted-fg)]">{notRecorded}</span>}
+      </dd>
+    </div>
+  );
+}
+
+/**
+ * Audit log table (workstream 5 / D19): the four scannable columns stay unchanged; a fifth
+ * column toggles one per-row detail panel holding the additive origin fields. Controlled by
+ * the parent so only one panel is open at a time.
+ */
+export function AuditLogTable({
+  rows,
+  locale,
+  expandedId,
+  onToggleRow,
+}: {
+  rows: readonly AuditLogRow[];
+  locale: string;
+  expandedId: string | null;
+  onToggleRow: (rowId: string | null) => void;
+}) {
+  const t = useTranslations("admin.audit");
+  const tc = useTranslations("common");
+  const label = useAdminLabel();
+  const baseId = useId().replace(/[^A-Za-z0-9_-]/g, "");
+  return (
+    // biome-ignore lint/a11y/noNoninteractiveTabindex: a horizontally scrollable region must be keyboard-focusable
+    // biome-ignore lint/a11y/useSemanticElements: the div is the styled keyboard-scroll container every table-scroll region uses (ADR-0088)
+    <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
+      <table className="data-table report-table" aria-label={t("logTableAria")}>
+        <caption className="sr-only">{t("logCaption")}</caption>
+        <thead>
+          <tr>
+            <th scope="col">{t("colTime")}</th>
+            <th scope="col">{t("colActor")}</th>
+            <th scope="col">{t("colAction")}</th>
+            <th scope="col">{t("colTarget")}</th>
+            <th scope="col">{t("colDetails")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => {
+            const open = expandedId === row.id;
+            const panelId = `audit-detail-${baseId}-${row.id}`;
+            const detailsAria = t("detailsAria", { action: label("action", row.action) });
+            return (
+              <Fragment key={row.id}>
+                <tr>
+                  <td>{formatDateTime(row.created_at, locale)}</td>
+                  <td>{row.actor_user_id}</td>
+                  <td>{label("action", row.action)}</td>
+                  <td>{row.target}</td>
+                  <td>
+                    <button
+                      type="button"
+                      className="btn-ghost btn-sm"
+                      aria-expanded={open}
+                      aria-controls={panelId}
+                      aria-label={open ? `${t("collapseToggle")} — ${detailsAria}` : detailsAria}
+                      onClick={() => onToggleRow(open ? null : row.id)}
+                    >
+                      {open ? t("collapseToggle") : t("detailsToggle")}
+                    </button>
+                  </td>
+                </tr>
+                {open && (
+                  <tr>
+                    <td colSpan={5} id={panelId}>
+                      <dl className="text-[length:var(--fs-caption)] space-y-2 m-0" aria-label={t("detailPanelAria")}>
+                        <AuditDetailField label={t("fieldIp")} value={row.ip} notRecorded={t("notRecorded")} />
+                        <AuditDetailField
+                          label={t("fieldUserAgent")}
+                          value={row.user_agent}
+                          notRecorded={t("notRecorded")}
+                        />
+                        <AuditDetailField label={t("fieldRoute")} value={row.route} notRecorded={t("notRecorded")} />
+                        <AuditDetailField
+                          label={t("fieldDetail")}
+                          value={row.detail}
+                          notRecorded={t("notRecorded")}
+                          mono
+                        />
+                        <AuditDetailField
+                          label={t("fieldAttemptedUserId")}
+                          value={row.attempted_user_id}
+                          notRecorded={t("notRecorded")}
+                          mono
+                        />
+                      </dl>
+                    </td>
+                  </tr>
+                )}
+              </Fragment>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
 
 export function AuditPanel({ ctx }: { ctx: AdminConsoleState }) {
   const t = useTranslations("admin.audit");
@@ -17,6 +137,7 @@ export function AuditPanel({ ctx }: { ctx: AdminConsoleState }) {
   const locale = useLocale();
   const label = useAdminLabel();
   const paged = usePaged(ctx.auditLog ?? [], AUDIT_PAGE_SIZE);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
   const {
     section,
     error,
@@ -160,12 +281,11 @@ export function AuditPanel({ ctx }: { ctx: AdminConsoleState }) {
                       if (auditFilters.actor) qs.set("actor", auditFilters.actor);
                       if (auditFilters.action) qs.set("action", auditFilters.action);
                       api
-                        .get<
-                          { id: string; actor_user_id: string; action: string; target: string; created_at: string }[]
-                        >(`/api/admin/audit-log?${qs}`)
+                        .get<AuditLogRow[]>(`/api/admin/audit-log?${qs}`)
                         .then((r) => {
                           setAuditLog(r.data);
                           setShowAuditTable(true);
+                          setExpandedId(null);
                         })
                         .catch((e) => setError(e instanceof Error ? e.message : t("queryFailed")));
                     }}
@@ -180,31 +300,12 @@ export function AuditPanel({ ctx }: { ctx: AdminConsoleState }) {
                 ) : auditLog.length === 0 ? (
                   <p className="text-[color:var(--muted-fg)] italic">{t("emptyLog")}</p>
                 ) : (
-                  // biome-ignore lint/a11y/noNoninteractiveTabindex: a horizontally scrollable region must be keyboard-focusable
-                  // biome-ignore lint/a11y/useSemanticElements: the div is the styled keyboard-scroll container every table-scroll region uses (ADR-0088)
-                  <div className="table-scroll" role="region" aria-label={tc("dataTableHorizontalScroll")} tabIndex={0}>
-                    <table className="data-table report-table" aria-label={t("logTableAria")}>
-                      <caption className="sr-only">{t("logCaption")}</caption>
-                      <thead>
-                        <tr>
-                          <th scope="col">{t("colTime")}</th>
-                          <th scope="col">{t("colActor")}</th>
-                          <th scope="col">{t("colAction")}</th>
-                          <th scope="col">{t("colTarget")}</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {paged.slice.map((row) => (
-                          <tr key={row.id}>
-                            <td>{formatDateTime(row.created_at, locale)}</td>
-                            <td>{row.actor_user_id}</td>
-                            <td>{label("action", row.action)}</td>
-                            <td>{row.target}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                  <AuditLogTable
+                    rows={paged.slice}
+                    locale={locale}
+                    expandedId={expandedId}
+                    onToggleRow={setExpandedId}
+                  />
                 ))}
               {showAuditTable && auditLog && auditLog.length > 0 && (
                 <Pager

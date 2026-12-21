@@ -14,6 +14,7 @@ import { buildDealManifest, recordDealArchive } from "../../../../../lib/deal-ar
 import { badRequest, fail, forbidden, notFound, ok } from "../../../../../lib/envelope.ts";
 import { resolveRequestLocale } from "../../../../../lib/request-locale.ts";
 import { isLead, visibleProject } from "../../../../../lib/project-visibility.ts";
+import { withRouteRefusalAudit } from "../../../../../lib/auth-refusal-audit.ts";
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = authenticate(request);
@@ -21,7 +22,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const { id } = await params;
   const project = visibleProject(auth.auth, id, { includeClosed: true });
   if (!project) return notFound();
-  if (!isLead(auth.auth, id)) return forbidden("role_required", "Only the project lead can close the project.");
+  if (!isLead(auth.auth, id))
+    return withRouteRefusalAudit(auth.auth, { code: "role_required", detail: "project_lead_required" }, () =>
+      forbidden("role_required", "Only the project lead can close the project."),
+    );
 
   const rawBody = await request.json().catch(() => null);
   const locale = await resolveRequestLocale(request, auth.auth, {
@@ -64,7 +68,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     });
     return ok({ closure: record }, 200, { project_status: "closed", closure_type: record.closure_type });
   } catch (err) {
-    if (err instanceof ClosureError) return closureErrorResponse(err);
+    if (err instanceof ClosureError) return closureErrorResponse(err, auth.auth);
     throw err;
   }
 }
@@ -75,7 +79,10 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   const { id } = await params;
   const project = visibleProject(auth.auth, id, { includeClosed: true });
   if (!project) return notFound();
-  if (!isLead(auth.auth, id)) return forbidden("role_required", "Only the project lead can close/archive the project.");
+  if (!isLead(auth.auth, id))
+    return withRouteRefusalAudit(auth.auth, { code: "role_required", detail: "project_lead_required" }, () =>
+      forbidden("role_required", "Only the project lead can close/archive the project."),
+    );
 
   const body = (await request.json().catch(() => null)) as { status?: string; closure_reason?: string } | null;
   if (body?.status !== "archived") {
@@ -107,7 +114,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     });
     return ok({ project: closed }, 200, { project_status: closed.status ?? status });
   } catch (err) {
-    if (err instanceof ClosureError) return closureErrorResponse(err);
+    if (err instanceof ClosureError) return closureErrorResponse(err, auth.auth);
     if (err instanceof ProjectLifecycleError) {
       if (err.code === "not_found") return notFound();
       if (err.code === "precondition_failed") return fail(409, err.code, err.message);

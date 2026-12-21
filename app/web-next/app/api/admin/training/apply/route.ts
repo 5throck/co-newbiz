@@ -3,6 +3,7 @@ import { authenticate, requireAdmin } from "../../../../../lib/auth.ts";
 import { badRequest, ok } from "../../../../../lib/envelope.ts";
 import { backupDirFromEnv, checkReauth, noStore, trainingErrorResponse } from "../../../../../lib/training/api.ts";
 import { applyTrainingScenario } from "../../../../../lib/training/engine.ts";
+import { resolveClientIdentity } from "../../../../../lib/client-identity.ts";
 
 export async function POST(request: Request) {
   const auth = authenticate(request);
@@ -44,6 +45,7 @@ export async function POST(request: Request) {
       locale: body?.locale,
       planHash,
       backupDir: backupDirFromEnv(),
+      ip: resolveClientIdentity(request).ip,
     });
     // credentials[] are returned once in this no-store response; never persisted or logged.
     return noStore(ok(result));

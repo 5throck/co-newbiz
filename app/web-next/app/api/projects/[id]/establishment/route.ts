@@ -10,6 +10,7 @@
 // reopen live on sibling routes. `done` via an agent is refused by the
 // in-process guard (HUMAN_ONLY_ROUTES bodyField) AND by this route itself:
 // status=done from a bearer token / agent account is 403 human_only.
+import { withRouteRefusalAudit } from "../../../../../lib/auth-refusal-audit.ts";
 import { getDb } from "../../../../../../../db/client.ts";
 import { authenticate, callPathOf, humanOnlyDenied } from "../../../../../lib/auth.ts";
 import {
@@ -76,7 +77,9 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
   if (!auth.ok) return auth.response;
   const ctx = auth.auth;
   if (ctx.role === "viewer")
-    return forbidden("role_required", "Updating establishment-execution records requires the analyst role or higher.");
+    return withRouteRefusalAudit(auth.auth, { code: "role_required", detail: "analyst_role_required" }, () =>
+      forbidden("role_required", "Updating establishment-execution records requires the analyst role or higher."),
+    );
   const { id } = await params;
   if (!visibleProject(ctx, id)) return notFound();
   const body = (await request.json().catch(() => null)) as {

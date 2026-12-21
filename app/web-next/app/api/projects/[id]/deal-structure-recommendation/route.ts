@@ -2,6 +2,7 @@
 // S9 DD 발견사항, WACC·hurdle) + 자기 단계 현재 가설/재원 상태만 컨텍스트로
 // 읽는다. 차량·지분·수단·4축 노트 초안을 제안하며 저장은 사람의 행위다.
 // On-demand, 비영속, 폴백은 vehicle을 위조하지 않는다.
+import { withRouteRefusalAudit } from "../../../../../lib/auth-refusal-audit.ts";
 import { getDb } from "../../../../../../../db/client.ts";
 import { appendAudit } from "../../../../../../../db/lib/access-control.ts";
 import { listBusinessCases, latestAdoption } from "../../../../../lib/business-case.ts";
@@ -94,7 +95,9 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   if (!auth.ok) return auth.response;
   const ctx = auth.auth;
   if (ctx.role === "viewer")
-    return forbidden("role_required", "Deal-structure recommendation generation requires the analyst role or higher.");
+    return withRouteRefusalAudit(auth.auth, { code: "role_required", detail: "analyst_role_required" }, () =>
+      forbidden("role_required", "Deal-structure recommendation generation requires the analyst role or higher."),
+    );
   const { id } = await params;
   if (!visibleProject(ctx, id, { includeClosed: true, includeDeleted: true })) return notFound();
   const db = getDb();

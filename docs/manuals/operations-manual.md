@@ -138,6 +138,20 @@ The S8 review toolkit is read-only decision support for operators and reviewers.
 
 Commands exit non-zero when the audit finds a problem; the output is a report, not an automatic correction. A human records any gate decision, adoption or assumption change. Identical inputs and seed reproduce identical percentiles — record the seed and iteration count when quoting a result.
 
+### 3.7 Audit log chain verification
+
+The `audit_log` hash chain (migration 0235, ADR-0240) is verified with a read-only script; it opens the database with `{ readonly: true }` and never writes or creates it:
+
+```bash
+bun scripts/co-newbiz/verify-audit-chain.ts [--db-path <path>] [--json] [--require-hmac]
+```
+
+- Default DB path: `CO_NEWBIZ_DB_PATH` or `db/data/co-newbiz.sqlite`.
+- Exit codes: `0` verified (an unkeyed chain prints an informational note); `1` integrity/tamper/gap/head/legacy-count failure; `2` usage/configuration/key/schema error (including missing migration 0235 schema or a missing referenced HMAC key id).
+- Output includes legacy prefix count, chain row count, first/last seq, head hash, unkeyed row count and mismatch list. `--json` emits one JSON object; copy the verified `head_hash` (`last_seq` + `last_hash`) to an off-host log/WORM store for external anchoring. Automatic SIEM/WORM export is not built.
+- **Suffix truncation and external anchoring**: software verification alone cannot detect deletion of a chain suffix together with a consistent `audit_log_chain_head` rewrite. Periodically capture `verify-audit-chain.ts --json`'s `head_seq`/`head_hash` off-host so a later truncation is detectable by comparison.
+- **HMAC key provisioning/rotation**: set `CO_NEWBIZ_AUDIT_CHAIN_HMAC_KEY` (single key, default id `k1`, or `CO_NEWBIZ_AUDIT_CHAIN_HMAC_KEY_ID` to name it) in production. To rotate, put old and new secrets in `CO_NEWBIZ_AUDIT_CHAIN_HMAC_KEYS` (`{"k1":"<old>","k2":"<new>"}`), set `CO_NEWBIZ_AUDIT_CHAIN_HMAC_KEY_ID=k2` for new writes, and run verification with the same full map so old `k1` rows still verify. Malformed or partial HMAC config fails closed (append errors; verification exits 2). With no key configured the chain falls back to unkeyed SHA-256 with a one-time process warning — production should provision the key and verify with `--require-hmac` (exits 2 when unkeyed rows exist or no key is configured). Pre-0235 rows stay NULL and are verified only as the counted legacy prefix.
+
 ## 4. Access Control (Operator-Facing)
 
 The CLI, run by a human operator, still resolves to a real `project_member` context (operator account or an audited `--as-user` flag) — **there is no trusted-operator exemption from need-to-know** (meeting M7-1 D-M7-1... / M7 D-M7-1). Do not treat local CLI access as a bypass.

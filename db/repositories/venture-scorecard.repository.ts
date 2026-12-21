@@ -56,11 +56,20 @@ import { isValidEvidenceRef, EVIDENCE_REF_SHAPES } from "../lib/evidence-ref.ts"
 
 /** The two procedures whose scorecard outputs share this table (ADR-0059 §2, discriminator column). */
 export type ScorecardSourceProcedure = "jv-lifecycle-governance" | "portfolio-venture-monitoring";
-export const SCORECARD_SOURCE_PROCEDURES: readonly ScorecardSourceProcedure[] = ["jv-lifecycle-governance", "portfolio-venture-monitoring"];
+export const SCORECARD_SOURCE_PROCEDURES: readonly ScorecardSourceProcedure[] = [
+  "jv-lifecycle-governance",
+  "portfolio-venture-monitoring",
+];
 
 /** The CVC four-type taxonomy plus jv (ADR-0059 §2; canonical reporting order). */
 export type ScorecardVentureClass = "driving" | "enabling" | "emergent" | "passive" | "jv";
-export const SCORECARD_VENTURE_CLASSES: readonly ScorecardVentureClass[] = ["driving", "enabling", "emergent", "passive", "jv"];
+export const SCORECARD_VENTURE_CLASSES: readonly ScorecardVentureClass[] = [
+  "driving",
+  "enabling",
+  "emergent",
+  "passive",
+  "jv",
+];
 
 export type ScorecardSection = "financial" | "strategic";
 export type ScorecardStatus = "on_target" | "deviation" | "insufficient_evidence";
@@ -98,6 +107,8 @@ export interface RecordVentureScorecardInput {
   /** The acting user (FR-SEC-08/06 guarded; recorded via the audit + data_access rows). */
   actor: string;
   now?: string;
+  /** Trusted normalized client IP (resolveClientIdentity) when the caller has a Request. */
+  ip?: string | null;
 }
 
 export interface RecordVentureScorecardResult {
@@ -158,7 +169,10 @@ function rowHasTarget(r: ScorecardRowInput): boolean {
 }
 
 /** Record one review cycle's scorecard rows for one project under one source procedure. */
-export function recordVentureScorecardCycle(input: RecordVentureScorecardInput, db: Database = getDb()): RecordVentureScorecardResult {
+export function recordVentureScorecardCycle(
+  input: RecordVentureScorecardInput,
+  db: Database = getDb(),
+): RecordVentureScorecardResult {
   const now = input.now ?? new Date().toISOString();
 
   // Input-shape guards (fail fast; the keys below feed the prior-record query).
@@ -177,7 +191,9 @@ export function recordVentureScorecardCycle(input: RecordVentureScorecardInput, 
     | { id: string; project_id: string }
     | undefined;
   if (!run) {
-    throw new Error(`venture_scorecard_rejected: run '${input.runId}' does not exist — scorecard rows are run-scoped (migration 0024).`);
+    throw new Error(
+      `venture_scorecard_rejected: run '${input.runId}' does not exist — scorecard rows are run-scoped (migration 0024).`,
+    );
   }
   if (run.project_id !== input.projectId) {
     throw new Error(
@@ -187,7 +203,9 @@ export function recordVentureScorecardCycle(input: RecordVentureScorecardInput, 
 
   const prior = (
     db
-      .query("SELECT COUNT(*) AS n FROM venture_scorecard WHERE project_id = ? AND source_procedure = ? AND review_cycle = ?")
+      .query(
+        "SELECT COUNT(*) AS n FROM venture_scorecard WHERE project_id = ? AND source_procedure = ? AND review_cycle = ?",
+      )
       .get(input.projectId, input.sourceProcedure, input.reviewCycle) as { n: number }
   ).n;
   if (prior > 0) {
@@ -205,11 +223,15 @@ export function recordVentureScorecardCycle(input: RecordVentureScorecardInput, 
       | { charter_json: string | null }
       | undefined;
     if (charterRow?.charter_json) {
-      const parsed = JSON.parse(charterRow.charter_json) as { versions?: Array<{ kpis?: Array<{ key: string; label?: string; target: string }> }> };
+      const parsed = JSON.parse(charterRow.charter_json) as {
+        versions?: Array<{ kpis?: Array<{ key: string; label?: string; target: string }> }>;
+      };
       const versions = parsed.versions ?? [];
       charterKpis = versions[versions.length - 1]?.kpis ?? [];
     }
-  } catch { /* malformed charter — no default targets */ }
+  } catch {
+    /* malformed charter — no default targets */
+  }
 
   requireActiveMember(db, input.projectId, input.actor);
   requireInsiderIfMnpi(db, input.projectId, input.actor);
@@ -245,13 +267,19 @@ export function recordVentureScorecardCycle(input: RecordVentureScorecardInput, 
       );
     }
     if (r.section !== "financial" && r.section !== "strategic") {
-      throw new Error(`venture_scorecard_rejected: ${at} section '${r.section}' must be 'financial' or 'strategic' (the bifurcated rollup shape, ADR-0059).`);
+      throw new Error(
+        `venture_scorecard_rejected: ${at} section '${r.section}' must be 'financial' or 'strategic' (the bifurcated rollup shape, ADR-0059).`,
+      );
     }
     if (r.status !== "on_target" && r.status !== "deviation" && r.status !== "insufficient_evidence") {
-      throw new Error(`venture_scorecard_rejected: ${at} status '${r.status}' must be on_target|deviation|insufficient_evidence (migration 0024 CHECK).`);
+      throw new Error(
+        `venture_scorecard_rejected: ${at} status '${r.status}' must be on_target|deviation|insufficient_evidence (migration 0024 CHECK).`,
+      );
     }
     if (!(r.measure_key ?? "").trim()) {
-      throw new Error(`venture_scorecard_rejected: ${at} measure_key is mandatory — a row without its measure identity cannot be rolled up or trended.`);
+      throw new Error(
+        `venture_scorecard_rejected: ${at} measure_key is mandatory — a row without its measure identity cannot be rolled up or trended.`,
+      );
     }
     // C2 (ADR-0104) — charter KPI pre-commit fills a missing target.
     if (!rowHasTarget(r)) {
@@ -269,7 +297,9 @@ export function recordVentureScorecardCycle(input: RecordVentureScorecardInput, 
       );
     }
     if (!/^\d{4}-\d{2}-\d{2}/.test(r.observed_at ?? "")) {
-      throw new Error(`venture_scorecard_rejected: ${at} measure '${r.measure_key}' observed_at '${r.observed_at}' must be an ISO-shaped timestamp (YYYY-MM-DD...).`);
+      throw new Error(
+        `venture_scorecard_rejected: ${at} measure '${r.measure_key}' observed_at '${r.observed_at}' must be an ISO-shaped timestamp (YYYY-MM-DD...).`,
+      );
     }
     // The UNIQUE (run_id, source_procedure, review_cycle, section,
     // measure_key) key (migration 0139, ADR-0164 — 0024's key widened with
@@ -317,6 +347,7 @@ export function recordVentureScorecardCycle(input: RecordVentureScorecardInput, 
       projectId: input.projectId,
       action: "write",
       at: now,
+      ip: input.ip ?? null,
     });
     appendAudit(db, {
       actor: input.actor,
@@ -326,7 +357,13 @@ export function recordVentureScorecardCycle(input: RecordVentureScorecardInput, 
     });
   })();
 
-  return { rowIds, runId: input.runId, projectId: input.projectId, reviewCycle: input.reviewCycle, rowCount: input.rows.length };
+  return {
+    rowIds,
+    runId: input.runId,
+    projectId: input.projectId,
+    reviewCycle: input.reviewCycle,
+    rowCount: input.rows.length,
+  };
 }
 
 /**
@@ -343,19 +380,27 @@ export function getVentureScorecard(
   const now = input.now ?? new Date().toISOString();
 
   if (!(input.actor ?? "").trim()) {
-    throw new Error(`venture_scorecard_read_rejected: actor is mandatory — a scorecard read without its reader is unauditable (design boundary #1).`);
+    throw new Error(
+      `venture_scorecard_read_rejected: actor is mandatory — a scorecard read without its reader is unauditable (design boundary #1).`,
+    );
   }
   requireActiveMember(db, input.projectId, input.actor);
   requireInsiderIfMnpi(db, input.projectId, input.actor);
 
   const cycle =
     input.reviewCycle ??
-    ((db.query("SELECT MAX(review_cycle) AS c FROM venture_scorecard WHERE project_id = ?").get(input.projectId) as { c: string | null }).c ??
-      undefined);
+    (
+      db.query("SELECT MAX(review_cycle) AS c FROM venture_scorecard WHERE project_id = ?").get(input.projectId) as {
+        c: string | null;
+      }
+    ).c ??
+    undefined;
 
   const rows = cycle
     ? (db
-        .query("SELECT * FROM venture_scorecard WHERE project_id = ? AND review_cycle = ? ORDER BY review_cycle, source_procedure, section, measure_key")
+        .query(
+          "SELECT * FROM venture_scorecard WHERE project_id = ? AND review_cycle = ? ORDER BY review_cycle, source_procedure, section, measure_key",
+        )
         .all(input.projectId, cycle) as ScorecardRow[])
     : [];
 
@@ -400,7 +445,8 @@ export function getPortfolioRollup(
   ).map((r) => r.review_cycle);
 
   const explicit = input.reviewCycle ?? null;
-  const resolved = explicit ?? (reviewCyclesAvailable.length > 0 ? reviewCyclesAvailable[reviewCyclesAvailable.length - 1] : null);
+  const resolved =
+    explicit ?? (reviewCyclesAvailable.length > 0 ? reviewCyclesAvailable[reviewCyclesAvailable.length - 1] : null);
 
   const rows = resolved
     ? (db
@@ -419,11 +465,28 @@ export function getPortfolioRollup(
   // Class rollup over BOTH sections; ventures counts DISTINCT projects, so a
   // venture active in both sections still counts once (ADR-0059: report by
   // class, do not flatten).
-  const byClass = new Map<string, { venture_class: string; ventures: Set<string>; measures: number; on_target: number; deviation: number; insufficient_evidence: number }>();
+  const byClass = new Map<
+    string,
+    {
+      venture_class: string;
+      ventures: Set<string>;
+      measures: number;
+      on_target: number;
+      deviation: number;
+      insufficient_evidence: number;
+    }
+  >();
   for (const r of rows) {
     let e = byClass.get(r.venture_class);
     if (!e) {
-      e = { venture_class: r.venture_class, ventures: new Set(), measures: 0, on_target: 0, deviation: 0, insufficient_evidence: 0 };
+      e = {
+        venture_class: r.venture_class,
+        ventures: new Set(),
+        measures: 0,
+        on_target: 0,
+        deviation: 0,
+        insufficient_evidence: 0,
+      };
       byClass.set(r.venture_class, e);
     }
     e.ventures.add(r.project_id);

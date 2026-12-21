@@ -25,6 +25,7 @@ import {
   persistBriefRecord,
 } from "../../../../../lib/gate-brief-integrity.ts";
 import { resolveS1Reference, s1ReferenceSummary } from "../../../../../lib/s1-reference.ts";
+import { resolveClientIdentity } from "../../../../../lib/client-identity.ts";
 
 export const POST = route(async (request: Request, { params }: { params: Promise<{ id: string }> }) => {
   const auth = authenticate(request);
@@ -47,7 +48,13 @@ export const POST = route(async (request: Request, { params }: { params: Promise
   if (!db.query("SELECT id FROM opportunity WHERE id = ?").get(id)) return notFound();
 
   // ADR-0186 D3: kill-criteria outcomes are evaluated (and, for a project gate, persisted) before the brief is composed.
-  const killEval = briefKillEvaluation(db, { entityType: "opportunity", entityId: id, gate, actor: ctx.userId });
+  const killEval = briefKillEvaluation(db, {
+    entityType: "opportunity",
+    entityId: id,
+    gate,
+    actor: ctx.userId,
+    ip: resolveClientIdentity(request).ip,
+  });
   const baseManifest = gateManifest("opportunity", gate, outputLocale);
   if (!baseManifest) return badRequest("invalid_request", `unknown opportunity gate: ${gate}.`);
   const manifest = killEval ? [...baseManifest, KILL_MANIFEST_ENTRY] : baseManifest;

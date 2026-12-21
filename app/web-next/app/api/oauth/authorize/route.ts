@@ -10,6 +10,7 @@
 // through authenticate()'s Origin + CSRF double-submit checks.
 // Errors before the client and exact redirect_uri are verified are never
 // sent to redirect_uri (no open redirect).
+import { withRouteRefusalAudit } from "../../../../lib/auth-refusal-audit.ts";
 import { getDb } from "../../../../../../db/client.ts";
 import {
   allowedScopesForRole,
@@ -46,9 +47,11 @@ function requireHumanSession(request: Request) {
   if (auth.auth.via !== "cookie") {
     return {
       ok: false as const,
-      response: forbidden(
-        "session_required",
-        "OAuth consent requires your own web session; bearer tokens cannot authorize clients.",
+      response: withRouteRefusalAudit(auth.auth, { code: "session_required", detail: "cookie_session_required" }, () =>
+        forbidden(
+          "session_required",
+          "OAuth consent requires your own web session; bearer tokens cannot authorize clients.",
+        ),
       ),
     };
   }

@@ -1,6 +1,7 @@
 // Target costing (design 2026-09-18-s8-business-case-evaluation REQ-W2) —
 // GET: the latest recorded analysis for the project. POST: compute + persist
 // one target_cost_gap analysis (analyst+; see skill target-costing-analysis).
+import { withRouteRefusalAudit } from "../../../../../lib/auth-refusal-audit.ts";
 import { getDb } from "../../../../../../../db/client.ts";
 import { authenticate } from "../../../../../lib/auth.ts";
 import { visibleProject } from "../../../../../lib/project-visibility.ts";
@@ -41,7 +42,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const auth = authenticate(request);
   if (!auth.ok) return auth.response;
   if (auth.auth.role === "viewer")
-    return forbidden("role_required", "Target-costing analysis requires the analyst role or higher.");
+    return withRouteRefusalAudit(auth.auth, { code: "role_required", detail: "analyst_role_required" }, () =>
+      forbidden("role_required", "Target-costing analysis requires the analyst role or higher."),
+    );
   const { id } = await params;
   if (!visibleProject(auth.auth, id)) return notFound();
   // Idempotency-Key (optional, ADR-0209): read only after auth/CSRF/role/membership above.

@@ -21,7 +21,12 @@ import { forbidden, unauthorized } from "./envelope.ts";
 import { AGENT_KEYS } from "./agent-registry.generated.ts";
 import { currentPrincipal } from "./mcp/principal-context.ts";
 import { resolveClientIdentity } from "./client-identity.ts";
-import { recordAuthDenial, type AuthDenialCode } from "./auth-refusal-audit.ts";
+import {
+  isAuthDenialThrottled,
+  recordAuthDenial,
+  type AuthDenialCode,
+  type AuthRefusalDetail,
+} from "./auth-refusal-audit.ts";
 
 export const SESSION_COOKIE = "co_newbiz_session";
 export const CSRF_COOKIE = "co_newbiz_csrf";
@@ -69,7 +74,12 @@ export interface AuthContext {
   requestContext?: AuthRequestContext;
 }
 
-function buildRequestContext(request: Request): AuthRequestContext {
+/**
+ * Shared trusted request-context builder (design §2.1): pathname only (query
+ * stripped), trusted client identity bucket/IP from resolveClientIdentity, and
+ * User-Agent. Used by the central gate and route-local refusal auditing.
+ */
+export function buildAuditRequestContext(request: Request): AuthRequestContext {
   let path = "/";
   try {
     path = new URL(request.url).pathname;
@@ -86,7 +96,7 @@ function buildRequestContext(request: Request): AuthRequestContext {
   };
 }
 
-function auditAuthenticatedRefusal(auth: AuthContext, code: AuthDenialCode, detail: string): void {
+function auditAuthenticatedRefusal(auth: AuthContext, code: AuthDenialCode, detail: AuthRefusalDetail): void {
   // Synthetic AuthContext literals (tests / in-process helpers) carry no
   // request context: skip auditing with no DB access and no side effects.
   if (!auth.requestContext) return;
@@ -103,21 +113,36 @@ function safeHost(origin: string): string | null {
   }
 }
 
-function readCookie(request: Request, name: string): string | undefined {
+type CookieLookup = { state: "absent" } | { state: "invalid" } | { state: "present"; value: string };
+
+/**
+ * Tri-state cookie reader (design §3.2): a present-but-malformed cookie
+ * (percent-decode failure or empty value) is "invalid", distinct from
+ * "absent". First-match semantics preserved.
+ */
+function readCookieState(request: Request, name: string): CookieLookup {
   const header = request.headers.get("cookie") ?? "";
   for (const part of header.split(";")) {
     const [k, ...rest] = part.trim().split("=");
     if (k === name) {
+      let value: string;
       // FIND-0038: malformed percent-encoding is a malformed cookie, not a
-      // 500 — treat it exactly like an absent cookie.
+      // 500.
       try {
-        return decodeURIComponent(rest.join("="));
+        value = decodeURIComponent(rest.join("="));
       } catch {
-        return undefined;
+        return { state: "invalid" };
       }
+      return value.length === 0 ? { state: "invalid" } : { state: "present", value };
     }
   }
-  return undefined;
+  return { state: "absent" };
+}
+
+/** Wrapper kept for CSRF: present value or undefined (unchanged behavior). */
+function readCookie(request: Request, name: string): string | undefined {
+  const state = readCookieState(request, name);
+  return state.state === "present" ? state.value : undefined;
 }
 
 // ADR-0154: the 'propose' scope opens exactly one mutation — recording a
@@ -143,7 +168,7 @@ export type AuthResult = { ok: true; auth: AuthContext } | { ok: false; response
  * path: an unexpected classifier error must never turn a 401 refusal into a
  * 500, so it falls back to the generic `token_rejected` detail.
  */
-export function classifyBearerRejectionSafe(db: Database, token: string): string {
+export function classifyBearerRejectionSafe(db: Database, token: string): AuthRefusalDetail {
   try {
     return classifyApiTokenRejection(db, token);
   } catch {
@@ -159,11 +184,16 @@ export function classifyBearerRejectionSafe(db: Database, token: string): string
 export function authenticate(request: Request): AuthResult {
   const db = getDb();
   const header = request.headers.get("authorization") ?? "";
-  const requestContext = buildRequestContext(request);
+  const requestContext = buildAuditRequestContext(request);
   let auth: AuthContext | null = null;
-  let bearerRejection: string | null = null;
+  let bearerRejection: AuthRefusalDetail | null = null;
   let sessionInvalid = false;
-  const refuse = (code: AuthDenialCode, actor: string, detail: string, makeResponse: () => Response): AuthResult => {
+  const refuse = (
+    code: AuthDenialCode,
+    actor: string,
+    detail: AuthRefusalDetail,
+    makeResponse: () => Response,
+  ): AuthResult => {
     recordAuthDenial(db, { code, actor, context: requestContext, detail });
     return { ok: false, response: makeResponse() };
   };
@@ -197,12 +227,18 @@ export function authenticate(request: Request): AuthResult {
       };
     } else {
       // Invalid token path only: classify the rejection for the audit detail.
-      bearerRejection = classifyBearerRejectionSafe(db, token);
+      // Skip the classifier when this anonymous unauthorized refusal is
+      // already inside the dedupe window (detail is not persisted anyway).
+      if (!isAuthDenialThrottled({ code: "unauthorized", actor: ANONYMOUS_ACTOR, context: requestContext })) {
+        bearerRejection = classifyBearerRejectionSafe(db, token);
+      }
     }
   } else {
-    const token = readCookie(request, SESSION_COOKIE);
-    if (token) {
-      const valid = validateSession(db, token, new Date().toISOString());
+    const sessionCookie = readCookieState(request, SESSION_COOKIE);
+    if (sessionCookie.state === "invalid") {
+      sessionInvalid = true;
+    } else if (sessionCookie.state === "present") {
+      const valid = validateSession(db, sessionCookie.value, new Date().toISOString());
       if (valid) {
         auth = {
           userId: valid.userId,

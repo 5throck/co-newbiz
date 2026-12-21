@@ -14,6 +14,7 @@
 //                           collected (ignored if sent).
 //   opt_in                — recorded pin migration to greenfield-dd 1.1.0
 //                           selection for a grandfathered project (migration_note)
+import { withRouteRefusalAudit } from "../../../../../lib/auth-refusal-audit.ts";
 import { authenticate } from "../../../../../lib/auth.ts";
 import { visibleProject } from "../../../../../lib/project-visibility.ts";
 import { badRequest, fail, forbidden, notFound, ok } from "../../../../../lib/envelope.ts";
@@ -26,6 +27,7 @@ import {
   type ScopeResult,
 } from "../../../../../lib/greenfield-subtrack.ts";
 import { workspaceScopeView } from "../../../../../lib/dd-checklist-tailor.ts";
+import { resolveClientIdentity } from "../../../../../lib/client-identity.ts";
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = authenticate(request);
@@ -49,12 +51,17 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!auth.ok) return auth.response;
   const ctx = auth.auth;
   if (ctx.via !== "cookie" || currentPrincipal() || AGENT_KEYS.has(ctx.userId)) {
-    return forbidden(
-      "human_only",
-      "Only a human can confirm site requirements and opt in (boundary #2) — agents may only propose.",
+    return withRouteRefusalAudit(auth.auth, { code: "human_only", detail: "human_session_required" }, () =>
+      forbidden(
+        "human_only",
+        "Only a human can confirm site requirements and opt in (boundary #2) — agents may only propose.",
+      ),
     );
   }
-  if (ctx.role === "viewer") return forbidden("role_required", "Requires the analyst role or higher.");
+  if (ctx.role === "viewer")
+    return withRouteRefusalAudit(auth.auth, { code: "role_required", detail: "analyst_role_required" }, () =>
+      forbidden("role_required", "Requires the analyst role or higher."),
+    );
   const { id } = await params;
   if (!visibleProject(ctx, id)) return notFound();
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
@@ -65,6 +72,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       value: body?.site_required,
       rationale: body?.rationale,
       actor: ctx.userId,
+      ip: resolveClientIdentity(request).ip,
     });
     return r.ok ? ok({ assertion_id: r.assertion_id, greenfield_scope: greenfieldSelection(id) }, 201) : failure(r);
   }

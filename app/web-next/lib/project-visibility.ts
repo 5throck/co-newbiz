@@ -67,6 +67,7 @@ export function visibleProject(
     mnpiScopeOverrideBy: mnpi.mnpiScopeOverrideBy,
     includeClosed: opts.includeClosed,
     includeDeleted: opts.includeDeleted,
+    ip: ctx.requestContext?.ip ?? null,
   });
 }
 
@@ -94,6 +95,7 @@ export function listVisibleProjectsFor(
     includeClosed: opts.includeClosed,
     includeDeleted: opts.includeDeleted,
     status: opts.status,
+    ip: ctx.requestContext?.ip ?? null,
   });
 }
 

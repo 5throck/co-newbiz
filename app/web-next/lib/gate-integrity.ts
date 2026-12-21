@@ -8,6 +8,7 @@ import { hasHumanRole } from "../../../db/lib/human-roles.ts";
 import { fail, forbidden, type EnvelopeStatus } from "./envelope.ts";
 import { gateIntegrityMode, type GateIntegrityFamily } from "./gate-integrity-flags.ts";
 import { humanOnlyDenied, requireBusinessActor, type AuthContext } from "./auth.ts";
+import { withRouteRefusalAudit } from "./auth-refusal-audit.ts";
 
 export {
   GATE_INTEGRITY_FAMILIES,
@@ -163,9 +164,11 @@ export function bearerPresent(request: Request): boolean {
 
 export function humanSessionDenied(request: Request, auth: AuthContext | null): Response | null {
   if (bearerPresent(request)) {
-    return forbidden(
-      "human_only",
-      "This action is exercised from a human web session; bearer tokens and agent sessions cannot perform it.",
+    return withRouteRefusalAudit(request, { code: "human_only", detail: "human_session_required" }, () =>
+      forbidden(
+        "human_only",
+        "This action is exercised from a human web session; bearer tokens and agent sessions cannot perform it.",
+      ),
     );
   }
   if (auth)
@@ -181,9 +184,11 @@ export function requireHumanRoleGrant(auth: AuthContext, roles: readonly string[
   const denied = requireBusinessActor(auth, "write");
   if (denied) return denied;
   if (!hasHumanRole(getDb(), auth.userId, roles)) {
-    return forbidden(
-      "human_role_required",
-      `This action requires an active human-role grant (${roles.join(" | ")}); an administrator issues grants.`,
+    return withRouteRefusalAudit(auth, { code: "human_role_required", detail: "human_role_grant_required" }, () =>
+      forbidden(
+        "human_role_required",
+        `This action requires an active human-role grant (${roles.join(" | ")}); an administrator issues grants.`,
+      ),
     );
   }
   return null;

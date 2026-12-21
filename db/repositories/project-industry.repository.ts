@@ -32,7 +32,8 @@ import { getDb } from "../client.ts";
 import { ulid } from "../lib/ulid.ts";
 import { appendAudit, logDataAccess, requireActiveMember, requireInsiderIfMnpi } from "../lib/access-control.ts";
 
-const SELECT_ROW = "SELECT id, project_id, industry_id, bound_by, bound_at, rationale, superseded_by FROM project_industry WHERE id = ?";
+const SELECT_ROW =
+  "SELECT id, project_id, industry_id, bound_by, bound_at, rationale, superseded_by FROM project_industry WHERE id = ?";
 const SELECT_LIVE_FOR_INDUSTRY =
   "SELECT id, project_id, industry_id, bound_by, bound_at, rationale, superseded_by FROM project_industry WHERE project_id = ? AND industry_id = ? AND superseded_by IS NULL";
 
@@ -54,6 +55,8 @@ export interface BindIndustryInput {
   /** Caller-supplied for tests / deterministic ids; ulid() otherwise. */
   id?: string;
   now?: string;
+  /** Trusted normalized client IP (resolveClientIdentity) when the caller has a Request. */
+  ip?: string | null;
 }
 
 export interface RetireIndustryInput {
@@ -63,6 +66,8 @@ export interface RetireIndustryInput {
   rationale: string;
   id?: string;
   now?: string;
+  /** Trusted normalized client IP (resolveClientIdentity) when the caller has a Request. */
+  ip?: string | null;
 }
 
 interface WriteGuardInput {
@@ -149,6 +154,7 @@ export function bindIndustry(input: BindIndustryInput, db: ReturnType<typeof get
       projectId: input.project_id,
       action: "write",
       at: now,
+      ip: input.ip ?? null,
     });
     appendAudit(db, {
       actor: input.bound_by,
@@ -195,6 +201,7 @@ export function retireIndustry(input: RetireIndustryInput, db: ReturnType<typeof
       projectId: input.project_id,
       action: "write",
       at: now,
+      ip: input.ip ?? null,
     });
     appendAudit(db, {
       actor: input.retired_by,
