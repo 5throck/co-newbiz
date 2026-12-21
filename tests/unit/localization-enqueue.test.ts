@@ -66,7 +66,7 @@ describe("eager localization jobs", () => {
       readFileSync(join(import.meta.dirname, "../../app/web-next/i18n/locales.json"), "utf8"),
     ) as LocaleRegistry;
     const jaEntry = base.locales.find((entry) => entry.code === "ja");
-    expect(jaEntry?.status).toBe("preview");
+    expect(jaEntry?.status).toBe("active");
     expect(jaEntry?.eagerLocalization).toBe(false);
     const previewConfig = createLocaleConfig(base);
     expect(eagerLocalizationLocales("ko", previewConfig)).toEqual(["en"]);

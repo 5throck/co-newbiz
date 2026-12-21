@@ -348,7 +348,10 @@ describe("fetchDisclosureText: shares the readZipEntries central-directory path"
 
 describe("isRetryableCollectError: archive truncation class", () => {
   test("a real zlib 'unexpected end of file' error is retryable", () => {
-    const cut = deflateRawSync(Buffer.alloc(100)).subarray(0, 5);
+    const full = deflateRawSync(Buffer.alloc(100));
+    // Cut the stream itself (not a fixed tiny prefix — highly compressible input can
+    // compress to five bytes, leaving subarray(0, 5) intact and inflating cleanly).
+    const cut = full.subarray(0, Math.max(1, full.length - 1));
     let zlibErr: unknown;
     try {
       inflateRawSync(cut);

@@ -10,7 +10,7 @@
 
 - **Agents**: 45
 - **Skills**: 110
-- **Scripts**: 255 *(top-level CLI scripts; library/helper modules under `scripts/lib/`, `scripts/helpers/`, `scripts/hooks/`, and `scripts/validators/` plus experiment files under `scripts/experiments/` are excluded here — `scripts/SCRIPTS.md` is the full registry)*
+- **Scripts**: 257 *(top-level CLI scripts; library/helper modules under `scripts/lib/`, `scripts/helpers/`, `scripts/hooks/`, and `scripts/validators/` plus experiment files under `scripts/experiments/` are excluded here — `scripts/SCRIPTS.md` is the full registry)*
 - **Commands**: 7
 
 ---
@@ -238,7 +238,7 @@
 | check-structure.ts | 1.1.0 | scripts/handbook/check-structure.ts | fs, path |
 | check-symmetry.ts | 1.0.0 | scripts/handbook/check-symmetry.ts | path |
 | check-tables.ts | 1.0.0 | scripts/handbook/check-tables.ts | fs, path |
-| check-wiki-nav.ts | 1.0.2 | scripts/co-newbiz/check-wiki-nav.ts | fs, path |
+| check-wiki-nav.ts | 2.0.0 | scripts/co-newbiz/check-wiki-nav.ts | fs, path |
 | cleanup-completed-md.ts | 1.1.0 | scripts/cleanup-completed-md.ts | fs, path |
 | cleanup-demo-data.ts | 1.0.1 | scripts/co-newbiz/cleanup-demo-data.ts | bun:sqlite, fs, path |
 | clear-pm-approval.ts | 1.0.0 | scripts/clear-pm-approval.ts | fs |
@@ -330,6 +330,7 @@
 | locale-debt-census.ts | 1.0.0 | scripts/co-newbiz/locale-debt-census.ts | fs, path |
 | locale-format-lint.ts | 1.0.0 | scripts/co-newbiz/locale-format-lint.ts | fs, path |
 | locale-jargon-lint.ts | 1.0.0 | scripts/co-newbiz/locale-jargon-lint.ts | fs, path |
+| locale-pack-check.ts | 1.0.0 | scripts/co-newbiz/locale-pack-check.ts | fs, js-yaml, path |
 | locale-union-lint.ts | 1.0.0 | scripts/co-newbiz/locale-union-lint.ts | fs, path |
 | localization-drain.ts | 1.0.0 | scripts/co-newbiz/jobs/localization-drain.ts | N/A |
 | localize-backfill.ts | 1.0.0 | scripts/co-newbiz/localize-backfill.ts | bun:sqlite, path |
@@ -407,7 +408,7 @@
 | sync-skill-status.ts | 1.1.0 | scripts/sync-skill-status.ts | child_process, fs, path, process |
 | sync-skills.ts | 1.12.0 | scripts/sync-skills.ts | fs, path |
 | sync-training-docs-projection.ts | 1.0.0 | scripts/co-newbiz/sync-training-docs-projection.ts | fs, js-yaml, path |
-| sync-wiki-projection.ts | 2.0.0 | scripts/co-newbiz/sync-wiki-projection.ts | fs, js-yaml, path |
+| sync-wiki-projection.ts | 2.1.0 | scripts/co-newbiz/sync-wiki-projection.ts | crypto, fs, js-yaml, path |
 | team-builder.ts | 1.5.0 | scripts/team-builder.ts | fs, path |
 | test-runner.ts | 1.26.2 | scripts/test-runner.ts | fs, os, path |
 | toolchain-check.ts | 2.3.0 | scripts/toolchain-check.ts | fs, path |
@@ -446,6 +447,7 @@
 | watch-evaluate.ts | 1.0.0 | scripts/co-newbiz/jobs/watch-evaluate.ts | N/A |
 | watch-run.ts | 1.1.1 | scripts/co-newbiz/watch-run.ts | bun:sqlite, fs, path |
 | wiki-baseline.ts | 1.0.0 | scripts/co-newbiz/wiki-baseline.ts | fs, path |
+| wiki-drift-report.ts | 1.0.0 | scripts/co-newbiz/wiki-drift-report.ts | crypto, fs, path |
 
 ---
 

@@ -10,6 +10,7 @@
       "slug": "01-시작하기",
       "title": "시작하기: 로그인부터 사례 안건 읽기까지",
       "frontmatter": {
+        "id": "01-getting-started",
         "lang": "ko",
         "lang_reason": "source-material",
         "doc_type": "tutorial",
@@ -26,7 +27,7 @@
         "route": "/login",
         "verified_on": "2026-11-19"
       },
-      "lineCount": 122,
+      "lineCount": 123,
       "headings": [
         {
           "level": 1,
@@ -165,6 +166,7 @@
       "slug": "02-역할과-권한",
       "title": "역할과 권한",
       "frontmatter": {
+        "id": "02-roles-and-permissions",
         "lang": "ko",
         "lang_reason": "source-material",
         "doc_type": "reference",
@@ -181,7 +183,7 @@
         ],
         "verified_on": "2026-10-13"
       },
-      "lineCount": 62,
+      "lineCount": 63,
       "headings": [
         {
           "level": 1,
@@ -276,12 +278,13 @@
       "slug": "03-용어집-링크",
       "title": "용어집 링크",
       "frontmatter": {
+        "id": "03-glossary-links",
         "lang": "ko",
         "lang_reason": "source-material",
         "doc_type": "reference",
         "verified_on": "2026-10-13"
       },
-      "lineCount": 37,
+      "lineCount": 38,
       "headings": [
         {
           "level": 1,
@@ -336,6 +339,7 @@
       "slug": "04-역할별-시작-페이지",
       "title": "역할별 시작 쪽: 내 일에 맞는 순서로 읽기",
       "frontmatter": {
+        "id": "04-role-quickstart",
         "lang": "ko",
         "lang_reason": "source-material",
         "doc_type": "reference",
@@ -352,7 +356,7 @@
         ],
         "verified_on": "2026-10-13"
       },
-      "lineCount": 76,
+      "lineCount": 77,
       "headings": [
         {
           "level": 1,
@@ -467,6 +471,7 @@
       "slug": "10-그린필드-여정",
       "title": "그린필드 여정 (자체 진출)",
       "frontmatter": {
+        "id": "10-greenfield-journey",
         "lang": "ko",
         "lang_reason": "source-material",
         "doc_type": "explanation",
@@ -480,7 +485,7 @@
         "verified_on": "2026-10-13",
         "verified_build": "dev-7748"
       },
-      "lineCount": 173,
+      "lineCount": 174,
       "headings": [
         {
           "level": 1,
@@ -627,6 +632,7 @@
       "slug": "11-브라운필드-여정",
       "title": "브라운필드 여정 (기존 기업·자산과 결합)",
       "frontmatter": {
+        "id": "11-brownfield-journey",
         "lang": "ko",
         "lang_reason": "source-material",
         "doc_type": "explanation",
@@ -640,7 +646,7 @@
         "verified_on": "2026-11-22",
         "verified_build": "dev-7748"
       },
-      "lineCount": 172,
+      "lineCount": 173,
       "headings": [
         {
           "level": 1,
@@ -795,6 +801,7 @@
       "slug": "12-공통-화면-둘러보기",
       "title": "공통 화면 둘러보기: 보드, 결정 대기함, 설정, 용어집",
       "frontmatter": {
+        "id": "12-common-screen-tour",
         "lang": "ko",
         "lang_reason": "source-material",
         "doc_type": "reference",
@@ -812,7 +819,7 @@
         "route": "/, /deals, /inbox, /settings, /glossary",
         "verified_on": "2026-11-27"
       },
-      "lineCount": 146,
+      "lineCount": 147,
       "headings": [
         {
           "level": 1,
@@ -959,6 +966,7 @@
       "slug": "20-공통-S1-시장분석",
       "title": "시장분석 읽고 입력하기",
       "frontmatter": {
+        "id": "20-common-s1-market-analysis",
         "doc_type": "how-to",
         "stage": "S1",
         "tracks": [
@@ -974,7 +982,7 @@
         "lang": "ko",
         "lang_reason": "source-material"
       },
-      "lineCount": 125,
+      "lineCount": 126,
       "headings": [
         {
           "level": 1,
@@ -1083,6 +1091,7 @@
       "slug": "21-공통-S2-기회-발굴",
       "title": "기회 발굴하고 매력도 평가하기",
       "frontmatter": {
+        "id": "21-common-s2-opportunity-discovery",
         "doc_type": "how-to",
         "stage": "S2",
         "tracks": [
@@ -1098,7 +1107,7 @@
         "lang": "ko",
         "lang_reason": "source-material"
       },
-      "lineCount": 101,
+      "lineCount": 102,
       "headings": [
         {
           "level": 1,
@@ -1207,6 +1216,7 @@
       "slug": "22-공통-S3-시너지-전략적-적합성",
       "title": "시너지·전략적 적합성 평가하기",
       "frontmatter": {
+        "id": "22-common-s3-synergy-strategic-fit",
         "doc_type": "how-to",
         "stage": "S3",
         "tracks": [
@@ -1223,7 +1233,7 @@
         "lang": "ko",
         "lang_reason": "source-material"
       },
-      "lineCount": 108,
+      "lineCount": 109,
       "headings": [
         {
           "level": 1,
@@ -1352,6 +1362,7 @@
       "slug": "23-공통-S4-진출방식-결정",
       "title": "진출방식(트랙·라우트) 결정하기",
       "frontmatter": {
+        "id": "23-common-s4-entry-route-decision",
         "doc_type": "how-to",
         "stage": "S4",
         "tracks": [
@@ -1368,7 +1379,7 @@
         "lang": "ko",
         "lang_reason": "source-material"
       },
-      "lineCount": 230,
+      "lineCount": 231,
       "headings": [
         {
           "level": 1,
@@ -1532,6 +1543,7 @@
       "slug": "30-공통-S8-사업성-분석",
       "title": "사업성 분석(S8) 읽고 기록하기: 두 트랙의 공통 부분",
       "frontmatter": {
+        "id": "30-common-s8-feasibility-analysis",
         "lang": "ko",
         "lang_reason": "source-material",
         "doc_type": "how-to",
@@ -1547,7 +1559,7 @@
         "route": "/projects/{id}/business-case",
         "verified_on": "2026-11-19"
       },
-      "lineCount": 184,
+      "lineCount": 185,
       "headings": [
         {
           "level": 1,
@@ -1709,6 +1721,7 @@
       "slug": "31-공통-S9-실사",
       "title": "실사(S9) 체크리스트 판정하기: 두 트랙의 공통 부분",
       "frontmatter": {
+        "id": "31-common-s9-dd",
         "lang": "ko",
         "lang_reason": "source-material",
         "doc_type": "how-to",
@@ -1724,7 +1737,7 @@
         "route": "/projects/{id}/dd",
         "verified_on": "2026-11-19"
       },
-      "lineCount": 124,
+      "lineCount": 125,
       "headings": [
         {
           "level": 1,
@@ -1841,6 +1854,7 @@
       "slug": "32-공통-S10-투자심의-전",
       "title": "투자구조 설계(S10): 투자심의 전에 해 둘 일",
       "frontmatter": {
+        "id": "32-common-s10-pre-ic",
         "lang": "ko",
         "lang_reason": "source-material",
         "doc_type": "how-to",
@@ -1856,7 +1870,7 @@
         "route": "/projects/{id}/deal-structure",
         "verified_on": "2026-11-19"
       },
-      "lineCount": 107,
+      "lineCount": 108,
       "headings": [
         {
           "level": 1,
@@ -1962,6 +1976,7 @@
       "slug": "33-공통-S11-투자심의와-실행",
       "title": "투자심의와 실행(S11): 심의 자료 읽고 결정 기록하기",
       "frontmatter": {
+        "id": "33-common-s11-ic-and-execution",
         "lang": "ko",
         "lang_reason": "source-material",
         "doc_type": "how-to",
@@ -1977,7 +1992,7 @@
         "route": "/projects/{id}/ic-review",
         "verified_on": "2026-11-19"
       },
-      "lineCount": 165,
+      "lineCount": 166,
       "headings": [
         {
           "level": 1,
@@ -2124,6 +2139,7 @@
       "slug": "34-공통-S12-사후-관리",
       "title": "사후 관리(S12): 투자 뒤 성과 따라가기",
       "frontmatter": {
+        "id": "34-common-s12-post-management",
         "lang": "ko",
         "lang_reason": "source-material",
         "doc_type": "how-to",
@@ -2139,7 +2155,7 @@
         "route": "/projects/{id}/portfolio",
         "verified_on": "2026-11-19"
       },
-      "lineCount": 115,
+      "lineCount": 116,
       "headings": [
         {
           "level": 1,
@@ -2270,6 +2286,7 @@
       "slug": "40-그린필드-S5-자체-진출",
       "title": "자체 진출 계획 세우기 (S5)",
       "frontmatter": {
+        "id": "40-greenfield-s5-own-entry",
         "lang": "ko",
         "lang_reason": "source-material",
         "doc_type": "how-to",
@@ -2285,7 +2302,7 @@
         "verified_on": "2026-11-19",
         "verified_build": "dev-7748"
       },
-      "lineCount": 90,
+      "lineCount": 91,
       "headings": [
         {
           "level": 1,
@@ -2385,6 +2402,7 @@
       "slug": "41-그린필드-S8-사업성-분석",
       "title": "그린필드 사업성 분석하기 (S8)",
       "frontmatter": {
+        "id": "41-greenfield-s8-feasibility-analysis",
         "lang": "ko",
         "lang_reason": "source-material",
         "doc_type": "how-to",
@@ -2400,7 +2418,7 @@
         "verified_on": "2026-10-13",
         "verified_build": "dev-7748"
       },
-      "lineCount": 88,
+      "lineCount": 89,
       "headings": [
         {
           "level": 1,
@@ -2507,6 +2525,7 @@
       "slug": "42-그린필드-S9-실사",
       "title": "그린필드 실사 점검표 판정하기 (S9)",
       "frontmatter": {
+        "id": "42-greenfield-s9-dd",
         "lang": "ko",
         "lang_reason": "source-material",
         "doc_type": "how-to",
@@ -2522,7 +2541,7 @@
         "verified_on": "2026-11-19",
         "verified_build": "dev-7748"
       },
-      "lineCount": 122,
+      "lineCount": 123,
       "headings": [
         {
           "level": 1,
@@ -2654,6 +2673,7 @@
       "slug": "43-그린필드-S10-실행-기준선",
       "title": "설립 구조와 집행 조건 정하기 (S10)",
       "frontmatter": {
+        "id": "43-greenfield-s10-execution-baseline",
         "lang": "ko",
         "lang_reason": "source-material",
         "doc_type": "how-to",
@@ -2669,7 +2689,7 @@
         "verified_on": "2026-11-19",
         "verified_build": "dev-7748"
       },
-      "lineCount": 93,
+      "lineCount": 94,
       "headings": [
         {
           "level": 1,
@@ -2772,6 +2792,7 @@
       "slug": "44-그린필드-S11-설립-실행",
       "title": "투자심의를 마치고 설립 실행하기 (S11)",
       "frontmatter": {
+        "id": "44-greenfield-s11-establishment-execution",
         "lang": "ko",
         "lang_reason": "source-material",
         "doc_type": "how-to",
@@ -2788,7 +2809,7 @@
         "verified_on": "2026-11-19",
         "verified_build": "dev-7748"
       },
-      "lineCount": 154,
+      "lineCount": 155,
       "headings": [
         {
           "level": 1,
@@ -2955,6 +2976,7 @@
       "slug": "45-그린필드-S12-사후-관리",
       "title": "투자 뒤 분기 점검하고 전환 결정하기 (S12)",
       "frontmatter": {
+        "id": "45-greenfield-s12-post-management",
         "lang": "ko",
         "lang_reason": "source-material",
         "doc_type": "how-to",
@@ -2970,7 +2992,7 @@
         "verified_on": "2026-11-19",
         "verified_build": "dev-7748"
       },
-      "lineCount": 91,
+      "lineCount": 92,
       "headings": [
         {
           "level": 1,
@@ -3078,6 +3100,7 @@
       "slug": "50-브라운필드-S6-대상-후보-발굴",
       "title": "대상 후보 발굴하기",
       "frontmatter": {
+        "id": "50-brownfield-s6-target-sourcing",
         "lang": "ko",
         "lang_reason": "source-material",
         "doc_type": "how-to",
@@ -3093,7 +3116,7 @@
         "verified_on": "2026-11-22",
         "verified_build": "dev-7748"
       },
-      "lineCount": 116,
+      "lineCount": 117,
       "headings": [
         {
           "level": 1,
@@ -3217,6 +3240,7 @@
       "slug": "51-브라운필드-S7-대상-선정",
       "title": "후보 좁히고 대상 선정 준비하기",
       "frontmatter": {
+        "id": "51-brownfield-s7-target-selection",
         "lang": "ko",
         "lang_reason": "source-material",
         "doc_type": "how-to",
@@ -3232,7 +3256,7 @@
         "verified_on": "2026-11-22",
         "verified_build": "dev-7748"
       },
-      "lineCount": 116,
+      "lineCount": 117,
       "headings": [
         {
           "level": 1,
@@ -3344,6 +3368,7 @@
       "slug": "52-브라운필드-S8-사업성-분석",
       "title": "대상별 사업성 비교하고 대상 고르기",
       "frontmatter": {
+        "id": "52-brownfield-s8-feasibility-analysis",
         "lang": "ko",
         "lang_reason": "source-material",
         "doc_type": "how-to",
@@ -3359,7 +3384,7 @@
         "verified_on": "2026-10-13",
         "verified_build": "dev-7748"
       },
-      "lineCount": 92,
+      "lineCount": 93,
       "headings": [
         {
           "level": 1,
@@ -3466,6 +3491,7 @@
       "slug": "53-브라운필드-S9-실사",
       "title": "실사 점검표 판정하고 M&A 필수 검증 마치기",
       "frontmatter": {
+        "id": "53-brownfield-s9-dd",
         "lang": "ko",
         "lang_reason": "source-material",
         "doc_type": "how-to",
@@ -3481,7 +3507,7 @@
         "verified_on": "2026-11-19",
         "verified_build": "dev-7748"
       },
-      "lineCount": 137,
+      "lineCount": 138,
       "headings": [
         {
           "level": 1,
@@ -3622,6 +3648,7 @@
       "slug": "54-브라운필드-S10-거래-구조",
       "title": "거래 구조 정하기",
       "frontmatter": {
+        "id": "54-brownfield-s10-deal-structure",
         "lang": "ko",
         "lang_reason": "source-material",
         "doc_type": "how-to",
@@ -3637,7 +3664,7 @@
         "verified_on": "2026-11-19",
         "verified_build": "dev-7748"
       },
-      "lineCount": 171,
+      "lineCount": 172,
       "headings": [
         {
           "level": 1,
@@ -3753,6 +3780,7 @@
       "slug": "55-브라운필드-S11-클로징",
       "title": "투자심의 자료 읽고 투자심의위원회 결정 기록하기",
       "frontmatter": {
+        "id": "55-brownfield-s11-closing",
         "lang": "ko",
         "lang_reason": "source-material",
         "doc_type": "how-to",
@@ -3768,7 +3796,7 @@
         "verified_on": "2026-11-19",
         "verified_build": "dev-7748"
       },
-      "lineCount": 79,
+      "lineCount": 80,
       "headings": [
         {
           "level": 1,
@@ -3849,6 +3877,7 @@
       "slug": "56-브라운필드-S12-통합-PMI",
       "title": "인수 후 통합(PMI) 기록하고 점검하기",
       "frontmatter": {
+        "id": "56-brownfield-s12-integration-pmi",
         "lang": "ko",
         "lang_reason": "source-material",
         "doc_type": "how-to",
@@ -3864,7 +3893,7 @@
         "verified_on": "2026-11-19",
         "verified_build": "dev-7748"
       },
-      "lineCount": 81,
+      "lineCount": 82,
       "headings": [
         {
           "level": 1,
@@ -3948,6 +3977,7 @@
       "slug": "60-프로젝트-화면-안내",
       "title": "프로젝트 화면 안내: 단계 밖에서 보조로 쓰는 화면",
       "frontmatter": {
+        "id": "60-project-screen-guide",
         "lang": "ko",
         "lang_reason": "source-material",
         "doc_type": "reference",
@@ -3964,7 +3994,7 @@
         "route": "/projects/{id}/*",
         "verified_on": "2026-11-19"
       },
-      "lineCount": 217,
+      "lineCount": 218,
       "headings": [
         {
           "level": 1,
@@ -4167,6 +4197,7 @@
       "slug": "70-관리자-화면-안내",
       "title": "관리자 화면 안내",
       "frontmatter": {
+        "id": "70-admin-screen-guide",
         "lang": "ko",
         "lang_reason": "source-material",
         "doc_type": "reference",
@@ -4180,7 +4211,7 @@
         "route": "/admin/*",
         "verified_on": "2026-12-15"
       },
-      "lineCount": 220,
+      "lineCount": 221,
       "headings": [
         {
           "level": 1,
@@ -4358,6 +4389,7 @@
       "slug": "80-자주-묻는-질문",
       "title": "자주 묻는 질문",
       "frontmatter": {
+        "id": "80-faq",
         "lang": "ko",
         "lang_reason": "source-material",
         "doc_type": "reference",
@@ -4374,7 +4406,7 @@
         ],
         "verified_on": "2026-11-19"
       },
-      "lineCount": 145,
+      "lineCount": 146,
       "headings": [
         {
           "level": 1,
@@ -4459,6 +4491,7 @@
       "slug": "81-문제-해결",
       "title": "문제 해결: 증상에서 원인과 할 일 찾기",
       "frontmatter": {
+        "id": "81-troubleshooting",
         "lang": "ko",
         "lang_reason": "source-material",
         "doc_type": "how-to",
@@ -4475,7 +4508,7 @@
         ],
         "verified_on": "2026-11-19"
       },
-      "lineCount": 286,
+      "lineCount": 287,
       "headings": [
         {
           "level": 1,
@@ -4811,12 +4844,13 @@
       "slug": "82-변경-이력",
       "title": "변경 이력",
       "frontmatter": {
+        "id": "82-change-history",
         "lang": "ko",
         "lang_reason": "source-material",
         "doc_type": "reference",
         "verified_on": "2026-11-27"
       },
-      "lineCount": 50,
+      "lineCount": 51,
       "headings": [
         {
           "level": 1,
@@ -4890,6 +4924,7 @@
       "slug": "90-따라하기-점검표-그린필드",
       "title": "따라하기 점검표: 그린필드 처음부터 끝까지",
       "frontmatter": {
+        "id": "90-walkthrough-checklist-greenfield",
         "lang": "ko",
         "lang_reason": "source-material",
         "doc_type": "tutorial",
@@ -4903,7 +4938,7 @@
         ],
         "verified_on": "2026-11-19"
       },
-      "lineCount": 92,
+      "lineCount": 93,
       "headings": [
         {
           "level": 1,
@@ -5015,6 +5050,7 @@
       "slug": "91-따라하기-점검표-브라운필드",
       "title": "따라하기 점검표: 브라운필드 여정 처음부터 끝까지",
       "frontmatter": {
+        "id": "91-walkthrough-checklist-brownfield",
         "lang": "ko",
         "lang_reason": "source-material",
         "doc_type": "tutorial",
@@ -5028,7 +5064,7 @@
         ],
         "verified_on": "2026-10-23"
       },
-      "lineCount": 91,
+      "lineCount": 92,
       "headings": [
         {
           "level": 1,
@@ -5141,12 +5177,13 @@
       "slug": "Home",
       "title": "신규사업 검토 사용자 안내서",
       "frontmatter": {
+        "id": "Home",
         "lang": "ko",
         "lang_reason": "source-material",
         "doc_type": "explanation",
         "verified_on": "2026-11-19"
       },
-      "lineCount": 174,
+      "lineCount": 175,
       "headings": [
         {
           "level": 1,

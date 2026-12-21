@@ -71,7 +71,14 @@ describe("sync-locales", () => {
 
   test("adds a third locale as data, retires a missing locale without deleting it, preserves FK history", () => {
     const db = freshDb();
-    syncLocales(db, { now: NOW });
+    syncLocales(db, {
+      registry: [
+        { code: "ko", status: "active" },
+        { code: "en", status: "active" },
+        { code: "ja", status: "preview" },
+      ],
+      now: NOW,
+    });
 
     // History row referencing en must stay readable after en leaves the registry.
     db.run(

@@ -95,16 +95,25 @@ describe("glossary validator locale rules", () => {
   };
 
   test("required set = master + active; preview set = preview", () => {
-    expect([...req.required].sort()).toEqual(["en", "ko"]);
-    expect(req.preview.has("ja")).toBe(true);
+    expect([...req.required].sort()).toEqual(["en", "ja", "ko"]);
+    expect(req.preview.size).toBe(0);
   });
 
-  test("missing preview locale is only a warning (does not fail)", () => {
+  test("missing preview locale is only a warning (does not fail) — injected preview fixture", () => {
+    const previewReq = localeRequirements({
+      masterLocale: "ko",
+      locales: [
+        { code: "ko", status: "active" },
+        { code: "en", status: "active" },
+        { code: "ja", status: "preview" },
+      ],
+    });
+    expect(previewReq.preview.has("ja")).toBe(true);
     const issues = validateTerm(
       "business.yaml",
       "Test",
       { ...base, definition: { ko: "정의", en: "Def" }, why_it_matters: { ko: "중요", en: "Why" } },
-      req,
+      previewReq,
     );
     expect(issues.filter((i) => i.severity === "error")).toEqual([]);
     expect(issues.filter((i) => i.severity === "warn").map((i) => i.field)).toEqual([
@@ -246,8 +255,9 @@ describe("glossary write input accepts locale maps and legacy fields", () => {
   });
 
   test("why_it_matters is still mandatory with its stable error code", () => {
+    const { why_it_matters: _omitted, ...withoutWhy } = base;
     try {
-      normalizeTermInput({ ...base, definition: { ko: "정의", en: "Def" } });
+      normalizeTermInput({ ...withoutWhy, definition: { ko: "정의", en: "Def", ja: "定義" } });
       throw new Error("expected failure");
     } catch (err) {
       expect(err).toBeInstanceOf(GlossaryWriteError);

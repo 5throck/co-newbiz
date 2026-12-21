@@ -82,7 +82,7 @@ describe("resolveLocalized", () => {
     expect(chain.text).toBe("Old English note");
   });
 
-  test("third locale ja preview falls back ja -> en -> ko with isFallback (design §11.4)", () => {
+  test("third locale ja falls back ja -> en -> ko with isFallback while no ja rows exist (design §11.4)", () => {
     const db = localizationMemoryDb();
     const { entityId } = seedVersionSourceRows(db);
     insertLocalizedRow(db, {
@@ -95,7 +95,7 @@ describe("resolveLocalized", () => {
     const config = JSON.parse(
       readFileSync(join(import.meta.dirname, "../../app/web-next/i18n/locales.json"), "utf8"),
     ) as LocaleRegistry;
-    expect(config.locales.find((entry) => entry.code === "ja")?.status).toBe("preview");
+    expect(config.locales.find((entry) => entry.code === "ja")?.status).toBe("active");
     expect(localeFallbackChain("ja", "ko", createLocaleConfig(config))).toEqual(["ja", "en", "ko"]);
     const resolved = resolveLocalized("market_sizing_version", entityId, "ja", {
       db,

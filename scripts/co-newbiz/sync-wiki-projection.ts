@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 /**
- * @version 2.0.0
+ * @version 2.1.0
  */
 // sync-wiki-projection.ts — full regeneration generator for the user-guide wiki
 // locale source trees under docs/wiki/<locale>/ (multilingual coverage design
@@ -26,6 +26,7 @@
 // Usage:
 //   bun scripts/co-newbiz/sync-wiki-projection.ts           # regenerate the projection
 //   bun scripts/co-newbiz/sync-wiki-projection.ts --check   # exit 1 if it is stale
+import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import * as yaml from "js-yaml";
@@ -473,6 +474,12 @@ async function buildProjection(): Promise<string> {
           ? { source_verified_on: headField(attrs.source_verified_on) }
           : {}),
         ...(headField(attrs.verified_build) !== undefined ? { verified_build: headField(attrs.verified_build) } : {}),
+        ...(headField(attrs.translated_from_build) !== undefined
+          ? { translated_from_build: headField(attrs.translated_from_build) }
+          : {}),
+        ...(headField(attrs.translated_from_hash) !== undefined
+          ? { translated_from_hash: headField(attrs.translated_from_hash) }
+          : {}),
         ...(headField(attrs.translator) !== undefined ? { translator: headField(attrs.translator) } : {}),
         ...(headField(attrs.scenario) !== undefined ? { scenario: headField(attrs.scenario) } : {}),
         ...(captureIds !== undefined ? { capture_ids: captureIds } : {}),
@@ -531,18 +538,46 @@ async function buildProjection(): Promise<string> {
     });
   }
 
-  // Counterpart validation: a translated page's `counterpart` must resolve in the master tree.
+  // Counterpart validation: a translated page must declare its master counterpart,
+  // and every counterpart must resolve in the master tree.
   const masterBuilt = built.get(masterLocale);
   if (masterBuilt) {
     const masterAccepted = new Set<string>([...Object.keys(masterBuilt.content), ...Object.keys(masterBuilt.aliases)]);
     for (const [locale, projection] of built) {
       if (locale === masterLocale) continue;
       for (const page of projection.pages) {
-        if (!page.counterpart) continue;
+        if (!page.counterpart) {
+          errors.push(`docs/wiki/${locale}/${page.slug}.md — missing frontmatter counterpart (master locale id)`);
+          continue;
+        }
         if (!masterAccepted.has(page.counterpart)) {
           errors.push(
             `docs/wiki/${locale}/${page.slug}.md — counterpart "${page.counterpart}" does not exist in docs/wiki/${masterLocale}/`,
           );
+          continue;
+        }
+        const masterContent = masterBuilt.content[page.counterpart];
+        const masterPage =
+          masterBuilt.content[page.counterpart] ?? masterBuilt.pages.find((p) => p.slug === page.counterpart);
+        if (!masterPage) continue;
+        // Drift: translation captures a hash of the master body and its verified_on date.
+        // Either changing marks the translated page stale (draft/stale badge in the UI).
+        const masterBody =
+          masterContent?.body ??
+          (typeof (masterPage as { body?: unknown }).body === "string" ? (masterPage as { body: string }).body : "");
+        const currentHash = createHash("sha256").update(masterBody).digest("hex");
+        const hashMismatch = page.translated_from_hash ? page.translated_from_hash !== currentHash : false;
+        const dateMismatch = page.source_verified_on
+          ? page.source_verified_on !== (masterPage.verified_on ?? "")
+          : false;
+        if (hashMismatch || dateMismatch) {
+          page.stale = true;
+          page.stale_source_date = masterPage.verified_on || undefined;
+          const existingContent = projection.content[page.slug];
+          if (existingContent) {
+            existingContent.stale = true;
+            existingContent.stale_source_date = masterPage.verified_on || undefined;
+          }
         }
       }
     }

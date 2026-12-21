@@ -105,12 +105,11 @@ describe("wiki read routes require authentication (design D7)", () => {
 });
 
 describe("percent-encoded slug resolution (2026-10-23 double-encoding defect)", () => {
-  // 실측 결함: 클라이언트가 이미 인코딩된 useParams 값을 encodeURIComponent로
-  // 한 번 더 싸서(%25EA…) 이중 인코딩 URL로 조회 → 핸들러가 인코딩 문자열을 그대로
-  // 받아 키 집합 조회 실패(404). 핸들러의 방어적 해제로 인코딩·원값 모두 성립한다.
-  const RAW = "31-공통-S9-실사";
-  const ONCE = "31-%EA%B3%B5%ED%86%B5-S9-%EC%8B%A4%EC%82%AC"; // 정상 클라이언트(한 번 인코딩) URL 꼴
-  const TWICE = "31-%25EA%25B3%25B5%25ED%2586%25B5-S9-%25EC%258B%25A4%25EC%2582%25AC"; // 결함 클라이언트(이중 인코딩) URL 꼴
+  // The canonical id is ASCII; percent-encode the leading digits to exercise the
+  // dispatcher + handler defensive decode without changing the decoded slug.
+  const RAW = "31-common-s9-dd";
+  const ONCE = "%33%31-common-s9-dd"; // once-encoded URL form
+  const TWICE = "%2533%2531-common-s9-dd"; // double-encoded client URL form
 
   test("single-encoded URL resolves the page (dispatcher decodes, handler decode is a no-op)", async () => {
     const res = await req(`/api/wiki/${ONCE}`, { headers: { cookie: viewerCookie } });
@@ -124,7 +123,14 @@ describe("percent-encoded slug resolution (2026-10-23 double-encoding defect)", 
     expect((await res.json()).data.slug).toBe(RAW);
   });
 
-  test("raw Korean slug still resolves after the defensive decode", async () => {
+  test("legacy Korean filename slug resolves via alias and 308-redirects to the canonical id URL", async () => {
+    const legacy = encodeURIComponent("31-공통-S9-실사");
+    const res = await req(`/api/wiki/${legacy}`, { headers: { cookie: viewerCookie } });
+    expect(res.status).toBe(308);
+    expect(res.headers.get("location")).toContain(`/api/wiki/${RAW}`);
+  });
+
+  test("raw canonical id resolves without redirect", async () => {
     const res = await req(`/api/wiki/${RAW}`, { headers: { cookie: viewerCookie } });
     expect(res.status).toBe(200);
     expect((await res.json()).data.slug).toBe(RAW);
@@ -150,38 +156,39 @@ describe("percent-encoded slug resolution (2026-10-23 double-encoding defect)", 
 });
 
 describe("wiki API locale resolution and fallback metadata (design 2026-12-19 §9.2)", () => {
-  test("explicit ?locale=en / ?locale=ja falls back to the ko tree with _locale metadata", async () => {
+  test("explicit ?locale=en / ?locale=ja serves the locale trees with _locale metadata", async () => {
     for (const locale of ["en", "ja"]) {
       const index = await req(`/api/wiki?locale=${locale}`, { headers: { cookie: viewerCookie } });
       expect(index.status).toBe(200);
       const indexBody = await index.json();
       expect(indexBody.data.pages.length).toBe(37);
-      expect(indexBody.data._locale).toEqual({ requested: locale, served: "ko", isFallback: true });
+      expect(indexBody.data._locale).toEqual({ requested: locale, served: locale, isFallback: false });
 
       const page = await req(`/api/wiki/Home?locale=${locale}`, { headers: { cookie: viewerCookie } });
       expect(page.status).toBe(200);
       const pageBody = await page.json();
       expect(pageBody.data.slug).toBe("Home");
-      expect(pageBody.data._locale).toEqual({ requested: locale, served: "ko", isFallback: true });
+      expect(pageBody.data.lang).toBe(locale);
+      expect(pageBody.data._locale).toEqual({ requested: locale, served: locale, isFallback: false });
     }
   });
 
   test("NEXT_LOCALE cookie selects the requested locale and explicit ?locale= overrides it", async () => {
     const byCookie = await req("/api/wiki", { headers: { cookie: `${viewerCookie}; NEXT_LOCALE=en` } });
     expect(byCookie.status).toBe(200);
-    expect((await byCookie.json()).data._locale).toEqual({ requested: "en", served: "ko", isFallback: true });
+    expect((await byCookie.json()).data._locale).toEqual({ requested: "en", served: "en", isFallback: false });
 
     const explicit = await req("/api/wiki?locale=ko", { headers: { cookie: `${viewerCookie}; NEXT_LOCALE=en` } });
     expect(explicit.status).toBe(200);
     expect((await explicit.json()).data._locale).toEqual({ requested: "ko", served: "ko", isFallback: false });
   });
 
-  test("Accept-Language en negotiates en and falls back to ko; unknown locale resolves to default", async () => {
+  test("Accept-Language en negotiates en; unknown locale resolves to default", async () => {
     const negotiated = await req("/api/wiki", {
       headers: { cookie: viewerCookie, "accept-language": "en-US,en;q=0.9" },
     });
     expect(negotiated.status).toBe(200);
-    expect((await negotiated.json()).data._locale).toEqual({ requested: "en", served: "ko", isFallback: true });
+    expect((await negotiated.json()).data._locale).toEqual({ requested: "en", served: "en", isFallback: false });
 
     const unknown = await req("/api/wiki?locale=xx-ZZ", { headers: { cookie: viewerCookie } });
     expect(unknown.status).toBe(200);

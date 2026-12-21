@@ -35,14 +35,17 @@ import {
 
 const ROOT = join(import.meta.dirname, "../..");
 
-describe("wiki.generated.ts matches docs/wiki/ko/ (drift guard)", () => {
-  test("generator --check passes (byte-identical regeneration)", () => {
+describe("wiki.generated.ts matches docs/wiki/<locale>/ trees (drift guard)", () => {
+  test("generator --check passes (byte-identical regeneration for every locale)", () => {
     const proc = Bun.spawnSync(["bun", join(ROOT, "scripts", "co-newbiz", "sync-wiki-projection.ts"), "--check"], {
       cwd: ROOT,
       stdout: "pipe",
       stderr: "pipe",
     });
-    expect(proc.exitCode, `stale projection — run: bun scripts/co-newbiz/sync-wiki-projection.ts\n${proc.stderr.toString()}`).toBe(0);
+    expect(
+      proc.exitCode,
+      `stale projection — run: bun scripts/co-newbiz/sync-wiki-projection.ts\n${proc.stderr.toString()}`,
+    ).toBe(0);
   });
 
   test("projection shape: 36 content pages + Home, numeric order, sorted", () => {
@@ -59,8 +62,11 @@ describe("wiki.generated.ts matches docs/wiki/ko/ (drift guard)", () => {
   });
 
   test("every projected body equals its source minus frontmatter (spot: Home, 53)", () => {
-    for (const slug of ["Home", "53-브라운필드-S9-실사"]) {
-      const { body } = parseFrontmatter(readFileSync(join(ROOT, "docs", "wiki", "ko", `${slug}.md`), "utf-8"));
+    for (const [slug, file] of [
+      ["Home", "Home"],
+      ["53-brownfield-s9-dd", "53-브라운필드-S9-실사"],
+    ]) {
+      const { body } = parseFrontmatter(readFileSync(join(ROOT, "docs", "wiki", "ko", `${file}.md`), "utf-8"));
       expect(WIKI_CONTENT[slug].body).toBe(body);
       expect(WIKI_CONTENT[slug].body).not.toMatch(/^---\n/); // frontmatter는 벗겨져 있다
     }
