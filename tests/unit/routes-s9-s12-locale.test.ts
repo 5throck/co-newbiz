@@ -339,9 +339,11 @@ describe("manifest extraction, localized source writes and legacy detection for 
       createdBy: "tester",
     });
     expect(jobs).toEqual([]);
-    const count = db.query(
-      "SELECT COUNT(*) c FROM execution_job WHERE kind = 'localize_artifact' AND json_extract(payload_json, '$.entityId') = 'custom-s912-eager'",
-    ).get() as { c: number };
+    const count = db
+      .query(
+        "SELECT COUNT(*) c FROM execution_job WHERE kind = 'localize_artifact' AND json_extract(payload_json, '$.entityId') = 'custom-s912-eager'",
+      )
+      .get() as { c: number };
     expect(count.c).toBe(0);
   });
 });

@@ -729,7 +729,7 @@ export function GateDecisionPanel({
             ? ` ${tc("gate.preFsHoldRevokesGo")}`
             : ""
         }${localizationNote}`,
-        confirmLabel: missingLocalization ? tc("localeFallback.recordAnyway") : tc("record"),
+        confirmLabel: tc("record"),
         tone: form.decision === "kill" ? "danger" : "neutral",
       },
     );

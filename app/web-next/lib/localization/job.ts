@@ -10,7 +10,7 @@
 // retry also fails) and appends machine_translated rows in one transaction.
 import type { Database } from "bun:sqlite";
 import { ulid } from "../../../../db/lib/ulid.ts";
-import { defaultLocaleConfig, isLocale, getLocaleEntry, type Locale, type LocaleConfig } from "../../i18n/config.ts";
+import { defaultLocaleConfig, getLocaleEntry, type Locale, type LocaleConfig } from "../../i18n/config.ts";
 import { completeDetailed, type AgentCallMeta, type LlmMessage } from "../llm.ts";
 import { estimateTokens, totalTokens, type LlmUsage } from "../llm-usage.ts";
 import { NonRetryableJobError } from "../execution-jobs.ts";
