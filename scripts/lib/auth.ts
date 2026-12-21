@@ -21,7 +21,7 @@ import * as crypto from "node:crypto";
 // ============================================================================
 
 /** OWASP 2023 recommended minimum iterations for PBKDF2-HMAC-SHA256 */
-const PBKDF2_ITERATIONS = 210_000;
+export const PBKDF2_ITERATIONS = 210_000;
 
 /** Salt length in bytes (128-bit) */
 const SALT_LENGTH = 16;

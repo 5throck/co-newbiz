@@ -44,7 +44,14 @@ export class ApiError extends Error {
 /** Read a cookie by name from document.cookie (for the CSRF double-submit pattern). */
 function readCookie(name: string): string | null {
   const match = document.cookie.match(new RegExp(`(?:^|;\\s*)${name}=([^;]*)`));
-  return match ? decodeURIComponent(match[1]) : null;
+  if (!match) return null;
+  // FIND-0038: a malformed percent-encoding is treated as an absent cookie
+  // rather than throwing URIError in the browser.
+  try {
+    return decodeURIComponent(match[1]);
+  } catch {
+    return null;
+  }
 }
 
 // Dev 서버 재시작·재컴파일 창에서 요청이 끊기면 응답 헤더만 오고 본문이 비어
@@ -270,6 +277,11 @@ export interface AuditLogRow {
   action: string;
   target: string;
   created_at: string;
+  ip?: string | null;
+  user_agent?: string | null;
+  route?: string | null;
+  detail?: string | null;
+  attempted_user_id?: string | null;
 }
 
 export interface DataSourceRow {

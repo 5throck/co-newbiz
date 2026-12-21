@@ -20,14 +20,52 @@
  */
 
 import type { Database } from "bun:sqlite";
+import { isIP } from "node:net";
 import { applySeedAuditContext } from "./seed-audit.ts";
 import { ulid } from "./ulid.ts";
+
+/** Fixed sentinel actor for pre-authentication / unauthenticated audit rows. */
+export const ANONYMOUS_ACTOR = "(anonymous)";
 
 export interface AuditEntry {
   actor: string;
   action: string;
   target: string;
   now: string;
+  ip?: string | null;
+  userAgent?: string | null;
+  route?: string | null;
+  detail?: string | null;
+  attemptedUserId?: string | null;
+}
+
+/**
+ * Sanitize a free-text audit field: replace C0 controls, DEL and the Unicode
+ * line/paragraph separators with a single space, trim, slice to `maxLen`.
+ * Returns null for absent/empty values so the column stays NULL.
+ */
+export function sanitizeAuditText(value: string | null | undefined, maxLen: number): string | null {
+  if (value === null || value === undefined) return null;
+  const cleaned = String(value)
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: deliberate control-character strip
+    .replace(/[\u0000-\u001F\u007F\u2028\u2029]+/g, " ")
+    .trim()
+    .slice(0, maxLen);
+  return cleaned.length > 0 ? cleaned : null;
+}
+
+// Feature-detect the origin columns once per Database connection: old backups,
+// CLI runs against a pre-0234 DB and unit-test stub tables keep the legacy
+// five-column INSERT.
+const originColumnSupport = new WeakMap<Database, boolean>();
+
+function hasAuditOriginColumns(db: Database): boolean {
+  const cached = originColumnSupport.get(db);
+  if (cached !== undefined) return cached;
+  const cols = db.query("PRAGMA table_info(audit_log)").all() as Array<{ name: string }>;
+  const supported = cols.some((c) => c.name === "ip");
+  originColumnSupport.set(db, supported);
+  return supported;
 }
 
 /**
@@ -38,13 +76,34 @@ export interface AuditEntry {
 export function appendAudit(db: Database, entry: AuditEntry): string {
   const id = ulid();
   const attributed = applySeedAuditContext(entry);
-  db.run("INSERT INTO audit_log (id, actor_user_id, action, target, created_at) VALUES (?,?,?,?,?)", [
-    id,
-    attributed.actor,
-    attributed.action,
-    attributed.target,
-    entry.now,
-  ]);
+  if (!hasAuditOriginColumns(db)) {
+    db.run("INSERT INTO audit_log (id, actor_user_id, action, target, created_at) VALUES (?,?,?,?,?)", [
+      id,
+      attributed.actor,
+      attributed.action,
+      attributed.target,
+      entry.now,
+    ]);
+    return id;
+  }
+  const ip = typeof attributed.ip === "string" && isIP(attributed.ip) ? attributed.ip : null;
+  db.run(
+    `INSERT INTO audit_log
+       (id, actor_user_id, action, target, created_at, ip, user_agent, route, detail, attempted_user_id)
+     VALUES (?,?,?,?,?,?,?,?,?,?)`,
+    [
+      id,
+      attributed.actor,
+      attributed.action,
+      attributed.target,
+      entry.now,
+      ip,
+      sanitizeAuditText(attributed.userAgent, 256),
+      sanitizeAuditText(attributed.route, 256),
+      sanitizeAuditText(attributed.detail, 128),
+      sanitizeAuditText(attributed.attemptedUserId, 128),
+    ],
+  );
   return id;
 }
 
@@ -93,6 +152,8 @@ export interface GrantMembershipOptions {
   grantedBy: string;
   needToKnowBasis: string;
   now: string;
+  /** Trusted normalized client IP (resolveClientIdentity) when the caller has a Request. */
+  ip?: string | null;
 }
 
 /**
@@ -155,6 +216,7 @@ export function grantProjectMembership(db: Database, opts: GrantMembershipOption
       projectId: opts.projectId,
       action: "write",
       at: opts.now,
+      ip: opts.ip ?? null,
     });
   })();
 }
@@ -270,6 +332,8 @@ export interface SetMnpiFlagOptions {
   /** Audit reason — a sensitivity-flag flip without a recorded reason is unauditable. */
   reason: string;
   now: string;
+  /** Trusted normalized client IP (resolveClientIdentity) when the caller has a Request. */
+  ip?: string | null;
 }
 
 /**
@@ -333,6 +397,7 @@ export function setMnpiFlag(db: Database, opts: SetMnpiFlagOptions): void {
       projectId: opts.projectId,
       action: "write",
       at: opts.now,
+      ip: opts.ip ?? null,
     });
   })();
 }

@@ -25,6 +25,7 @@ import { getDb } from "../../../../../../../db/client.ts";
 import { appendAudit, logDataAccess } from "../../../../../../../db/lib/access-control.ts";
 import { ulid } from "../../../../../../../db/lib/ulid.ts";
 import { authenticate } from "../../../../../lib/auth.ts";
+import { resolveClientIdentity } from "../../../../../lib/client-identity.ts";
 import { PORTFOLIO_TRANSITIONS } from "../../../../../lib/process-flow.ts";
 import { currentReviewCycle, isValidReviewCycle } from "../../../../../lib/portfolio.ts";
 import { badRequest, forbidden, notFound, ok } from "../../../../../lib/envelope.ts";
@@ -178,6 +179,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       projectId: id,
       action: "write",
       at: now,
+      ip: resolveClientIdentity(request).ip,
     });
     appendAudit(db, {
       actor: ctx.userId,

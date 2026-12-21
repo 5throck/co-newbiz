@@ -182,7 +182,7 @@ S8 검토 도구 묶음은 운영자와 검토자를 위한 읽기 전용 결정
    curl -sS "$BASE/api/admin/audit-log?action=login_failed&actor=lockout-probe&limit=20" -H "Authorization: Bearer $ADMIN_TOKEN"
    ```
 
-   `account_locked` 행 **정확히 하나**, `login_failed` 행 **다섯 개**, 모두 `actor_user_id = lockout-probe`.
+   `account_locked` 행 **정확히 하나**, `login_failed` 행 **다섯 개**를 기대합니다. 행위자는 `(anonymous)`이고, 시도한 id는 `attempted_user_id`와 `target`에 있습니다. `?actor=` 필터는 여전히 해당 행을 찾습니다(`actor_user_id` 또는 `attempted_user_id`와 일치).
 
 4. **카운터 자체 확인** (API는 노출하지 않는다; 컨테이너 안에서 읽기 전용 조회):
 

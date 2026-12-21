@@ -56,16 +56,24 @@ export async function POST(request: Request) {
       return badRequest("invalid_request", "userId and password are required.");
     }
 
+    const origin = {
+      ip: identity.ip,
+      userAgent: request.headers.get("user-agent"),
+      route: "POST /api/auth/login",
+    };
     const result = await authenticateAccount(getDb(), {
       userId,
       password: rawPassword,
       now: new Date().toISOString(),
+      origin,
     });
     if (!result.ok) {
       // Uniform for every credential failure (wrong password, unknown id,
       // lock window): same status, code and message. Pending/disabled keep
       // their existing distinct code — they are administrative states, not
-      // credential or lockout state.
+      // credential or lockout state — and authenticate() now returns them only
+      // AFTER the password has been verified (FIND-0040), so this is no longer
+      // an anonymous account-status enumeration oracle.
       if (result.reason === "pending_approval" || result.reason === "disabled") {
         recordLoginFailure(identity.key);
         return fail(403, result.reason, "Login refused.");

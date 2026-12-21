@@ -7,6 +7,7 @@
 import { getDb } from "../../../../../../../db/client.ts";
 import { promoteOpportunity, PromotionError } from "../../../../../../../db/repositories/project.repository.ts";
 import { authenticate } from "../../../../../lib/auth.ts";
+import { resolveClientIdentity } from "../../../../../lib/client-identity.ts";
 import { ESTABLISHMENT_MODES, storeSuggestedMode, type EstablishmentMode } from "../../../../../lib/establishment.ts";
 import { badRequest, forbidden, notFound, ok } from "../../../../../lib/envelope.ts";
 import { latestRouteDecision } from "../../../../../lib/process-flow.ts";
@@ -111,6 +112,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       projectName,
       charterJson,
       members,
+      ip: resolveClientIdentity(request).ip,
     });
     if (hint) storeSuggestedMode(db, result.project.id, hint as EstablishmentMode);
     return ok(

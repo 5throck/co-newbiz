@@ -1,0 +1,10 @@
+{
+  "id": "2026-12-21-auth-audit-findings-remediation-design",
+  "title": "auth audit findings remediation design",
+  "file": "docs/designs/2026-12-21-auth-audit-findings-remediation-design.md",
+  "status": "implemented",
+  "source": "manual",
+  "created": "2026-12-21",
+  "last_updated": "2026-12-21",
+  "review_notes": "DEC-20261221-02 design approval 2026-12-21; Row 2 security review PASS 2026-12-21; targeted tests pass"
+}

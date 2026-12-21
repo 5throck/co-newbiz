@@ -565,7 +565,7 @@ describe("failed-login auditing (design 2026-11-11-admin-security-and-board-fixe
   const failedCount = (userId: string, action = "login_failed"): number =>
     (
       db
-        .query("SELECT COUNT(*) n FROM audit_log WHERE action = ? AND actor_user_id = ? AND target = ?")
+        .query("SELECT COUNT(*) n FROM audit_log WHERE action = ? AND attempted_user_id = ? AND target = ?")
         .get(action, userId, userId) as { n: number }
     ).n;
 
@@ -580,7 +580,7 @@ describe("failed-login auditing (design 2026-11-11-admin-security-and-board-fixe
   test("the attempted id is trimmed exactly like the lookup (paste artifact never shadows the trail)", async () => {
     const res = await authenticate(db, { userId: "  aud-ghost  ", password: "whatever-123", now: NOW });
     expect(res).toEqual({ ok: false, reason: "invalid_credentials" });
-    expect(failedCount("aud-ghost")).toBe(2); // trimmed id, same actor/target as the raw attempt above
+    expect(failedCount("aud-ghost")).toBe(2); // trimmed id, same attempted id/target as the raw attempt above
   });
 
   test("a wrong password below the lockout threshold audits login_failed", async () => {
@@ -658,5 +658,124 @@ describe("failed-login auditing (design 2026-11-11-admin-security-and-board-fixe
     ).n;
     expect(after).toBe(before + 1);
     expect(failedCount("aud2-plain")).toBe(0);
+  });
+});
+
+describe("FIND-0040 — password verified before status disclosure", () => {
+  const failedCount = (userId: string): number =>
+    (
+      db
+        .query(
+          "SELECT COUNT(*) n FROM audit_log WHERE action = 'login_failed' AND attempted_user_id = ? AND target = ?",
+        )
+        .get(userId, userId) as { n: number }
+    ).n;
+  const statusOf = (userId: string): string =>
+    (db.query("SELECT status FROM app_user WHERE user_id = ?").get(userId) as { status: string }).status;
+  const failureStateOf = (userId: string): { failed_attempts: number; locked_until: string | null } =>
+    db.query("SELECT failed_attempts, locked_until FROM app_user WHERE user_id = ?").get(userId) as {
+      failed_attempts: number;
+      locked_until: string | null;
+    };
+
+  beforeAll(async () => {
+    await createUser(db, {
+      userId: "find40-disabled",
+      role: "viewer",
+      password: "pw-find40-1234",
+      createdBy: "boot",
+      now: NOW,
+    });
+    db.run("UPDATE app_user SET status = 'disabled' WHERE user_id = 'find40-disabled'");
+    await createUser(db, {
+      userId: "find40-pending",
+      role: "viewer",
+      password: "pw-find40-1234",
+      createdBy: "boot",
+      now: NOW,
+    });
+  });
+
+  test("disabled account with a wrong password returns uniform invalid_credentials, audits login_failed, leaves status untouched", async () => {
+    const res = await authenticate(db, { userId: "find40-disabled", password: "wrong-find40", now: NOW });
+    expect(res).toEqual({ ok: false, reason: "invalid_credentials" });
+    expect(failedCount("find40-disabled")).toBe(1);
+    expect(statusOf("find40-disabled")).toBe("disabled");
+    expect(failureStateOf("find40-disabled")).toEqual({ failed_attempts: 0, locked_until: null });
+  });
+
+  test("pending account with a wrong password returns uniform invalid_credentials, audits login_failed, leaves status untouched", async () => {
+    const res = await authenticate(db, { userId: "find40-pending", password: "wrong-find40", now: NOW });
+    expect(res).toEqual({ ok: false, reason: "invalid_credentials" });
+    expect(failedCount("find40-pending")).toBe(1);
+    expect(statusOf("find40-pending")).toBe("pending");
+    expect(failureStateOf("find40-pending")).toEqual({ failed_attempts: 0, locked_until: null });
+  });
+
+  test("correct password still discloses disabled / pending_approval (existing contract preserved)", async () => {
+    expect(await authenticate(db, { userId: "find40-disabled", password: "pw-find40-1234", now: NOW })).toEqual({
+      ok: false,
+      reason: "disabled",
+    });
+    expect(await authenticate(db, { userId: "find40-pending", password: "pw-find40-1234", now: NOW })).toEqual({
+      ok: false,
+      reason: "pending_approval",
+    });
+  });
+});
+
+describe("FIND-0041 — state mutation and audit commit atomically", () => {
+  function installAuditAbort(action: string): void {
+    db.run(
+      `CREATE TRIGGER test_abort_audit_${action} BEFORE INSERT ON audit_log
+       WHEN NEW.action = '${action}'
+       BEGIN SELECT RAISE(ABORT, 'audit failure test'); END`,
+    );
+  }
+  function dropAuditAbort(action: string): void {
+    db.run(`DROP TRIGGER IF EXISTS test_abort_audit_${action}`);
+  }
+
+  test("createUser rolls back the account row when the audit insert fails", async () => {
+    installAuditAbort("account_create");
+    try {
+      await expect(
+        createUser(db, {
+          userId: "find41-create",
+          role: "viewer",
+          password: "pw-find41-1234",
+          createdBy: "boot",
+          now: NOW,
+        }),
+      ).rejects.toThrow(/audit failure test/);
+    } finally {
+      dropAuditAbort("account_create");
+    }
+    const count = (db.query("SELECT COUNT(*) n FROM app_user WHERE user_id = 'find41-create'").get() as { n: number })
+      .n;
+    expect(count).toBe(0);
+  });
+
+  test("approveUser rolls back the status change when the audit insert fails", async () => {
+    await createUser(db, {
+      userId: "find41-approve",
+      role: "viewer",
+      password: "pw-find41-1234",
+      createdBy: "boot",
+      now: NOW,
+    });
+    installAuditAbort("account_approve");
+    try {
+      expect(() => approveUser(db, { userId: "find41-approve", approvedBy: "root", now: NOW })).toThrow(
+        /audit failure test/,
+      );
+    } finally {
+      dropAuditAbort("account_approve");
+    }
+    const row = db.query("SELECT status, approved_at FROM app_user WHERE user_id = 'find41-approve'").get() as {
+      status: string;
+      approved_at: string | null;
+    };
+    expect(row).toEqual({ status: "pending", approved_at: null });
   });
 });

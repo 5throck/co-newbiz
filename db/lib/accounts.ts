@@ -30,9 +30,9 @@
 
 import { createHash, randomBytes } from "node:crypto";
 import type { Database } from "bun:sqlite";
-import { hashPassword, verifyPassword } from "../../scripts/lib/auth.ts";
+import { hashPassword, PBKDF2_ITERATIONS, verifyPassword } from "../../scripts/lib/auth.ts";
 import { ulid } from "./ulid.ts";
-import { appendAudit } from "./access-control.ts";
+import { ANONYMOUS_ACTOR, appendAudit, sanitizeAuditText } from "./access-control.ts";
 
 export const MAX_FAILED_ATTEMPTS = 5;
 export const LOCKOUT_MINUTES = 30;
@@ -65,6 +65,19 @@ async function verifyPasswordSafe(password: string, row: StoredHash): Promise<bo
     return false;
   }
 }
+
+/**
+ * Fixed, non-secret stored-hash fixture for the unknown-user login path
+ * (FIND-0040). Its iteration count is the imported PBKDF2_ITERATIONS
+ * (ADR-0009) — the same constant the real hash uses — so an attempt against an
+ * unknown id performs the same one PBKDF2 verification an existing row does
+ * and timing does not leak account existence even if iterations change later.
+ */
+const DUMMY_STORED_HASH: StoredHash = {
+  password_salt: "00000000000000000000000000000000",
+  password_hash: "0000000000000000000000000000000000000000000000000000000000000000",
+  password_iterations: PBKDF2_ITERATIONS,
+};
 
 function lockoutDeadline(now: string): string {
   return new Date(new Date(now).getTime() + LOCKOUT_MINUTES * 60_000).toISOString();
@@ -102,24 +115,26 @@ export async function createUser(db: Database, rawOpts: CreateUserOptions): Prom
     throw new Error(`User '${opts.userId}' already exists.`);
   }
   const hashed = await hashPassword(opts.password);
-  db.run(
-    `INSERT INTO app_user (id, user_id, display_name, role, status, password_salt, password_hash,
-                           password_iterations, must_change_password, wall_group, created_at)
-     VALUES (?,?,?,?,?,?,?,?,1,?,?)`,
-    [
-      ulid(),
-      opts.userId,
-      opts.displayName ?? null,
-      opts.role,
-      "pending",
-      hashed.salt,
-      hashed.hash,
-      hashed.iterations,
-      opts.wallGroup ?? null,
-      opts.now,
-    ],
-  );
-  appendAudit(db, { actor: opts.createdBy, action: "account_create", target: opts.userId, now: opts.now });
+  db.transaction(() => {
+    db.run(
+      `INSERT INTO app_user (id, user_id, display_name, role, status, password_salt, password_hash,
+                             password_iterations, must_change_password, wall_group, created_at)
+       VALUES (?,?,?,?,?,?,?,?,1,?,?)`,
+      [
+        ulid(),
+        opts.userId,
+        opts.displayName ?? null,
+        opts.role,
+        "pending",
+        hashed.salt,
+        hashed.hash,
+        hashed.iterations,
+        opts.wallGroup ?? null,
+        opts.now,
+      ],
+    );
+    appendAudit(db, { actor: opts.createdBy, action: "account_create", target: opts.userId, now: opts.now });
+  })();
 }
 
 export interface UserSummary {
@@ -150,24 +165,33 @@ export interface ApproveUserOptions {
 
 /** pending -> active. The approver is recorded on the row and in the audit log. */
 export function approveUser(db: Database, opts: ApproveUserOptions): void {
-  const res = db.run(
-    "UPDATE app_user SET status = 'active', approved_by = ?, approved_at = ? WHERE user_id = ? AND status = 'pending'",
-    [opts.approvedBy, opts.now, opts.userId],
-  );
-  if (res.changes === 0) {
-    throw new Error(`'${opts.userId}' is not a pending account.`);
-  }
-  appendAudit(db, { actor: opts.approvedBy, action: "account_approve", target: opts.userId, now: opts.now });
+  db.transaction(() => {
+    const res = db.run(
+      "UPDATE app_user SET status = 'active', approved_by = ?, approved_at = ? WHERE user_id = ? AND status = 'pending'",
+      [opts.approvedBy, opts.now, opts.userId],
+    );
+    if (res.changes === 0) {
+      throw new Error(`'${opts.userId}' is not a pending account.`);
+    }
+    appendAudit(db, { actor: opts.approvedBy, action: "account_approve", target: opts.userId, now: opts.now });
+  })();
 }
 
 export type AuthenticateResult =
   | { ok: true; mustChangePassword: boolean; session: { token: string; expiresAt: string } }
   | { ok: false; reason: "invalid_credentials" | "pending_approval" | "disabled" };
 
+export interface AuthenticateOrigin {
+  ip?: string | null;
+  userAgent?: string | null;
+  route?: string | null;
+}
+
 export interface AuthenticateOptions {
   userId: string;
   password: string;
   now: string;
+  origin?: AuthenticateOrigin;
 }
 
 /**
@@ -178,8 +202,15 @@ export interface AuthenticateOptions {
  *     2026-11-11-admin-security-and-board-fixes §5 / SR2-min) — the
  *     audit-trail row must exist even when no account row does, so password
  *     sprays against non-existent ids leave a trace;
+ *   - FIND-0040: the password is verified BEFORE any administrative status is
+ *     disclosed. Every path runs exactly one PBKDF2 verification — unknown
+ *     users against a fixed dummy hash, existing rows whatever their status.
+ *     A wrong password returns uniform `invalid_credentials` for active,
+ *     pending AND disabled accounts and never changes status; `disabled` /
+ *     `pending_approval` are returned only when the password is correct;
  *   - 5th consecutive failure locks for 30 minutes (audited `account_locked`
- *     IN ADDITION TO the `login_failed` row, never instead of);
+ *     IN ADDITION TO the `login_failed` row, never instead of) — active
+ *     accounts only; the bookkeeping itself never changes the uniform answer;
  *   - a successful login clears the counter (audited `login`).
  */
 export async function authenticate(db: Database, rawOpts: AuthenticateOptions): Promise<AuthenticateResult> {
@@ -187,6 +218,26 @@ export async function authenticate(db: Database, rawOpts: AuthenticateOptions): 
   // password is never trimmed (spaces may be intentional). Ids stay
   // case-sensitive.
   const opts = { ...rawOpts, userId: rawOpts.userId.trim() };
+  // Pre-authentication attribution: the caller-chosen id is untrusted data, so
+  // it is only ever recorded (sanitized) as target/attempted_user_id; the
+  // actor is the fixed anonymous sentinel until a credential is verified.
+  const attemptedId = sanitizeAuditText(opts.userId, 128) ?? "";
+  const origin = {
+    ip: rawOpts.origin?.ip ?? null,
+    userAgent: rawOpts.origin?.userAgent ?? null,
+    route: rawOpts.origin?.route ?? null,
+  };
+  const auditLoginFailure = (action: "login_failed" | "account_locked", detail: string): void => {
+    appendAudit(db, {
+      actor: ANONYMOUS_ACTOR,
+      action,
+      target: attemptedId,
+      now: opts.now,
+      ...origin,
+      attemptedUserId: attemptedId,
+      detail,
+    });
+  };
   const row = db.query("SELECT * FROM app_user WHERE user_id = ?").get(opts.userId) as
     | (StoredHash & {
         user_id: string;
@@ -198,42 +249,54 @@ export async function authenticate(db: Database, rawOpts: AuthenticateOptions): 
     | null;
 
   if (!row) {
-    appendAudit(db, { actor: opts.userId, action: "login_failed", target: opts.userId, now: opts.now });
+    // Same PBKDF2 cost as a real row so timing does not reveal existence.
+    await verifyPasswordSafe(opts.password, DUMMY_STORED_HASH);
+    auditLoginFailure("login_failed", "unknown_user");
     return { ok: false, reason: "invalid_credentials" };
   }
+
+  // Verify first, disclose status only after a correct password (FIND-0040).
+  const valid = await verifyPasswordSafe(opts.password, row);
+  if (!valid) {
+    if (row.status === "active") {
+      // T-20261208-006 class 2 — non-abusive lockout. The failure counter and
+      // locked_until are still maintained for audit/observability, but a locked
+      // account is NOT refused a correct password: an unauthenticated attacker
+      // who knows only a user id cannot deny the legitimate owner service by
+      // burning the counter. Every failure path returns the same
+      // `invalid_credentials` shape, so lock state and any unlock time are never
+      // disclosed to the caller.
+      const attempts = row.failed_attempts + 1;
+      if (attempts >= MAX_FAILED_ATTEMPTS) {
+        const until = lockoutDeadline(opts.now);
+        db.run("UPDATE app_user SET failed_attempts = ?, locked_until = ? WHERE user_id = ?", [
+          attempts,
+          until,
+          opts.userId,
+        ]);
+        auditLoginFailure("account_locked", "lockout_threshold");
+        auditLoginFailure("login_failed", "wrong_password");
+        return { ok: false, reason: "invalid_credentials" };
+      }
+      db.run("UPDATE app_user SET failed_attempts = ? WHERE user_id = ?", [attempts, opts.userId]);
+    }
+    // Pending/disabled rows with a wrong password get the same uniform answer
+    // and are left untouched (no status disclosure, no status change).
+    auditLoginFailure(
+      "login_failed",
+      row.status === "disabled" ? "account_disabled" : row.status === "pending" ? "account_pending" : "wrong_password",
+    );
+    return { ok: false, reason: "invalid_credentials" };
+  }
+
+  // Password is correct: administrative status may now be disclosed.
   if (row.status === "disabled") {
-    appendAudit(db, { actor: opts.userId, action: "login_failed", target: opts.userId, now: opts.now });
+    auditLoginFailure("login_failed", "account_disabled");
     return { ok: false, reason: "disabled" };
   }
   if (row.status === "pending") {
-    appendAudit(db, { actor: opts.userId, action: "login_failed", target: opts.userId, now: opts.now });
+    auditLoginFailure("login_failed", "account_pending");
     return { ok: false, reason: "pending_approval" };
-  }
-
-  const valid = await verifyPasswordSafe(opts.password, row);
-  if (!valid) {
-    // T-20261208-006 class 2 — non-abusive lockout. The failure counter and
-    // locked_until are still maintained for audit/observability, but a locked
-    // account is NOT refused a correct password: an unauthenticated attacker
-    // who knows only a user id cannot deny the legitimate owner service by
-    // burning the counter. Every failure path returns the same
-    // `invalid_credentials` shape, so lock state and any unlock time are never
-    // disclosed to the caller.
-    const attempts = row.failed_attempts + 1;
-    if (attempts >= MAX_FAILED_ATTEMPTS) {
-      const until = lockoutDeadline(opts.now);
-      db.run("UPDATE app_user SET failed_attempts = ?, locked_until = ? WHERE user_id = ?", [
-        attempts,
-        until,
-        opts.userId,
-      ]);
-      appendAudit(db, { actor: opts.userId, action: "account_locked", target: opts.userId, now: opts.now });
-      appendAudit(db, { actor: opts.userId, action: "login_failed", target: opts.userId, now: opts.now });
-      return { ok: false, reason: "invalid_credentials" };
-    }
-    db.run("UPDATE app_user SET failed_attempts = ? WHERE user_id = ?", [attempts, opts.userId]);
-    appendAudit(db, { actor: opts.userId, action: "login_failed", target: opts.userId, now: opts.now });
-    return { ok: false, reason: "invalid_credentials" };
   }
 
   // Success clears the failure slate (also unlocks an expired lockout).
@@ -241,7 +304,13 @@ export async function authenticate(db: Database, rawOpts: AuthenticateOptions): 
     opts.userId,
   ]);
   const session = issueSession(db, { userId: opts.userId, now: opts.now });
-  appendAudit(db, { actor: opts.userId, action: "login", target: session.sessionId, now: opts.now });
+  appendAudit(db, {
+    actor: row.user_id,
+    action: "login",
+    target: session.sessionId,
+    now: opts.now,
+    ...origin,
+  });
   return { ok: true, mustChangePassword: row.must_change_password === 1, session };
 }
 

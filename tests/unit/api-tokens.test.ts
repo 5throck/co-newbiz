@@ -405,3 +405,119 @@ describe("audit and hygiene", () => {
     expect(body.message).toBe("label is required.");
   });
 });
+
+describe("FIND-0041 — atomic state + audit and observable best-effort use auditing", () => {
+  function installAuditAbort(action: string): void {
+    db.run(
+      `CREATE TRIGGER test_abort_audit_${action} BEFORE INSERT ON audit_log
+       WHEN NEW.action = '${action}'
+       BEGIN SELECT RAISE(ABORT, 'audit failure test'); END`,
+    );
+  }
+  function dropAuditAbort(action: string): void {
+    db.run(`DROP TRIGGER IF EXISTS test_abort_audit_${action}`);
+  }
+
+  test("issueApiToken rolls back the token row when the audit insert fails", () => {
+    installAuditAbort("api_token_issue");
+    let thrown: unknown = null;
+    try {
+      tokens.issueApiToken(db, { userId: "pat", label: "find41-issue-rollback", scopes: ["read"], now: NOW });
+    } catch (err) {
+      thrown = err;
+    } finally {
+      dropAuditAbort("api_token_issue");
+    }
+    expect(thrown).not.toBeNull();
+    const row = db.query("SELECT id FROM api_token WHERE label = 'find41-issue-rollback'").get();
+    expect(row).toBeNull();
+  });
+
+  test("revokeApiToken rolls back revoked_at when the audit insert fails", () => {
+    const issued = tokens.issueApiToken(db, {
+      userId: "pat",
+      label: "find41-revoke-rollback",
+      scopes: ["read"],
+      now: NOW,
+      expiresAt: tokens.addDays(NOW, 30),
+    });
+    installAuditAbort("api_token_revoke");
+    let thrown: unknown = null;
+    try {
+      tokens.revokeApiToken(db, { tokenId: issued.id, revokedBy: "pat", now: NOW });
+    } catch (err) {
+      thrown = err;
+    } finally {
+      dropAuditAbort("api_token_revoke");
+    }
+    expect(thrown).not.toBeNull();
+    const row = db.query("SELECT revoked_at FROM api_token WHERE id = ?").get(issued.id) as {
+      revoked_at: string | null;
+    };
+    expect(row.revoked_at).toBeNull();
+    // With the audit path healthy again the revoke commits and is audited.
+    expect(tokens.revokeApiToken(db, { tokenId: issued.id, revokedBy: "pat", now: NOW })).toBe(true);
+  });
+
+  test("validateApiToken authenticates on audit failure, rolls back last_used_at/grace expiry, logs a structured secret-free event, then throttles at one use audit per hour", () => {
+    const issued = tokens.issueApiToken(db, { userId: "pat", label: "find41-validate", scopes: ["read"], now: NOW });
+    const useCount = () =>
+      (
+        db.query("SELECT COUNT(*) n FROM audit_log WHERE action = 'api_token_use' AND target = ?").get(issued.id) as {
+          n: number;
+        }
+      ).n;
+
+    installAuditAbort("api_token_use");
+    const logged: string[] = [];
+    const originalError = console.error;
+    console.error = (...args: unknown[]) => {
+      logged.push(args.map(String).join(" "));
+    };
+    let valid: ReturnType<typeof tokens.validateApiToken> = null;
+    try {
+      valid = tokens.validateApiToken(db, issued.token);
+    } finally {
+      console.error = originalError;
+      dropAuditAbort("api_token_use");
+    }
+
+    // The request still authenticates and the failed audit rolled back the
+    // timestamp/grace-expiry update along with it.
+    expect(valid).not.toBeNull();
+    expect(valid?.tokenId).toBe(issued.id);
+    const afterFailure = db.query("SELECT last_used_at, expires_at FROM api_token WHERE id = ?").get(issued.id) as {
+      last_used_at: string | null;
+      expires_at: string | null;
+    };
+    expect(afterFailure).toEqual({ last_used_at: null, expires_at: null });
+    expect(useCount()).toBe(0);
+
+    // Structured event logged, never the plaintext token or its hash.
+    expect(logged.length).toBeGreaterThanOrEqual(1);
+    const entry = JSON.parse(logged[0]) as { event: string; tokenId: string; error: string };
+    expect(entry.event).toBe("api_token_housekeeping_failed");
+    expect(entry.tokenId).toBe(issued.id);
+    expect(entry.error).toContain("audit failure test");
+    for (const line of logged) {
+      expect(line).not.toContain(issued.token);
+      expect(line).not.toContain(sha256(issued.token));
+      expect(line).not.toContain("cnb_pat_");
+    }
+
+    // Next use after the audit path recovers: the throttled audit is emitted
+    // (not suppressed by a stamped last_used_at) and the timestamps commit.
+    expect(tokens.validateApiToken(db, issued.token)).not.toBeNull();
+    const afterRecovery = db.query("SELECT last_used_at, expires_at FROM api_token WHERE id = ?").get(issued.id) as {
+      last_used_at: string | null;
+      expires_at: string | null;
+    };
+    expect(afterRecovery.last_used_at).not.toBeNull();
+    expect(afterRecovery.expires_at).not.toBeNull();
+    expect(useCount()).toBe(1);
+
+    // Immediate reuse stays inside the hourly throttle — still one use audit row.
+    expect(tokens.validateApiToken(db, issued.token)).not.toBeNull();
+    expect(useCount()).toBe(1);
+  });
+});

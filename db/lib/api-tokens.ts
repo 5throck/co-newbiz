@@ -83,11 +83,13 @@ export function issueApiToken(db: Database, opts: IssueTokenOptions): { token: s
   const scopes = normalizeScopes(opts.scopes);
   const token = TOKEN_PREFIX + randomBytes(32).toString("hex");
   const id = ulid();
-  db.run(
-    "INSERT INTO api_token (id, user_id, token_hash, label, scopes, created_at, expires_at) VALUES (?,?,?,?,?,?,?)",
-    [id, opts.userId, hashToken(token), opts.label, scopes.join(","), opts.now, opts.expiresAt ?? null],
-  );
-  appendAudit(db, { actor: opts.userId, action: "api_token_issue", target: id, now: opts.now });
+  db.transaction(() => {
+    db.run(
+      "INSERT INTO api_token (id, user_id, token_hash, label, scopes, created_at, expires_at) VALUES (?,?,?,?,?,?,?)",
+      [id, opts.userId, hashToken(token), opts.label, scopes.join(","), opts.now, opts.expiresAt ?? null],
+    );
+    appendAudit(db, { actor: opts.userId, action: "api_token_issue", target: id, now: opts.now });
+  })();
   return { token, id };
 }
 
@@ -137,23 +139,36 @@ export function validateApiToken(db: Database, token: string): ValidApiToken | n
     )
     .get(hashToken(token), nowIso) as TokenRow | null;
   if (!row || row.status !== "active") return null;
-  // Best-effort housekeeping — never blocks the request on failure.
+  // Best-effort housekeeping — never blocks the request on failure. The
+  // timestamp update and the conditional use-audit are one transaction so a
+  // failed audit also rolls back last_used_at (the throttled audit is retried
+  // on the next use rather than suppressed by a stamped last_used_at).
   try {
-    if (row.expires_at === null) {
-      db.run("UPDATE api_token SET expires_at = ?, last_used_at = ? WHERE id = ? AND expires_at IS NULL", [
-        addDays(nowIso, GRACE_TTL_DAYS),
-        nowIso,
-        row.token_id,
-      ]);
-    } else {
-      db.run("UPDATE api_token SET last_used_at = ? WHERE id = ?", [nowIso, row.token_id]);
-    }
-    const lastUsed = row.last_used_at ? Date.parse(row.last_used_at) : 0;
-    if (now.getTime() - lastUsed > USE_AUDIT_INTERVAL_MS) {
-      appendAudit(db, { actor: row.user_id, action: "api_token_use", target: row.token_id, now: nowIso });
-    }
-  } catch {
-    /* read-only replica or similar — the lookup above already succeeded */
+    db.transaction(() => {
+      if (row.expires_at === null) {
+        db.run("UPDATE api_token SET expires_at = ?, last_used_at = ? WHERE id = ? AND expires_at IS NULL", [
+          addDays(nowIso, GRACE_TTL_DAYS),
+          nowIso,
+          row.token_id,
+        ]);
+      } else {
+        db.run("UPDATE api_token SET last_used_at = ? WHERE id = ?", [nowIso, row.token_id]);
+      }
+      const lastUsed = row.last_used_at ? Date.parse(row.last_used_at) : 0;
+      if (now.getTime() - lastUsed > USE_AUDIT_INTERVAL_MS) {
+        appendAudit(db, { actor: row.user_id, action: "api_token_use", target: row.token_id, now: nowIso });
+      }
+    })();
+  } catch (err) {
+    // Structured failure log (FIND-0041): the ULID token_id and error message
+    // only — never the plaintext bearer token or its hash.
+    console.error(
+      JSON.stringify({
+        event: "api_token_housekeeping_failed",
+        tokenId: row.token_id,
+        error: err instanceof Error ? err.message : String(err),
+      }),
+    );
   }
   // Role re-check at validation time (design §4.1.5): a user demoted to
   // viewer (or promoted to admin) loses the 'write' scope on existing tokens.
@@ -168,13 +183,57 @@ export function validateApiToken(db: Database, token: string): ValidApiToken | n
   };
 }
 
+export type ApiTokenRejection =
+  | "token_unknown"
+  | "token_not_personal"
+  | "token_revoked"
+  | "token_expired"
+  | "token_inactive_account"
+  | "token_rejected";
+
+/**
+ * Read-only classification of why a bearer token was rejected (finding #6
+ * remediation). Hashes the token exactly as validateApiToken does and writes
+ * nothing; never returns token material. Precedence: unknown → not_personal →
+ * revoked → expired → inactive account → generic rejected.
+ */
+export function classifyApiTokenRejection(
+  db: Database,
+  token: string,
+  nowIso: string = new Date().toISOString(),
+): ApiTokenRejection {
+  const row = db
+    .query(
+      `SELECT t.kind AS kind, t.revoked_at AS revoked_at, t.expires_at AS expires_at,
+              u.status AS account_status
+       FROM api_token t LEFT JOIN app_user u ON u.user_id = t.user_id
+       WHERE t.token_hash = ?`,
+    )
+    .get(hashToken(token)) as {
+    kind: string | null;
+    revoked_at: string | null;
+    expires_at: string | null;
+    account_status: string | null;
+  } | null;
+  if (!row) return "token_unknown";
+  if (row.kind !== "personal") return "token_not_personal";
+  if (row.revoked_at !== null && row.revoked_at !== undefined) return "token_revoked";
+  if (row.expires_at !== null && row.expires_at !== undefined && row.expires_at <= nowIso) return "token_expired";
+  if (!row.account_status || row.account_status !== "active") return "token_inactive_account";
+  return "token_rejected";
+}
+
 export function revokeApiToken(db: Database, opts: { tokenId: string; revokedBy: string; now: string }): boolean {
-  const res = db
-    .run("UPDATE api_token SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL", [opts.now, opts.tokenId]);
-  if (res.changes > 0) {
-    appendAudit(db, { actor: opts.revokedBy, action: "api_token_revoke", target: opts.tokenId, now: opts.now });
-  }
-  return res.changes > 0;
+  return db.transaction((): boolean => {
+    const res = db.run("UPDATE api_token SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL", [
+      opts.now,
+      opts.tokenId,
+    ]);
+    if (res.changes > 0) {
+      appendAudit(db, { actor: opts.revokedBy, action: "api_token_revoke", target: opts.tokenId, now: opts.now });
+    }
+    return res.changes > 0;
+  })();
 }
 
 /** Count the caller's active personal tokens (not revoked, not expired) — cap check, no schema change. */
@@ -208,7 +267,7 @@ export function listApiTokens(db: Database, userId: string): ListedApiToken[] {
       `SELECT id, label, scopes, created_at, last_used_at, expires_at, revoked_at
        FROM api_token WHERE user_id = ? AND kind = 'personal' ORDER BY created_at DESC`,
     )
-    .all(userId) as (Omit<ListedApiToken, "display_id" | "status">)[];
+    .all(userId) as Omit<ListedApiToken, "display_id" | "status">[];
   const now = new Date().toISOString();
   return rows.map((r) => ({
     ...r,
