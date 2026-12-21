@@ -16,7 +16,7 @@ verified_build: dev-7748
 translated_from_build: dev-7748
 translated_from_hash: 2d4654ae9db95fd42eb12b046a1cfa7dbc2e93a40c034400fc59238cc52d066d
 translator: claude-sonnet-5-5 (AI draft)
-review_status: draft
+review_status: reviewed
 ---
 # Read and enter a market analysis
 

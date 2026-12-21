@@ -14,7 +14,7 @@ translated_from_build: dev-7748
 translated_from_hash: ccc13f71a14fca8bd0bbb8c2e007fc31cc3564364b818e09454067e14f001d81
 scenario: bf-s1-s12
 capture_ids: []
-review_status: draft
+review_status: reviewed
 ---
 # Training setup guide: preparing and operating the dedicated instance
 

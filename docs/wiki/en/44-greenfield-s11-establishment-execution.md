@@ -17,7 +17,7 @@ verified_build: dev-7748
 translated_from_build: dev-7748
 translated_from_hash: c5ffc03b8f67ff88e8f7749c00b78c030332b7e06eca04c26f04dcdb6c0034ff
 translator: claude-sonnet-5-5 (AI draft)
-review_status: draft
+review_status: reviewed
 ---
 # Complete the investment review and execute establishment (S11)
 

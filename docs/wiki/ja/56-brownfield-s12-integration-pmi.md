@@ -16,7 +16,7 @@ verified_build: dev-7748
 translated_from_build: dev-7748
 translated_from_hash: 30209c10593c89797e2ccd53de5776a5362678181b207dbbd36be8b066175635
 translator: claude-sonnet-5-5 (AI draft)
-review_status: draft
+review_status: reviewed
 ---
 # 買収後統合(PMI)を記録し、点検する
 

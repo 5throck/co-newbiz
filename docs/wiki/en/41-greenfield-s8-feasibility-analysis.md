@@ -16,7 +16,7 @@ verified_build: dev-7748
 translated_from_build: dev-7748
 translated_from_hash: 901f6a110f87a287ddf9eb9e601aca1b022be292a4baba1d33e1c059a3bbbec2
 translator: claude-sonnet-5-5 (AI draft)
-review_status: draft
+review_status: reviewed
 ---
 # Analyzing Green Field feasibility (S8)
 

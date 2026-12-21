@@ -3,7 +3,7 @@ title: "Training setup guide — dedicated training environment"
 lang: en
 doc_type: training-setup
 updated: "2026-12-20"
-review_status: draft
+review_status: reviewed
 ---
 
 # Training setup guide — dedicated training environment

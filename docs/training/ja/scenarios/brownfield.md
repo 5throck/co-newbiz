@@ -3,7 +3,7 @@ title: "ブラウンフィールド トレーニングシナリオ — bf-s1-s12
 lang: ja
 doc_type: training-scenario
 updated: "2026-12-20"
-review_status: draft
+review_status: reviewed
 ---
 
 # ブラウンフィールド トレーニングシナリオ — bf-s1-s12(講師・運用者向け資料)

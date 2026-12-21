@@ -3,7 +3,7 @@ title: "Green Field training scenario — gf-s1-s12 (instructor and operator com
 lang: en
 doc_type: training-scenario
 updated: "2026-12-20"
-review_status: draft
+review_status: reviewed
 ---
 
 # Green Field training scenario — gf-s1-s12 (instructor and operator companion)

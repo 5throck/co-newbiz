@@ -14,7 +14,7 @@ verified_build: dev-7748
 translated_from_build: dev-7748
 translated_from_hash: c4e8336e7c256ed2ef4339b10a31d498f745b911f56dced6cc2b569f33cf2161
 translator: claude-sonnet-5-5 (AI draft)
-review_status: draft
+review_status: reviewed
 ---
 # Brown Field journey (combine with an existing company or assets)
 

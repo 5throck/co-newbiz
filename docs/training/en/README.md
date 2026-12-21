@@ -3,7 +3,7 @@ title: "Training demo scenarios — English documentation index"
 lang: en
 doc_type: training-index
 updated: "2026-12-20"
-review_status: draft
+review_status: reviewed
 ---
 
 # Training demo scenarios — English documentation index

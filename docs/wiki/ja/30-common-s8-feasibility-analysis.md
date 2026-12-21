@@ -17,7 +17,7 @@ verified_build: dev-7748
 translated_from_build: dev-7748
 translated_from_hash: 034d1faa173ee28a91ff4b7a71985f13d8dec1bc6cd549ba3f42eeafe7e7307f
 translator: claude-sonnet-5-5 (AI draft)
-review_status: draft
+review_status: reviewed
 ---
 # 事業性分析(S8)を読み、記録する: 2つのトラック共通部分
 

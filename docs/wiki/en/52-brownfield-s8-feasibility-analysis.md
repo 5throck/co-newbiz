@@ -16,7 +16,7 @@ verified_build: dev-7748
 translated_from_build: dev-7748
 translated_from_hash: 0db479f92c4bd3fb7c0a38643bd4bfc03b7af1bc3e46bef87c12d3f7a3a13685
 translator: claude-sonnet-5-5 (AI draft)
-review_status: draft
+review_status: reviewed
 ---
 # Compare business cases by target and select a target
 

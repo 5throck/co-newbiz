@@ -16,7 +16,7 @@ verified_build: dev-7748
 translated_from_build: dev-7748
 translated_from_hash: 0110008abd39fb11235cb2b7d6a4d25c398a3b14221c1724b5fad338a1280191
 translator: claude-sonnet-5-5 (AI draft)
-review_status: draft
+review_status: reviewed
 ---
 # Setting the establishment structure and execution conditions (S10)
 

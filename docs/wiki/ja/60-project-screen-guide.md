@@ -18,7 +18,7 @@ verified_build: dev-7748
 translated_from_build: dev-7748
 translated_from_hash: dfa0f45f64c6cef1f3283f16fab7f53cbb414416f731050d3e67ccbd526bca7f
 translator: claude-sonnet-5-5 (AI draft)
-review_status: draft
+review_status: reviewed
 ---
 # プロジェクト画面ガイド: ステップ外で補助的に使う画面
 

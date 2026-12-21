@@ -18,7 +18,7 @@ verified_build: dev-7748
 translated_from_build: dev-7748
 translated_from_hash: 0879d0018f0fc97c965fb1cfbb51f44e0f6d9e9465b37dfcc380c5bfdb2c19a5
 translator: claude-sonnet-5-5 (AI draft)
-review_status: draft
+review_status: reviewed
 ---
 # 役割と権限
 

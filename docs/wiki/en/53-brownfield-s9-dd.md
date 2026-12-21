@@ -16,7 +16,7 @@ verified_build: dev-7748
 translated_from_build: dev-7748
 translated_from_hash: b53f1437f12547066228f923485327a21b4e47c3e66bc4380839e2290c621e61
 translator: claude-sonnet-5-5 (AI draft)
-review_status: draft
+review_status: reviewed
 ---
 # Rule on the DD checklist and complete the mandatory M&A verifications
 

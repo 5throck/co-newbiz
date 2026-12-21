@@ -3,7 +3,7 @@ title: "トレーニング設定ガイド — 専用トレーニング環境"
 lang: ja
 doc_type: training-setup
 updated: "2026-12-20"
-review_status: draft
+review_status: reviewed
 ---
 
 # トレーニング設定ガイド — 専用トレーニング環境

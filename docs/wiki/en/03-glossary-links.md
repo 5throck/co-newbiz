@@ -9,7 +9,7 @@ verified_build: dev-7748
 translated_from_build: dev-7748
 translated_from_hash: 196de9c3dd095ecead3d5fd7dfe266b345004d03537715149d10f755ebab1f36
 translator: claude-sonnet-5-5 (AI draft)
-review_status: draft
+review_status: reviewed
 ---
 # Glossary links
 

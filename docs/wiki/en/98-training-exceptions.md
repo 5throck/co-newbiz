@@ -14,7 +14,7 @@ translated_from_build: dev-7748
 translated_from_hash: 9e044dc6395607de9c7800a2b1aa88d51eb0c39b8e3483753e815fb7c57d3edf
 scenario: bf-s1-s12
 capture_ids: []
-review_status: draft
+review_status: reviewed
 ---
 # Training exception paths: ten states on secondary deals
 

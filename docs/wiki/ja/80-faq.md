@@ -18,7 +18,7 @@ verified_build: dev-7748
 translated_from_build: dev-7748
 translated_from_hash: 1632851083acee5dc96b802f9ffef3c6eb2dc89406e4769450078c423d5668b3
 translator: claude-sonnet-5-5 (AI draft)
-review_status: draft
+review_status: reviewed
 ---
 # よくある質問
 

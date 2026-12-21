@@ -17,7 +17,7 @@ verified_build: dev-7748
 translated_from_build: dev-7748
 translated_from_hash: 1367938310e3a6ab72d74d9e4f28df61898c119836e17f83843c448e581018f8
 translator: claude-sonnet-5-5 (AI draft)
-review_status: draft
+review_status: reviewed
 ---
 # Investment structure design (S10): what to do before the investment committee
 

@@ -16,7 +16,7 @@ verified_build: dev-7748
 translated_from_build: dev-7748
 translated_from_hash: b27bae01c4d83ccfac90bacb4092070f308372758612500299fd167beb262cb8
 translator: claude-sonnet-5-5 (AI draft)
-review_status: draft
+review_status: reviewed
 ---
 # Sourcing target candidates
 

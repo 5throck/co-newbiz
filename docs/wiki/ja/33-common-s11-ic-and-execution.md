@@ -17,7 +17,7 @@ verified_build: dev-7748
 translated_from_build: dev-7748
 translated_from_hash: 65cf19a9926bf2015dc08afeee209c8913086954fb5f9934e0c8d2cdde8fc822
 translator: claude-sonnet-5-5 (AI draft)
-review_status: draft
+review_status: reviewed
 ---
 # 投資審査と実行(S11): 審査資料を読んで決定を記録する
 

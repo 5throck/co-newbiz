@@ -15,7 +15,7 @@ verified_build: dev-7748
 translated_from_build: dev-7748
 translated_from_hash: 8f0cd851e7f55495fd0c49a7ecc6f09a8ca0f737ac6a31c72e6d2a60a2c7c365
 translator: claude-sonnet-5-5 (AI draft)
-review_status: draft
+review_status: reviewed
 ---
 # 管理者画面ガイド
 

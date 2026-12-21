@@ -16,7 +16,7 @@ verified_build: dev-7748
 translated_from_build: dev-7748
 translated_from_hash: 95461a1cb32f44fe88b3bbbf42fd63cc6f7fba1fd166733aafeb3368129729d3
 translator: claude-sonnet-5-5 (AI draft)
-review_status: draft
+review_status: reviewed
 ---
 # Narrow the candidates and prepare target selection
 

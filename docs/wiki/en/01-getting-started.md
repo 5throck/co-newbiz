@@ -18,7 +18,7 @@ verified_build: dev-7748
 translated_from_build: dev-7748
 translated_from_hash: 4aad97d984ce66de167306658c2384425274ee3740409bbb2ca142609135d54b
 translator: claude-sonnet-5-5 (AI draft)
-review_status: draft
+review_status: reviewed
 ---
 # Getting started: from sign-in to reading a sample deal
 

@@ -17,7 +17,7 @@ verified_build: dev-7748
 translated_from_build: dev-7748
 translated_from_hash: 4b62f5cdfbb1c34571ffa53d87e7f6bcf9b2c1641507690f65c5a713cccf136e
 translator: claude-sonnet-5-5 (AI draft)
-review_status: draft
+review_status: reviewed
 ---
 # Decide the entry route (track and route)
 

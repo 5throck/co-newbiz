@@ -16,7 +16,7 @@ verified_build: dev-7748
 translated_from_build: dev-7748
 translated_from_hash: 986666dd8aae8693899d2fa0a9eb16e0a80308849d9d3bb7b3a09485aa8a2aa9
 translator: claude-sonnet-5-5 (AI draft)
-review_status: draft
+review_status: reviewed
 ---
 # 取引構造を決める
 

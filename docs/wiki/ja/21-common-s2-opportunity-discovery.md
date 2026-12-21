@@ -16,7 +16,7 @@ verified_build: dev-7748
 translated_from_build: dev-7748
 translated_from_hash: 4d07e5ced40aaacb0351d9086f8796a6bf6646c07ff1d8afed81028fcfbb1eb5
 translator: claude-sonnet-5-5 (AI draft)
-review_status: draft
+review_status: reviewed
 ---
 # 機会を発掘して魅力度を評価する
 

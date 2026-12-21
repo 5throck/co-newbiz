@@ -19,7 +19,7 @@ verified_build: dev-7748
 translated_from_build: dev-7748
 translated_from_hash: 05b3b139cbf177d1c2cd1bdcc13ba7d66d392e614ed0bb95f3b028bddd84d280
 translator: claude-sonnet-5-5 (AI draft)
-review_status: draft
+review_status: reviewed
 ---
 # Common screen tour: board, decision inbox, settings, glossary
 

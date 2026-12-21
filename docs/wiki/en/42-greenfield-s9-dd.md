@@ -16,7 +16,7 @@ verified_build: dev-7748
 translated_from_build: dev-7748
 translated_from_hash: d5ed7562f80b754f8253be4885321085c2492bc9d645cc47cc8f0bf358dce94b
 translator: claude-sonnet-5-5 (AI draft)
-review_status: draft
+review_status: reviewed
 ---
 # Judge the Green Field due-diligence checklist (S9)
 
