@@ -155,6 +155,7 @@ BUN_OPTIONS="--preload ./lib/http-timeout-preload.cjs" bun --bun next dev -H 127
 ## 9. 관련 문서
 
 - [훈련 환경 런북](../../runbooks/training-environment.md)(한국어 대응: `docs/runbooks/training-environment_ko.md`)
+- [훈련 인스턴스 매뉴얼](../../manuals/training-instance-manual_ko.md)
 - [강사 가이드라인](guidelines.md)
 - [브라운필드 시나리오](scenarios/brownfield.md) · [그린필드 시나리오](scenarios/greenfield.md)
 - [훈련 문서 색인](../README.md) · [로케일 색인](README.md)

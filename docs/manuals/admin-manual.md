@@ -168,6 +168,8 @@ There is **no hard delete**. To retire an entry, press `Deactivate`, which sets 
 - [`mcp-admin-guide.md`](mcp-admin-guide.md) — MCP personal-token policy, package release, and the 90-day `NPM_TOKEN` rotation; [`mcp-user-guide.md`](mcp-user-guide.md) — the user-side guide to connecting an AI client.
 - **Training scenario console (initial showcase slice implemented)** — `/admin/training` with the dedicated training profile guard and the two showcase scenarios `bf-s1-s12` and `gf-s1-s12` (plan → confirm/re-auth → apply, one-time credentials, reset/remove, ownership ledger, retained history, KPI exclusion, training accounts) — ADR-0238, [`docs/runbooks/training-environment.md`](../runbooks/training-environment.md), setup/guidelines/instructor docs under [`docs/training/`](../training/README.md). Training-profile suppression is implemented (scheduler ticks/jobs return `training_profile_skipped`, outbound integrations fail closed with `training_blocked`, startup warns with configured env var names only); manual isolation with blank keys remains recommended defense in depth for a few indirect low-level surfaces. Remaining design phases pending: practice checkpoint scenarios, localized scenario content/Japanese runtime, wiki training pages and `/wiki/training/<locale>/...` projection, and the applying-admin audit actor rewrite / "Seeded" badge.
 
+- **Training instance management** — provisioning, isolation, start/stop, scenario operations, credentials, backup/restore, upgrades, troubleshooting and re-provisioning are consolidated in the [Training Instance Manual](training-instance-manual.md).
+
 ## 10. Related Screens
 
 - `/flows` — stage-flow visualization with a dry-run lane (ADR-0183).

@@ -223,6 +223,8 @@ There is deliberately no test-only threshold switch: a lower threshold would be 
 - `docs/security/security-baseline.md` *(Stage 4)*.
 - [`mcp-admin-guide.md`](mcp-admin-guide.md) — MCP package release and the 90-day `NPM_TOKEN` rotation.
 
+- **Training environment operations** — the dedicated training instance lifecycle and management procedures are in the [Training Instance Manual](training-instance-manual.md).
+
 ## 7. Related Screens
 
 - `/flows` — stage-flow visualization with a dry-run lane (ADR-0183).

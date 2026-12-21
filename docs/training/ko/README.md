@@ -69,5 +69,5 @@ review_status: draft
 - 설계: [훈련 데모 시나리오 설계](../../designs/2026-12-19-training-demo-scenarios-design.md)
 - ADR: [ADR-0238 — 훈련 데모 시나리오와 훈련 프로필](../../adr/0238-training-demo-scenarios-and-training-profile.md)
 - 런북: [훈련 환경](../../runbooks/training-environment.md) · 한국어 대응 문서 `docs/runbooks/training-environment_ko.md`
-- 매뉴얼: [관리자 매뉴얼](../../manuals/admin-manual.md) · [운영 매뉴얼](../../manuals/operations-manual.md)
+- 매뉴얼: [관리자 매뉴얼](../../manuals/admin-manual.md) · [운영 매뉴얼](../../manuals/operations-manual.md) · [훈련 인스턴스 매뉴얼](../../manuals/training-instance-manual_ko.md)
 - 기존 위키 진입점(한국어): [`docs/wiki/ko/Home.md`](../../wiki/ko/Home.md)

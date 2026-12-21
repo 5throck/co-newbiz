@@ -223,6 +223,8 @@ S8 レビューツールキットはオペレーターとレビュアー向け�
 - `docs/security/security-baseline.md` *(Stage 4)*。
 - [`mcp-admin-guide_ja.md`](mcp-admin-guide_ja.md) — MCP パッケージリリースと 90 日ごとの `NPM_TOKEN` ローテーション。
 
+- **トレーニング環境運用** — 専用トレーニングインスタンスのライフサイクルと管理手順は [トレーニングインスタンスマニュアル](training-instance-manual_ja.md) にあります。
+
 ## 7. 関連画面
 
 - `/flows` — ステージフロー可視化とドライラン レーン(ADR-0183)。

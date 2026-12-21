@@ -140,4 +140,4 @@ counterpart: training-environment.md
 - `db/migrations/0230_training_scenarios.sql` — 소유 원장 마이그레이션.
 - `docs/runbooks/backup-restore.md` — 백업·복원·롤백 규율(ADR-0014/ADR-0015).
 - `docs/designs/2026-12-19-training-demo-scenarios-design.md`, `docs/adr/0238-training-demo-scenarios-and-training-profile.md` — 설계와 결정 기록.
-- `docs/manuals/admin-manual.md`, `docs/manuals/operations-manual.md` — 훈련 상호 링크가 있는 역할 매뉴얼.
+- `docs/manuals/admin-manual.md`, `docs/manuals/operations-manual.md`, `docs/manuals/training-instance-manual_ko.md` — 훈련 상호 링크가 있는 역할 매뉴얼.

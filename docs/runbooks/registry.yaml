@@ -225,3 +225,15 @@ entries:
       ko: docs/manuals/operations-manual_ko.md
       ja: docs/manuals/operations-manual_ja.md
     status: active
+
+  - id: man-training-instance-manual
+    layer: manual
+    title: "Training Instance Manual — Operators and Instructors"
+    audience: training instance operators, instructors, system administrators
+    owner: platform-lead
+    screens: ["/admin/training", "/library"]
+    files:
+      en: docs/manuals/training-instance-manual.md
+      ko: docs/manuals/training-instance-manual_ko.md
+      ja: docs/manuals/training-instance-manual_ja.md
+    status: active

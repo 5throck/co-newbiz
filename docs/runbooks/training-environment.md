@@ -139,4 +139,4 @@ Applying a showcase scenario creates ten accounts: five learner personas (`trn-{
 - `db/migrations/0230_training_scenarios.sql` — ownership ledger migration.
 - `docs/runbooks/backup-restore.md` — backup/restore and rollback discipline (ADR-0014/ADR-0015).
 - `docs/designs/2026-12-19-training-demo-scenarios-design.md`, `docs/adr/0238-training-demo-scenarios-and-training-profile.md` — design and decision record.
-- `docs/manuals/admin-manual.md`, `docs/manuals/operations-manual.md` — role manuals with training cross-links.
+- `docs/manuals/admin-manual.md`, `docs/manuals/operations-manual.md`, `docs/manuals/training-instance-manual.md` — role manuals with training cross-links.

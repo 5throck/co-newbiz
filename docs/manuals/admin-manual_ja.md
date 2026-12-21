@@ -168,6 +168,8 @@ sqlite3 db/data/co-newbiz.sqlite "SELECT started_at, status, \"trigger\", detail
 - [`mcp-admin-guide_ja.md`](mcp-admin-guide_ja.md) — MCP 個人トークンポリシー、パッケージリリース、90 日ごとの `NPM_TOKEN` ローテーション。[`mcp-user-guide_ja.md`](mcp-user-guide_ja.md) — AI クライアント接続のユーザー向けガイド。
 - **トレーニングシナリオコンソール(初期ショーケーススライス実装済み)** — `/admin/training`。専用トレーニングプロファイルガードと 2 つのショーケースシナリオ `bf-s1-s12`・`gf-s1-s12`(計画 → 確認/再認証 → 適用、ワンタイム資格情報、リセット/削除、所有権台帳、保持履歴、KPI 除外、トレーニングアカウント)— ADR-0238、[`docs/runbooks/training-environment.md`](../runbooks/training-environment.md)、セットアップ/ガイドライン/講師向け文書は [`docs/training/`](../training/README.md) 配下。トレーニングプロファイル抑止も実装済み(スケジューラーティック・ジョブは `training_profile_skipped` を返し、外部連携は `training_blocked` でフェイルクローズし、起動時は設定済み環境変数名のみを警告)。一部の間接的な低レベル経路では、キーを空にした手動隔離が引き続き多層防御として推奨されます。残りの設計フェーズ:練習用チェックポイントシナリオ、ローカライズされたシナリオ内容/日本語ランタイム、wiki のトレーニングページと `/wiki/training/<locale>/...` 投影、適用管理者の監査行為者書き換え/「Seeded」バッジ。
 
+- **トレーニングインスタンス管理** — プロビジョニング、隔離、起動・停止、シナリオ操作、資格情報、バックアップ・復元、アップグレード、トラブルシューティング、再プロビジョニングは [トレーニングインスタンスマニュアル](training-instance-manual_ja.md) に集約しています。
+
 ## 10. 関連画面
 
 - `/flows` — ステージフロー可視化とドライラン レーン(ADR-0183)。

@@ -160,6 +160,7 @@ Use the checklist as an observation record per participant or cohort. A learner 
 ## 10. Related documents
 
 - [Training environment runbook](../../runbooks/training-environment.md) (paired Korean: `docs/runbooks/training-environment_ko.md`)
+- [Training instance manual](../../manuals/training-instance-manual.md)
 - [Training setup guide](setup.md)
 - [Brown Field scenarios](scenarios/brownfield.md) · [Green Field scenarios](scenarios/greenfield.md)
 - [Training index](../README.md) · [Locale index](README.md)

@@ -224,6 +224,8 @@ S8 검토 도구 묶음은 운영자와 검토자를 위한 읽기 전용 결정
 - `docs/security/security-baseline.md` *(Stage 4)*.
 - [`mcp-admin-guide_ko.md`](mcp-admin-guide_ko.md) — MCP 패키지 릴리스와 90일마다 하는 `NPM_TOKEN` 순환.
 
+- **훈련 환경 운영** — 전용 훈련 인스턴스의 수명주기와 관리 절차는 [훈련 인스턴스 매뉴얼](training-instance-manual_ko.md)에 있다.
+
 ## 7. 관련 화면
 
 - `/flows` — 스테이지 플로우 시각화 및 드라이런 레인 (ADR-0183).

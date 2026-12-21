@@ -114,7 +114,7 @@ review_status: draft
 
 - **기존 위키 페이지(사용 안내서 목표, 현재 한국어 전용):** 단계 표가 S1–S4, S5, S8–S12, 그린필드·공통 페이지의 기존 한국어 위키 페이지로 연결하며 용어집·홈 진입점은 [`docs/wiki/ko/Home.md`](../../../wiki/ko/Home.md)입니다. 훈련 전용 위키 페이지, 토큰 링크, `/wiki/training/<locale>/...` 투영은 아직 구현되지 않았고 관리자 페이지는 `docs/training/`을 저장소 문서 텍스트로 안내합니다.
 - **캡처 참조:** 단계 표의 캡처 ID(`s1-01..04`, `s4-01..03`, `s5-01..03`, `s8-gf-01`, `s9-gf-01`, `gf-sites`, `gf-permits`, `gf-incentives`, `s10-gf-01..03`, `s11-gf-01`, `s12-gf-01`와 관련 `common-*`·`reports`·`share`·`agent-runs`·`charter` 목표)는 설계의 매뉴얼 매핑에서 온 것입니다. 시나리오·로케일 매개변수 캡처 파이프라인(`capture-training.ts`)과 훈련 매니페스트 해석이 구현되었으며, 훈련 캡처 매니페스트는 `training/captures/`에 있고 기존 `docs/wiki/ko/capture-manifest.json`도 계속 지원됩니다.
-- **관련 훈련 문서:** [setup.md](../setup.md), [guidelines.md](../guidelines.md), [브라운필드 시나리오](brownfield.md), [훈련 문서 색인](../../README.md) / [로케일 색인](../README.md), [런북](../../../runbooks/training-environment.md), [설계](../../../designs/2026-12-19-training-demo-scenarios-design.md), [ADR-0238](../../../adr/0238-training-demo-scenarios-and-training-profile.md), [관리자 매뉴얼](../../../manuals/admin-manual.md).
+- **관련 훈련 문서:** [setup.md](../setup.md), [guidelines.md](../guidelines.md), [브라운필드 시나리오](brownfield.md), [훈련 문서 색인](../../README.md) / [로케일 색인](../README.md), [런북](../../../runbooks/training-environment.md), [설계](../../../designs/2026-12-19-training-demo-scenarios-design.md), [ADR-0238](../../../adr/0238-training-demo-scenarios-and-training-profile.md), [관리자 매뉴얼](../../../manuals/admin-manual.md), [훈련 인스턴스 매뉴얼](../../../manuals/training-instance-manual_ko.md).
 
 ## 7. 트랙별 한계
 

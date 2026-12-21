@@ -155,6 +155,7 @@ Applying a showcase scenario creates ten accounts: five learner persona accounts
 ## 9. Related documents
 
 - [Training environment runbook](../../runbooks/training-environment.md) (paired Korean: `docs/runbooks/training-environment_ko.md`)
+- [Training instance manual](../../manuals/training-instance-manual.md)
 - [Instructor guidelines](guidelines.md)
 - [Brown Field scenarios](scenarios/brownfield.md) · [Green Field scenarios](scenarios/greenfield.md)
 - [Training index](../README.md) · [Locale index](README.md)

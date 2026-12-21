@@ -160,6 +160,7 @@ review_status: draft
 ## 10. 関連ドキュメント
 
 - [トレーニング環境ランブック](../../runbooks/training-environment.md)(韓国語版: `docs/runbooks/training-environment_ko.md`)
+- [トレーニングインスタンスマニュアル](../../manuals/training-instance-manual_ja.md)
 - [トレーニング設定ガイド](setup.md)
 - [ブラウンフィールドシナリオ](scenarios/brownfield.md) · [グリーンフィールドシナリオ](scenarios/greenfield.md)
 - [トレーニング索引](../README.md) · [ロケール索引](README.md)
