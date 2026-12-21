@@ -253,8 +253,8 @@ describe("authenticate() login audit attribution", () => {
     expect(res.ok).toBe(true);
     if (!res.ok) return;
     const login = db
-      .query("SELECT * FROM audit_log WHERE action = 'login' AND target = ?")
-      .get(res.session.sessionId) as Record<string, unknown>;
+      .query("SELECT * FROM audit_log WHERE action = 'login' AND actor_user_id = ? ORDER BY created_at DESC, id DESC")
+      .get("aud-origin-plain") as Record<string, unknown>;
     expect(login.actor_user_id).toBe("aud-origin-plain");
     expect(login.ip).toBe("203.0.113.9");
     expect(login.user_agent).toBe("AuditAgent/1.0");

@@ -249,7 +249,7 @@ describe("failed-login auditing via the login route (D3/SR2-min)", () => {
     for (const row of mine) {
       expect(row.action).toBe("login_failed");
       expect(row.actor_user_id).toBe("(anonymous)");
-      expect(row.target).toBe(row.attempted_user_id); // attempted id is data, never the actor
+      expect(row.attempted_user_id).toBe(row.target); // attempted id is data, never the actor
     }
     // The ?actor= filter still finds the failed rows through the attempted-id branch.
     const byActor = await get("/api/admin/audit-log?action=login_failed&actor=crud-ghost", adminCookie);
