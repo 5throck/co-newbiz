@@ -8,7 +8,7 @@ review_status: draft
 
 # トレーニング設定ガイド — 専用トレーニング環境
 
-> **現行実装に関する注意(2026-12-20)** — 専用トレーニング配置プロファイルガード(`CO_NEWBIZ_DEPLOYMENT_PROFILE=training`)、`/admin/training`、2 つの**ショーケース**シナリオ `bf-s1-s12`・`gf-s1-s12`、および**練習用チェックポイント**シナリオ 7 つ(`bf-practice-s4`、`bf-practice-s8`、`bf-practice-s11`、`gf-practice-s4`、`gf-practice-s5`、`gf-practice-s8`、`gf-practice-s11`)を実装しました。ショーケース実行は `learners` を 1 に固定し、共有の読み取り専用ショーケースディール 1 つをシードします。練習実行は `learners` 1〜8 で番号付き学習者別アカウントと学習者ごとの独立ディールコピー(`{idPrefix}-l<nn>-...`、例: `trn-bf-p4-l01-opportunity`)を作成し、メンバーシップはそのコピーに限定されます(学習者間アクセスなし)。削除・再適用・リセットはすべてのコピーを片付けます。トレーニングプロファイルの抑止は実装済みです(スケジューラティック・ジョブは `training_profile_skipped` を返し、外部連携は `training_blocked` で自動ブロック、起動時は設定済み連携環境変数名のみを警告)。キャプチャパイプラインは `--scenario`、`--locale`、`--out-dir`、`--manifest`、`--metadata-out`、繰り返し可能な `--actor` に対応し、トレーニングエンジン経由でシードし、シナリオのペルソナアカウント(既定 `analyst`→`lead`、`admin`→トレーニング管理者)でログインし、エントリ単位・マニフェスト単位の `locales` メタデータを適用して既存の既定動作を維持します。トレーニングキャプチャマニフェストは `training/captures/` にあります。UI カタログは韓国語と英語のみで(`ja` UI ロケールは未有効)、シナリオ叙述はまだ `localized_content` にシードされていません。一部の間接的な低レベル経路は保護されないため、手動隔離は多層防御として引き続き推奨されます([setup.md](setup.md) 参照)。
+> **現行実装に関する注意(2026-12-21)** — 専用トレーニング配置プロファイルガード(`CO_NEWBIZ_DEPLOYMENT_PROFILE=training`)、`/admin/training`、2 つの**ショーケース**シナリオ `bf-s1-s12`・`gf-s1-s12`、および**練習用チェックポイント**シナリオ 7 つ(`bf-practice-s4`、`bf-practice-s8`、`bf-practice-s11`、`gf-practice-s4`、`gf-practice-s5`、`gf-practice-s8`、`gf-practice-s11`)を実装しました。ショーケース実行は `learners` を 1 に固定し、共有の読み取り専用ショーケースディール 1 つをシードします。練習実行は `learners` 1〜20 で番号付き学習者別アカウントと学習者ごとの独立ディールコピー(`{idPrefix}-l<nn>-...`、例: `trn-bf-p4-l01-opportunity`)を作成し、メンバーシップはそのコピーに限定されます(学習者間アクセスなし)。削除・再適用・リセットはすべてのコピーを片付けます。トレーニングプロファイルの抑止は実装済みです(スケジューラティック・ジョブは `training_profile_skipped` を返し、外部連携は `training_blocked` で自動ブロック、起動時は設定済み連携環境変数名のみを警告)。キャプチャパイプラインは `--scenario`、`--locale`、`--out-dir`、`--manifest`、`--metadata-out`、繰り返し可能な `--actor` に対応し、トレーニングエンジン経由でシードし、シナリオのペルソナアカウント(既定 `analyst`→`lead`、`admin`→トレーニング管理者)でログインし、エントリ単位・マニフェスト単位の `locales` メタデータを適用して既存の既定動作を維持します。トレーニングキャプチャマニフェストは `training/captures/` にあります。UI カタログは韓国語と英語のみで(`ja` UI ロケールは未有効)、シナリオ叙述はまだ `localized_content` にシードされていません。一部の間接的な低レベル経路は保護されないため、手動隔離は多層防御として引き続き推奨されます([setup.md](setup.md) 参照)。
 
 ## 1. 配置プロファイルと専用データベース
 
@@ -77,13 +77,13 @@ BUN_OPTIONS="--preload ./lib/http-timeout-preload.cjs" bun --bun next dev -H 127
 
 - **学習者アカウント** は CSPRNG の仮パスワード、`must_change_password = 1`、適用リクエストのロケール由来の `preferred_locale` を持ち、`pending` → `active` として作成されます。メンバーシップは `need_to_know_basis = 'training scenario <scenario_id>/<run_seq>'` を用い、リードは `project_role` が `lead`、その他は `member` です。2 つのレビューアペルソナには対応する人的ロール付与も付きます。トレーニング管理者にはプロジェクトメンバーシップも付与もありません。
 - **既存シードのフィクスチャアカウント** — `demo-seed`(作成者)、`demo-entity-reviewer`(`entity-ic-reviewer`)、`demo-group-reviewer`(`group-ic-reviewer`)、`demo-admin` — は無効・ログイン不可・使用不能なパスワードハッシュで作成または再利用され、トレーニング所有のシステムフィクスチャとして記録されます。既存の決定論的シードが使用し、ペルソナではないため資格情報は発行されません。
-- **ショーケース実行は `learners` を 1 に固定します。** 1 つのペルソナセットがシナリオごとに 1 つの共有ショーケースディール(慣例上は読み取り専用)を扱います。練習実行は `learners` 1〜8 を受け取り、番号付きペルソナセットと学習者ごとの独立ディールコピー(`{idPrefix}-l<nn>-...`、例: `trn-bf-p4-l01-opportunity`, `trn-bf-p4-l01-project`)をシードします。各学習者ペルソナは自分のコピーのみのメンバーで、学習者間アクセスはありません。コホートは対象外です。シナリオ ID ごとに有効実行 1 つが部分一意インデックスで強制されます。ブラウンフィールドとグリーンフィールドは独立したシナリオです。
+- **ショーケース実行は `learners` を 1 に固定します。** 1 つのペルソナセットがシナリオごとに 1 つの共有ショーケースディール(慣例上は読み取り専用)を扱います。練習実行は `learners` 1〜20 を受け取り、番号付きペルソナセットと学習者ごとの独立ディールコピー(`{idPrefix}-l<nn>-...`、例: `trn-bf-p4-l01-opportunity`, `trn-bf-p4-l01-project`)をシードします。各学習者ペルソナは自分のコピーのみのメンバーで、学習者間アクセスはありません。コホートは対象外です。シナリオ ID ごとに有効実行 1 つが部分一意インデックスで強制されます。ブラウンフィールドとグリーンフィールドは独立したシナリオです。
 - **資格情報のセキュリティ。** 仮パスワードは CSPRNG で生成され、`Cache-Control: no-store` 応答で一度だけ返され、データベース(ハッシュのみ)、監査ログ、台帳、ログ、エラーメッセージには書き込まれません。資格情報ダイアログはコピーとクライアント側 CSV ダウンロードを提供し、ブラウザの永続ストレージには何も書きません。CSV ファイル名は `training-<scenario>-run-<seq>-credentials.csv` です。
 - **再適用・リセット・削除のアカウントライフサイクル。** 再適用やリセットは無効なアカウントを再有効化し、学習者・管理者の 6 アカウントすべてに新しい仮パスワードを発行し、既存セッションを失効させ、不足するメンバーシップ・付与を再発行します。トレーニング管理者パスワードは適用・リセットごとにローテーションされるため、以前の `trn-{scenario}-admin` パスワードは無効です — 資格情報ダイアログがこれを明示します。削除は有効な人的ロール付与とプロジェクトメンバーシップを先に失効(`revoked_retained`)し、セッション・API トークン・OAuth コード・共有リンクを失効させ、その後すべてのアカウントを無効化します(アカウントはハード削除されず履歴が残ります)。別の有効実行が所有するフィクスチャアカウントは、この実行の削除では無効化されません。
 
 ## 4. 適用・削除・リセットの動作
 
-- **プランのブロッカー**(1 つでもあれば適用無効): `training_profile_required`、`locale_not_registered`(要求ロケールに有効な `md_locale` 行がない)、`scenario_already_active`、`account_collision`(予定アカウント ID がすでに非トレーニングアカウントとして存在)、不正な `learners`(1〜8 の整数、ショーケースは 1 に強制)。警告は有効実行より新しいカタログバージョンを示します。
+- **プランのブロッカー**(1 つでもあれば適用無効): `training_profile_required`、`locale_not_registered`(要求ロケールに有効な `md_locale` 行がない)、`scenario_already_active`、`account_collision`(予定アカウント ID がすでに非トレーニングアカウントとして存在)、不正な `learners`(1〜20 の整数、ショーケースは 1 に強制)。警告は有効実行より新しいカタログバージョンを示します。
 - **プランハッシュ。** 適用はプラン要求が返した `plan_hash` を送る必要があります。その間にデータベースや要求が変わると `409 plan_stale` を返すので、プランを再計算します。予定行数は前回実行の `counts_json` から取得し、初回適用には行数のプレビューがありません。`localized_rows` は現在 `0` です。
 - **操作前バックアップ。** 適用・削除・リセットは変更前に `scripts/co-newbiz/backup.ts`(WAL チェックポイント + ファイル複製 + 行数マニフェスト)で `CO_NEWBIZ_BACKUP_DIR` にバックアップを作成します。バックアップ失敗は `500 backup_failed` で変更なしに中断します。バックアップファイルパスは実行の `backup_ref` に保存され、カードと資格情報ダイアログに表示されます。
 - **適用トランザクション。** 適用は `BEGIN IMMEDIATE` トランザクションを 1 つ開き、`training_scenario_run` 行を挿入(`run_seq` 割当)してアカウントを作成・初期化します。既存の決定論的シード関数でシードしつつ、一時的な所有権トリガーが挿入・更新されたすべての行を `pk_json`、正規 `row_ref`、`disposition = 'active'` とともに `training_scenario_owned_row` に記録し、続けてメンバーシップと人的ロールを付与してキャプチャトリガーを削除します。トランザクション内ですべてのディールコピー(ショーケース 1 つ、練習 `l01..lNN`)を検証します: 機会・プロジェクトキャリアのプロセス評価(ショーケースは全ステージ完了またはスキップ・現在ステージなし・ブロッカーなし)、コピーごとの期待ゲート状態とキャリア行、ブラウンフィールドの副次中止機会、必須台帳テーブルの非空(`gate_decision`、`gate_decision_snapshot`、`approval_chain`、`project_member`、`app_user_human_role`、`route_decision`、`business_case_model`、`process_run`)、学習者間メンバーシップ排除を含むアカウント状態・ロール・ロケール・メンバーシップ・付与、`PRAGMA foreign_key_check` が空。応答の `deal_copies` は検証済みの各コピーを列挙します。失敗時はロールバックし `training.scenario.apply_failed` 監査行を残し、応答は `422 verification_failed`(問題一覧付き)または `500 apply_failed` です。
@@ -110,7 +110,7 @@ BUN_OPTIONS="--preload ./lib/http-timeout-preload.cjs" bun --bun next dev -H 127
 | `409 plan_stale` | プラン計算後にデータベースや要求が変わった | プランを再計算し、新しいプランハッシュで適用します。 |
 | `403 reauth_failed` | 現在の管理者パスワードが誤り | 現在の管理者パスワードを再入力します。予期しない失敗なら `training.reauth_failed` 監査行を確認します。 |
 | `429 reauth_rate_limited` | この管理者が 15 分間に再認証に 5 回失敗 | 再試行ウィンドウを待つ(インメモリカウンターはサーバー再起動で初期化)か、別の管理者として操作します。 |
-| `400 confirmation_mismatch` / `400 plan_hash_required` / `400 invalid_request` / `400 invalid_learners` | 入力したシナリオ ID 不一致、プランハッシュ欠落、不正な本文・learners | シナリオ ID を正確に入力し、先にプランを計算し、learners は 1〜8(ショーケースは 1)で送ります。 |
+| `400 confirmation_mismatch` / `400 plan_hash_required` / `400 invalid_request` / `400 invalid_learners` | 入力したシナリオ ID 不一致、プランハッシュ欠落、不正な本文・learners | シナリオ ID を正確に入力し、先にプランを計算し、learners は 1〜20(ショーケースは 1)で送ります。 |
 | `404 scenario_not_found` / `404 run_not_found` | 不明なシナリオ ID または実行 ID | 現在のカタログは `bf-s1-s12`、`gf-s1-s12`、練習チェックポイント 7 つ(`bf-practice-s4`、`bf-practice-s8`、`bf-practice-s11`、`gf-practice-s4`、`gf-practice-s5`、`gf-practice-s8`、`gf-practice-s11`)です。 |
 | `400 locale_not_registered` | 要求ロケールに有効な `md_locale` 行がない | `ko` または `en` を使用します。日本語(`ja`)は予定の多言語レジストリ・`md_locale` 行が必要で、このスライスの有効な UI ロケールではありません。 |
 | `409 account_collision` | 予定の `trn-...` ID または既存フィクスチャ ID が非トレーニングアカウントとして存在 | `/admin/users` を確認します。適用を強制するために実アカウントを上書き・改名しません。新しい専用トレーニングデータベースを使うか、トレーニング手順外で衝突を解消します。 |
@@ -142,7 +142,7 @@ BUN_OPTIONS="--preload ./lib/http-timeout-preload.cjs" bun --bun next dev -H 127
 
 ## 8. 現在の制限と今後の設計フェーズ
 
-- **練習範囲。** `bf-practice-s4`、`bf-practice-s8`、`bf-practice-s11`、`gf-practice-s4`、`gf-practice-s5`、`gf-practice-s8`、`gf-practice-s11` を `learners` 1〜8、番号付き学習者別アカウント(`-01`..`-NN`)、学習者ごとの独立ディールコピー(`{idPrefix}-l<nn>-...`)で利用でき、メンバーシップは学習者ごとに限定されます(学習者間アクセスなし)。コホートは未実装で、ショーケースの `learners` は 1 に固定されます。
+- **練習範囲。** `bf-practice-s4`、`bf-practice-s8`、`bf-practice-s11`、`gf-practice-s4`、`gf-practice-s5`、`gf-practice-s8`、`gf-practice-s11` を `learners` 1〜20、番号付き学習者別アカウント(`-01`..`-NN`)、学習者ごとの独立ディールコピー(`{idPrefix}-l<nn>-...`)で利用でき、メンバーシップは学習者ごとに限定されます(学習者間アクセスなし)。コホートは未実装で、ショーケースの `learners` は 1 に固定されます。
 - **ローカライズされたシナリオコンテンツと日本語ランタイム。** シナリオ叙述は `localized_content` にシードされておらず(`localized_rows: 0`)、`app/web-next/locales/` の UI カタログは `ko` と `en` のみです(`ja` カタログなし、`app/web-next/i18n/locales.json` は `ko`・`en` を登録)。シナリオタイトルのメタデータには `ja` 文字列がありますが、有効な UI に日本語ロケールはありません。このディレクトリの日本語トレーニング文書は目標コンテンツであり、日本語ランタイム・ウィキ・レポート/エクスポート・通知の全面ローカライズは多言語設計 PR(ADR-0236/ADR-0237)で対応予定です。`md_locale` に `ja` 行ができるまで `locale=ja` の適用はブロックされます。
 - **トレーニングプロファイル抑止は実装済み、間接経路は残存。** スケジューラティックとジョブ実行は副作用前に `training_profile_skipped` を返し、外部連携クライアント(LLM、OTel、Web リサーチ/検索/取得、DART、公共データ収集器、通知メール・Webhook)は `training_blocked` で自動ブロック(fail closed)され、起動時には設定済み連携環境変数名のみを警告します。ジョブハンドラの直接呼び出し、レガシー `watch-run.ts`、低レベルの既定値など一部の間接的な低レベル経路は保護されないため、第 7 節の手動隔離は多層防御として引き続き推奨されます。
 - **シード来歴。** 台帳所有権とゲート整合性 KPI 除外は実装済みです。シード行為に対する適用管理者の監査帰属の書き換えは未完了で(現在は `demo-seed` などの既存シード用フィクスチャ行為者が記録)、業務 API の `seeded` フラグと UI の「Seeded」バッジも未接続です。
@@ -155,6 +155,7 @@ BUN_OPTIONS="--preload ./lib/http-timeout-preload.cjs" bun --bun next dev -H 127
 ## 9. 関連ドキュメント
 
 - [トレーニング環境ランブック](../../runbooks/training-environment.md)(韓国語版: `docs/runbooks/training-environment_ko.md`)
+- [トレーニングインスタンスマニュアル](../../manuals/training-instance-manual_ja.md)
 - [講師ガイドライン](guidelines.md)
 - [ブラウンフィールドシナリオ](scenarios/brownfield.md) · [グリーンフィールドシナリオ](scenarios/greenfield.md)
 - [トレーニング索引](../README.md) · [ロケール索引](README.md)

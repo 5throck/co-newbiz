@@ -1539,7 +1539,7 @@
         "localeField": "Apply locale",
         "learnersField": "Learners",
         "learnersShowcaseHint": "Showcase scenarios are fixed to 1 learner.",
-        "learnersHint": "Choose an integer between 1 and 8.",
+        "learnersHint": "Choose an integer between 1 and 20.",
         "computeButton": "Compute plan",
         "computing": "Computing plan...",
         "computeFailed": "Failed to compute the plan.",
@@ -7296,7 +7296,7 @@
       "verification_failed": "Scenario verification failed.",
       "remove_failed": "Scenario removal failed.",
       "apply_failed": "Scenario apply failed.",
-      "invalid_learners": "Learners must be an integer between 1 and 8.",
+      "invalid_learners": "Learners must be an integer between 1 and 20.",
       "confirmation_mismatch": "The typed scenario ID does not match.",
       "training_account_disable_only": "Training accounts can only be disabled.",
       "training_account_role_fixed": "A training account role cannot be changed."

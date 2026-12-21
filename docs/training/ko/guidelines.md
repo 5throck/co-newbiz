@@ -8,7 +8,7 @@ review_status: draft
 
 # 강사 가이드라인 — 훈련 데모 시나리오 진행
 
-> **현행 구현 안내(2026-12-20)** — 전용 훈련 배포 프로필 가드(`CO_NEWBIZ_DEPLOYMENT_PROFILE=training`), `/admin/training`, 두 **쇼케이스** 시나리오 `bf-s1-s12`·`gf-s1-s12`, 그리고 **연습 체크포인트** 시나리오 7개(`bf-practice-s4`, `bf-practice-s8`, `bf-practice-s11`, `gf-practice-s4`, `gf-practice-s5`, `gf-practice-s8`, `gf-practice-s11`)가 구현되었습니다. 쇼케이스 실행은 `learners`를 1로 고정하고 공유 읽기 전용 쇼케이스 딜 하나를 시드합니다. 연습 실행은 `learners` 1~8로 번호가 붙은 학습자별 계정과 학습자별 독립 딜 복사본(`{idPrefix}-l<nn>-...`, 예: `trn-bf-p4-l01-opportunity`)을 만들며, 멤버십은 각 학습자의 복사본에만 한정됩니다(교차 학습자 접근 없음). 제거·재적용·초기화는 모든 복사본을 정리합니다. 훈련 프로필 차단은 구현되었습니다(스케줄러 틱·작업은 `training_profile_skipped` 반환, 외부 연동은 `training_blocked`로 자동 차단, 시작 시 설정된 연동 환경 변수 이름만 경고). 캡처 파이프라인은 `--scenario`, `--locale`, `--out-dir`, `--manifest`, `--metadata-out`, 반복 가능한 `--actor`를 지원하며, 훈련 엔진을 통해 시나리오를 시드하고 시나리오 페르소나 계정(기본 `analyst`→`lead`, `admin`→훈련 관리자)으로 로그인하며 항목별·매니페스트 수준 `locales` 메타데이터를 적용하고 기존 기본값을 유지합니다. 훈련 캡처 매니페스트는 `training/captures/`에 있습니다. UI 카탈로그는 현재 한국어와 영어만 지원하며(`ja` UI 로케일 비활성) 시나리오 서술은 아직 `localized_content`에 시드되지 않았습니다. 일부 간접 저수준 표면은 보호되지 않으므로 수동 격리를 심층 방어로 계속 권장합니다([setup.md](setup.md) 참조).
+> **현행 구현 안내(2026-12-21)** — 전용 훈련 배포 프로필 가드(`CO_NEWBIZ_DEPLOYMENT_PROFILE=training`), `/admin/training`, 두 **쇼케이스** 시나리오 `bf-s1-s12`·`gf-s1-s12`, 그리고 **연습 체크포인트** 시나리오 7개(`bf-practice-s4`, `bf-practice-s8`, `bf-practice-s11`, `gf-practice-s4`, `gf-practice-s5`, `gf-practice-s8`, `gf-practice-s11`)가 구현되었습니다. 쇼케이스 실행은 `learners`를 1로 고정하고 공유 읽기 전용 쇼케이스 딜 하나를 시드합니다. 연습 실행은 `learners` 1~20로 번호가 붙은 학습자별 계정과 학습자별 독립 딜 복사본(`{idPrefix}-l<nn>-...`, 예: `trn-bf-p4-l01-opportunity`)을 만들며, 멤버십은 각 학습자의 복사본에만 한정됩니다(교차 학습자 접근 없음). 제거·재적용·초기화는 모든 복사본을 정리합니다. 훈련 프로필 차단은 구현되었습니다(스케줄러 틱·작업은 `training_profile_skipped` 반환, 외부 연동은 `training_blocked`로 자동 차단, 시작 시 설정된 연동 환경 변수 이름만 경고). 캡처 파이프라인은 `--scenario`, `--locale`, `--out-dir`, `--manifest`, `--metadata-out`, 반복 가능한 `--actor`를 지원하며, 훈련 엔진을 통해 시나리오를 시드하고 시나리오 페르소나 계정(기본 `analyst`→`lead`, `admin`→훈련 관리자)으로 로그인하며 항목별·매니페스트 수준 `locales` 메타데이터를 적용하고 기존 기본값을 유지합니다. 훈련 캡처 매니페스트는 `training/captures/`에 있습니다. UI 카탈로그는 현재 한국어와 영어만 지원하며(`ja` UI 로케일 비활성) 시나리오 서술은 아직 `localized_content`에 시드되지 않았습니다. 일부 간접 저수준 표면은 보호되지 않으므로 수동 격리를 심층 방어로 계속 권장합니다([setup.md](setup.md) 참조).
 
 ## 1. 학습 목표
 
@@ -72,7 +72,7 @@ review_status: draft
 
 ### 3.3 연습 체크포인트 세션
 
-구현된 체크포인트는 `bf-practice-s4`, `bf-practice-s8`, `bf-practice-s11`, `gf-practice-s4`, `gf-practice-s5`, `gf-practice-s8`, `gf-practice-s11`입니다. 연습 실행은 `learners` 1~8을 적용해 번호 학습자별 계정(`-01`..`-NN`)과 학습자별 독립 딜 복사본(`{idPrefix}-l<nn>-...`, 예: `trn-bf-p4-l01-opportunity`)을 시드합니다. 학습자 계정은 자기 복사본의 멤버만 되므로 결정·관문·WACC에서 충돌하지 않으며 쇼케이스는 공유 읽기 전용 딜 하나로 유지됩니다.
+구현된 체크포인트는 `bf-practice-s4`, `bf-practice-s8`, `bf-practice-s11`, `gf-practice-s4`, `gf-practice-s5`, `gf-practice-s8`, `gf-practice-s11`입니다. 연습 실행은 `learners` 1~20을 적용해 번호 학습자별 계정(`-01`..`-NN`)과 학습자별 독립 딜 복사본(`{idPrefix}-l<nn>-...`, 예: `trn-bf-p4-l01-opportunity`)을 시드합니다. 학습자 계정은 자기 복사본의 멤버만 되므로 결정·관문·WACC에서 충돌하지 않으며 쇼케이스는 공유 읽기 전용 딜 하나로 유지됩니다.
 
 ## 4. 단계별 실습과 기대 결과(쇼케이스)
 
@@ -130,7 +130,7 @@ review_status: draft
 - **재시작 없이 훈련 프로필이 활성이라고 생각함.** `CO_NEWBIZ_DEPLOYMENT_PROFILE`은 프로세스 환경에서 읽으며(저장소 루트 `.env` 로더가 아님) 서버가 환경에 `training`을 두고 시작해야 합니다. 그 전까지 `/admin/training` 카드 버튼은 표준 프로필 배너와 함께 비활성입니다.
 - **`.env` 키가 암묵적으로 로드되게 둠.** 저장소 루트 `.env` 로더는 허용 목록의 미설정 키를 채웁니다. 실행 환경에서 외부 연동 변수를 명시적으로 공백 export하고 셸에 키가 없다는 사실만 믿지 않습니다.
 - **런타임 차단이 수동 격리를 대체한다고 가정함.** 훈련 프로필은 이미 스케줄러 틱·작업(`training_profile_skipped`)과 외부 연동(`training_blocked`)을 차단하지만, 직접 작업 핸들러 호출, 레거시 `watch-run.ts`, 저수준 기본값 같은 일부 간접 저수준 표면은 보호되지 않습니다. [setup.md](setup.md) 7절의 심층 방어 점검표(명시적 공백 키, 작업 비활성·미등록)를 유지합니다.
-- **코호트 라벨이나 공유 연습 딜을 기대함.** 연습 체크포인트 7개가 `learners` 1~8, 번호 학습자별 계정, 학습자별 독립 딜 복사본을 제공합니다. 코호트는 제외되었고 쇼케이스 `learners`는 1로 고정됩니다.
+- **코호트 라벨이나 공유 연습 딜을 기대함.** 연습 체크포인트 7개가 `learners` 1~20, 번호 학습자별 계정, 학습자별 독립 딜 복사본을 제공합니다. 코호트는 제외되었고 쇼케이스 `learners`는 1로 고정됩니다.
 - **쇼케이스 딜에 쓰기.** 소유 트리거는 적용 후 제거됩니다. 적용 후 학습자 수정은 원장 밖이며 제거 뒤 추적되지 않는 행이 남을 수 있습니다. 쇼케이스 데이터는 읽기 전용으로 다루고 세션 사이에 초기화합니다.
 - **첫 계획의 행 수나 현지화 행 수를 기대함.** 계획 행 수는 이전 실행에서 오며 첫 적용에는 없습니다. 시나리오 서술의 `localized_content` 시드가 아직 구현되지 않았으므로 `localized_rows`는 `0`입니다.
 - **일회용 자격 증명 분실.** 비밀번호는 한 번만 표시되고 평문으로 저장되지 않습니다. `/admin/users`에서 비밀번호를 초기화하거나 시나리오를 초기화합니다. 서버에 기존 비밀번호 공개를 요청하지 않습니다.
@@ -160,6 +160,7 @@ review_status: draft
 ## 10. 관련 문서
 
 - [훈련 환경 런북](../../runbooks/training-environment.md)(한국어 대응: `docs/runbooks/training-environment_ko.md`)
+- [훈련 인스턴스 매뉴얼](../../manuals/training-instance-manual_ko.md)
 - [훈련 설정 안내](setup.md)
 - [브라운필드 시나리오](scenarios/brownfield.md) · [그린필드 시나리오](scenarios/greenfield.md)
 - [훈련 문서 색인](../README.md) · [로케일 색인](README.md)

@@ -3769,8 +3769,8 @@ paths:
                 learners:
                   type: integer
                   minimum: 1
-                  maximum: 8
-                  description: Forced to 1 for showcase scenarios.
+                  maximum: 20
+                  description: Practice scenarios accept 1-20; forced to 1 for showcase scenarios.
                 locale:
                   type: string
                   description: Apply locale (default ko); must have an active md_locale row.
@@ -3821,7 +3821,7 @@ paths:
                 learners:
                   type: integer
                   minimum: 1
-                  maximum: 8
+                  maximum: 20
                 locale:
                   type: string
       responses:
@@ -3918,7 +3918,7 @@ paths:
                 learners:
                   type: integer
                   minimum: 1
-                  maximum: 8
+                  maximum: 20
       responses:
         '200':
           $ref: '#/components/responses/Ok'

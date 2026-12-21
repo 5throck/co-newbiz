@@ -8,7 +8,7 @@ review_status: draft
 
 # トレーニング用デモシナリオ — 日本語ドキュメント案内
 
-> **現行実装に関する注意(2026-12-20)** — 専用トレーニング配置プロファイルガード(`CO_NEWBIZ_DEPLOYMENT_PROFILE=training`)、`/admin/training`、2 つの**ショーケース**シナリオ `bf-s1-s12`・`gf-s1-s12`、および**練習用チェックポイント**シナリオ 7 つ(`bf-practice-s4`、`bf-practice-s8`、`bf-practice-s11`、`gf-practice-s4`、`gf-practice-s5`、`gf-practice-s8`、`gf-practice-s11`)を実装しました。ショーケース実行は `learners` を 1 に固定し、共有の読み取り専用ショーケースディール 1 つをシードします。練習実行は `learners` 1〜8 で番号付き学習者別アカウントと学習者ごとの独立ディールコピー(`{idPrefix}-l<nn>-...`、例: `trn-bf-p4-l01-opportunity`)を作成し、メンバーシップはそのコピーに限定されます(学習者間アクセスなし)。削除・再適用・リセットはすべてのコピーを片付けます。トレーニングプロファイルの抑止は実装済みです(スケジューラティック・ジョブは `training_profile_skipped` を返し、外部連携は `training_blocked` で自動ブロック、起動時は設定済み連携環境変数名のみを警告)。キャプチャパイプラインは `--scenario`、`--locale`、`--out-dir`、`--manifest`、`--metadata-out`、繰り返し可能な `--actor` に対応し、トレーニングエンジン経由でシードし、シナリオのペルソナアカウント(既定 `analyst`→`lead`、`admin`→トレーニング管理者)でログインし、エントリ単位・マニフェスト単位の `locales` メタデータを適用して既存の既定動作を維持します。トレーニングキャプチャマニフェストは `training/captures/` にあります。UI カタログは韓国語と英語のみで(`ja` UI ロケールは未有効)、シナリオ叙述はまだ `localized_content` にシードされていません。一部の間接的な低レベル経路は保護されないため、手動隔離は多層防御として引き続き推奨されます([setup.md](setup.md) 参照)。
+> **現行実装に関する注意(2026-12-21)** — 専用トレーニング配置プロファイルガード(`CO_NEWBIZ_DEPLOYMENT_PROFILE=training`)、`/admin/training`、2 つの**ショーケース**シナリオ `bf-s1-s12`・`gf-s1-s12`、および**練習用チェックポイント**シナリオ 7 つ(`bf-practice-s4`、`bf-practice-s8`、`bf-practice-s11`、`gf-practice-s4`、`gf-practice-s5`、`gf-practice-s8`、`gf-practice-s11`)を実装しました。ショーケース実行は `learners` を 1 に固定し、共有の読み取り専用ショーケースディール 1 つをシードします。練習実行は `learners` 1〜20 で番号付き学習者別アカウントと学習者ごとの独立ディールコピー(`{idPrefix}-l<nn>-...`、例: `trn-bf-p4-l01-opportunity`)を作成し、メンバーシップはそのコピーに限定されます(学習者間アクセスなし)。削除・再適用・リセットはすべてのコピーを片付けます。トレーニングプロファイルの抑止は実装済みです(スケジューラティック・ジョブは `training_profile_skipped` を返し、外部連携は `training_blocked` で自動ブロック、起動時は設定済み連携環境変数名のみを警告)。キャプチャパイプラインは `--scenario`、`--locale`、`--out-dir`、`--manifest`、`--metadata-out`、繰り返し可能な `--actor` に対応し、トレーニングエンジン経由でシードし、シナリオのペルソナアカウント(既定 `analyst`→`lead`、`admin`→トレーニング管理者)でログインし、エントリ単位・マニフェスト単位の `locales` メタデータを適用して既存の既定動作を維持します。トレーニングキャプチャマニフェストは `training/captures/` にあります。UI カタログは韓国語と英語のみで(`ja` UI ロケールは未有効)、シナリオ叙述はまだ `localized_content` にシードされていません。一部の間接的な低レベル経路は保護されないため、手動隔離は多層防御として引き続き推奨されます([setup.md](setup.md) 参照)。
 
 ## 1. シナリオカタログ
 
@@ -55,7 +55,7 @@ review_status: draft
 
 ## 5. 現在の不足と今後の段階
 
-- **学習者ごとのディールコピーを実装。** ショーケースの `learners` は 1 に固定され、共有の読み取り専用ディールを 1 つシードします。練習実行は `learners` 1〜8 と番号付き学習者別アカウントに対応し、学習者ごとの独立ディールコピー(`{idPrefix}-l<nn>-...`)を作成してメンバーシップをそのコピーに限定します(学習者間アクセスなし)。コホートは対象外です。
+- **学習者ごとのディールコピーを実装。** ショーケースの `learners` は 1 に固定され、共有の読み取り専用ディールを 1 つシードします。練習実行は `learners` 1〜20 と番号付き学習者別アカウントに対応し、学習者ごとの独立ディールコピー(`{idPrefix}-l<nn>-...`)を作成してメンバーシップをそのコピーに限定します(学習者間アクセスなし)。コホートは対象外です。
 - **ローカライズ。** シナリオ叙述はまだ `localized_content` にシードされておらず(`localized_rows: 0`)、UI カタログは韓国語と英語のみです(`ja` カタログなし、有効な `ja` UI ロケールなし)。日本語トレーニング文書は目標コンテンツとして提供されており、日本語ランタイムとウィキの全面ローカライズは多言語設計 PR で対応予定です。
 - **トレーニングプロファイルの抑止。** 実装済み: スケジューラティック・ジョブは副作用前に `training_profile_skipped` を返し、外部連携クライアント(LLM、OTel、Web リサーチ/検索/取得、DART、公共データ収集器、通知メール・Webhook)は `training_blocked` で自動ブロック(fail closed)され、起動時は設定済み連携環境変数名のみを警告します。ジョブハンドラの直接呼び出し、レガシー `watch-run.ts`、低レベルの既定値など一部の間接的な低レベル経路は保護されないため、専用データベース、外部キー環境変数の明示的な空設定、スケジュールジョブの無効化または未登録という手動隔離は多層防御として引き続き推奨されます。
 - **シードの来歴。** シードされた人為行為の行は所有権台帳に記録されゲート整合性 KPI から除外されます。シード監査は適用管理者と `<run_id>:` 対象接頭辞を持つ `training.seed.<元の行為>` で帰属され、Seeded バッジはゲート・委員会・waiver・DD 画面に接続されています。
@@ -69,5 +69,5 @@ review_status: draft
 - 設計: [トレーニング用デモシナリオ設計](../../designs/2026-12-19-training-demo-scenarios-design.md)
 - ADR: [ADR-0238 — トレーニング用デモシナリオとトレーニングプロファイル](../../adr/0238-training-demo-scenarios-and-training-profile.md)
 - ランブック: [トレーニング環境](../../runbooks/training-environment.md) · 韓国語版 `docs/runbooks/training-environment_ko.md`
-- マニュアル: [管理者マニュアル](../../manuals/admin-manual.md) · [運用マニュアル](../../manuals/operations-manual.md)
+- マニュアル: [管理者マニュアル](../../manuals/admin-manual.md) · [運用マニュアル](../../manuals/operations-manual.md) · [トレーニングインスタンスマニュアル](../../manuals/training-instance-manual_ja.md)
 - 既存ウィキの入口(韓国語): [`docs/wiki/ko/Home.md`](../../wiki/ko/Home.md)

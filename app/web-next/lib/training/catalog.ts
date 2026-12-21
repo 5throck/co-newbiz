@@ -7,6 +7,7 @@ import { canonicalJson, sha256Hex } from "../gate-canonical.ts";
 // Scenario definitions (including ko/en/ja catalog prose) live in a data file so
 // the source-code Korean-literal baseline does not grow (i18n-lint, ADR-0230).
 import scenarioData from "./scenarios.json";
+import { TRAINING_MAX_LEARNERS, TRAINING_MIN_LEARNERS } from "./limits.ts";
 import type { PlannedAccount, TrainingScenarioDef, TrainingScenarioPublic, TrainingScenarioSeed } from "./types.ts";
 
 const SCENARIOS: readonly TrainingScenarioDef[] = scenarioData as readonly TrainingScenarioDef[];
@@ -84,7 +85,7 @@ export function scenarioDealCopies(def: TrainingScenarioDef, learners = 1): Trai
   if (def.mode !== "practice") {
     return [{ learnerNo: null, ...(def.idPrefix ? { idPrefix: def.idPrefix } : {}), seed: def.seed }];
   }
-  const count = Math.max(1, Math.min(8, Math.trunc(learners)));
+  const count = Math.max(TRAINING_MIN_LEARNERS, Math.min(TRAINING_MAX_LEARNERS, Math.trunc(learners)));
   return Array.from({ length: count }, (_, index) => {
     const learnerNo = index + 1;
     return {

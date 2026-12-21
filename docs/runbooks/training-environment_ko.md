@@ -8,7 +8,7 @@ counterpart: training-environment.md
 
 **Owner**: platform-lead, release-engineer, sre
 **Design of record**: ADR-0238(훈련 데모 시나리오와 훈련 프로필), `docs/designs/2026-12-19-training-demo-scenarios-design.md`, `docs/training/README.md`
-**Status**: 첫 수직 슬라이스 구현됨 — 전용 훈련 프로필 가드, `/admin/training`, 쇼케이스 시나리오 `bf-s1-s12`·`gf-s1-s12`(적용·제거·초기화, 소유 원장, KPI 제외, 훈련 계정), 그리고 훈련 프로필의 스케줄 작업·외부 연동 자동 차단(`training_profile_skipped` / `training_blocked`)과 설정된 연동 환경 변수 이름을 알리는 시작 경고. 연습 체크포인트 7개(`bf-practice-s4`, `bf-practice-s8`, `bf-practice-s11`, `gf-practice-s4`, `gf-practice-s5`, `gf-practice-s8`, `gf-practice-s11`)가 번호 학습자별 계정(`learners` 1~8)과 학습자별 독립 딜 복사본(`{idPrefix}-l<nn>-...`), 각 복사본에 한정된 멤버십으로 구현되었습니다. 쇼케이스는 공유 읽기 전용 딜 하나와 `learners` 1 고정을 유지합니다. 캡처 매개변수화(`manual-capture.ts`/`capture-training.ts`: 시나리오, 로케일, 훈련 페르소나 로그인, 항목별·매니페스트 수준 로케일 메타데이터)와 `/wiki/training/<locale>/...` 훈련 문서 투영이 구현되었으며 훈련 캡처 매니페스트는 `training/captures/`에 있습니다. 현지화된 시나리오 콘텐츠·일본어 런타임과 일반 위키 전면 현지화는 예정입니다. **일부 간접 저수준 표면은 보호되지 않으므로 수동 격리를 심층 방어로 계속 권장합니다.**
+**Status**: 첫 수직 슬라이스 구현됨 — 전용 훈련 프로필 가드, `/admin/training`, 쇼케이스 시나리오 `bf-s1-s12`·`gf-s1-s12`(적용·제거·초기화, 소유 원장, KPI 제외, 훈련 계정), 그리고 훈련 프로필의 스케줄 작업·외부 연동 자동 차단(`training_profile_skipped` / `training_blocked`)과 설정된 연동 환경 변수 이름을 알리는 시작 경고. 연습 체크포인트 7개(`bf-practice-s4`, `bf-practice-s8`, `bf-practice-s11`, `gf-practice-s4`, `gf-practice-s5`, `gf-practice-s8`, `gf-practice-s11`)가 번호 학습자별 계정(`learners` 1~20)과 학습자별 독립 딜 복사본(`{idPrefix}-l<nn>-...`), 각 복사본에 한정된 멤버십으로 구현되었습니다. 쇼케이스는 공유 읽기 전용 딜 하나와 `learners` 1 고정을 유지합니다. 캡처 매개변수화(`manual-capture.ts`/`capture-training.ts`: 시나리오, 로케일, 훈련 페르소나 로그인, 항목별·매니페스트 수준 로케일 메타데이터)와 `/wiki/training/<locale>/...` 훈련 문서 투영이 구현되었으며 훈련 캡처 매니페스트는 `training/captures/`에 있습니다. 현지화된 시나리오 콘텐츠·일본어 런타임과 일반 위키 전면 현지화는 예정입니다. **일부 간접 저수준 표면은 보호되지 않으므로 수동 격리를 심층 방어로 계속 권장합니다.**
 
 ## 1. 범위와 지원 토폴로지
 
@@ -54,7 +54,7 @@ counterpart: training-environment.md
    ```
 
    전용 훈련 호스트에서 운영 빌드를 쓸 때는 `app/web-next`에서 `bun run build` 후 같은 환경으로 `BUN_OPTIONS="--preload ./lib/http-timeout-preload.cjs" bun --bun next start -p 7750`으로 시작합니다.
-4. **새 데이터베이스로 첫 부팅**하면 마이그레이션을 적용(`0230_training_scenarios.sql`은 추가형이며 `@reversible: true`)하고 초기 `admin` 계정을 만듭니다. 무작위 비밀번호는 확인된 데이터베이스 파일 옆의 `0600` 파일에 한 번만 기록됩니다(로그에는 남지 않음). 첫 로그인에서 비밀번호 변경이 강제됩니다. 실제 운영 자격 증명을 재사용하지 않습니다.
+4. **새 데이터베이스로 첫 부팅**하면 마이그레이션을 적용(`0230_training_scenarios.sql`은 추가형이며 `@reversible: true`; `0232_training_learners_cap20.sql`은 연습 `learners` CHECK를 1~20으로 확장)하고 초기 `admin` 계정을 만듭니다. 무작위 비밀번호는 확인된 데이터베이스 파일 옆의 `0600` 파일에 한 번만 기록됩니다(로그에는 남지 않음). 첫 로그인에서 비밀번호 변경이 강제됩니다. 실제 운영 자격 증명을 재사용하지 않습니다.
 5. **프로필 확인:** 관리자로 `/admin/training`을 엽니다. 프로필 배지가 "트레이닝 프로필"("표준 프로필" 아님)이어야 하고 시나리오 카드에 `bf-s1-s12`와 `gf-s1-s12`가 나와야 합니다. 표준 프로필에서는 경고 배너가 보이고 변경 버튼이 비활성화됩니다.
 
 ## 3. 런타임 차단과 심층 방어 격리 점검표
@@ -95,6 +95,7 @@ counterpart: training-environment.md
 - **자동 롤백:** 실패한 적용·제거·초기화는 SQLite 트랜잭션을 롤백합니다. 부분 상태가 커밋되지 않으며 실패 감사 행(`training.scenario.apply_failed` / `remove_failed` / `reset_failed`)이 추가됩니다.
 - **전체 복원(CLI):** 훈련 서버를 먼저 중지한 뒤 `bun scripts/co-newbiz/restore.ts <backup-file> --db-path <training-db>`를 실행합니다. 같은 이름의 `.manifest.json`이 필요하며, 복원은 라이브 WAL을 체크포인트해 백업 이후 프레임을 무력화하고 백업을 데이터베이스 위에 복사한 뒤 모든 표의 행 수를 매니페스트와 대조 검증하여 불일치 시 크게 실패합니다. 관리자 콘솔은 서버가 DB를 열고 있는 동안 복원 버튼을 제공하지 않습니다. 기본 절차는 `docs/runbooks/backup-restore.md`.
 - **마이그레이션 0230 롤백:** `0230_training_scenarios.sql`은 `@reversible: true`이며 롤백 SQL은 `training_scenario_account`, `training_scenario_owned_row`, `training_scenario_run`을 삭제합니다(인덱스와 트리거도 함께). 공식 롤백은 마이그레이션 이전 백업 복원입니다(ADR-0014). 원장·실행 행은 훈련 감사 기록으로 무기한 보존되며 보존 제외입니다.
+- **마이그레이션 0232 롤백:** `0232_training_learners_cap20.sql`은 `training_scenario_run`을 재구축해 `learners` CHECK를 1~8에서 1~20으로 확장하며 모든 행·인덱스·외래 키를 보존합니다. 가드가 붙은 롤백은 `learners > 8`인 행이 없을 때만 1~8 CHECK를 복원하며, 그렇지 않으면 마이그레이션 이전 백업을 복원합니다(ADR-0014).
 - **잔존 이력:** 제거는 보호된 불변 표(감사, 관문 결정·스냅샷, waiver, 조건, 아카이브 등)와 FK 부모를 `immutable_retained`, 접근 행을 `revoked_retained`로 남기며 이 행들은 gate-integrity KPI에서 제외됩니다. 고정 ID 재적용·초기화는 이전 제거 실행의 잔존 원장 행을 복사하고 톰스톤 처리된 프로젝트를 복원합니다. 잔존 이력을 완전히 버리려면 적용 전 백업을 복원하거나 전용 훈련 데이터베이스를 새로 만듭니다 — 원장·감사·불변 행을 수동 삭제하지 않습니다.
 
 ## 7. 문제 해결
@@ -105,7 +106,7 @@ counterpart: training-environment.md
 | `409 scenario_already_active` | 이미 활성 실행이 있음 | 먼저 제거하거나 초기화합니다(시나리오 ID당 활성 실행 하나). |
 | `409 plan_stale` | 계획 후 DB·요청이 바뀜 | 계획을 다시 계산하고 새 해시로 적용합니다. |
 | `403 reauth_failed` / `429 reauth_rate_limited` | 현재 관리자 비밀번호 오류; 15분에 5회 실패(인메모리) | 현재 비밀번호를 다시 입력하거나 창이 지나기를 기다리거나 다른 관리자로 수행합니다. `training.reauth_failed` 감사를 확인합니다. |
-| `400 confirmation_mismatch` / `plan_hash_required` / `invalid_request` / `invalid_learners` | 입력 ID 불일치, 계획 해시 누락, 잘못된 본문·learners | 시나리오 ID를 정확히 입력하고 먼저 계획을 계산하며 learners는 1~8(쇼케이스 1)로 보냅니다. |
+| `400 confirmation_mismatch` / `plan_hash_required` / `invalid_request` / `invalid_learners` | 입력 ID 불일치, 계획 해시 누락, 잘못된 본문·learners | 시나리오 ID를 정확히 입력하고 먼저 계획을 계산하며 learners는 1~20(쇼케이스 1)로 보냅니다. |
 | `404 scenario_not_found` / `run_not_found` | 알 수 없는 시나리오·실행 ID | 카탈로그: `bf-s1-s12`, `gf-s1-s12`, 연습 ID `bf-practice-s4`, `bf-practice-s8`, `bf-practice-s11`, `gf-practice-s4`, `gf-practice-s5`, `gf-practice-s8`, `gf-practice-s11`. |
 | `400 locale_not_registered` | 요청 로케일이 `md_locale`에 없음 | `ko` 또는 `en`을 쓰고, `ja`는 예정된 다국어 레지스트리·`md_locale` 행이 필요합니다. |
 | `409 account_collision` | 계획된 `trn-...`·픽스처 ID가 비훈련 계정으로 존재 | `/admin/users`를 확인하고 실제 계정을 덮어쓰지 않습니다. 새 훈련 DB를 쓰거나 절차 밖에서 충돌을 해소합니다. |
@@ -121,7 +122,7 @@ counterpart: training-environment.md
 
 ## 8. 현재 한계와 공백
 
-- **연습 범위:** 쇼케이스 `bf-s1-s12`·`gf-s1-s12`(`learners` 1 고정, 공유 읽기 전용 딜 하나)와 연습 체크포인트 7개(`bf-practice-s4`, `bf-practice-s8`, `bf-practice-s11`, `gf-practice-s4`, `gf-practice-s5`, `gf-practice-s8`, `gf-practice-s11`)가 `learners` 1~8, 학습자별 딜 복사본(`{idPrefix}-l<nn>-...`), 한정된 멤버십으로 제공됩니다. 코호트는 제외되었고 학습자 수를 줄여 재적용하면 빠진 복사본의 잔존 불변 이력은 비활성·톰스톤 상태로 남습니다.
+- **연습 범위:** 쇼케이스 `bf-s1-s12`·`gf-s1-s12`(`learners` 1 고정, 공유 읽기 전용 딜 하나)와 연습 체크포인트 7개(`bf-practice-s4`, `bf-practice-s8`, `bf-practice-s11`, `gf-practice-s4`, `gf-practice-s5`, `gf-practice-s8`, `gf-practice-s11`)가 `learners` 1~20, 학습자별 딜 복사본(`{idPrefix}-l<nn>-...`), 한정된 멤버십으로 제공됩니다. 코호트는 제외되었고 학습자 수를 줄여 재적용하면 빠진 복사본의 잔존 불변 이력은 비활성·톰스톤 상태로 남습니다.
 - **현지화:** 시나리오 서술은 `localized_content`에 시드되지 않았고(`localized_rows: 0`), UI 카탈로그는 한국어·영어만 지원(`ja` 카탈로그 없음, `app/web-next/i18n/locales.json`에 `ja` 비활성)이며 `md_locale`에 `ja` 행이 생기기 전까지 `locale=ja` 적용은 차단됩니다. `docs/training/ja/`의 일본어 훈련 문서는 목표 콘텐츠이며, 일본어 런타임·위키·보고서·알림 전면 현지화는 다국어 설계 PR(ADR-0236/ADR-0237) 예정입니다.
 - **훈련 프로필 차단 구현됨, 간접 표면 잔존:** 스케줄러 틱과 작업 실행은 부작용 전에 `training_profile_skipped`를 반환하고, 외부 연동 클라이언트(LLM, OTel, 웹 리서치/검색/가져오기, DART, 공공데이터 수집기, 알림 이메일·웹훅)는 `training_blocked`로 자동 차단(fail closed)되며, 시작 시 설정된 연동 환경 변수 이름만 경고합니다. 직접 작업 핸들러 호출, 레거시 `watch-run.ts`, 저수준 기본값 같은 일부 간접 저수준 표면은 보호되지 않으므로 3절의 명시적 공백 키 등 수동 격리를 심층 방어로 계속 권장합니다.
 - **시드 출처:** 원장 소유권과 gate-integrity KPI 제외가 구현되었고, 시드 감사는 적용 관리자와 `<run_id>:` 대상 접두사를 쓰는 `training.seed.<원본>`으로 귀속됩니다. Seeded 배지는 관문·위원회·waiver·DD 화면에 연결되었습니다.
@@ -139,4 +140,4 @@ counterpart: training-environment.md
 - `db/migrations/0230_training_scenarios.sql` — 소유 원장 마이그레이션.
 - `docs/runbooks/backup-restore.md` — 백업·복원·롤백 규율(ADR-0014/ADR-0015).
 - `docs/designs/2026-12-19-training-demo-scenarios-design.md`, `docs/adr/0238-training-demo-scenarios-and-training-profile.md` — 설계와 결정 기록.
-- `docs/manuals/admin-manual.md`, `docs/manuals/operations-manual.md` — 훈련 상호 링크가 있는 역할 매뉴얼.
+- `docs/manuals/admin-manual.md`, `docs/manuals/operations-manual.md`, `docs/manuals/training-instance-manual_ko.md` — 훈련 상호 링크가 있는 역할 매뉴얼.

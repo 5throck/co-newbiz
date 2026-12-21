@@ -6,6 +6,7 @@
 // One-time credentials are never handled here — the parent opens the
 // credentials dialog from the apply response and clears it when closed.
 import { useLocale, useTranslations } from "next-intl";
+import { TRAINING_MAX_LEARNERS, TRAINING_MIN_LEARNERS } from "../../../lib/training/limits.ts";
 import { useId, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import { ApiError, api } from "../../../lib/api.ts";
@@ -74,7 +75,10 @@ export function TrainingPlanDialog({
   async function computePlan() {
     if (!scenario || planning || applying) return;
     const learners = isShowcase ? 1 : Number(learnersInput);
-    if (!isShowcase && (!Number.isInteger(learners) || learners < 1 || learners > 8)) {
+    if (
+      !isShowcase &&
+      (!Number.isInteger(learners) || learners < TRAINING_MIN_LEARNERS || learners > TRAINING_MAX_LEARNERS)
+    ) {
       setPlanError(t("plan.learnersHint"));
       return;
     }
@@ -209,8 +213,8 @@ export function TrainingPlanDialog({
               id={`${uid}-learners`}
               className="sizing-new-input"
               type="number"
-              min={1}
-              max={8}
+              min={TRAINING_MIN_LEARNERS}
+              max={TRAINING_MAX_LEARNERS}
               step={1}
               inputMode="numeric"
               value={isShowcase ? "1" : learnersInput}

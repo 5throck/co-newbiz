@@ -32,7 +32,7 @@ const { computeTrainingPlan } = await import("../../app/web-next/lib/training/pl
 const { applyTrainingScenario, removeTrainingScenario, resetTrainingScenario } = await import(
   "../../app/web-next/lib/training/engine.ts"
 );
-const { listScenarioDefs } = await import("../../app/web-next/lib/training/catalog.ts");
+const { listScenarioDefs, scenarioDealCopies } = await import("../../app/web-next/lib/training/catalog.ts");
 
 const ACTOR = "train-admin-practice";
 let db: Database;
@@ -498,6 +498,43 @@ describe("practice checkpoint scenarios", () => {
       fs: "go",
       dd: "go",
     });
+    const rem = removeTrainingScenario({ runId: res.run_id, actor: ACTOR });
+    expect(rem.status).toBe("removed");
+    expect(rem.fk_violations).toBe(0);
+    expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
+  }, 300_000);
+
+  test("practice capacity supports 20 learners with 20 isolated copies and rejects 21", async () => {
+    const def = listScenarioDefs().find((d) => d.id === "bf-practice-s4")!;
+    const copies = scenarioDealCopies(def, 20);
+    expect(copies).toHaveLength(20);
+    expect(copies[0]?.idPrefix).toBe("trn-bf-p4-l01");
+    expect(copies[19]?.idPrefix).toBe("trn-bf-p4-l20");
+    expect(scenarioDealCopies(def, 50)).toHaveLength(20);
+
+    const plan = computeTrainingPlan(db, { scenarioId: "bf-practice-s4", locale: "ko", learners: 20 });
+    expect(plan.allowed).toBe(true);
+    expect(plan.learners).toBe(20);
+    expect(plan.accounts.planned.filter((a) => a.account_kind === "learner")).toHaveLength(100);
+    expect(plan.accounts.planned.some((a) => a.user_id === "trn-bf-practice-s4-lead-20")).toBe(true);
+    expect(() => computeTrainingPlan(db, { scenarioId: "bf-practice-s4", locale: "ko", learners: 21 })).toThrow(
+      /between 1 and 20/,
+    );
+    expect(() => computeTrainingPlan(db, { scenarioId: "bf-practice-s4", locale: "ko", learners: 0 })).toThrow(
+      /between 1 and 20/,
+    );
+
+    const res = await applyTrainingScenario({
+      scenarioId: "bf-practice-s4",
+      actor: ACTOR,
+      learners: 20,
+      locale: "ko",
+      planHash: plan.plan_hash,
+    });
+    expect(res.run.learners).toBe(20);
+    expect(res.verification.deal_copies).toHaveLength(20);
+    expect(res.credentials).toHaveLength(101);
+    expectCopyIsolation("bf-practice-s4", "trn-bf-p4", 20);
     const rem = removeTrainingScenario({ runId: res.run_id, actor: ACTOR });
     expect(rem.status).toBe("removed");
     expect(rem.fk_violations).toBe(0);

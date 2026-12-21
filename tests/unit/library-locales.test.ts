@@ -19,6 +19,7 @@ const MANUAL_BASES = [
   "mcp-user-guide",
   "mcp-admin-guide",
   "archive-manual",
+  "training-instance-manual",
 ] as const;
 
 function catalog(locale: "ko" | "en"): Record<string, unknown> {
@@ -53,7 +54,7 @@ describe("library filter is registry-driven (3 locales)", () => {
     }
   });
 
-  test("filtering the library projection by ja returns the six translated manuals", () => {
+  test("filtering the library projection by ja returns the seven translated manuals", () => {
     const jaDocs = listLibrary().filter((doc) => doc.lang === "ja");
     expect(jaDocs.map((doc) => doc.file).sort()).toEqual(
       MANUAL_BASES.map((base) => `docs/manuals/${base}_ja.md`).sort(),
@@ -102,7 +103,7 @@ describe("counterpart toggles resolve all locale versions", () => {
 });
 
 describe("Japanese manual counterparts and metadata", () => {
-  test("all six ja manuals exist with lang: ja and counterpart pointing to the en source", () => {
+  test("all seven ja manuals exist with lang: ja and counterpart pointing to the en source", () => {
     const registry = readFileSync(join(ROOT, "docs/runbooks/registry.yaml"), "utf8");
     for (const base of MANUAL_BASES) {
       const file = `docs/manuals/${base}_ja.md`;

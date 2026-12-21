@@ -5,5 +5,6 @@
   "status": "implemented",
   "source": "manual",
   "created": "2026-12-19",
-  "last_updated": "2026-12-19"
+  "last_updated": "2026-12-21",
+  "review_notes": "Implemented 2026-12-20; revision 2026-12-21 raises practice learners capacity 8 -> 20 (TRAINING_MAX_LEARNERS, migration 0232_training_learners_cap20.sql; showcase fixed 1)."
 }

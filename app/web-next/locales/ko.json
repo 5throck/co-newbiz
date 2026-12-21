@@ -1539,7 +1539,7 @@
         "localeField": "적용 로케일",
         "learnersField": "학습자 수",
         "learnersShowcaseHint": "쇼케이스 시나리오는 학습자 1명으로 고정됩니다.",
-        "learnersHint": "1~8명 사이의 정수를 선택하세요.",
+        "learnersHint": "1~20명 사이의 정수를 선택하세요.",
         "computeButton": "계획 계산",
         "computing": "계획을 계산하는 중...",
         "computeFailed": "계획을 계산하지 못했습니다.",
@@ -7296,7 +7296,7 @@
       "verification_failed": "시나리오 검증에 실패했습니다.",
       "remove_failed": "시나리오 제거에 실패했습니다.",
       "apply_failed": "시나리오 적용에 실패했습니다.",
-      "invalid_learners": "학습자 수는 1~8 사이의 정수여야 합니다.",
+      "invalid_learners": "학습자 수는 1~20 사이의 정수여야 합니다.",
       "confirmation_mismatch": "입력한 시나리오 ID가 일치하지 않습니다.",
       "training_account_disable_only": "트레이닝 계정은 비활성화만 가능합니다.",
       "training_account_role_fixed": "트레이닝 계정의 역할은 변경할 수 없습니다."
