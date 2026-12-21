@@ -87,6 +87,49 @@ export function pageIdentity(fileSlug: string, attrs: Record<string, unknown>): 
   return { slug: id, fileSlug, aliased: id !== fileSlug };
 }
 
+export interface MasterWikiDriftSource {
+  body: string;
+  verified_on?: string;
+  verified_build?: string;
+}
+
+export interface TranslatedWikiDriftMeta {
+  translatedFromHash?: string;
+  sourceVerifiedOn?: string;
+  translatedFromBuild?: string;
+}
+
+/** Reasons a translated wiki page is stale against its current master page. */
+export function translationDriftReasons(translated: TranslatedWikiDriftMeta, master: MasterWikiDriftSource): string[] {
+  const reasons: string[] = [];
+  if (translated.translatedFromHash) {
+    const currentHash = createHash("sha256").update(master.body).digest("hex");
+    if (translated.translatedFromHash !== currentHash) reasons.push("source body hash changed");
+  }
+  if (translated.sourceVerifiedOn && master.verified_on && translated.sourceVerifiedOn !== master.verified_on) {
+    reasons.push(`source verified_on changed (${translated.sourceVerifiedOn} -> ${master.verified_on})`);
+  }
+  if (
+    translated.translatedFromBuild &&
+    master.verified_build &&
+    translated.translatedFromBuild !== master.verified_build
+  ) {
+    reasons.push(`source verified_build changed (${translated.translatedFromBuild} -> ${master.verified_build})`);
+  }
+  return reasons;
+}
+
+/** Resolve a counterpart id (canonical id or legacy alias) in the master projection. */
+export function resolveMasterWikiPageId(
+  counterpart: string,
+  master: { content: Record<string, unknown>; aliases: Record<string, string> },
+): string | null {
+  if (Object.hasOwn(master.content, counterpart)) return counterpart;
+  const alias = Object.hasOwn(master.aliases, counterpart) ? master.aliases[counterpart] : undefined;
+  if (alias && Object.hasOwn(master.content, alias)) return alias;
+  return null;
+}
+
 export interface SidebarParseResult {
   groups: WikiSidebarGroup[];
   /** Projected pages (canonical slugs) absent from every sidebar group; generator appends an orphan group. */
@@ -556,21 +599,25 @@ async function buildProjection(): Promise<string> {
           );
           continue;
         }
-        const masterContent = masterBuilt.content[page.counterpart];
-        const masterPage =
-          masterBuilt.content[page.counterpart] ?? masterBuilt.pages.find((p) => p.slug === page.counterpart);
-        if (!masterPage) continue;
-        // Drift: translation captures a hash of the master body and its verified_on date.
-        // Either changing marks the translated page stale (draft/stale badge in the UI).
-        const masterBody =
-          masterContent?.body ??
-          (typeof (masterPage as { body?: unknown }).body === "string" ? (masterPage as { body: string }).body : "");
-        const currentHash = createHash("sha256").update(masterBody).digest("hex");
-        const hashMismatch = page.translated_from_hash ? page.translated_from_hash !== currentHash : false;
-        const dateMismatch = page.source_verified_on
-          ? page.source_verified_on !== (masterPage.verified_on ?? "")
-          : false;
-        if (hashMismatch || dateMismatch) {
+        const masterId = resolveMasterWikiPageId(page.counterpart, masterBuilt);
+        const masterPage = masterId ? masterBuilt.content[masterId] : undefined;
+        if (!masterPage) {
+          errors.push(
+            `docs/wiki/${locale}/${page.slug}.md — counterpart "${page.counterpart}" could not be resolved in docs/wiki/${masterLocale}/`,
+          );
+          continue;
+        }
+        // Drift: body hash, source verified date and source build compared against
+        // the current master page; any change marks the translated page stale.
+        const reasons = translationDriftReasons(
+          {
+            translatedFromHash: page.translated_from_hash,
+            sourceVerifiedOn: page.source_verified_on,
+            translatedFromBuild: page.translated_from_build,
+          },
+          { body: masterPage.body, verified_on: masterPage.verified_on, verified_build: masterPage.verified_build },
+        );
+        if (reasons.length > 0) {
           page.stale = true;
           page.stale_source_date = masterPage.verified_on || undefined;
           const existingContent = projection.content[page.slug];

@@ -255,9 +255,8 @@ describe("glossary write input accepts locale maps and legacy fields", () => {
   });
 
   test("why_it_matters is still mandatory with its stable error code", () => {
-    const { why_it_matters: _omitted, ...withoutWhy } = base;
     try {
-      normalizeTermInput({ ...withoutWhy, definition: { ko: "정의", en: "Def", ja: "定義" } });
+      normalizeTermInput({ ...base, definition: { ko: "정의", en: "Def", ja: "定義" } });
       throw new Error("expected failure");
     } catch (err) {
       expect(err).toBeInstanceOf(GlossaryWriteError);

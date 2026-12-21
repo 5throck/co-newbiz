@@ -149,6 +149,7 @@ For the Entity and Group investment review, **the person who records a GO cannot
 
 - Reading the AI-generated `Overall grade` proposal as an approval. It is labeled `not an approval`.
 - Trying to record the Group review decision before the Entity review decision (the Group review comes after the Entity review).
+- Reading the items in the `Could not verify` zone as "no problem". Silence is not approval.
 - Treating it as an error when an account that is not a reviewer cannot click **Decide**. It is a permission issue ([02-roles-and-permissions](02-roles-and-permissions.md)).
 - Treating English wording on screen (`Business Case`, `base`, `p50`, `RAG proposal`, and so on) as an error. It is a known on-screen label.
 - The person who recorded a GO trying to also give the second review. Only another reviewer can.

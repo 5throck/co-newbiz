@@ -60,11 +60,16 @@ register below.
 
 ## 3. Punctuation and typography
 
-- Use Japanese punctuation 、。「」() in prose. Do not use ASCII commas or
-  periods for sentence separation, except inside code, URLs, file paths,
-  numbers and Latin abbreviations.
-- Parenthetical notes: 全角 parentheses (…) attach directly to the preceding
-  text; do not mix (…) and (…) in one string unless the source is code.
+- Use Japanese sentence punctuation 、。「」『』 in prose. Do not use ASCII
+  commas or periods for sentence separation, except inside code, URLs, file
+  paths, numbers and Latin abbreviations.
+- Parentheses, colons, slashes and other ASCII-equivalent characters: use
+  half-width ASCII (...) in documentation files (`docs/**`, including the wiki),
+  because the repository homoglyph audit rejects full-width ASCII forms
+  U+FF01-U+FF5E. Do not mix parenthesis styles in one string unless the source
+  is code. (The shipped application catalog `app/web-next/locales/ja.json`
+  predates the docs rule and uses full-width parentheses; follow the catalog
+  when quoting a literal UI string there.)
 - Quotes: use 「」 for UI notices and quoted phrases; use 『』 only for nested
   quotes or work titles.
 - Keep symbols and operators from the source as written: `—`, `·`, `→`, `✓`,
