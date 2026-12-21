@@ -6539,6 +6539,45 @@
         "track": "Track",
         "gate": "Gate",
         "project": "Project"
+      },
+      "nextAction": {
+        "recordArtifact": {
+          "verb": "Record",
+          "what": "Record {subject}",
+          "why": "{stageId} {stageName} is required to complete ({done}/{total} done)",
+          "cta": "Open {buttonTarget}"
+        },
+        "requestGateDecision": {
+          "what": "Request a decision on {subject}",
+          "why": "A {subject} gate decision is required before the next stage",
+          "cta": "Open {subject} decision"
+        },
+        "advanceStage": {
+          "what": "Advance to {subject} stage",
+          "why": "All completion criteria for {stageId} {stageName} are met",
+          "cta": "Open {buttonTarget}"
+        },
+        "resolveHold": {
+          "what": "Resolve the hold on {subject}",
+          "why": "Progress stops until the hold is resolved",
+          "cta": "Resolve the hold on {subject}"
+        }
+      },
+      "hold": {
+        "today": "Held today",
+        "days": "Held for {days} days"
+      },
+      "status": {
+        "terminated": "Deal terminated",
+        "noStage": "No stage in progress",
+        "promotionSubject": "Promote to project",
+        "promotionCta": "Promote to project (promotion)"
+      },
+      "factNote": {
+        "synergyUnconfirmed": "Proposed value, unconfirmed",
+        "pending": "Decided after the stage is entered",
+        "none": "No decision",
+        "projectFallback": "Promoted project"
       }
     },
     "inbox": {
@@ -14083,7 +14122,10 @@
         "lblCounterparty": "Counterparty *",
         "lblCocClause": "Has CoC clause",
         "lblConcentration": "Concentration (%)",
-        "lblEstExit": "Estimated exit loss (×100M KRW)"
+        "lblEstExit": "Estimated exit loss (×100M KRW)",
+        "pushFindingDescription": "[{direction}] {counterparty} — change-of-control (CoC) clause: {clause}{concentration}{summary}",
+        "pushFindingConcentration": ", concentration {pct}",
+        "pushFindingSummary": " — {summary}"
       },
       "share": {
         "created": "Share link created (access is logged)",

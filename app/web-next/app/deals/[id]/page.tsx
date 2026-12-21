@@ -7,7 +7,7 @@
 // attractiveness/synergy come from the source opportunity.
 // All new Korean copy here is INTERIM-WORDING (design O-1) pending product confirmation.
 import { resolveDealCarrier } from "../../../lib/deal-carrier.ts";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { resolveLabelTokens } from "../../../lib/label-keys.ts";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -61,10 +61,6 @@ interface ProcessView {
   opportunity?: { id: string } | null;
 }
 
-// i18n (design 2026-10-23-i18n-ui-adoption): 화면 문안은 pages.dealOverview 카탈로그 키로
-// 해석한다(eyebrow·objective·section*). "보류 중" 섹션 라벨은 INTERIM-WORDING(design O-1)이다.
-const stageNameOf = (id: string): string | null => STAGE_META.find((s) => s.id === id)?.name ?? null;
-
 type OppState =
   { status: "loading" } | { status: "error"; message: string } | { status: "ok"; data: OverviewOpportunity };
 
@@ -102,6 +98,7 @@ function GateChip({ label, decision, decisionLabel }: { label: string; decision:
 function HoldCard({ holds, suffix }: { holds: Overview["holds"]; suffix: string }) {
   const root = useTranslations();
   const t = useTranslations("pages.dealOverview");
+  const locale = useLocale();
   const headId = `ov-hold-h-${suffix}`;
   return (
     <section
@@ -115,7 +112,7 @@ function HoldCard({ holds, suffix }: { holds: Overview["holds"]; suffix: string 
       </h2>
       <ul className="list-none p-0 m-0 grid gap-2">
         {holds.map((h) => {
-          const age = holdAgeText(h.ageDays);
+          const age = holdAgeText(h.ageDays, locale);
           return (
             <li key={h.gate} className="flex flex-wrap items-center gap-2">
               <span className="status-chip status-amber">
@@ -146,6 +143,15 @@ function CardSkeleton({ rows = 3 }: { rows?: number }) {
 function DealOverview() {
   const tr = useTranslations("pages.dealOverview");
   const root = useTranslations();
+  const locale = useLocale();
+  // Stage names are catalog keys (payload.stage_names.S*) with the static STAGE_META label as fallback.
+  const stageNameOf = (id: string): string | null => {
+    const meta = STAGE_META.find((s) => s.id === id);
+    if (!meta) return null;
+    const key = `payload.stage_names.${id}`;
+    const name = root(key);
+    return name !== key ? name : meta.name;
+  };
   const params = useParams<{ id: string }>();
   const id = params.id;
   const [proc, setProc] = useState<ProcessView | null>(null);
@@ -279,10 +285,10 @@ function DealOverview() {
         ? { carrier: { type: "project" as const, id: proc.projectId } }
         : {}),
     };
-    return buildDealOverview(id, oppData, overviewProc, holds);
+    return buildDealOverview(id, oppData, overviewProc, holds, Date.now(), locale);
     // oppData is derived from opp
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [proc, opp, id, holdDates]);
+  }, [proc, opp, id, holdDates, locale]);
 
   // The name is known once the process (project carrier) or the opportunity (opportunity carrier) resolved.
   const knownName = proc?.project?.project_name?.trim() || (opp.status === "ok" ? opp.data.name?.trim() : "") || null;
@@ -315,7 +321,7 @@ function DealOverview() {
   const hasHold = !!ov && ov.holds.length > 0;
   const factsView = ov
     ? ov.facts.map((f) => {
-        const v = factView(f, stageNameOf);
+        const v = factView(f, stageNameOf, locale);
         return {
           ...v,
           text: resolveLabelTokens(v.text, root),
@@ -588,6 +594,7 @@ function FlowRow({ label, entry }: { label: string; entry: Overview["flow"]["pre
 
 function NextActionBody({ ov }: { ov: Overview }) {
   const root = useTranslations();
+  const locale = useLocale();
   const raw = ov.nextAction;
   if (!raw) return null;
   // i18n: gate subjects/button targets arrive as common.gate.* keys — resolve them for
@@ -605,7 +612,7 @@ function NextActionBody({ ov }: { ov: Overview }) {
           why: root("pages.dealOverview.awaitCountersignWhy"),
           cta: root("pages.dealOverview.awaitCountersignCta", { gate: a.subject }),
         }
-      : nextActionCopy(a);
+      : nextActionCopy(a, locale);
   const describedBy = a.type === "record_artifact" ? "ov-next-criterion" : undefined;
   return (
     <>

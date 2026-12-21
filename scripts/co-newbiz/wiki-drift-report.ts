@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 /**
- * @version 1.0.0
+ * @version 1.1.0
  */
 // wiki-drift-report.ts — translation drift report for the locale wiki trees
 // (design 2026-12-19 multilingual coverage §9.1/§9.2/§9.5).
@@ -18,7 +18,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { parseFrontmatter } from "./sync-wiki-projection.ts";
+import { parseFrontmatter, translationDriftReasons } from "./sync-wiki-projection.ts";
 
 const ROOT = resolve(import.meta.dir, "..", "..");
 const WIKI_ROOT = join(ROOT, "docs", "wiki");
@@ -37,6 +37,7 @@ export interface WikiDriftPage {
   bodyHash: string;
   verifiedOn?: string;
   verifiedBuild?: string;
+  body: string;
 }
 
 export interface WikiDriftLocaleReport {
@@ -87,6 +88,7 @@ export function analyzeDriftTree(dirAbs: string): Map<string, WikiDriftPage> {
       bodyHash: sha256(body),
       verifiedOn: str(attrs.verified_on),
       verifiedBuild: str(attrs.verified_build),
+      body,
       ...(titleMatch ? { title: titleMatch[1] } : {}),
     });
   }
@@ -114,30 +116,26 @@ export function buildWikiDriftReport(opts: { wikiRoot?: string; masterLocale?: s
     };
     const matchedMaster = new Set<string>();
     for (const [id, masterPage] of master) {
-      const targetId = id;
-      const translated = tree.get(targetId) ?? [...tree.values()].find((p) => p.counterpart === id);
+      // Counterpart may name the canonical master id or its legacy filename slug alias.
+      const masterKeys = new Set([id, masterPage.slug]);
+      const translated = tree.get(id) ?? [...tree.values()].find((p) => p.counterpart && masterKeys.has(p.counterpart));
       if (!translated) {
         report.missing.push({ id, ...(masterPage.title ? { title: masterPage.title } : {}) });
         continue;
       }
       matchedMaster.add(translated.id);
-      const reasons: string[] = [];
-      if (translated.translated_from_hash && translated.translated_from_hash !== masterPage.bodyHash) {
-        reasons.push("source body hash changed");
-      }
-      const sourceDate = translated.source_verified_on ?? translated.verifiedOn;
-      if (sourceDate && masterPage.verifiedOn && sourceDate !== masterPage.verifiedOn) {
-        reasons.push(`source verified_on changed (${sourceDate} -> ${masterPage.verifiedOn})`);
-      }
-      if (
-        translated.translated_from_build &&
-        masterPage.verifiedBuild &&
-        translated.translated_from_build !== masterPage.verifiedBuild
-      ) {
-        reasons.push(
-          `source verified_build changed (${translated.translated_from_build} -> ${masterPage.verifiedBuild})`,
-        );
-      }
+      const reasons = translationDriftReasons(
+        {
+          translatedFromHash: translated.translated_from_hash,
+          sourceVerifiedOn: translated.source_verified_on ?? translated.verifiedOn,
+          translatedFromBuild: translated.translated_from_build,
+        },
+        {
+          body: masterPage.body,
+          verified_on: masterPage.verifiedOn,
+          verified_build: masterPage.verifiedBuild,
+        },
+      );
       if (reasons.length > 0) report.stale.push({ id, reasons });
       if (translated.review_status === "draft") report.draft.push(id);
     }

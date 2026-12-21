@@ -10,7 +10,8 @@ import { localizedFields } from "../../app/web-next/lib/localization/manifest.ts
 import { enqueueEagerLocalizationJobs } from "../../app/web-next/lib/localization/enqueue.ts";
 import { runLocalizeArtifact, LOCALIZATION_JOB_KIND } from "../../app/web-next/lib/localization/job.ts";
 import { checkLocaleCoverage, checkEntityTypeCoverage } from "../../app/web-next/lib/localization/coverage.ts";
-import { buildLocaleCoverageReport } from "../../scripts/co-newbiz/locale-coverage.ts";
+import { buildAllLocaleCoverageReport, buildLocaleCoverageReport } from "../../scripts/co-newbiz/locale-coverage.ts";
+import { LOCALIZATION_MANIFEST } from "../../app/web-next/lib/localization/manifest.ts";
 import { prose } from "../../app/web-next/lib/localization/prose.ts";
 
 const ENTITY = "market_sizing_version";
@@ -176,5 +177,37 @@ describe("locale coverage — every active locale has one current row per manife
     });
     const failedReport = buildLocaleCoverageReport(db, { entityType: ENTITY, entityId: ENTITY_ID });
     expect(failedReport.ok).toBe(false);
+  });
+});
+
+describe("all-manifest locale-coverage report (--all)", () => {
+  test("enumerates every manifest entity type and flags missing target-locale rows", () => {
+    const db = localizationMemoryDb();
+    const payload = fixtureArtifact();
+    insertLocalizedSourceRows(db, {
+      entityType: ENTITY,
+      entityId: ENTITY_ID,
+      payload,
+      locale: "en",
+      createdBy: "test-writer",
+      createdAt: LOCALIZATION_TEST_NOW,
+    });
+    const report = buildAllLocaleCoverageReport(db);
+    expect(report.activeLocales).toEqual(["ko", "en", "ja"]);
+    expect(report.entityTypes.map((t) => t.entityType)).toEqual(Object.keys(LOCALIZATION_MANIFEST).sort());
+    const market = report.entityTypes.find((t) => t.entityType === ENTITY)!;
+    expect(market.checked).toBe(1);
+    expect(market.ok).toBe(false);
+    expect(market.entities[0]!.issues.some((i) => i.locale === "ko" && i.code === "missing_row")).toBe(true);
+    expect(market.entities[0]!.issues.some((i) => i.locale === "ja" && i.code === "missing_row")).toBe(true);
+    expect(report.ok).toBe(false);
+    expect(report.checked).toBe(1);
+  });
+
+  test("an empty database reports zero checked entities across all types", () => {
+    const db = localizationMemoryDb();
+    const report = buildAllLocaleCoverageReport(db);
+    expect(report.entityTypes.every((t) => t.checked === 0 && t.ok)).toBe(true);
+    expect(report.ok).toBe(true);
   });
 });

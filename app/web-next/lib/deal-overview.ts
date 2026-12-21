@@ -71,11 +71,7 @@ export interface FlowEntry {
 }
 
 export type NextActionType =
-  | "record_artifact"
-  | "request_gate_decision"
-  | "advance_stage"
-  | "resolve_hold"
-  | "await_countersign";
+  "record_artifact" | "request_gate_decision" | "advance_stage" | "resolve_hold" | "await_countersign";
 export type NextActionReason =
   | { type: "artifact_missing"; stageId: string; stageName: string; done: number; total: number }
   | { type: "gate_pending"; gate: string; gateLabel: string; stageId: string }
@@ -117,12 +113,11 @@ export interface DealOverview {
   holds: Array<{ gate: string; gateLabel: string; href: string; heldSince: string | null; ageDays: number | null }>;
 }
 
-export const NEXT_ACTION_LABEL = "단계 화면으로 이동";
-export const SYNERGY_UNCONFIRMED_NOTE = "추천값, 미확정";
-// INTERIM-WORDING: new copy for pending/none fact states and the status chip; reuse existing vocabulary once product confirms (design O-1).
-export const FACT_PENDING_NOTE = "단계 진행 후 결정";
-export const FACT_NONE_NOTE = "결정 없음";
-export const PROJECT_FACT_FALLBACK = "추진 프로젝트";
+export const NEXT_ACTION_LABEL = catalogText("ko", "components.dealOverviewView.status.promotionSubject");
+export const SYNERGY_UNCONFIRMED_NOTE = catalogText("ko", "components.dealOverviewView.factNote.synergyUnconfirmed");
+export const FACT_PENDING_NOTE = catalogText("ko", "components.dealOverviewView.factNote.pending");
+export const FACT_NONE_NOTE = catalogText("ko", "components.dealOverviewView.factNote.none");
+export const PROJECT_FACT_FALLBACK = catalogText("ko", "components.dealOverviewView.factNote.projectFallback");
 export const OPPORTUNITY_STATUS_LABEL: Record<string, string> = {
   identified: catalogText("ko", "components.dealOverview.statusLabel.identified"),
   assessed: catalogText("ko", "components.dealOverview.statusLabel.assessed"),
@@ -130,7 +125,21 @@ export const OPPORTUNITY_STATUS_LABEL: Record<string, string> = {
   dropped: catalogText("ko", "components.dealOverview.statusLabel.dropped"),
 };
 
-const stageName = (id: string | null | undefined): string | null => STAGE_META.find((s) => s.id === id)?.name ?? null;
+const stageName = (id: string | null | undefined, locale = "ko"): string | null => {
+  if (!id) return null;
+  const fallback = STAGE_META.find((s) => s.id === id)?.name ?? null;
+  const key = `payload.stage_names.${id}`;
+  const text = catalogText(locale, key);
+  return text !== key ? text : fallback;
+};
+
+const stageObjective = (id: string | null | undefined, locale = "ko"): string | null => {
+  if (!id) return null;
+  const fallback = STAGE_META.find((s) => s.id === id)?.objective ?? null;
+  const key = `payload.stage_objectives.${id}`;
+  const text = catalogText(locale, key);
+  return text !== key ? text : fallback;
+};
 
 /** Stage the deal sits at: process stage first, else the status convention (identified=S2 ...). */
 function resolveStage(opp: OverviewOpportunity, proc: OverviewProcess): string | null {
@@ -161,19 +170,19 @@ function journeyFinished(proc: OverviewProcess): boolean {
 }
 
 /** An artifact is not done while a blocker names it (either text contains the other). */
-export function isArtifactDone(artifact: string, blockers: readonly string[]): boolean {
-  const a = localizeRequirement(artifact);
+export function isArtifactDone(artifact: string, blockers: readonly string[], locale = "ko"): boolean {
+  const a = localizeRequirement(artifact, locale);
   return !blockers.some((b) => {
-    const lb = localizeRequirement(b);
+    const lb = localizeRequirement(b, locale);
     return lb === a || lb.includes(a) || a.includes(lb);
   });
 }
 
-function flowEntry(proc: OverviewProcess, id: string | null | undefined): FlowEntry | null {
-  const name = stageName(id);
+function flowEntry(proc: OverviewProcess, id: string | null | undefined, locale = "ko"): FlowEntry | null {
+  const name = stageName(id, locale);
   if (!id || !name) return null;
   const artifacts = proc.stages?.find((s) => s.id === id)?.requiredArtifacts ?? [];
-  return { id, name, artifacts: artifacts.map(localizeRequirement) };
+  return { id, name, artifacts: artifacts.map((a) => localizeRequirement(a, locale)) };
 }
 
 function heldAge(
@@ -201,9 +210,12 @@ export function buildDealOverview(
   proc: OverviewProcess,
   holds: readonly OverviewHold[] = [],
   now: number = Date.now(),
+  locale = "ko",
 ): DealOverview {
   const stageId = resolveStage(opp, proc);
   const meta = STAGE_META.find((s) => s.id === stageId) ?? null;
+  const metaName = meta ? stageName(meta.id, locale) : null;
+  const metaObjective = meta ? stageObjective(meta.id, locale) : null;
   const prevId = meta && meta.sequence > 1 ? (STAGE_META[meta.sequence - 2]?.id ?? null) : null;
   const nextId: string | null = proc.nextStage ?? (meta && meta.onComplete !== "terminal" ? meta.onComplete : null);
   const gateStatus = proc.gateStatus ?? {};
@@ -214,15 +226,15 @@ export function buildDealOverview(
     gateHoldHref({ entityType: carrier.type, entityId: carrier.id, gate, track: proc.track });
 
   const base = proc.requiredArtifacts.map((a) => ({
-    label: localizeRequirement(a),
-    done: isArtifactDone(a, proc.blockers),
+    label: localizeRequirement(a, locale),
+    done: isArtifactDone(a, proc.blockers, locale),
   }));
   const firstOpen = base.findIndex((c) => !c.done);
   const completion: CompletionItem[] = base.map((c, i) => ({ ...c, isNext: i === firstOpen }));
   const completionCounts = { done: base.filter((c) => c.done).length, total: base.length };
   const otherBlockers = proc.blockers
-    .filter((b) => proc.requiredArtifacts.every((a) => isArtifactDone(a, [b])))
-    .map(localizeRequirement);
+    .filter((b) => proc.requiredArtifacts.every((a) => isArtifactDone(a, [b], locale)))
+    .map((b) => localizeRequirement(b, locale));
 
   const holdRows = holds.map((h) => ({
     gate: h.gate,
@@ -238,9 +250,9 @@ export function buildDealOverview(
 
   let nextAction: NextAction | null = null;
   let statusText: string | null = null;
-  if (proc.terminated) statusText = "종료된 딜입니다";
+  if (proc.terminated) statusText = catalogText(locale, "components.dealOverviewView.status.terminated");
   else if (journeyFinished(proc)) statusText = "pages.dealOverview.journeyFinished";
-  else if (!stageId || !meta) statusText = "진행할 단계가 없습니다";
+  else if (!stageId || !meta) statusText = catalogText(locale, "components.dealOverviewView.status.noStage");
   else {
     const stageHref = dealStageHref(dealId, stageId);
     const hold = holdRows[0];
@@ -270,10 +282,10 @@ export function buildDealOverview(
       const handoffStage = proc.track === "brownfield" ? "S7" : "S5";
       nextAction = {
         type: "advance_stage",
-        subject: "프로젝트로 추진",
-        reason: { type: "stage_complete", stageId, stageName: meta.name },
+        subject: catalogText(locale, "components.dealOverviewView.status.promotionSubject"),
+        reason: { type: "stage_complete", stageId, stageName: metaName ?? meta.name },
         href: dealStageHref(dealId, handoffStage),
-        buttonTarget: "프로젝트로 추진 (승격)",
+        buttonTarget: catalogText(locale, "components.dealOverviewView.status.promotionCta"),
       };
     } else if (firstOpen >= 0) {
       nextAction = {
@@ -282,12 +294,12 @@ export function buildDealOverview(
         reason: {
           type: "artifact_missing",
           stageId,
-          stageName: meta.name,
+          stageName: metaName ?? meta.name,
           done: completionCounts.done,
           total: completionCounts.total,
         },
         href: stageHref,
-        buttonTarget: `${meta.id} ${meta.name}`,
+        buttonTarget: `${meta.id} ${metaName ?? meta.name}`,
       };
     } else if (stageGate) {
       const label = GATE_LABEL_KEY[stageGate] ?? stageGate;
@@ -308,13 +320,13 @@ export function buildDealOverview(
           buttonTarget: label,
         };
     } else {
-      const target = flowEntry(proc, nextId);
+      const target = flowEntry(proc, nextId, locale);
       nextAction = {
         type: "advance_stage",
-        subject: target?.name ?? meta.name,
-        reason: { type: "stage_complete", stageId, stageName: meta.name },
+        subject: target?.name ?? metaName ?? meta.name,
+        reason: { type: "stage_complete", stageId, stageName: metaName ?? meta.name },
         href: target ? dealStageHref(dealId, target.id) : stageHref,
-        buttonTarget: target ? `${target.id} ${target.name}` : `${meta.id} ${meta.name}`,
+        buttonTarget: target ? `${target.id} ${target.name}` : `${meta.id} ${metaName ?? meta.name}`,
       };
     }
   }
@@ -329,13 +341,13 @@ export function buildDealOverview(
     recordedAt: StageMetaId,
     note: string | null,
   ): KeyFact => {
-    const shown = displayOrNotRecorded(v);
+    const shown = displayOrNotRecorded(v, locale);
     if (!shown.empty) return { key, value: shown, note, state: "value" };
     const from = pendingBefore(recordedAt);
     return from
       ? {
           key,
-          value: { text: FACT_PENDING_NOTE, empty: true },
+          value: { text: catalogText(locale, "components.dealOverviewView.factNote.pending"), empty: true },
           note: null,
           state: "pending",
           applicableFromStage: from,
@@ -344,7 +356,7 @@ export function buildDealOverview(
   };
   const synergyConfirmed = !!opp.synergy_score_confirmed_at;
   // i18n (T3-6): track fact text is a " · "-joined key string; the page resolves it with resolveLabelTokens.
-  const trackShown = displayOrNotRecorded(proc.track ? trackKeysText(proc.track, proc.subTrack ?? null) : null);
+  const trackShown = displayOrNotRecorded(proc.track ? trackKeysText(proc.track, proc.subTrack ?? null) : null, locale);
   const trackFromStage = pendingBefore("S4");
   const facts: KeyFact[] = [
     scoreFact("attractiveness", opp.attractiveness_score, "S2", null),
@@ -352,14 +364,16 @@ export function buildDealOverview(
       "synergy",
       opp.synergy_score,
       "S3",
-      opp.synergy_score != null && !synergyConfirmed ? SYNERGY_UNCONFIRMED_NOTE : null,
+      opp.synergy_score != null && !synergyConfirmed
+        ? catalogText(locale, "components.dealOverviewView.factNote.synergyUnconfirmed")
+        : null,
     ),
     !trackShown.empty
       ? { key: "track", value: trackShown, note: null, state: "value" }
       : trackFromStage
         ? {
             key: "track",
-            value: { text: FACT_PENDING_NOTE, empty: true },
+            value: { text: catalogText(locale, "components.dealOverviewView.factNote.pending"), empty: true },
             note: null,
             state: "pending",
             applicableFromStage: trackFromStage,
@@ -380,7 +394,7 @@ export function buildDealOverview(
         : {
             key: "gate",
             value: { text: nextGate.gateLabel, empty: false },
-            note: FACT_NONE_NOTE,
+            note: catalogText(locale, "components.dealOverviewView.factNote.none"),
             state: "none",
             href: nextGate.href,
           },
@@ -389,7 +403,10 @@ export function buildDealOverview(
   if (proc.projectId && proc.projectId !== dealId) {
     facts.push({
       key: "project",
-      value: { text: proc.projectName ?? PROJECT_FACT_FALLBACK, empty: false },
+      value: {
+        text: proc.projectName ?? catalogText(locale, "components.dealOverviewView.factNote.projectFallback"),
+        empty: false,
+      },
       note: null,
       state: "value",
       href: `/deals/${encodeURIComponent(proc.projectId)}`,
@@ -399,13 +416,23 @@ export function buildDealOverview(
   const name = proc.projectName?.trim() || opp.name?.trim() || "";
   return {
     identity: {
-      name: name || displayOrNotRecorded(null).text,
-      statusLabel: opp.status ? (OPPORTUNITY_STATUS_LABEL[opp.status] ?? null) : null,
-      stage: meta ? { id: meta.id, name: meta.name } : null,
+      name: name || displayOrNotRecorded(null, locale).text,
+      statusLabel: opp.status
+        ? Object.hasOwn(OPPORTUNITY_STATUS_LABEL, opp.status)
+          ? catalogText(locale, `components.dealOverview.statusLabel.${opp.status}`)
+          : null
+        : null,
+      stage: meta ? { id: meta.id, name: metaName ?? meta.name } : null,
       terminated: !!proc.terminated,
     },
-    currentStage: meta ? { id: meta.id, name: meta.name, objective: meta.objective } : null,
-    flow: { previous: flowEntry(proc, prevId), current: meta?.name ?? null, next: flowEntry(proc, nextId) },
+    currentStage: meta
+      ? { id: meta.id, name: metaName ?? meta.name, objective: metaObjective ?? meta.objective }
+      : null,
+    flow: {
+      previous: flowEntry(proc, prevId, locale),
+      current: meta ? (metaName ?? meta.name) : null,
+      next: flowEntry(proc, nextId, locale),
+    },
     nextAction,
     statusText,
     completion,

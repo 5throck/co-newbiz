@@ -93,6 +93,26 @@ describe("buildWikiDriftReport", () => {
     }
   });
 
+  test("a legacy filename alias in counterpart still matches the master page and can be stale", () => {
+    const { root, cleanup } = makeFixture();
+    try {
+      const koRaw = "---\nid: 01-start\nlang: ko\ndoc_type: tutorial\nverified_on: 2026-11-19\n---\n# 시작\n\n본문\n";
+      writeFileSync(join(root, "ko", "01-시작.md"), koRaw);
+      writeFileSync(
+        join(root, "en", "01-start.md"),
+        "---\nid: 01-start\nlang: en\ncounterpart: 01-시작\nreview_status: draft\ntranslated_from_hash: stale-hash\n---\n# Start\n",
+      );
+      const report = buildWikiDriftReport({ wikiRoot: root, masterLocale: "ko" });
+      expect(report.ok).toBe(false);
+      const en = report.locales[0];
+      expect(en.missing).toEqual([]);
+      expect(en.orphan).toEqual([]);
+      expect(en.stale.map((s) => s.id)).toEqual(["01-start"]);
+    } finally {
+      cleanup();
+    }
+  });
+
   test("missing translations and orphan pages are both reported", () => {
     const { root, cleanup } = makeFixture();
     try {
