@@ -1,4 +1,4 @@
-// @version 1.0.0
+// @version 1.0.1
 /**
  * delivery-riding.ts — pure helpers for delivery-riding records and registry rows.
  *
