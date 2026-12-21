@@ -222,7 +222,7 @@
 | build-search-index.ts | 1.0.0 | scripts/handbook/build-search-index.ts | fs, path |
 | calibrate.ts | 1.1.0 | scripts/co-newbiz/calibrate.ts | fs, os, path |
 | calibration.ts | 1.0.0 | scripts/eval/calibration.ts | N/A |
-| capture-training.ts | 1.1.0 | scripts/co-newbiz/capture-training.ts | fs, path |
+| capture-training.ts | 1.2.0 | scripts/co-newbiz/capture-training.ts | fs, path |
 | changelog-normalize.ts | 1.0.0 | scripts/changelog-normalize.ts | fs |
 | check-a11y.ts | 1.0.1 | scripts/handbook/check-a11y.ts | path |
 | check-authoring.ts | 1.4.0 | scripts/handbook/check-authoring.ts | fs, path |
@@ -334,7 +334,7 @@
 | locale-union-lint.ts | 1.0.0 | scripts/co-newbiz/locale-union-lint.ts | fs, path |
 | localization-drain.ts | 1.0.0 | scripts/co-newbiz/jobs/localization-drain.ts | N/A |
 | localize-backfill.ts | 1.0.0 | scripts/co-newbiz/localize-backfill.ts | bun:sqlite, path |
-| manual-capture.ts | 1.4.0 | scripts/co-newbiz/manual-capture.ts | fs, module, path |
+| manual-capture.ts | 1.5.0 | scripts/co-newbiz/manual-capture.ts | fs, module, path |
 | mcp-coverage.ts | 1.0.0 | scripts/co-newbiz/mcp-coverage.ts | fs, js-yaml, path, url |
 | md-to-ooxml.ts | 1.2.0 | scripts/md-to-ooxml.ts | fs, path |
 | merge-gate.ts | 1.8.1 | scripts/merge-gate.ts | child_process, fs, path |
@@ -408,7 +408,7 @@
 | sync-skill-status.ts | 1.1.0 | scripts/sync-skill-status.ts | child_process, fs, path, process |
 | sync-skills.ts | 1.12.0 | scripts/sync-skills.ts | fs, path |
 | sync-training-docs-projection.ts | 1.0.0 | scripts/co-newbiz/sync-training-docs-projection.ts | fs, js-yaml, path |
-| sync-wiki-projection.ts | 2.1.0 | scripts/co-newbiz/sync-wiki-projection.ts | crypto, fs, js-yaml, path |
+| sync-wiki-projection.ts | 2.2.0 | scripts/co-newbiz/sync-wiki-projection.ts | crypto, fs, js-yaml, path |
 | team-builder.ts | 1.5.0 | scripts/team-builder.ts | fs, path |
 | test-runner.ts | 1.26.2 | scripts/test-runner.ts | fs, os, path |
 | toolchain-check.ts | 2.3.0 | scripts/toolchain-check.ts | fs, path |

@@ -49,6 +49,8 @@ export interface WikiPageSummary {
   translator?: string;
   scenario?: string;
   capture_ids?: string[];
+  /** Non-master page references an image missing from its locale images/ tree (Korean fallback). */
+  captures_pending?: boolean;
 }
 
 export interface WikiPageContent extends WikiPageSummary {
@@ -281,7 +283,7 @@ const LINK_RE = /(!?)\[([^\]\n]*)\]\(([^()\s]*)(?:\s+"[^"]*")?\)/g;
  *  1. In-folder `X.md` → `/wiki/X` (alias targets resolve to the canonical slug);
  *     unknown targets are left as-is (broken beats silent).
  *  2. `Home.md` → `/wiki`.
- *  3. `images/x.png` → `/api/wiki/images/x.png` — unknown files stay as-is.
+ *  3. `images/x.png` → `/api/wiki/images/x.png` (non-default locale adds ?locale=) — unknown files stay as-is.
  *  4. Out-of-folder `../../manuals/*.md` → `/library?doc=<id>`; null demotes to plain text.
  *  5. Hashes are preserved; a non-default locale adds `?locale=<locale>`.
  */
@@ -295,7 +297,7 @@ export function rewriteWikiLinks(markdown: string, ctx: WikiRewriteContext = def
     const suffix = hash >= 0 ? target.slice(hash) : "";
     if (path.startsWith("images/")) {
       const file = path.slice("images/".length);
-      return ctx.imageFiles.has(file) ? `${bang}[${text}](/api/wiki/images/${file})` : whole;
+      return ctx.imageFiles.has(file) ? `${bang}[${text}](/api/wiki/images/${file}${query})` : whole;
     }
     if (path.startsWith("../")) {
       if (!(path in ctx.libraryLinks)) return whole;

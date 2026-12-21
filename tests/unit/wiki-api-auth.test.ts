@@ -194,4 +194,26 @@ describe("wiki API locale resolution and fallback metadata (design 2026-12-19 §
     expect(unknown.status).toBe(200);
     expect((await unknown.json()).data._locale).toEqual({ requested: "ko", served: "ko", isFallback: false });
   });
+
+  test("image route serves the locale-specific capture and falls back to the master for unknown locale", async () => {
+    const getBytes = async (path: string): Promise<{ status: number; bytes: Buffer; contentType: string | null }> => {
+      const res = await req(path, { headers: { cookie: viewerCookie } });
+      return {
+        status: res.status,
+        bytes: Buffer.from(await res.arrayBuffer()),
+        contentType: res.headers.get("content-type"),
+      };
+    };
+    const ko = await getBytes("/api/wiki/images/common-01-login.png");
+    const en = await getBytes("/api/wiki/images/common-01-login.png?locale=en");
+    const ja = await getBytes("/api/wiki/images/common-01-login.png?locale=ja");
+    const unknown = await getBytes("/api/wiki/images/common-01-login.png?locale=xx-ZZ");
+    for (const img of [ko, en, ja, unknown]) {
+      expect(img.status).toBe(200);
+      expect(img.contentType).toBe("image/png");
+    }
+    expect(en.bytes.equals(ko.bytes)).toBe(false);
+    expect(ja.bytes.equals(ko.bytes)).toBe(false);
+    expect(unknown.bytes.equals(ko.bytes)).toBe(true);
+  });
 });

@@ -29,6 +29,7 @@ entries:
     files:
       en: docs/runbooks/deal-deletion-playbook.md
       ko: docs/runbooks/deal-deletion-playbook_ko.md
+      ja: docs/runbooks/deal-deletion-playbook_ja.md
     status: active
     followups: docs/designs/2026-09-10-deletion-followups-plan.md
 
@@ -40,6 +41,7 @@ entries:
     files:
       en: docs/runbooks/deployment.md
       ko: docs/runbooks/deployment_ko.md
+      ja: docs/runbooks/deployment_ja.md
     status: active
 
   - id: rb-scheduler
@@ -50,6 +52,7 @@ entries:
     files:
       en: docs/runbooks/scheduler.md
       ko: docs/runbooks/scheduler_ko.md
+      ja: docs/runbooks/scheduler_ja.md
     status: active
     followups: docs/designs/2026-10-29-scheduled-jobs-design.md (§8 P7 prod rollout)
 
@@ -61,6 +64,7 @@ entries:
     files:
       en: docs/runbooks/backup-restore.md
       ko: docs/runbooks/backup-restore_ko.md
+      ja: docs/runbooks/backup-restore_ja.md
     status: active
 
   - id: rb-training-environment
@@ -72,6 +76,7 @@ entries:
     files:
       en: docs/runbooks/training-environment.md
       ko: docs/runbooks/training-environment_ko.md
+      ja: docs/runbooks/training-environment_ja.md
     status: active
 
   - id: rb-rag-host-scheduler
@@ -82,6 +87,7 @@ entries:
     files:
       en: docs/runbooks/rag-host-scheduler.md
       ko: docs/runbooks/rag-host-scheduler_ko.md
+      ja: docs/runbooks/rag-host-scheduler_ja.md
     status: active
 
   - id: rb-beta-series
@@ -93,6 +99,7 @@ entries:
     files:
       en: docs/runbooks/beta-series-collection.md
       ko: docs/runbooks/beta-series-collection_ko.md
+      ja: docs/runbooks/beta-series-collection_ja.md
     status: active
 
   - id: rb-gate-integrity-enforce-flip
@@ -103,6 +110,7 @@ entries:
     files:
       en: docs/runbooks/gate-integrity-enforce-flip.md
       ko: docs/runbooks/gate-integrity-enforce-flip_ko.md
+      ja: docs/runbooks/gate-integrity-enforce-flip_ja.md
     status: active
 
   - id: rb-prj-dse4pw-reconfirmation
@@ -113,6 +121,7 @@ entries:
     files:
       en: docs/runbooks/prj-dse4pw-reconfirmation.md
       ko: docs/runbooks/prj-dse4pw-reconfirmation_ko.md
+      ja: docs/runbooks/prj-dse4pw-reconfirmation_ja.md
     status: active
 
   # ── Guidelines ───────────────────────────────────────────────────────────
@@ -125,6 +134,7 @@ entries:
     files:
       en: docs/guidelines/evidence-file-policy.md
       ko: docs/guidelines/evidence-file-policy_ko.md
+      ja: docs/guidelines/evidence-file-policy_ja.md
     status: active
     followups: docs/designs/2026-09-10-deletion-followups-plan.md (Workstream C/E)
 
@@ -136,6 +146,7 @@ entries:
     files:
       en: docs/guidelines/expert-interview-conduct.md
       ko: docs/guidelines/expert-interview-conduct_ko.md
+      ja: docs/guidelines/expert-interview-conduct_ja.md
     status: active
 
   - id: gdl-proxy-chain-hop-classification
@@ -146,6 +157,7 @@ entries:
     files:
       en: docs/guidelines/proxy-chain-hop-classification.md
       ko: docs/guidelines/proxy-chain-hop-classification_ko.md
+      ja: docs/guidelines/proxy-chain-hop-classification_ja.md
     status: active
 
   - id: gdl-number-format
@@ -156,6 +168,7 @@ entries:
     files:
       en: docs/guidelines/number-format.md
       ko: docs/guidelines/number-format_ko.md
+      ja: docs/guidelines/number-format_ja.md
     status: active
 
   # ── Manuals ──────────────────────────────────────────────────────────────

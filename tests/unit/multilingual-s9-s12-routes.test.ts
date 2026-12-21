@@ -15,6 +15,18 @@ const TEST_DB_PATH = testDataPath("test-multilingual-s9-s12-routes.sqlite");
 const PREV_DB = process.env.CO_NEWBIZ_DB_PATH;
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
 process.env.CO_NEWBIZ_QUEUE_NO_SPAWN = "1";
+// Deterministic route tests: never call the live LLM configured in the root
+// .env (the gate-brief and monitoring-brief routes otherwise take the LLM
+// path, making responses nondeterministic and slow).
+const LLM_ENV_KEYS = [
+  "CO_NEWBIZ_LLM_PROVIDER",
+  "CO_NEWBIZ_LLM_API_KEY",
+  "CO_NEWBIZ_LLM_MODEL",
+  "CO_NEWBIZ_LLM_BASE_URL",
+] as const;
+const PREV_LLM_ENV = Object.fromEntries(LLM_ENV_KEYS.map((key) => [key, process.env[key]]));
+process.env.CO_NEWBIZ_LLM_PROVIDER = "none";
+process.env.CO_NEWBIZ_LLM_API_KEY = "";
 for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
 
 const { resetDb, getDb } = await import("../../db/client.ts");
@@ -98,6 +110,11 @@ afterAll(() => {
   resetDb();
   if (PREV_DB === undefined) delete process.env.CO_NEWBIZ_DB_PATH;
   else process.env.CO_NEWBIZ_DB_PATH = PREV_DB;
+  for (const key of LLM_ENV_KEYS) {
+    const prev = PREV_LLM_ENV[key];
+    if (prev === undefined) delete process.env[key];
+    else process.env[key] = prev;
+  }
   for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
 });
 

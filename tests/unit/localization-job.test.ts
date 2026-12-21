@@ -155,6 +155,8 @@ describe("localize_artifact job", () => {
     expect(result.attempts).toBe(2);
     expect(calls).toHaveLength(2);
     expect(calls[1]!.messages.at(-1)?.content).toContain("[RETRY-REQUEST]");
+    expect(calls[1]!.messages.at(-1)?.content).toContain("Validation failed for:");
+    expect(calls[1]!.messages.at(-1)?.content).toContain("numbers@/matrix/limitations/0");
     expect(rowsFor(db, entityId, "en").every((row) => row.llm_call_id === "call-2")).toBe(true);
   });
 

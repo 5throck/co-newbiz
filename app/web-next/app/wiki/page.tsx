@@ -11,7 +11,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { api } from "../../lib/api.ts";
 import { defaultRewriteContext, renderWikiMarkdown, rewriteWikiLinks, wikiHref } from "../../lib/wiki.ts";
 import type { WikiPageContent, WikiPageSummary, WikiSidebarGroup, WikiLocaleInfo } from "../../lib/wiki.ts";
-import { defaultLocale, getLocaleEntry, isLocale, masterLocale } from "../../i18n/config.ts";
+import { defaultLocale, getLocaleEntry, isLocale } from "../../i18n/config.ts";
 
 interface WikiIndexData {
   pages: WikiPageSummary[];
@@ -113,9 +113,7 @@ export function WikiIndexView() {
       )}
       {home && (
         <section className="wiki-home-body" aria-label={t("homeSectionAria")}>
-          {home.lang !== masterLocale && /!\[[^\]]*\]\(images\//.test(home.body) && (
-            <p className="wiki-badge mb-3">{tw("capturePending")}</p>
-          )}
+          {home.captures_pending && <p className="wiki-badge mb-3">{tw("capturePending")}</p>}
           <WikiMarkdown text={home.body} stripTitle locale={servedLocale} lang={home.lang ?? servedLocale} />
         </section>
       )}

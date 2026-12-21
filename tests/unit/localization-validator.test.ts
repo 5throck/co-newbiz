@@ -123,6 +123,10 @@ describe("i18n.localize_fields prompt", () => {
     expect(toKo.agent.detail?.outputLocale).toBe("ko");
     expect(toEn.templateHash).toBe(toKo.templateHash);
     expect(renderSystemPrompt("i18n.localize_fields", "en")).not.toMatch(/[\uAC00-\uD7A3]/);
+    const system = renderSystemPrompt("i18n.localize_fields", "en");
+    expect(system).toContain("never spell a source digit out as a word");
+    expect(system).toContain("If the source writes a number as a word");
+    expect(system).toContain("Keep every date component as a separate digit");
     expect(promptAgent("i18n.localize_fields").key).toBe("i18n-specialist");
   });
 

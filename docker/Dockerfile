@@ -32,7 +32,7 @@ RUN cd app/web-next && bun install --frozen-lockfile --ignore-scripts
 FROM deps AS build
 # Governance trees the app reads at build (page-data collection / static JSON
 # imports) and at runtime (proc-resolve / _committees.yaml / flow.spec.yaml /
-# docs/adr admin route / docs/wiki/ko/images PNG route) — walk-up locators
+# docs/adr admin route / docs/wiki/<locale>/images PNG route) — walk-up locators
 # expect them under /repo. Copy only the runtime/build docs subset so client
 # drafts (docs/reports/), evidence, media, designs, and runbooks never enter
 # the image.
@@ -43,6 +43,8 @@ COPY process ./process
 COPY docs/adr ./docs/adr
 COPY docs/governance/governance-registry.generated.json ./docs/governance/governance-registry.generated.json
 COPY docs/wiki/ko/images ./docs/wiki/ko/images
+COPY docs/wiki/en/images ./docs/wiki/en/images
+COPY docs/wiki/ja/images ./docs/wiki/ja/images
 COPY mcp ./mcp
 COPY packages ./packages
 COPY glossary ./glossary
@@ -85,6 +87,8 @@ COPY --from=build /repo/process ./process
 COPY --from=build /repo/docs/adr ./docs/adr
 COPY --from=build /repo/docs/governance/governance-registry.generated.json ./docs/governance/governance-registry.generated.json
 COPY --from=build /repo/docs/wiki/ko/images ./docs/wiki/ko/images
+COPY --from=build /repo/docs/wiki/en/images ./docs/wiki/en/images
+COPY --from=build /repo/docs/wiki/ja/images ./docs/wiki/ja/images
 COPY --from=build /repo/mcp ./mcp
 COPY --from=build /repo/packages ./packages
 COPY --from=build /repo/glossary ./glossary

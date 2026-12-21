@@ -12,6 +12,7 @@ import {
   matchesOnly,
   parseCaptureArgs,
   resolveCaptureMetadata,
+  resolveCaptureOperations,
   resolveCapturePaths,
   resolveTrainingCapturePersona,
   scenarioCaptureAccountId,
@@ -292,6 +293,50 @@ describe("capture-training helpers", () => {
       manifest: en,
     });
     expect(doc.captures[1]!.caption).toBe("Manifest EN caption");
+  });
+
+  test("resolveCaptureOperations applies entry-level then manifest-level locale overrides", () => {
+    const manifest: CaptureManifest = {
+      generated_for: "base",
+      viewport: { width: 1440, height: 900 },
+      locales: {
+        en: {
+          captures: {
+            "s4-01-route-advisory": {
+              steps: [{ click: "role=tab[name=/Evaluation evidence/]" }],
+              waitFor: "section[aria-label='Committee deliberation']",
+            },
+          },
+        },
+      },
+      captures: [
+        {
+          id: "s4-01-route-advisory",
+          file: "s4-01-route-advisory.png",
+          url: "/deals/{bfOpp}/s4",
+          as: "analyst",
+          state: "state",
+          page: "23-common-s4-route-decision.md",
+          caption: "S4",
+          waitFor: "base-wait",
+          crop: "base-crop",
+          steps: [{ click: "text=base" }],
+          locales: {
+            ja: { steps: [{ click: "role=tab[name=/評価根拠/]" }], crop: "ja-crop" },
+          },
+        },
+      ],
+    };
+    const base = manifest.captures[0]!;
+    expect(resolveCaptureOperations(base, "ko", manifest).steps).toEqual([{ click: "text=base" }]);
+    const en = resolveCaptureOperations(base, "en", manifest);
+    expect(en.steps).toEqual([{ click: "role=tab[name=/Evaluation evidence/]" }]);
+    expect(en.waitFor).toBe("section[aria-label='Committee deliberation']");
+    expect(en.crop).toBe("base-crop");
+    const ja = resolveCaptureOperations(base, "ja", manifest);
+    expect(ja.steps).toEqual([{ click: "role=tab[name=/評価根拠/]" }]);
+    expect(ja.crop).toBe("ja-crop");
+    expect(ja.waitFor).toBe("base-wait");
   });
 
   test("existing repository capture manifest parses and resolves for ko/en/ja unchanged", () => {

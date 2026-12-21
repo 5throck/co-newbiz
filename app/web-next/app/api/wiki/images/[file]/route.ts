@@ -1,37 +1,34 @@
-// 위키 캡처 이미지 서빙(읽기 전용). docs/wiki/ko/images/의 PNG를 fs에서
-// 읽어 내린다 — public/ 복사(이중 SSOT)나 generated 번들 삽입(6.5MB)은 기각된
-// 길이고, 프로덕션 런타임 이미지가 docs/를 싣는 것이 실측 근거다(2026-10-23
-// 위키 인앱 뷰어 설계 D4). 파일명은 생성기가 박아 넣은 허용목록으로만
-// 해석된다 — path.basename 정규화 후 목록 밖 이름(traversal 시도 포함)은
-// 무조건 404다. 인증은 authenticate() — 같은 오리진 <img> 요청에 세션 쿠키가
-// 자동 실리므로 인증 필요 이미지도 <img>로 그려진다(설계 D7).
+// 위키 캡처 이미지 서빙(읽기 전용). 요청 로케일의 docs/wiki/<locale>/images/ PNG를
+// 읽고, 없으면 레지스트리 폴백 체인(ja → en → ko, en → ko) 순으로 찾는다 —
+// public/ 복사(이중 SSOT)나 generated 번들 삽입(6.5MB)은 기각된 길이고, 프로덕션
+// 런타임 이미지가 docs/를 싣는 것이 실측 근거다(2026-10-23 위키 인앱 뷰어 설계 D4).
+// 파일명은 생성기가 박아 넣은 허용목록으로만 해석된다 — path.basename 정규화 후
+// 목록 밖 이름(traversal 시도 포함)은 무조건 404다. 인증은 authenticate() — 같은
+// 오리진 <img> 요청에 세션 쿠키가 자동 실리므로 인증 필요 이미지도 <img>로 그려진다
+// (설계 D7).
 import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { authenticate } from "../../../../../lib/auth.ts";
-import { decodePathSegment, listWikiLocales, resolveWikiImageFile } from "../../../../../lib/wiki.ts";
+import { decodePathSegment, resolveWikiImageFile, wikiLocaleChain } from "../../../../../lib/wiki.ts";
 import { notFound } from "../../../../../lib/envelope.ts";
+import { defaultLocale, isLocale } from "../../../../../i18n/config.ts";
 
 // import.meta.dirname does not survive Turbopack bundling (undefined in the
-// production container). Walk up from cwd looking for the shared image tree of
-// any projected locale (ko holds the shared captures today).
-function wikiImagesCandidates(base: string): string[] {
-  const locales = listWikiLocales();
-  const ordered = locales.length > 0 ? locales : ["ko"];
-  return ordered.map((locale) => path.join(base, "docs", "wiki", locale, "images"));
-}
-
-function resolveWikiImagesDir(): string {
+// production container). Walk up from cwd looking for docs/wiki/<locale>/images
+// for the requested locale and its registry fallback chain.
+function resolveWikiImagePath(name: string, locale: string): string | null {
+  const locales = wikiLocaleChain(locale);
   let dir = process.cwd();
   for (let i = 0; i < 8; i++) {
-    for (const candidate of wikiImagesCandidates(dir)) {
+    for (const candidateLocale of locales) {
+      const candidate = path.join(dir, "docs", "wiki", candidateLocale, "images", name);
       if (existsSync(candidate)) return candidate;
     }
     const parent = path.dirname(dir);
     if (parent === dir) break;
     dir = parent;
   }
-  const locales = listWikiLocales();
-  return path.join(process.cwd(), "docs", "wiki", locales[0] ?? "ko", "images");
+  return null;
 }
 
 export async function GET(request: Request, { params }: { params: Promise<{ file: string }> }) {
@@ -43,8 +40,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ file
   // 꼴에서도 같은 이름으로 성립하게 키 집합 조회 전에 한 번 푼다.
   const name = resolveWikiImageFile(decodePathSegment(rawFile));
   if (!name) return notFound(`No wiki image named ${name ?? rawFile}.`);
-
-  const filePath = path.join(resolveWikiImagesDir(), name);
+  const rawLocale = new URL(request.url).searchParams.get("locale");
+  const locale = rawLocale && isLocale(rawLocale) ? rawLocale : defaultLocale;
+  const filePath = resolveWikiImagePath(name, locale);
+  if (!filePath) return notFound(`No wiki image named ${name}.`);
   let bytes: Buffer;
   try {
     const st = statSync(filePath);

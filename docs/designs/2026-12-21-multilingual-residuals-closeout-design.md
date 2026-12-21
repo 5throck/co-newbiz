@@ -1,0 +1,37 @@
+---
+title: "Multilingual residuals closeout — ja runbooks and guidelines, deterministic locale tests, prompt-preservation hardening and dev DB en/ja backfill"
+status: implemented
+lang: en
+date: 2026-12-21
+last_updated: 2026-12-21
+owner: i18n-specialist; docs-writer; backend-engineer; dba
+domain: technical/app
+spec: 2026-12-21-multilingual-residuals-closeout-design
+related: docs/designs/2026-12-19-multilingual-coverage-design.md, docs/designs/2026-12-16-llm-output-locale-design.md, docs/adr/0230-llm-output-locale.md, docs/adr/0236-multilingual-coverage-and-japanese-peer-locale.md, docs/adr/0237-localization-drain-single-scheduler-tick.md, docs/reports/2026-12-21-multilingual-coverage-acceptance.md
+---
+
+# Multilingual residuals closeout — ja runbooks/guidelines, deterministic locale tests, translation-preservation hardening and dev DB en/ja backfill
+
+- **Status**: implemented (2026-12-21). Follows the 2026-12-19 multilingual coverage design and closes the remaining translation and verification gaps recorded in the 2026-12-21 acceptance report without changing the locale registry, fallback chain, data schema or training profile.
+- **Problem**:
+  1. The `runbook` (9) and `guideline` (4) document layers had en/ko files only; the Japanese peer locale covered manuals, training docs, glossary, UI catalogs and wiki but not the operational runbooks/guidelines.
+  2. The S9–S12 multilingual route regression test inherited the root `.env` LLM configuration, so gate-brief/monitoring-brief route tests called the live LLM. Assertions varied with the model reply and the default 5s test timeout failed intermittently.
+  3. The dev database had 609 current Korean source rows in `localized_content` across 10 manifest entities (`market_sizing_version` 7, `opportunity_factors` 3) and zero en/ja rows, so `locale-coverage.ts --all` failed on those entities.
+  4. The `i18n.localize_fields` prompt and generic retry reminder did not sufficiently constrain the model to preserve every source digit sequence, bracketed numeric reference marker, and soft/hard date component through the deterministic translation validator, and retries did not tell the model which paths failed validation.
+- **Decisions**:
+  1. **Japanese runbook and guideline counterparts.** Add full Japanese translations `docs/runbooks/*_ja.md` (9) and `docs/guidelines/*_ja.md` (4), each with `lang: ja` and `counterpart: <en source>` frontmatter, preserving full heading/table/list/code/link parity (no summaries), following `docs/guides/ja-style-guide.md` and the repo half-width ASCII parenthesis/colon rule. Register every `ja` file under `files.ja` in `docs/runbooks/registry.yaml` and add the 13 entries plus projection content to `app/web-next/lib/library.generated.ts` via the existing projection generator. All 20 library documents now carry ja counterparts (7 manuals + 9 runbooks + 4 guidelines).
+  2. **Live-LLM isolation in locale route tests.** `tests/unit/multilingual-s9-s12-routes.test.ts` sets `CO_NEWBIZ_LLM_PROVIDER=none`, clears the API key before imports, and restores the captured LLM env in `afterAll`. The route tests now always exercise deterministic synthesis and never incur live LLM calls or nondeterministic replies; the formerly slow `monitoring-brief` test passes within the default timeout.
+  3. **Translation-preservation prompt and validation-feedback retry.** `app/web-next/prompts/prompts.json` `i18n.localize_fields` states that every digit sequence stays as digits (no spelled-out numerals, no merged/split/reordered date components, no unit or scale conversion, e.g. keep 500 ten-thousand rather than 5 million), and `_shared.json_retry_reminder` is generalized for contract violations while keeping the `[RETRY-REQUEST]` marker. `app/web-next/lib/localization/job.ts` appends the failing validation paths to the single retry message so the model can correct exact fields; no extra retry is added and failed jobs still write no localized rows. `prompts.generated.ts` is regenerated from the SSOT.
+  4. **Dev DB en/ja backfill (owner-directed OD-1 execution on dev only).** A sqlite `.backup` of `db/data/co-newbiz.sqlite` was taken under the gitignored `db/backups/` directory before enqueue. `scripts/co-newbiz/localize-backfill.ts --locale en|ja --entity market_sizing_version|opportunity_factors --db-path db/data/co-newbiz.sqlite` enqueued the resumable `localize_artifact` jobs with the documented 120,000-token per-run cap; the existing 10 queued en jobs for the same entities were reused. `scripts/co-newbiz/job-worker.ts --kind localize_artifact` executed them against the dev DB only; the dedicated training DB and production were not touched. The model (`CO_NEWBIZ_LLM_MODEL` = `gpt-6.1-terra`) has no price entry in `config/llm-pricing.yaml`, so `cost_usd` stays null per policy (never a guessed price); run token caps apply. Rows are `machine_translated`, non-source (`is_source=0`), `prompt_key='i18n.localize_fields'`, attributed to the localization worker.
+  5. **Explicit scope boundaries (not changed here).** Wiki en/ja pages remain AI-authored drafts (`review_status: draft`) served with the draft badge; human final publication review remains with a person (design §9.5). Localized user-manual screenshot captures are implemented separately in `docs/designs/2026-12-21-wiki-localized-captures-design.md` (superseding the original §9.3 capture deferral). `ja.eagerLocalization` stays `false` pending explicit OD-1 budget/eager confirmation. Training-demo scenario localized content (`localized_rows: 0`) remains a later phase of the training design (ADR-0238). The shrink-only deterministic Korean baseline is not expanded.
+- **Verification**: (commands run on 2026-12-21)
+  - `bun scripts/co-newbiz/runbook-validate.ts` — OK (20 entries; 7 manuals + 9 runbooks + 4 guidelines; all declared locales including ja exist with matching counterpart frontmatter).
+  - `bun scripts/co-newbiz/sync-library-projection.ts --check` — fresh; 176 library docs, 20 `ja` docs.
+  - `bun scripts/validate-md-language.ts` — no language violations.
+  - `bun test tests/unit/library-locales.test.ts tests/unit/runbook-registry.test.ts tests/unit/wiki-locale-parity.test.ts tests/unit/library-projection-sync.test.ts tests/unit/prompt-registry-projection.test.ts tests/unit/localization-validator.test.ts tests/unit/localization-job.test.ts tests/unit/localize-backfill.test.ts tests/unit/multilingual-s9-s12-routes.test.ts` — pass.
+  - `bun scripts/co-newbiz/generate-prompt-registry.ts --check` — fresh.
+  - `bun run lint:i18n` — PASS (baseline unchanged at 909 lines / 133 files; 0 new entries).
+  - `bun run typecheck:web` — clean.
+  - `bun scripts/co-newbiz/locale-coverage.ts --all --db-path db/data/co-newbiz.sqlite` — PASS (10 entities across 34 manifest types; dev DB en/ja backfill complete: 609 source ko rows, 609 en rows and 609 ja rows, all current).
+  - `bun scripts/audit.ts --spec-evidence-enforce` — all checks passed.
+- **Known residual**: wiki translations await human final review; `ja.eagerLocalization` awaits the OD-1 budget decision; training scenario localized content seeding is a later training phase; 909 Korean lines / 133 baseline files remain shrink-only; backfill was executed on the dev database only (no production/live database touched from the agent worktree). Localized en/ja user-manual captures are implemented separately in `docs/designs/2026-12-21-wiki-localized-captures-design.md` (superseding the earlier capture deferral).

@@ -111,13 +111,18 @@ function parseReply(raw: string): unknown {
   }
 }
 
-function withRetryReminder(messages: LlmMessage[]): LlmMessage[] {
+function withRetryReminder(messages: LlmMessage[], violations: readonly TranslationViolation[] = []): LlmMessage[] {
   const reminder = renderFragment("_shared.json_retry_reminder");
+  const detail =
+    violations.length > 0
+      ? `\n\nValidation failed for: ${logViolationSummary([...violations])}. Fix those fields and return the complete JSON map. Keep every source digit sequence as digits (never words), never add a digit for a source number word, never repeat a distributive numeral, and keep every bracketed marker including numeric markers such as [2], every date component, unit, URL and code token exactly as in the source; do not convert scales.`
+      : "";
+  const content = `${reminder}${detail}`;
   const last = messages[messages.length - 1];
   if (last?.role === "user") {
-    return [...messages.slice(0, -1), { ...last, content: `${last.content}\n\n${reminder}` }];
+    return [...messages.slice(0, -1), { ...last, content: `${last.content}\n\n${content}` }];
   }
-  return [...messages, { role: "user", content: reminder }];
+  return [...messages, { role: "user", content }];
 }
 
 function asString(value: unknown): string | null {
@@ -307,10 +312,11 @@ export async function runLocalizeArtifact(
   let targetMap: Record<string, string> | null = null;
   let callId: string | null = null;
   let attempts = 0;
+  let retryViolations: readonly TranslationViolation[] = [];
 
   for (let attempt = 1; attempt <= 2; attempt++) {
     attempts = attempt;
-    const messages = attempt === 1 ? rendered.messages : withRetryReminder(rendered.messages);
+    const messages = attempt === 1 ? rendered.messages : withRetryReminder(rendered.messages, retryViolations);
     const reply = await callLlm(messages, { agent, maxTokens });
     if (reply.usage) usageTokens += totalTokens(reply.usage);
     const parsed = parseReply(reply.text);
@@ -327,6 +333,7 @@ export async function runLocalizeArtifact(
       callId = reply.callId ?? null;
       break;
     }
+    retryViolations = validation.violations;
     if (attempt === 2) {
       throw new NonRetryableJobError(
         `localize_artifact translation validation failed after retry: ${logViolationSummary(validation.violations)}`,

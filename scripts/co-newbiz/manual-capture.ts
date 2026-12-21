@@ -1,11 +1,13 @@
-// @version 1.4.0
+// @version 1.5.0
 // User-manual screenshot capture. Boots the E2E harness (isolated production
 // build, throwaway SQLite DB, free port; never 7748/7749), seeds BOTH S1-S12
 // demo chains (Brown Field M&A + Green Field) into that one DB, plus finished turn-engine
 // committee meetings on the Brown Field deal (seed-committee-turn-demo.ts), logs in through
 // the UI as the harness-generated analyst (and admin for admin screens), then
 // walks docs/wiki/ko/capture-manifest.json and writes PNGs to
-// docs/wiki/ko/images/<id>.png.
+// docs/wiki/<locale>/images/<id>.png.
+// v1.5.0 pins the requested locale cookie for localized UI captures (en/ja)
+// and applies manifest locale operation overrides (steps/waitFor/scrollTo/crop).
 //
 // Read-only by construction: after login every non-GET /api request is aborted
 // at the browser, and click steps refuse labels that look like writes unless the
@@ -42,6 +44,7 @@ import {
   matchesOnly,
   parseCaptureArgs,
   resolveCaptureMetadata,
+  resolveCaptureOperations,
   resolveCapturePaths,
   resolveTrainingCapturePersona,
   scenarioCaptureAccountId,
@@ -165,6 +168,8 @@ async function runStep(page: Page, step: Step, c: Capture): Promise<void> {
 async function newSession(
   browser: Awaited<ReturnType<typeof launchBrowser>>,
   intlTag: string,
+  locale: string,
+  baseUrl: string,
 ): Promise<BrowserContext> {
   const context = await browser.newContext({
     viewport: VIEWPORT,
@@ -172,6 +177,8 @@ async function newSession(
     locale: intlTag,
     colorScheme: "light",
   });
+  // Pin the UI locale for the whole capture session (page/API negotiation).
+  await context.addCookies([{ name: "NEXT_LOCALE", value: locale, url: baseUrl }]);
   await context.addInitScript(() => {
     try {
       localStorage.setItem("cn-theme", "light");
@@ -282,7 +289,9 @@ async function main(): Promise<void> {
       `manifest fallback: ${paths.manifestPath} (no docs/wiki/${paths.locale}/capture-manifest.json; locale metadata overrides still apply)`,
     );
   }
-  const selected = manifest.captures.filter((c) => matchesOnly(c.id, args.only));
+  const selected = manifest.captures
+    .filter((c) => matchesOnly(c.id, args.only))
+    .map((c) => resolveCaptureOperations(c, paths.locale, manifest));
 
   if (args.list) {
     for (const c of selected) {
@@ -408,7 +417,7 @@ async function main(): Promise<void> {
       const { userId, password } = credentialFor(actor);
       const existing = pagesByUser.get(userId);
       if (existing) return existing;
-      const context = await newSession(browser, paths.intlTag);
+      const context = await newSession(browser, paths.intlTag, paths.locale, app.baseUrl);
       const page = await login(context, app.baseUrl, userId, password, onPasswordChange);
       await lockReadOnly(context);
       pagesByUser.set(userId, page);
@@ -418,7 +427,7 @@ async function main(): Promise<void> {
     // 1) anonymous: login page
     const anonCaptures = todo.filter((x) => x.as === "anon");
     if (anonCaptures.length > 0) {
-      const anonCtx = await newSession(browser, paths.intlTag);
+      const anonCtx = await newSession(browser, paths.intlTag, paths.locale, app.baseUrl);
       const anonPage = await anonCtx.newPage();
       for (const c of anonCaptures) await guarded(anonPage, c, true);
     }
