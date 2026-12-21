@@ -24,7 +24,7 @@ review_status: draft
 
 **Who and when:** Analysts record the review values, and a person records the transition decision. Do this every quarter after S11 is complete.
 
-**Prerequisites:** ① Previous stage and gate: S11 is complete (`Investment committees 2/2 GO`, execution baseline confirmed). ② Required permissions: analyst to record review values; a person to record the transition decision. ③ What to have ready: the S11 execution baseline and the S8 adopted case and business goals.
+**Prerequisites:** ① Previous stage and gate: S11 is complete (`Investment committee 2/2 GO`, execution baseline confirmed). ② Required permissions: analyst to record review values; a person to record the transition decision. ③ What to have ready: the S11 execution baseline and the S8 adopted case and business goals.
 
 > [!NOTE]
 > **Green Field only:** Green Field shows the `New business operating metrics — vs S8 business goals` section, and the review baseline is the S11 execution baseline, the S8 adopted case, and the S8 business goals. Brown Field looks at post-acquisition integration checks (synergy realization, key personnel). For the Brown Field side, see [Brown Field S12 integration PMI](56-brownfield-s12-integration-pmi.md); for the common explanation, see [S12 post-management (common)](34-common-s12-post-management.md).
@@ -52,8 +52,8 @@ S12 is the regular checkup that confirms every quarter whether the business is o
 
    | Decision | Meaning in new business |
    |---|---|
-   | `Next tranche released` | The release conditions for the next release step (tranche) recorded in S10 are met, and the release proceeds (the release itself is a separate procedure carried out by two people) |
-   | `Held — evidence incomplete` | The evidence for the release conditions is not yet complete, so the release step (tranche) is held |
+   | `Next tranche released` | The execution conditions for the next release step (tranche) recorded in S10 are met, and the release proceeds (the release itself is a separate procedure carried out by two people) |
+   | `Held — evidence incomplete` | The evidence for the execution conditions is not yet complete, so the release step (tranche) is held |
    | `Graduate to core business` | The business has reached break-even and stable operation and is handed over to an operating business unit |
    | `Reduce or divest` | Reduce the new business's scale, or sell or wind it down |
    | `Killed with learning captured` | Stop the business and reflect the lessons in the S1·S2 base rates |

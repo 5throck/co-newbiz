@@ -1,6 +1,6 @@
 # `/agents` full-domain agent workspace — design
 
-- **Status**: implemented (2026-12-21; planned with Claude Code Opus 5.5 effort=low; verification pending automation-engineer review)
+- **Status**: implemented (2026-12-21; planned with Claude Code Opus 5.5 effort=low; automation-engineer verification via Claude Code Sonnet 5.5 effort=medium read-only returned APPROVE on re-verification)
 - **Spec id**: `2026-12-21-agents-full-domain-workspace-design`
 - **Related**: ADR-0128 (runtime PM agent), ADR-0183 (runtime PM gateway catalog / flow console), ADR-0239 (agent workspace scope model), ADR-0146 (admin / business separation), ADR-0040 (MNPI), ADR-0038 (need-to-know), ADR-0230 (output locale)
 

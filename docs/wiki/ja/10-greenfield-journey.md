@@ -9,10 +9,10 @@ personas:
 - P2
 - P1
 source_verified_on: '2026-10-13'
-verified_on: '2026-12-21'
+verified_on: '2026-12-22'
 verified_build: dev-7748
 translated_from_build: dev-7748
-translated_from_hash: a8eb978390b322f5da79bec36c3e8efb4a7feee6192cde4f628628caa12285a5
+translated_from_hash: 8485dfc2ca7d09e115b17bd307255d65a4a012e94bc38f304933313115a9c9a9
 translator: claude-sonnet-5-5 (AI draft)
 review_status: draft
 ---
@@ -28,7 +28,7 @@ review_status: draft
 > **Green Fieldのみ:** このページはグリーンフィールドの流れです。ブラウンフィールド(既存の企業・資産との結合)は[11-brownfield-journey](11-brownfield-journey.md)を参照してください。ブラウンフィールドのステップ別ガイドは[50-brownfield-s6-target-sourcing](50-brownfield-s6-target-sourcing.md)から[56-brownfield-s12-integration-pmi](56-brownfield-s12-integration-pmi.md)までです。
 
 > [!NOTE]
-> このページの画面キャプチャは練習用のデモデータで撮影しています。案件名、数値、担当者名はお客様のデータと異なる場合があります。
+> このページの画面キャプチャは練習用のデモデータで撮影しています。案件名、数値、担当者名はお使いのデータと異なる場合があります。
 
 ## 流れの概要
 

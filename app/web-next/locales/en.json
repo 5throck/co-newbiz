@@ -15015,7 +15015,7 @@
     "agents": {
       "queryFailed": "Query failed",
       "heading": "Agent workspace",
-      "intro": "Ask about S1–S12 stage knowledge, the documentation hub, user guide, glossary, R&BD strategy, the flow console, and opportunities or projects you can see — in one place. The PM classifies your query and assigns the best-fit agent; every response is proposal-only. Project content is visible only to members of that project.",
+      "intro": "Ask about S1–S12 stage knowledge, the documentation hub, user guide, glossary, R&BD strategy, the flow console, and the opportunity or project contexts you can see — in one place. The PM classifies your query and assigns the best-fit agent; every response is proposal-only. Project content is visible only to members of that project.",
       "sectionAria": "Agent workspace",
       "toolbarTitle": "Ask the PM agent",
       "lblQuery": "Query *",

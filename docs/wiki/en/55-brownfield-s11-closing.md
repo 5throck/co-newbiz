@@ -55,7 +55,7 @@ S11 bundles the S10 investment structure hypothesis and funding plan into one IC
 
 ## Check the result
 
-- The chip at the top of the screen changes to `Investment committees 2/2 GO`.
+- The chip at the top of the screen changes to `Investment committee 2/2 GO`.
 - The `PMI kickoff` card shows `● Kickoff recorded`, the integration lead, the recorder, and the date. If it shows `○ Kickoff not recorded`, S11 is not complete.
 - In the stage strip, `11 Investment review & execution` is completed and you move on to S12.
 - The S11 completion requirements are the entity and group approval records, and the kickoff record for any `Route` where PMI applies.

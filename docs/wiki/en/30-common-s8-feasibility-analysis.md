@@ -12,10 +12,10 @@ personas:
 - P2
 route: /projects/{id}/business-case
 source_verified_on: '2026-11-19'
-verified_on: '2026-12-21'
+verified_on: '2026-12-22'
 verified_build: dev-7748
 translated_from_build: dev-7748
-translated_from_hash: 397d2b8fdf5e3c2563b476aaa63b8254d209bb0d80f7976f3a13f650fa4ed922
+translated_from_hash: 0f4dbed1c2b058e0f7a25b5ed492569da4a4226969807febda1f29b2bd541d52
 translator: claude-sonnet-5-5 (AI draft)
 review_status: draft
 ---
@@ -23,9 +23,9 @@ review_status: draft
 
 **Purpose:** See whether the business pays off ("Will it make money?") through net present value (NPV) and internal rate of return (IRR) by scenario, set the discount rate (WACC), and have a person record which business case is adopted.
 
-**Who and when:** Analysts produce the numbers, and the project lead records the adoption and the decision. This stage follows the `Pre-FS` gate (Green Field) or the `Target selection` gate (Brown Field), and the next gate is `FS` (feasibility analysis).
+**Who and when:** Analysts produce the numbers, and the project lead records the adoption and the decision. This stage follows the `Pre-FS` gate (Green Field) or the `Target Screening` gate (Brown Field), and the next gate is `FS` (feasibility analysis).
 
-**Prerequisites:** ① Previous stage and gate: for Green Field it is `Pre-FS`, and for Brown Field it is `Target selection`. ② Required permissions: numbers and analysis are for analysts; adoption and recording the gate decision are done by a person (the project lead). ③ What to have ready: a deal promoted to a Project (from S8 on it is a "Project"). For Brown Field, the targets on the Final Candidate List are what gets analyzed.
+**Prerequisites:** ① Previous stage and gate: for Green Field it is `Pre-FS`, and for Brown Field it is `Target Screening`. ② Required permissions: numbers and analysis are for analysts; adoption and recording the gate decision are done by a person (the project lead). ③ What to have ready: a deal promoted to a Project (from S8 on it is a "Project"). For Brown Field, the targets on the Final Candidate List are what gets analyzed.
 
 > [!NOTE]
 > **Track:** The screens and gates are the same, but the analysis subject differs. Green Field has one subject (a single scope). Brown Field analyzes each target on the short list, and then a person picks one. For the track-specific procedures, see [Green Field S8 business feasibility analysis](41-greenfield-s8-feasibility-analysis.md) and [Brown Field S8 business feasibility analysis](52-brownfield-s8-feasibility-analysis.md).

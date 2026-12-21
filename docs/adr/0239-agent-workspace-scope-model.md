@@ -1,6 +1,6 @@
 # ADR-0239: Agent workspace scope model and full-domain `/agents`
 
-**Status**: Proposed (2026-12-21, implemented in working tree pending owner acceptance and automation-engineer verification)
+**Status**: Proposed (2026-12-21, implemented; automation-engineer verification via Claude Code Sonnet 5.5 effort=medium read-only returned APPROVE; owner-requested merge 2026-12-22)
 **Date**: 2026-12-21
 **Design of record**: `docs/designs/2026-12-21-agents-full-domain-workspace-design.md`
 **Related**: ADR-0128 (runtime PM agent), ADR-0183 (runtime PM gateway catalog / flow console), ADR-0146 (admin role / business content separation), ADR-0040 (MNPI), ADR-0038 (project need-to-know), ADR-0230 (LLM output locale), ADR-0184 (UI i18n catalog)

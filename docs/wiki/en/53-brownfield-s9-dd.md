@@ -34,7 +34,7 @@ review_status: draft
 
 ## Why this stage
 
-S9 is the stage that takes the target a person selected in S8 and confirms with a checklist "Is it true? What are the risks?" Because target selection fixes the `DD target` as the gate basis, the verdicts in this stage work like a health checkup that reveals the substance of the selected target. The checklist scope splits by `Route`, and `M&A` adds six mandatory verifications. Analysts record verdicts and findings, while waiver approvals and the `dd` gate decision are recorded by a person. The verdicts and findings you leave here flow straight into S10's Investment Vehicle and financing structure and into the `DD summary` of the S11 IC materials.
+S9 is the stage that takes the target a person selected in S8 and confirms with a checklist "Is it true? What are the risks?" Because target selection fixes the `DD target` as the gate basis, the verdicts in this stage work like a health checkup that reveals the substance of the selected target. The checklist scope splits by `Route`, and `M&A` adds six mandatory verifications. Analysts record verdicts and findings, while waiver approvals and the `dd` gate decision are recorded by a person. The verdicts and findings you leave here flow straight into S10's Investing entity and financing structure and into the `DD summary` of the S11 IC materials.
 
 ![S9 due-diligence workspace, full screen](images/s9-bf-01-validators.png)
 *Caption: `9 Due diligence & validation` in a demo Brown Field project. At the top is the `DD target`; in the middle are the tab row (`Commercial DD` to `M&A special topics`) and the verdict table; below are `Industry-tailored proposals`, `Findings`, `WAIVER management`, and the gate `Decision-making`. The open tab in this capture is `Commercial DD`.*
@@ -140,6 +140,6 @@ In `9 Due diligence & validation` of the demo Brown Field project, find and read
 - The checklist scope follows the `Route` you chose in S4, and the required scope is only the target selected in S8.
 - `M&A` requires recording all six mandatory verifications (antitrust, customer retention, incentive, HR integration, regional labor, certification transferability), and there is no waiver path.
 - Item badges (`Draft AI Status` and so on) are reference markers and don't block the gate.
-- DD results go into S10's Investment Vehicle and financing structure and into the S11 `DD summary`.
+- DD results go into S10's Investing entity and financing structure and into the S11 `DD summary`.
 
 Previous: [52-brownfield-s8-feasibility-analysis](52-brownfield-s8-feasibility-analysis.md) | Next: [54-brownfield-s10-deal-structure](54-brownfield-s10-deal-structure.md)

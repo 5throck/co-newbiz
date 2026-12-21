@@ -53,7 +53,7 @@ review_status: draft
 
 1. **Symptom:** Yesterday S9 was complete, but today `Judged · 0 required items unmet` has disappeared and the number of unjudged items has grown.
 2. **Cause:** When the due-diligence scope changes (target change, adding optional items, changing the scope-effective date basis), items that newly enter the scope are in an unjudged state. Judgements you already entered are not erased. For a project whose `DD` gate decision is already recorded, the scope at that time is fixed.
-3. **What to do:** In the S9 area tabs, narrow `View` to `Only judgement-pending` and judge the new items. Handle items you do not need as **Not applicable** or **Waiver request / link**. The screens where a person sets the scope are [53-brownfield-s9-dd](53-brownfield-s9-dd.md) and [42-greenfield-s9-dd](42-greenfield-s9-dd.md).
+3. **What to do:** In the S9 area tabs, narrow `View` to `Only judgement-pending` and judge the new items. Handle items you do not need as **Not applicable** or **Waiver request and link**. The screens where a person sets the scope are [53-brownfield-s9-dd](53-brownfield-s9-dd.md) and [42-greenfield-s9-dd](42-greenfield-s9-dd.md).
 
 ### I cannot complete a step (task)
 

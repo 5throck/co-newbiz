@@ -9,10 +9,10 @@ personas:
 - P2
 - P1
 source_verified_on: '2026-10-13'
-verified_on: '2026-12-21'
+verified_on: '2026-12-22'
 verified_build: dev-7748
 translated_from_build: dev-7748
-translated_from_hash: a8eb978390b322f5da79bec36c3e8efb4a7feee6192cde4f628628caa12285a5
+translated_from_hash: 8485dfc2ca7d09e115b17bd307255d65a4a012e94bc38f304933313115a9c9a9
 translator: claude-sonnet-5-5 (AI draft)
 review_status: draft
 ---
