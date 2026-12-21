@@ -164,8 +164,7 @@ function CocView() {
                                 await api.post(`/api/projects/${encodeURIComponent(id)}/dd/findings`, {
                                   category: COC_CATEGORY,
                                   description: t("pushFindingDescription", {
-                                    direction:
-                                      r.direction === "customer" ? t("dirCustomer") : t("dirSupplier"),
+                                    direction: r.direction === "customer" ? t("dirCustomer") : t("dirSupplier"),
                                     counterparty: r.counterparty,
                                     clause: r.coc_clause_present ? t("clausePresent") : t("clauseAbsent"),
                                     concentration:

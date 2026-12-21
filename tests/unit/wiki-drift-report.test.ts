@@ -96,8 +96,7 @@ describe("buildWikiDriftReport", () => {
   test("a legacy filename alias in counterpart still matches the master page and can be stale", () => {
     const { root, cleanup } = makeFixture();
     try {
-      const koRaw =
-        "---\nid: 01-start\nlang: ko\ndoc_type: tutorial\nverified_on: 2026-11-19\n---\n# 시작\n\n본문\n";
+      const koRaw = "---\nid: 01-start\nlang: ko\ndoc_type: tutorial\nverified_on: 2026-11-19\n---\n# 시작\n\n본문\n";
       writeFileSync(join(root, "ko", "01-시작.md"), koRaw);
       writeFileSync(
         join(root, "en", "01-start.md"),

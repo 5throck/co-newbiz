@@ -71,11 +71,7 @@ export interface FlowEntry {
 }
 
 export type NextActionType =
-  | "record_artifact"
-  | "request_gate_decision"
-  | "advance_stage"
-  | "resolve_hold"
-  | "await_countersign";
+  "record_artifact" | "request_gate_decision" | "advance_stage" | "resolve_hold" | "await_countersign";
 export type NextActionReason =
   | { type: "artifact_missing"; stageId: string; stageName: string; done: number; total: number }
   | { type: "gate_pending"; gate: string; gateLabel: string; stageId: string }
@@ -360,10 +356,7 @@ export function buildDealOverview(
   };
   const synergyConfirmed = !!opp.synergy_score_confirmed_at;
   // i18n (T3-6): track fact text is a " · "-joined key string; the page resolves it with resolveLabelTokens.
-  const trackShown = displayOrNotRecorded(
-    proc.track ? trackKeysText(proc.track, proc.subTrack ?? null) : null,
-    locale,
-  );
+  const trackShown = displayOrNotRecorded(proc.track ? trackKeysText(proc.track, proc.subTrack ?? null) : null, locale);
   const trackFromStage = pendingBefore("S4");
   const facts: KeyFact[] = [
     scoreFact("attractiveness", opp.attractiveness_score, "S2", null),
@@ -432,7 +425,9 @@ export function buildDealOverview(
       stage: meta ? { id: meta.id, name: metaName ?? meta.name } : null,
       terminated: !!proc.terminated,
     },
-    currentStage: meta ? { id: meta.id, name: metaName ?? meta.name, objective: metaObjective ?? meta.objective } : null,
+    currentStage: meta
+      ? { id: meta.id, name: metaName ?? meta.name, objective: metaObjective ?? meta.objective }
+      : null,
     flow: {
       previous: flowEntry(proc, prevId, locale),
       current: meta ? (metaName ?? meta.name) : null,

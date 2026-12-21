@@ -254,7 +254,9 @@ describe("process flow spec integrity (ADR-0074)", () => {
     expect(specStages.length).toBe(12);
     for (const st of specStages) {
       const row = src.match(
-        new RegExp(`id: "${st.id}",\\s*sequence: [0-9]+,?\\s*name: catalogText\\("ko", "payload\\.stage_names\\.${st.id}"\\)`),
+        new RegExp(
+          `id: "${st.id}",\\s*sequence: [0-9]+,?\\s*name: catalogText\\("ko", "payload\\.stage_names\\.${st.id}"\\)`,
+        ),
       );
       expect(row).not.toBeNull();
       expect(catalogText("ko", `payload.stage_names.${st.id}`)).toBe(st.name);
