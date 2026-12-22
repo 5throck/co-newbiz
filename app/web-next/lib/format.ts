@@ -219,7 +219,7 @@ export function formatDateTimeHm(
   });
   // Bun 1.5 on Linux renders the ko pattern with "/" date separators; assemble
   // the documented Korean form from formatToParts so every runtime matches it.
-  if (loc === "ko") {
+  if (intlTag(loc).toLowerCase().startsWith("ko")) {
     const part = (type: Intl.DateTimeFormatPartTypes) => fmt.formatToParts(d).find((p) => p.type === type)?.value ?? "";
     return `${part("year")}. ${part("month")}. ${part("day")}. ${part("hour")}:${part("minute")}`;
   }
