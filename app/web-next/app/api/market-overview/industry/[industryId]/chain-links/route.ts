@@ -10,6 +10,7 @@
 // 'user_added'(직접 등록)이며, 호출자가 approved_proposal:true를 보내면
 // (LLM 제안을 사람이 승인) 'approved'로 기록한다.
 import { matchChainCandidates, relationForIndustry } from "../../../../../../lib/value-chain-proposals.ts";
+import chainLinkData from "./chain-links.data.json";
 import { getDb } from "../../../../../../../../db/client.ts";
 import { appendAudit } from "../../../../../../../../db/lib/access-control.ts";
 import { ulid } from "../../../../../../../../db/lib/ulid.ts";
@@ -19,20 +20,10 @@ import { route } from "../../../../../../lib/route.ts";
 import { classifyStoredVersionGrounding } from "../../../../../../lib/s1-grounding.ts";
 
 type Relation = "전방" | "전전방" | "후방" | "후후방";
-const RELATION_TO_HOP_DISTANCE: Record<Relation, 1 | 2> = {
-  전방: 1,
-  전전방: 2,
-  후방: 1,
-  후후방: 2,
-};
-// 전방/전전방 = 수요처(하류), 후방/후후방 = 공급처(상류) — 기존 direction
-// 컬럼과의 하위 호환을 위해 서버가 파생한다.
-const RELATION_TO_DIRECTION: Record<Relation, "downstream" | "upstream"> = {
-  전방: "downstream",
-  전전방: "downstream",
-  후방: "upstream",
-  후후방: "upstream",
-};
+const RELATION_TO_HOP_DISTANCE = chainLinkData.relationToHopDistance as Record<Relation, 1 | 2>;
+// Forward/double-forward = demand side (downstream), backward/double-backward = supply side (upstream) —
+// derived by the server for compatibility with the existing direction column.
+const RELATION_TO_DIRECTION = chainLinkData.relationToDirection as Record<Relation, "downstream" | "upstream">;
 
 export const POST = route(async (request: Request, { params }: { params: Promise<{ industryId: string }> }) => {
   const auth = authenticate(request);

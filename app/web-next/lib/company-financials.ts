@@ -5,6 +5,7 @@
 //
 // Never throws: missing accounts are reported in missingAccounts, and every
 // derived value is null when its inputs are incomplete rather than guessed.
+import companyFinancialsData from "./company-financials.data.json";
 import type { DartFinancials } from "./dart-client.ts";
 import { isRatioEligible, listEligibleStatementFacts, type StatementFactInput } from "./financial-statement-facts.ts";
 import type { FinancialSourceReasonCode } from "./financial-source-reason-codes.ts";
@@ -44,19 +45,7 @@ export interface FinancialAnalysis {
 }
 
 /** Korean DART account names → canonical series keys (first match wins). */
-const ALIASES: Array<{ key: FinancialSeries["key"]; names: string[] }> = [
-  {
-    key: "revenue",
-    names: ["매출액", "영업수익", "수익(매출액)", "매출채권 및 미수금 제외 영업수익"],
-  },
-  { key: "operatingProfit", names: ["영업이익", "영업이익(손실)"] },
-  {
-    key: "netIncome",
-    names: ["당기순이익", "당기순이익(손실)", "반기순이익", "분기순이익", "지배기업 소유주지분 순이익"],
-  },
-  { key: "totalEquity", names: ["자본총계", "지배기업 소유주지분 자본"] },
-  { key: "totalDebt", names: ["부채총계"] },
-];
+const ALIASES = companyFinancialsData.aliases as Array<{ key: FinancialSeries["key"]; names: string[] }>;
 
 const r4 = (v: number): number => Math.round(v * 10000) / 10000;
 
@@ -76,15 +65,15 @@ export function deriveFinancialAnalysis(dart: DartFinancials, locale = "ko"): Fi
     return out;
   }
   const items = dart.items as Array<{ name: string; value: number; unit?: string; year?: string }>;
-  // unit normalization — DART filings report in 원(KRW)·백만원·억원 등 제각각;
-  // 모두 억원으로 통일한다. Ratios are unit-invariant but YoY/차트 표기는 아니다.
+  // unit normalization — DART filings report in KRW / million KRW / 100M KRW; normalize all to 100M KRW.
+  // Ratios are unit-invariant but YoY/chart labels are not.
   const units = [...new Set(items.map((i) => i.unit ?? "").filter(Boolean))];
-  const to억원 = (v: number, unit?: string): number => {
+  const toEok = (v: number, unit?: string): number => {
     if (!unit) return v; // 단위 미기재 — 과거 계약상 억원 가정
     const u = unit.toUpperCase();
-    if (u === "KRW" || u === "원") return v / 1e8; // 원 → 억원
-    if (u.includes("백만")) return v / 100; // 백만원 → 억원
-    return v; // 억원 (기본)
+    if (u === "KRW" || u === "원") return v / 1e8; // KRW -> 100M KRW
+    if (u.includes("백만")) return v / 100; // million KRW -> 100M KRW
+    return v; // 100M KRW (default)
   };
   if (units.length > 1) out.notes.push(cf(locale, "note.mixedUnits", { units: units.join(", ") }));
   else if (units[0]?.toUpperCase() === "KRW") out.notes.push(cf(locale, "note.krwConverted"));
@@ -111,7 +100,7 @@ export function deriveFinancialAnalysis(dart: DartFinancials, locale = "ko"): Fi
     const byYear = new Map<string, number>();
     for (const it of matched) {
       const y = it.year ?? years[years.length - 1];
-      if (!byYear.has(y)) byYear.set(y, to억원(it.value, it.unit));
+      if (!byYear.has(y)) byYear.set(y, toEok(it.value, it.unit));
     }
     out.series.push({
       key: alias.key,

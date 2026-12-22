@@ -8,6 +8,7 @@
 //   6. 결정론 합성 — 재무 비율·추세, S1 매트릭스 산업 연계, 섹션별 신뢰도,
 //      검증 원장, RAG 상한 (LLM 없음 — ADR-0093)
 //   7. company_profile_version에 버전 누적 (append-only, ADR-0005 패턴)
+import companyProfilePipelineData from "./company-profile-pipeline.data.json";
 import type { getDb } from "../../../db/client.ts";
 import {
   resolveCorpCode,
@@ -661,11 +662,13 @@ export async function runCompanyProfilePipeline(
   if (isWebResearchConfigured()) {
     const detailed = await researchSourcesDetailed(
       [
-        `${company} 애널리스트 리포트 리서치`,
-        `${company} analyst report competitive position`,
-        ...(subject.groupName ? [`${subject.groupName} 그룹 산업 동향`] : []),
-        `${company} 사업 부문 경쟁력 실적`,
-        `${company} 경쟁사 비교 주요 경쟁자`,
+        companyProfilePipelineData.queries.analyst.replace("{company}", company),
+        companyProfilePipelineData.queries.competitivePosition.replace("{company}", company),
+        ...(subject.groupName
+          ? [companyProfilePipelineData.queries.groupTrend.replace("{group}", subject.groupName)]
+          : []),
+        companyProfilePipelineData.queries.segmentPerformance.replace("{company}", company),
+        companyProfilePipelineData.queries.competitorComparison.replace("{company}", company),
       ],
       12,
       {
@@ -1053,7 +1056,7 @@ export async function runCompanyProfilePipeline(
   // Predicate results extracted once — the same call guards and feeds each ledger
   // entry, so there is no double evaluation and no non-null assertion.
   const businessCitation = userCitationEvidence(render(businessAssessment), evidence, outputLocale);
-  const positioningClaim = crossCheck?.claims.find((cl) => cl.claim.startsWith("경쟁 포지셔닝:"));
+  const positioningClaim = crossCheck?.claims.find((cl) => cl.claim.startsWith(companyProfilePipelineData.claimPositioningPrefix));
   const noReason = stageText(outputLocale, "s3", "company_profile.reason.none");
   const verificationLedger: CompanyProfilePayload["verificationLedger"] = [
     dart.found
@@ -1142,7 +1145,7 @@ export async function runCompanyProfilePipeline(
     // 경쟁 주장 대조 — 단계 5 판정을 원장으로 (상충도 판단필요로: 자동 판정 없음, ADR-0093)
     ...(competitive && !competitive.degraded
       ? competitive.competitors.map((c) => {
-          const verdict = crossCheck?.claims.find((cl) => cl.claim.startsWith(`경쟁사 ${c.name}:`));
+          const verdict = crossCheck?.claims.find((cl) => cl.claim.startsWith(`${companyProfilePipelineData.claimCompetitorPrefix}${c.name}:`));
           return {
             item: cp("ledger.item_competitor", { name: c.name }),
             status: mapVerdictToLedger(verdict?.verdict),

@@ -78,18 +78,11 @@ export const REGION_PRIOR_ANCHOR_YEAR = 2026;
 /** Substantive-reason floor (design §5.4) — a deterministic anti-fabrication rule,
  *  not a quality review: length, placeholder stoplist, and magnitude/direction. */
 export const REGION_PRIOR_MIN_REASON_CHARS = 12;
-export const REGION_PRIOR_REASON_STOPLIST: ReadonlyArray<string> = [
-  "llm 추정",
-  "산업 지식",
-  "추정",
-  "없음",
-  "—",
-  "n/a",
-  "근거 없음",
-];
-const DIRECTION_MARKERS = ["상향", "하향", "축소", "확대", "증가", "감소", "낮", "높", "over", "under"];
+export const REGION_PRIOR_REASON_STOPLIST: ReadonlyArray<string> = regionPriorData.reasonStoplist;
+const DIRECTION_MARKERS = regionPriorData.directionMarkers;
 
 // ── Axes ─────────────────────────────────────────────────────────────────────
+import regionPriorData from "./region-prior.data.json";
 import { LEGACY_REGION_CODES, REGION_LABELS_EN, REGION_LABELS_KO } from "./region-taxonomy.ts";
 
 /** The six region codes (legacy default axis, in display order). Derived from
