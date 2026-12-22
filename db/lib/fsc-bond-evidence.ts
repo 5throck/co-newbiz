@@ -21,28 +21,13 @@
  * clprPrc, clprBnfRt, trqu). Amounts are full KRW strings. Single-item and empty results are not arrays (handled).
  */
 
+import fscBondData from "./fsc-bond-evidence.data.json";
+
 export const FSC_BASIC_ENDPOINT = "apis.data.go.kr/1160100/GetBondIssuInfoService_V2/getBondBasiInfo_V2";
 export const FSC_PRICE_ENDPOINT = "apis.data.go.kr/1160100/GetBondSecuritiesInfoService_V2/getBondPriceInfo_V2";
 
 /** Source attribution and licence notice the panel and the docs carry (공공누리 type 2 and type 4). */
-export const FSC_ATTRIBUTION = {
-  basic: {
-    dataset: "금융위원회_채권기본정보",
-    dataset_id: "15059592",
-    provider: "금융위원회 (한국예탁결제원)",
-    license: "공공누리 제2유형",
-    terms: "attribution_required_no_commercial_use",
-    url: "https://www.data.go.kr/data/15059592/openapi.do",
-  },
-  price: {
-    dataset: "금융위원회_채권시세정보",
-    dataset_id: "15094784",
-    provider: "금융위원회 (한국거래소)",
-    license: "공공누리 제4유형",
-    terms: "attribution_required_no_commercial_use_no_modification",
-    url: "https://www.data.go.kr/data/15094784/openapi.do",
-  },
-} as const;
+export const FSC_ATTRIBUTION = fscBondData.attribution;
 
 /** How many of the issuer's outstanding bonds get a price lookup (largest balance first) and how long a price may be old. */
 export const FSC_PRICE_LOOKUP_MAX = 5;
