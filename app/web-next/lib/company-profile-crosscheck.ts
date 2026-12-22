@@ -188,13 +188,18 @@ export async function crossCheckCompetitive(
   let researchByCompetitor: Array<{ name: string; sources: WebSource[] }> = [];
   if (isWebResearchConfigured() && competitorNames.length > 0) {
     const lists = await Promise.all(
-      competitorNames.map((name) => tavilySearch(`${input.company} ${name} ${crosscheckData.competitorRelationQuery}`, { maxResults: 3 })),
+      competitorNames.map((name) =>
+        tavilySearch(`${input.company} ${name} ${crosscheckData.competitorRelationQuery}`, { maxResults: 3 }),
+      ),
     );
     researchByCompetitor = competitorNames.map((name, i) => ({ name, sources: lists[i] }));
   }
   const researchContext = researchByCompetitor
     .flatMap((r, ri) =>
-      r.sources.map((s, si) => `[R${ri + 1}-${si + 1}] (${r.name} ${crosscheckData.relatedLabel}) ${s.title} (${s.url})\n${s.snippet}`),
+      r.sources.map(
+        (s, si) =>
+          `[R${ri + 1}-${si + 1}] (${r.name} ${crosscheckData.relatedLabel}) ${s.title} (${s.url})\n${s.snippet}`,
+      ),
     )
     .join("\n\n");
 

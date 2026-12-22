@@ -174,9 +174,8 @@ export interface NormalizedMarketSizeFailure {
 
 export type NormalizeMarketSizeResult = NormalizedMarketSize | NormalizedMarketSizeFailure;
 
-const CURRENCY_TOKEN_ALIASES: ReadonlyArray<[string, string]> = sourceExtractData.currencyTokenAliases as unknown as ReadonlyArray<
-  [string, string]
->;
+const CURRENCY_TOKEN_ALIASES: ReadonlyArray<[string, string]> =
+  sourceExtractData.currencyTokenAliases as unknown as ReadonlyArray<[string, string]>;
 
 const MAGNITUDE_TOKENS: ReadonlyArray<[string, "b" | "m" | "k" | "eok"]> =
   sourceExtractData.magnitudeTokens as unknown as ReadonlyArray<[string, "b" | "m" | "k" | "eok"]>;

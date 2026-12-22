@@ -532,10 +532,10 @@ const MANUAL_PERIODS: readonly string[] = ["monthly", "quarterly", "yearly", "lu
 
 // Cadence aliases seen in stored/LLM/legacy lines (Korean and English variants). Anything not
 // listed stays unset (needs a human pick) rather than being guessed.
-const PERIOD_ALIASES: Record<string, NonNullable<ManualCostLine["period"]>> = capabilityCostData.periodAliases as Record<
+const PERIOD_ALIASES: Record<
   string,
   NonNullable<ManualCostLine["period"]>
->;
+> = capabilityCostData.periodAliases as Record<string, NonNullable<ManualCostLine["period"]>>;
 /** Canonical cadence for any stored variant ("월", "Monthly", "month", ...); undefined when unknown. */
 export function normalizePeriod(v: unknown): ManualCostLine["period"] {
   if (typeof v !== "string") return undefined;
