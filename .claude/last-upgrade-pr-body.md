@@ -4,17 +4,16 @@ Auto-composed from `.claude/last-upgrade-delivery.json` at delivery time — thi
 
 - Variant: co-newbiz
 - Template: 0.35.1 → 0.35.1
-- Delivered: 6 file(s) at 2026-12-22T01:53:53.186Z
+- Delivered: 6 file(s) at 2026-12-22T08:27:38.005Z
 
 ### Delivery footprint
 
-- scripts/ — 4 file(s)
-- docs/ — 1 file(s)
-- (root) — 1 file(s)
+- (root) — 3 file(s)
+- docs/ — 3 file(s)
 
 ### Decisions
 
-- INFO: 207 / WARN: 122 / ERROR: 3
+- INFO: 216 / WARN: 128 / ERROR: 3
 
 **Unresolved ERROR dispositions** (CONFLICT/TOMBSTONED: delivery skipped, project copy preserved; BEHAVIOR_REGRESSION: delivered, new sibling-test failure):
 - `.github/workflows/ci.yml` (MERGE) — delivery would lower the LOCAL-PATCH marker count 1 → 0 (1 marker(s) lost) — MARKER_LOSS: write SKIPPED, project copy preserved (re-run with --disposition adopt-template[=glob] only once the template carries the patch hunk); lost LOCAL-PATCH ids: U-20261211-001
