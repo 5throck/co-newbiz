@@ -6,7 +6,7 @@ Usage:
     python render_hwpx.py <input.md> <output.hwpx> [--glossary <dir>] [--locale <code>]
 
 Builds on the proven pattern from Projects/co-consult/python/generate_hwpx.py
-(HwpxDocument / add_heading / add_table / set_cell_text / save_to_path, then
+(HwpxDocument / add_heading / add_table / set_cell_text / save, then
 OWPML schema validation via hwpx.tools.validator) but consumes the shared
 AST like the docx/pdf renderers, so all three formats share one layout
 structure. Inline bold/italic markers are stripped — HWPX paragraphs are
@@ -57,7 +57,7 @@ def render(doc_ast: Document, out_path: Path, font_family: str = "") -> dict:
                     table.set_cell_text(row_offset, col, text)
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    doc.save_to_path(str(out_path))
+    doc.save(str(out_path))
     return doc_ast.counts()
 
 
