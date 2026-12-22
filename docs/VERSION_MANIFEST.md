@@ -263,7 +263,7 @@
 | design-lint.ts | 2.6.1 | scripts/design-lint.ts | fs, path |
 | detect-backport.ts | 1.0.1 | scripts/detect-backport.ts | child_process, crypto, fs, path |
 | deterministic.ts | 1.1.0 | scripts/eval/deterministic.ts | fs, path |
-| dev-sync.ts | 1.67.5 | scripts/dev-sync.ts | bun, crypto, fs, path |
+| dev-sync.ts | 1.67.6 | scripts/dev-sync.ts | bun, crypto, fs, path |
 | dispatch-parallel.ts | 1.1.2 | scripts/dispatch-parallel.ts | N/A |
 | dispatch-serial.ts | 1.2.0 | scripts/dispatch-serial.ts | fs, path, url |
 | dispatch.ts | 1.2.0 | scripts/dispatch.ts | fs, path |
@@ -295,7 +295,7 @@
 | generate-raci.ts | 1.2.1 | scripts/generate-raci.ts | fs, js-yaml, path |
 | generate-review-matrix.ts | 1.0.0 | scripts/co-newbiz/generate-review-matrix.ts | fs, js-yaml |
 | generate-skill-graph.ts | 2.3.2 | scripts/generate-skill-graph.ts | child_process, fs, path, url |
-| generate-skill-lifecycle-records.ts | 1.5.1 | scripts/generate-skill-lifecycle-records.ts | fs, js-yaml, path, url |
+| generate-skill-lifecycle-records.ts | 1.5.2 | scripts/generate-skill-lifecycle-records.ts | fs, js-yaml, path, url |
 | generate-spec-activities.ts | 1.3.0 | scripts/co-newbiz/generate-spec-activities.ts | fs, js-yaml |
 | generate-version-manifest.ts | 1.16.0 | scripts/generate-version-manifest.ts | bun, child_process, fs, module, path |
 | glossary-lint.ts | 1.1.1 | scripts/co-newbiz/glossary-lint.ts | fs, js-yaml, path |
@@ -397,7 +397,7 @@
 | shadow-compare.ts | 1.0.0 | scripts/co-newbiz/shadow-compare.ts | N/A |
 | simulate.ts | 1.0.0 | scripts/co-newbiz/simulate.ts | child_process, fs, path |
 | skill-lifecycle-audit.ts | 1.16.0 | scripts/skill-lifecycle-audit.ts | fs, path, process |
-| skill-session-review.ts | 1.5.1 | scripts/skill-session-review.ts | bun, fs, path |
+| skill-session-review.ts | 1.5.2 | scripts/skill-session-review.ts | bun, fs, path |
 | source-adapters.ts | 1.6.0 | scripts/co-newbiz/source-adapters.ts | bun:sqlite |
 | spec-register.ts | 1.7.0 | scripts/spec-register.ts | fs, path |
 | staleness-report.ts | 1.0.0 | scripts/co-newbiz/staleness-report.ts | util |
