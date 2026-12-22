@@ -14,7 +14,7 @@ verified_build: dev-7748
 translated_from_build: dev-7748
 translated_from_hash: c4e8336e7c256ed2ef4339b10a31d498f745b911f56dced6cc2b569f33cf2161
 translator: claude-sonnet-5-5 (AI draft)
-review_status: draft
+review_status: reviewed
 ---
 # ブラウンフィールドの道筋(既存企業・資産と組み合わせる)
 
@@ -172,9 +172,9 @@ S6–S7 画面の入力・出力チップと完了基準の行には、`Long Lis
 
 ## 要点
 
-- ブラウンフィールドは S5 を飛ばし、S6 で対象を探して人の `Pre-FS` GO で閉じた後、S7 で絞り込み、S8 で人が対象を選ぶ。
-- S4 で `トラック` とともに `ルート` を必ず選ぶ。ブラウンフィールドは M&A と同義ではない。
-- `M&A` だけが基準のデューデリジェンス範囲をそのまま使い、M&A 必須検証 6 項目には免除の経路がない。
-- 参入方式の決定、対象選定、ゲート、2 つの投資委員会の決定、PMIキックオフは人だけが記録する。
+- ブラウンフィールドは S5 を飛ばし、S6 で対象を探して人の `Pre-FS` GO で閉じた後、S7 で絞り込み、S8 で人が対象を選びます。
+- S4 で `トラック` とともに `ルート` を必ず選びます。ブラウンフィールドは M&A と同義ではありません。
+- `M&A` だけが基準のデューデリジェンス範囲をそのまま使い、M&A 必須検証 6 項目には免除の経路がありません。
+- 参入方式の決定、対象選定、ゲート、2 つの投資委員会の決定、PMIキックオフは人だけが記録します。
 
 前へ: [23-common-s4-entry-route-decision](23-common-s4-entry-route-decision.md) | 次へ: [50-brownfield-s6-target-sourcing](50-brownfield-s6-target-sourcing.md)

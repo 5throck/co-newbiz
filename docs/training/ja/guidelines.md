@@ -3,7 +3,7 @@ title: "講師ガイドライン — トレーニング用デモシナリオの�
 lang: ja
 doc_type: training-guidelines
 updated: "2026-12-20"
-review_status: draft
+review_status: reviewed
 ---
 
 # 講師ガイドライン — トレーニング用デモシナリオの進行

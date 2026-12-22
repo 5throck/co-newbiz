@@ -9,7 +9,7 @@ verified_build: dev-7748
 translated_from_build: dev-7748
 translated_from_hash: 7b1af8c4931f8534a8937f987a6d1adefea0c737c6b5bf667c179c99ab29b4e0
 translator: claude-sonnet-5-5 (AI draft)
-review_status: draft
+review_status: reviewed
 ---
 # New business review user guide
 

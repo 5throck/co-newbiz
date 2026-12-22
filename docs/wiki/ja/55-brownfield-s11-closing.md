@@ -16,7 +16,7 @@ verified_build: dev-7748
 translated_from_build: dev-7748
 translated_from_hash: 3f3cfce961b6929dd429691273a8efdb36db89e1366d9f561212ebee6703c389
 translator: claude-sonnet-5-5 (AI draft)
-review_status: draft
+review_status: reviewed
 ---
 # 投資委員会資料を読み、法人投資委員会の決定を記録する
 

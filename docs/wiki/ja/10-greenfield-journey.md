@@ -14,7 +14,7 @@ verified_build: dev-7748
 translated_from_build: dev-7748
 translated_from_hash: 8485dfc2ca7d09e115b17bd307255d65a4a012e94bc38f304933313115a9c9a9
 translator: claude-sonnet-5-5 (AI draft)
-review_status: draft
+review_status: reviewed
 ---
 # グリーンフィールドの流れ(グリーンフィールド進出)
 

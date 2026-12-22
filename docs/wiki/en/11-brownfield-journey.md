@@ -14,7 +14,7 @@ verified_build: dev-7748
 translated_from_build: dev-7748
 translated_from_hash: c4e8336e7c256ed2ef4339b10a31d498f745b911f56dced6cc2b569f33cf2161
 translator: claude-sonnet-5-5 (AI draft)
-review_status: draft
+review_status: reviewed
 ---
 # Brown Field journey (combine with an existing company or assets)
 
@@ -95,7 +95,7 @@ review_status: draft
 | S7 Target selection | Yes | Opens after S6 ends with a `Pre-FS` GO. Finish candidate screening to build the Final Candidate List, then record the entry-form assessment and the `Target Screening` gate | [51-brownfield-s7-target-selection](51-brownfield-s7-target-selection.md) |
 | S8 Business case analysis | Yes | Compare the business case of each target in the candidate set, and a person selects the target | [52-brownfield-s8-feasibility-analysis](52-brownfield-s8-feasibility-analysis.md) |
 | S9 Due diligence and verification | Yes | A checklist matched to the deal form, plus the six mandatory M&A verifications | [53-brownfield-s9-dd](53-brownfield-s9-dd.md) |
-| S10 Investment structure design | Yes | Investment Vehicle, `Debt & borrowing`, joint venture terms | [54-brownfield-s10-deal-structure](54-brownfield-s10-deal-structure.md) |
+| S10 Investment structure design | Yes | Investing entity, `Debt & borrowing`, joint venture terms | [54-brownfield-s10-deal-structure](54-brownfield-s10-deal-structure.md) |
 | S11 Investment review and execution | Yes | Entity Investment Committee → Group Investment Committee, kickoff | [55-brownfield-s11-closing](55-brownfield-s11-closing.md) |
 | S12 Post-investment management | Yes | Integration (PMI) and portfolio review | [56-brownfield-s12-integration-pmi](56-brownfield-s12-integration-pmi.md) |
 

@@ -17,7 +17,7 @@ verified_build: dev-7748
 translated_from_build: dev-7748
 translated_from_hash: c5ffc03b8f67ff88e8f7749c00b78c030332b7e06eca04c26f04dcdb6c0034ff
 translator: claude-sonnet-5-5 (AI draft)
-review_status: draft
+review_status: reviewed
 ---
 # 投資審査を終えて設立を実行する(S11)
 
@@ -28,7 +28,7 @@ review_status: draft
 **前提条件:** ① 直前のステージ・ゲート: S10完了。② 必要な権限: 委員会決定と実行基準線の確定はプロジェクトリード、設立実行の記録はアナリストと指定された担当者。③ 準備物: S10の設立構造と執行段階(トランシェ)の記録。
 
 > [!NOTE]
-> **グリーンフィールドのみ:** `設立実行 5 ステップ`と`新規事業の実行基準線`は、新規に設立する案件で表示されます。ブラウンフィールドでは、買収のクロージングと統合計画(PMIキックオフ)を記録します。ブラウンフィールドは [55-brownfield-s11-closing](55-brownfield-s11-closing.md) を、共通の説明は [33-common-s11-ic-and-execution](33-common-s11-ic-and-execution.md) を参照してください。
+> **グリーンフィールドのみ:** `設立実行 5 ステップ`と`新規事業実行基準線`は、新規に設立する案件で表示されます。ブラウンフィールドでは、買収のクロージングと統合計画(PMIキックオフ)を記録します。ブラウンフィールドは [55-brownfield-s11-closing](55-brownfield-s11-closing.md) を、共通の説明は [33-common-s11-ic-and-execution](33-common-s11-ic-and-execution.md) を参照してください。
 
 > [!NOTE]
 > このページの画面は練習用のデモデータです。名前、日付、ステップの状態は、お使いのデータとは異なります。

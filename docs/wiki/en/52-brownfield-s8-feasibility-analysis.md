@@ -16,7 +16,7 @@ verified_build: dev-7748
 translated_from_build: dev-7748
 translated_from_hash: 0db479f92c4bd3fb7c0a38643bd4bfc03b7af1bc3e46bef87c12d3f7a3a13685
 translator: claude-sonnet-5-5 (AI draft)
-review_status: draft
+review_status: reviewed
 ---
 # Compare business cases by target and select a target
 
@@ -34,7 +34,7 @@ review_status: draft
 
 ## Why this stage
 
-The question in S8 is "Does it make money?", but Brown Field has several targets, so comparison comes first. For each Final Candidate List candidate narrowed down in S7, you build a valuation and line them up in a single row-by-row comparison on the `Target comparison and selection` tab. It is like putting appraisals on several properties and viewing them side by side. The `★ Recommendation` chip is only a mark of what the engine recommends on a downside (p05) basis; the final choice is made by a person through a `Selection record` that leaves a rationale. This rationale is kept as a decision record because, once selection is done, S9 due diligence narrows to the selected target, and the costs and judgments after that concentrate on one target.
+The question in S8 is "Does it make money?", but Brown Field has several targets, so comparison comes first. For each Final Candidate List candidate narrowed down in S7, you build a valuation and line them up in a single row-by-row comparison on the `Target comparison and selection` tab. It is like putting appraisals on several properties and viewing them side by side. The `★ Recommendation` chip is only a mark of what the engine recommends on a downside (p05) basis; the final choice is made by a person through a `Selection record` that leaves a rationale. This rationale is kept as a decision record because, once selection is done, S9 due diligence narrows to the selected target, and the costs and judgements after that concentrate on one target.
 
 ![S8 business case analysis Overview tab](images/s8-bf-01-target-compare.png)
 *The `Overview` tab you see when you first open `8 Business case analysis` in the demo Brown Field project. The `Target comparison and selection` tab sits between `Financial feasibility` and `Decision` in the top row.*

@@ -17,7 +17,7 @@ verified_build: dev-7748
 translated_from_build: dev-7748
 translated_from_hash: a28af769050d44cbbcca2711c2cfbf6eba347f146ef53da41ffd174834cb24d3
 translator: claude-sonnet-5-5 (AI draft)
-review_status: draft
+review_status: reviewed
 ---
 # Post-investment management (S12): tracking performance after the investment
 
@@ -68,7 +68,7 @@ S12 is the final stage. It tracks "Is the business on course after the investmen
 
 The `Backtest` entry in the More menu (screen title `Forecast-vs-actual backtest`, with an `Org aggregate` chip) is a learning tool that compares the forecasts made in S8 with the S12 actuals. It counts outliers that fall outside the forecast band (±20%) and, under `Bias detection`, uses the mean and median of the signed gap to determine `Over-forecast bias`, `Under-forecast bias`, `No bias`, or `Insufficient sample`. Projects that were stopped with a learning recorded are also counted in the corpus.
 
-The `Proposal hint` suggests a `Confidence grade adjustment proposal` that lowers the data confidence grade cap when the over-forecast bias is large. The proposer and the approver must be different people (the person who made the proposal sees a notice instead of the approve and reject buttons), and an approved adjustment can only lower the confidence cap. An adjustment is a person's record, not an automatic action.
+The `Proposal hint` suggests a `Data confidence grade adjustment proposals` that lowers the data confidence grade cap when the over-forecast bias is large. The proposer and the approver must be different people (the person who made the proposal sees a notice instead of the approve and reject buttons), and an approved adjustment can only lower the confidence cap. An adjustment is a person's record, not an automatic action.
 
 | Area | What you read |
 |---|---|
@@ -91,18 +91,18 @@ The common link `Milestones` on the right (the `Project milestones` screen) is a
 
 For Green Field, S12 shows a `Variance vs execution baseline` table that checks the baseline confirmed in S11 against the quarterly scorecard (for reference only; it does not block the gate). The summary line shows the `As planned`, `Lagging`, `Ahead`, and `Insufficient evidence` counts, and a cell without evidence is not filled in but left as `Insufficient evidence`.
 
-The learning records left in transition decisions (especially from businesses that were stopped and taught something) accumulate in the organization's learning corpus. This learning appears as recent learnings in the collapsed panels below the S1 and S2 screens, and the number of stop-related learnings is also shown in the base-rate table of the entry-mode recommendation. The judgment to change a base rate belongs to a person.
+The learning records left in transition decisions (especially from businesses that were stopped and taught something) accumulate in the organization's learning corpus. This learning appears as recent learnings in the collapsed panels below the S1 and S2 screens, and the number of stop-related learnings is also shown in the base-rate table of the entry-mode recommendation. The judgement to change a base rate belongs to a person.
 
 | Flow | Content |
 |---|---|
 | `Variance vs execution baseline` table | Checks the baseline confirmed in S11 against the quarterly scorecard. For reference only; it does not block the gate |
 | Summary line | Counts of `As planned`, `Lagging`, `Ahead`, and `Insufficient evidence`. A cell without evidence is not filled in but left as `Insufficient evidence` |
-| Learning loop | Learning records from transition decisions accumulate in the learning corpus and appear in the collapsed panels below the S1 and S2 screens and in the base-rate table of the entry-mode recommendation (count of stop-related learnings). The judgment to change a base rate belongs to a person |
+| Learning loop | Learning records from transition decisions accumulate in the learning corpus and appear in the collapsed panels below the S1 and S2 screens and in the base-rate table of the entry-mode recommendation (count of stop-related learnings). The judgement to change a base rate belongs to a person |
 
 ## Check the result
 
 - Scorecard rows increase every quarter, and the history of transition decisions builds up.
-- Every decision is recorded with its rationale. Learning records accumulate in the learning corpus and appear in the collapsed panels on the S1 and S2 screens and in the base-rate table of the entry-mode recommendation. A person makes the judgment to change a base rate.
+- Every decision is recorded with its rationale. Learning records accumulate in the learning corpus and appear in the collapsed panels on the S1 and S2 screens and in the base-rate table of the entry-mode recommendation. A person makes the judgement to change a base rate.
 
 ## Common mistakes
 

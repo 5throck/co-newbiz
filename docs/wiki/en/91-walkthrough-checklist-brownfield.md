@@ -15,7 +15,7 @@ verified_build: dev-7748
 translated_from_build: dev-7748
 translated_from_hash: 32f967ea5ffa9efc20b791726a6505c3fb24a55f962e6b37c3b0dad930ff9877
 translator: claude-sonnet-5-5 (AI draft)
-review_status: draft
+review_status: reviewed
 ---
 # Walkthrough checklist: the Brown Field journey from start to finish
 

@@ -16,7 +16,7 @@ verified_build: dev-7748
 translated_from_build: dev-7748
 translated_from_hash: 3f3cfce961b6929dd429691273a8efdb36db89e1366d9f561212ebee6703c389
 translator: claude-sonnet-5-5 (AI draft)
-review_status: draft
+review_status: reviewed
 ---
 # Read the IC materials and record the Investment Committee decisions
 

@@ -3,7 +3,7 @@ title: "トレーニング用デモシナリオ — 日本語ドキュメント�
 lang: ja
 doc_type: training-index
 updated: "2026-12-20"
-review_status: draft
+review_status: reviewed
 ---
 
 # トレーニング用デモシナリオ — 日本語ドキュメント案内

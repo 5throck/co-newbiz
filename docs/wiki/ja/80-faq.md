@@ -18,7 +18,7 @@ verified_build: dev-7748
 translated_from_build: dev-7748
 translated_from_hash: 1632851083acee5dc96b802f9ffef3c6eb2dc89406e4769450078c423d5668b3
 translator: claude-sonnet-5-5 (AI draft)
-review_status: draft
+review_status: reviewed
 ---
 # よくある質問
 
@@ -43,7 +43,7 @@ review_status: draft
 グリーンフィールドは、自社の能力で新たに立ち上げて参入します(S5)。ブラウンフィールドは、既存の企業・資産と組み合わせて参入します(S6~S7)。ブラウンフィールドがそのままM&Aというわけではありません。合弁、戦略的投資などのルートを別途選びます。比較表は [Home](Home.md) にあります。
 
 **Q. ボードのカードを押したら、S1~S4ではなく事業性分析が開きます。**
-ボードのカードは、昇格したプロジェクト(S8以降)の画面に移動します。S1~S4は、カードの下の `事業機会を見る` から開きます([01 はじめに](01-getting-started.md))。
+ボードのカードは、昇格したプロジェクト(S8以降)の画面に移動します。S1~S4は、カードの下の `機会を表示` から開きます([01 はじめに](01-getting-started.md))。
 
 **Q. 同じことをする画面が2か所あります(`/market` と `/deals/{id}/s1`)。**
 案件を選ぶ画面(`/market`、`/opportunities` など)と、案件内のステージ画面は、同じことをします。案件を選んだ後は、番号バーで行き来すればよいです。

@@ -17,7 +17,7 @@ verified_build: dev-7748
 translated_from_build: dev-7748
 translated_from_hash: a28af769050d44cbbcca2711c2cfbf6eba347f146ef53da41ffd174834cb24d3
 translator: claude-sonnet-5-5 (AI draft)
-review_status: draft
+review_status: reviewed
 ---
 # 投資後管理(S12):投資後の成果を追う
 

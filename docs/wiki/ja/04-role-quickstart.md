@@ -18,7 +18,7 @@ verified_build: dev-7748
 translated_from_build: dev-7748
 translated_from_hash: 2ca08b09ede6ea269ebabb2cf25db32b64de227f78d69b2123d2a6f2031b22c0
 translator: claude-sonnet-5-5 (AI draft)
-review_status: draft
+review_status: reviewed
 ---
 # 役割別スタートページ: 自分の仕事に合った順序で読む
 

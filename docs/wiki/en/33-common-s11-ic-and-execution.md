@@ -17,7 +17,7 @@ verified_build: dev-7748
 translated_from_build: dev-7748
 translated_from_hash: 65cf19a9926bf2015dc08afeee209c8913086954fb5f9934e0c8d2cdde8fc822
 translator: claude-sonnet-5-5 (AI draft)
-review_status: draft
+review_status: reviewed
 ---
 # Investment review and execution (S11): read the IC materials and record the decision
 
@@ -80,25 +80,25 @@ In `State of this gate` in the decision box, the state of that gate at that mome
 
 | Line | What you see |
 |---|---|
-| `Stop condition` | `N triggered`, `N not evaluated`, `N not evaluable`. Open the list with `Show which` |
-| `Overall grade` | Green, amber, or red. If it was lowered because of data confidence, a `Limited to … by data confidence` line is attached |
-| `Required checks` | `M of N complete` and the `Missing checks` list |
-| `Incomplete required items` | The number of required checklist items not finished |
-| `Discount rate` | `Source verified`, `Assumed value`, `Not set` |
-| `Exception approval` | The number of valid waivers and the number `Expiring within 14 days` |
-| `Previous gate` | Whether the previous gate's decision is `valid` |
+| `Stop condition` | `N triggered`, `N not assessed`, `N cannot be evaluated`. Open the list with `Show which` |
+| `Overall grade` | Green, amber, or red. If it was lowered because of data confidence, a `Capped by data confidence at …` line is attached |
+| `Required checks` | `{done} of {total} done` and the `Missing checks` list |
+| `Open required items` | The number of required checklist items not finished |
+| `Discount rate` | `Sourced`, `Assumed`, `Not set` |
+| `Waivers` | The number of valid waivers and the number `Expiring within 14 days` |
+| `Previous gate` | Whether the previous gate's decision is `in effect` |
 | `AI recommendation` | The recommendation and confidence from the AI brief. If none, `No recommendation` |
 
-- When you choose GO, the `Items to acknowledge before recording GO (N)` list opens. The targets are triggered or unevaluated stop conditions, a red or still-missing overall grade, unfinished required items, and committee minutes not yet confirmed, and **you must write a reason for each item**. The reasons are saved with the decision. If several conditions could not be evaluated in the same procedure, one reason can be applied to them together.
+- When you choose GO, the `Acknowledge before recording GO ({count})` list opens. The targets are triggered or unevaluated stop conditions, a red or still-missing overall grade, unfinished required items, and committee minutes not yet confirmed, and **you must write a reason for each item**. The reasons are saved with the decision. If several conditions could not be evaluated in the same procedure, one reason can be applied to them together.
 - If there are no items to acknowledge, this area draws nothing (no notice text).
 - If the state changed after you opened the box and you record anyway, `The Stage Gate state changed since you reviewed it. Review the refreshed snapshot and acknowledge again.` appears (a stale-state rejection). The screen tells you how many new and removed items there are, and reasons you already wrote stay as they are, so confirm only the new items and click again.
 - If you omit a reason or write a reason that does not fit the item, a line such as `A reason is needed for this item.` is attached beside the item and the notice `GO requires per-item acknowledgement (with reasons)` appears.
-- A decision recorded under the earlier method appears in the decision history as `Before acknowledgements`. Expand `Saved state and reasons (N)` to read again the state and reasons at the time of the decision.
+- A decision recorded under the earlier method appears in the decision history as `Before acknowledgements`. Expand `Stored state and reasons ({count})` to read again the state and reasons at the time of the decision.
 
 ### 2. Evidence, and how it differs from the AI recommendation
 
-- For `Evidence *`, write the actual reason for your judgment yourself. A placeholder or a text that is too short is rejected with `The reason is too thin to record. Write the actual reasoning in your own words.` (roughly twelve characters or three words at minimum in Korean).
-- If you decide differently from the conclusion the AI brief recommended, an `Why does your decision differ from the AI recommendation (…)?` box appears. If the GO differs from the AI recommendation, this box is required (`*`); for HOLD and KILL it is optional. The reason you write remains in the decision history as `Why it differed from the AI (…)`.
+- For `Evidence *`, write the actual reason for your judgement yourself. A placeholder or a text that is too short is rejected with `The reason is too thin to record. Write the actual reasoning in your own words.` (roughly twelve characters or three words at minimum in Korean).
+- If you decide differently from the conclusion the AI brief recommended, an `Why does your decision differ from the AI recommendation ({ai})?` box appears. If the GO differs from the AI recommendation, this box is required (`*`); for HOLD and KILL it is optional. The reason you write remains in the decision history as `Why it differed from the AI (…)`.
 - The AI recommendation and the brief's evidence draft are proposals. Even if you bring in and use the draft, a person does the recording.
 
 ### 3. Cases that block GO (no waiver path)
@@ -111,7 +111,7 @@ The following cannot be passed even with a reason; when blocked, the reason and 
 | One of the six required M&A verifications is missing | Brown Field `DD`, Entity review, Group review | Record the missing verification ([53-brownfield-s9-dd](53-brownfield-s9-dd.md)) |
 | Post-acquisition transferability of a key certification was not confirmed against the certification body's own rules | Brown Field `Pre-FS` | Record the certification confirmation |
 | A person has not confirmed the discount rate (WACC applicable entity, WACC, Hurdle IRR) | `FS` | Confirm it in the `WACC` sub-tab under S8 `Financial feasibility` ([30-common-s8-feasibility-analysis](30-common-s8-feasibility-analysis.md)) |
-| A stop condition has triggered and there is no exception approval | Gate where the stop condition applies | Obtain a `Stop-condition exception` below, or record HOLD or KILL |
+| A stop condition has triggered and there is no exception approval | Gate where the stop condition applies | Obtain a `Stop-condition exceptions` below, or record HOLD or KILL |
 | A condition set by the investment review is still open | Group review | Clear the condition (`Conditions` below) |
 | The previous gate has no valid GO | All gates | Record from the previous gate first |
 
@@ -122,7 +122,7 @@ The following cannot be passed even with a reason; when blocked, the reason and 
 
 For the Entity and Group investment review, **the person who records a GO cannot make it effective.** It takes effect only when another reviewer confirms it.
 
-1. When you record a GO, a `Waiting for second reviewer` marker is attached to the decision and `The GO was recorded, but it has no effect until a second reviewer confirms it.` appears. `Waiting for second reviewer` also appears in the agenda overview's `Next action`. In the meantime, S11 completion and the next gate do not recognize this GO.
+1. When you record a GO, a `Waiting for a second reviewer` marker is attached to the decision and `The GO was recorded, but it has no effect until a second reviewer confirms it.` appears. `Waiting for a second reviewer` also appears in the agenda overview's `Next action`. In the meantime, S11 completion and the next gate do not recognize this GO.
 2. The second reviewer is **another person** with reviewer permission for that committee (`Entity Investment Committee reviewer` or `Group Investment Committee reviewer`). An administrator grants the permission ([02-roles-and-permissions](02-roles-and-permissions.md)).
 3. Under the same decision, in the `Second review of this GO` box, the reviewer chooses the `Your decision` (`Approve`, `Approve with conditions`, `Reject`, `Send back for resubmission`), writes the `Reason *`, and clicks `Record second review`. `Approve with conditions` requires attaching at least one condition.
 4. If the person who recorded the GO opens this box, they see `You recorded this GO, so another reviewer must countersign it.`, and submitting is rejected with `The reviewer who countersigns must be a different person from the one who recorded the decision.` A submission by a reviewer whose permission has been revoked is also rejected.

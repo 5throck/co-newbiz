@@ -18,7 +18,7 @@ verified_build: dev-7748
 translated_from_build: dev-7748
 translated_from_hash: 8d49dcf4156dc709a8e79b507e5fac625f09b762e0e886356a3fc289f73aeba5
 translator: claude-sonnet-5-5 (AI draft)
-review_status: draft
+review_status: reviewed
 ---
 # トラブルシューティング: 症状から原因と対処を探す
 
