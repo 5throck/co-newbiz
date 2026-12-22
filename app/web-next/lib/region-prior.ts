@@ -126,11 +126,7 @@ export const CONSENSUS_TIER = {
 // ── Reading one source's split ───────────────────────────────────────────────
 
 export type RegionSplitRejectionCode =
-  | "missing_regions"
-  | "invalid_value"
-  | "sum_out_of_tolerance"
-  | "unmapped_regions"
-  | "own_total_mismatch";
+  "missing_regions" | "invalid_value" | "sum_out_of_tolerance" | "unmapped_regions" | "own_total_mismatch";
 
 export interface RegionSplitReading {
   ok: true;

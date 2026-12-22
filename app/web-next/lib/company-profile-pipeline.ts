@@ -1056,7 +1056,9 @@ export async function runCompanyProfilePipeline(
   // Predicate results extracted once — the same call guards and feeds each ledger
   // entry, so there is no double evaluation and no non-null assertion.
   const businessCitation = userCitationEvidence(render(businessAssessment), evidence, outputLocale);
-  const positioningClaim = crossCheck?.claims.find((cl) => cl.claim.startsWith(companyProfilePipelineData.claimPositioningPrefix));
+  const positioningClaim = crossCheck?.claims.find((cl) =>
+    cl.claim.startsWith(companyProfilePipelineData.claimPositioningPrefix),
+  );
   const noReason = stageText(outputLocale, "s3", "company_profile.reason.none");
   const verificationLedger: CompanyProfilePayload["verificationLedger"] = [
     dart.found
@@ -1145,7 +1147,9 @@ export async function runCompanyProfilePipeline(
     // 경쟁 주장 대조 — 단계 5 판정을 원장으로 (상충도 판단필요로: 자동 판정 없음, ADR-0093)
     ...(competitive && !competitive.degraded
       ? competitive.competitors.map((c) => {
-          const verdict = crossCheck?.claims.find((cl) => cl.claim.startsWith(`${companyProfilePipelineData.claimCompetitorPrefix}${c.name}:`));
+          const verdict = crossCheck?.claims.find((cl) =>
+            cl.claim.startsWith(`${companyProfilePipelineData.claimCompetitorPrefix}${c.name}:`),
+          );
           return {
             item: cp("ledger.item_competitor", { name: c.name }),
             status: mapVerdictToLedger(verdict?.verdict),
