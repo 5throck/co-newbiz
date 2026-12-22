@@ -50,7 +50,7 @@
 | market-intelligence-agent | agents/market-intelligence-agent.md | high | claude-opus-5-5 | 2026-12-17 |
 | partnership-agent | agents/partnership-agent.md | medium | claude-sonnet-5-5 | 2026-12-17 |
 | platform-lead | agents/platform-lead.md | high | claude-opus-5-5 | 2026-12-17 |
-| pm | agents/pm.md | medium | claude-sonnet-5-5 | 2026-12-17 |
+| pm | agents/pm.md | medium | claude-sonnet-5-5 | 2026-12-22 |
 | pmi-agent | agents/pmi-agent.md | medium | claude-sonnet-5-5 | 2026-12-17 |
 | process-governance-manager | agents/process-governance-manager.md | high | claude-opus-5-5 | 2026-12-17 |
 | public-data-analyst | agents/public-data-analyst.md | medium | claude-sonnet-5-5 | 2026-11-18 |
