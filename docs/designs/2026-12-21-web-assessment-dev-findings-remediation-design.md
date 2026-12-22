@@ -229,5 +229,16 @@ unchanged as designed.
   not serve dev-only endpoints) and/or restrict access to the dev host at the network/edge layer.
   Re-test: unauthenticated `GET /_next/mcp` and `POST /__nextjs_restart_dev` must not be
   reachable on the production surface.
+- **Closure update (2026-12-22)**: the Cloudflare tunnel `biznights-tunnel` now returns 404
+  for `^/(__nextjs|_next/mcp|_next/static/.*\.map$)` on `dev-newbiz.bizknights.org` (ingress
+  rule inserted before the origin rule; all other 13 rules preserved). Unauthenticated re-tests
+  returned 404 for `/__nextjs_server_status`, `/__nextjs_restart_dev`, `/_next/mcp`,
+  `/__nextjs_source-map`, `/__nextjs_original-stack-frame` and `*.js.map`, while `/`,
+  `/api/health` (dev) and `/_next/static/chunks/*.js` stayed 200, and
+  `https://newbiz.bizknights.org/api/health` stayed 200. Residual: dev-mode RSC payload path
+  disclosure (#8) and `/_next/static/development/*` manifests remain reachable because they
+  are inherent to `next dev`; full closure still requires a production build (`next build` +
+  `next start`) or network isolation/VPN in front of the origin. Recorded in DEC-20261222-02;
+  the edge change is reversible via the saved pre-change tunnel configuration backup.
 - No schema, migration, or database change is introduced. Finding closure is declared only after
   a passing retest.

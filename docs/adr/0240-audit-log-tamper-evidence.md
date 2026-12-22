@@ -1,8 +1,8 @@
 # ADR-0240: Tamper-evident audit_log hash chain with optional HMAC
 
-**Status**: Proposed — pending owner acceptance of the design (`docs/designs/2026-12-22-audit-followups-design.md`, spec `2026-12-22-audit-followups-design`). Implementation is not started by the design row.
+**Status**: Accepted (2026-12-22) — implemented 2026-12-22 (migration 0235, chained appendAudit, verify-audit-chain.ts, tests; owner acceptance per DEC-20261222-02).
 **Date**: 2026-12-22
-**Deciders**: Project owner (acceptance pending); drafted by security-engineer
+**Deciders**: Project owner (accepted 2026-12-22 per DEC-20261222-02); drafted by security-engineer
 **Design of record**: `docs/designs/2026-12-22-audit-followups-design.md` §4
 **Related**: ADR-0012 (audit_log is append-only — FR-SEC-07), ADR-0014 (deployment and rollback discipline), ADR-0038/0040 (access control and MNPI audit), ADR-0234 (MCP contract improvements — unrelated numbering), migration `0234_audit_origin_context.sql` (additive origin columns), ADR-0211 (generated `schema.prisma` sync discipline)
 
