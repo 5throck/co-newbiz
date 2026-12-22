@@ -206,17 +206,24 @@ export function formatDateTimeHm(
   timeZone?: string,
 ): string {
   const d = parseIso(iso);
-  return d
-    ? new Intl.DateTimeFormat(intlTag(asLocale(locale)), {
-        ...(timeZone ? { timeZone } : {}),
-        year: "numeric",
-        month: "numeric",
-        day: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-        hourCycle: "h23",
-      }).format(d)
-    : String(iso);
+  if (!d) return String(iso);
+  const loc = asLocale(locale);
+  const fmt = new Intl.DateTimeFormat(intlTag(loc), {
+    ...(timeZone ? { timeZone } : {}),
+    year: "numeric",
+    month: "numeric",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  });
+  // Bun 1.5 on Linux renders the ko pattern with "/" date separators; assemble
+  // the documented Korean form from formatToParts so every runtime matches it.
+  if (intlTag(loc).toLowerCase().startsWith("ko")) {
+    const part = (type: Intl.DateTimeFormatPartTypes) => fmt.formatToParts(d).find((p) => p.type === type)?.value ?? "";
+    return `${part("year")}. ${part("month")}. ${part("day")}. ${part("hour")}:${part("minute")}`;
+  }
+  return fmt.format(d);
 }
 
 /** Unit label for raw KRW-millions columns (npv_krw_m etc.); put it in the column header. */

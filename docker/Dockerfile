@@ -11,7 +11,7 @@
 # (docker-compose.yml and .github/workflows/docker.yml already pass these.)
 
 # BUN_VERSION mirrors toolchain.json `bun` (ADR-0109 Amendment 1); kept equal by `bun scripts/toolchain-check.ts --sync`.
-ARG BUN_VERSION=1.4.5
+ARG BUN_VERSION=1.5.0
 
 FROM oven/bun:${BUN_VERSION} AS deps
 WORKDIR /repo

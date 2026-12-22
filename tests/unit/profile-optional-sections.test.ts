@@ -47,7 +47,7 @@ const CASES: Case[] = [
 
 function run(dir: string): { code: number; out: string } {
   const r = Bun.spawnSync(["bun", join(dir, "_validate.ts")], { cwd: REPO });
-  return { code: r.exitCode, out: r.stdout.toString() + r.stderr.toString() };
+  return { code: r.exitCode ?? (r.success ? 0 : 1), out: r.stdout.toString() + r.stderr.toString() };
 }
 
 for (const c of CASES) {

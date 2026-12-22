@@ -266,7 +266,7 @@ describe("pm catalog generator hard-fail (D2 / specialist affinity die validatio
 
   function runGenerator(): { code: number; stderr: string } {
     const proc = Bun.spawnSync(["bun", join(FIXTURE, "scripts", "co-newbiz", "generate-pm-catalog.ts")], { cwd: ROOT });
-    return { code: proc.exitCode, stderr: new TextDecoder().decode(proc.stderr) };
+    return { code: proc.exitCode ?? (proc.success ? 0 : 1), stderr: new TextDecoder().decode(proc.stderr) };
   }
 
   function overwrite(path: string, from: string, to: string): void {
