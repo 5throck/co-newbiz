@@ -14,7 +14,7 @@ source_verified_on: '2026-10-13'
 verified_on: '2026-12-22'
 verified_build: dev-7748
 translated_from_build: dev-7748
-translated_from_hash: 901f6a110f87a287ddf9eb9e601aca1b022be292a4baba1d33e1c059a3bbbec2
+translated_from_hash: 4b8c27a26ed4f821efc33e46e95637a8f4dfb1e8d7848a366dd1b641263afde8
 translator: claude-sonnet-5-5 (AI draft)
 review_status: reviewed
 ---
@@ -49,8 +49,8 @@ S8 is the first verification stage you reach after an deal becomes a project. Th
    | `Market basis (first-pass judgement)` | Used for the proceed/hold judgement |
    | `Past-based (comparison evidence)` | Comparison evidence |
 
-3. Open the `Business goals` tab at the top. If no goals are set, a `No goals set` warning appears. Press `Set goals` to define them, or just continue (the scenario comparison keeps working without goals). Goal attainment is judged by `NPV p50` of the adopted case; before adoption, the Base case is used.
-4. Press `Financial feasibility`, go to the `Scenario comparison` sub-tab in the second row below, and read the `Base` table. The columns are `Perspective`, `Growth rate (source)`, `Volatility sigma (source)`, `NPV p05`, `NPV p50`, `NPV p95`, and `IRR (%)`. The unit is million KRW. The first-pass (market-basis) row is used for the proceed judgement. As the text below the table says, `Band reflects revenue-growth uncertainty only; capex/opex/WACC held constant.`, the `NPV p05` to `p95` range captures only the variation in revenue growth.
+3. Open the `Business goals` tab at the top. If no goals are set, a `No goals set` warning appears. Press `Set goals` to define them, or just continue (the scenario comparison keeps working without goals). Goal attainment is judged by `NPV median` of the adopted case; before adoption, the Base case is used.
+4. Press `Financial feasibility`, go to the `Scenario comparison` sub-tab in the second row below, and read the `Base` table. The columns are `Perspective`, `Growth rate (source)`, `Volatility sigma (source)`, `NPV bottom 5%`, `NPV median`, `NPV top 5%`, and `IRR (%)`. The unit is million KRW. The first-pass (market-basis) row is used for the proceed judgement. As the text below the table says, `Band reflects revenue-growth uncertainty only; capex/opex/WACC held constant.`, the `NPV bottom 5%` to `NPV top 5%` range captures only the variation in revenue growth.
 5. To recalculate the numbers, press `Auto-generation (market basis × 3 scenarios)` in the `Explain, generate, recommend` sub-tab. Generation runs separately on the server and continues even if you refresh the screen, and the `Generation progress` panel shows step-by-step progress (`View step progress` is collapsed). For how to read it and what to do on failure, see `Viewing generation progress and resuming` in [30-common-s8-feasibility-analysis](30-common-s8-feasibility-analysis.md). The scenario buttons on the break-even (BEP) screen (`Base`, `Conservative (downside)`, `Optimistic (upside)`) and the WACC with two decimal places are covered under `Reading break-even (BEP)` on the same page. Under `Financial feasibility`, you can adjust inputs in the `Parameters and snapshots` and `Target costing` sub-tabs. For the utilization default, the `Taxes on profit` and `Working capital cash outflow` inputs, and new rows in the year table, see `S8 parameters: utilization, corporate tax, working capital` in [30-common-s8-feasibility-analysis](30-common-s8-feasibility-analysis.md). In the p50 cell of `Scenario comparison`, the `Deterministic NPV` is shown alongside when it has been recorded, and it is distinguished from the probabilistic p50.
 6. If needed, press `Generate AI decision support` under `🤖 AI decision support` in the `Decision` tab. The AI proposes the `Case to adopt` and a draft of the adoption rationale. It is only a proposal.
 7. Open the `WACC` sub-tab under `Financial feasibility`. A person enters and confirms the weighted average cost of capital. For detailed input instructions and the `WACC reference` (ECOS rate collection, credit-rating spread and `Run credit rating collection`, published ERP values, statutory marginal tax rate, `Use observed value as target`), see [30-common-s8-feasibility-analysis](30-common-s8-feasibility-analysis.md). A person must confirm the WACC application subject, WACC, and Hurdle IRR; until then the result carries a `Provisional discount rate` marker and S8 cannot be completed.
@@ -84,7 +84,7 @@ S8 is the first verification stage you reach after an deal becomes a project. Th
 
 ## Check yourself
 
-In the practice demo project (read-only), press S8 `Financial feasibility`, open the `Scenario comparison` sub-tab, find the `NPV p50` value in the first-pass row of the `Base` table, and check whether `Adopted (fs progress input)` appears at the top. Do not press any buttons.
+In the practice demo project (read-only), press S8 `Financial feasibility`, open the `Scenario comparison` sub-tab, find the `NPV median` value in the first-pass row of the `Base` table, and check whether `Adopted (fs progress input)` appears at the top. Do not press any buttons.
 
 ## Key takeaways
 

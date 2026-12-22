@@ -13,10 +13,10 @@ personas:
 - P4
 - P5
 source_verified_on: '2026-11-19'
-verified_on: '2026-12-21'
+verified_on: '2026-12-22'
 verified_build: dev-7748
 translated_from_build: dev-7748
-translated_from_hash: 1632851083acee5dc96b802f9ffef3c6eb2dc89406e4769450078c423d5668b3
+translated_from_hash: 93e3af921ea12f63aba192dca26508981443878c1043fa3af489362a7d4a2a82
 translator: claude-sonnet-5-5 (AI draft)
 review_status: reviewed
 ---
@@ -123,7 +123,7 @@ The minimum Debt Service Coverage Ratio (DSCR) is calculated by applying the reg
 **Q. How do permits and certifications differ?**
 A permit lets you operate the business, and a certification lets you sell the product. The issuing bodies, procedures, and timelines differ, so they are managed separately.
 
-**Q. Does the `NPV p05`–`p95` width in the business case analysis (S8) cover all risks?**
+**Q. Does the `NPV bottom 5%`–`NPV top 5%` width in the business case analysis (S8) cover all risks?**
 No. It reflects only revenue-growth uncertainty, and capex, opex, and WACC are held constant. The text below the table tells you this.
 
 **Q. What does Data Confidence U Grade mean in market analysis?**

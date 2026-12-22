@@ -11,10 +11,10 @@ personas:
 - P2
 route: /projects/{id}/business-case
 source_verified_on: '2026-10-13'
-verified_on: '2026-12-21'
+verified_on: '2026-12-22'
 verified_build: dev-7748
 translated_from_build: dev-7748
-translated_from_hash: 0db479f92c4bd3fb7c0a38643bd4bfc03b7af1bc3e46bef87c12d3f7a3a13685
+translated_from_hash: c081f2f7d246be855b636e17a77a31da1a64db9d8bb5a6dbacd2bec9c44711a2
 translator: claude-sonnet-5-5 (AI draft)
 review_status: reviewed
 ---
@@ -46,7 +46,7 @@ The question in S8 is "Does it make money?", but Brown Field has several targets
 3. If there are no per-target cases, press `Financial feasibility`, go to the `Explanation · Generate · Recommendation` sub-tab, and press `Dual-perspective auto-generation (market + past basis × 3 scenarios)`. If a model built without a target already exists, rebuild it with `Regenerate per target`.
    Generation runs separately on the server and continues even if you refresh the screen. The `Generation progress` panel, where stages continue for each target company, shows progress (`View step progress` is collapsed). For how to read it and what to do on failure, see `View generation progress and resume` in [30-common-s8-feasibility-analysis](30-common-s8-feasibility-analysis.md). The break-even (BEP) scenario button and the two-decimal WACC are in `Read break-even (BEP)` on that page.
 4. On the `Scenario comparison` sub-tab, read the base, upside, and downside scenarios from two perspectives: market basis (`First pass`, used for progression verdicts) and past basis (`Comparison`, for reference). The larger the difference between the two values, the more uncertain the growth assumption. As the text below the table says, `Band reflects revenue-growth uncertainty only; capex/opex/WACC held constant.`, the `p05`–`p95` width contains only the variation in revenue growth. Goal achievement is judged on the adopted case's median (`p50`), and before adoption the base case is used. In the p50 cell, the `Deterministic NPV` is shown alongside when recorded; distinguish it from the probabilistic p50. For utilization, corporate tax, and working-capital inputs, see `S8 parameters: utilization, corporate tax, working capital` in [30-common-s8-feasibility-analysis](30-common-s8-feasibility-analysis.md).
-5. Open the `Target comparison and selection` tab. Its title is `Compare and select among Final Candidate List targets`. The table columns include `Target`, `S7 rank`, `Base NPV p05`, `Base NPV p50`, `IRR`, `Case`, and `Calculation engine`.
+5. Open the `Target comparison and selection` tab. Its title is `Compare and select among Final Candidate List targets`. The table columns include `Target`, `S7 rank`, `Base NPV bottom 5%`, `Base NPV median`, `IRR`, `Case`, and `Calculation engine`.
 6. The target with the `★ Recommendation` chip is the one the engine recommends on a downside (p05) basis. It is a recommendation only, not a selection.
 7. Check the `Evaluation criteria` column.
 

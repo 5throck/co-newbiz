@@ -13,10 +13,10 @@ personas:
 - P4
 - P5
 source_verified_on: '2026-11-19'
-verified_on: '2026-12-21'
+verified_on: '2026-12-22'
 verified_build: dev-7748
 translated_from_build: dev-7748
-translated_from_hash: 1632851083acee5dc96b802f9ffef3c6eb2dc89406e4769450078c423d5668b3
+translated_from_hash: 93e3af921ea12f63aba192dca26508981443878c1043fa3af489362a7d4a2a82
 translator: claude-sonnet-5-5 (AI draft)
 review_status: reviewed
 ---
@@ -123,7 +123,7 @@ S8で `FS` のGOを記録する前に、`WACC適用主体`、`WACC`、`ハード
 **Q. 許認可と認証は、どのように違いますか?**
 許認可は事業を運営できるようにするもので、認証は製品を販売できるようにするものです。発行機関、手続き、スケジュールが異なるため、別々に管理します。
 
-**Q. 事業性分析(S8)の `NPV p05`~`p95` の幅は、すべてのリスクを含む範囲ですか?**
+**Q. 事業性分析(S8)の `NPV 下位5%`~`p95` の幅は、すべてのリスクを含む範囲ですか?**
 いいえ。売上成長率の不確実性のみを反映しており、設備投資、運営費、WACCは固定値です。表の下の文がそれを示しています。
 
 **Q. 市場分析のデータ信頼度等級 `U` は、どういう意味ですか?**

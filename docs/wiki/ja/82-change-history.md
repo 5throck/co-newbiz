@@ -7,7 +7,7 @@ source_verified_on: '2026-11-27'
 verified_on: '2026-12-22'
 verified_build: dev-7748
 translated_from_build: dev-7748
-translated_from_hash: ab666755e5925f3e0f6907da507f9216b2622c3f8672e66cc5654394a2d1bd58
+translated_from_hash: c62de62a7a7c9079a9a79f32465bdcd68e8dfe48c281ef334a100848d4e4b5d6
 translator: claude-sonnet-5-5 (AI draft)
 review_status: reviewed
 ---

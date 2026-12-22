@@ -10,10 +10,10 @@ personas:
 - P1
 - P3
 source_verified_on: '2026-11-19'
-verified_on: '2026-12-21'
+verified_on: '2026-12-22'
 verified_build: dev-7748
 translated_from_build: dev-7748
-translated_from_hash: 6d7c7902b384676159dc973b0de0564668a974441c01bf5e6278b3f91753376d
+translated_from_hash: bd78b096c8773b5c8c8129f5579be3db70ee550bad8a9c8581da4cddc1ec0c2e
 translator: claude-sonnet-5-5 (AI draft)
 review_status: reviewed
 ---
@@ -60,7 +60,7 @@ review_status: reviewed
 - [ ] I confirmed that the top tabs are `Overview`, `Business goals`, `Technical feasibility`, `Financial feasibility`, and `Decision`, that there is no `Target comparison and selection`, and that there is a single target.
 - [ ] I clicked `Financial feasibility`, saw the second row appear below, and in the `Scenario comparison` sub-tab read the NPV and IRR for `Base`, `Upside`, and `Downside`.
 - [ ] In the `WACC` sub-tab, I checked the source of the `Current confirmed value` (`default` and so on), and I can explain that until a person confirms the three items it is a `Provisional discount rate` and the `FS` GO is blocked.
-- [ ] I found the text `The confidence interval reflects only revenue growth uncertainty` below the `NPV p05`–`p95` range.
+- [ ] I found the text `The confidence interval reflects only revenue growth uncertainty` below the `NPV bottom 5%`–`NPV top 5%` range.
 - [ ] I confirmed that adoption is done by a person through **Decision record (human)**.
 - [ ] I found the gate `FS` decision button on the item overview.
 
