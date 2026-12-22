@@ -9,6 +9,8 @@
 // Pure module: no DB, no I/O, no clock, no randomness. LLM cannot mint segment
 // codes at runtime; an unregistered label is recorded as `unmapped_segments`.
 
+import segmentTaxonomyData from "./segment-taxonomy.data.json";
+
 export const SEGMENT_TAXONOMY_VERSION = "1.0.0";
 
 export interface SegmentTaxonomyEntry {
@@ -18,52 +20,7 @@ export interface SegmentTaxonomyEntry {
   since: string;
 }
 
-const V1_ENTRIES: readonly SegmentTaxonomyEntry[] = [
-  {
-    code: "construction",
-    labels: { ko: "건설", en: "Construction" },
-    aliases: ["건설", "construction"],
-    since: "2026-12-14",
-  },
-  {
-    code: "mining",
-    labels: { ko: "광산", en: "Mining" },
-    aliases: ["광산", "mining"],
-    since: "2026-12-14",
-  },
-  {
-    code: "other",
-    labels: { ko: "기타(철거·리노베이션)", en: "Other (demolition & renovation)" },
-    aliases: ["기타", "other"],
-    since: "2026-12-14",
-  },
-  {
-    code: "primary_demand",
-    labels: { ko: "주요 수요처 (분석가 정의 필요)", en: "Primary demand" },
-    aliases: ["주요 수요처", "primary demand", "primary_demand"],
-    since: "2026-12-14",
-  },
-  {
-    code: "secondary_demand",
-    labels: { ko: "보조 수요처 (분석가 정의 필요)", en: "Secondary demand" },
-    aliases: ["보조 수요처", "secondary demand", "secondary_demand"],
-    since: "2026-12-14",
-  },
-  {
-    code: "other_demand",
-    labels: { ko: "기타 수요처", en: "Other demand" },
-    aliases: ["기타 수요처", "other demand", "other_demand"],
-    since: "2026-12-14",
-  },
-  {
-    // D-26: the single synthetic segment used when a domestic `national_uniform`
-    // run states a national CAGR but no segment mix.
-    code: "national_total",
-    labels: { ko: "전국 합계", en: "National total" },
-    aliases: ["national_total", "national total", "전국", "전국 합계"],
-    since: "2026-12-14",
-  },
-];
+const V1_ENTRIES = segmentTaxonomyData as unknown as readonly SegmentTaxonomyEntry[];
 
 /** Versioned snapshots. A new taxonomy version appends an entry here; a stored
  *  payload's `taxonomyVersion` resolves against its own snapshot. */

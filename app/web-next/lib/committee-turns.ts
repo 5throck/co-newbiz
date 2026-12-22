@@ -1255,7 +1255,7 @@ export function parseTurnOutput(
   if (!r.success) return { ok: false, error: "invalid_shape" };
   const move = r.data.move.trim().toLowerCase() as TurnMove;
   if (!ctx.allowed.includes(move)) return { ok: false, error: "move_not_allowed" };
-  // The model is asked for a display name; a key (or either with a trailing 님) is accepted too.
+  // The model is asked for a display name; a key (or either with a trailing honorific suffix) is accepted too.
   const addressed = resolveSeatName(r.data.addressed_to, ctx.seats, ctx.name);
   const validAddressee = addressed && addressed !== ctx.speaker ? addressed : undefined;
   if (move === "ask" && !validAddressee) return { ok: false, error: "ask_needs_addressee" };

@@ -831,13 +831,13 @@ const SYNTH = { source: "synthesis", provider: "deterministic", model: "template
 const synthesis = (): SynthesisResult => ({ text: "", ...SYNTH });
 
 /** Result envelope for orchestrator features: LLM text when configured, deterministic synthesis otherwise.
- *  design 2026-12-12-s1-consistency 결정 2 — the synthesis branch also carries `reason` so a
+ *  design 2026-12-12-s1-consistency decision 2 — the synthesis branch also carries `reason` so a
  *  stop-on-failure caller (the S1 sizing pipeline) can put the actual cause (HTTP status, timeout,
  *  empty-response summary, or the not-configured diagnosis) into the stored failure record instead
  *  of discarding it. */
 export type LlmOrFallback = { source: LlmSource; provider: string; text: string; reason?: string };
 
-// ── S1 sizing pipeline stop-on-failure contract (design 2026-12-12-s1-consistency 결정 2) ──
+// ── S1 sizing pipeline stop-on-failure contract (design 2026-12-12-s1-consistency decision 2) ──
 // `completeOrFallback` intentionally degrades provider failures to deterministic synthesis for
 // general callers. The S1 sizing pipeline must NOT: a tracked JSON call that ends without a
 // parseable JSON object is a pipeline-stopping failure there — the run fails with a structured
@@ -848,16 +848,16 @@ export type LlmOrFallback = { source: LlmSource; provider: string; text: string;
 // → not_configured / misconfigured per env shape). Web-excerpt extraction calls and `summarize`
 // stay exempt (design §3.2).
 
-/** 왜 모델 산출물을 받지 못했는지의 4원 분류 — 실패 기록(error_message)의 원인 절이 이 값을 따른다. */
+/** Four-way classification of why no model output was received — the failure record (error_message) follows this value. */
 export type LlmCallFailureKind = "not_configured" | "misconfigured" | "provider_error" | "unparseable";
 
 export interface LlmCallFailure {
   kind: LlmCallFailureKind;
-  /** 사람이 읽는 원인(제공사 오류 요약·분류 사유) — 실패 기록에 그대로 실린다. 민감 값(키)은 담지 않는다. */
+  /** Human-readable cause (provider error summary / classification reason) — stored verbatim in the failure record. Never contains secrets (keys). */
   reason: string;
 }
 
-/** (가)의도적 미설정과 (나)불완전한 설정을 환경 변수 모양으로 가른다(design §3.6). */
+/** Distinguishes (a) intentional non-configuration from (b) incomplete configuration by env shape (design §3.6). */
 export function classifyLlmConfigFailure(locale = "ko"): LlmCallFailure {
   loadRootEnvPipelineKeys();
   const provider = process.env.CO_NEWBIZ_LLM_PROVIDER?.trim();
@@ -867,9 +867,9 @@ export function classifyLlmConfigFailure(locale = "ko"): LlmCallFailure {
   return { kind: "misconfigured", reason: catalogText(locale, "components.llm.misconfigured") };
 }
 
-/** ADR-0128 — 에이전트 런 장부 기록용 메타데이터. agent_key는 agents/ 로스터의
- * 역할명(예: risk-officer, pm)을 따르고, purpose는 무엇을 만들었는지 한 줄이다.
- * ADR-0155 — projectId(딜), functionName, promptHash는 딜별 토큰·비용 집계용. */
+/** ADR-0128 — metadata for the agent run ledger. agent_key follows the agents/ roster role
+ * (e.g. risk-officer, pm), and purpose is a one-line description of what was produced.
+ * ADR-0155 — projectId (deal), functionName and promptHash support per-deal token/cost accounting. */
 export interface AgentCallMeta {
   key: string;
   purpose: string;
@@ -971,28 +971,28 @@ export function serializeCallDetail(detail: Record<string, unknown> | undefined 
   return Object.keys(obj).length > 0 ? text : null;
 }
 
-/** ADR-0183 D2 — 분류 근거 어휘. "catalog"은 단계 산출물 provenance용(후속 로우에서
- * 표면화), pm-router 자체는 "rules" | "llm"만 생산한다. */
+/** ADR-0183 D2 — classification basis vocabulary. "catalog" is for stage-artifact provenance
+ * (surfaced in later rows); pm-router itself produces only "rules" | "llm". */
 export type ClassifiedBy = "catalog" | "llm" | "rules";
 
 /**
- * 2026-09-15-runtime-pm-agent-orchestration §6.6 (D5) — 드라이런 오버라이드
- * 컨텍스트. 존재하면 (a) system 메시지가 promptOverride로 대체되고,
- * (b) agent.key가 agentOverride로 교체된다(로스터 검증은 requireAgentMeta가
- * 그대로 수행 — 관문은 오버라이드에도 적용된다), (c) 런 장부 기록에
- * is_dry_run=1 + dry_run_group_id가 남는다. dryRun이 없는 호출의 동작은
- * 이 필드 도입 이전과 동일하다(운영 경로 무변경).
- * 이 컨텍스트는 세션 스코프 저장소(dry_run_session, 0172)의 값만 전달한다 —
- * SSOT(prompts.json 등)을 쓰는 경로는 여기에 없다.
+ * 2026-09-15-runtime-pm-agent-orchestration §6.6 (D5) — dry-run override
+ * context. When present, (a) the system message is replaced by promptOverride,
+ * (b) agent.key is replaced by agentOverride (roster validation still runs via
+ * requireAgentMeta — the gate applies to overrides too), and (c) the run ledger
+ * records is_dry_run=1 + dry_run_group_id. Calls without dryRun behave exactly
+ * as before this field existed (no production path change).
+ * This context only passes values from the session-scoped store (dry_run_session, 0172) —
+ * paths that write the SSOT (prompts.json etc.) are not here.
  */
 export interface DryRunContext {
-  /** dry_run_session.id — llm_call_log.dry_run_group_id 조인 키. */
+  /** dry_run_session.id — join key for llm_call_log.dry_run_group_id. */
   groupId: string;
-  /** 카탈로그 시스템 프롬프트 대체문(없으면 원본 사용). */
+  /** Catalog system-prompt override (uses the original when absent). */
   promptOverride?: string;
   /** User-message template override (rendered base template used when absent). */
   templateOverride?: string;
-  /** 카탈로그 에이전트 키 대체(없으면 원본 사용). 반드시 agents/ 로스터 키. */
+  /** Catalog agent-key override (uses the original when absent). Must be an agents/ roster key. */
   agentOverride?: string;
   /** Output locale of this leg — recorded as run-ledger detail.outputLocale (ADR-0230 §10). */
   outputLocale?: string;
@@ -1018,7 +1018,7 @@ function applyDryRunMessageOverrides(messages: LlmMessage[], dry?: DryRunContext
   return out;
 }
 
-/** PM 관문 위반 — 선언 없는 LLM 호출 또는 로스터에 없는 에이전트 키 (ADR-0183 D2). */
+/** PM gate violation — an undeclared LLM call or an agent key missing from the roster (ADR-0183 D2). */
 export class PmGateError extends Error {
   constructor(message: string) {
     super(message);
@@ -1027,10 +1027,11 @@ export class PmGateError extends Error {
 }
 
 /**
- * 모든 LLM 진입점의 필수 선언 관문 (ADR-0183 D2, design §6.3). provider·네트워크·
- * LLM 구성 확인보다 먼저 실행된다 — 선언 강제는 LLM 구성과 무관한 컴파일/런타임
- * 불변식이고("LLM 없이도 완전 기능" 유지), 폴백·합성 경로도 선언을 요구한다.
- * 관문에 걸린 호출은 런 장부에도 남지 않는다 — 미기록이 아니라 불가능이 정답이다.
+ * Mandatory declaration gate for every LLM entry point (ADR-0183 D2, design §6.3). Runs before
+ * provider/network/LLM configuration checks — declaration enforcement is a compile/runtime
+ * invariant independent of LLM configuration (keeps "full functionality without LLM"), and
+ * fallback/synthesis paths also require declarations. A call blocked by the gate never reaches
+ * the run ledger — impossible to record, not merely unrecorded.
  */
 function requireAgentMeta(agent: AgentCallMeta | undefined): AgentCallMeta {
   if (!agent || typeof agent.key !== "string" || agent.key.trim() === "") {

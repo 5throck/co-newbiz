@@ -316,7 +316,7 @@ export function rewriteWikiLinks(markdown: string, ctx: WikiRewriteContext = def
   });
 }
 
-// ── 렌더(marked add-ons: heading ids, GitHub alert callouts) ─────────────────
+// ── Render (marked add-ons: heading ids, GitHub alert callouts) ─────────────────
 
 // Global marked singleton is never mutated — /library shares the process instance.
 function escapeAttr(value: string): string {

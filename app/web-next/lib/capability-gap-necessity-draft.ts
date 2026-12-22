@@ -353,7 +353,7 @@ export function sanitizeWebSources(raw: unknown, max = 40): WebSnippet[] {
 const KEYWORD_CAP = 24;
 const SUFFIX_RE = /(역량|체계|능력|관리|운영|구축|수준|보유|확보)\s*$/;
 
-/** Short search keyword from a capability name: parentheticals and trailing 역량/체계/능력/관리/운영/구축-style suffixes dropped, capped at ~24 chars. */
+/** Short search keyword from a capability name: parentheticals and trailing capability/management-style suffixes dropped, capped at ~24 chars. */
 export function distillCapabilityKeyword(capability: string): string {
   let k = capability
     .replace(/[(（[][^)）\]]*[)）\]]/g, " ")
@@ -361,7 +361,7 @@ export function distillCapabilityKeyword(capability: string): string {
     .trim();
   for (let n = 0; n < 4; n++) {
     const next = k.replace(SUFFIX_RE, "").trim();
-    // A suffix glued to a very short stem ("품질관리") is part of the term itself, not a generic suffix.
+    // A suffix glued to a very short stem is part of the term itself, not a generic suffix.
     if (next === k || !next || (next.length < 3 && !/\s(역량|체계|능력|관리|운영|구축|수준|보유|확보)\s*$/.test(k)))
       break;
     k = next;
@@ -398,7 +398,7 @@ export interface CitedHeldCtx {
   sources: WebSnippet[];
   /** Names of the scoped group/affiliate companies whose profiles were provided. */
   profileNames: string[];
-  /** Companies whose stored DART/financial facts were provided as "[공시·재무 근거]" (disclosure-class evidence). */
+  /** Companies whose stored DART/financial facts were provided as disclosure-class evidence. */
   disclosureNames?: string[];
   /**
    * Subset of profileNames whose profile has at least one citable (verified or research-backed) line. When given,
@@ -430,7 +430,7 @@ export function heldDropLabel(reason: HeldDropReason, locale = "ko"): string {
   return catalogText(locale, `components.capabilityGap.heldDrop.${reason}`);
 }
 
-/** Source numbers an LLM may write as 1, "1", "[1]" or "출처 1" — anything with a clean integer is accepted. */
+/** Source numbers an LLM may write as 1, "1", "[1]" or "source 1" — anything with a clean integer is accepted. */
 function sourceNumber(v: unknown): number {
   if (typeof v === "number") return Math.floor(v);
   if (typeof v === "string") {
@@ -444,7 +444,7 @@ function sourceNumber(v: unknown): number {
  * Held-status draft that MUST carry its citations: a judged status survives only when it is backed
  * by a valid web source number (one the row was given) or by the provided profiles (basis.heldSource
  * includes "profile", or the basis/evidence names a provided profile company), and has a basis sentence.
- * Anything unsupported is dropped (the row stays 미판정) with a specific reason, so the caller can say why.
+ * Anything unsupported is dropped (the row stays unjudged) with a specific reason, so the caller can say why.
  * No holders are proposed (ADR-0172 amendment 2026-10-14 (2)); evidence gets the citations appended.
  */
 export function judgeCitedHeldDraft(
@@ -534,7 +534,7 @@ function toCited(
   };
 }
 
-/** Fill-empty-only for 보유 판정 (+evidence) and 보유 수준; merges into an existing mark. */
+/** Fill-empty-only for the holding judgement (+evidence) and holding level; merges into an existing mark. */
 export function applyHeldDraft(
   row: CapabilityGapRow,
   cited: CitedHeld | null,

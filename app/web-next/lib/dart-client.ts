@@ -67,6 +67,7 @@ export interface DartFinancials {
 
 const BASE = "https://opendart.fss.or.kr/api";
 
+import dartData from "./dart-client.data.json";
 import { formatPct } from "./format.ts";
 import { catalogText } from "./localization/prose.ts";
 
@@ -502,27 +503,9 @@ export async function validateCorpCode(corpCode: string, expectName?: string): P
 /** K-IFRS 계정 별칭 → 표준 계정명 정규화 (P2-4). lib/company-financials.ts의
  * 파생 별칭과 정합을 유지한다 — 여기서 정규화하지 못한 변형명(영업이익(손실) 등)은
  * WANTED_ACCOUNTS 화이트리스트에서 drop되어 파생 단계에 도달하지 않는다. */
-const ACCOUNT_ALIASES: Record<string, string> = {
-  "수익(매출액)": "매출액",
-  "영업수익": "매출액",
-  "매출과판매비와관리비": "판매비와관리비",
-  "판매와관리비": "판매비와관리비",
-  "판관비": "판매비와관리비",
-  "영업손익": "영업이익",
-  "영업이익(손실)": "영업이익",
-  "당기순이익(손실)": "당기순이익",
-  "반기순이익": "당기순이익",
-  "분기순이익": "당기순이익",
-  "법인세비용차감전순이익": "세전이익",
-  // 주의: "지배기업 소유주지분 순이익/자본"은 의도적으로 정규화하지 않는다 —
-  // 총계 행이 이미 존재할 때 소계(비지배지분 제외)가 먼저 나오면 first-wins
-  // 중복 제거가 총계를 소계로 대체할 수 있다.
-};
+const ACCOUNT_ALIASES: Record<string, string> = dartData.accountAliases;
 
-const WANTED_ACCOUNTS = [
-  "매출액", "매출원가", "판매비와관리비", "영업이익", "당기순이익",
-  "자산총계", "부채총계", "자본총계",
-];
+const WANTED_ACCOUNTS = dartData.wantedAccounts;
 
 export function normalizeAccountName(raw: string): string {
   const t = raw.trim();
@@ -532,7 +515,7 @@ export function normalizeAccountName(raw: string): string {
 /** P2-5: 합산 검증 — 자산총계 = 부채총계 + 자본총계 (±1% 허용). */
 export function checkSummation(items: Array<{ name: string; value: number }>): boolean | null {
   const by = new Map(items.map((i) => [i.name, i.value]));
-  const a = by.get("자산총계"); const l = by.get("부채총계"); const e = by.get("자본총계");
+  const a = by.get(dartData.accounts.assets); const l = by.get(dartData.accounts.liabilities); const e = by.get(dartData.accounts.equity);
   if (a === undefined || l === undefined || e === undefined || a === 0) return null;
   return Math.abs(a - (l + e)) / Math.abs(a) <= 0.01;
 }
@@ -706,13 +689,10 @@ export interface DisclosureRow {
 }
 
 /** 공시 제목 키워드 프리셋 — list.json의 report_nm 필터링 (OpenDART bbs_tp 조합 대비 관대함). */
-const PRESET_KEYWORDS: Record<DisclosurePreset["key"], string[]> = {
-  recent: [],
-  business: ["사업보고서"],
-  amendment: ["정정"],
-  audit: ["감사", "부적격", "의견"],
-  capital: ["자본금", "유상증자", "감자", "전환사채", "주식매수선택권"],
-};
+const PRESET_KEYWORDS: Record<DisclosurePreset["key"], string[]> = dartData.presetKeywords as Record<
+  DisclosurePreset["key"],
+  string[]
+>;
 
 export async function searchDisclosures(
   corpCode: string,
@@ -758,9 +738,9 @@ export async function searchDisclosures(
 
 /** 최신 사업보고서 1건 선택 — 비정정본을 우선하고(정정만 있으면 정정 사용) rcept_dt 내림차순. */
 export function selectBusinessReport(disclosures: DisclosureRow[]): DisclosureRow | null {
-  const reports = disclosures.filter((d) => d.rcept_no && d.report_nm.includes("사업보고서"));
+  const reports = disclosures.filter((d) => d.rcept_no && d.report_nm.includes(dartData.reportBusiness));
   if (reports.length === 0) return null;
-  const clean = reports.filter((d) => !d.report_nm.includes("정정"));
+  const clean = reports.filter((d) => !d.report_nm.includes(dartData.reportAmendment));
   const pool = clean.length > 0 ? clean : reports;
   return [...pool].sort((a, b) => (a.rcept_dt < b.rcept_dt ? 1 : a.rcept_dt > b.rcept_dt ? -1 : 0))[0] ?? null;
 }
@@ -772,7 +752,7 @@ export function selectBusinessReport(disclosures: DisclosureRow[]): DisclosureRo
 export function selectEvidenceBusinessReport<T extends { rcept_no: string; report_nm: string; rcept_dt: string }>(
   disclosures: readonly T[],
 ): T | null {
-  const reports = disclosures.filter((d) => d.rcept_no && d.report_nm.includes("사업보고서"));
+  const reports = disclosures.filter((d) => d.rcept_no && d.report_nm.includes(dartData.reportBusiness));
   if (reports.length === 0) return null;
   return (
     [...reports].sort((a, b) =>

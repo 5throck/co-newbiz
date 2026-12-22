@@ -2,6 +2,7 @@
 // 웹 리서치 발췌만으로 LLM 추정한 경쟁 주장을 DART 사업보고서 원문 텍스트와
 // 경쟁사별 추가 웹 리서치로 대조해 주장별 판정을 붙인다. 판정은 참고용이며
 // 추정 텍스트를 자동 재작성하지 않는다 — 최종 판정은 분석가 (ADR-0093: 판정은 사람).
+import crosscheckData from "./company-profile-crosscheck.data.json";
 import { completeOrFallback } from "./llm.ts";
 import { isDartConfigured, searchDisclosures, selectBusinessReport, fetchDisclosureText } from "./dart-client.ts";
 import { isWebResearchConfigured, tavilySearch, type WebSource } from "./web-research.ts";
@@ -66,20 +67,7 @@ export function buildClaims(
 /* ── 공시 원문 컨텍스트 추출 (결정론) ──
  * 사업보고서 원문은 최대 500k자 — 통째로 LLM에 넣을 수 없다. 경쟁·제품·매출
  * 관련 키워드 히트 주변 창만 추출해 컨텍스트를 구성한다. */
-const CONTEXT_KEYWORDS = [
-  "경쟁",
-  "주요제품",
-  "주요 제품",
-  "주요서비스",
-  "주요 서비스",
-  "시장점유율",
-  "시장 점유율",
-  "매출처",
-  "매출 구성",
-  "사업의내용",
-  "사업의 내용",
-  "주력",
-];
+const CONTEXT_KEYWORDS = crosscheckData.contextKeywords;
 const CONTEXT_WINDOW = 4000;
 const CONTEXT_MAX_WINDOWS = 6;
 
@@ -200,13 +188,18 @@ export async function crossCheckCompetitive(
   let researchByCompetitor: Array<{ name: string; sources: WebSource[] }> = [];
   if (isWebResearchConfigured() && competitorNames.length > 0) {
     const lists = await Promise.all(
-      competitorNames.map((name) => tavilySearch(`${input.company} ${name} 경쟁 관계 시장지위`, { maxResults: 3 })),
+      competitorNames.map((name) =>
+        tavilySearch(`${input.company} ${name} ${crosscheckData.competitorRelationQuery}`, { maxResults: 3 }),
+      ),
     );
     researchByCompetitor = competitorNames.map((name, i) => ({ name, sources: lists[i] }));
   }
   const researchContext = researchByCompetitor
     .flatMap((r, ri) =>
-      r.sources.map((s, si) => `[R${ri + 1}-${si + 1}] (${r.name} 관련) ${s.title} (${s.url})\n${s.snippet}`),
+      r.sources.map(
+        (s, si) =>
+          `[R${ri + 1}-${si + 1}] (${r.name} ${crosscheckData.relatedLabel}) ${s.title} (${s.url})\n${s.snippet}`,
+      ),
     )
     .join("\n\n");
 
@@ -226,7 +219,7 @@ export async function crossCheckCompetitive(
       if (doc.available && doc.text) {
         dartStatus = "ok";
         dartContext = extractDisclosureContext(doc.text);
-        if (doc.truncated) dartContext += "\n(원문이 추출 상한에서 잘렸습니다 — 전문은 DART 링크 참조)";
+        if (doc.truncated) dartContext += crosscheckData.truncatedNotice;
         dartReport = {
           rceptNo: report.rcept_no,
           reportNm: report.report_nm,

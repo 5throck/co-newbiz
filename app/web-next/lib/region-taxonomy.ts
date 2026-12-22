@@ -18,6 +18,8 @@
 //   - Deterministic: the same raw label always yields the same code/ruleId or
 //     refusal.
 
+import regionTaxonomyData from "./region-taxonomy.data.json";
+
 export const REGION_TAXONOMY_VERSION = "1.0.0";
 
 export type RegionCode = "china" | "apac_ex_china" | "north_america" | "europe" | "mea" | "latam_row" | "KR";
@@ -36,71 +38,7 @@ export interface RegionTaxonomyEntry {
   supersededBy?: RegionCode;
 }
 
-export const REGION_TAXONOMY: readonly RegionTaxonomyEntry[] = [
-  {
-    code: "china",
-    labelKey: "market.sizing.region.china",
-    labels: { ko: "중국", en: "China" },
-    aliases: ["cn", "china", "중국"],
-    kind: "legacy",
-    status: "active",
-    since: "2026-12-14",
-  },
-  {
-    code: "apac_ex_china",
-    labelKey: "market.sizing.region.apac_ex_china",
-    labels: { ko: "아시아(중국 제외)", en: "Asia-Pacific (ex-China)" },
-    aliases: ["apac_ex_china", "apac", "asia pacific ex china", "asia-pacific ex-china", "아시아(중국 제외)"],
-    kind: "legacy",
-    status: "active",
-    since: "2026-12-14",
-  },
-  {
-    code: "north_america",
-    labelKey: "market.sizing.region.north_america",
-    labels: { ko: "북미", en: "North America" },
-    aliases: ["na", "north america", "북미"],
-    kind: "legacy",
-    status: "active",
-    since: "2026-12-14",
-  },
-  {
-    code: "europe",
-    labelKey: "market.sizing.region.europe",
-    labels: { ko: "유럽", en: "Europe" },
-    aliases: ["eu", "europe", "유럽"],
-    kind: "legacy",
-    status: "active",
-    since: "2026-12-14",
-  },
-  {
-    code: "mea",
-    labelKey: "market.sizing.region.mea",
-    labels: { ko: "중동·아프리카", en: "Middle East & Africa" },
-    aliases: ["mea", "middle east & africa", "middle east and africa", "중동·아프리카", "중동아프리카"],
-    kind: "legacy",
-    status: "active",
-    since: "2026-12-14",
-  },
-  {
-    code: "latam_row",
-    labelKey: "market.sizing.region.latam_row",
-    labels: { ko: "중남미/기타", en: "Latin America & Rest of World" },
-    aliases: ["latam_row", "latam", "latin america", "rest of world", "row", "중남미/기타", "중남미"],
-    kind: "legacy",
-    status: "active",
-    since: "2026-12-14",
-  },
-  {
-    code: "KR",
-    labelKey: "market.sizing.region.kr",
-    labels: { ko: "한국", en: "Korea" },
-    aliases: ["kr", "korea", "south korea", "republic of korea", "대한민국", "한국"],
-    kind: "adopted",
-    status: "active",
-    since: "2026-12-14",
-  },
-];
+export const REGION_TAXONOMY = regionTaxonomyData as unknown as readonly RegionTaxonomyEntry[];
 
 /** Alias for consumers that import the registry as an explicit entries list. */
 export const REGION_TAXONOMY_ENTRIES = REGION_TAXONOMY;
