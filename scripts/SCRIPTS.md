@@ -220,11 +220,11 @@ bun run <alias>                     # via package.json alias (preferred for CI)
 | `agent-verify.ts` | L0 | 1.0.3 | active | —| —| L0+L1 | —|
 | `analyze-git-history.ts` | L0 | 1.0.2 | active | —| —| L0+L1 | —|
 | `archive-memory.ts` | L0 | 1.3.0 | active | —| —| L0+L1 | —|
-| `audit.ts` | L0 | 2.82.0 | active | —| —| L0+L1 | —|
+| `audit.ts` | L0 | 2.83.0 | active | —| —| L0+L1 | —|
 | `cleanup-completed-md.ts` | L0 | 1.1.0 | active | —| —| L0+L1 | —|
 | `clear-pm-approval.ts` | L0 | 1.0.0 | active | —| —| L0+L1 | —|
 | `compile-tokens.ts` | L0 | 1.3.0 | active | —| —| L0+L1 | —|
-| `dev-sync.ts` | L0 | 1.67.4 | active | — | —| L0+L1 | —|
+| `dev-sync.ts` | L0 | 1.67.5 | active | — | —| L0+L1 | —|
 | `dispatch-parallel.ts` | L0 | 1.1.2 | active | —| —| L0+L1 | —|
 | `dispatch-serial.ts` | L0 | 1.2.0 | active | —| —| L0+L1 | —|
 | `dispatch.ts` | L0 | 1.2.0 | active | —| —| L0+L1 | —|
@@ -316,7 +316,7 @@ bun run <alias>                     # via package.json alias (preferred for CI)
 | `tests/deploy-readme-patch.test.ts` | co-newbiz | 1.0.2 | active | —| —| L3-only (project-local bun:test unit tests for patchReadmePagesUrl() in handbook/deploy-handbook.ts) | —|
 | `resolve-variants.ts` | L0 | 1.0.3 | active | —| —| L0+L1 | —|
 | `validate-variant-readiness.ts` | L0 | 3.0.1 | active | —| —| L0+L1 | —|
-| `validate-templates.ts` | L0 | 1.96.0 | active | — | —| L0+L1 | —|
+| `validate-templates.ts` | L0 | 1.97.0 | active | — | —| L0+L1 | —|
 | `helpers/upgrade-versions.ts` | L0+L1 | 1.3.0 | active | —| —| L0+L1 | —|
 | `lib/propagation-map-schema.ts` | L0 | 1.3.0 | active | —| —| L0+L1 | —|
 | `lib/constitution-scrub.ts` | L0 | 1.3.2 | active | —| —| L0+L1 | —|
@@ -329,7 +329,7 @@ bun run <alias>                     # via package.json alias (preferred for CI)
 | `lib/variant-overlay-guard.ts` | L0 | 1.0.1 | active | —| —| L0+L1 | —|
 | `lib/platform-mirror-freshness.ts` | L0 | 1.1.0 | active | — | —| L0+L1 | —|
 | `helpers/rollback-partial-project.ts` | L0 | 1.1.0 | active | —| —| L0+L1 | —|
-| `helpers/scaffold-markers.ts` | L0 | 1.11.1 | active | — | —| L0+L1 | —|
+| `helpers/scaffold-markers.ts` | L0 | 1.12.0 | active | — | —| L0+L1 | —|
 | `lint-instructions.ts` | L0 | 1.0.0 | active | — | —| L0+L1 | —|
 | `helpers/merge-state.ts` | L0 | 1.1.0 | active | — | —| L0+L1 | —|
 | `bootstrap-stages.ts` | L0 | 1.1.1 | active | —| —| L0+L1 | —|
@@ -427,7 +427,7 @@ bun run <alias>                     # via package.json alias (preferred for CI)
 | `handbook/migrate-sidebar-drawer.ts` | L0 | 1.0.0 | active | — | — | common | — |
 | `helpers/context-current-state.ts` | L0+L1 | 1.0.0 | active | v1.0.0 (2026-12-14, context-document current-state rule): pure detection of dated history masquerading as current-state prose in context documents — dated implementation logs, numbered Wave N markers, post-Wave notes, dated wave markers, and legacy multi-version footers (`previous:` chains or a `— description`); `wave systems` and number-free prose never match. Plus parseContextVersionFooter/bumpContextFooterVersion (accepts the legacy footer form, writes the single-line `*context.md version: X.Y*` form). Consumed by validate-templates.ts CN-01 (template tree), audit.ts (fleet projects, WARN), and promote-context-section.ts (footer bump). Unit-pinned by tests/unit/context-current-state.test.ts. | — | L0+L1 | — |
 | `tests/handbook-mobile-drawer.test.ts` | L0 | 1.2.1 | active | — | — | common | — |
-| `lib/ai-governance.ts` | L0 | 1.0.1 | active | v1.0.1 (2026-12-19): biome formatting only — no behavior change. Prior: v1.0.0 (2026-12-19, design docs/designs/2026-12-19-ai-governance-and-audit-design.md): schema-driven AI governance assessment parser/validator (schema SSOT enums/IDs/risk triggers; scope/subject/domain/control validation, evidence path/ref, template-only delegated_to_project, risk-tier derivation, freshness, high-risk human legal review; renderAssessmentSeed). | — | L0+L1 | — |
+| `lib/ai-governance.ts` | L0 | 1.0.2 | active | v1.0.1 (2026-12-19): biome formatting only — no behavior change. Prior: v1.0.0 (2026-12-19, design docs/designs/2026-12-19-ai-governance-and-audit-design.md): schema-driven AI governance assessment parser/validator (schema SSOT enums/IDs/risk triggers; scope/subject/domain/control validation, evidence path/ref, template-only delegated_to_project, risk-tier derivation, freshness, high-risk human legal review; renderAssessmentSeed). | — | L0+L1 | — |
 
 ---
 

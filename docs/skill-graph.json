@@ -1612,8 +1612,8 @@
       "name": "pm",
       "scope": "root",
       "capability": "pm",
-      "content_hash": "36a6d81365b8d0b8",
-      "version": "1.4.7",
+      "content_hash": "2be2a5e199470fcb",
+      "version": "1.4.8",
       "mirrors": [
         "agents/pm.md"
       ]
