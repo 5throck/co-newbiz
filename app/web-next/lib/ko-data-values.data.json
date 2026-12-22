@@ -19,18 +19,8 @@
     "ddDomainMarket": "시장 실사",
     "ddDomainFinancing": "자금조달 계획"
   },
-  "KO_GF_FUNDING_SOURCE_PRESETS": [
-    "자기자본(출자)",
-    "프로젝트 파이낸싱",
-    "정부 자금·보조금",
-    "차입금(금융기관)"
-  ],
-  "KO_GF_FUNDING_USE_PRESETS": [
-    "부지·설비 자체 건설(build)",
-    "부지·설비 임차(lease)",
-    "연구개발·인력",
-    "운전자금"
-  ],
+  "KO_GF_FUNDING_SOURCE_PRESETS": ["자기자본(출자)", "프로젝트 파이낸싱", "정부 자금·보조금", "차입금(금융기관)"],
+  "KO_GF_FUNDING_USE_PRESETS": ["부지·설비 자체 건설(build)", "부지·설비 임차(lease)", "연구개발·인력", "운전자금"],
   "KO_NARRATIVE_FIELDS": {
     "requiredLevel": "필요 수준",
     "heldLevel": "보유 수준",
