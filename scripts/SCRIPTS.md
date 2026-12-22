@@ -58,7 +58,7 @@ bun run <alias>                     # via package.json alias (preferred for CI)
 |--------|--------|---------|--------|--------------|-------------------|-------|------|
 | `sync-agent-mirrors.ts` | L0 | 1.4.1 | active | —| —| L2-only | —|
 | `agent-create.ts` | L0 | 1.0.2 | active | —| —| L0+L1 | —|
-| `skill-session-review.ts` | L0 | 1.5.1 | active | — | —| L0+L1 | —|
+| `skill-session-review.ts` | L0 | 1.5.2 | active | — | —| L0+L1 | —|
 | `design-lint.ts` | L0 | 2.6.1 | active | —| —| L0+L1 | —|
 | `co-newbiz/beta-series.ts` | co-newbiz | 1.4.0 | active | 2026-11-25 | — | L3-only (project-local; registers KRX index + per-company daily-close beta series for a brownfield project (`--project <id>`, optional `--ticker 이름=코드` pin) and collects them via the krx adapter `listDailyRows` hook through ensure_fresh; 단축코드 resolution cached in db/data/krx-stock-code-cache.json; manual cadence — runbook rb-beta-series; v1.1.0 adds `--budget N` request cap, basDd-based stock-master resolution via the shared krx adapter, and fail-fast on missing KRX_API_KEY; v1.2.0 persists the listing market (raw_payload `krx:stock-master:<companyId>`) for the beta-series route index default and adds idempotent `--backfill-market` (cache-only, no KRX calls)); v1.3.0 (owner decision 2026-11-02, option 1) persists each registration to the stock_series table (migration 0187, upsert by company_id via db/repositories/stock-series.repository.ts, registered_by 'beta-series') in addition to the in-process registration — from then on the nightly collect.krx collects the company's closes in every process (re-registration updates and re-enables, identical rows are a no-op); main is exported as betaSeriesMain behind an import.meta.main guard with a test-only pacing parameter (production defaults unchanged); v1.3.1 (2026-11-03) is lint-gate cleanup only — useTemplate string concat → template literal, `let rows: KrxDailyRow[]` instead of an implicit-any let, biome format drift; no behavior change; v1.4.0 (2026-11-25) moves the flow into beta-series-core.ts (`runBetaCollection`, callable in-process by the web "수집 실행" route) — this file is now argv parsing + exit codes only, CLI behavior/output/exit codes unchanged | —|
 | `co-newbiz/beta-series-core.ts` | co-newbiz | 1.0.0 | active | 2026-11-25 | — | L3-only (project-local, flow core extracted from beta-series.ts: `runBetaCollection` registers + collects the KRX beta inputs of one project in-process with injectable log sinks and throws `BetaSeriesError` instead of exiting; shared by the CLI and POST /api/projects/[id]/wacc/beta-series/collect via app/web-next/lib/beta-collection-runner.ts; no argv/process.exit/import.meta.main so it is safe in the Next server bundle; CO_NEWBIZ_KRX_CODE_CACHE overrides the stock-code cache path (tests)) | —|
@@ -224,7 +224,7 @@ bun run <alias>                     # via package.json alias (preferred for CI)
 | `cleanup-completed-md.ts` | L0 | 1.1.0 | active | —| —| L0+L1 | —|
 | `clear-pm-approval.ts` | L0 | 1.0.0 | active | —| —| L0+L1 | —|
 | `compile-tokens.ts` | L0 | 1.3.0 | active | —| —| L0+L1 | —|
-| `dev-sync.ts` | L0 | 1.67.5 | active | — | —| L0+L1 | —|
+| `dev-sync.ts` | L0 | 1.67.6 | active | — | —| L0+L1 | —|
 | `dispatch-parallel.ts` | L0 | 1.1.2 | active | —| —| L0+L1 | —|
 | `dispatch-serial.ts` | L0 | 1.2.0 | active | —| —| L0+L1 | —|
 | `dispatch.ts` | L0 | 1.2.0 | active | —| —| L0+L1 | —|
@@ -396,7 +396,7 @@ bun run <alias>                     # via package.json alias (preferred for CI)
 | `lib/git-aware-scan.ts` | L0 | 1.1.0 | active | — | —| L0+L1 | —|
 | `lib/trail-block-parity.ts` | L0 | 1.1.0 | active | — | —| L0+L1 | —|
 | `detect-backport.ts` | L0 | 1.0.1 | active | — | —| L0+L1 | —|
-| `generate-skill-lifecycle-records.ts` | L0 | 1.5.1 | active | — | —| L0+L1 | —|
+| `generate-skill-lifecycle-records.ts` | L0 | 1.5.2 | active | — | —| L0+L1 | —|
 | `lib/country-scoped-agents.ts` | L0 | 1.2.0 | active | — | —| L0+L1 | —|
 | `lib/git-env.ts` | L0 | 1.2.0 | active | — | —| L0+L1 | —|
 | `lib/hermetic-test-roots.ts` | L0 | 1.0.0 | active | — | —| L0+L1 | —|
