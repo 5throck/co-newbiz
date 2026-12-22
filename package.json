@@ -45,6 +45,8 @@
     "runbooks:validate": "bun scripts/co-newbiz/runbook-validate.ts",
     "contrast:check": "bun scripts/co-newbiz/contrast-check.ts",
     "wiki:nav-check": "bun scripts/co-newbiz/check-wiki-nav.ts",
+    "wiki:translate": "bun scripts/co-newbiz/translate-wiki.ts",
+    "library:translate-ja": "bun scripts/co-newbiz/translate-library-ja.ts",
     "agents:personas": "bun scripts/co-newbiz/sync-agent-personas.ts",
     "glossary:lint": "bun glossary/_validate.ts",
     "glossary:generate": "bun scripts/co-newbiz/generate-glossary-data.ts",

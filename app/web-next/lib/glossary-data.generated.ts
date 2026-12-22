@@ -32,7 +32,17 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
       "greenfield-feasibility",
       "site-infrastructure-assessment"
     ],
-    "owner": "greenfield-agent"
+    "owner": "greenfield-agent",
+    "aliases_localized": {
+      "en": [
+        "New establishment",
+        "GF"
+      ],
+      "ja": [
+        "新規設立",
+        "GF"
+      ]
+    }
   },
   {
     "key": "Brown Field",
@@ -62,7 +72,17 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     "used_in": [
       "brownfield-feasibility"
     ],
-    "owner": "brownfield-agent"
+    "owner": "brownfield-agent",
+    "aliases_localized": {
+      "en": [
+        "M&A",
+        "BF"
+      ],
+      "ja": [
+        "M&A",
+        "BF"
+      ]
+    }
   },
   {
     "key": "Checklist Review Status",
@@ -93,7 +113,15 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     "used_in": [
       "legal-due-diligence"
     ],
-    "owner": "glossary-curator"
+    "owner": "glossary-curator",
+    "aliases_localized": {
+      "en": [
+        "Item review status"
+      ],
+      "ja": [
+        "項目の検討状況"
+      ]
+    }
   },
   {
     "key": "Draft AI Status",
@@ -125,7 +153,19 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     "used_in": [
       "legal-due-diligence"
     ],
-    "owner": "glossary-curator"
+    "owner": "glossary-curator",
+    "aliases_localized": {
+      "en": [
+        "draft-AI",
+        "AI-authored",
+        "Before review"
+      ],
+      "ja": [
+        "draft-AI",
+        "AI作成",
+        "検討前"
+      ]
+    }
   },
   {
     "key": "Counsel Reviewed Status",
@@ -156,7 +196,17 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     "used_in": [
       "legal-due-diligence"
     ],
-    "owner": "glossary-curator"
+    "owner": "glossary-curator",
+    "aliases_localized": {
+      "en": [
+        "counsel-reviewed",
+        "Legal review"
+      ],
+      "ja": [
+        "counsel-reviewed",
+        "法務検討"
+      ]
+    }
   },
   {
     "key": "Confirmed Status",
@@ -187,7 +237,17 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     "used_in": [
       "legal-due-diligence"
     ],
-    "owner": "glossary-curator"
+    "owner": "glossary-curator",
+    "aliases_localized": {
+      "en": [
+        "confirmed",
+        "Confirmed"
+      ],
+      "ja": [
+        "confirmed",
+        "確定済み"
+      ]
+    }
   },
   {
     "key": "Investment Vehicle",
@@ -275,7 +335,17 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     "used_in": [
       "greenfield-feasibility"
     ],
-    "owner": "greenfield-agent"
+    "owner": "greenfield-agent",
+    "aliases_localized": {
+      "en": [
+        "new_entity/business_unit",
+        "establishment_mode"
+      ],
+      "ja": [
+        "new_entity/business_unit",
+        "establishment_mode"
+      ]
+    }
   },
   {
     "key": "New Legal Entity Formation",
@@ -305,7 +375,15 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     "used_in": [
       "greenfield-feasibility"
     ],
-    "owner": "greenfield-agent"
+    "owner": "greenfield-agent",
+    "aliases_localized": {
+      "en": [
+        "new_entity"
+      ],
+      "ja": [
+        "new_entity"
+      ]
+    }
   },
   {
     "key": "New Business Unit",
@@ -336,7 +414,17 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     "used_in": [
       "greenfield-feasibility"
     ],
-    "owner": "greenfield-agent"
+    "owner": "greenfield-agent",
+    "aliases_localized": {
+      "en": [
+        "business_unit",
+        "New business unit"
+      ],
+      "ja": [
+        "business_unit",
+        "新規事業部"
+      ]
+    }
   },
   {
     "key": "Business Unit Form",
@@ -395,7 +483,19 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     "used_in": [
       "stage-gate-governance"
     ],
-    "owner": "process-governance-manager"
+    "owner": "process-governance-manager",
+    "aliases_localized": {
+      "en": [
+        "Gate",
+        "Stage gate",
+        "Gate review"
+      ],
+      "ja": [
+        "ゲート",
+        "ステージゲート",
+        "ゲート審査"
+      ]
+    }
   },
   {
     "key": "Pre-FS",
@@ -453,7 +553,21 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     "used_in": [
       "two-tier-approval-chain"
     ],
-    "owner": "process-governance-manager"
+    "owner": "process-governance-manager",
+    "aliases_localized": {
+      "en": [
+        "Entity IC",
+        "Entity-IC",
+        "Entity review",
+        "IC review"
+      ],
+      "ja": [
+        "Entity IC",
+        "Entity-IC",
+        "法人審議",
+        "IC審議"
+      ]
+    }
   },
   {
     "key": "Group IC",
@@ -486,7 +600,21 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
       "group-level-review",
       "portfolio-fit-assessment"
     ],
-    "owner": "group-review-agent"
+    "owner": "group-review-agent",
+    "aliases_localized": {
+      "en": [
+        "Group IC",
+        "Group-IC",
+        "Group IC",
+        "Group review"
+      ],
+      "ja": [
+        "Group IC",
+        "Group-IC",
+        "グループIC",
+        "グループ審議"
+      ]
+    }
   },
   {
     "key": "Kill Criteria",
@@ -517,7 +645,17 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
       "stage-gate-governance",
       "assumption-audit"
     ],
-    "owner": "risk-officer"
+    "owner": "risk-officer",
+    "aliases_localized": {
+      "en": [
+        "Conditions for stopping",
+        "Kill Criteria proposal"
+      ],
+      "ja": [
+        "中止条件",
+        "Kill Criteria提案"
+      ]
+    }
   },
   {
     "key": "Waiver",
@@ -548,7 +686,19 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     "used_in": [
       "waiver-management"
     ],
-    "owner": "compliance-officer"
+    "owner": "compliance-officer",
+    "aliases_localized": {
+      "en": [
+        "Exception approval",
+        "Waiver",
+        "Waiver approval"
+      ],
+      "ja": [
+        "例外承認",
+        "免除",
+        "免除承認"
+      ]
+    }
   },
   {
     "key": "Interpretation Registry",
@@ -629,7 +779,17 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
       "deal-execution-playbook",
       "project-review"
     ],
-    "owner": "process-governance-manager"
+    "owner": "process-governance-manager",
+    "aliases_localized": {
+      "en": [
+        "Deal",
+        "Deal"
+      ],
+      "ja": [
+        "ディール",
+        "Deal"
+      ]
+    }
   },
   {
     "key": "Opportunity",
@@ -657,7 +817,15 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     "used_in": [
       "strategic-fit-screening"
     ],
-    "owner": "market-intelligence-agent"
+    "owner": "market-intelligence-agent",
+    "aliases_localized": {
+      "en": [
+        "Business opportunity"
+      ],
+      "ja": [
+        "事業機会"
+      ]
+    }
   },
   {
     "key": "Investment Committee Package",
@@ -686,7 +854,17 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     "used_in": [
       "stage-gate-governance"
     ],
-    "owner": "process-governance-manager"
+    "owner": "process-governance-manager",
+    "aliases_localized": {
+      "en": [
+        "IC materials",
+        "IC package"
+      ],
+      "ja": [
+        "IC資料",
+        "IC資料"
+      ]
+    }
   },
   {
     "key": "New Business",
@@ -715,7 +893,15 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     "used_in": [
       "stage-gate-governance"
     ],
-    "owner": "process-governance-manager"
+    "owner": "process-governance-manager",
+    "aliases_localized": {
+      "en": [
+        "A newly established business"
+      ],
+      "ja": [
+        "新たに立ち上げる事業"
+      ]
+    }
   },
   {
     "key": "Workforce and Organization Plan",
@@ -746,7 +932,17 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
       "talent-pipeline-planning",
       "pmi-planning"
     ],
-    "owner": "process-governance-manager"
+    "owner": "process-governance-manager",
+    "aliases_localized": {
+      "en": [
+        "Workforce and organization plan",
+        "Workforce and organization plan"
+      ],
+      "ja": [
+        "人員・組織計画",
+        "人員・組織計画"
+      ]
+    }
   },
   {
     "key": "Priority Investment Area",
@@ -777,7 +973,17 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
       "strategic-fit-screening",
       "portfolio-fit-assessment"
     ],
-    "owner": "group-review-agent"
+    "owner": "group-review-agent",
+    "aliases_localized": {
+      "en": [
+        "Priority area",
+        "Strategic investment area"
+      ],
+      "ja": [
+        "重点分野",
+        "戦略投資分野"
+      ]
+    }
   },
   {
     "key": "Status Quo Option",
@@ -808,7 +1014,19 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     "used_in": [
       "stage-gate-governance"
     ],
-    "owner": "process-governance-manager"
+    "owner": "process-governance-manager",
+    "aliases_localized": {
+      "en": [
+        "Maintain the status quo",
+        "Option to do nothing",
+        "Do Nothing"
+      ],
+      "ja": [
+        "現状維持",
+        "何もしない案",
+        "Do Nothing"
+      ]
+    }
   },
   {
     "key": "Partnership",
@@ -840,7 +1058,19 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
       "partner-sourcing-strategy",
       "jv-structuring"
     ],
-    "owner": "partnership-agent"
+    "owner": "partnership-agent",
+    "aliases_localized": {
+      "en": [
+        "Partnership",
+        "Alliance",
+        "Partnership monitoring"
+      ],
+      "ja": [
+        "パートナーシップ",
+        "提携",
+        "パートナーシップのモニタリング"
+      ]
+    }
   },
   {
     "key": "Overall Grade",
@@ -871,7 +1101,17 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     "used_in": [
       "rag-scoring-framework"
     ],
-    "owner": "process-governance-manager"
+    "owner": "process-governance-manager",
+    "aliases_localized": {
+      "en": [
+        "Overall assessment",
+        "Proposed grade"
+      ],
+      "ja": [
+        "総合判定",
+        "提案等級"
+      ]
+    }
   },
   {
     "key": "Capability Judgement Stale",
@@ -902,7 +1142,17 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
       "brownfield-feasibility",
       "greenfield-feasibility"
     ],
-    "owner": "platform-lead"
+    "owner": "platform-lead",
+    "aliases_localized": {
+      "en": [
+        "Reassessment needed",
+        "Redetermination needed"
+      ],
+      "ja": [
+        "再評価が必要",
+        "再判定が必要"
+      ]
+    }
   },
   {
     "key": "Final Candidate List",
@@ -936,7 +1186,21 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     "used_in": [
       "brownfield-feasibility"
     ],
-    "owner": "brownfield-agent"
+    "owner": "brownfield-agent",
+    "aliases_localized": {
+      "en": [
+        "Shortlist",
+        "Short List",
+        "Shortlist",
+        "Final candidate"
+      ],
+      "ja": [
+        "ショートリスト",
+        "ショートリスト",
+        "ショートリスト",
+        "最終候補"
+      ]
+    }
   },
   {
     "key": "Review Completion",
@@ -968,7 +1232,19 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     "used_in": [
       "brownfield-feasibility"
     ],
-    "owner": "brownfield-agent"
+    "owner": "brownfield-agent",
+    "aliases_localized": {
+      "en": [
+        "Candidate promotion",
+        "Promotion to final candidate",
+        "Promotion to shortlist"
+      ],
+      "ja": [
+        "候補への昇格",
+        "最終候補への昇格",
+        "ショートリストへの昇格"
+      ]
+    }
   },
   {
     "key": "Evaluation Target Direction",
@@ -999,7 +1275,19 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     "used_in": [
       "brownfield-feasibility"
     ],
-    "owner": "brownfield-agent"
+    "owner": "brownfield-agent",
+    "aliases_localized": {
+      "en": [
+        "Target market definition",
+        "Target Universe",
+        "Target Market Definition"
+      ],
+      "ja": [
+        "対象市場の定義",
+        "対象ユニバース",
+        "対象市場の定義"
+      ]
+    }
   },
   {
     "key": "AI Draft Verdict",
@@ -1030,7 +1318,17 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     "used_in": [
       "brownfield-feasibility"
     ],
-    "owner": "platform-lead"
+    "owner": "platform-lead",
+    "aliases_localized": {
+      "en": [
+        "AI draft",
+        "ai_draft"
+      ],
+      "ja": [
+        "AI草案",
+        "ai_draft"
+      ]
+    }
   },
   {
     "key": "Auto Rule Verdict",
@@ -1060,7 +1358,17 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     "used_in": [
       "brownfield-feasibility"
     ],
-    "owner": "platform-lead"
+    "owner": "platform-lead",
+    "aliases_localized": {
+      "en": [
+        "Automatic determination",
+        "auto_rule"
+      ],
+      "ja": [
+        "自動判定",
+        "auto_rule"
+      ]
+    }
   },
   {
     "key": "Target Capability Judgement",
@@ -1091,7 +1399,17 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     "used_in": [
       "brownfield-feasibility"
     ],
-    "owner": "platform-lead"
+    "owner": "platform-lead",
+    "aliases_localized": {
+      "en": [
+        "S7 required capability check",
+        "Capability assessment by target"
+      ],
+      "ja": [
+        "S7必要能力の点検",
+        "対象別能力判定"
+      ]
+    }
   },
   {
     "key": "Market Share",
@@ -1119,7 +1437,15 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     "used_in": [
       "greenfield-feasibility"
     ],
-    "owner": "valuation-agent"
+    "owner": "valuation-agent",
+    "aliases_localized": {
+      "en": [
+        "1st-year market share"
+      ],
+      "ja": [
+        "1年目の市場シェア"
+      ]
+    }
   },
   {
     "key": "Countersign",
@@ -1159,7 +1485,27 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
       "two-tier-approval-chain",
       "stage-gate-governance"
     ],
-    "owner": "process-governance-manager"
+    "owner": "process-governance-manager",
+    "aliases_localized": {
+      "en": [
+        "Countersign",
+        "IC countersignature",
+        "Countersignature",
+        "Second reviewer confirmation",
+        "Second reviewer",
+        "countersign",
+        "Countersign"
+      ],
+      "ja": [
+        "連署",
+        "IC連署",
+        "連署",
+        "二番目のレビュー担当者による確認",
+        "二番目のレビュー担当者",
+        "countersign",
+        "カウンターサイン"
+      ]
+    }
   },
   {
     "key": "Maker Checker Separation",
@@ -1194,7 +1540,21 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     "used_in": [
       "two-tier-approval-chain"
     ],
-    "owner": "process-governance-manager"
+    "owner": "process-governance-manager",
+    "aliases_localized": {
+      "en": [
+        "maker/checker",
+        "maker-checker",
+        "Separation of recorder and verifier",
+        "Separation of author and approver"
+      ],
+      "ja": [
+        "maker/checker",
+        "maker-checker",
+        "記録者と確認者の分離",
+        "作成者と承認者の分離"
+      ]
+    }
   },
   {
     "key": "Divergence Reason",
@@ -1229,7 +1589,21 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
       "stage-gate-governance",
       "decision-record"
     ],
-    "owner": "process-governance-manager"
+    "owner": "process-governance-manager",
+    "aliases_localized": {
+      "en": [
+        "Reason for a different decision",
+        "Reason for diverging from the recommendation",
+        "divergence_reason",
+        "divergence"
+      ],
+      "ja": [
+        "異なる決定をした理由",
+        "推奨と異なる理由",
+        "divergence_reason",
+        "divergence"
+      ]
+    }
   },
   {
     "key": "Gate Snapshot Acknowledgement",
@@ -1269,7 +1643,27 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
       "stage-gate-governance",
       "decision-record"
     ],
-    "owner": "process-governance-manager"
+    "owner": "process-governance-manager",
+    "aliases_localized": {
+      "en": [
+        "Gate snapshot acknowledgement",
+        "Snapshot acknowledgement",
+        "Reason for snapshot acknowledgement",
+        "Reason for acknowledgement",
+        "snapshot acknowledgement",
+        "acknowledgement",
+        "Items to acknowledge"
+      ],
+      "ja": [
+        "ゲートスナップショットの確認",
+        "スナップショットの確認",
+        "スナップショットの確認理由",
+        "確認理由",
+        "スナップショットの確認",
+        "確認",
+        "確認する項目"
+      ]
+    }
   },
   {
     "key": "Condition Precedent",
@@ -1309,7 +1703,27 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
       "stage-gate-governance",
       "two-tier-approval-chain"
     ],
-    "owner": "process-governance-manager"
+    "owner": "process-governance-manager",
+    "aliases_localized": {
+      "en": [
+        "Condition precedent",
+        "Condition precedent",
+        "Open condition",
+        "Condition precedent to investment review",
+        "condition precedent",
+        "CP",
+        "condition_precedent"
+      ],
+      "ja": [
+        "先行条件",
+        "先行条件",
+        "未解決の条件",
+        "投資審議の先行条件",
+        "先行条件",
+        "CP",
+        "condition_precedent"
+      ]
+    }
   },
   {
     "key": "Reconfirmation Requirement",
@@ -1346,7 +1760,23 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
       "stage-gate-governance",
       "compliance-monitoring"
     ],
-    "owner": "process-governance-manager"
+    "owner": "process-governance-manager",
+    "aliases_localized": {
+      "en": [
+        "Reconfirmation request",
+        "Reconfirmation required",
+        "Removal of reconfirmation requirement",
+        "reconfirmation requirement",
+        "reconfirmation_required"
+      ],
+      "ja": [
+        "再確認要求",
+        "再確認が必要",
+        "再確認要件の解除",
+        "再確認要件",
+        "reconfirmation_required"
+      ]
+    }
   },
   {
     "key": "External Reference",
@@ -1378,7 +1808,19 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     "used_in": [
       "market-data-pipeline"
     ],
-    "owner": "market-intelligence-agent"
+    "owner": "market-intelligence-agent",
+    "aliases_localized": {
+      "en": [
+        "External reference record",
+        "externally recorded reference",
+        "market_external_reference"
+      ],
+      "ja": [
+        "外部参照レコード",
+        "外部に記録された参照",
+        "market_external_reference"
+      ]
+    }
   },
   {
     "key": "Region Adjustment Notes",
@@ -1411,7 +1853,23 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     "used_in": [
       "systematic-market-sizing"
     ],
-    "owner": "frontend-engineer"
+    "owner": "frontend-engineer",
+    "aliases_localized": {
+      "en": [
+        "Adjustment notes",
+        "Region notes",
+        "Notes row",
+        "shared region notes",
+        "Common provisions for major adjustments"
+      ],
+      "ja": [
+        "調整備考",
+        "地域備考",
+        "備考行",
+        "共通の地域備考",
+        "主要調整の共通条項"
+      ]
+    }
   },
   {
     "key": "WACC",
@@ -1499,7 +1957,21 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     "used_in": [
       "debt-and-contingent-liability-simulation"
     ],
-    "owner": "valuation-agent"
+    "owner": "valuation-agent",
+    "aliases_localized": {
+      "en": [
+        "Debt service coverage ratio",
+        "DSCR",
+        "Ability to repay principal and interest",
+        "Capacity to repay principal and interest"
+      ],
+      "ja": [
+        "債務返済比率",
+        "DSCR",
+        "元利金返済能力",
+        "元利金返済余力"
+      ]
+    }
   },
   {
     "key": "QoE",
@@ -1580,7 +2052,15 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     "used_in": [
       "growth-projection-modeling"
     ],
-    "owner": "financial-analyst"
+    "owner": "financial-analyst",
+    "aliases_localized": {
+      "en": [
+        "Anchor reference"
+      ],
+      "ja": [
+        "アンカー参照"
+      ]
+    }
   },
   {
     "key": "Base Rate",
@@ -1613,7 +2093,19 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
       "assumption-audit",
       "growth-projection-modeling"
     ],
-    "owner": "risk-officer"
+    "owner": "risk-officer",
+    "aliases_localized": {
+      "en": [
+        "Base rate",
+        "Benchmark rate",
+        "base_rate"
+      ],
+      "ja": [
+        "ベースレート",
+        "基準率",
+        "base_rate"
+      ]
+    }
   },
   {
     "key": "Peer Group",
@@ -1643,7 +2135,19 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     "used_in": [
       "peer-benchmarking"
     ],
-    "owner": "financial-analyst"
+    "owner": "financial-analyst",
+    "aliases_localized": {
+      "en": [
+        "Peer group",
+        "Peer",
+        "Comparable company group"
+      ],
+      "ja": [
+        "ピアグループ",
+        "ピア",
+        "比較企業集団"
+      ]
+    }
   },
   {
     "key": "ROIC Driver Tree",
@@ -1673,7 +2177,19 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     "used_in": [
       "historical-financial-analysis"
     ],
-    "owner": "financial-analyst"
+    "owner": "financial-analyst",
+    "aliases_localized": {
+      "en": [
+        "ROIC value driver tree",
+        "Value driver tree",
+        "Value driver breakdown"
+      ],
+      "ja": [
+        "ROICバリュードライバーツリー",
+        "バリュードライバーツリー",
+        "価値ドライバー分解図"
+      ]
+    }
   },
   {
     "key": "Covenant",
@@ -1706,7 +2222,21 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     "used_in": [
       "debt-and-contingent-liability-simulation"
     ],
-    "owner": "valuation-agent"
+    "owner": "valuation-agent",
+    "aliases_localized": {
+      "en": [
+        "Financial covenant",
+        "Covenant",
+        "Covenant terms",
+        "Financial covenant"
+      ],
+      "ja": [
+        "財務コベナンツ",
+        "コベナンツ",
+        "契約条件",
+        "財務コベナンツ"
+      ]
+    }
   },
   {
     "key": "Golden Parachute",
@@ -1735,7 +2265,17 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     "used_in": [
       "management-incentive-review"
     ],
-    "owner": "hr-integration-agent"
+    "owner": "hr-integration-agent",
+    "aliases_localized": {
+      "en": [
+        "Executive CoC-triggered compensation",
+        "Golden parachute"
+      ],
+      "ja": [
+        "経営陣のCoCトリガー報酬",
+        "ゴールデンパラシュート"
+      ]
+    }
   },
   {
     "key": "Revenue Quality",
@@ -1824,7 +2364,23 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
       "wacc-input-session",
       "investment-feasibility-modeling"
     ],
-    "owner": "valuation-agent"
+    "owner": "valuation-agent",
+    "aliases_localized": {
+      "en": [
+        "Hurdle IRR",
+        "Hurdle return",
+        "Hurdle rate",
+        "hurdle_irr",
+        "hurdle rate"
+      ],
+      "ja": [
+        "ハードルIRR",
+        "ハードル収益率",
+        "ハードルレート",
+        "hurdle_irr",
+        "ハードルレート"
+      ]
+    }
   },
   {
     "key": "WACC Confirmation",
@@ -1861,7 +2417,25 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
       "wacc-input-session",
       "stage-gate-governance"
     ],
-    "owner": "quant-methodologist"
+    "owner": "quant-methodologist",
+    "aliases_localized": {
+      "en": [
+        "WACC confirmation",
+        "Discount rate finalization",
+        "Discount rate finalized",
+        "Provisional discount rate",
+        "provisional discount rate",
+        "wacc_confirmed"
+      ],
+      "ja": [
+        "WACC確認",
+        "割引率確定",
+        "割引率確定済み",
+        "暫定割引率",
+        "暫定割引率",
+        "wacc_confirmed"
+      ]
+    }
   },
   {
     "key": "Downside DSCR",
@@ -1896,7 +2470,21 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
       "debt-and-contingent-liability-simulation",
       "financing-plan-review"
     ],
-    "owner": "valuation-agent"
+    "owner": "valuation-agent",
+    "aliases_localized": {
+      "en": [
+        "Downside DSCR",
+        "Downside DSCR",
+        "downside DSCR",
+        "Downside repayment capacity"
+      ],
+      "ja": [
+        "下方DSCR",
+        "ダウンサイドDSCR",
+        "ダウンサイドDSCR",
+        "下方時の返済能力"
+      ]
+    }
   },
   {
     "key": "CGT",
@@ -1928,7 +2516,15 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
       "unit-conversion-calibration"
     ],
     "source": "OECD 조선작업부회(WP6)",
-    "owner": "quant-methodologist"
+    "owner": "quant-methodologist",
+    "aliases_localized": {
+      "en": [
+        "Compensated gross tonnage"
+      ],
+      "ja": [
+        "標準貨物船換算トン数"
+      ]
+    }
   },
   {
     "key": "GT",
@@ -2118,7 +2714,15 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     "used_in": [
       "certification-roadmap"
     ],
-    "owner": "certification-agent"
+    "owner": "certification-agent",
+    "aliases_localized": {
+      "en": [
+        "Type approval"
+      ],
+      "ja": [
+        "型式承認"
+      ]
+    }
   },
   {
     "key": "IMO Tier III",
@@ -2173,7 +2777,19 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     "used_in": [
       "master-data-governance"
     ],
-    "owner": "data-architect"
+    "owner": "data-architect",
+    "aliases_localized": {
+      "en": [
+        "KSIC code",
+        "Industry classification",
+        "KSIC alias"
+      ],
+      "ja": [
+        "KSICコード",
+        "産業分類",
+        "KSIC別名"
+      ]
+    }
   },
   {
     "key": "corp_code",
@@ -2232,7 +2848,19 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     "used_in": [
       "systematic-market-sizing"
     ],
-    "owner": "market-intelligence-agent"
+    "owner": "market-intelligence-agent",
+    "aliases_localized": {
+      "en": [
+        "Anchor triangulation",
+        "anchor triangulation",
+        "Baseline size anchoring"
+      ],
+      "ja": [
+        "アンカーの三角検証",
+        "アンカーの三角検証",
+        "基準規模のアンカリング"
+      ]
+    }
   },
   {
     "key": "MktSizingAllocation",
@@ -2290,7 +2918,15 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     "used_in": [
       "systematic-market-sizing"
     ],
-    "owner": "quant-methodologist"
+    "owner": "quant-methodologist",
+    "aliases_localized": {
+      "en": [
+        "scenario bands"
+      ],
+      "ja": [
+        "シナリオバンド"
+      ]
+    }
   },
   {
     "key": "MktSizingYearlyShare",
@@ -2345,7 +2981,17 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     "used_in": [
       "systematic-market-sizing"
     ],
-    "owner": "quant-methodologist"
+    "owner": "quant-methodologist",
+    "aliases_localized": {
+      "en": [
+        "Consistency check",
+        "consistency check"
+      ],
+      "ja": [
+        "整合性チェック",
+        "整合性チェック"
+      ]
+    }
   },
   {
     "key": "MktSizingFilingValidation",
@@ -2376,7 +3022,17 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
       "systematic-market-sizing",
       "company-intelligence"
     ],
-    "owner": "market-intelligence-agent"
+    "owner": "market-intelligence-agent",
+    "aliases_localized": {
+      "en": [
+        "1st-party source cross-validation",
+        "first-party source cross-validation"
+      ],
+      "ja": [
+        "1次ソースの相互検証",
+        "一次ソースの相互検証"
+      ]
+    }
   },
   {
     "key": "MktSizingLimitations",
@@ -2406,7 +3062,17 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     "used_in": [
       "systematic-market-sizing"
     ],
-    "owner": "market-intelligence-agent"
+    "owner": "market-intelligence-agent",
+    "aliases_localized": {
+      "en": [
+        "Limitations register",
+        "limitations register"
+      ],
+      "ja": [
+        "制約レジスター",
+        "制約レジスター"
+      ]
+    }
   },
   {
     "key": "MktSizingRegistry",
@@ -2436,7 +3102,17 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
       "systematic-market-sizing",
       "evidence-ledger"
     ],
-    "owner": "market-intelligence-agent"
+    "owner": "market-intelligence-agent",
+    "aliases_localized": {
+      "en": [
+        "Registry registration",
+        "registry registration"
+      ],
+      "ja": [
+        "レジストリ登録",
+        "レジストリ登録"
+      ]
+    }
   },
   {
     "key": "VerifiedSource",
@@ -2466,7 +3142,17 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     "used_in": [
       "systematic-market-sizing"
     ],
-    "owner": "quant-methodologist"
+    "owner": "quant-methodologist",
+    "aliases_localized": {
+      "en": [
+        "verified evidence",
+        "Web-grounded source"
+      ],
+      "ja": [
+        "検証済みの証拠",
+        "ウェブに基づく出典"
+      ]
+    }
   },
   {
     "key": "ModelRecollection",
@@ -2498,7 +3184,19 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     "used_in": [
       "systematic-market-sizing"
     ],
-    "owner": "quant-methodologist"
+    "owner": "quant-methodologist",
+    "aliases_localized": {
+      "en": [
+        "LLM recollection",
+        "recollection",
+        "Recollection source"
+      ],
+      "ja": [
+        "LLMの記憶",
+        "記憶",
+        "記憶による出典"
+      ]
+    }
   },
   {
     "key": "RegionSharePrior",
@@ -2530,7 +3228,19 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     "used_in": [
       "systematic-market-sizing"
     ],
-    "owner": "quant-methodologist"
+    "owner": "quant-methodologist",
+    "aliases_localized": {
+      "en": [
+        "region prior",
+        "Region breakdown prior",
+        "region-share prior"
+      ],
+      "ja": [
+        "地域の事前分布",
+        "地域分解のprior",
+        "地域シェアの事前分布"
+      ]
+    }
   },
   {
     "key": "UniformFallback",
@@ -2561,7 +3271,19 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     "used_in": [
       "systematic-market-sizing"
     ],
-    "owner": "quant-methodologist"
+    "owner": "quant-methodologist",
+    "aliases_localized": {
+      "en": [
+        "uniform prior",
+        "Uniform prior",
+        "Uniform allocation fallback"
+      ],
+      "ja": [
+        "一様事前分布",
+        "均等prior",
+        "均等配分フォールバック"
+      ]
+    }
   },
   {
     "key": "CagrLeg",
@@ -2592,7 +3314,21 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     "used_in": [
       "systematic-market-sizing"
     ],
-    "owner": "quant-methodologist"
+    "owner": "quant-methodologist",
+    "aliases_localized": {
+      "en": [
+        "CAGR leg",
+        "Variation point",
+        "CAGR by segment",
+        "cagr leg segmentation"
+      ],
+      "ja": [
+        "CAGR区間",
+        "変異点",
+        "区間別CAGR",
+        "cagr区間の分割"
+      ]
+    }
   },
   {
     "key": "SegmentAxisBasis",
@@ -2622,7 +3358,19 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     "used_in": [
       "systematic-market-sizing"
     ],
-    "owner": "quant-methodologist"
+    "owner": "quant-methodologist",
+    "aliases_localized": {
+      "en": [
+        "segment axis basis",
+        "Segment axis source",
+        "segment taxonomy basis"
+      ],
+      "ja": [
+        "セグメント軸の根拠",
+        "セグメント軸の出典",
+        "セグメント分類の根拠"
+      ]
+    }
   },
   {
     "key": "HumanCorrection",
@@ -2654,7 +3402,19 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     "used_in": [
       "systematic-market-sizing"
     ],
-    "owner": "quant-methodologist"
+    "owner": "quant-methodologist",
+    "aliases_localized": {
+      "en": [
+        "manual correction",
+        "Saved version correction",
+        "S1 correction"
+      ],
+      "ja": [
+        "手動補正",
+        "保存済みバージョンの補正",
+        "S1補正"
+      ]
+    }
   },
   {
     "key": "PropagationItem",
@@ -2684,7 +3444,19 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     "used_in": [
       "systematic-market-sizing"
     ],
-    "owner": "quant-methodologist"
+    "owner": "quant-methodologist",
+    "aliases_localized": {
+      "en": [
+        "Propagation notice",
+        "propagation notice",
+        "value-chain propagation"
+      ],
+      "ja": [
+        "伝播通知",
+        "伝播通知",
+        "バリューチェーン伝播"
+      ]
+    }
   },
   {
     "key": "기업결합신고",
@@ -2714,7 +3486,15 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     "used_in": [
       "antitrust-screening"
     ],
-    "owner": "antitrust-agent"
+    "owner": "antitrust-agent",
+    "aliases_localized": {
+      "en": [
+        "Merger Control"
+      ],
+      "ja": [
+        "企業結合規制"
+      ]
+    }
   },
   {
     "key": "HSR",
@@ -2846,7 +3626,15 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
       "customer-attrition-risk",
       "debt-and-contingent-liability-simulation"
     ],
-    "owner": "brownfield-agent"
+    "owner": "brownfield-agent",
+    "aliases_localized": {
+      "en": [
+        "CoC"
+      ],
+      "ja": [
+        "CoC"
+      ]
+    }
   },
   {
     "key": "NDA",
@@ -3051,7 +3839,15 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     "used_in": [
       "run-versioning-and-attribution"
     ],
-    "owner": "quant-methodologist"
+    "owner": "quant-methodologist",
+    "aliases_localized": {
+      "en": [
+        "Attribution analysis"
+      ],
+      "ja": [
+        "要因分析"
+      ]
+    }
   },
   {
     "key": "Proxy Chain",
@@ -3082,7 +3878,17 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
       "proxy-industry-chain",
       "unit-conversion-calibration"
     ],
-    "owner": "quant-methodologist"
+    "owner": "quant-methodologist",
+    "aliases_localized": {
+      "en": [
+        "Proxy chain",
+        "Industries linked to the value chain"
+      ],
+      "ja": [
+        "プロキシチェーン",
+        "バリューチェーン関連産業"
+      ]
+    }
   },
   {
     "key": "Value Chain Linkage",
@@ -3139,7 +3945,19 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
       "value-chain-linkage-analysis"
     ],
     "owner": "market-intelligence-agent",
-    "source": "docs/designs/2026-12-09-value-chain-link-supersede-design.md; docs/adr/0210-value-chain-link-supersede.md (verified 2026-12-09, maintainer market-intelligence-agent)"
+    "source": "docs/designs/2026-12-09-value-chain-link-supersede-design.md; docs/adr/0210-value-chain-link-supersede.md (verified 2026-12-09, maintainer market-intelligence-agent)",
+    "aliases_localized": {
+      "en": [
+        "Direction",
+        "Link direction",
+        "link direction"
+      ],
+      "ja": [
+        "方向",
+        "連結方向",
+        "連結方向"
+      ]
+    }
   },
   {
     "key": "RAG Dimension",
@@ -3172,7 +3990,21 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     "used_in": [
       "rag-scoring-framework"
     ],
-    "owner": "process-governance-manager"
+    "owner": "process-governance-manager",
+    "aliases_localized": {
+      "en": [
+        "RAG",
+        "Red-Amber-Green",
+        "Overall RAG grade",
+        "RAG grade"
+      ],
+      "ja": [
+        "RAG",
+        "Red-Amber-Green",
+        "RAG総合等級",
+        "RAG等級"
+      ]
+    }
   },
   {
     "key": "Reliability Grade",
@@ -3227,7 +4059,17 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     "used_in": [
       "rag-scoring-framework"
     ],
-    "owner": "process-governance-manager"
+    "owner": "process-governance-manager",
+    "aliases_localized": {
+      "en": [
+        "Hysteresis",
+        "Separate promotion and demotion thresholds"
+      ],
+      "ja": [
+        "ヒステリシス",
+        "昇格・降格の閾値分離"
+      ]
+    }
   },
   {
     "key": "Project Policy Pin",
@@ -3281,7 +4123,17 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     "used_in": [
       "procedure-reference-override"
     ],
-    "owner": "process-governance-manager"
+    "owner": "process-governance-manager",
+    "aliases_localized": {
+      "en": [
+        "Reference and override model",
+        "Reference override"
+      ],
+      "ja": [
+        "参照・オーバーライドモデル",
+        "参照オーバーライド"
+      ]
+    }
   },
   {
     "key": "Assumed",
@@ -3335,7 +4187,17 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     "used_in": [
       "data-freshness-and-revision-control"
     ],
-    "owner": "data-architect"
+    "owner": "data-architect",
+    "aliases_localized": {
+      "en": [
+        "Freshness gate",
+        "Deadline check"
+      ],
+      "ja": [
+        "鮮度ゲート",
+        "期限確認"
+      ]
+    }
   },
   {
     "key": "Data Confidence U Grade",
@@ -3373,7 +4235,25 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
       "rag-scoring-framework",
       "proxy-industry-chain"
     ],
-    "owner": "process-governance-manager"
+    "owner": "process-governance-manager",
+    "aliases_localized": {
+      "en": [
+        "U grade",
+        "Confidence U",
+        "Data confidence U",
+        "Unverified grade",
+        "grade U",
+        "unknown grade"
+      ],
+      "ja": [
+        "U等級",
+        "信頼度U",
+        "データ信頼度U",
+        "未確認等級",
+        "U等級",
+        "不明等級"
+      ]
+    }
   },
   {
     "key": "Cross-Validation Matrix",
@@ -3406,7 +4286,21 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     "used_in": [
       "stage-gate-governance"
     ],
-    "owner": "process-governance-manager"
+    "owner": "process-governance-manager",
+    "aliases_localized": {
+      "en": [
+        "Cross-validation matrix",
+        "Cross-review matrix",
+        "Review matrix",
+        "review matrix"
+      ],
+      "ja": [
+        "相互検証マトリクス",
+        "相互レビューマトリクス",
+        "レビューマトリクス",
+        "レビューマトリクス"
+      ]
+    }
   },
   {
     "key": "S1 Source-Domain Registry",
@@ -3442,7 +4336,21 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
       "market-data-pipeline",
       "systematic-market-sizing"
     ],
-    "owner": "market-intelligence-agent"
+    "owner": "market-intelligence-agent",
+    "aliases_localized": {
+      "en": [
+        "Source-domain registry",
+        "Trusted domain registry",
+        "trusted source-domain registry",
+        "s1_source_domain"
+      ],
+      "ja": [
+        "出典ドメインレジストリ",
+        "信頼ドメインレジストリ",
+        "信頼できる出典ドメインのレジストリ",
+        "s1_source_domain"
+      ]
+    }
   },
   {
     "key": "Assisted Search",
@@ -3476,7 +4384,21 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     "used_in": [
       "market-data-pipeline"
     ],
-    "owner": "market-intelligence-agent"
+    "owner": "market-intelligence-agent",
+    "aliases_localized": {
+      "en": [
+        "User-assisted source acquisition",
+        "assisted acquisition",
+        "search-assist",
+        "Find sources directly"
+      ],
+      "ja": [
+        "ユーザー支援による出典確保",
+        "支援による取得",
+        "検索支援",
+        "出典を直接探す"
+      ]
+    }
   },
   {
     "key": "Search Diagnostics",
@@ -3509,7 +4431,19 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     "used_in": [
       "market-data-pipeline"
     ],
-    "owner": "market-intelligence-agent"
+    "owner": "market-intelligence-agent",
+    "aliases_localized": {
+      "en": [
+        "Search diagnostics panel",
+        "search diagnostics panel",
+        "search_diagnostics"
+      ],
+      "ja": [
+        "検索診断パネル",
+        "検索診断パネル",
+        "search_diagnostics"
+      ]
+    }
   },
   {
     "key": "Data-Source Acquisition",
@@ -3544,6 +4478,18 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
       "market-data-pipeline",
       "systematic-market-sizing"
     ],
-    "owner": "market-intelligence-agent"
+    "owner": "market-intelligence-agent",
+    "aliases_localized": {
+      "en": [
+        "Source acquisition activity",
+        "Data source search",
+        "data-source-acquisition activity"
+      ],
+      "ja": [
+        "出典確保活動",
+        "データソース検索",
+        "データソース取得活動"
+      ]
+    }
   }
 ];

@@ -61,8 +61,8 @@ export function scanPolicyDocs(): PolicyDoc[] {
       const rel = relative(ROOT, p).replaceAll("\\", "/");
       const text = readFileSync(p, "utf8");
       const relNoExt = rel.replace(/\.md$/, "");
-      const isKo = relNoExt.endsWith("_ko");
-      if (isKo) continue; // the no-suffix doc is the registry entry; _ko is its pair
+      const isLocalePair = /_(?:ko|ja)$/.test(relNoExt);
+      if (isLocalePair) continue; // the no-suffix doc is the registry entry; _ko/_ja are its locale pairs
       let scope: PolicyDoc["scope"] = "shared";
       let entityCode: string | null = null;
       const m = relNoExt.match(/^policies\/entities\/([^/]+)/);

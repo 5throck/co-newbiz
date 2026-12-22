@@ -9,6 +9,7 @@
  * metadata whose supporting quote is absent are discarded.
  */
 import { authorityFromUrl, evidenceQuoteInText, normalizeQuoteForComparison } from "./source-extract.ts";
+import citationExtractData from "./s1-citation-extract.data.json";
 
 export const DEFAULT_MAX_REFS = 5;
 export const MAX_REF_RAW_CHARS = 500;
@@ -175,7 +176,7 @@ function extractTitle(block: string): string | undefined {
   return undefined;
 }
 
-const PUBLISHER_KO_RE = /([\p{L}\s]{2,24}?(?:연구원|연구소|증권|협회|진흥원|평가원|은행|위원회|산업부|관세청|통계청))/u;
+const PUBLISHER_KO_RE = new RegExp(citationExtractData.publisherKoPattern, "u");
 const PUBLISHER_EN_RE =
   /\b([A-Z][A-Za-z&.\- ]{2,60}?(?:Association|Institute|Agency|Organization|Bank|University|Press|Research|Publishing|Council|Commission|Ministry|Bureau|Administration))\b/;
 
@@ -211,11 +212,9 @@ function parseReferenceBlock(block: string): ExtractedReference | null {
 
 // ── Section parsing ──────────────────────────────────────────────────────────
 
-const SECTION_HEADING_RE =
-  /^(?:#{1,6}\s*)?(?:\d+(?:\.\d+)*[.)]?\s*)?(?:references?|bibliography|works\s+cited|sources|citations?|notes|endnotes|footnotes|참고\s*문헌|참고\s*자료|참고자료|인용\s*문헌|자료|주석|각주|미주)\s*:?\s*$/i;
+const SECTION_HEADING_RE = new RegExp(citationExtractData.sectionHeadingPattern, "i");
 
-const STOP_HEADING_RE =
-  /^(?:#{1,6}\s*)?(?:\d+(?:\.\d+)*[.)]?\s*)?(?:appendix|부록|abstract|초록|summary|요약|introduction|서론|methodology|방법론|conclusion|결론|results|결과|discussion|논의|author\s+contributions|disclaimer|면책|about\s+the\s+authors)\b/i;
+const STOP_HEADING_RE = new RegExp(citationExtractData.stopHeadingPattern, "i");
 
 const NUMBERED_START_RE = /^(?:\[\d{1,3}\]|\(\d{1,3}\)|\d{1,2}[.)]|[-•*])\s+/;
 
@@ -310,10 +309,7 @@ const NOISE_LINK_TEXT = new Set([
   "read more",
   "learn more",
   "home",
-  "홈",
-  "바로가기",
-  "자세히 보기",
-  "더보기",
+  ...citationExtractData.noiseLinkTextKo,
 ]);
 
 function isNoiseLink(href: string, text: string): boolean {
@@ -349,7 +345,7 @@ function parseLinkCandidate(link: { href: string; text: string }, text: string):
   const raw = clampRaw(linkText ? `${linkText} ${href}` : href);
   if (!raw) return null;
   const hasCue = Boolean(
-    year || doi || /\.pdf(?:$|\?)/i.test(href) || /report|outlook|research|출처|보고서|자료/i.test(linkText),
+    year || doi || /\.pdf(?:$|\?)/i.test(href) || new RegExp(citationExtractData.reportCuePattern, "i").test(linkText),
   );
   if (!hasCue && linkText.length < 12) return null;
   return {
@@ -436,12 +432,7 @@ const RELEVANCE_UNIT_KEYWORDS = [
   "outlook",
   "forecast",
   "share",
-  "시장",
-  "규모",
-  "전망",
-  "점유율",
-  "억",
-  "조",
+  ...citationExtractData.relevanceUnitKeywordsKo,
   "%",
 ];
 

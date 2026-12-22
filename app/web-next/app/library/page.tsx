@@ -2,8 +2,8 @@
 
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { useTranslations } from "next-intl";
-import { marked } from "marked";
+import { useLocale, useTranslations } from "next-intl";
+import { Marked, type Tokens } from "marked";
 import { api } from "../../lib/api.ts";
 import { SectionToolbar } from "../../components/layout.tsx";
 import { ReviewBadgeChip } from "../../components/ReviewBadge.tsx";
@@ -67,9 +67,21 @@ function catalogLabel(t: ReturnType<typeof useTranslations>, key: string, fallba
 // 입력이 이 경로로 들어올 방법이 없으므로(lib/library.ts는 고정 파일 목록만
 // 읽음, 쓰기 경로 없음) XSS 표면이 아니다 — 이전 손수 파서도 동일 신뢰 모델로
 // dangerouslySetInnerHTML을 이미 쓰고 있었다.
+// The page owns the single h1 (heading); document bodies start at h2 so
+// embedded markdown/YAML headings never violate the one-h1 page contract.
+const libraryMarked = new Marked();
+libraryMarked.use({
+  renderer: {
+    heading({ tokens, depth }: Tokens.Heading): string {
+      const level = Math.min(6, depth + 1);
+      return `<h${level}>${this.parser.parseInline(tokens)}</h${level}>\n`;
+    },
+  },
+});
+
 function MarkdownView({ text }: { text: string }) {
   const stripped = text.startsWith("---\n") ? text.slice(text.indexOf("\n---", 4) + 4).replace(/^\n+/, "") : text;
-  const html = marked.parse(stripped, { async: false });
+  const html = libraryMarked.parse(stripped, { async: false }) as string;
   // biome-ignore lint/security/noDangerouslySetInnerHtml: content comes from the static generated projection of committed docs (no user input, no write path)
   return <div className="library-doc-body" dangerouslySetInnerHTML={{ __html: html }} />;
 }
@@ -84,12 +96,30 @@ function DocViewer({ docs, initialDocId }: { docs: DocSummary[]; initialDocId?: 
   const [detail, setDetail] = useState<DocContent | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // Keep the open document inside the current category/language list: when the
+  // filter or category changes, clear a stale selection and show the first
+  // document written in the selected language. Counterpart navigation sets
+  // selectedId without changing `docs`, so it is not reset by this effect.
   useEffect(() => {
-    if (!selectedId) {
+    if (docs.length === 0) {
+      setSelectedId(null);
       setDetail(null);
       return;
     }
+    setSelectedId((prev) => {
+      if (!prev) return docs[0].id;
+      if (docs.some((d) => d.id === prev)) return prev;
+      // A deep link can arrive before its category/language tab is selected;
+      // keep it until the tab effect updates the filter.
+      if (prev === initialDocId) return prev;
+      return docs[0].id;
+    });
+  }, [docs, initialDocId]);
+
+  useEffect(() => {
+    setDetail(null);
     setError(null);
+    if (!selectedId) return;
     api
       .get<DocContent>(`/api/library/${selectedId}`)
       .then((r) => setDetail(r.data))
@@ -117,7 +147,9 @@ function DocViewer({ docs, initialDocId }: { docs: DocSummary[]; initialDocId?: 
         </ul>
       </div>
       <div className="library-content-pane">
-        {!selectedId ? (
+        {docs.length === 0 ? (
+          <p className="text-[color:var(--muted-fg)] italic">{t("emptyDocs")}</p>
+        ) : !selectedId ? (
           <p className="text-[color:var(--muted-fg)] italic">{t("selectPrompt")}</p>
         ) : error ? (
           <p role="alert" className="text-[color:var(--red-fg)]">
@@ -188,12 +220,21 @@ const LANG_OPTIONS = libraryLocaleOptions();
 export function LibraryView() {
   const t = useTranslations("pages.library");
   const tc = useTranslations("common");
+  const locale = useLocale();
+  const localeFilter: LibraryLangFilter = LANG_OPTIONS.some((o) => o.value === locale)
+    ? (locale as LibraryLangFilter)
+    : "all";
   const [docs, setDocs] = useState<DocSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [docCategory, setDocCategory] = useState<Category>("policy");
-  const [langFilter, setLangFilter] = useState<LibraryLangFilter>("all");
+  const [langFilter, setLangFilter] = useState<LibraryLangFilter>(localeFilter);
   // ?doc=<id> 딥링크 — 위키의 폴더 밖 매뉴얼 링크가 이 표면으로 온다(설계 D5-4/D7a).
   const deepLinkDocId = useSearchParams().get("doc");
+
+  // Switching the UI language selects the matching document language.
+  useEffect(() => {
+    setLangFilter(localeFilter);
+  }, [localeFilter]);
 
   useEffect(() => {
     api
@@ -202,10 +243,13 @@ export function LibraryView() {
       .catch((err) => setError(err instanceof Error ? err.message : tc("errors.loadFailed")));
   }, [tc]);
 
-  // 딥링크 문서가 현재 카테고리 탭에 안 보이면 해당 문서의 탭으로 옮겨 준다.
+  // 딥링크 문서가 현재 카테고리/언어 탭에 안 보이면 해당 문서의 탭으로 옮겨 준다.
   useEffect(() => {
     const doc = (docs ?? []).find((d) => d.id === deepLinkDocId);
-    if (doc) setDocCategory(doc.category);
+    if (doc) {
+      setDocCategory(doc.category);
+      setLangFilter(doc.lang);
+    }
   }, [docs, deepLinkDocId]);
 
   const docList = useMemo(

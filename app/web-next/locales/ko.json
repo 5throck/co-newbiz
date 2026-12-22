@@ -15227,7 +15227,8 @@
       "langEn": "English",
       "langJa": "日本語",
       "langLabel": "언어",
-      "langFilterAria": "문서 언어 필터"
+      "langFilterAria": "문서 언어 필터",
+      "emptyDocs": "선택한 언어로 작성된 문서가 없습니다."
     },
     "inbox": {
       "openProposal": "제안 확인 화면 열기",

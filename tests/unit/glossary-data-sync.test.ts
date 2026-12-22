@@ -10,7 +10,7 @@
  * compatibility fields `definition_ko` / `why_it_matters_ko` from `ko`.
  */
 import { test, expect, describe } from "bun:test";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import * as yaml from "js-yaml";
 import { GLOSSARY_TERMS } from "../../app/web-next/lib/glossary-data.generated.ts";
@@ -31,13 +31,20 @@ describe("glossary-data.generated.ts matches glossary/*.yaml", () => {
 
   test("every YAML term is projected with identical fields (plus derived compat fields), and nothing extra", () => {
     const expected: Array<Record<string, unknown>> = [];
+    const localizedPath = join(REPO, "glossary", "aliases-localized.json");
+    const localized = existsSync(localizedPath)
+      ? (JSON.parse(readFileSync(localizedPath, "utf8")) as Record<string, Record<string, string[]>>)
+      : {};
     for (const f of readdirSync(join(REPO, "glossary"))
       .filter((n) => n.endsWith(".yaml") && !n.startsWith("_"))
       .sort()) {
       const doc = yaml.load(readFileSync(join(REPO, "glossary", f), "utf8"), { schema: yaml.JSON_SCHEMA }) as {
         terms: Record<string, Record<string, unknown>>;
       };
-      for (const [key, entry] of Object.entries(doc.terms)) expected.push(normalizeGlossaryTerm({ key, ...entry }));
+      for (const [key, entry] of Object.entries(doc.terms)) {
+        const extra = localized[key] ? { aliases_localized: localized[key] } : {};
+        expected.push(normalizeGlossaryTerm({ key, ...entry, ...extra }));
+      }
     }
     expect(GLOSSARY_TERMS.length).toBe(expected.length);
     expect(JSON.parse(JSON.stringify(GLOSSARY_TERMS))).toEqual(expected);

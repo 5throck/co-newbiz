@@ -720,6 +720,28 @@ async function buildProjection(): Promise<string> {
 }
 
 async function main() {
+  const translateRequested = process.argv.includes("--translate");
+  const noTranslate = process.argv.includes("--no-translate");
+  if (!CHECK && !noTranslate) {
+    const { translateWiki } = await import("./translate-wiki.ts");
+    const preview = await translateWiki({ dryRun: true });
+    if (preview.pages.length > 0) {
+      const { isLlmConfigured } = await import("../../app/web-next/lib/llm.ts");
+      if (isLlmConfigured()) {
+        const result = await translateWiki({});
+        if (result.translated > 0) {
+          console.log(`wiki auto-translation: ${result.translated} page(s) updated`);
+        }
+      } else if (translateRequested) {
+        console.error("[sync-wiki-projection] --translate requested but no LLM provider is configured.");
+        process.exit(1);
+      } else {
+        console.warn(
+          `[sync-wiki-projection] ${preview.pages.length} stale/missing wiki translation(s); no LLM provider configured — keeping the current translated pages.`,
+        );
+      }
+    }
+  }
   const next = await buildProjection();
   let src: string | null = null;
   try {

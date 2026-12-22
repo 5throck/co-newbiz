@@ -70,12 +70,22 @@ export function getLibraryDoc(id: string): LibraryDocContent | null {
   return LIBRARY_CONTENT[id] ?? null;
 }
 
-const COUNTERPART_LINE = /^counterpart:\s*(\S+)\s*$/m;
+const COUNTERPART_LINE = /^(?:#\s*)?counterpart:\s*(\S+)\s*$/m;
 let counterpartGraphCache: Map<string, Set<string>> | null = null;
+
+function normalizeRelativePath(path: string): string {
+  const parts: string[] = [];
+  for (const seg of path.split("/")) {
+    if (seg === "" || seg === ".") continue;
+    if (seg === ".." && parts.length > 0 && parts[parts.length - 1] !== "..") parts.pop();
+    else parts.push(seg);
+  }
+  return parts.join("/");
+}
 
 function resolveCounterpartFile(file: string, counterpart: string): string {
   const slash = file.lastIndexOf("/");
-  return (slash >= 0 ? file.slice(0, slash + 1) : "") + counterpart;
+  return normalizeRelativePath((slash >= 0 ? file.slice(0, slash + 1) : "") + counterpart);
 }
 
 /** Undirected counterpart graph built from each doc's frontmatter
