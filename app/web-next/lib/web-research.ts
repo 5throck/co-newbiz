@@ -659,10 +659,10 @@ async function runProvider(
   };
 }
 
-/** 여러 쿼리를 제공자 체인(Tavily → Brave → Serper → DuckDuckGo)으로 실행하고 결과를 URL 기준
- * dedupe해 `limit`개로 합친다. 앞 제공자가 결과를 못 냈거나 쿼터 초과면 다음으로 넘어간다.
- * 쿼터 초과·봇 차단은 10분간 해당 제공자를 건너뛴다(회로 차단). 결과의 providers에 제공자별
- * 상태가 담겨, 호출자가 "결과 0건"과 "검색 불가"를 구분할 수 있다. */
+/** Run multiple queries through the provider chain (Tavily -> Brave -> Serper -> DuckDuckGo), dedupe
+ * results by URL and merge up to `limit`. If a provider returns no results or hits quota, move to the next.
+ * Quota exhaustion/bot blocking skips that provider for 10 minutes (circuit breaker). Result.providers carries per-provider
+ * status so callers can distinguish "0 results" from "search unavailable". */
 export interface ResearchOptions {
   /** Append the Playwright headless provider after the others (only tried when they returned nothing). Default false. */
   playwright?: boolean;

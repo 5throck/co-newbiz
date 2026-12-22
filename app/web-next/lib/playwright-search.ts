@@ -73,7 +73,7 @@ export function parseDuckDuckGoHtml(html: string, limit: number): WebSource[] {
   const titles: Array<{ url: string; title: string }> = [];
   for (let m = linkRe.exec(html); m !== null; m = linkRe.exec(html)) {
     let url = m[1];
-    // DDG는 리다이렉트 래퍼(/l/?uddg=<encoded>)를 쓴다 — 실제 URL을 복원한다.
+    // DDG uses a redirect wrapper (/l/?uddg=<encoded>) — recover the real URL.
     const uddg = url.match(/[?&]uddg=([^&]+)/);
     if (uddg) url = decodeURIComponent(uddg[1]);
     if (!/^https?:\/\//.test(url)) continue;
@@ -91,9 +91,9 @@ export function parseDuckDuckGoHtml(html: string, limit: number): WebSource[] {
   return out;
 }
 
-/** Playwright headless(시스템 Chrome)로 여러 쿼리를 검색해 근거를 모은다.
- * 검색 엔진은 DuckDuckGo HTML 엔드포인트 — 스크래핑 차단이 가장 온화하고
- * 결과 마크업이 안정적이다. 브라우저는 배치당 1회 기동 후 정리한다. */
+/** Search multiple queries with Playwright headless (system Chrome) to collect evidence.
+ * The search engine is the DuckDuckGo HTML endpoint — least aggressive scraping block
+ * and stable result markup. The browser starts once per batch and is cleaned up afterward. */
 export async function playwrightSearch(
   queries: string[],
   limit = 10,
@@ -153,7 +153,7 @@ export async function playwrightSearchDetailed(
           if (merged.length >= limit) break;
         }
       } catch (err) {
-        // 쿼리 1건 실패는 나머지 쿼리를 막지 않는다.
+        // One query failure does not block the remaining queries.
         console.error(
           `playwright-search failed for query "${q.slice(0, 60)}":`,
           err instanceof Error ? err.message : err,

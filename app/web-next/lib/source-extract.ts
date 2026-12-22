@@ -6,6 +6,7 @@
  * No DB, no I/O, no network, no LLM imports. All quote / unit / metadata
  * validation is deterministic so the pipeline and tests answer to one rule.
  */
+import sourceExtractData from "./source-extract.data.json";
 import {
   geographyMatches,
   judgeCandidateGeography,
@@ -51,20 +52,7 @@ export function normalizeQuoteForComparison(input: string): string {
     .toLowerCase();
 }
 
-const TRIVIAL_QUOTES: ReadonlySet<string> = new Set([
-  "market size",
-  "market",
-  "market share",
-  "global market",
-  "the market size",
-  "market size and share",
-  "시장",
-  "시장 규모",
-  "시장규모",
-  "시장 점유율",
-  "국내 시장",
-  "세계 시장",
-]);
+const TRIVIAL_QUOTES: ReadonlySet<string> = new Set(sourceExtractData.trivialQuotes);
 
 function nonSpaceLength(s: string): number {
   return [...s.replace(/\s+/g, "")].length;
@@ -186,56 +174,12 @@ export interface NormalizedMarketSizeFailure {
 
 export type NormalizeMarketSizeResult = NormalizedMarketSize | NormalizedMarketSizeFailure;
 
-const CURRENCY_TOKEN_ALIASES: ReadonlyArray<[string, string]> = [
-  ["us$", "USD"],
-  ["dollars", "USD"],
-  ["dollar", "USD"],
-  ["달러", "USD"],
-  ["usd", "USD"],
-  ["$", "USD"],
-  ["won", "KRW"],
-  ["krw", "KRW"],
-  ["대한민국원", "KRW"],
-  ["원", "KRW"],
-  ["₩", "KRW"],
-  ["euro", "EUR"],
-  ["eur", "EUR"],
-  ["유로", "EUR"],
-  ["€", "EUR"],
-  ["yen", "JPY"],
-  ["jpy", "JPY"],
-  ["엔", "JPY"],
-  ["¥", "JPY"],
-  ["yuan", "CNY"],
-  ["rmb", "CNY"],
-  ["cny", "CNY"],
-  ["위안화", "CNY"],
-  ["위안", "CNY"],
-  ["pounds", "GBP"],
-  ["pound", "GBP"],
-  ["gbp", "GBP"],
-  ["파운드", "GBP"],
-  ["£", "GBP"],
-];
+const CURRENCY_TOKEN_ALIASES: ReadonlyArray<[string, string]> = sourceExtractData.currencyTokenAliases as unknown as ReadonlyArray<
+  [string, string]
+>;
 
-const MAGNITUDE_TOKENS: ReadonlyArray<[string, "b" | "m" | "k" | "eok"]> = [
-  ["billion", "b"],
-  ["billions", "b"],
-  ["million", "m"],
-  ["millions", "m"],
-  ["thousand", "k"],
-  ["thousands", "k"],
-  ["십억", "b"],
-  ["백만", "m"],
-  ["천", "k"],
-  ["eok", "eok"],
-  ["억", "eok"],
-  ["bn", "b"],
-  ["mn", "m"],
-  ["b", "b"],
-  ["m", "m"],
-  ["k", "k"],
-];
+const MAGNITUDE_TOKENS: ReadonlyArray<[string, "b" | "m" | "k" | "eok"]> =
+  sourceExtractData.magnitudeTokens as unknown as ReadonlyArray<[string, "b" | "m" | "k" | "eok"]>;
 
 const CANONICAL_UNIT_RE = /^(usd|krw|eur|jpy|cny|gbp)_(b|m|k|eok)$/;
 

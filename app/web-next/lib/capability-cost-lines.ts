@@ -2,6 +2,7 @@
 // milestone candidates. Pure and client-safe (no db, no node:crypto) so the S5 screen and the
 // route share one derivation. Decision support only: reflection is a per-line human choice, the
 // server recomputes every capability amount from the live judgement, nothing is a gate or a cap.
+import capabilityCostData from "./capability-cost-lines.data.json";
 import {
   JUDGEMENT_CATEGORIES,
   RESOLUTION_LABEL,
@@ -531,42 +532,10 @@ const MANUAL_PERIODS: readonly string[] = ["monthly", "quarterly", "yearly", "lu
 
 // Cadence aliases seen in stored/LLM/legacy lines (Korean and English variants). Anything not
 // listed stays unset (needs a human pick) rather than being guessed.
-const PERIOD_ALIASES: Record<string, NonNullable<ManualCostLine["period"]>> = {
-  monthly: "monthly",
-  month: "monthly",
-  months: "monthly",
-  per_month: "monthly",
-  mo: "monthly",
-  월: "monthly",
-  매월: "monthly",
-  월간: "monthly",
-  월별: "monthly",
-  quarterly: "quarterly",
-  quarter: "quarterly",
-  per_quarter: "quarterly",
-  분기: "quarterly",
-  분기별: "quarterly",
-  yearly: "yearly",
-  year: "yearly",
-  annual: "yearly",
-  annually: "yearly",
-  per_year: "yearly",
-  년: "yearly",
-  연: "yearly",
-  연간: "yearly",
-  매년: "yearly",
-  lumpsum: "lumpsum",
-  lump_sum: "lumpsum",
-  "lump-sum": "lumpsum",
-  once: "lumpsum",
-  one_off: "lumpsum",
-  oneoff: "lumpsum",
-  "one-off": "lumpsum",
-  일시: "lumpsum",
-  일시불: "lumpsum",
-  "일시불(총액)": "lumpsum",
-};
-
+const PERIOD_ALIASES: Record<string, NonNullable<ManualCostLine["period"]>> = capabilityCostData.periodAliases as Record<
+  string,
+  NonNullable<ManualCostLine["period"]>
+>;
 /** Canonical cadence for any stored variant ("월", "Monthly", "month", ...); undefined when unknown. */
 export function normalizePeriod(v: unknown): ManualCostLine["period"] {
   if (typeof v !== "string") return undefined;
