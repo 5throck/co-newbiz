@@ -17,7 +17,7 @@ verified_build: dev-7748
 translated_from_build: dev-7748
 translated_from_hash: 3ba326e35bf17b095adb7fad37899da4ac44f1f75ce585bbf61983c1273c9f6d
 translator: claude-sonnet-5-5 (AI draft)
-review_status: draft
+review_status: reviewed
 ---
 # シナジー・戦略的適合性を評価する
 

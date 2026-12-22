@@ -16,7 +16,7 @@ verified_build: dev-7748
 translated_from_build: dev-7748
 translated_from_hash: 986666dd8aae8693899d2fa0a9eb16e0a80308849d9d3bb7b3a09485aa8a2aa9
 translator: claude-sonnet-5-5 (AI draft)
-review_status: draft
+review_status: reviewed
 ---
 # Setting the deal structure
 
@@ -51,7 +51,7 @@ S10 takes the facts and risks confirmed in S9 and decides, "In what vehicle and 
 8. Write the `Evidence (required)` and click `Record hypothesis`. If the evidence is empty, the button cannot be clicked.
 9. On the registered hypothesis row, check the `Four-axis review incomplete` chip. When the review of the four items is done, write the `Artifact reference (required)` and click `Four-axis review complete`. The confirmation dialog says `This cannot be undone`, so reread the content before proceeding. The chip changes to `Four-axis review complete`.
 10. On the `Funding plan` tab, balance sources (equity, debt, government funds, and so on) against uses (acquisition price, costs, and so on). The total of uses must match the investment adopted in S8 within ±5% (`Reconcile uses of funds with the S8 adopted investment`; if the investment amount is unknown, it does not block you and shows only an informational note), and each funding line needs evidence that the funds are committed. Choose `Funding` or `Use` in `Category`, enter `Item name`, `Amount (KRW millions)`, and `Notes`, then click `Add`. When the difference between sources and uses reaches 0, the chip becomes `Balanced`. If `Imbalance — S10 completion requirement unmet` appears, you are not done yet.
-11. Record borrowing on the `Debt & borrowing` tab (capture below). The main title and subtitle are the same as on the other S10 tabs, and the body title is `Debt & loan management (debt and covenants)` (the text in parentheses is an alias). This screen is explained in detail in the section [Reading the debt and loan screen](#reading-the-debt-and-loan-screen).
+11. Record borrowing on the `Debt & borrowing` tab (capture below). The main title and subtitle are the same as on the other S10 tabs, and the body title is `Debt & Credit Facilities (Debt & Covenants)` (the text in parentheses is an alias). This screen is explained in detail in the section [Reading the debt and loan screen](#reading-the-debt-and-loan-screen).
 12. For a joint venture (JV), record the JV terms on the `Partners & JV` screen. This screen is not in S10; it is in `More` on the S12 row. See [Recording JV terms](#recording-jv-terms) below.
 
 ![Debt & borrowing screen](images/s10-bf-02-debt.png)

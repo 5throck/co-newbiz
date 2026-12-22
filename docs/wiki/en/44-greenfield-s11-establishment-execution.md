@@ -17,7 +17,7 @@ verified_build: dev-7748
 translated_from_build: dev-7748
 translated_from_hash: c5ffc03b8f67ff88e8f7749c00b78c030332b7e06eca04c26f04dcdb6c0034ff
 translator: claude-sonnet-5-5 (AI draft)
-review_status: draft
+review_status: reviewed
 ---
 # Complete the investment review and execute establishment (S11)
 
@@ -138,7 +138,7 @@ The `Execution baseline` inner tab has the `New business execution baseline — 
 | Misunderstanding | Correct reading |
 |---|---|
 | Choosing `Complete` and leaving both the evidence URL and the notes empty | One of the two must be present |
-| Resuming a step after approval and not making a committee-side judgment | The warning doesn't change the approval record automatically |
+| Resuming a step after approval and not making a committee-side judgement | The warning doesn't change the approval record automatically |
 | Proceeding without assigning an owner, so no notification goes out | You must assign an owner for the new owner to be notified |
 | Thinking the five-step establishment table is an error because it doesn't appear | If the origin isn't `Internal` or `Joint venture`, only a notice appears instead of the table. The origin is set in S5 under `Promote to project` |
 | Changing the execution stage (tranche) after recording the execution baseline and not re-confirming | The earlier confirmation loses effect and must be confirmed again |

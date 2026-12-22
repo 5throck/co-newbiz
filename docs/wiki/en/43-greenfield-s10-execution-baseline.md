@@ -16,7 +16,7 @@ verified_build: dev-7748
 translated_from_build: dev-7748
 translated_from_hash: 0110008abd39fb11235cb2b7d6a4d25c398a3b14221c1724b5fad338a1280191
 translator: claude-sonnet-5-5 (AI draft)
-review_status: draft
+review_status: reviewed
 ---
 # Setting the establishment structure and execution conditions (S10)
 
@@ -54,7 +54,7 @@ S10 asks, "In what vehicle and with what funding will we go in?" S9 confirmed th
 8. Open the `Funding plan` tab (`Funding plan (sources & uses)`). Choose `Category` as `Funding` or `Use`, enter `Item name`, `Amount (KRW millions)`, and `Notes`, then click `Add`. Suggested values appear in the item name field (funding: `Equity (contribution)`, `Project financing`, `Government funds and subsidies`, `Borrowings (financial institutions)`; use: `Build own site and facilities (build)`, `Lease site and facilities (lease)`, `R&D and staffing`, `Working capital`).
 9. Adjust until the totals below read `Sources = uses — balanced` and the chip is `Balanced`. If they don't match, `Imbalance — S10 completion requirement unmet` appears. The total of uses must match the investment adopted in S8 within ±5%, and if you use borrowing, register it in the `Debt & borrowing` tab above. If there is debt, the lowest Debt Service Coverage Ratio (DSCR) on the downside cash flow of the adopted S8 case must be at least 1.3x for S10 to finish. For registering, editing, deleting, and how to read amortization and covenants, see the `Reading the debt and loan screen` section of [54-brownfield-s10-deal-structure](54-brownfield-s10-deal-structure.md).
 10. Open the `Capex execution stage` tab. In the row below the `Capex execution stage — tranches and execution conditions` table, enter `No.`, `Amount (required)`, `Currency`, and `Execution condition (required)` (for example, permit obtained and first equipment order confirmed), then click `Add execution stage`. Because this is where investment money is released in portions as each condition is met rather than all at once, the screen calls it an `Execution stage (tranche)`.
-11. To execute an execution stage, choose `Record execution request (another person must approve)` from the `Execution stage N actions` menu on its row, write the `Reason (required)`, and click `Record execution request`. Another person must choose `Approve execution (records execution complete)` from the same menu and click `Approve execution` for it to become `Released`.
+11. To execute an execution stage, choose `Record execution request (another person must approve)` from the `Execution stage N actions` menu on its row, write the `Reason (required)`, and click `Record execution request`. Another person must choose `Execution approval (records execution complete)` from the same menu and click `Execution approval` for it to become `Released`.
 
 ![Green Field S10 execution stages](images/s10-gf-02-capex-tranches.png)
 *The `Capex execution stage` tab. The demo project has no execution stages yet, so the `No tranches registered` notice appears.*

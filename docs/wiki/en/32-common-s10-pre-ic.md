@@ -17,7 +17,7 @@ verified_build: dev-7748
 translated_from_build: dev-7748
 translated_from_hash: 1367938310e3a6ab72d74d9e4f28df61898c119836e17f83843c448e581018f8
 translator: claude-sonnet-5-5 (AI draft)
-review_status: draft
+review_status: reviewed
 ---
 # Investment structure design (S10): what to do before the investment committee
 
@@ -53,7 +53,7 @@ S10 takes the S9 due diligence verdict and answers the question "In what vehicle
 4. On the `Investment structure hypothesis` tab, read the recorded hypothesis card. Next to the structure name you see the equity composition (for example, `Stake: majority stake`), the payment method, and the `Four-axis review complete` badge, along with the descriptions of the four axes (tax, liability isolation, financial leverage, exit structure), and the name of the person who completed it, the date, and the supporting evidence references.
 5. Write a new hypothesis with **Record investment structure hypothesis** at the top right. `Four-axis review complete` is reached only when all four axes are filled in with supporting evidence. If even one axis is empty, the completion record is rejected and the complete button is disabled.
 6. On the `Financing plan` tab, check that the total of sources and the total of uses are equal and greater than zero. This is the completion condition. The total uses must match the investment amount adopted in S8 to within ±5% (if it cannot be determined, nothing is blocked and only an advisory note appears). Register funding-certainty evidence (type and reference) with each source row. Evidence is accepted only when type and reference are entered together.
-7. On the `Debt & borrowing` tab, register, edit, and delete borrowings and check the loan Covenants. The title of the main section is `Debt and loan management (debt and covenants)`. For each borrowing, enter `Amortization` (`Level payment (annuity)`, `Equal principal`, `Bullet at maturity`), `Security`, and `Seniority`; the `Covenant headroom` table calculates the Debt Service Coverage Ratio (DSCR) from the **downside cash flow of the adopted S8 case**. If there is borrowing, the minimum DSCR must be **at least 1.3x** for S10 to finish. This verdict is not a value taken from a simulation. For details on how to read it, see the section `Reading the debt and loan screen` in [54-brownfield-s10-deal-structure](54-brownfield-s10-deal-structure.md). Covenant headroom is also passed on to the IC materials and the risk heat map (especially important for Brown Field).
+7. On the `Debt & borrowing` tab, register, edit, and delete borrowings and check the loan Covenants. The title of the main section is `Debt & Credit Facilities (Debt & Covenants)`. For each borrowing, enter `Amortization` (`Level payment (annuity)`, `Equal principal`, `Bullet at maturity`), `Security`, and `Seniority`; the `Covenant headroom` table calculates the Debt Service Coverage Ratio (DSCR) from the **downside cash flow of the adopted S8 case**. If there is borrowing, the minimum DSCR must be **at least 1.3x** for S10 to finish. This verdict is not a value taken from a simulation. For details on how to read it, see the section `Reading the debt and loan screen` in [54-brownfield-s10-deal-structure](54-brownfield-s10-deal-structure.md). Covenant headroom is also passed on to the IC materials and the risk heat map (especially important for Brown Field).
 
 ### Registration lifecycle
 
@@ -77,14 +77,14 @@ S10 takes the S9 due diligence verdict and answers the question "In what vehicle
 
 The site registration form has fields for `Address (legal-review basis)`, `Infra verification note (water/power/roads/logistics — human-verified values)`, and `Workforce verification note (nearby schools, labor pool)`. The system does not score infrastructure and workforce values automatically; a person verifies and records them.
 
-A site with an address gets a **⚖ Legal draft** button. Clicking it produces a `Regulatory pre-review draft` along the axes of construction, environment, zoning, and permitting procedure, but it is only a draft and is not saved. The statute text must be verified with k-law, statute article numbers are not asserted, and the final judgment belongs to legal counsel. Record what you need in the research log yourself.
+A site with an address gets a **⚖ Legal draft** button. Clicking it produces a `Regulatory pre-review draft` along the axes of construction, environment, zoning, and permitting procedure, but it is only a draft and is not saved. The statute text must be verified with k-law, statute article numbers are not asserted, and the final judgement belongs to legal counsel. Record what you need in the research log yourself.
 
 | Item | Details |
 |---|---|
 | Moving between the two screens | The `Permits & certifications tracking →` link in the notice line of the site screen and the `Review together with site & facility assessment (address-based legal pre-review) →` link in the notice line of the permits screen |
 | Site registration form | `Address (legal-review basis)`, `Infra verification note (water/power/roads/logistics — human-verified values)`, `Workforce verification note (nearby schools, labor pool)` |
 | A site with an address | The **⚖ Legal draft** button, for the `Regulatory pre-review draft` (axes of construction, environment, zoning, permitting procedure) |
-| Limits of the draft | It is a draft that is not saved, the statute text must be verified with k-law, and the final judgment belongs to legal counsel |
+| Limits of the draft | It is a draft that is not saved, the statute text must be verified with k-law, and the final judgement belongs to legal counsel |
 
 ## Check the result
 

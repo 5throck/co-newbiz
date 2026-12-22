@@ -14,7 +14,7 @@ translated_from_build: dev-7748
 translated_from_hash: b081216e4609f5e3bc05566e5045cbee91a741835ea01e07833cd57dc5d2e48c
 scenario: bf-s1-s12
 capture_ids: []
-review_status: draft
+review_status: reviewed
 ---
 # 研修を始める: 専用トレーニング環境でシナリオを適用する
 
@@ -38,7 +38,7 @@ review_status: draft
 ### 1. トレーニングインスタンスと文書を確認する
 
 1. 管理者アカウントでサインインし、`/admin/training` を開きます。
-2. 画面上部のプロファイル表示が `トレーニングプロファイル` であることを確認します。`標準プロファイル` の場合は適用ボタンが無効になります。
+2. 画面上部のプロフィール表示が `トレーニングプロフィール` であることを確認します。`標準プロフィール` の場合は適用ボタンが無効になります。
 3. 環境設定と隔離チェックリストは [研修設定ガイド](/wiki/training/ja/setup)、講師向け進行ガイドは [進行ガイドライン](/wiki/training/ja/guidelines)、トラック別シナリオは [ブラウンフィールドシナリオ](/wiki/training/ja/scenarios/brownfield) と [グリーンフィールドシナリオ](/wiki/training/ja/scenarios/greenfield) で確認します。
 
 ### 2. シナリオカードと計画プレビュー

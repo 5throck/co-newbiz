@@ -15,7 +15,7 @@ verified_build: dev-7748
 translated_from_build: dev-7748
 translated_from_hash: 6d7c7902b384676159dc973b0de0564668a974441c01bf5e6278b3f91753376d
 translator: claude-sonnet-5-5 (AI draft)
-review_status: draft
+review_status: reviewed
 ---
 # Walkthrough checklist: Green Field from start to finish
 
@@ -73,7 +73,7 @@ review_status: draft
 
 ## 6. Investment structure S10 ([32-common-s10-pre-ic](32-common-s10-pre-ic.md), [43-greenfield-s10-execution-baseline](43-greenfield-s10-execution-baseline.md))
 
-- [ ] I confirmed that the large heading is `S10 Investment structure design` and the subtitle is `Establishment structure — Establishment Entity Form · …`.
+- [ ] I confirmed that the large heading is `S10 Investment structure design` and the subtitle is `Establishment structure — Established entity form · …`.
 - [ ] I read the four axes of the `Investment structure hypothesis` (tax savings, liability isolation, financial leverage, exit) and the `Four-axis review complete` marker.
 - [ ] I checked the `Capex execution stage` tab and the `Financing plan` (the totals of sources and uses).
 - [ ] I confirmed that a person confirms the execution baseline.

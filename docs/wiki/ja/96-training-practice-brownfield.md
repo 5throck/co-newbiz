@@ -14,7 +14,7 @@ translated_from_build: dev-7748
 translated_from_hash: 8877c94c5a47252174fab8172df21c0dcf3a40d0d2f236aba420950a9fe0b873
 scenario: bf-s1-s12
 capture_ids: []
-review_status: draft
+review_status: reviewed
 ---
 # 研修実習課題: ブラウンフィールドトラック
 

@@ -14,7 +14,7 @@ translated_from_build: dev-7748
 translated_from_hash: b3cf7f6a3572292606797498bcc5c263db1b5656048651576da1683dfd62432a
 scenario: gf-s1-s12
 capture_ids: []
-review_status: draft
+review_status: reviewed
 ---
 # Training exercises: Green Field track
 

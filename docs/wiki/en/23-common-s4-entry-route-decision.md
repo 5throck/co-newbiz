@@ -17,7 +17,7 @@ verified_build: dev-7748
 translated_from_build: dev-7748
 translated_from_hash: 4b62f5cdfbb1c34571ffa53d87e7f6bcf9b2c1641507690f65c5a713cccf136e
 translator: claude-sonnet-5-5 (AI draft)
-review_status: draft
+review_status: reviewed
 ---
 # Decide the entry route (track and route)
 
@@ -80,7 +80,7 @@ S4 answers the last question of the common stages, "How will we enter?", and it 
 2. Read the `Route recommendation` card. It shows `Recommendation: Brownfield`, `Greenfield 0` and `Brownfield 100`, "3 of 4 signals point to Brownfield, 1 is neutral," and the list of signals. This card is only an AI proposal ("A person records the final decision"). On a Green Field deal the same card can give a different recommendation, and the decision is made by a person regardless of the card. The AI recommendation and the entry route decision work only on Opportunities in the `Shortlisted` state. If the Opportunity is not yet `Shortlisted`, a reason message appears in place of the card with a link to **Go to the S3 decision tab**. In S3, confirm the synergy score and click **Select this opportunity** (the Opportunity must already be in the `Assessed` state from S2). The server checks this condition as well as the screen, so both the recommendation and the decision are rejected unless the Opportunity is `Shortlisted`.
 3. On the `Competitive structure` tab, read the S1 competitive structure (the major-companies table: company, tier, notes).
 4. Open the `Evaluation evidence` tab. Read `Evidence by signal` and `Required capability level` (`Required capability`, `Met`, `Partially met`, `Not met`, `Coverage rate`).
-5. In `Five-criteria scoring (Stage 2, 20% each)` on the same tab, choose `Intent (Stage 1)` (`Consolidated` or `Capability approach`). For each of the five criteria (`Need for control`, `Capability determinism`, `Market uncertainty`, `Integration capability`, `Speed of capability acquisition`), choose one of `1 · Low`, `2 · Medium`, `3 · High` and enter a `Rationale`, then click **Save**. When you finish the inputs, there is **To the decision tab →**.
+5. In `Five-criteria scoring (Stage 2, 20% each)` on the same tab, choose `Intent (Stage 1)` (`Consolidated` or `Capability approach`). For each of the five criteria (`Control need`, `Capability criticality`, `Market uncertainty`, `Integrated capability`, `Capability acquisition speed`), choose one of `1 · Low`, `2 · Medium`, `3 · High` and enter a `Rationale`, then click **Save**. When you finish the inputs, there is **To the decision tab →**.
 6. If needed, run a deliberation from `Convene committee` on the `Committee deliberation` tab. The options are `Committee review, then proposal`, `Human input per round`, and `Human review only`, along with an item to `Proceed` with the `Preliminary feasibility study (Pre-FS)`. In environments where the interactive meeting is on, convening shows a one-line status and a **View meeting** button on the screen (see the section `Following a committee meeting in progress` below). When the deliberation ends, `Deliberation result` shows `Chair synthesis (proposal)` (with a GO, HOLD, or KILL badge) next to `Minority opinion (verbatim preserved)`. Below that, read the minutes with **View minutes** and have a person confirm them with **Confirm minutes** (see the section `Reading the committee minutes` below).
 
 ![S4 Committee deliberation tab with the convening history expanded](images/s4-07-committee-history.png)
@@ -108,7 +108,7 @@ S4 answers the last question of the common stages, "How will we enter?", and it 
 
 ## Legal and regulatory screening and checklist records
 
-Separately from the entry route decision, S4 has a legal and regulatory screening. The legal counsel agent (`legal-counsel`) gives a verdict on each item of the `Legal and regulatory checklist` (items `lr-01` to `lr-07`). The text of statutes is checked with k-law, and legal judgment belongs to legal counsel. This agent's verdict is a draft, and the Stage Gate decision is made by a person.
+Separately from the entry route decision, S4 has a legal and regulatory screening. The legal counsel agent (`legal-counsel`) gives a verdict on each item of the `Legal and regulatory checklist` (items `lr-01` to `lr-07`). The text of statutes is checked with k-law, and legal judgement belongs to legal counsel. This agent's verdict is a draft, and the Stage Gate decision is made by a person.
 
 - There is no input screen for entering a verdict. The system reads the verdict a person recorded and uses it as the checklist status (records are append-only and are never erased).
 - This check is currently on as an **advisory stage**. An empty verdict does not block S4. In a production environment, `What remains at this stage` may show an advisory line such as `[advisory·shadow] chk-legal-regulatory checklist verdict is required (Screening gate) — no verdict has been recorded`; this line does not appear in a development environment.

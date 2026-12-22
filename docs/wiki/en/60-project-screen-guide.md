@@ -18,7 +18,7 @@ verified_build: dev-7748
 translated_from_build: dev-7748
 translated_from_hash: dfa0f45f64c6cef1f3283f16fab7f53cbb414416f731050d3e67ccbd526bca7f
 translator: claude-sonnet-5-5 (AI draft)
-review_status: draft
+review_status: reviewed
 ---
 # Project screen guide: supporting screens outside the stages
 
@@ -154,7 +154,7 @@ A project recorded under an older gate rule may need a person to re-confirm it b
 
 This tab appears only on the S9 screen of a Brown Field project. Green Field answers the same question in S5, so it has no such tab.
 
-1. On the S9 `Required capability verification` tab, an analyst or higher judges, for each capability in the S3 required-capability register, whether "this acquisition actually closes the gap". The judgement values are `Resolved (target has it)` / `Partially resolved` / `Unresolved (own investment needed)`, and citing the investigation record is recommended as evidence.
+1. On the S9 `Required capability verification` tab, an analyst or higher judges, for each capability in the S3 required-capability register, whether "this acquisition actually closes the gap". The judgement values are `Resolved (target holds it)` / `Partially resolved` / `Unresolved (own investment needed)`, and citing the investigation record is recommended as evidence.
 2. The record is kept in the audit log and is reflected read-only in T1 of S8 technical feasibility and in the required-capability table.
 
 ## Read value-chain linkage (proxy chain)

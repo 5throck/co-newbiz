@@ -17,7 +17,7 @@ verified_build: dev-7748
 translated_from_build: dev-7748
 translated_from_hash: 13f3e7e7e44be24c183c0a59839f50032799f0fef75b7eebdfff1aec7b84ae96
 translator: claude-sonnet-5-5 (AI draft)
-review_status: draft
+review_status: reviewed
 ---
 # Judging the due diligence (S9) checklist: the part both tracks share
 

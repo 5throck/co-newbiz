@@ -3,7 +3,7 @@ title: "Brown Field training scenario — bf-s1-s12 (instructor and operator com
 lang: en
 doc_type: training-scenario
 updated: "2026-12-20"
-review_status: draft
+review_status: reviewed
 ---
 
 # Brown Field training scenario — bf-s1-s12 (instructor and operator companion)

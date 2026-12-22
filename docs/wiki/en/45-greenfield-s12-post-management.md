@@ -16,7 +16,7 @@ verified_build: dev-7748
 translated_from_build: dev-7748
 translated_from_hash: 14ed924933af2eb2bcf30c2083d795ed122647f916cf69dad0003f158d801f9f
 translator: claude-sonnet-5-5 (AI draft)
-review_status: draft
+review_status: reviewed
 ---
 # Review quarterly after investment and decide on transition (S12)
 

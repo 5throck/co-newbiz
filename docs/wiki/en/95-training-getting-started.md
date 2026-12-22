@@ -14,7 +14,7 @@ translated_from_build: dev-7748
 translated_from_hash: b081216e4609f5e3bc05566e5045cbee91a741835ea01e07833cd57dc5d2e48c
 scenario: bf-s1-s12
 capture_ids: []
-review_status: draft
+review_status: reviewed
 ---
 # Training: getting started in the dedicated training environment
 

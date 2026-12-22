@@ -16,7 +16,7 @@ verified_build: dev-7748
 translated_from_build: dev-7748
 translated_from_hash: 743f142d6d32a1588a07bfe15e950f8ee14a52878cdf350b7aac25568334fdf0
 translator: claude-sonnet-5-5 (AI draft)
-review_status: draft
+review_status: reviewed
 ---
 # Build the own-entry plan (S5)
 

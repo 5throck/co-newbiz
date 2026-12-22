@@ -15,7 +15,7 @@ verified_build: dev-7748
 translated_from_build: dev-7748
 translated_from_hash: 6d7c7902b384676159dc973b0de0564668a974441c01bf5e6278b3f91753376d
 translator: claude-sonnet-5-5 (AI draft)
-review_status: draft
+review_status: reviewed
 ---
 # 実践チェックリスト: グリーンフィールドを最初から最後まで
 

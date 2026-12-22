@@ -3,7 +3,7 @@ title: "Instructor guidelines — facilitating the training demo scenarios"
 lang: en
 doc_type: training-guidelines
 updated: "2026-12-20"
-review_status: draft
+review_status: reviewed
 ---
 
 # Instructor guidelines — facilitating the training demo scenarios
