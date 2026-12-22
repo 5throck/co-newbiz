@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { marked } from "marked";
+import { Marked, type Tokens } from "marked";
 import { api } from "../../lib/api.ts";
 import { SectionToolbar } from "../../components/layout.tsx";
 import { ReviewBadgeChip } from "../../components/ReviewBadge.tsx";
@@ -67,9 +67,21 @@ function catalogLabel(t: ReturnType<typeof useTranslations>, key: string, fallba
 // 입력이 이 경로로 들어올 방법이 없으므로(lib/library.ts는 고정 파일 목록만
 // 읽음, 쓰기 경로 없음) XSS 표면이 아니다 — 이전 손수 파서도 동일 신뢰 모델로
 // dangerouslySetInnerHTML을 이미 쓰고 있었다.
+// The page owns the single h1 (heading); document bodies start at h2 so
+// embedded markdown/YAML headings never violate the one-h1 page contract.
+const libraryMarked = new Marked();
+libraryMarked.use({
+  renderer: {
+    heading({ tokens, depth }: Tokens.Heading): string {
+      const level = Math.min(6, depth + 1);
+      return `<h${level}>${this.parser.parseInline(tokens)}</h${level}>\n`;
+    },
+  },
+});
+
 function MarkdownView({ text }: { text: string }) {
   const stripped = text.startsWith("---\n") ? text.slice(text.indexOf("\n---", 4) + 4).replace(/^\n+/, "") : text;
-  const html = marked.parse(stripped, { async: false });
+  const html = libraryMarked.parse(stripped, { async: false }) as string;
   // biome-ignore lint/security/noDangerouslySetInnerHtml: content comes from the static generated projection of committed docs (no user input, no write path)
   return <div className="library-doc-body" dangerouslySetInnerHTML={{ __html: html }} />;
 }
