@@ -44,7 +44,7 @@ review_status: reviewed
 
 - [ ] In the `Decision` tab, I confirmed that the `Track` is `Brownfield — combine with an existing company or assets` and that the `Route` (required) is filled in.
 - [ ] I can explain that Brown Field is not the same thing as M&A.
-- [ ] In the numbered strip, I confirmed that 5 `Self entry` is shown as an unused stage.
+- [ ] In the numbered strip, I confirmed that 5 `Self-entry` is shown as an unused stage.
 
 ## 3. Finding and choosing targets, S6–S7 ([50-brownfield-s6-target-sourcing](50-brownfield-s6-target-sourcing.md), [51-brownfield-s7-target-selection](51-brownfield-s7-target-selection.md))
 

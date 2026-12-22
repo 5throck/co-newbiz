@@ -10,10 +10,10 @@ personas:
 - P1
 - P3
 source_verified_on: '2026-11-19'
-verified_on: '2026-12-21'
+verified_on: '2026-12-22'
 verified_build: dev-7748
 translated_from_build: dev-7748
-translated_from_hash: 6d7c7902b384676159dc973b0de0564668a974441c01bf5e6278b3f91753376d
+translated_from_hash: bd78b096c8773b5c8c8129f5579be3db70ee550bad8a9c8581da4cddc1ec0c2e
 translator: claude-sonnet-5-5 (AI draft)
 review_status: reviewed
 ---
@@ -60,7 +60,7 @@ review_status: reviewed
 - [ ] 上部のタブが`概要`、`事業目標`、`技術的実現可能性`、`財務的実現可能性`、`決定`であり、`対象比較・選定`がなく、対象が一つであることを確認した。
 - [ ] `財務的実現可能性`を押して下の二段目が表示されることを確認し、`シナリオ比較`のサブタブで、`基準(Base)`、`上昇(Upside)`、`下落(Downside)`のNPV・IRRを読んだ。
 - [ ] `WACC`サブタブで`現在の確定値`の出典(`default`など)を確認し、三つの項目を人が確定するまでは`暫定割引率`であり、`FS`のGOがブロックされることを説明できる。
-- [ ] `NPV p05`〜`p95`の幅の下にある`信頼区間は売上成長率の不確実性のみを反映しています`という文を見つけた。
+- [ ] `NPV 下位5%`〜`NPV 上位5%`の幅の下にある`信頼区間は売上成長率の不確実性のみを反映しています`という文を見つけた。
 - [ ] 採用は**決定記録(人)**で人が行うことを確認した。
 - [ ] ゲート`FS`の決定ボタンが案件概要にあることを見つけた。
 

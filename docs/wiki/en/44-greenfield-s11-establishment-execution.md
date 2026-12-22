@@ -68,7 +68,7 @@ The `Establishment execution — 5 steps` table in the `Execution · PMI` inner 
 | 4 | Workforce transfer (new employment contracts + PIIA) |
 | 5 | Completion check (IP assignment chain, governance baseline) |
 
-The table columns are `Step`, `Status`, `Owner`, `Latest record`, `Refresh`, and `Actions`. The status is one of `Pending`, `In progress`, `Complete`, `Stopped`, or `Escalated`, shown with both a symbol and text.
+The table columns are `Stage`, `Status`, `Owner`, `Latest record`, `Refresh`, and `Actions`. The status is one of `Pending`, `In progress`, `Complete`, `Stopped`, or `Escalated`, shown with both a symbol and text.
 
 #### Change the status
 
@@ -81,7 +81,7 @@ The table columns are `Step`, `Status`, `Owner`, `Latest record`, `Refresh`, and
 
 1. In the `More for step N (assign owner)` menu at the end of the step row, click `Assign owner`.
 2. In `Owner`, choose a project member (you can also revert to `Unassigned`). You can't choose someone who isn't a member.
-3. Click `Save owner`, and in the confirmation dialog click `Assign`. The new owner is notified.
+3. Click `Save owner`, and in the confirmation dialog click `Assigned`. The new owner is notified.
 
 #### Cancel completion (resume)
 
