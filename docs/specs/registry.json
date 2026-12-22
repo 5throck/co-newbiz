@@ -3042,6 +3042,15 @@
       "review_notes": "DEC-20261222-01 design approval 2026-12-22; Row 2 security review PASS 2026-12-22; full unit suite 865 files/11291 tests pass"
     },
     {
+      "id": "2026-12-22-i18n-baseline-shrink-data-extraction-design",
+      "title": "i18n baseline shrink data extraction design",
+      "file": "docs/designs/2026-12-22-i18n-baseline-shrink-data-extraction-design.md",
+      "status": "implemented",
+      "source": "manual",
+      "created": "2026-12-22",
+      "last_updated": "2026-12-22"
+    },
+    {
       "id": "design-checklist",
       "title": "DESIGN CHECKLIST",
       "file": "docs/designs/DESIGN-CHECKLIST.md",
