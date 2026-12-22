@@ -26,6 +26,8 @@ export interface GlossaryLocalizableTerm {
   /** Compatibility fields for older payloads without locale maps. */
   definition_ko?: string;
   why_it_matters_ko?: string;
+  aliases?: string[];
+  aliases_localized?: Record<string, string[]>;
 }
 
 export interface LocalizedTermNames {
@@ -82,6 +84,42 @@ export function resolveGlossaryTerm(term: GlossaryLocalizableTerm, requested: st
     requested: locale,
     definition: resolveLocalizedValue(mapOrLegacy(term.definition, term.definition_ko), locale),
     why_it_matters: resolveLocalizedValue(mapOrLegacy(term.why_it_matters, term.why_it_matters_ko), locale),
+  };
+}
+
+/** Resolve display aliases for the requested locale, falling back to the search list. */
+export function resolveLocalizedAliases(
+  term: GlossaryLocalizableTerm,
+  requested: string,
+): { values: string[]; locale: string; isFallback: boolean } {
+  const locale = normalizedLocale(requested);
+  const entry = defaultLocaleConfig.getLocaleEntry(locale);
+  const order: string[] = [];
+  const push = (code: string | undefined) => {
+    if (code && !order.includes(code)) order.push(code);
+  };
+  push(locale);
+  for (const code of entry?.fallback ?? []) push(code);
+  push(defaultLocaleConfig.defaultLocale);
+  push(defaultLocaleConfig.masterLocale);
+  push("en");
+  push("ko");
+  const map = term.aliases_localized;
+  for (const code of order) {
+    const values = map?.[code];
+    if (Array.isArray(values) && values.some((v) => typeof v === "string" && v.trim().length > 0)) {
+      return {
+        values: values.filter((v) => typeof v === "string" && v.trim().length > 0),
+        locale: code,
+        isFallback: code !== locale,
+      };
+    }
+  }
+  const fallback = (term.aliases ?? []).filter((v) => typeof v === "string" && v.trim().length > 0);
+  return {
+    values: fallback,
+    locale: defaultLocaleConfig.masterLocale,
+    isFallback: fallback.length > 0 && locale !== defaultLocaleConfig.masterLocale,
   };
 }
 

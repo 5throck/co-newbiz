@@ -32,6 +32,8 @@ export interface GlossaryTerm {
   why_it_matters_ko: string;
   category: string;
   aliases?: string[];
+  /** Optional per-locale display aliases; `aliases` remains the search list. */
+  aliases_localized?: Record<string, string[]>;
   related?: string[];
   used_in?: string[];
   owner?: string;
@@ -60,6 +62,9 @@ export function findTerm(query: string): GlossaryTerm | null {
     terms.find((t) => t.en.toLowerCase() === needle) ??
     terms.find((t) => t.ko === query.trim()) ??
     terms.find((t) => t.aliases?.some((a) => a.toLowerCase() === needle)) ??
+    terms.find((t) =>
+      Object.values(t.aliases_localized ?? {}).some((list) => list.some((a) => a.toLowerCase() === needle)),
+    ) ??
     null
   );
 }

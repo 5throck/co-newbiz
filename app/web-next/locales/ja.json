@@ -15227,7 +15227,8 @@
       "langEn": "English",
       "langJa": "日本語",
       "langLabel": "言語",
-      "langFilterAria": "文書言語フィルター"
+      "langFilterAria": "文書言語フィルター",
+      "emptyDocs": "選択した言語で作成された文書はありません。"
     },
     "inbox": {
       "openProposal": "提案レビューを開く",

@@ -6,6 +6,7 @@ import { stripDisplayTags } from "./industry-name-en.ts";
 import { catalogText } from "./localization/prose.ts";
 import { renderPrompt } from "./prompts.ts";
 import { defaultLocale } from "../i18n/config.ts";
+import queryExpansionData from "./s1-query-expansion.data.json";
 import {
   localeForMarket,
   normalizeCountryIso,
@@ -21,14 +22,7 @@ export interface QuerySeed {
 }
 
 export type QueryStep =
-  | "anchor"
-  | "allocation"
-  | "growth"
-  | "forecast"
-  | "consensus"
-  | "qualitative"
-  | "pipeline"
-  | "regulatory";
+  "anchor" | "allocation" | "growth" | "forecast" | "consensus" | "qualitative" | "pipeline" | "regulatory";
 
 export interface QueryFeedback {
   missingFields: string[];
@@ -124,7 +118,7 @@ function chooseIndustryTerm(ctx: SearchMarketContext, lang: SearchLanguage): str
     // Fall back to the original industry name so mixed queries stay anchored.
     return clean(ctx.industryName) || clean(ctx.industryNameEn) || aliases[0] || "industry";
   }
-  return "산업";
+  return queryExpansionData.industryFallback;
 }
 
 function selectAliases(ctx: SearchMarketContext, lang: SearchLanguage, limit = 2): string[] {
@@ -249,6 +243,10 @@ export function domainTargetQuery(domain: string, baseQuery: string, supportsSit
   return supportsSiteOperator ? `site:${d} ${q}` : `${d} ${q}`;
 }
 
+function fillTemplate(template: string, vars: Record<string, string>): string {
+  return template.replace(/\{(\w+)\}/g, (_m, key: string) => vars[key] ?? `{${key}}`);
+}
+
 function buildStepTemplates(
   step: QueryStep,
   lang: SearchLanguage,
@@ -257,56 +255,11 @@ function buildStepTemplates(
   f: number,
 ): Array<{ query: string; family: string }> {
   if (lang === "ko") {
-    switch (step) {
-      case "anchor":
-        return [
-          { query: `${n} 국내 시장 규모 ${y}`, family: "anchor_size" },
-          { query: `${n} 한국 시장 규모 전망 ${y}`, family: "anchor_forecast" },
-          { query: `${n} 산업 전망 보고서 PDF`, family: "report_pdf" },
-        ];
-      case "allocation":
-        return [
-          { query: `${n} 지역별 시장 규모 비중 ${y}`, family: "allocation_region_share" },
-          { query: `${n} 국내 지역별 매출 비중`, family: "allocation_region_revenue" },
-          { query: `${n} 권역별 시장 점유율 보고서`, family: "allocation_region_report" },
-        ];
-      case "growth":
-        return [
-          { query: `${n} 시장 성장률 전망 ${y}`, family: "growth_rate" },
-          { query: `${n} 산업 성장률 CAGR 전망`, family: "growth_cagr" },
-          { query: `${n} 시장 성장 전망 보고서`, family: "growth_report" },
-        ];
-      case "forecast":
-        return [
-          { query: `${n} 시장 규모 전망 ${f}`, family: "forecast_size" },
-          { query: `${n} 시장 규모 예측 ${y} ${f}`, family: "forecast_range" },
-          { query: `${n} 산업 전망 보고서 ${y}`, family: "forecast_report" },
-        ];
-      case "consensus":
-        return [
-          { query: `${n} 시장 전망 컨센서스 ${y}`, family: "consensus_outlook" },
-          { query: `${n} 산업 전망 애널리스트 의견`, family: "consensus_analyst" },
-          { query: `${n} 시장 성장률 전망 종합`, family: "consensus_summary" },
-        ];
-      case "qualitative":
-        return [
-          { query: `${n} 산업 동향 전망 ${y}`, family: "qualitative_trend" },
-          { query: `${n} 시장 주요 기업 경쟁 구도`, family: "qualitative_competition" },
-          { query: `${n} 산업 생태계 분석 보고서`, family: "qualitative_report" },
-        ];
-      case "pipeline":
-        return [
-          { query: `${n} 밸류체인 공급망 분석`, family: "pipeline_value_chain" },
-          { query: `${n} 산업 공급망 구조 보고서`, family: "pipeline_supply_chain" },
-          { query: `${n} 가치사슬 주요 기업`, family: "pipeline_value_chain_players" },
-        ];
-      case "regulatory":
-        return [
-          { query: `${n} 산업 규제 정책 현황`, family: "regulatory_policy" },
-          { query: `${n} 시장 인허가 제도 보고서`, family: "regulatory_permit" },
-          { query: `${n} 관련 법규 정책 동향`, family: "regulatory_law" },
-        ];
-    }
+    const templates = (queryExpansionData.koTemplates as unknown as Record<string, Array<[string, string]>>)[step];
+    return templates.map(([query, family]) => ({
+      query: fillTemplate(query, { n, y: String(y), f: String(f) }),
+      family,
+    }));
   }
   switch (step) {
     case "anchor":
@@ -363,19 +316,18 @@ function buildStepTemplates(
 function reportCandidates(step: QueryStep, lang: SearchLanguage, n: string, y: number): QuerySeed[] {
   if (lang === "ko") {
     if (step === "anchor") {
-      return [
-        { query: `${n} 증권사 리포트 산업 전망`, origin: "template", family: "broker_report" },
-        { query: `${n} 애널리스트 보고서 시장 규모`, origin: "template", family: "analyst_report" },
-        { query: `${n} 연구기관 보고서 시장 규모`, origin: "template", family: "institute_report" },
-        { query: `${n} 산업 전망 보고서 PDF`, origin: "template", family: "report_pdf" },
-      ];
+      return (queryExpansionData.koReportAnchor as unknown as Array<[string, string]>).map(([query, family]) => ({
+        query: fillTemplate(query, { n }),
+        origin: "template",
+        family,
+      }));
     }
     const label = STEP_LABEL_KO[step];
-    return [
-      { query: `${n} ${label} 보고서 PDF`, origin: "template", family: "report_pdf" },
-      { query: `${n} ${label} 증권사 리포트`, origin: "template", family: "broker_report" },
-      { query: `${n} ${label} 연구기관 보고서`, origin: "template", family: "institute_report" },
-    ];
+    return (queryExpansionData.koReport as unknown as Array<[string, string]>).map(([query, family]) => ({
+      query: fillTemplate(query, { n, label }),
+      origin: "template",
+      family,
+    }));
   }
   if (step === "anchor") {
     return [
@@ -414,16 +366,21 @@ function buildRound2(input: QueryExpansionInput, registry: SourceDomainRegistryI
     publisherQueries.push({
       query:
         lang === "ko"
-          ? input.step === "anchor"
-            ? `${pub} ${n} 산업분석 보고서`
-            : `${pub} ${n} ${labels} 보고서`
+          ? fillTemplate(
+              input.step === "anchor" ? queryExpansionData.koPublisherAnchor : queryExpansionData.koPublisher,
+              {
+                pub,
+                n,
+                label: labels,
+              },
+            )
           : `${n} ${pub} industry report PDF`,
       origin: "template",
       family: "publisher_report",
     });
   }
 
-  const baseTarget = lang === "ko" ? `${n} 시장 규모` : `${n} market size`;
+  const baseTarget = lang === "ko" ? fillTemplate(queryExpansionData.koBaseTarget, { n }) : `${n} market size`;
   const domainQueries: QuerySeed[] = uniqueDomains.slice(0, 2).map((d) => ({
     query: domainTargetQuery(d, baseTarget, true),
     origin: "domain_target",
@@ -431,7 +388,7 @@ function buildRound2(input: QueryExpansionInput, registry: SourceDomainRegistryI
   }));
 
   const aliasQueries: QuerySeed[] = aliases.map((a) => ({
-    query: lang === "ko" ? `${a} 국내 시장 규모 ${y}` : `${a} market size ${y}`,
+    query: lang === "ko" ? fillTemplate(queryExpansionData.koAlias, { a, y: String(y) }) : `${a} market size ${y}`,
     origin: "template",
     family: "alias_variant",
   }));
@@ -500,10 +457,16 @@ function buildRound3(input: QueryExpansionInput): QuerySeed[] {
     (r) => r.includes("scope") || r.includes("geography") || r.includes("out_of_window") || r.includes("period"),
   );
 
+  const feedback = queryExpansionData.koFeedback;
   if (missingSize) {
     if (lang === "ko") {
-      out.push({ query: `${n} 시장 규모 십억 달러 ${y}`, origin: "template", family: "feedback_missing_size" });
-      out.push({ query: `${n} 시장 규모 USD billion`, origin: "template", family: "feedback_missing_size" });
+      for (const query of feedback.missingSize) {
+        out.push({
+          query: fillTemplate(query, { n, y: String(y) }),
+          origin: "template",
+          family: "feedback_missing_size",
+        });
+      }
     } else {
       out.push({ query: `${n} market size USD billion`, origin: "template", family: "feedback_missing_size" });
       out.push({
@@ -516,19 +479,28 @@ function buildRound3(input: QueryExpansionInput): QuerySeed[] {
   if (missingYear) {
     out.push(
       lang === "ko"
-        ? { query: `${n} 시장 규모 연도별 전망`, origin: "template", family: "feedback_missing_year" }
+        ? {
+            query: fillTemplate(feedback.missingYear, { n }),
+            origin: "template",
+            family: "feedback_missing_year",
+          }
         : { query: `${n} market size by year`, origin: "template", family: "feedback_missing_year" },
     );
     out.push({
-      query: lang === "ko" ? `${n} 시장 규모 ${y}` : `${n} market size ${y}`,
+      query: lang === "ko" ? fillTemplate(feedback.missingYearBase, { n, y: String(y) }) : `${n} market size ${y}`,
       origin: "template",
       family: "feedback_missing_year",
     });
   }
   if (scopeFailed) {
     if (lang === "ko") {
-      out.push({ query: `${n} 국내 시장 규모 ${y}`, origin: "template", family: "feedback_scope_fallback" });
-      out.push({ query: `${n} 한국 시장 전망`, origin: "template", family: "feedback_scope_fallback" });
+      for (const query of feedback.scopeFallback) {
+        out.push({
+          query: fillTemplate(query, { n, y: String(y) }),
+          origin: "template",
+          family: "feedback_scope_fallback",
+        });
+      }
     } else {
       const c = countryDisplayName(input.ctx);
       out.push({
@@ -543,11 +515,11 @@ function buildRound3(input: QueryExpansionInput): QuerySeed[] {
   // Always keep broad-web candidates in the mix (round 3 never uses domain targets).
   const broad: QuerySeed[] =
     lang === "ko"
-      ? [
-          { query: `${n} 시장 규모`, origin: "template", family: "feedback_broad" },
-          { query: `${n} 산업 전망`, origin: "template", family: "feedback_broad" },
-          { query: `${n} 시장 보고서`, origin: "template", family: "feedback_broad" },
-        ]
+      ? feedback.broad.map((query) => ({
+          query: fillTemplate(query, { n }),
+          origin: "template" as const,
+          family: "feedback_broad",
+        }))
       : [
           { query: `${n} market size`, origin: "template", family: "feedback_broad" },
           { query: `${n} industry outlook`, origin: "template", family: "feedback_broad" },

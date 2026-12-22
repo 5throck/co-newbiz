@@ -225,7 +225,7 @@ export interface ScanResult {
 /** Scan a repo root. Pure with respect to the DB; deterministic ordering. */
 export function scanGovernanceDocs(root: string = ROOT): ScanResult {
   const raws: RawMeta[] = [];
-  const isPair = (p: string) => /_ko\.md$/.test(p);
+  const isPair = (p: string) => /_(?:ko|ja)\.md$/.test(p);
   const isReadme = (p: string) => /(^|\/)README\.md$/i.test(p);
 
   for (const f of walk(join(root, "policies"))) {

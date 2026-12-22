@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { api, type GlossaryTermSummary } from "../../lib/api.ts";
 import { glossaryCategoryLabel } from "../../lib/labels.ts";
-import { localizedTermNames, resolveGlossaryTerm } from "../../lib/glossary-locale.ts";
+import { localizedTermNames, resolveGlossaryTerm, resolveLocalizedAliases } from "../../lib/glossary-locale.ts";
 import { LocaleFallbackBadge } from "../../components/LocaleFallbackBadge.tsx";
 
 // 용어집 (Glossary) — 목록 카드(정의 미리보기 포함) + 클릭 시 상세 사이드
@@ -18,6 +18,7 @@ interface GlossaryTermDetail extends GlossaryTermSummary {
   definition_ko?: string;
   why_it_matters_ko?: string;
   aliases?: string[];
+  aliases_localized?: Record<string, string[]>;
   related?: string[];
   used_in?: string[];
   owner?: string;
@@ -222,6 +223,7 @@ export function GlossaryDetailPanel({
   const resolved = resolveGlossaryTerm(detail, locale);
   const definition = resolved.definition;
   const why = resolved.why_it_matters;
+  const aliases = resolveLocalizedAliases(detail, locale);
   return (
     <aside className="glossary-detail" aria-label={t("detailAria", { name: names.primary })}>
       <div className="glossary-detail-head">
@@ -256,10 +258,10 @@ export function GlossaryDetailPanel({
         )}
         <p lang={why.value ? why.locale : undefined}>{why.value || "—"}</p>
       </section>
-      {detail.aliases && detail.aliases.length > 0 && (
+      {aliases.values.length > 0 && (
         <section aria-label={t("secAliases")}>
           <h3>{t("secAliases")}</h3>
-          <p>{detail.aliases.join(", ")}</p>
+          <p lang={aliases.locale}>{aliases.values.join(", ")}</p>
         </section>
       )}
       {detail.related && detail.related.length > 0 && (

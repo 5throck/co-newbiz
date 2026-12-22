@@ -7,7 +7,7 @@
 // (files sorted by name, terms in YAML order).
 //
 // Usage: bun scripts/co-newbiz/generate-glossary-data.ts [--check]
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import * as yaml from "js-yaml";
 import { renderGlossaryDataModule } from "../../app/web-next/lib/glossary-generate.ts";
@@ -33,12 +33,20 @@ const files = readdirSync(GLOSSARY_DIR)
   .filter((f) => f.endsWith(".yaml") && !f.startsWith("_"))
   .sort();
 
+const aliasesLocalizedPath = join(GLOSSARY_DIR, "aliases-localized.json");
+const aliasesLocalized = existsSync(aliasesLocalizedPath)
+  ? (JSON.parse(readFileSync(aliasesLocalizedPath, "utf8")) as Record<string, Record<string, string[]>>)
+  : {};
+
 const terms: Array<Record<string, unknown>> = [];
 for (const file of files) {
   const doc = yaml.load(readFileSync(join(GLOSSARY_DIR, file), "utf8"), { schema: yaml.JSON_SCHEMA }) as {
     terms: Record<string, Record<string, unknown>>;
   };
-  for (const [key, entry] of Object.entries(doc.terms)) terms.push({ key, ...entry });
+  for (const [key, entry] of Object.entries(doc.terms)) {
+    const localized = aliasesLocalized[key];
+    terms.push({ key, ...entry, ...(localized ? { aliases_localized: localized } : {}) });
+  }
 }
 
 const generated = renderGlossaryDataModule(terms);

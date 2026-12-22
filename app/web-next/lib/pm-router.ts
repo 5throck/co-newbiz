@@ -11,6 +11,7 @@ import { PM_CATALOG, type PmCatalogEntry } from "./pm-catalog.generated.ts";
 import { renderPrompt, type PromptKey } from "./prompts.ts";
 import { defaultLocale, type Locale } from "../i18n/config.ts";
 import routerKeywords from "./agent-context/router-keywords.json";
+import pmRouterData from "./pm-router.data.json";
 
 export type AgentDomain = "knowledge" | "stage" | "flows" | "deal";
 
@@ -60,13 +61,13 @@ function catalogAgent(promptKey: PromptKey | null, fallback: string): string {
 function classifyByRules(query: string, ctx: RouteContext): PmDecision {
   const q = query.toLowerCase();
   const hasOpp = !!ctx.opportunityId;
-  const isChain = hasOpp && /(평가|분석|종합|리뷰|assess|evaluate|review)/.test(q);
+  const isChain = hasOpp && new RegExp(pmRouterData.patterns.chain).test(q);
 
   if (isChain) {
     return {
       mode: "chain",
       chain: "opportunity_evaluation",
-      task: "기회 종합 평가 체인 (요인→매력도→적합성→종합)",
+      task: pmRouterData.tasks.chain,
       classifiedBy: "rules",
       domain: "deal",
     };
@@ -137,74 +138,74 @@ function classifyByRules(query: string, ctx: RouteContext): PmDecision {
       };
     }
   }
-  if (/마력도|매력도|attractiveness/.test(q)) {
+  if (new RegExp(pmRouterData.patterns.attractiveness).test(q)) {
     return {
       mode: "single",
       agentKey: catalogAgent("s3.attractiveness_recommendation", "risk-officer"),
-      task: "매력도 평가 초안",
+      task: pmRouterData.tasks.attractiveness,
       classifiedBy: "rules",
       domain: "deal",
     };
   }
-  if (/(시너지|적합성|synergy|fit)/.test(q)) {
+  if (new RegExp(pmRouterData.patterns.synergy).test(q)) {
     return {
       mode: "single",
       agentKey: catalogAgent("s3.synergy_ic", "risk-officer"),
-      task: "시너지·적합성 관점 분석",
+      task: pmRouterData.tasks.synergy,
       classifiedBy: "rules",
       domain: "deal",
     };
   }
-  if (/(시장|규모|산업|cagr|market)/.test(q)) {
+  if (new RegExp(pmRouterData.patterns.market).test(q)) {
     return {
       mode: "single",
       agentKey: catalogAgent("s1.sizing_ask_json", "market-intelligence-agent"),
-      task: "시장·산업 관점 분석",
+      task: pmRouterData.tasks.market,
       classifiedBy: "rules",
       domain: "deal",
     };
   }
-  if (/(인허가|규제|법|permit|legal|regulat)/.test(q)) {
+  if (new RegExp(pmRouterData.patterns.legal).test(q)) {
     return {
       mode: "single",
       agentKey: catalogAgent("s10.site_regulatory_draft", "legal-counsel"),
-      task: "법무·규제 관점 분석",
+      task: pmRouterData.tasks.legal,
       classifiedBy: "rules",
       domain: "deal",
     };
   }
-  if (/(인증|certif)/.test(q)) {
+  if (new RegExp(pmRouterData.patterns.certification).test(q)) {
     return {
       mode: "single",
       agentKey: catalogAgent(null, "certification-agent"),
-      task: "인증 관점 분석",
+      task: pmRouterData.tasks.certification,
       classifiedBy: "rules",
       domain: "deal",
     };
   }
-  if (/(재무|밸류에이션|valuation|irr|wacc|dcf)/.test(q)) {
+  if (new RegExp(pmRouterData.patterns.finance).test(q)) {
     return {
       mode: "single",
       agentKey: catalogAgent("s8.business_case_adoption", "valuation-agent"),
-      task: "재무·밸류에이션 관점 분석",
+      task: pmRouterData.tasks.finance,
       classifiedBy: "rules",
       domain: "deal",
     };
   }
-  if (/(인수|m&a|deal|구조|jv)/.test(q)) {
+  if (new RegExp(pmRouterData.patterns.deal).test(q)) {
     return {
       mode: "single",
       agentKey: catalogAgent("s7.screening_draft", "brownfield-agent"),
-      task: "인수·딜 구조 관점 분석",
+      task: pmRouterData.tasks.deal,
       classifiedBy: "rules",
       domain: "deal",
     };
   }
-  if (/(신규|자체 진출|greenfield)/.test(q)) {
+  if (new RegExp(pmRouterData.patterns.greenfield).test(q)) {
     return {
       mode: "single",
       agentKey: catalogAgent("s5.greenfield_recommendation", "greenfield-agent"),
-      task: "자체 진출 관점 분석",
+      task: pmRouterData.tasks.greenfield,
       classifiedBy: "rules",
       domain: "deal",
     };
@@ -213,7 +214,7 @@ function classifyByRules(query: string, ctx: RouteContext): PmDecision {
   return {
     mode: "single",
     agentKey: catalogAgent("opportunity.gate_brief", "risk-officer"),
-    task: "종합 검토 의견",
+    task: pmRouterData.tasks.default,
     classifiedBy: "rules",
   };
 }

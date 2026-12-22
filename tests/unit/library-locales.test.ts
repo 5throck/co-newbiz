@@ -61,7 +61,7 @@ const JA_DOC_FILES = [
   ...GUIDELINE_BASES.map((base) => `docs/guidelines/${base}_ja.md`),
 ];
 
-function catalog(locale: "ko" | "en"): Record<string, unknown> {
+function catalog(locale: "ko" | "en" | "ja"): Record<string, unknown> {
   return JSON.parse(readFileSync(join(ROOT, "app/web-next/locales", `${locale}.json`), "utf8")) as Record<
     string,
     unknown
@@ -93,9 +93,25 @@ describe("library filter is registry-driven (3 locales)", () => {
     }
   });
 
+  test("the localized empty-state key exists in every registry locale catalog", () => {
+    for (const locale of ["ko", "en", "ja"] as const) {
+      expect(typeof libraryKey(catalog(locale), "emptyDocs"), `${locale} pages.library.emptyDocs`).toBe("string");
+    }
+  });
+
   test("filtering the library projection by ja returns all translated manuals, runbooks and guidelines", () => {
     const jaDocs = listLibrary().filter((doc) => doc.lang === "ja");
-    expect(jaDocs.map((doc) => doc.file).sort()).toEqual([...JA_DOC_FILES].sort());
+    const jaFiles = new Set(jaDocs.map((doc) => doc.file));
+    for (const file of JA_DOC_FILES) expect(jaFiles.has(file), file).toBe(true);
+  });
+
+  test("every library document family has a Japanese counterpart", () => {
+    const docs = listLibrary();
+    const missing = docs
+      .filter((doc) => doc.lang !== "ja")
+      .filter((doc) => ![doc, ...getLibraryCounterparts(doc.id)].some((d) => d.lang === "ja"))
+      .map((doc) => doc.id);
+    expect(missing).toEqual([]);
   });
 });
 
@@ -132,9 +148,14 @@ describe("counterpart toggles resolve all locale versions", () => {
     expect(ko.map((doc) => doc.id).sort()).toEqual(["man-archive-manual", "man-archive-manual-ja"]);
   });
 
-  test("two-locale documents keep a single counterpart", () => {
+  test("policy addendum links all three locales and an en-only reference keeps a single ja counterpart", () => {
     const en = getLibraryCounterparts("pol-entities-ent-a-addendum");
-    expect(en.map((doc) => doc.id)).toEqual(["pol-entities-ent-a-addendum_ko"]);
+    expect(en.map((doc) => doc.id).sort()).toEqual([
+      "pol-entities-ent-a-addendum-ja",
+      "pol-entities-ent-a-addendum_ko",
+    ]);
+    const twoLocale = getLibraryCounterparts("ref-agents-workflows");
+    expect(twoLocale.map((doc) => doc.id)).toEqual(["ref-agents-workflows-ja"]);
     expect(getLibraryCounterparts("unknown-doc")).toEqual([]);
   });
 });

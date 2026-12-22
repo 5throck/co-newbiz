@@ -228,6 +228,8 @@ export interface GlossaryTermSummary {
   category: string;
   /** Old/alternate wordings; auto-linked too (min length applies). */
   aliases?: string[];
+  /** Optional per-locale display aliases (generated from glossary/aliases-localized.json). */
+  aliases_localized?: Record<string, string[]>;
 }
 
 export interface GlossaryTerm extends GlossaryTermSummary {
