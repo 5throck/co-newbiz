@@ -206,7 +206,7 @@
 | archive-memory.ts | 1.3.0 | scripts/archive-memory.ts | fs, path |
 | assume.ts | 1.0.0 | scripts/co-newbiz/assume.ts | N/A |
 | audit-variant.ts | 1.15.0 | scripts/co-newbiz/audit-variant.ts | fs, path, url |
-| audit.ts | 2.82.0 | scripts/audit.ts | bun, child_process, crypto, fs, os, path, url |
+| audit.ts | 2.83.0 | scripts/audit.ts | bun, child_process, crypto, fs, os, path, url |
 | backfill-brownfield-financial-criteria.ts | 1.0.0 | scripts/co-newbiz/backfill-brownfield-financial-criteria.ts | N/A |
 | backfill-capability-gap.ts | 1.1.1 | scripts/co-newbiz/backfill-capability-gap.ts | N/A |
 | backfill-external-cagr-null.ts | 1.0.0 | scripts/co-newbiz/backfill-external-cagr-null.ts | bun:sqlite, fs, path |
@@ -263,7 +263,7 @@
 | design-lint.ts | 2.6.1 | scripts/design-lint.ts | fs, path |
 | detect-backport.ts | 1.0.1 | scripts/detect-backport.ts | child_process, crypto, fs, path |
 | deterministic.ts | 1.1.0 | scripts/eval/deterministic.ts | fs, path |
-| dev-sync.ts | 1.67.4 | scripts/dev-sync.ts | bun, crypto, fs, path |
+| dev-sync.ts | 1.67.5 | scripts/dev-sync.ts | bun, crypto, fs, path |
 | dispatch-parallel.ts | 1.1.2 | scripts/dispatch-parallel.ts | N/A |
 | dispatch-serial.ts | 1.2.0 | scripts/dispatch-serial.ts | fs, path, url |
 | dispatch.ts | 1.2.0 | scripts/dispatch.ts | fs, path |
@@ -435,7 +435,7 @@
 | validate-raci.ts | 1.2.1 | scripts/validate-raci.ts | fs, js-yaml, path |
 | validate-skills.ts | 1.5.2 | scripts/validate-skills.ts | fs, path, process |
 | validate-surface-registry.ts | 1.1.2 | scripts/validate-surface-registry.ts | fs, path |
-| validate-templates.ts | 1.96.0 | scripts/validate-templates.ts | child_process, crypto, fs, js-yaml, path, url |
+| validate-templates.ts | 1.97.0 | scripts/validate-templates.ts | child_process, crypto, fs, js-yaml, path, url |
 | validate-variant-readiness.ts | 3.0.1 | scripts/validate-variant-readiness.ts | child_process, fs, path |
 | verify-agent-deliverables.ts | 1.0.1 | scripts/verify-agent-deliverables.ts | fs |
 | verify-audit-chain.ts | 1.0.0 | scripts/co-newbiz/verify-audit-chain.ts | bun:sqlite, fs, path |
