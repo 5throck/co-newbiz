@@ -204,7 +204,7 @@ curl -s http://127.0.0.1:7749/api/health  # {"status":"ok"} 기대
 curl -sI https://newbiz.example.org/ | head -1
 ```
 
-개발 서버를 가리키는 Cloudflare 또는 Tailscale 호스트명(예: `dev-newbiz.example.org`)을 새로 추가하면 루트 `.env`의 `CO_NEWBIZ_ALLOWED_DEV_ORIGINS`에 쉼표 또는 공백으로 구분해 넣습니다(스킴·포트 없는 호스트명 또는 IP, 코드 변경 불필요). 이후 개발 서버를 재시작해야 합니다. `next.config`는 시작 시점에 평가되고 루트 `.env`는 감시되지 않기 때문입니다. 그렇지 않으면 개발 서버가 `/_next/webpack-hmr`와 개발 청크에 403을 반환하여 페이지가 hydrate되지 않습니다. 운영 빌드는 이 변수를 무시합니다.
+기본으로 등록된 개발 서버 호스트는 없습니다. localhost 외에 개발 서버를 가리키는 모든 호스트(LAN IP, Tailscale 주소, `dev-newbiz.example.org` 같은 Cloudflare 호스트명)는 루트 `.env`의 `CO_NEWBIZ_ALLOWED_DEV_ORIGINS`에 쉼표 또는 공백으로 구분해 넣습니다(스킴·포트 없는 호스트명 또는 IP, 코드 변경 불필요). 이후 개발 서버를 재시작해야 합니다. `next.config`는 시작 시점에 평가되고 루트 `.env`는 감시되지 않기 때문입니다. 그렇지 않으면 개발 서버가 `/_next/webpack-hmr`와 개발 청크에 403을 반환하여 페이지가 hydrate되지 않습니다. 운영 빌드는 이 변수를 무시합니다.
 
 또한 `.env.prod`에 `CO_NEWBIZ_PUBLIC_ORIGIN=https://newbiz.example.org`를 설정하고(`.env.sample`의 Production 섹션 참조), 로컬 MCP 클라이언트 설정은 `CO_NEWBIZ_API_BASE_URL=http://localhost:7748`(또는 공개 URL)로 갱신합니다. `co-newbiz-data` 볼륨이 이미 없으면 운영 컨테이너는 빈 볼륨으로 시작하며, 첫 부팅 시 관리자 비밀번호는 `docker exec co-newbiz-web cat /repo/db/data/bootstrap-admin-password.txt`로 한 번만 읽습니다(권한 0600으로 기록되며 로그에는 기록되지 않음 — 첫 로그인 후 파일 삭제).
 
@@ -221,7 +221,7 @@ curl -sI https://newbiz.example.org/ | head -1
 | `CO_NEWBIZ_OAUTH_REDIRECT_HOST_ALLOWLIST` | OAuth 클라이언트 리디렉션 대상으로 허용할 호스트. | 호스트 쉼표 목록 | 비어 있음(https 또는 루프백만 허용) | 다른 호스트로 리디렉션하는 OAuth 클라이언트가 있을 때만 |
 | `CO_NEWBIZ_TRUST_PROXY_HEADERS` | `CF-Connecting-IP`를 속도 제한·계정 잠금의 신뢰 클라이언트 식별자로 사용합니다(auth, OAuth 등록, 공유 링크 조회). **전제**: origin 포트가 루프백(`127.0.0.1:7749`)에만 바인딩되고 Cloudflare 터널로만 도달해야 합니다. 그렇지 않으면 직접 접속한 호출자가 헤더를 위조할 수 있습니다. `CO_NEWBIZ_EDGE_SECRET`이 필요합니다 — 시크릿이 없거나 엣지 헤더가 없으면 모든 호출자가 하나의 fail-closed 버킷을 공유합니다(제한은 유지되지만 정상 호출자도 함께 제한). | `cloudflare` \| 미설정 | 미설정 | 터널 뒤 운영에서는 항상(`.env.prod`에 설정) |
 | `CO_NEWBIZ_EDGE_SECRET` | Cloudflare 엣지를 인증합니다. 존의 Transform Rule이 모든 프록시 요청에 `X-Co-Newbiz-Edge: <이 값>`을 추가하고, 앱은 이 헤더가 시크릿과 일치(타이밍 안전 비교)할 때만 `CF-Connecting-IP`를 신뢰합니다. **배포 전제**: Transform Rule이 살아 있고 그 값이 이 시크릿과 같아야 합니다. **충족되지 않으면**: 앱이 단일 `untrusted-direct` 버킷으로 fail-closed — 우회는 없지만 모든 클라이언트가 제한을 공유합니다. 규칙과 이 값을 함께 회전하십시오. | 64 hex 문자(`openssl rand -hex 32`) | 미설정 | `CO_NEWBIZ_TRUST_PROXY_HEADERS=cloudflare`인 터널 뒤 운영 |
-| `CO_NEWBIZ_ALLOWED_DEV_ORIGINS` | 개발 서버 HMR 호스트명. | 스킴 없는 호스트명/IP | 내장 목록 | 개발 전용(루트 `.env`), 운영에서는 무시 |
+| `CO_NEWBIZ_ALLOWED_DEV_ORIGINS` | 개발 서버 HMR 호스트명. | 스킴 없는 호스트명/IP | 비어 있음(localhost만) | 개발 전용(루트 `.env`), 운영에서는 무시 |
 | `CO_NEWBIZ_REQUEST_TIMEOUT_MS` | `node:http` 프리로드(`app/web-next/lib/http-timeout-preload.cjs`, `BUN_OPTIONS`로 활성화)가 멈춘 업로드에 적용하는 요청 수신 시간 제한. 이 시간 안에 요청 본문이 도착하지 않으면 `408` JSON 응답, `Connection: close`, 소켓 종료를 반환합니다. | 양의 정수(ms) | `15000` | 선택 — 느린 업로드 경로에 다른 상한이 필요할 때만 조정; 잘못된 값은 기본값으로 폴백 |
 | `CO_NEWBIZ_HEADERS_TIMEOUT_MS` | 지원되는 경우 네이티브 `server.headersTimeout`에 전달되는 HTTP 헤더 수신 시간 제한(프리로드의 요청 수신 타이머는 `CO_NEWBIZ_REQUEST_TIMEOUT_MS` 사용). | 양의 정수(ms) | `10000` | 선택 — 필요할 때만 조정; 잘못된 값은 기본값으로 폴백 |
 
