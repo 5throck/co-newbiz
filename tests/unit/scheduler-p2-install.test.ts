@@ -362,11 +362,11 @@ describe("a job already registered under another label prefix", () => {
     const home = join(TMP, "other-prefix");
     const laDir = join(home, "Library", "LaunchAgents");
     mkdirSync(laDir, { recursive: true });
-    writeFileSync(join(laDir, "org.old.co-newbiz.prod.tick.plist"), "");
-    writeFileSync(join(laDir, "org.old.co-newbiz.dev.tick.plist"), "");
+    writeFileSync(join(laDir, "org.example.old.co-newbiz.prod.tick.plist"), "");
+    writeFileSync(join(laDir, "org.example.old.co-newbiz.dev.tick.plist"), "");
     expect(inst.otherPrefixPlists("com.example.co-newbiz.prod.tick", home)).toEqual([
-      "org.old.co-newbiz.prod.tick.plist",
+      "org.example.old.co-newbiz.prod.tick.plist",
     ]);
-    expect(inst.otherPrefixPlists("org.old.co-newbiz.prod.tick", home)).toEqual([]);
+    expect(inst.otherPrefixPlists("org.example.old.co-newbiz.prod.tick", home)).toEqual([]);
   });
 });
