@@ -1,41 +1,20 @@
 name: Auto-merge (CI + approval)
 
-# OPT-IN CONTRACT — a pull request is merged only on the user's explicit request.
+# Fleet fail-closed auto-merge guard (T-20261223-004; T-20261214-003).
 #
-# This workflow arms GitHub native auto-merge ONLY for a pull request that
-# carries the `automerge` label. Every other pull request stays unarmed, and an
-# event that finds the label absent (`unlabeled`, or any later event after the
-# label is removed) actively disables auto-merge, so a stale arming cannot
-# outlive the label. Adding the label is the human decision; the merge itself
-# still waits for the branch's required status checks (branch protection), so
-# this workflow never merges on its own once armed.
-#
-# Why the opt-in exists (incident 2026-12-12): the previous revision armed
-# auto-merge on every non-draft same-repository pull request. Branch protection
-# on `main` requires zero approvals (single-collaborator repository, GitHub
-# forbids self-approval), so a pull request merged itself as soon as CI was
-# green with no human decision — PR #1133 was merged by `app/github-actions` at
-# 2026-12-12T17:27:40Z with no instruction from the user or the PM, and every
-# other agent-authored pull request had to be disarmed by hand after each push.
-# Design: docs/designs/2026-12-13-auto-merge-explicit-opt-in-design.md
-# Decision: docs/decisions/DEC-20261213-01.md
-#
-# Prerequisite per repository: `allow_auto_merge=true` and branch protection on
-# `main` with the repo's CI check names. Apply with
-# `bun scripts/setup-github-branch-protection.ts --repo <owner/name> --check "<job>"`.
-# Single-collaborator repositories use zero required approvals: the `automerge`
-# label, not a review count, is the human gate. The label must exist in the
-# repository (`gh label create automerge`), otherwise it cannot be applied.
-#
-# Protected-path pull requests (ADR-0105) are never armed — they are left for a
-# human merge, and an `automerge` label on one is ignored.
+# The protected-path SSOT (docs/protected-paths.json) and its matcher consumer
+# (scripts/check-protected-paths.ts) are L0-only and are never delivered to
+# templates/ or scaffolded projects. A fleet checkout therefore cannot evaluate
+# the SSOT protected-path floor. The previous inline partial list missed
+# memory/** and let co-abap#310 auto-merge a protected path. This workflow now
+# fails closed: every fleet PR is left for a human merge until a fleet-scoped
+# protected-path floor is separately designed and delivered.
 on:
   pull_request:
-    types: [opened, reopened, synchronize, ready_for_review, labeled, unlabeled]
+    types: [opened, reopened, synchronize, ready_for_review]
 
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
 
 concurrency:
   group: auto-merge-${{ github.event.pull_request.number }}
@@ -48,54 +27,9 @@ jobs:
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
-      - name: Protected-path guard
+      - name: Protected-path guard (fail closed — L0 SSOT unavailable in fleet)
         id: guard
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v7.0.1
-        with:
-          script: |
-            const files = await github.paginate(github.rest.pulls.listFiles, {
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              pull_number: context.payload.pull_request.number,
-              per_page: 100,
-            });
-            const protectedPatterns = [
-              /^\.githooks\//,
-              /^scripts\/hooks\//,
-              /^\.claude\/settings\.json$/,
-              /^\.gemini\/settings\.json$/,
-              /^docs\/context\.md$/,
-              /^scripts\/SCRIPTS\.md$/,
-              /^\.github\/workflows\//,
-              /^docs\/protected-paths\.json$/,
-            ];
-            const hit = files
-              .filter(file => protectedPatterns.some(pattern => pattern.test(file.filename)))
-              .map(file => file.filename);
-            core.setOutput('skip', hit.length > 0 ? 'true' : 'false');
-            if (hit.length > 0) {
-              console.log(`Protected path(s): ${hit.join(', ')} — leaving for a human merge.`);
-            }
-
-      # Opt-in gate: arming needs the `automerge` label AND a non-protected path.
-      - name: Enable auto-merge (automerge label present)
-        if: >-
-          steps.guard.outputs.skip != 'true' &&
-          contains(github.event.pull_request.labels.*.name, 'automerge')
-        env:
-          GH_TOKEN: ${{ github.token }}
-        # Re-running on a synchronize event may find auto-merge already enabled;
-        # that is not an error, and branch protection still gates the merge.
-        run: gh pr merge "${{ github.event.pull_request.number }}" --auto --merge --repo "${{ github.repository }}" || true
-
-      # The default path: no label (or a protected path) means no auto-merge.
-      # `unlabeled` lands here too, so removing the label disarms the pull request.
-      - name: Disable auto-merge (automerge label absent)
-        if: >-
-          steps.guard.outputs.skip == 'true' ||
-          !contains(github.event.pull_request.labels.*.name, 'automerge')
-        env:
-          GH_TOKEN: ${{ github.token }}
-        # `--disable-auto` exits non-zero when auto-merge is not enabled, which is
-        # the normal case on this path, so the failure is tolerated.
-        run: gh pr merge "${{ github.event.pull_request.number }}" --disable-auto --repo "${{ github.repository }}" || true
+        shell: bash
+        run: |
+          echo "Protected-path SSOT (docs/protected-paths.json) and guard consumer are L0-only; fleet checkouts cannot evaluate the protected-path floor safely — leaving for a human merge (fail closed)."
+          echo "skip=true" >> "$GITHUB_OUTPUT"

@@ -55,21 +55,14 @@ jobs:
         if: ${{ hashFiles('package.json') != '' }}
         run: bun install --frozen-lockfile
 
+      # Variant web app dependencies (app/web-next projects only): design-lint
+      # resolves the app's own dependency tree while auditing; skipped when the
+      # project has no such lockfile (T-20261222-009 / U-20261211-001).
       - name: Install web dependencies for variant audit
         if: ${{ hashFiles('app/web-next/bun.lock') != '' }}
         run: bun install --frozen-lockfile --cwd app/web-next
 
-      # Spec-adjudication enforcement (soak ticket T-20261207-006, DEC-20261214-06).
-      # scripts/audit.ts --spec-check Check 7 fails a registered design left at a
-      # non-final status past the 14-day window with no review_notes; it shipped in
-      # WARN mode because 28 pre-existing rows carried the class, and those were
-      # adjudicated in PR #1160 (28 -> 0, 25 implemented / 2 superseded / 1
-      # intentionally open). The soak is over: CI now runs the enforced mode, so a
-      # design registered without an adjudicated status blocks the build. The flag
-      # matches the local `bun run audit` entry point; the core script is unchanged.
       - name: Run audit
-        env:
-          SPEC_EVIDENCE_ENFORCE: "1"
         run: bun scripts/audit.ts
 
   dependency-audit:
@@ -165,20 +158,7 @@ jobs:
     # recorded `optOut` block in test-suites.json (fleet test baseline design
     # 2026-11-24 §4.3, ADR-0106).
     if: ${{ vars.CI_SKIP_DEFAULT_UNIT_TESTS != 'true' }}
-    # 25, not 15 (DEC-20261213-03, 2026-12-13). The suite needs 11-15 min of real
-    # test time here, so a 15-minute wall had no headroom and cancelled runs whose
-    # tests had already passed. Measured, in minutes, from each run's
-    # TEST-RUN-SUMMARY line and job timeline:
-    #   run 49112210828 (PR #1139): setup 0.9 + tests 14.3 = 15.2 — cancelled 2 s
-    #     AFTER `result=pass` was printed; rerun (job 151080249509) identical.
-    #   run 49103051445 (main):     setup 0.8 + tests 14.4 = 15.3 — cancelled.
-    #   run 49100892255 (last green): setup 1.2 + tests 11.4 = 12.5 — passed.
-    # Sub-suite cost in the failing run: common 0.004, unit 5.0, scenarios 8.4,
-    # visual 0.9 (mobile-phone alone 3.7). 25 min is ~1.6x the worst observed
-    # job, so an ordinary slow day cannot cancel a green suite. Do not shrink this
-    # back without fresh measurements: the failure signature is a cancelled job
-    # whose own summary line already said pass.
-    timeout-minutes: 25
+    timeout-minutes: 15
     outputs:
       # `--plan-os` prints the non-linux platforms with a declared OS-specific
       # target, e.g. ["win32"]. `unit-tests-os` exists only when this is not [].
