@@ -209,7 +209,7 @@ curl -s http://127.0.0.1:7749/api/health  # expect {"status":"ok"}
 curl -sI https://newbiz.example.org/ | head -1
 ```
 
-開発サーバーの前段に立つ新しい Cloudflare または Tailscale のホスト名 (たとえば `dev-newbiz.example.org`) は、ルート `.env` の `CO_NEWBIZ_ALLOWED_DEV_ORIGINS` に列挙する必要があります (カンマまたは空白区切りのベアホスト名または IP。スキームとポートは不要。コード変更も不要です)。後で開発サーバーを再起動します。`next.config` は起動時に評価され、ルート `.env` は監視されないためです。そうしないと開発サーバーは `/_next/webpack-hmr` と開発チャンクに対して 403 を返し、ページがハイドレートできません。本番ビルドはこの変数を無視します。
+組み込みの開発サーバーホストはありません。localhost 以外で開発サーバーの前段に立つすべてのホスト (LAN IP、Tailscale アドレス、`dev-newbiz.example.org` のような Cloudflare ホスト名) は、ルート `.env` の `CO_NEWBIZ_ALLOWED_DEV_ORIGINS` に列挙する必要があります (カンマまたは空白区切りのベアホスト名または IP。スキームとポートは不要。コード変更も不要です)。後で開発サーバーを再起動します。`next.config` は起動時に評価され、ルート `.env` は監視されないためです。そうしないと開発サーバーは `/_next/webpack-hmr` と開発チャンクに対して 403 を返し、ページがハイドレートできません。本番ビルドはこの変数を無視します。
 
 `.env.prod` に `CO_NEWBIZ_PUBLIC_ORIGIN=https://newbiz.example.org` も設定します (`.env.sample` の Production セクションを参照)。ローカルの MCP クライアント設定は `CO_NEWBIZ_API_BASE_URL=http://localhost:7748` (または公開 URL) に更新します。本番コンテナは `co-newbiz-data` が既に存在しない限り空のボリュームで起動します。初回起動時は管理パスワードを `docker exec co-newbiz-web cat /repo/db/data/bootstrap-admin-password.txt` で 1 回だけ読みます (権限 0600 で書き出され、ログには出ません — 初回ログイン後にファイルを削除してください)。
 
@@ -226,7 +226,7 @@ curl -sI https://newbiz.example.org/ | head -1
 | `CO_NEWBIZ_OAUTH_REDIRECT_HOST_ALLOWLIST` | OAuth クライアントのリダイレクト先として許可するホスト。 | ホストのカンマ区切りリスト | 空 (https またはループバックのみ) | 別ホストへリダイレクトする OAuth クライアントがある場合のみ |
 | `CO_NEWBIZ_TRUST_PROXY_HEADERS` | `CF-Connecting-IP` をレート制限とロックアウト (認証、OAuth 登録、共有リンク検索) の信頼されたクライアント ID にします。**前提条件**: origin のポートがループバック限定 (`127.0.0.1:7749`) のままで、Cloudflare トンネル経由でのみ到達可能であること。そうでないと直接の呼び出し元がヘッダーを偽装できます。`CO_NEWBIZ_EDGE_SECRET` が必要です — シークレットが未設定、またはエッジヘッダーが欠けている場合、全呼び出し元が 1 つの fail-closed バケットを共有します (制限は維持されますが、正当な呼び出し元も一緒にスロットリングされます)。 | `cloudflare` \| 未設定 | 未設定 | トンネルの後段にある本番では常に (`.env.prod` に設定) |
 | `CO_NEWBIZ_EDGE_SECRET` | Cloudflare エッジを認証します。ゾーンの Transform Rule がプロキシされるすべてのリクエストに `X-Co-Newbiz-Edge: <this value>` を付加し、`CF-Connecting-IP` はこのヘッダーが一致するときだけ (タイミング安全な比較で) 尊重されます。**デプロイ前提条件**: Transform Rule が有効で、その値がこのシークレットと等しいこと。**満たさない場合**: アプリは単一の `untrusted-direct` バケットに fail-closed します — バイパスはありませんが、全クライアントが制限を共有します。ルールとこの値を一緒にローテーションします。 | 64 桁の 16 進文字 (`openssl rand -hex 32`) | 未設定 | トンネルの後段にある本番で、`CO_NEWBIZ_TRUST_PROXY_HEADERS=cloudflare` のときは常に |
-| `CO_NEWBIZ_ALLOWED_DEV_ORIGINS` | 開発サーバーの HMR ホスト名。 | ベアホスト名/IP | 組み込みリスト | 開発のみ (ルート `.env`)。本番では無視 |
+| `CO_NEWBIZ_ALLOWED_DEV_ORIGINS` | 開発サーバーの HMR ホスト名。 | ベアホスト名/IP | 空 (localhost のみ) | 開発のみ (ルート `.env`)。本番では無視 |
 | `CO_NEWBIZ_REQUEST_TIMEOUT_MS` | 停滞したアップロードに対するリクエスト受信タイムアウト上限。`node:http` プリロード (`app/web-next/lib/http-timeout-preload.cjs`、`BUN_OPTIONS` で有効化) が強制します。この上限内に受信できないリクエストボディには `408` JSON レスポンス、`Connection: close`、ソケットの切断を返します。 | 正の整数 (ms) | `15000` | 任意 — 遅いアップロード経路に別の上限が必要な場合のみ調整。不正な値は既定値にフォールバック |
 | `CO_NEWBIZ_HEADERS_TIMEOUT_MS` | 対応環境でネイティブの `server.headersTimeout` に渡される HTTP ヘッダー受信タイムアウト (プリロードのリクエスト受信タイマーは `CO_NEWBIZ_REQUEST_TIMEOUT_MS` を使用)。 | 正の整数 (ms) | `10000` | 任意 — 必要な場合のみ調整。不正な値は既定値にフォールバック |
 

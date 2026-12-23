@@ -2,13 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import {
-  BUILTIN_DEV_ORIGINS,
-  mergeDevOrigins,
-  parseDevOrigins,
-  readKeyFromEnvFile,
-  resolveAllowedDevOrigins,
-} from "../../app/web-next/lib/dev-origins.ts";
+import { parseDevOrigins, readKeyFromEnvFile, resolveAllowedDevOrigins } from "../../app/web-next/lib/dev-origins.ts";
 
 describe("parseDevOrigins", () => {
   test("splits on commas, spaces and newlines, dedupes, drops empties", () => {
@@ -32,14 +26,11 @@ describe("parseDevOrigins", () => {
   });
 });
 
-describe("merge and resolve", () => {
-  test("merge dedupes against defaults", () => {
-    expect(mergeDevOrigins(["a", "b"], ["b", "c"])).toEqual(["a", "b", "c"]);
-  });
-  test("unset keeps built-in defaults and tolerates a missing root .env", () => {
+describe("resolve", () => {
+  test("no host is built in: unset with a missing root .env trusts nothing", () => {
     const dir = mkdtempSync(join(tmpdir(), "devorig-"));
     try {
-      expect(resolveAllowedDevOrigins(dir, {}, () => {})).toEqual([...BUILTIN_DEV_ORIGINS]);
+      expect(resolveAllowedDevOrigins(dir, {}, () => {})).toEqual([]);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -50,10 +41,7 @@ describe("merge and resolve", () => {
       writeFileSync(join(dir, ".env"), 'SECRET_KEY=abc\nCO_NEWBIZ_ALLOWED_DEV_ORIGINS="new.example.org, 100.1.2.3"\n');
       expect(readKeyFromEnvFile(join(dir, ".env"))).toBe("new.example.org, 100.1.2.3");
       const out = resolveAllowedDevOrigins(dir, {}, () => {});
-      expect(out).toContain("new.example.org");
-      expect(out).toContain("100.1.2.3");
-      expect(out).toContain("newbiz.bizknights.org");
-      expect(out.some((o) => o.includes("abc"))).toBe(false);
+      expect(out).toEqual(["new.example.org", "100.1.2.3"]);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -63,8 +51,7 @@ describe("merge and resolve", () => {
     try {
       writeFileSync(join(dir, ".env"), "CO_NEWBIZ_ALLOWED_DEV_ORIGINS=file.example.org\n");
       const out = resolveAllowedDevOrigins(dir, { CO_NEWBIZ_ALLOWED_DEV_ORIGINS: "env.example.org" }, () => {});
-      expect(out).toContain("env.example.org");
-      expect(out).not.toContain("file.example.org");
+      expect(out).toEqual(["env.example.org"]);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

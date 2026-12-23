@@ -5,16 +5,6 @@ import { join } from "node:path";
 
 export const DEV_ORIGINS_ENV_KEY = "CO_NEWBIZ_ALLOWED_DEV_ORIGINS";
 
-export const BUILTIN_DEV_ORIGINS: readonly string[] = [
-  "100.104.16.127",
-  "100.87.220.26",
-  "macmini.tail03efbe.ts.net",
-  "192.168.0.44",
-  "co-newbiz.bizknights.org",
-  "newbiz.bizknights.org",
-  "dev-newbiz.bizknights.org",
-];
-
 const HOST_RE = /^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*$/;
 
 export interface ParsedDevOrigins {
@@ -70,11 +60,10 @@ export function readKeyFromEnvFile(envPath: string, key: string = DEV_ORIGINS_EN
   }
 }
 
-export function mergeDevOrigins(defaults: readonly string[], extra: readonly string[]): string[] {
-  return [...new Set([...defaults, ...extra])];
-}
-
-/** Defaults + (process.env, else repo-root .env) extras. Warnings go to console.warn. */
+/**
+ * Hosts from process.env, else the repo-root .env. No host is built in: with the key unset the list is
+ * empty and Next serves dev resources to localhost only. Warnings go to console.warn.
+ */
 export function resolveAllowedDevOrigins(
   repoRoot: string,
   env: Record<string, string | undefined> = process.env,
@@ -84,5 +73,5 @@ export function resolveAllowedDevOrigins(
   const raw = fromProcess !== undefined ? fromProcess : readKeyFromEnvFile(join(repoRoot, ".env"));
   const { origins, warnings } = parseDevOrigins(raw);
   for (const w of warnings) warn(w);
-  return mergeDevOrigins(BUILTIN_DEV_ORIGINS, origins);
+  return origins;
 }

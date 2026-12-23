@@ -83,21 +83,17 @@ const nextConfig: NextConfig = {
     turbopackFileSystemCacheForDev: false,
   },
   // Remote (IP) access: dev resources (/_next/webpack-hmr etc.) are blocked
-  // cross-origin by default. List every host the operator browses dev from —
-  // the Tailscale IP, the LAN IP of this workstation, and the public domain
-  // served through the Cloudflare tunnel (production hostname
-  // newbiz.bizknights.org plus the older co-newbiz host). The tunnel targets
-  // 7749, which is now the Docker production container; the dev server runs on
-  // 7748. The entry stays so a dev server reached through the public name
-  // does not lose HMR (403 on /_next/webpack-hmr).
+  // cross-origin by default, so every host the operator browses dev from must be
+  // listed in CO_NEWBIZ_ALLOWED_DEV_ORIGINS (see allowedDevOrigins below).
+  // Otherwise HMR fails with 403 on /_next/webpack-hmr.
   // Wave U-1 (finding 5): the dev-only Next indicator defaults to bottom-left
   // and overlaps the sidebar footer. Anchor it bottom-right (clear of the
   // sidebar); production builds never render it. tests/unit/layout-fixed.test.ts
   // guards this together with the fixed-position CSS allowlist.
   devIndicators: { position: "bottom-right" },
-  // Bare hostnames/IPs only (no scheme, no port). Built-in defaults live in
-  // lib/dev-origins.ts; extra hosts come from CO_NEWBIZ_ALLOWED_DEV_ORIGINS
-  // (process env, else the repo-root .env). Evaluated at dev-server startup.
+  // Bare hostnames/IPs only (no scheme, no port), all from
+  // CO_NEWBIZ_ALLOWED_DEV_ORIGINS (process env, else the repo-root .env); none is
+  // built in. Evaluated at dev-server startup.
   allowedDevOrigins: resolveAllowedDevOrigins(repoRoot),
   // T-20261208-006 classes 5-6: one baseline on every route (CSP with
   // frame-ancestors 'none', X-Content-Type-Options, X-Frame-Options,
