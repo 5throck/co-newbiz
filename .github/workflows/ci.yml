@@ -158,7 +158,9 @@ jobs:
     # recorded `optOut` block in test-suites.json (fleet test baseline design
     # 2026-11-24 §4.3, ADR-0106).
     if: ${{ vars.CI_SKIP_DEFAULT_UNIT_TESTS != 'true' }}
-    timeout-minutes: 15
+    # LOCAL-PATCH(upstream-request: U-20261223-001)
+    # 25, not 15 (DEC-20261213-03): the suite needs 11-15 min of test time here.
+    timeout-minutes: 25
     outputs:
       # `--plan-os` prints the non-linux platforms with a declared OS-specific
       # target, e.g. ["win32"]. `unit-tests-os` exists only when this is not [].
