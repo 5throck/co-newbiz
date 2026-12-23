@@ -19,12 +19,14 @@ counterpart: scheduler.md
 - **管理画面のトグルと cron の編集には OS の再登録は不要です。** OS エントリは静的で、`schedule_job.enabled` と `cron_expr` はティックごとに読み取られるため、`/admin/schedule` ページでの変更は 1 分以内に反映されます。
 - **OS エントリのアンインストールはグローバルなキルスイッチです。** ティックがなければ何も起動しません。ジョブはディスパッチされず、手動の「今すぐ実行」リクエストはキューに入ったままになり、ハートビートは古くなります (高重大度アラート、設計 §6)。
 
+このランブックのラベル接頭辞は `local` です。接頭辞は `CO_NEWBIZ_LABEL_PREFIX` から取得します。未設定の場合、インストーラーはホストに導入済みのエージェントの接頭辞を引き継ぎ、新しいホストでのみ `local` を使います。以下のコマンドの `local` は自分の接頭辞に置き換えてください。
+
 環境分割 (設計 §2.3):
 
 | 環境 | OS エントリ (ラベル / インスタンス) | ティックコマンド | DB |
 |---|---|---|---|
-| prod | `org.bizknights.co-newbiz.prod.tick` (launchd) | `docker exec -e CO_NEWBIZ_SCHEDULER_ENV=prod co-newbiz-web bun scripts/co-newbiz/schedule-tick.ts` | コンテナボリューム |
-| dev | `org.bizknights.co-newbiz.dev.tick` (launchd) | `<bun> scripts/co-newbiz/schedule-tick.ts` | ホスト上の `db/data/co-newbiz.sqlite` |
+| prod | `local.co-newbiz.prod.tick` (launchd) | `docker exec -e CO_NEWBIZ_SCHEDULER_ENV=prod co-newbiz-web bun scripts/co-newbiz/schedule-tick.ts` | コンテナボリューム |
+| dev | `local.co-newbiz.dev.tick` (launchd) | `<bun> scripts/co-newbiz/schedule-tick.ts` | ホスト上の `db/data/co-newbiz.sqlite` |
 
 ティックは `CO_NEWBIZ_SCHEDULER_ENV` (`prod`|`dev`) なしでは実行を拒否し、すべての `job_run` に環境を記録するため、dev のティックが prod の実行と誤認されることはありません。デフォルトの cron 式は KST の壁時計 (Asia/Seoul、夏時間なし) で評価されます。
 
@@ -43,11 +45,11 @@ launchd エントリは LaunchDaemon ではなく LaunchAgent (ユーザーセ�
    期待される出力 (パスはホームディレクトリに従います):
 
    ```
-   [dry-run] would write plist: ~/Library/LaunchAgents/org.bizknights.co-newbiz.dev.tick.plist
+   [dry-run] would write plist: ~/Library/LaunchAgents/local.co-newbiz.dev.tick.plist
    [dry-run] would create log dir ~/Library/Logs/co-newbiz (mode 0700) with log files (mode 0600):
    [dry-run]   ~/Library/Logs/co-newbiz/dev-tick.out.log
    [dry-run]   ~/Library/Logs/co-newbiz/dev-tick.err.log
-   [dry-run] would run: launchctl bootstrap gui/${UID} ~/Library/LaunchAgents/org.bizknights.co-newbiz.dev.tick.plist
+   [dry-run] would run: launchctl bootstrap gui/${UID} ~/Library/LaunchAgents/local.co-newbiz.dev.tick.plist
    ```
 
 2. **レンダリングされた plist を確認する** 必要なら launchd が読み込む内容を正確に確認できます:
@@ -56,7 +58,7 @@ launchd エントリは LaunchDaemon ではなく LaunchAgent (ユーザーセ�
    bun scripts/co-newbiz/scheduler-install.ts --env dev --print
    ```
 
-   内容: ラベル `org.bizknights.co-newbiz.dev.tick`、`ProgramArguments` = `<bun> scripts/co-newbiz/schedule-tick.ts`、`WorkingDirectory` = リポジトリルート (dev のみ)、`EnvironmentVariables` = 明示的な `PATH` (bun ディレクトリとシステムパス — launchd が継承する PATH は最小限です) と `CO_NEWBIZ_SCHEDULER_ENV=dev`、`StartInterval 60`、`RunAtLoad false`、`ProcessType Background`、`AbandonProcessGroup true` (必須: ティックは切り離された `run-job.ts` 子プロセスをスポーンして終了します — これがないと launchd はティック終了時に子プロセスを kill します)、ログパス。**シークレットはありません。**
+   内容: ラベル `local.co-newbiz.dev.tick`、`ProgramArguments` = `<bun> scripts/co-newbiz/schedule-tick.ts`、`WorkingDirectory` = リポジトリルート (dev のみ)、`EnvironmentVariables` = 明示的な `PATH` (bun ディレクトリとシステムパス — launchd が継承する PATH は最小限です) と `CO_NEWBIZ_SCHEDULER_ENV=dev`、`StartInterval 60`、`RunAtLoad false`、`ProcessType Background`、`AbandonProcessGroup true` (必須: ティックは切り離された `run-job.ts` 子プロセスをスポーンして終了します — これがないと launchd はティック終了時に子プロセスを kill します)、ログパス。**シークレットはありません。**
 
 3. **インストール**:
 
@@ -70,7 +72,7 @@ launchd エントリは LaunchDaemon ではなく LaunchAgent (ユーザーセ�
 
 | 成果物 | パス | モード |
 |---|---|---|
-| Plist | `~/Library/LaunchAgents/org.bizknights.co-newbiz.dev.tick.plist` | 0644 |
+| Plist | `~/Library/LaunchAgents/local.co-newbiz.dev.tick.plist` | 0644 |
 | ログディレクトリ | `~/Library/Logs/co-newbiz/` | 0700 |
 | 標準出力ログ | `~/Library/Logs/co-newbiz/dev-tick.out.log` | 0600 |
 | 標準エラーログ | `~/Library/Logs/co-newbiz/dev-tick.err.log` | 0600 |
@@ -133,13 +135,13 @@ Windows ホスト上のファイルに XML を保存し、そこでコマンド�
 ### 5.1 launchd 登録
 
 ```bash
-launchctl print gui/$UID/org.bizknights.co-newbiz.dev.tick
+launchctl print gui/$UID/local.co-newbiz.dev.tick
 ```
 
 正常な出力には次の主要行が含まれます (正確な形式は macOS バージョンにより異なります):
 
 ```
-org.bizknights.co-newbiz.dev.tick => ...
+local.co-newbiz.dev.tick => ...
 	program = /Users/<you>/.bun/bin/bun
 	arguments = (
 		0: /Users/<you>/.bun/bin/bun
@@ -271,7 +273,7 @@ SRE の完全なアラートセット (ハートビート、ジョブ期限超�
 
 ## 10. 関連
 
-- `docs/runbooks/deployment.md` — デプロイパイプライン。§8 は prod ティックが実行される本番コンテナを説明し、§8 のポート公開プローブのサブセクションはこのインストーラーが登録する 2 つ目のジョブ (`--job port-probe`、ラベル `org.bizknights.co-newbiz.prod.portprobe`) を説明しています
+- `docs/runbooks/deployment.md` — デプロイパイプライン。§8 は prod ティックが実行される本番コンテナを説明し、§8 のポート公開プローブのサブセクションはこのインストーラーが登録する 2 つ目のジョブ (`--job port-probe`、ラベル `local.co-newbiz.prod.portprobe`) を説明しています
 - `docs/runbooks/rag-host-scheduler.md` — ADR-0189 以前のホストレベルの RAG 鮮度ジョブ (このティックから独立)
 - `docs/adr/0189-amend-adr-0019-launchd-and-docker-scheduler-model.md`、`docs/designs/2026-10-29-scheduled-jobs-design.md` — 決定 D1–D8 とインストーラー契約
 - **承認済み設計、実装保留中** — `localization.drain` は単一の ADR-0189 分ティックの下で `schedule_job` ハンドラーとして登録されています (ADR-0237、`docs/designs/2026-12-19-multilingual-coverage-design.md`)。

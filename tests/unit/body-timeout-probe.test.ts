@@ -25,11 +25,11 @@ describe("parseTarget", () => {
   });
 
   test("https defaults to 443 and keeps the query string", () => {
-    const t = probe.parseTarget("https://newbiz.bizknights.org/api/admin/audit-log?limit=5");
+    const t = probe.parseTarget("https://newbiz.example.org/api/admin/audit-log?limit=5");
     expect(t.secure).toBe(true);
     expect(t.port).toBe(443);
     expect(t.path).toBe("/api/admin/audit-log?limit=5");
-    expect(t.hostHeader).toBe("newbiz.bizknights.org");
+    expect(t.hostHeader).toBe("newbiz.example.org");
   });
 
   test("rejects a non-http protocol", () => {
@@ -49,15 +49,11 @@ describe("classifyObservation matrix", () => {
   });
 
   test("a 400 arriving only after the half-close is the HTTP layer's bound", () => {
-    expect(probe.classifyObservation({ ...base, status: 400, afterHalfClose: true })).toBe(
-      "bare_400_after_half_close",
-    );
+    expect(probe.classifyObservation({ ...base, status: 400, afterHalfClose: true })).toBe("bare_400_after_half_close");
   });
 
   test("a non-400 status after the half-close is still the HTTP layer", () => {
-    expect(probe.classifyObservation({ ...base, status: 524, afterHalfClose: true })).toBe(
-      "response_after_half_close",
-    );
+    expect(probe.classifyObservation({ ...base, status: 524, afterHalfClose: true })).toBe("response_after_half_close");
   });
 
   test("peer close with no status is a distinct outcome", () => {

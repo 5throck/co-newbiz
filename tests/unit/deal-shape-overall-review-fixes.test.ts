@@ -7,6 +7,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
@@ -42,14 +43,14 @@ beforeAll(async () => {
     [ANALYST, "analyst"],
     [VIEWER, "viewer"],
   ] as const) {
-    await createUser(db, { userId, role, password: `pw-${userId}-123456`, createdBy: "test", now: NOW });
+    await createUser(db, { userId, role, password: testPassword(`${userId}-123456`), createdBy: "test", now: NOW });
     approveUser(db, { userId, approvedBy: "test", now: NOW });
   }
   db.run("UPDATE app_user SET must_change_password = 0");
   for (const u of [ANALYST, VIEWER]) {
     const res = await nextRequest("/api/auth/login", {
       method: "POST",
-      body: JSON.stringify({ userId: u, password: `pw-${u}-123456` }),
+      body: JSON.stringify({ userId: u, password: testPassword(`${u}-123456`) }),
     });
     cookies[u] = (res.headers.getSetCookie()[0] ?? "").split(";")[0];
   }

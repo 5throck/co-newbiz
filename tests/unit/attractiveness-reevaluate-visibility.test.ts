@@ -6,6 +6,7 @@
  * route_confirmed is true only for a current final route decision, not a draft.
  */
 import { afterAll, describe, expect, test } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
@@ -59,12 +60,18 @@ describe("route_confirmed API signal", () => {
     runMigrations(process.env.CO_NEWBIZ_DB_PATH as string);
     const db = getDb(process.env.CO_NEWBIZ_DB_PATH);
     const now = new Date().toISOString();
-    await createUser(db, { userId: "analyst1", role: "analyst", password: "pw-analyst-12345", createdBy: "test", now });
+    await createUser(db, {
+      userId: "analyst1",
+      role: "analyst",
+      password: testPassword("analyst-12345"),
+      createdBy: "test",
+      now,
+    });
     approveUser(db, { userId: "analyst1", approvedBy: "test", now });
     db.run("UPDATE app_user SET must_change_password = 0");
     const login = await nextRequest("/api/auth/login", {
       method: "POST",
-      body: JSON.stringify({ userId: "analyst1", password: "pw-analyst-12345" }),
+      body: JSON.stringify({ userId: "analyst1", password: testPassword("analyst-12345") }),
     });
     const cookie = (login.headers.getSetCookie()[0] ?? "").split(";")[0];
     db.run(

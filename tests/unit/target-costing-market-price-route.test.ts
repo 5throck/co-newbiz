@@ -6,6 +6,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 
 const TEST_DB_PATH = testDataPath("test-target-costing-market-price-route.sqlite");
@@ -46,12 +47,18 @@ const rows = () => count("SELECT COUNT(*) c FROM target_costing_analysis WHERE p
 const keyRows = () => count("SELECT COUNT(*) c FROM request_idempotency");
 
 beforeAll(async () => {
-  await createUser(db, { userId: A, role: "analyst", password: "pw-tcp-a-12345678", createdBy: "test", now: NOW });
+  await createUser(db, {
+    userId: A,
+    role: "analyst",
+    password: testPassword("tcp-a-12345678"),
+    createdBy: "test",
+    now: NOW,
+  });
   approveUser(db, { userId: A, approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0");
   const res = await nextRequest("/api/auth/login", {
     method: "POST",
-    body: JSON.stringify({ userId: A, password: "pw-tcp-a-12345678" }),
+    body: JSON.stringify({ userId: A, password: testPassword("tcp-a-12345678") }),
   });
   cookie = (res.headers.getSetCookie()[0] ?? "").split(";")[0];
 

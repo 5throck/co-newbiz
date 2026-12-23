@@ -1,9 +1,11 @@
 #!/usr/bin/env bun
-// @version 1.2.0
+// @version 1.3.0
+// v1.3.0 (2026-12-24): no organization-specific label prefix in the code. CO_NEWBIZ_LABEL_PREFIX, else the prefix
+// of the installed LaunchAgents, else `local`; an install that would add a second copy of a job is refused.
 // v1.2.0 (2026-12-23): the container name comes from the compose files and CO_NEWBIZ_INSTANCE_SLUG (default
 // co-newbiz) names labels, units, task names and the log directory (lib/deployment-identity.ts).
 // v1.1.0 (2026-11-28): --job port-probe - registers the host-side production port-publish invariant probe
-// (org.bizknights.co-newbiz.prod.portprobe, StartInterval 300, RunAtLoad true; prod-scoped, launchd-only,
+// (<prefix>.co-newbiz.prod.portprobe, StartInterval 300, RunAtLoad true; prod-scoped, launchd-only,
 // host process - never docker exec; design 2026-09-21-docker-prod-cicd addendum REQ-P8..P11). The uninstall
 // primitive is extracted as removePlistFile so both jobs share the bootout + own-plist-only removal.
 //
@@ -14,7 +16,7 @@
 // (design section 5) - secrets come from the container env (prod) or the host root-env (dev).
 //
 //   launchd (macOS, implemented)  renders ops/scheduler/launchd/co-newbiz-tick.plist.tmpl to
-//                                 ~/Library/LaunchAgents/org.bizknights.co-newbiz.<env>.tick.plist, then
+//                                 ~/Library/LaunchAgents/<prefix>.co-newbiz.<env>.tick.plist, then
 //                                 `launchctl bootstrap gui/$UID <plist>`; uninstall = `launchctl bootout`
 //                                 then file removal. The plist sets AbandonProcessGroup = true because the
 //                                 tick spawns DETACHED run-job children and exits: without it launchd kills
@@ -30,7 +32,7 @@
 // the user session only (owner decision D5: Docker Desktop is user-session; nothing runs while logged out).
 //
 // `--job port-probe` registers a second, separate job: the host-side production port-publish invariant probe
-// (design addendum 2026-11-28, REQ-P8..P11) as LaunchAgent org.bizknights.co-newbiz.prod.portprobe - a prod-only,
+// (design addendum 2026-11-28, REQ-P8..P11) as LaunchAgent <prefix>.co-newbiz.prod.portprobe - a prod-only,
 // launchd-only entry (StartInterval 300, RunAtLoad true) that runs prod-port-probe.ts as a HOST process every
 // 5 minutes; the probe's HTTP check must originate on the host to exercise the port publish, and it is
 // inherently prod-scoped (it inspects the production container), so this job takes no --env. Same installer
@@ -47,13 +49,14 @@ import {
   mkdirSync,
   mkdtempSync,
   openSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { instanceSlug, webContainerName } from "./lib/deployment-identity.ts";
+import { instanceSlug, launchdLabelPrefix, webContainerName } from "./lib/deployment-identity.ts";
 
 export type SchedulerEnv = "prod" | "dev";
 export type Platform = "launchd" | "systemd" | "schtasks";
@@ -71,7 +74,6 @@ const PROBE_REL = "scripts/co-newbiz/prod-port-probe.ts";
 const CONTAINER_TICK_ABS = "/repo/scripts/co-newbiz/schedule-tick.ts";
 const DOCKER_CONTAINER = webContainerName(REPO_ROOT);
 const SLUG = instanceSlug();
-const LABEL_BASE = `org.bizknights.${SLUG}`;
 
 const LAUNCHD_TMPL = join(REPO_ROOT, "ops", "scheduler", "launchd", "co-newbiz-tick.plist.tmpl");
 const PORTPROBE_TMPL = join(REPO_ROOT, "ops", "scheduler", "launchd", "co-newbiz-portprobe.plist.tmpl");
@@ -97,12 +99,16 @@ export interface CommandResult {
 
 // ── Paths and labels ───────────────────────────────────────────────────────
 
-export function launchdLabel(env: SchedulerEnv): string {
-  return `${LABEL_BASE}.${env}.tick`;
+function labelBase(home: string): string {
+  return `${launchdLabelPrefix(process.env, home)}.${SLUG}`;
+}
+
+export function launchdLabel(env: SchedulerEnv, home: string = homedir()): string {
+  return `${labelBase(home)}.${env}.tick`;
 }
 
 export function launchdPlistPath(env: SchedulerEnv, home: string = homedir()): string {
-  return join(home, "Library", "LaunchAgents", `${launchdLabel(env)}.plist`);
+  return join(home, "Library", "LaunchAgents", `${launchdLabel(env, home)}.plist`);
 }
 
 export function launchdLogDir(home: string = homedir()): string {
@@ -114,17 +120,27 @@ export function launchdLogPaths(env: SchedulerEnv, home: string = homedir()): { 
   return { out: join(dir, `${env}-tick.out.log`), err: join(dir, `${env}-tick.err.log`) };
 }
 
+/**
+ * Plists that already register the same job under another label prefix. Installing next to one would run the
+ * job twice, which happens when CO_NEWBIZ_LABEL_PREFIX is changed without uninstalling first.
+ */
+export function otherPrefixPlists(label: string, home: string = homedir()): string[] {
+  const dir = join(home, "Library", "LaunchAgents");
+  const suffix = `${label.slice(label.indexOf(`.${SLUG}.`))}.plist`;
+  return existsSync(dir) ? readdirSync(dir).filter((n) => n.endsWith(suffix) && n !== `${label}.plist`) : [];
+}
+
 // ── Port-probe job (--job port-probe; design addendum 2026-11-28, REQ-P8..P11) ──
 
 export type SchedulerJob = "tick" | "port-probe";
 
 /** The probe is inherently prod-scoped: label carries `prod`, not an env parameter. */
-export function portProbeLabel(): string {
-  return `${LABEL_BASE}.prod.portprobe`;
+export function portProbeLabel(home: string = homedir()): string {
+  return `${labelBase(home)}.prod.portprobe`;
 }
 
 export function portProbePlistPath(home: string = homedir()): string {
-  return join(home, "Library", "LaunchAgents", `${portProbeLabel()}.plist`);
+  return join(home, "Library", "LaunchAgents", `${portProbeLabel(home)}.plist`);
 }
 
 /** LaunchAgent stdout/stderr logs plus the probe's own alert log (the script appends non-OK lines there). */
@@ -153,7 +169,7 @@ export function renderPortProbePlist(opts: RenderOptions = {}): string {
   const workingDirectory = `\t<key>WorkingDirectory</key>\n\t<string>${xmlEscape(repoRoot)}</string>`;
   const logs = portProbeLogPaths(home);
   return fill(readFileSync(PORTPROBE_TMPL, "utf-8"), {
-    LABEL: portProbeLabel(),
+    LABEL: portProbeLabel(home),
     PROGRAM_ARGUMENTS: args,
     WORKING_DIRECTORY: workingDirectory,
     PATH: hostPath(bunPath),
@@ -231,7 +247,7 @@ export function renderLaunchdPlist(env: SchedulerEnv, opts: RenderOptions = {}):
     env === "dev" ? `\t<key>WorkingDirectory</key>\n\t<string>${xmlEscape(repoRoot)}</string>` : "";
   const logs = launchdLogPaths(env, home);
   return fill(readFileSync(LAUNCHD_TMPL, "utf-8"), {
-    LABEL: launchdLabel(env),
+    LABEL: launchdLabel(env, home),
     PROGRAM_ARGUMENTS: args,
     WORKING_DIRECTORY: workingDirectory,
     PATH: hostPath(bunPath),
@@ -388,6 +404,12 @@ function installPlistJob(
     console.log(`[dry-run] would run: launchctl bootstrap gui/\${UID} ${plistPath}`);
     for (const l of extraLines) console.log(`[dry-run] ${l}`);
     return;
+  }
+  const others = otherPrefixPlists(label);
+  if (others.length > 0) {
+    console.error(`scheduler-install: this job is already registered as ${others.join(", ")}`);
+    console.error("  set CO_NEWBIZ_LABEL_PREFIX to that prefix, or run --uninstall with it first");
+    process.exit(1);
   }
   mkdirSync(launchdLogDir(), { recursive: true, mode: LOG_DIR_MODE });
   for (const f of [logs.out, logs.err]) {

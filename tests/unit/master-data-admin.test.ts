@@ -5,6 +5,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
@@ -28,12 +29,12 @@ let cookie = "";
 
 beforeAll(async () => {
   const now = new Date().toISOString();
-  await createUser(db, { userId: "root", role: "admin", password: "pw-root-12345", createdBy: "test", now });
+  await createUser(db, { userId: "root", role: "admin", password: testPassword("root-12345"), createdBy: "test", now });
   approveUser(db, { userId: "root", approvedBy: "test", now });
   db.run("UPDATE app_user SET must_change_password = 0");
   const res = await nextRequest("/api/auth/login", {
     method: "POST",
-    body: JSON.stringify({ userId: "root", password: "pw-root-12345" }),
+    body: JSON.stringify({ userId: "root", password: testPassword("root-12345") }),
   });
   cookie = (res.headers.getSetCookie()[0] ?? "").split(";")[0];
 });

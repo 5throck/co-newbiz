@@ -15,6 +15,7 @@
 
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
@@ -106,22 +107,22 @@ beforeAll(async () => {
   await createUser(db, {
     userId: "analyst-cc",
     role: "analyst",
-    password: "pw-analyst-12345",
+    password: testPassword("analyst-12345"),
     createdBy: "test",
     now: NOW,
   });
   await createUser(db, {
     userId: "viewer-cc",
     role: "viewer",
-    password: "pw-viewer-12345",
+    password: testPassword("viewer-12345"),
     createdBy: "test",
     now: NOW,
   });
   approveUser(db, { userId: "analyst-cc", approvedBy: "test", now: NOW });
   approveUser(db, { userId: "viewer-cc", approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0");
-  analystCookie = await loginCookie("analyst-cc", "pw-analyst-12345");
-  viewerCookie = await loginCookie("viewer-cc", "pw-viewer-12345");
+  analystCookie = await loginCookie("analyst-cc", testPassword("analyst-12345"));
+  viewerCookie = await loginCookie("viewer-cc", testPassword("viewer-12345"));
   memberId = await createGroupAndMember();
   db.run(
     "INSERT INTO company_profile_version (id, member_id, version_no, payload, created_by, created_at) VALUES (?,?,?,?,?,?)",

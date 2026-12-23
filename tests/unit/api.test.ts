@@ -19,6 +19,7 @@
 
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 
 import { clearTrustedEdge, declareTrustedEdge, edgeHeaders } from "./helpers/edge-identity.ts";
@@ -60,11 +61,29 @@ let bobCookie: string;
 
 beforeAll(async () => {
   declareTrustedEdge();
-  await createUser(db, { userId: "root", role: "admin", password: "pw-root-12345", createdBy: "test", now: NOW });
+  await createUser(db, {
+    userId: "root",
+    role: "admin",
+    password: testPassword("root-12345"),
+    createdBy: "test",
+    now: NOW,
+  });
   approveUser(db, { userId: "root", approvedBy: "test", now: NOW });
-  await createUser(db, { userId: "alice", role: "analyst", password: "pw-alice-12345", createdBy: "test", now: NOW });
+  await createUser(db, {
+    userId: "alice",
+    role: "analyst",
+    password: testPassword("alice-12345"),
+    createdBy: "test",
+    now: NOW,
+  });
   approveUser(db, { userId: "alice", approvedBy: "test", now: NOW });
-  await createUser(db, { userId: "bob", role: "analyst", password: "pw-bob-123456", createdBy: "test", now: NOW });
+  await createUser(db, {
+    userId: "bob",
+    role: "analyst",
+    password: testPassword("bob-123456"),
+    createdBy: "test",
+    now: NOW,
+  });
   approveUser(db, { userId: "bob", approvedBy: "test", now: NOW });
   // createUser flags must_change_password=1 (the initial password is a
   // known value). These seeds use fixed credentials and the flag itself is
@@ -72,9 +91,9 @@ beforeAll(async () => {
   // clear it so the seeded sessions start unrestricted.
   db.run("UPDATE app_user SET must_change_password = 0");
 
-  rootCookie = await loginCookie("root", "pw-root-12345");
-  aliceCookie = await loginCookie("alice", "pw-alice-12345");
-  bobCookie = await loginCookie("bob", "pw-bob-123456");
+  rootCookie = await loginCookie("root", testPassword("root-12345"));
+  aliceCookie = await loginCookie("alice", testPassword("alice-12345"));
+  bobCookie = await loginCookie("bob", testPassword("bob-123456"));
 });
 
 afterAll(async () => {
@@ -98,7 +117,7 @@ describe("auth", () => {
   test("self-registration is closed by default — 403 registration_disabled, no account created", async () => {
     const res = await req("/api/auth/register", {
       method: "POST",
-      body: JSON.stringify({ userId: "carol", password: "pw-carol-12345" }),
+      body: JSON.stringify({ userId: "carol", password: testPassword("carol-12345") }),
     });
     expect(res.status).toBe(403);
     expect((await res.json()).error.code).toBe("registration_disabled");
@@ -111,7 +130,7 @@ describe("auth", () => {
     try {
       const res = await req("/api/auth/register", {
         method: "POST",
-        body: JSON.stringify({ userId: "carol", password: "pw-carol-12345" }),
+        body: JSON.stringify({ userId: "carol", password: testPassword("carol-12345") }),
       });
       expect(res.status).toBe(201);
       expect((await res.json()).data.status).toBe("pending");
@@ -129,7 +148,7 @@ describe("auth", () => {
     // fall into (bun test --isolate is not load-bearing for this file).
     const res = await req(
       "/api/auth/login",
-      loginBody("carol", "pw-carol-12345", edgeHeaders({ "cf-connecting-ip": "10.97.0.1" })),
+      loginBody("carol", testPassword("carol-12345"), edgeHeaders({ "cf-connecting-ip": "10.97.0.1" })),
     );
     expect(res.status).toBe(403);
     expect((await res.json()).error.code).toBe("pending_approval");
@@ -195,10 +214,10 @@ describe("must-change-password gate", () => {
     const res = await req("/api/auth/password-reset", {
       method: "POST",
       headers: { cookie: rootCookie },
-      body: JSON.stringify({ userId: "bob", tempPassword: "pw-temp-98765" }),
+      body: JSON.stringify({ userId: "bob", tempPassword: testPassword("temp-98765") }),
     });
     expect(res.status).toBe(200);
-    resetCookie = await loginCookie("bob", "pw-temp-98765");
+    resetCookie = await loginCookie("bob", testPassword("temp-98765"));
   });
 
   test("every other route is gated until the password changes", async () => {
@@ -211,10 +230,10 @@ describe("must-change-password gate", () => {
     const changeRes = await req("/api/auth/password-change", {
       method: "POST",
       headers: { cookie: resetCookie },
-      body: JSON.stringify({ currentPassword: "pw-temp-98765", newPassword: "pw-bob-678901" }),
+      body: JSON.stringify({ currentPassword: testPassword("temp-98765"), newPassword: testPassword("bob-678901") }),
     });
     expect(changeRes.status).toBe(200);
-    const freshCookie = await loginCookie("bob", "pw-bob-678901");
+    const freshCookie = await loginCookie("bob", testPassword("bob-678901"));
     const meRes = await req("/api/auth/me", { headers: { cookie: freshCookie } });
     expect((await meRes.json()).data.mustChangePassword).toBe(false);
     bobCookie = freshCookie; // subsequent describes use the post-reset credential
@@ -499,12 +518,18 @@ describe("opportunities — role-gated writes over an open read surface (ADR-009
   let viewerCookie: string;
 
   beforeAll(async () => {
-    await createUser(db, { userId: "dave", role: "viewer", password: "pw-dave-123456", createdBy: "test", now: NOW });
+    await createUser(db, {
+      userId: "dave",
+      role: "viewer",
+      password: testPassword("dave-123456"),
+      createdBy: "test",
+      now: NOW,
+    });
     approveUser(db, { userId: "dave", approvedBy: "test", now: NOW });
     // createUser flags must_change_password=1; clear it so the viewer session
     // exercises the role gates, not the change-password gate.
     db.run("UPDATE app_user SET must_change_password = 0 WHERE user_id = 'dave'");
-    viewerCookie = await loginCookie("dave", "pw-dave-123456");
+    viewerCookie = await loginCookie("dave", testPassword("dave-123456"));
   });
 
   test("unauthenticated reads are rejected", async () => {

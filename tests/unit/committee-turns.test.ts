@@ -12,6 +12,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
@@ -88,17 +89,29 @@ let outsiderCookie: string;
 let n = 0;
 
 beforeAll(async () => {
-  await createUser(db, { userId: "alice", role: "analyst", password: "pw-alice-12345", createdBy: "test", now: NOW });
+  await createUser(db, {
+    userId: "alice",
+    role: "analyst",
+    password: testPassword("alice-12345"),
+    createdBy: "test",
+    now: NOW,
+  });
   approveUser(db, { userId: "alice", approvedBy: "test", now: NOW });
-  await createUser(db, { userId: "bob", role: "analyst", password: "pw-bob-123456", createdBy: "test", now: NOW });
+  await createUser(db, {
+    userId: "bob",
+    role: "analyst",
+    password: testPassword("bob-123456"),
+    createdBy: "test",
+    now: NOW,
+  });
   approveUser(db, { userId: "bob", approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0");
   const login = async (userId: string, password: string): Promise<string> => {
     const res = await nextRequest("/api/auth/login", { method: "POST", body: JSON.stringify({ userId, password }) });
     return (res.headers.getSetCookie()[0] ?? "").split(";")[0];
   };
-  analystCookie = await login("alice", "pw-alice-12345");
-  outsiderCookie = await login("bob", "pw-bob-123456");
+  analystCookie = await login("alice", testPassword("alice-12345"));
+  outsiderCookie = await login("bob", testPassword("bob-123456"));
 });
 
 afterAll(async () => {

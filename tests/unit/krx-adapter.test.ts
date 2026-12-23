@@ -59,14 +59,18 @@ describe("krx basDd per weekday", () => {
     mockFetch((service, basDd) => json({ OutBlock_1: indexRows(basDd, "코스피", "6625.93") }));
     const rows = await listKrxDailyRows("krx:index:KOSPI:close", "2026-10", TODAY);
     expect(calls.length).toBe(4);
-    expect(calls.every((c) => c.includes("idx/kospi_dd_trd") && c.includes("basDd=") && !c.includes("bgnDd"))).toBe(true);
+    expect(calls.every((c) => c.includes("idx/kospi_dd_trd") && c.includes("basDd=") && !c.includes("bgnDd"))).toBe(
+      true,
+    );
     expect(rows.map((r) => r.date)).toEqual(["2026-10-01", "2026-10-02", "2026-10-05", "2026-10-06"]);
     expect(rows.every((r) => r.value === 6625.93)).toBe(true);
     expect(rows[0].raw).not.toContain("외국주포함");
   });
 
   test("empty weekday payload is a non-trading day (skipped, counted)", async () => {
-    mockFetch((service, basDd) => json({ OutBlock_1: basDd === "20261005" ? [] : indexRows(basDd, "코스닥", "892.27") }));
+    mockFetch((service, basDd) =>
+      json({ OutBlock_1: basDd === "20261005" ? [] : indexRows(basDd, "코스닥", "892.27") }),
+    );
     const rows = await listKrxDailyRows("krx:index:KOSDAQ:close", "2026-10", TODAY);
     expect(rows.length).toBe(3);
     expect(krxRunStats().emptyDays).toBe(1);
@@ -76,13 +80,13 @@ describe("krx basDd per weekday", () => {
     mockFetch((service, basDd) =>
       json({
         OutBlock_1: [
-          { BAS_DD: basDd, ISU_CD: "277810", ISU_NM: "레인보우로보틱스", TDD_CLSPRC: "429000" },
-          { BAS_DD: basDd, ISU_CD: "108490", ISU_NM: "로보티즈", TDD_CLSPRC: "297500" },
+          { BAS_DD: basDd, ISU_CD: "900002", ISU_NM: "가상누리로보틱스", TDD_CLSPRC: "429000" },
+          { BAS_DD: basDd, ISU_CD: "900001", ISU_NM: "가상모션", TDD_CLSPRC: "297500" },
         ],
       }),
     );
-    registerKrxSeries(krxStockSeries("C1", "108490", "로보티즈", "kosdaq"));
-    registerKrxSeries(krxStockSeries("C2", "277810", "레인보우로보틱스", "kosdaq"));
+    registerKrxSeries(krxStockSeries("C1", "900001", "가상모션", "kosdaq"));
+    registerKrxSeries(krxStockSeries("C2", "900002", "가상누리로보틱스", "kosdaq"));
     const a = await listKrxDailyRows("krx:stock:C1:close", "2026-10", TODAY);
     const b = await listKrxDailyRows("krx:stock:C2:close", "2026-10", TODAY);
     expect(a.every((r) => r.value === 297500)).toBe(true);
@@ -99,7 +103,9 @@ describe("krx basDd per weekday", () => {
 
   test("5xx is retried once", async () => {
     let n = 0;
-    mockFetch((service, basDd) => (n++ === 0 ? new Response("x", { status: 503 }) : json({ OutBlock_1: indexRows(basDd, "코스피", "1") })));
+    mockFetch((service, basDd) =>
+      n++ === 0 ? new Response("x", { status: 503 }) : json({ OutBlock_1: indexRows(basDd, "코스피", "1") }),
+    );
     const rows = await listKrxDailyRows("krx:index:KOSPI:close", "2026-10", TODAY);
     expect(rows.length).toBe(4);
     expect(krxRunStats().calls).toBe(5);
@@ -107,7 +113,9 @@ describe("krx basDd per weekday", () => {
 
   test("403 throttle is retried once, then surfaces", async () => {
     let n = 0;
-    mockFetch((service, basDd) => (n++ === 0 ? new Response("x", { status: 403 }) : json({ OutBlock_1: indexRows(basDd, "코스피", "1") })));
+    mockFetch((service, basDd) =>
+      n++ === 0 ? new Response("x", { status: 403 }) : json({ OutBlock_1: indexRows(basDd, "코스피", "1") }),
+    );
     expect((await listKrxDailyRows("krx:index:KOSPI:close", "2026-10", TODAY)).length).toBe(4);
     resetKrxRunState({ retryDelayMs: 1, minIntervalMs: 0 });
     mockFetch(() => new Response("x", { status: 403 }));
@@ -123,17 +131,36 @@ describe("krx basDd per weekday", () => {
 
 describe("resolveKrxStockMaster", () => {
   const master = (basDd: string) => [
-    { ISU_CD: "KR7108490004", ISU_SRT_CD: "108490", ISU_NM: "로보티즈", ISU_ABBRV: "로보티즈", MKT_TP_NM: "KOSDAQ", BAS: basDd },
-    { ISU_CD: "KR7277810008", ISU_SRT_CD: "277810", ISU_NM: "레인보우로보틱스", ISU_ABBRV: "레인보우로보틱스", MKT_TP_NM: "KOSDAQ" },
-    { ISU_CD: "KR7000001001", ISU_SRT_CD: "000001", ISU_NM: "레인보우테크", ISU_ABBRV: "레인보우테크", MKT_TP_NM: "KOSDAQ" },
+    {
+      ISU_CD: "KR7108490004",
+      ISU_SRT_CD: "900001",
+      ISU_NM: "가상모션",
+      ISU_ABBRV: "가상모션",
+      MKT_TP_NM: "KOSDAQ",
+      BAS: basDd,
+    },
+    {
+      ISU_CD: "KR7277810008",
+      ISU_SRT_CD: "900002",
+      ISU_NM: "가상누리로보틱스",
+      ISU_ABBRV: "가상누리로보틱스",
+      MKT_TP_NM: "KOSDAQ",
+    },
+    {
+      ISU_CD: "KR7000001001",
+      ISU_SRT_CD: "000001",
+      ISU_NM: "가상누리테크",
+      ISU_ABBRV: "가상누리테크",
+      MKT_TP_NM: "KOSDAQ",
+    },
   ];
 
   test("success uses basDd and the latest non-empty weekday", async () => {
     mockFetch((service, basDd) => json({ OutBlock_1: basDd === "20261006" ? [] : master(basDd) }));
-    const res = await resolveKrxStockMaster("로보티즈", "kosdaq", TODAY);
+    const res = await resolveKrxStockMaster("가상모션", "kosdaq", TODAY);
     expect(res.ok).toBe(true);
     if (res.ok) {
-      expect(res.row.shortCode).toBe("108490");
+      expect(res.row.shortCode).toBe("900001");
       expect(res.row.market).toBe("KOSDAQ");
       expect(res.basDd).toBe("20261005");
     }
@@ -142,13 +169,13 @@ describe("resolveKrxStockMaster", () => {
 
   test("exact match wins over prefix matches", async () => {
     mockFetch((service, basDd) => json({ OutBlock_1: master(basDd) }));
-    const res = await resolveKrxStockMaster("레인보우로보틱스", "kosdaq", TODAY);
-    expect(res.ok && res.row.shortCode).toBe("277810");
+    const res = await resolveKrxStockMaster("가상누리로보틱스", "kosdaq", TODAY);
+    expect(res.ok && res.row.shortCode).toBe("900002");
   });
 
   test("ambiguous prefix reports candidates", async () => {
     mockFetch((service, basDd) => json({ OutBlock_1: master(basDd) }));
-    const res = await resolveKrxStockMaster("레인보우", "kosdaq", TODAY);
+    const res = await resolveKrxStockMaster("가상누리", "kosdaq", TODAY);
     expect(res.ok).toBe(false);
     if (!res.ok) {
       expect(res.reason).toMatch(/ambiguous/);
@@ -165,7 +192,7 @@ describe("resolveKrxStockMaster", () => {
 
   test("401 reason is surfaced, not swallowed", async () => {
     mockFetch(() => json({ respCode: "401", respMsg: "Unauthorized API Call" }));
-    const res = await resolveKrxStockMaster("로보티즈", "kosdaq", TODAY);
+    const res = await resolveKrxStockMaster("가상모션", "kosdaq", TODAY);
     expect(res.ok).toBe(false);
     if (!res.ok) expect(res.reason).toMatch(/401/);
   });

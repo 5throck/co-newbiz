@@ -20,12 +20,14 @@ counterpart: scheduler.md
 - **관리자 토글과 cron 수정은 OS 재등록이 필요 없습니다.** OS 항목은 고정이고, 틱이 매분 `schedule_job.enabled`와 `cron_expr`를 읽으므로 `/admin/schedule` 화면의 변경은 1분 안에 반영됩니다.
 - **OS 항목 제거가 전체 정지 스위치입니다.** 틱이 없으면 아무것도 실행되지 않습니다. 예약 잡도, "지금 실행" 요청도 처리되지 않고 심박이 오래됩니다(높은 심각도 알림, 설계 §6).
 
+이 절차서의 레이블 접두사는 `local`입니다. 접두사는 `CO_NEWBIZ_LABEL_PREFIX`에서 가져옵니다. 값이 없으면 설치 스크립트는 호스트에 이미 설치된 에이전트의 접두사를 그대로 쓰고, 새 호스트에서만 `local`을 씁니다. 아래 명령의 `local`은 자신의 접두사로 바꿔 쓰십시오.
+
 환경 분리(설계 §2.3):
 
 | 환경 | OS 항목 (레이블 / 인스턴스) | 틱 명령 | DB |
 |---|---|---|---|
-| prod | `org.bizknights.co-newbiz.prod.tick` (launchd) | `docker exec -e CO_NEWBIZ_SCHEDULER_ENV=prod co-newbiz-web bun scripts/co-newbiz/schedule-tick.ts` | 컨테이너 볼륨 |
-| dev | `org.bizknights.co-newbiz.dev.tick` (launchd) | `<bun> scripts/co-newbiz/schedule-tick.ts` | 호스트의 `db/data/co-newbiz.sqlite` |
+| prod | `local.co-newbiz.prod.tick` (launchd) | `docker exec -e CO_NEWBIZ_SCHEDULER_ENV=prod co-newbiz-web bun scripts/co-newbiz/schedule-tick.ts` | 컨테이너 볼륨 |
+| dev | `local.co-newbiz.dev.tick` (launchd) | `<bun> scripts/co-newbiz/schedule-tick.ts` | 호스트의 `db/data/co-newbiz.sqlite` |
 
 틱은 `CO_NEWBIZ_SCHEDULER_ENV`(`prod`|`dev`)가 없으면 실행을 거부하고, 모든 `job_run`에 환경을 기록합니다. 개발 틱의 실행이 운영 실행으로 오인되는 일은 없습니다. 기본 cron 식은 KST(아시아/서울, 서머타임 없음) 기준으로 판정합니다.
 
@@ -44,11 +46,11 @@ launchd 항목은 LaunchDaemon이 아니라 LaunchAgent(사용자 세션)입니�
    예상 출력(경로는 홈 디렉터리를 따릅니다):
 
    ```
-   [dry-run] would write plist: ~/Library/LaunchAgents/org.bizknights.co-newbiz.dev.tick.plist
+   [dry-run] would write plist: ~/Library/LaunchAgents/local.co-newbiz.dev.tick.plist
    [dry-run] would create log dir ~/Library/Logs/co-newbiz (mode 0700) with log files (mode 0600):
    [dry-run]   ~/Library/Logs/co-newbiz/dev-tick.out.log
    [dry-run]   ~/Library/Logs/co-newbiz/dev-tick.err.log
-   [dry-run] would run: launchctl bootstrap gui/${UID} ~/Library/LaunchAgents/org.bizknights.co-newbiz.dev.tick.plist
+   [dry-run] would run: launchctl bootstrap gui/${UID} ~/Library/LaunchAgents/local.co-newbiz.dev.tick.plist
    ```
 
 2. **렌더링된 plist 확인** — launchd가 읽을 내용을 그대로 보려면:
@@ -57,7 +59,7 @@ launchd 항목은 LaunchDaemon이 아니라 LaunchAgent(사용자 세션)입니�
    bun scripts/co-newbiz/scheduler-install.ts --env dev --print
    ```
 
-   담고 있는 것: 레이블 `org.bizknights.co-newbiz.dev.tick`; `ProgramArguments` = `<bun> scripts/co-newbiz/schedule-tick.ts`; `WorkingDirectory` = 저장소 루트(dev만); `EnvironmentVariables` = 명시적 `PATH`(bun 디렉터리 + 시스템 경로 — launchd가 물려주는 PATH는 빈약함)와 `CO_NEWBIZ_SCHEDULER_ENV=dev`; `StartInterval 60`; `RunAtLoad false`; `ProcessType Background`; `AbandonProcessGroup true`(필수: 틱은 분리된 `run-job.ts` 자식을 띄우고 종료합니다 — 이 값이 없으면 launchd가 틱 종료 시 자식까지 죽입니다); 로그 경로. **시크릿은 없습니다.**
+   담고 있는 것: 레이블 `local.co-newbiz.dev.tick`; `ProgramArguments` = `<bun> scripts/co-newbiz/schedule-tick.ts`; `WorkingDirectory` = 저장소 루트(dev만); `EnvironmentVariables` = 명시적 `PATH`(bun 디렉터리 + 시스템 경로 — launchd가 물려주는 PATH는 빈약함)와 `CO_NEWBIZ_SCHEDULER_ENV=dev`; `StartInterval 60`; `RunAtLoad false`; `ProcessType Background`; `AbandonProcessGroup true`(필수: 틱은 분리된 `run-job.ts` 자식을 띄우고 종료합니다 — 이 값이 없으면 launchd가 틱 종료 시 자식까지 죽입니다); 로그 경로. **시크릿은 없습니다.**
 
 3. **설치**:
 
@@ -71,7 +73,7 @@ launchd 항목은 LaunchDaemon이 아니라 LaunchAgent(사용자 세션)입니�
 
 | 산출물 | 경로 | 모드 |
 |---|---|---|
-| Plist | `~/Library/LaunchAgents/org.bizknights.co-newbiz.dev.tick.plist` | 0644 |
+| Plist | `~/Library/LaunchAgents/local.co-newbiz.dev.tick.plist` | 0644 |
 | 로그 디렉터리 | `~/Library/Logs/co-newbiz/` | 0700 |
 | 표준 출력 로그 | `~/Library/Logs/co-newbiz/dev-tick.out.log` | 0600 |
 | 표준 오류 로그 | `~/Library/Logs/co-newbiz/dev-tick.err.log` | 0600 |
@@ -134,13 +136,13 @@ XML을 Windows 호스트의 파일로 저장하고 그 호스트에서 명령을
 ### 5.1 launchd 등록
 
 ```bash
-launchctl print gui/$UID/org.bizknights.co-newbiz.dev.tick
+launchctl print gui/$UID/local.co-newbiz.dev.tick
 ```
 
 정상 출력에는 다음 핵심 줄이 있습니다(정확한 형식은 macOS 버전마다 다릅니다):
 
 ```
-org.bizknights.co-newbiz.dev.tick => ...
+local.co-newbiz.dev.tick => ...
 	program = /Users/<you>/.bun/bin/bun
 	arguments = (
 		0: /Users/<you>/.bun/bin/bun
@@ -277,7 +279,7 @@ systemd: `--uninstall`이 비활성 명령을 출력하고 공용 템플릿 유�
 
 ## 10. 관련 문서
 
-- `docs/runbooks/deployment.md` — 배포 파이프라인; §8이 prod 틱이 실행에 들어가는 운영 컨테이너를 다루고, §8의 포트 공개 감시 소절이 이 설치기가 등록하는 두 번째 잡(`--job port-probe`, 레이블 `org.bizknights.co-newbiz.prod.portprobe`)을 문서화합니다
+- `docs/runbooks/deployment.md` — 배포 파이프라인; §8이 prod 틱이 실행에 들어가는 운영 컨테이너를 다루고, §8의 포트 공개 감시 소절이 이 설치기가 등록하는 두 번째 잡(`--job port-probe`, 레이블 `local.co-newbiz.prod.portprobe`)을 문서화합니다
 - `docs/runbooks/rag-host-scheduler.md` — ADR-0189 이전의 호스트 수준 RAG 신선도 잡(이 틱과 독립)
 - `docs/adr/0189-amend-adr-0019-launchd-and-docker-scheduler-model.md`, `docs/designs/2026-10-29-scheduled-jobs-design.md` — 결정 D1–D8과 설치기 계약
 - **승인된 설계, 구현 예정** — `localization.drain`을 단일 ADR-0189 분 tick 아래 `schedule_job` 핸들러로 등록한다(ADR-0237, `docs/designs/2026-12-19-multilingual-coverage-design.md`).

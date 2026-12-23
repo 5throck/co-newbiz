@@ -10,6 +10,7 @@
 
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { createHash, randomBytes } from "node:crypto";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -75,12 +76,12 @@ beforeAll(async () => {
     ["bob", "viewer"],
     ["carol", "analyst"],
   ] as const) {
-    await createUser(db, { userId, role, password: `pw-${userId}-12345`, createdBy: "test", now: NOW });
+    await createUser(db, { userId, role, password: testPassword(`${userId}-12345`), createdBy: "test", now: NOW });
     approveUser(db, { userId, approvedBy: "test", now: NOW });
   }
   db.run("UPDATE app_user SET must_change_password = 0");
   for (const userId of ["alice", "bob", "carol"]) {
-    const r = await login(db, { userId, password: `pw-${userId}-12345`, now: NOW });
+    const r = await login(db, { userId, password: testPassword(`${userId}-12345`), now: NOW });
     if (!r.ok) throw new Error(`login failed for ${userId}`);
     sessions[userId] = r.session.token;
   }
@@ -422,7 +423,7 @@ describe("no agent or service-account tokens (boundary #1)", () => {
         grant_type: grant,
         client_id: clientId,
         username: "alice",
-        password: "pw-alice-12345",
+        password: testPassword("alice-12345"),
       });
       expect(r.status).toBe(400);
       expect(r.body.error).toBe("unsupported_grant_type");

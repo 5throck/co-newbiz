@@ -12,7 +12,7 @@
  * KRX HTTP is a recorded mock — NO live network (same rule as collect-handlers.test.ts).
  */
 import { test, expect, describe, afterAll, afterEach } from "bun:test";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -20,6 +20,24 @@ const TMP = mkdtempSync(join(tmpdir(), "stock-series-"));
 const TEST_DB_PATH = join(TMP, "stock-series.sqlite");
 process.env.CO_NEWBIZ_LLM_PROVIDER = "none";
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
+// Own stock-code cache, so the tracked db/data/krx-stock-code-cache.json is neither read nor written.
+const PREVIOUS_CODE_CACHE = process.env.CO_NEWBIZ_KRX_CODE_CACHE;
+process.env.CO_NEWBIZ_KRX_CODE_CACHE = join(TMP, "krx-stock-code-cache.json");
+writeFileSync(
+  process.env.CO_NEWBIZ_KRX_CODE_CACHE,
+  JSON.stringify({
+    version: 1,
+    updated_at: "2026-11-25T00:00:00.000Z",
+    codes: {
+      "01EXAMPLE00000000000000001": {
+        shortCode: "900001",
+        market: "KOSDAQ",
+        nameKo: "가상모션",
+        resolvedAt: "2026-11-25T00:00:00.000Z",
+      },
+    },
+  }),
+);
 
 const { resetDb, getDb } = await import("../../db/client.ts");
 const { runMigrations, splitSqlStatements } = await import("../../db/migrate.ts");
@@ -42,6 +60,8 @@ const { fetchSource } = await import("../../scripts/co-newbiz/jobs/collect/fetch
 const { betaSeriesMain } = await import("../../scripts/co-newbiz/beta-series.ts");
 
 afterAll(() => {
+  if (PREVIOUS_CODE_CACHE === undefined) delete process.env.CO_NEWBIZ_KRX_CODE_CACHE;
+  else process.env.CO_NEWBIZ_KRX_CODE_CACHE = PREVIOUS_CODE_CACHE;
   resetDb();
   rmSync(TMP, { recursive: true, force: true });
 });
@@ -76,31 +96,31 @@ function mockKrxFetch(handler: Handler): void {
   }) as typeof fetch;
 }
 
-/** One master payload: KOSPI without 로보티즈 (forces the kosdaq fallback), KOSDAQ with it. */
+/** One master payload: KOSPI without 가상모션 (forces the kosdaq fallback), KOSDAQ with it. */
 const masterRows = (market: "kospi" | "kosdaq") =>
   market === "kospi"
     ? [
         {
           ISU_CD: "KR7000001001",
           ISU_SRT_CD: "000001",
-          ISU_NM: "레인보우테크",
-          ISU_ABBRV: "레인보우테크",
+          ISU_NM: "가상누리테크",
+          ISU_ABBRV: "가상누리테크",
           MKT_TP_NM: "KOSPI",
         },
       ]
     : [
         {
           ISU_CD: "KR7108490004",
-          ISU_SRT_CD: "108490",
-          ISU_NM: "로보티즈",
-          ISU_ABBRV: "로보티즈",
+          ISU_SRT_CD: "900001",
+          ISU_NM: "가상모션",
+          ISU_ABBRV: "가상모션",
           MKT_TP_NM: "KOSDAQ",
         },
         {
           ISU_CD: "KR7277810008",
-          ISU_SRT_CD: "277810",
-          ISU_NM: "레인보우로보틱스",
-          ISU_ABBRV: "레인보우로보틱스",
+          ISU_SRT_CD: "900002",
+          ISU_NM: "가상누리로보틱스",
+          ISU_ABBRV: "가상누리로보틱스",
           MKT_TP_NM: "KOSDAQ",
         },
       ];
@@ -110,7 +130,7 @@ const dailyHandler: Handler = (service, basDd) => {
   if (service === "idx/kospi_dd_trd") return indexRows(basDd, "코스피", "6625.93");
   if (service === "idx/kosdaq_dd_trd") return indexRows(basDd, "코스닥", "892.27");
   if (service === "sto/stk_bydd_trd") return [stockRow(basDd, "999999", "1000")];
-  return [stockRow(basDd, "108490", "297500"), stockRow(basDd, "277810", "429000")];
+  return [stockRow(basDd, "900001", "297500"), stockRow(basDd, "900002", "429000")];
 };
 
 const setKey = (): void => {
@@ -205,7 +225,7 @@ describe("migration 0187: backfill from raw_payload stock-master for flowing ser
     company("bf-kospi", "흐르는코스피");
     company("bf-noflow", "마스터만있음");
     company("bf-konex", "흐르는코넥스");
-    master("bf-kosdaq", "108490", "KOSDAQ");
+    master("bf-kosdaq", "900001", "KOSDAQ");
     master("bf-kospi", "005930", "KOSPI");
     master("bf-noflow", "000001", "KOSDAQ");
     master("bf-konex", "999999", "KONEX");
@@ -224,7 +244,7 @@ describe("migration 0187: backfill from raw_payload stock-master for flowing ser
     const rows = db.query("SELECT * FROM stock_series WHERE company_id LIKE 'bf-%' ORDER BY company_id").all() as any[];
     expect(rows).toHaveLength(2);
     const kosdaq = rows.find((r) => r.company_id === "bf-kosdaq");
-    expect(kosdaq.ticker).toBe("108490");
+    expect(kosdaq.ticker).toBe("900001");
     expect(kosdaq.market).toBe("kosdaq"); // lower-cased from the record's KOSDAQ
     expect(kosdaq.display_name).toBe("흐르는코스닥");
     expect(kosdaq.registered_by).toBe("migration-0187");
@@ -249,9 +269,9 @@ describe("stock_series repository", () => {
   test("upsert is one-row-per-company: insert, identical no-op, update keeps the row id", () => {
     const input = {
       company_id: "repo-c1",
-      ticker: "108490",
+      ticker: "900001",
       market: "kosdaq" as const,
-      display_name: "로보티즈",
+      display_name: "가상모션",
       registered_by: "beta-series",
     };
     expect(upsertStockSeries(db, input)).toBe(true);
@@ -259,7 +279,7 @@ describe("stock_series repository", () => {
     expect(first?.market).toBe("kosdaq");
     expect(upsertStockSeries(db, input)).toBe(false); // identical enabled row: no write
     expect(listEnabledStockSeries(db).filter((r) => r.company_id.startsWith("repo-"))).toHaveLength(1);
-    expect(upsertStockSeries(db, { ...input, ticker: "999999", display_name: "로보티즈(개명)" })).toBe(true);
+    expect(upsertStockSeries(db, { ...input, ticker: "999999", display_name: "가상모션(개명)" })).toBe(true);
     const second = getStockSeries(db, "repo-c1");
     expect(second?.id).toBe(first?.id); // the row id is stable across updates
     expect(second?.ticker).toBe("999999");
@@ -269,9 +289,9 @@ describe("stock_series repository", () => {
   test("a disabled row is skipped by collection but re-registration re-enables it", () => {
     const input = {
       company_id: "repo-c2",
-      ticker: "277810",
+      ticker: "900002",
       market: "kosdaq" as const,
-      display_name: "레인보우로보틱스",
+      display_name: "가상누리로보틱스",
       registered_by: "beta-series",
     };
     upsertStockSeries(db, input);
@@ -291,11 +311,11 @@ describe("collect.krx end-to-end over stock_series (real krx adapter, mocked KRX
     db.run("INSERT INTO md_company (id, name_ko, created_at) VALUES ('e2e-on','수집되는회사','2026-10-01')");
     db.run("INSERT INTO md_company (id, name_ko, created_at) VALUES ('e2e-off','비활성회사','2026-10-01')");
     db.run(
-      "INSERT INTO stock_series (id, company_id, ticker, market, display_name, registered_by, registered_at) VALUES ('e2e-on','e2e-on','108490','kosdaq','수집되는회사','beta-series','2026-11-02')",
+      "INSERT INTO stock_series (id, company_id, ticker, market, display_name, registered_by, registered_at) VALUES ('e2e-on','e2e-on','900001','kosdaq','수집되는회사','beta-series','2026-11-02')",
     );
     // Disabled rows are skipped by collection but keep their registration row.
     db.run(
-      "INSERT INTO stock_series (id, company_id, ticker, market, display_name, registered_by, registered_at, disabled_at) VALUES ('e2e-off','e2e-off','277810','kosdaq','비활성회사','beta-series','2026-11-02','2026-11-02')",
+      "INSERT INTO stock_series (id, company_id, ticker, market, display_name, registered_by, registered_at, disabled_at) VALUES ('e2e-off','e2e-off','900002','kosdaq','비활성회사','beta-series','2026-11-02','2026-11-02')",
     );
 
     resetKrxRunState({ retryDelayMs: 1, minIntervalMs: 0 });
@@ -336,7 +356,7 @@ describe("collect.krx end-to-end over stock_series (real krx adapter, mocked KRX
 describe("krx series resolution merges stock_series table and the in-process registry", () => {
   test("registry wins over table; table resolves without the registry; unknown still fails closed", async () => {
     db.run(
-      "INSERT INTO stock_series (id, company_id, ticker, market, display_name, registered_by, registered_at) VALUES ('res-a','res-a','108490','kosdaq','테이블등록','beta-series','2026-11-02')",
+      "INSERT INTO stock_series (id, company_id, ticker, market, display_name, registered_by, registered_at) VALUES ('res-a','res-a','900001','kosdaq','테이블등록','beta-series','2026-11-02')",
     );
     const saved = process.env.KRX_API_KEY;
     setKey();
@@ -362,7 +382,7 @@ describe("krx series resolution merges stock_series table and the in-process reg
         });
       }) as typeof fetch;
       const rows = await listKrxDailyRows("krx:stock:res-a:close", "2026-10", TODAY, db);
-      expect(rows.every((r) => r.value === 297500)).toBe(true); // ticker 108490 from the TABLE
+      expect(rows.every((r) => r.value === 297500)).toBe(true); // ticker 900001 from the TABLE
       expect(calls.every((c) => c.includes("sto/ksq_bydd_trd"))).toBe(true); // market kosdaq from the TABLE
 
       // The in-process registry WINS on conflict: same seriesId, freshest descriptor (kospi / 999999).
@@ -390,20 +410,18 @@ describe("krx series resolution merges stock_series table and the in-process reg
 describe("beta-series flow persists its registration to stock_series", () => {
   test("a beta run upserts the company (registered_by 'beta-series') and the series collects", async () => {
     // The company first — md_project.company_id is a live FK.
-    // Company id = the REAL cache key of 로보티즈 in the tracked
-    // db/data/krx-stock-code-cache.json — the flow takes the cache-hit path,
-    // so the test never resolves through the master NOR writes the shared
-    // cache file (cacheDirty stays false). The mocked master handlers below
-    // stay as a safety net should the cache fixture ever change shape.
-    const companyId = "01M1MP84WFEHPHT3N57VCMCQFW";
+    // Company id = the key seeded in this test's own stock-code cache (top of file): the flow takes the
+    // cache-hit path and never resolves through the master. The mocked master handlers below stay as a
+    // safety net should the cache shape ever change.
+    const companyId = "01EXAMPLE00000000000000001";
     // The company first — md_project.company_id is a live FK.
-    db.run(`INSERT INTO md_company (id, name_ko, created_at) VALUES ('${companyId}','로보티즈','2026-10-01')`);
+    db.run(`INSERT INTO md_company (id, name_ko, created_at) VALUES ('${companyId}','가상모션','2026-10-01')`);
     db.run(
       `INSERT INTO md_project (id, project_no, created_at, current_stage_gate, origin, track, status, company_id) VALUES ('bf-proj','BF-PROJ','2026-10-01','fs','internal','brownfield','open','${companyId}')`,
     );
 
     resetKrxRunState({ retryDelayMs: 1, minIntervalMs: 0 });
-    // Master resolution: KOSPI master lacks 로보티즈 → falls through to the KOSDAQ master (108490).
+    // Master resolution: KOSPI master lacks 가상모션 → falls through to the KOSDAQ master (900001).
     mockKrxFetch((service, basDd) => {
       if (service === "sto/stk_isu_base_info") return masterRows("kospi");
       if (service === "sto/ksq_isu_base_info") return masterRows("kosdaq");
@@ -425,9 +443,9 @@ describe("beta-series flow persists its registration to stock_series", () => {
 
     const row = getStockSeries(db, companyId);
     expect(row).toBeTruthy();
-    expect(row?.ticker).toBe("108490"); // from the stock-code cache
+    expect(row?.ticker).toBe("900001"); // from the stock-code cache
     expect(row?.market).toBe("kosdaq");
-    expect(row?.display_name).toBe("로보티즈");
+    expect(row?.display_name).toBe("가상모션");
     expect(row?.registered_by).toBe("beta-series");
     expect(row?.disabled_at).toBeNull();
     // And the run's own collection wrote the company's daily closes.

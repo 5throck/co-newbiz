@@ -5,6 +5,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 
 const TEST_DB_PATH = testDataPath("test-s5-reimport.sqlite");
@@ -134,13 +135,25 @@ function linesOf(modelId: string) {
 const url = (id: string) => `/api/projects/${id}/business-case/s5-reimport`;
 
 beforeAll(async () => {
-  await createUser(db, { userId: ANALYST, role: "analyst", password: "pw-s5r-analyst-1", createdBy: "test", now: NOW });
+  await createUser(db, {
+    userId: ANALYST,
+    role: "analyst",
+    password: testPassword("s5r-analyst-1"),
+    createdBy: "test",
+    now: NOW,
+  });
   approveUser(db, { userId: ANALYST, approvedBy: "test", now: NOW });
-  await createUser(db, { userId: VIEWER, role: "viewer", password: "pw-s5r-viewer-12", createdBy: "test", now: NOW });
+  await createUser(db, {
+    userId: VIEWER,
+    role: "viewer",
+    password: testPassword("s5r-viewer-12"),
+    createdBy: "test",
+    now: NOW,
+  });
   approveUser(db, { userId: VIEWER, approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0");
-  cookie = await login(ANALYST, "pw-s5r-analyst-1");
-  viewerCookie = await login(VIEWER, "pw-s5r-viewer-12");
+  cookie = await login(ANALYST, testPassword("s5r-analyst-1"));
+  viewerCookie = await login(VIEWER, testPassword("s5r-viewer-12"));
 });
 afterAll(() => {
   resetDb();

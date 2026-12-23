@@ -13,7 +13,7 @@ describe("normalizeGapRows", () => {
         capability: "관절 감속기 설계",
         source: "s1_factors",
         requiredNote: "S1 근거",
-        held: { status: "partial", holders: ["레인보우로보틱스"], evidence: "프로필 인용" },
+        held: { status: "partial", holders: ["가상누리로보틱스"], evidence: "프로필 인용" },
         resolution: "partner",
         note: "S5 비고",
         requiredLevel: "5",

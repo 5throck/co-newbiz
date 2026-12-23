@@ -11,6 +11,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
@@ -101,13 +102,25 @@ const delLink = (oppId: string, body: unknown, headers: Record<string, string> =
   nextRequest(`/api/opportunities/${oppId}/driver-links`, { method: "DELETE", headers, body: json(body) });
 
 beforeAll(async () => {
-  await createUser(db, { userId: ANALYST, role: "analyst", password: "pw-driver-a1", createdBy: "test", now: NOW });
+  await createUser(db, {
+    userId: ANALYST,
+    role: "analyst",
+    password: testPassword("driver-a1"),
+    createdBy: "test",
+    now: NOW,
+  });
   approveUser(db, { userId: ANALYST, approvedBy: "test", now: NOW });
-  await createUser(db, { userId: VIEWER, role: "viewer", password: "pw-driver-v1", createdBy: "test", now: NOW });
+  await createUser(db, {
+    userId: VIEWER,
+    role: "viewer",
+    password: testPassword("driver-v1"),
+    createdBy: "test",
+    now: NOW,
+  });
   approveUser(db, { userId: VIEWER, approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0");
-  cookie = await login(ANALYST, "pw-driver-a1");
-  viewerCookie = await login(VIEWER, "pw-driver-v1");
+  cookie = await login(ANALYST, testPassword("driver-a1"));
+  viewerCookie = await login(VIEWER, testPassword("driver-v1"));
 });
 
 afterAll(() => {

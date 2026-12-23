@@ -8,6 +8,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 
 const TEST_DB_PATH = testDataPath("test-target-costing-idempotency-route.sqlite");
@@ -61,19 +62,19 @@ const keyRows = () => count("SELECT COUNT(*) c FROM request_idempotency");
 
 beforeAll(async () => {
   for (const [id, role, pw] of [
-    [A, "analyst", "pw-tc-a-12345678"],
-    [B, "analyst", "pw-tc-b-12345678"],
-    [VIEWER, "viewer", "pw-tc-v-12345678"],
-    [OUTSIDER, "analyst", "pw-tc-o-12345678"],
+    [A, "analyst", testPassword("tc-a-12345678")],
+    [B, "analyst", testPassword("tc-b-12345678")],
+    [VIEWER, "viewer", testPassword("tc-v-12345678")],
+    [OUTSIDER, "analyst", testPassword("tc-o-12345678")],
   ] as const) {
     await createUser(db, { userId: id, role, password: pw, createdBy: "test", now: NOW });
     approveUser(db, { userId: id, approvedBy: "test", now: NOW });
   }
   db.run("UPDATE app_user SET must_change_password = 0");
-  cookieA = await loginCookie(A, "pw-tc-a-12345678");
-  cookieB = await loginCookie(B, "pw-tc-b-12345678");
-  cookieViewer = await loginCookie(VIEWER, "pw-tc-v-12345678");
-  cookieOutsider = await loginCookie(OUTSIDER, "pw-tc-o-12345678");
+  cookieA = await loginCookie(A, testPassword("tc-a-12345678"));
+  cookieB = await loginCookie(B, testPassword("tc-b-12345678"));
+  cookieViewer = await loginCookie(VIEWER, testPassword("tc-v-12345678"));
+  cookieOutsider = await loginCookie(OUTSIDER, testPassword("tc-o-12345678"));
 
   const opp = ulid();
   db.run("INSERT INTO opportunity (id, name, market_scope, status, created_by, created_at) VALUES (?,?,?,?,?,?)", [

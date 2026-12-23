@@ -23,6 +23,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
@@ -45,12 +46,12 @@ const { createUser, approveUser } = await import("../../db/lib/accounts.ts");
 
 const NOW = "2026-10-22T09:00:00Z";
 const USER = "login-harden-user";
-const PW = "pw-login-harden-123";
+const PW = testPassword("login-harden-123");
 // T-20261022-034: dedicated user for the password-change route tests, so the
 // new-password rotation below cannot disturb the login tests' USER/PW pair.
 const PW_USER = "login-harden-pw-user";
-const PW_USER_PW = "pw-harden-current-123";
-const PW_USER_NEW = "pw-harden-rotated-456";
+const PW_USER_PW = testPassword("harden-current-123");
+const PW_USER_NEW = testPassword("harden-rotated-456");
 
 beforeAll(async () => {
   declareTrustedEdge();
@@ -186,7 +187,10 @@ describe("POST /api/auth/register — closed by default (T-20261102); the native
     try {
       const res = await nextRequest("/api/auth/register", {
         method: "POST",
-        body: JSON.stringify({ userId: "register-harden-user@example.com", password: "pw-register-harden-123" }),
+        body: JSON.stringify({
+          userId: "register-harden-user@example.com",
+          password: testPassword("register-harden-123"),
+        }),
       });
       expect(res.status).toBe(201);
       expect(((await res.json()) as { data: { status: string } }).data.status).toBe("pending");
@@ -199,7 +203,7 @@ describe("POST /api/auth/register — closed by default (T-20261102); the native
   test("with the flag removed the endpoint is closed again — a re-enable is per-process state, not a sticky toggle", async () => {
     const res = await nextRequest("/api/auth/register", {
       method: "POST",
-      body: JSON.stringify({ userId: "closed-again@example.com", password: "pw-closed-again-123" }),
+      body: JSON.stringify({ userId: "closed-again@example.com", password: testPassword("closed-again-123") }),
     });
     expect(res.status).toBe(403);
     expect(((await res.json()) as { error: { code: string } }).error.code).toBe("registration_disabled");

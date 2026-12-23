@@ -291,7 +291,7 @@ function stubDartFetch(): () => void {
       const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
       if (url.includes("company.json")) {
         return Promise.resolve(
-          new Response(JSON.stringify({ status: "000", corp_name: "수산세보틱스" }), {
+          new Response(JSON.stringify({ status: "000", corp_name: "가상정밀테크" }), {
             headers: { "content-type": "application/json" },
           }),
         );
@@ -348,7 +348,7 @@ describe("case 5: DART found + search fully blocked -> split wording, itemBasis,
     process.env.DART_API_KEY = ["dart", "test", "key"].join("-");
     wr.setWebResearchOverrideForTests({ configured: true, sources: [] }); // short-circuits BEFORE the provider chain
     try {
-      const mid = insertMember("수산세보틱스", "00126380");
+      const mid = insertMember("가상정밀테크", "00126380");
       const seen = { messages: [] as Array<{ role: string; content: string }> };
       await pipe.runCompanyProfilePipeline(db, pipe.resolveMemberSubject(db, mid), "test", {
         deps: { complete: fakeComplete(qualitativeJson, seen) as never },
@@ -411,7 +411,7 @@ describe("case 5: DART found + search fully blocked -> split wording, itemBasis,
   test("AC-4 regression: the offline no-DART path produces the exact current degraded string, and financial claims are clamped to estimate", async () => {
     wr.setWebResearchOverrideForTests({ configured: true, sources: [] });
     try {
-      const mid = insertMember("수산세보틱스", null);
+      const mid = insertMember("가상정밀테크", null);
       // qualitativeJson claims b:"financial" although the DART block was never in the prompt —
       // the honesty clamp must downgrade every tag to estimate (no fabricated provenance).
       await pipe.runCompanyProfilePipeline(db, pipe.resolveMemberSubject(db, mid), "test", {
@@ -444,7 +444,7 @@ describe("case 6: analyst edit resets the edited indexes' basis to estimate", ()
     process.env.DART_API_KEY = ["dart", "test", "key"].join("-");
     wr.setWebResearchOverrideForTests({ configured: true, sources: [] });
     try {
-      const mid = insertMember("수산세보틱스", "00126380");
+      const mid = insertMember("가상정밀테크", "00126380");
       await pipe.runCompanyProfilePipeline(db, pipe.resolveMemberSubject(db, mid), "test", {
         deps: { complete: fakeComplete(qualitativeJson) as never },
       });
@@ -480,9 +480,9 @@ describe("case 6: analyst edit resets the edited indexes' basis to estimate", ()
     }
   });
   test("old payloads without itemBasis render unchanged (no reset crash)", async () => {
-    const mid = insertMember("수산세보틱스", null);
+    const mid = insertMember("가상정밀테크", null);
     const legacy = {
-      companyName: "수산세보틱스",
+      companyName: "가상정밀테크",
       strengths: ["기존 강점"],
       weaknesses: [],
       businessAssessment: "",

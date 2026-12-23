@@ -32,6 +32,7 @@
 
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import type { Server } from "bun";
@@ -57,7 +58,7 @@ const { runAsPrincipal } = await import("../../app/web-next/lib/mcp/principal-co
 const { mnpiExclusionFor } = await import("../../app/web-next/lib/project-visibility.ts");
 
 const NOW = "2026-11-22T00:00:00Z";
-const USER = { userId: "mn-ana", password: "pw-mn-ana-12345" };
+const USER = { userId: "mn-ana", password: testPassword("mn-ana-12345") };
 
 let server: Server<undefined>;
 let baseUrl: string;

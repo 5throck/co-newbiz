@@ -6,6 +6,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -171,9 +172,21 @@ describe("view and routes", () => {
   let analystCookie = "";
   beforeAll(async () => {
     const now = new Date().toISOString();
-    await createUser(db, { userId: "gadmin", role: "admin", password: "pw-admin-12345", createdBy: "test", now });
+    await createUser(db, {
+      userId: "gadmin",
+      role: "admin",
+      password: testPassword("admin-12345"),
+      createdBy: "test",
+      now,
+    });
     approveUser(db, { userId: "gadmin", approvedBy: "test", now });
-    await createUser(db, { userId: "ganalyst", role: "analyst", password: "pw-analyst-12345", createdBy: "test", now });
+    await createUser(db, {
+      userId: "ganalyst",
+      role: "analyst",
+      password: testPassword("analyst-12345"),
+      createdBy: "test",
+      now,
+    });
     approveUser(db, { userId: "ganalyst", approvedBy: "test", now });
     db.run("UPDATE app_user SET must_change_password = 0");
     const login = async (u: string, p: string) =>
@@ -182,8 +195,8 @@ describe("view and routes", () => {
           await nextRequest("/api/auth/login", { method: "POST", body: JSON.stringify({ userId: u, password: p }) })
         ).headers.getSetCookie()[0] ?? ""
       ).split(";")[0];
-    adminCookie = await login("gadmin", "pw-admin-12345");
-    analystCookie = await login("ganalyst", "pw-analyst-12345");
+    adminCookie = await login("gadmin", testPassword("admin-12345"));
+    analystCookie = await login("ganalyst", testPassword("analyst-12345"));
   });
 
   test("waiver concentration rolls up per document lineage", () => {

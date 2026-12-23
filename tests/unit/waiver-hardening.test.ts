@@ -8,6 +8,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, afterEach, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
@@ -88,11 +89,12 @@ beforeAll(async () => {
     [OUTSIDER, "analyst"],
     ["wh-admin", "admin"],
   ] as const) {
-    await createUser(db, { userId: u, role, password: `pw-${u}-12345`, createdBy: "test", now: S.NOW });
+    await createUser(db, { userId: u, role, password: testPassword(`${u}-12345`), createdBy: "test", now: S.NOW });
     approveUser(db, { userId: u, approvedBy: "test", now: S.NOW });
   }
   db.run("UPDATE app_user SET must_change_password = 0");
-  for (const u of [REQUESTER, APPROVER, OTHER, OUTSIDER, "wh-admin"]) cookies[u] = await login(u, `pw-${u}-12345`);
+  for (const u of [REQUESTER, APPROVER, OTHER, OUTSIDER, "wh-admin"])
+    cookies[u] = await login(u, testPassword(`${u}-12345`));
   docId = S.insertGovernanceDoc(db);
   const seeded = S.seedReadyProject(db, REQUESTER);
   projectId = seeded.projectId;
@@ -327,13 +329,13 @@ describe("approval (POST /waivers/:id/approve)", () => {
     await createUser(db, {
       userId: grp,
       role: "analyst",
-      password: "pw-wh-group-12345",
+      password: testPassword("wh-group-12345"),
       createdBy: "test",
       now: S.NOW,
     });
     approveUser(db, { userId: grp, approvedBy: "test", now: S.NOW });
     db.run("UPDATE app_user SET must_change_password = 0 WHERE user_id = ?", [grp]);
-    cookies[grp] = await login(grp, "pw-wh-group-12345");
+    cookies[grp] = await login(grp, testPassword("wh-group-12345"));
     db.run(
       "INSERT INTO project_member (project_id, user_id, project_role, granted_by, granted_at, need_to_know_basis) VALUES (?,?,?,?,?,?)",
       [projectId, grp, "lead", "test", S.NOW, "waiver test"],

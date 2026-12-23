@@ -1,4 +1,5 @@
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { existsSync, rmSync } from "node:fs";
 
@@ -43,7 +44,7 @@ beforeAll(async () => {
   await createUser(db, {
     userId: "reco2-a",
     role: "analyst",
-    password: "pw-reco2-a-12345",
+    password: testPassword("reco2-a-12345"),
     createdBy: "test",
     now: NOW,
   });
@@ -51,14 +52,14 @@ beforeAll(async () => {
   await createUser(db, {
     userId: "reco2-view",
     role: "viewer",
-    password: "pw-reco2-view-12345",
+    password: testPassword("reco2-view-12345"),
     createdBy: "test",
     now: NOW,
   });
   approveUser(db, { userId: "reco2-view", approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0");
-  cookie = await loginCookie("reco2-a", "pw-reco2-a-12345");
-  viewerCookie = await loginCookie("reco2-view", "pw-reco2-view-12345");
+  cookie = await loginCookie("reco2-a", testPassword("reco2-a-12345"));
+  viewerCookie = await loginCookie("reco2-view", testPassword("reco2-view-12345"));
 
   oppId = ulid();
   db.run(

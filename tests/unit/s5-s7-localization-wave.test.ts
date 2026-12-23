@@ -4,6 +4,7 @@
 // meta.outputLocale + overlay, and UI status badges.
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
@@ -31,7 +32,7 @@ const db = getDb(TEST_DB_PATH);
 
 const NOW = "2026-12-19T00:00:00.000Z";
 const ANALYST = "i18n-s57-analyst";
-const PW = "pw-i18n-s57-123";
+const PW = testPassword("i18n-s57-123");
 const json = JSON.stringify;
 const HANGUL = /[\uAC00-\uD7A3\u1100-\u11FF\u3130-\u318F]/;
 let cookie = "";

@@ -10,6 +10,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 
 const TEST_DB_PATH = testDataPath("test-adr0161-review-fixes.sqlite");
@@ -106,15 +107,15 @@ function seedCommitteeSession(opp: string): string {
 
 beforeAll(async () => {
   for (const [id, pw] of [
-    [A1, "pw-rf-analyst-1"],
-    [A2, "pw-rf-outsider-1"],
+    [A1, testPassword("rf-analyst-1")],
+    [A2, testPassword("rf-outsider-1")],
   ] as const) {
     await createUser(db, { userId: id, role: "analyst", password: pw, createdBy: "test", now: NOW });
     approveUser(db, { userId: id, approvedBy: "test", now: NOW });
   }
   db.run("UPDATE app_user SET must_change_password = 0");
-  c1 = await loginCookie(A1, "pw-rf-analyst-1");
-  c2 = await loginCookie(A2, "pw-rf-outsider-1");
+  c1 = await loginCookie(A1, testPassword("rf-analyst-1"));
+  c2 = await loginCookie(A2, testPassword("rf-outsider-1"));
 });
 
 afterAll(() => {

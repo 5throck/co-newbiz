@@ -3,6 +3,7 @@
 // 2026-12-15-s2-s1-version-linkage-design §4, D-3/D-4/D-7/D-10).
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 
 const TEST_DB_PATH = testDataPath("test-s1-reference-snapshot.sqlite");
@@ -116,13 +117,13 @@ beforeAll(async () => {
   await createUser(db, {
     userId: ANALYST,
     role: "analyst",
-    password: "pw-s1-snapshot-12",
+    password: testPassword("s1-snapshot-12"),
     createdBy: "test",
     now: NOW,
   });
   approveUser(db, { userId: ANALYST, approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0");
-  cookie = await login(ANALYST, "pw-s1-snapshot-12");
+  cookie = await login(ANALYST, testPassword("s1-snapshot-12"));
 });
 
 afterAll(() => {

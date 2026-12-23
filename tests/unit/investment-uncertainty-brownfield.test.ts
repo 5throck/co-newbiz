@@ -6,6 +6,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
@@ -40,13 +41,19 @@ db.run("UPDATE md_project SET track = NULL WHERE id = ?", [nullTrackId]);
 
 const NOW = new Date().toISOString();
 const USER = "iub-analyst";
-await createUser(db, { userId: USER, role: "analyst", password: "pw-iub-analyst-1", createdBy: "test", now: NOW });
+await createUser(db, {
+  userId: USER,
+  role: "analyst",
+  password: testPassword("iub-analyst-1"),
+  createdBy: "test",
+  now: NOW,
+});
 approveUser(db, { userId: USER, approvedBy: "test", now: NOW });
 db.run("UPDATE app_user SET must_change_password = 0");
 for (const id of [brownfieldId, greenfieldId]) addMember(db, id, USER, "lead");
 const login = await nextRequest("/api/auth/login", {
   method: "POST",
-  body: JSON.stringify({ userId: USER, password: "pw-iub-analyst-1" }),
+  body: JSON.stringify({ userId: USER, password: testPassword("iub-analyst-1") }),
 });
 const cookie = (login.headers.getSetCookie()[0] ?? "").split(";")[0];
 

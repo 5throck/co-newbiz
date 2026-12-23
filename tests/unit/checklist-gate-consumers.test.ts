@@ -5,6 +5,7 @@
 // engine blockers and the REST route.
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { load as parseYaml } from "js-yaml";
 
@@ -79,15 +80,15 @@ const withMode = <T>(mode: string | undefined, fn: () => T): T => {
 
 beforeAll(async () => {
   for (const [id, role, pw] of [
-    [ANALYST, "analyst", "pw-chk-analyst-1"],
-    [VIEWER, "viewer", "pw-chk-viewer-1"],
+    [ANALYST, "analyst", testPassword("chk-analyst-1")],
+    [VIEWER, "viewer", testPassword("chk-viewer-1")],
   ] as const) {
     await createUser(db, { userId: id, role, password: pw, createdBy: "test", now: NOW });
     approveUser(db, { userId: id, approvedBy: "test", now: NOW });
   }
   db.run("UPDATE app_user SET must_change_password = 0");
-  cookie = await login(ANALYST, "pw-chk-analyst-1");
-  viewerCookie = await login(VIEWER, "pw-chk-viewer-1");
+  cookie = await login(ANALYST, testPassword("chk-analyst-1"));
+  viewerCookie = await login(VIEWER, testPassword("chk-viewer-1"));
 });
 
 afterAll(() => {

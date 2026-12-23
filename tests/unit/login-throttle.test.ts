@@ -16,6 +16,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
@@ -150,7 +151,7 @@ describe("route-level: POST /api/auth/login throttle regression", () => {
     await createUser(db, {
       userId: user,
       role: "viewer",
-      password: "pw-thr-123456",
+      password: testPassword("thr-123456"),
       createdBy: "test",
       now: new Date().toISOString(),
     });

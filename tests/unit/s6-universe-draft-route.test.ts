@@ -24,6 +24,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { describe, test, expect, beforeAll, afterAll, afterEach, mock } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 
 const TEST_DB_PATH = testDataPath("test-s6-universe-draft.sqlite");
@@ -186,12 +187,18 @@ beforeAll(async () => {
   db = getDb(TEST_DB_PATH);
 
   const ANALYST = "s6uni-analyst";
-  await createUser(db, { userId: ANALYST, role: "analyst", password: "pw-s6uni-12345", createdBy: "test", now: NOW });
+  await createUser(db, {
+    userId: ANALYST,
+    role: "analyst",
+    password: testPassword("s6uni-12345"),
+    createdBy: "test",
+    now: NOW,
+  });
   approveUser(db, { userId: ANALYST, approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0");
   const login = await REQ("/api/auth/login", {
     method: "POST",
-    body: JSON.stringify({ userId: ANALYST, password: "pw-s6uni-12345" }),
+    body: JSON.stringify({ userId: ANALYST, password: testPassword("s6uni-12345") }),
   });
   analystCookie = (login.headers.getSetCookie()[0] ?? "").split(";")[0];
 

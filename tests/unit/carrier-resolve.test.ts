@@ -19,6 +19,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -272,8 +273,8 @@ describe("CR-3 (DEC-20261122-01) — resolveCarriers SQL predicate parity with t
   // predicate drift between the page query and the API query fails here
   // instead of diverging silently.
 
-  const ANALYST = { userId: "car-ana", password: "pw-car-ana-12345" };
-  const ADMIN = { userId: "car-admin", password: "pw-car-admin-1234" };
+  const ANALYST = { userId: "car-ana", password: testPassword("car-ana-12345") };
+  const ADMIN = { userId: "car-admin", password: testPassword("car-admin-1234") };
   let cookie: string;
   /** Row-set identity independent of tie order on equal created_at. */
   const sorted = (ids: string[]) => [...ids].sort();

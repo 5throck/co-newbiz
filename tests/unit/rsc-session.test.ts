@@ -14,6 +14,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { ulid } from "../../db/lib/ulid.ts";
@@ -64,7 +65,13 @@ describe("sessionFromCookieStore", () => {
 
   test("valid token → the full ValidSession (userId, role, sessionId)", async () => {
     const userId = "rsc-user";
-    await createUser(db, { userId, role: "analyst", password: "pw-rsc-123456", createdBy: "test", now: NOW });
+    await createUser(db, {
+      userId,
+      role: "analyst",
+      password: testPassword("rsc-123456"),
+      createdBy: "test",
+      now: NOW,
+    });
     approveUser(db, { userId, approvedBy: "test", now: NOW });
     db.run("UPDATE app_user SET must_change_password = 0 WHERE user_id = ?", [userId]);
     const issued = issueSession(db, { userId, now: NOW });
@@ -96,7 +103,7 @@ describe("sessionFromCookieStore", () => {
 
   test("revoked session → null", async () => {
     const userId = "rsc-revoked";
-    await createUser(db, { userId, role: "viewer", password: "pw-rsc-987654", createdBy: "test", now: NOW });
+    await createUser(db, { userId, role: "viewer", password: testPassword("rsc-987654"), createdBy: "test", now: NOW });
     approveUser(db, { userId, approvedBy: "test", now: NOW });
     const issued = issueSession(db, { userId, now: NOW });
     revokeSessions(db, { userId, now: NOW });
@@ -105,7 +112,7 @@ describe("sessionFromCookieStore", () => {
 
   test("disabled account → null even with a live session row", async () => {
     const userId = "rsc-disabled";
-    await createUser(db, { userId, role: "viewer", password: "pw-rsc-555555", createdBy: "test", now: NOW });
+    await createUser(db, { userId, role: "viewer", password: testPassword("rsc-555555"), createdBy: "test", now: NOW });
     approveUser(db, { userId, approvedBy: "test", now: NOW });
     const issued = issueSession(db, { userId, now: NOW });
     db.run("UPDATE app_user SET status = 'disabled' WHERE user_id = ?", [userId]);

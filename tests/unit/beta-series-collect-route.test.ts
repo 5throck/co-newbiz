@@ -12,6 +12,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, afterEach, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import type { BetaCollectionResult } from "../../scripts/co-newbiz/beta-series-core.ts";
 import { tmpdir } from "node:os";
@@ -84,9 +85,9 @@ const masterRows = (market: "kospi" | "kosdaq") =>
     : [
         {
           ISU_CD: "KR7108490004",
-          ISU_SRT_CD: "108490",
-          ISU_NM: "로보티즈",
-          ISU_ABBRV: "로보티즈",
+          ISU_SRT_CD: "900001",
+          ISU_NM: "가상모션",
+          ISU_ABBRV: "가상모션",
           MKT_TP_NM: "KOSDAQ",
         },
       ];
@@ -100,7 +101,7 @@ function mockKrx(): void {
     else if (service === "sto/ksq_isu_base_info") rows = masterRows("kosdaq");
     else if (service === "idx/kospi_dd_trd") rows = [{ BAS_DD: basDd, IDX_NM: "코스피", CLSPRC_IDX: "6625.93" }];
     else if (service === "idx/kosdaq_dd_trd") rows = [{ BAS_DD: basDd, IDX_NM: "코스닥", CLSPRC_IDX: "892.27" }];
-    else rows = [stockRow(basDd, "108490", "297500")];
+    else rows = [stockRow(basDd, "900001", "297500")];
     return json({ OutBlock_1: rows });
   }) as typeof fetch;
 }
@@ -110,7 +111,7 @@ let analystCookie = "";
 let viewerCookie = "";
 let outsiderCookie = "";
 let adminCookie = "";
-let projectA = ""; // analyst member, subject company 로보티즈
+let projectA = ""; // analyst member, subject company 가상모션
 let projectB = ""; // analyst member, subject company (second company)
 let projectNoCompany = "";
 let companyA = "";
@@ -120,10 +121,10 @@ async function loginCookie(userId: string, password: string): Promise<string> {
   return (res.headers.getSetCookie()[0] ?? "").split(";")[0];
 }
 async function mkUser(userId: string, role: "analyst" | "viewer" | "admin"): Promise<string> {
-  await createUser(db, { userId, role, password: `pw-${userId}-12345`, createdBy: "test", now: NOW });
+  await createUser(db, { userId, role, password: testPassword(`${userId}-12345`), createdBy: "test", now: NOW });
   approveUser(db, { userId, approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0 WHERE user_id = ?", [userId]);
-  return loginCookie(userId, `pw-${userId}-12345`);
+  return loginCookie(userId, testPassword(`${userId}-12345`));
 }
 function mkProject(no: string, companyId: string | null, members: Array<[string, string]>): string {
   const id = ulid();
@@ -161,7 +162,7 @@ beforeAll(async () => {
 
   companyA = ulid();
   const companyB = ulid();
-  db.run("INSERT INTO md_company (id, name_ko, created_at) VALUES (?,?,?)", [companyA, "로보티즈", NOW]);
+  db.run("INSERT INTO md_company (id, name_ko, created_at) VALUES (?,?,?)", [companyA, "가상모션", NOW]);
   db.run("INSERT INTO md_company (id, name_ko, created_at) VALUES (?,?,?)", [companyB, "다른회사", NOW]);
   const members: Array<[string, string]> = [
     ["bc-analyst", "lead"],
@@ -388,7 +389,7 @@ describe("success path — real core over the mocked KRX payload", () => {
     const series = db
       .query("SELECT ticker, market, registered_by FROM stock_series WHERE company_id = ?")
       .get(companyA);
-    expect(series).toEqual({ ticker: "108490", market: "kosdaq", registered_by: "beta-series" });
+    expect(series).toEqual({ ticker: "900001", market: "kosdaq", registered_by: "beta-series" });
 
     // the status poll carries the summary, and the existing GET beta-series now has aligned rows
     const status = (

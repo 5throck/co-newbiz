@@ -7,6 +7,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 
@@ -77,12 +78,18 @@ const storedLens = () => (JSON.parse(storedRaw()) as { technicalLens?: unknown }
 
 beforeAll(async () => {
   for (const id of [LEAD, OUTSIDER]) {
-    await createUser(db, { userId: id, role: "analyst", password: `pw-${id}-12345`, createdBy: "test", now: NOW });
+    await createUser(db, {
+      userId: id,
+      role: "analyst",
+      password: testPassword(`${id}-12345`),
+      createdBy: "test",
+      now: NOW,
+    });
     approveUser(db, { userId: id, approvedBy: "test", now: NOW });
   }
   db.run("UPDATE app_user SET must_change_password = 0");
-  cookie = await loginCookie(LEAD, `pw-${LEAD}-12345`);
-  outsiderCookie = await loginCookie(OUTSIDER, `pw-${OUTSIDER}-12345`);
+  cookie = await loginCookie(LEAD, testPassword(`${LEAD}-12345`));
+  outsiderCookie = await loginCookie(OUTSIDER, testPassword(`${OUTSIDER}-12345`));
   oppId = ulid();
   db.run("INSERT INTO opportunity (id, name, market_scope, status, created_by, created_at) VALUES (?,?,?,?,?,?)", [
     oppId,

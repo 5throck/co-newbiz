@@ -6,6 +6,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe, mock } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 import { proseKo, proseListKo, summaryKo, pendingKo } from "./helpers/prose-render.ts";
 import { join } from "node:path";
@@ -577,7 +578,7 @@ describe("pipeline single-source pinning (stubbed LLM)", () => {
     const { createUser, approveUser } = await import("../../db/lib/accounts.ts");
     const { nextRequest } = await import("./helpers/next-route-dispatch.ts");
     const userId = `s1-rerun-locale-${ulid().slice(0, 8)}`;
-    const password = `pw-s1-rerun-locale-123`;
+    const password = testPassword("s1-rerun-locale-123");
     await createUser(db, { userId, role: "analyst", password, createdBy: "test", now: NOW });
     approveUser(db, { userId, approvedBy: "test", now: NOW });
     db.run("UPDATE app_user SET must_change_password = 0 WHERE user_id = ?", [userId]);

@@ -3,12 +3,13 @@
  * container, image and port through docker-compose.override.yml; a checkout without it gets derived names.
  */
 import { afterAll, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import {
   hostPort,
   instanceSlug,
+  launchdLabelPrefix,
   webContainerName,
   webImage,
   webLocalImageRepo,
@@ -40,5 +41,35 @@ describe("deployment identity", () => {
     expect(() => hostPort({ CO_NEWBIZ_HOST_PORT: "nope" })).toThrow("CO_NEWBIZ_HOST_PORT");
     expect(instanceSlug({ CO_NEWBIZ_INSTANCE_SLUG: "second-unit" })).toBe("second-unit");
     expect(() => instanceSlug({ CO_NEWBIZ_INSTANCE_SLUG: "../x" })).toThrow("CO_NEWBIZ_INSTANCE_SLUG");
+  });
+});
+
+describe("launchd label prefix", () => {
+  const homeWith = (name: string, plists: string[]) => {
+    const home = join(TMP, name);
+    mkdirSync(join(home, "Library", "LaunchAgents"), { recursive: true });
+    for (const p of plists) writeFileSync(join(home, "Library", "LaunchAgents", p), "");
+    return home;
+  };
+
+  test("a host with nothing installed gets the neutral default", () => {
+    expect(launchdLabelPrefix({}, join(TMP, "no-such-home"))).toBe("local");
+  });
+
+  test("the prefix of installed agents of this slug is kept, so no second set appears", () => {
+    const home = homeWith("installed", [
+      "com.example.co-newbiz.prod.tick.plist",
+      "com.example.co-newbiz.prod.portprobe.plist",
+      "org.other.second-unit.prod.tick.plist",
+    ]);
+    expect(launchdLabelPrefix({}, home)).toBe("com.example");
+    expect(launchdLabelPrefix({ CO_NEWBIZ_INSTANCE_SLUG: "second-unit" }, home)).toBe("org.other");
+  });
+
+  test("the setting wins; bad values and ambiguous installs are refused", () => {
+    const home = homeWith("two", ["com.a.co-newbiz.dev.tick.plist", "com.b.co-newbiz.prod.tick.plist"]);
+    expect(launchdLabelPrefix({ CO_NEWBIZ_LABEL_PREFIX: "com.b" }, home)).toBe("com.b");
+    expect(() => launchdLabelPrefix({}, home)).toThrow("CO_NEWBIZ_LABEL_PREFIX");
+    expect(() => launchdLabelPrefix({ CO_NEWBIZ_LABEL_PREFIX: "../x" }, home)).toThrow("CO_NEWBIZ_LABEL_PREFIX");
   });
 });

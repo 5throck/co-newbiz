@@ -356,7 +356,7 @@ export function checkSkillGraph(map: GraphMap): string[] {
     declaredBy.set(skill, new Set(stringList(meta, "procedure_keys", skill, errors)));
   }
 
-  const edges = new Set<string>(); // `${procedure} ${skill}` — space cannot appear in either key
+  const edges = new Set<string>(); // `${procedure} ${skill}` — space cannot appear in either key
   for (const p of map.procedures) {
     for (const s of p.steps) {
       if (typeof s.skill_key === "string" && s.skill_key.trim() !== "") edges.add(`${p.procedure} ${s.skill_key}`);

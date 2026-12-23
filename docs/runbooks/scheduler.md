@@ -19,12 +19,14 @@ Two consequences to internalize:
 - **Admin toggles and cron edits need no OS re-registration.** The OS entry is static; `schedule_job.enabled` and `cron_expr` are read at every tick, so a change from the `/admin/schedule` page takes effect within one minute.
 - **Uninstalling the OS entry is the global kill switch.** With no tick, nothing fires — jobs are never dispatched, manual "run now" requests sit queued, and the heartbeat goes stale (a high-severity alert, design §6).
 
+The label prefix in this runbook is `local`. It comes from `CO_NEWBIZ_LABEL_PREFIX`; when that is unset, the installer keeps the prefix of the agents already installed on the host and uses `local` only on a new host. Replace `local` in the commands below with your prefix.
+
 Environment split (design §2.3):
 
 | Environment | OS entry (label / instance) | Tick command | DB |
 |---|---|---|---|
-| prod | `org.bizknights.co-newbiz.prod.tick` (launchd) | `docker exec -e CO_NEWBIZ_SCHEDULER_ENV=prod co-newbiz-web bun scripts/co-newbiz/schedule-tick.ts` | container volume |
-| dev | `org.bizknights.co-newbiz.dev.tick` (launchd) | `<bun> scripts/co-newbiz/schedule-tick.ts` | `db/data/co-newbiz.sqlite` on the host |
+| prod | `local.co-newbiz.prod.tick` (launchd) | `docker exec -e CO_NEWBIZ_SCHEDULER_ENV=prod co-newbiz-web bun scripts/co-newbiz/schedule-tick.ts` | container volume |
+| dev | `local.co-newbiz.dev.tick` (launchd) | `<bun> scripts/co-newbiz/schedule-tick.ts` | `db/data/co-newbiz.sqlite` on the host |
 
 The tick refuses to run without `CO_NEWBIZ_SCHEDULER_ENV` (`prod`|`dev`) and records the environment on every `job_run`, so a dev tick can never be mistaken for a prod run. Default cron expressions are evaluated on the KST wall clock (Asia/Seoul, no DST).
 
@@ -43,11 +45,11 @@ The installer is the only supported registration path. It renders `ops/scheduler
    Expected output (paths follow your home directory):
 
    ```
-   [dry-run] would write plist: ~/Library/LaunchAgents/org.bizknights.co-newbiz.dev.tick.plist
+   [dry-run] would write plist: ~/Library/LaunchAgents/local.co-newbiz.dev.tick.plist
    [dry-run] would create log dir ~/Library/Logs/co-newbiz (mode 0700) with log files (mode 0600):
    [dry-run]   ~/Library/Logs/co-newbiz/dev-tick.out.log
    [dry-run]   ~/Library/Logs/co-newbiz/dev-tick.err.log
-   [dry-run] would run: launchctl bootstrap gui/${UID} ~/Library/LaunchAgents/org.bizknights.co-newbiz.dev.tick.plist
+   [dry-run] would run: launchctl bootstrap gui/${UID} ~/Library/LaunchAgents/local.co-newbiz.dev.tick.plist
    ```
 
 2. **Inspect the rendered plist** if you want to see exactly what launchd will load:
@@ -56,7 +58,7 @@ The installer is the only supported registration path. It renders `ops/scheduler
    bun scripts/co-newbiz/scheduler-install.ts --env dev --print
    ```
 
-   What it contains: label `org.bizknights.co-newbiz.dev.tick`; `ProgramArguments` = `<bun> scripts/co-newbiz/schedule-tick.ts`; `WorkingDirectory` = the repository root (dev only); `EnvironmentVariables` = an explicit `PATH` (the bun directory plus the system paths — launchd's inherited PATH is minimal) and `CO_NEWBIZ_SCHEDULER_ENV=dev`; `StartInterval 60`; `RunAtLoad false`; `ProcessType Background`; `AbandonProcessGroup true` (mandatory: the tick spawns detached `run-job.ts` children and exits — without it launchd kills the children when the tick exits); log paths. **No secrets.**
+   What it contains: label `local.co-newbiz.dev.tick`; `ProgramArguments` = `<bun> scripts/co-newbiz/schedule-tick.ts`; `WorkingDirectory` = the repository root (dev only); `EnvironmentVariables` = an explicit `PATH` (the bun directory plus the system paths — launchd's inherited PATH is minimal) and `CO_NEWBIZ_SCHEDULER_ENV=dev`; `StartInterval 60`; `RunAtLoad false`; `ProcessType Background`; `AbandonProcessGroup true` (mandatory: the tick spawns detached `run-job.ts` children and exits — without it launchd kills the children when the tick exits); log paths. **No secrets.**
 
 3. **Install**:
 
@@ -70,7 +72,7 @@ What gets written where:
 
 | Artifact | Path | Mode |
 |---|---|---|
-| Plist | `~/Library/LaunchAgents/org.bizknights.co-newbiz.dev.tick.plist` | 0644 |
+| Plist | `~/Library/LaunchAgents/local.co-newbiz.dev.tick.plist` | 0644 |
 | Log directory | `~/Library/Logs/co-newbiz/` | 0700 |
 | Stdout log | `~/Library/Logs/co-newbiz/dev-tick.out.log` | 0600 |
 | Stderr log | `~/Library/Logs/co-newbiz/dev-tick.err.log` | 0600 |
@@ -133,13 +135,13 @@ The same injection applies to the systemd and schtasks prod variants: the instal
 ### 5.1 launchd registration
 
 ```bash
-launchctl print gui/$UID/org.bizknights.co-newbiz.dev.tick
+launchctl print gui/$UID/local.co-newbiz.dev.tick
 ```
 
 Healthy output contains these key lines (exact format varies by macOS version):
 
 ```
-org.bizknights.co-newbiz.dev.tick => ...
+local.co-newbiz.dev.tick => ...
 	program = /Users/<you>/.bun/bin/bun
 	arguments = (
 		0: /Users/<you>/.bun/bin/bun
@@ -277,7 +279,7 @@ The full SRE alert set (heartbeat, job overdue, 3 consecutive failures) is speci
 
 ## 10. Related
 
-- `docs/runbooks/deployment.md` — deployment pipeline; §8 documents the prod container the prod tick executes into, and §8's port-publish probe subsection documents the second job this installer registers (`--job port-probe`, label `org.bizknights.co-newbiz.prod.portprobe`)
+- `docs/runbooks/deployment.md` — deployment pipeline; §8 documents the prod container the prod tick executes into, and §8's port-publish probe subsection documents the second job this installer registers (`--job port-probe`, label `local.co-newbiz.prod.portprobe`)
 - `docs/runbooks/rag-host-scheduler.md` — the pre-ADR-0189 host-level RAG staleness job (independent of this tick)
 - `docs/adr/0189-amend-adr-0019-launchd-and-docker-scheduler-model.md`, `docs/designs/2026-10-29-scheduled-jobs-design.md` — decisions D1–D8 and the installer contract
 - **Approved design, implementation pending** — `localization.drain` is registered as a `schedule_job` handler under the single ADR-0189 minute tick (ADR-0237, `docs/designs/2026-12-19-multilingual-coverage-design.md`).

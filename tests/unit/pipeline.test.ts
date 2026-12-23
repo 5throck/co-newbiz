@@ -22,6 +22,7 @@
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { judgeAllStandardDdItems } from "./_dd-standard.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 
 const TEST_DB_PATH = testDataPath("test-pipeline.sqlite");
@@ -158,13 +159,25 @@ async function recordGate(opportunityId: string, gate: string): Promise<void> {
 }
 
 beforeAll(async () => {
-  await createUser(db, { userId: ANALYST, role: "analyst", password: "pw-analyst-12345", createdBy: "test", now: NOW });
+  await createUser(db, {
+    userId: ANALYST,
+    role: "analyst",
+    password: testPassword("analyst-12345"),
+    createdBy: "test",
+    now: NOW,
+  });
   approveUser(db, { userId: ANALYST, approvedBy: "test", now: NOW });
-  await createUser(db, { userId: VIEWER, role: "viewer", password: "pw-viewer-12345", createdBy: "test", now: NOW });
+  await createUser(db, {
+    userId: VIEWER,
+    role: "viewer",
+    password: testPassword("viewer-12345"),
+    createdBy: "test",
+    now: NOW,
+  });
   approveUser(db, { userId: VIEWER, approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0");
-  analystCookie = await loginCookie(ANALYST, "pw-analyst-12345");
-  viewerCookie = await loginCookie(VIEWER, "pw-viewer-12345");
+  analystCookie = await loginCookie(ANALYST, testPassword("analyst-12345"));
+  viewerCookie = await loginCookie(VIEWER, testPassword("viewer-12345"));
 
   industryId = ulid();
   db.run("INSERT INTO md_industry (id, ksic_code, name_ko, name_en, created_at) VALUES (?,?,?,?,?)", [

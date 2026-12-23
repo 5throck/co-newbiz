@@ -10,6 +10,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { Database } from "bun:sqlite";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -102,13 +103,13 @@ beforeAll(async () => {
   await createUser(db, {
     userId: ANALYST,
     role: "analyst",
-    password: "pw-sizing-versions-1",
+    password: testPassword("sizing-versions-1"),
     createdBy: "test",
     now: NOW,
   });
   approveUser(db, { userId: ANALYST, approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0");
-  cookie = await login(ANALYST, "pw-sizing-versions-1");
+  cookie = await login(ANALYST, testPassword("sizing-versions-1"));
 });
 afterAll(() => {
   resetDb();

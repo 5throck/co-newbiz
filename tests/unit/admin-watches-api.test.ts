@@ -12,6 +12,7 @@
  * would-fire with resolved (masked) recipients on seeded fixtures while writing NOTHING.
  */
 import { test, expect, beforeAll, afterAll, beforeEach, afterEach, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -60,10 +61,21 @@ function insertAppUser(userId: string, role: string, email: string | null): void
 }
 
 function insertWatch(id: string, projectId: string, userId: string): void {
-  db.run("INSERT INTO watch (id, project_id, user_id, last_checked_at, created_at) VALUES (?, ?, NULLIF(?, ''), ?, ?)", [id, projectId, userId, null, "2026-10-01T00:00:00Z"]);
+  db.run(
+    "INSERT INTO watch (id, project_id, user_id, last_checked_at, created_at) VALUES (?, ?, NULLIF(?, ''), ?, ?)",
+    [id, projectId, userId, null, "2026-10-01T00:00:00Z"],
+  );
 }
 
-function insertRule(id: string, watchId: string, trigger: string, threshold: number | null, cooldown: number, channel: string, enabled = 1): void {
+function insertRule(
+  id: string,
+  watchId: string,
+  trigger: string,
+  threshold: number | null,
+  cooldown: number,
+  channel: string,
+  enabled = 1,
+): void {
   db.run(
     "INSERT INTO watch_rule (id, watch_id, trigger_type, threshold, cooldown_hours, channel, enabled, adr_ref) VALUES (?,?,?,?,?,?,?, NULL)",
     [id, watchId, trigger, threshold, cooldown, channel, enabled],
@@ -101,15 +113,15 @@ beforeAll(async () => {
   insertAppUser("w-owner", "analyst", "wowner@example.com");
 
   for (const [userId, role, password] of [
-    ["wadmin", "admin", "pw-wadmin-123"],
-    ["wanalyst", "analyst", "pw-wanalyst-1"],
+    ["wadmin", "admin", testPassword("wadmin-123")],
+    ["wanalyst", "analyst", testPassword("wanalyst-1")],
   ] as const) {
     await createUser(db, { userId, role, password, createdBy: "test", now: NOW });
     approveUser(db, { userId, approvedBy: "test", now: NOW });
   }
   db.run("UPDATE app_user SET must_change_password = 0 WHERE user_id IN ('wadmin','wanalyst')");
-  adminCookie = await loginCookie("wadmin", "pw-wadmin-123");
-  analystCookie = await loginCookie("wanalyst", "pw-wanalyst-1");
+  adminCookie = await loginCookie("wadmin", testPassword("wadmin-123"));
+  analystCookie = await loginCookie("wanalyst", testPassword("wanalyst-1"));
 });
 
 afterAll(() => {
@@ -134,8 +146,18 @@ describe("access control (admin-only)", () => {
 
   test("analyst is 403 admin_required", async () => {
     expect((await nextRequest(WATCHES, { headers: { cookie: analystCookie } })).status).toBe(403);
-    expect((await nextRequest(rulesPath(W1), { method: "POST", headers: { cookie: analystCookie }, body: "{}" })).status).toBe(403);
-    expect((await nextRequest("/api/admin/watch-rules/preview", { method: "POST", headers: { cookie: analystCookie }, body: "{}" })).status).toBe(403);
+    expect(
+      (await nextRequest(rulesPath(W1), { method: "POST", headers: { cookie: analystCookie }, body: "{}" })).status,
+    ).toBe(403);
+    expect(
+      (
+        await nextRequest("/api/admin/watch-rules/preview", {
+          method: "POST",
+          headers: { cookie: analystCookie },
+          body: "{}",
+        })
+      ).status,
+    ).toBe(403);
   });
 });
 
@@ -159,44 +181,104 @@ describe("GET/POST /api/admin/watches", () => {
   });
 
   test("create: 201 + audited; duplicate (project,user) is 409; unknown project/user 400", async () => {
-    const res = await nextRequest(WATCHES, { method: "POST", headers: { cookie: adminCookie }, body: JSON.stringify({ project_id: P2, user_id: "wanalyst" }) });
+    const res = await nextRequest(WATCHES, {
+      method: "POST",
+      headers: { cookie: adminCookie },
+      body: JSON.stringify({ project_id: P2, user_id: "wanalyst" }),
+    });
     expect(res.status).toBe(201);
     const created = (await jsonOf(res)).data;
     expect(created.project_id).toBe(P2);
-    const audit = db.query("SELECT * FROM audit_log WHERE action = 'watch_create' ORDER BY created_at DESC, id DESC").get() as any;
+    const audit = db
+      .query("SELECT * FROM audit_log WHERE action = 'watch_create' ORDER BY created_at DESC, id DESC")
+      .get() as any;
     expect(audit.target).toContain(P2);
 
-    const dupe = await nextRequest(WATCHES, { method: "POST", headers: { cookie: adminCookie }, body: JSON.stringify({ project_id: P2, user_id: "wanalyst" }) });
+    const dupe = await nextRequest(WATCHES, {
+      method: "POST",
+      headers: { cookie: adminCookie },
+      body: JSON.stringify({ project_id: P2, user_id: "wanalyst" }),
+    });
     expect(dupe.status).toBe(409);
     expect((await jsonOf(dupe)).error.code).toBe("watch_exists");
 
-    expect((await nextRequest(WATCHES, { method: "POST", headers: { cookie: adminCookie }, body: JSON.stringify({ project_id: "nope", user_id: "wanalyst" }) })).status).toBe(400);
-    expect((await nextRequest(WATCHES, { method: "POST", headers: { cookie: adminCookie }, body: JSON.stringify({ project_id: P1, user_id: "no-such" }) })).status).toBe(400);
+    expect(
+      (
+        await nextRequest(WATCHES, {
+          method: "POST",
+          headers: { cookie: adminCookie },
+          body: JSON.stringify({ project_id: "nope", user_id: "wanalyst" }),
+        })
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await nextRequest(WATCHES, {
+          method: "POST",
+          headers: { cookie: adminCookie },
+          body: JSON.stringify({ project_id: P1, user_id: "no-such" }),
+        })
+      ).status,
+    ).toBe(400);
   });
 });
 
 describe("PATCH/DELETE /api/admin/watches/[id] — all-rules semantics", () => {
   test("PATCH enabled=false disables every rule of the watch; true re-enables", async () => {
-    const off = await nextRequest(watchPath(W1), { method: "PATCH", headers: { cookie: adminCookie }, body: JSON.stringify({ enabled: false }) });
+    const off = await nextRequest(watchPath(W1), {
+      method: "PATCH",
+      headers: { cookie: adminCookie },
+      body: JSON.stringify({ enabled: false }),
+    });
     expect(off.status).toBe(200);
     expect((await jsonOf(off)).data).toMatchObject({ id: W1, enabled: false, rules_updated: 2 });
-    expect(db.query("SELECT COUNT(*) c FROM watch_rule WHERE watch_id = ? AND enabled = 1").get(W1)).toMatchObject({ c: 0 });
-    const audit = db.query("SELECT * FROM audit_log WHERE action = 'watch_update' ORDER BY created_at DESC, id DESC").get() as any;
+    expect(db.query("SELECT COUNT(*) c FROM watch_rule WHERE watch_id = ? AND enabled = 1").get(W1)).toMatchObject({
+      c: 0,
+    });
+    const audit = db
+      .query("SELECT * FROM audit_log WHERE action = 'watch_update' ORDER BY created_at DESC, id DESC")
+      .get() as any;
     expect(audit.target).toContain("enabled=0");
 
-    const on = await nextRequest(watchPath(W1), { method: "PATCH", headers: { cookie: adminCookie }, body: JSON.stringify({ enabled: true }) });
+    const on = await nextRequest(watchPath(W1), {
+      method: "PATCH",
+      headers: { cookie: adminCookie },
+      body: JSON.stringify({ enabled: true }),
+    });
     expect(on.status).toBe(200);
-    expect(db.query("SELECT COUNT(*) c FROM watch_rule WHERE watch_id = ? AND enabled = 1").get(W1)).toMatchObject({ c: 2 });
+    expect(db.query("SELECT COUNT(*) c FROM watch_rule WHERE watch_id = ? AND enabled = 1").get(W1)).toMatchObject({
+      c: 2,
+    });
     // Restore the seeded mixed state.
     db.run("UPDATE watch_rule SET enabled = 0 WHERE id = ?", [R2]);
   });
 
   test("PATCH with a name field explains the schema drift; unknown fields rejected; 404 unknown watch", async () => {
-    const rename = await nextRequest(watchPath(W1), { method: "PATCH", headers: { cookie: adminCookie }, body: JSON.stringify({ name: "x" }) });
+    const rename = await nextRequest(watchPath(W1), {
+      method: "PATCH",
+      headers: { cookie: adminCookie },
+      body: JSON.stringify({ name: "x" }),
+    });
     expect(rename.status).toBe(400);
     expect((await jsonOf(rename)).error.message).toContain("no name column");
-    expect((await nextRequest(watchPath(W1), { method: "PATCH", headers: { cookie: adminCookie }, body: JSON.stringify({ bogus: 1 }) })).status).toBe(400);
-    expect((await nextRequest(watchPath("no-such-watch"), { method: "PATCH", headers: { cookie: adminCookie }, body: JSON.stringify({ enabled: false }) })).status).toBe(404);
+    expect(
+      (
+        await nextRequest(watchPath(W1), {
+          method: "PATCH",
+          headers: { cookie: adminCookie },
+          body: JSON.stringify({ bogus: 1 }),
+        })
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await nextRequest(watchPath("no-such-watch"), {
+          method: "PATCH",
+          headers: { cookie: adminCookie },
+          body: JSON.stringify({ enabled: false }),
+        })
+      ).status,
+    ).toBe(404);
   });
 
   test("DELETE is the §13.6 soft delete: rules disabled, watch row stays, audited", async () => {
@@ -208,9 +290,13 @@ describe("PATCH/DELETE /api/admin/watches/[id] — all-rules semantics", () => {
     expect((await jsonOf(res2)).data.rules_disabled).toBe(1);
     expect(db.query("SELECT COUNT(*) c FROM watch WHERE id = ?").get(W2)).toMatchObject({ c: 1 }); // row stays
     expect(db.query("SELECT enabled FROM watch_rule WHERE id = ?").get("rule-w2-a")).toMatchObject({ enabled: 0 });
-    const audit = db.query("SELECT * FROM audit_log WHERE action = 'watch_delete' ORDER BY created_at DESC, id DESC").get() as any;
+    const audit = db
+      .query("SELECT * FROM audit_log WHERE action = 'watch_delete' ORDER BY created_at DESC, id DESC")
+      .get() as any;
     expect(audit.target).toContain(W2);
-    expect((await nextRequest(watchPath("no-such-watch"), { method: "DELETE", headers: { cookie: adminCookie } })).status).toBe(404);
+    expect(
+      (await nextRequest(watchPath("no-such-watch"), { method: "DELETE", headers: { cookie: adminCookie } })).status,
+    ).toBe(404);
   });
 });
 
@@ -226,118 +312,271 @@ describe("GET/POST /api/admin/watches/[id]/rules", () => {
   });
 
   test("threshold-bearing triggers: required and > 0", async () => {
-    const missing = await nextRequest(rulesPath(W1), { method: "POST", headers: { cookie: adminCookie }, body: JSON.stringify({ trigger_type: "threshold_breach" }) });
+    const missing = await nextRequest(rulesPath(W1), {
+      method: "POST",
+      headers: { cookie: adminCookie },
+      body: JSON.stringify({ trigger_type: "threshold_breach" }),
+    });
     expect(missing.status).toBe(400);
     expect((await jsonOf(missing)).error.details.fields.threshold).toContain("required");
 
-    const zero = await nextRequest(rulesPath(W1), { method: "POST", headers: { cookie: adminCookie }, body: JSON.stringify({ trigger_type: "threshold_breach", threshold: 0 }) });
+    const zero = await nextRequest(rulesPath(W1), {
+      method: "POST",
+      headers: { cookie: adminCookie },
+      body: JSON.stringify({ trigger_type: "threshold_breach", threshold: 0 }),
+    });
     expect(zero.status).toBe(400);
     expect((await jsonOf(zero)).error.details.fields.threshold).toContain("> 0");
 
-    const negative = await nextRequest(rulesPath(W1), { method: "POST", headers: { cookie: adminCookie }, body: JSON.stringify({ trigger_type: "staleness", threshold: -5 }) });
+    const negative = await nextRequest(rulesPath(W1), {
+      method: "POST",
+      headers: { cookie: adminCookie },
+      body: JSON.stringify({ trigger_type: "staleness", threshold: -5 }),
+    });
     expect(negative.status).toBe(400);
 
-    const okBreach = await nextRequest(rulesPath(W1), { method: "POST", headers: { cookie: adminCookie }, body: JSON.stringify({ trigger_type: "threshold_breach", threshold: 2.5 }) });
+    const okBreach = await nextRequest(rulesPath(W1), {
+      method: "POST",
+      headers: { cookie: adminCookie },
+      body: JSON.stringify({ trigger_type: "threshold_breach", threshold: 2.5 }),
+    });
     expect(okBreach.status).toBe(201);
-    expect((await jsonOf(okBreach)).data).toMatchObject({ trigger_type: "threshold_breach", threshold: 2.5, enabled: 1 });
+    expect((await jsonOf(okBreach)).data).toMatchObject({
+      trigger_type: "threshold_breach",
+      threshold: 2.5,
+      enabled: 1,
+    });
 
-    const okStale = await nextRequest(rulesPath(W1), { method: "POST", headers: { cookie: adminCookie }, body: JSON.stringify({ trigger_type: "staleness", threshold: 30 }) });
+    const okStale = await nextRequest(rulesPath(W1), {
+      method: "POST",
+      headers: { cookie: adminCookie },
+      body: JSON.stringify({ trigger_type: "staleness", threshold: 30 }),
+    });
     expect(okStale.status).toBe(201);
     expect((await jsonOf(okStale)).data.threshold).toBe(30);
   });
 
   test("threshold rejected for event-driven triggers; null accepted", async () => {
-    const withThreshold = await nextRequest(rulesPath(W1), { method: "POST", headers: { cookie: adminCookie }, body: JSON.stringify({ trigger_type: "rag_upgrade", threshold: 5 }) });
+    const withThreshold = await nextRequest(rulesPath(W1), {
+      method: "POST",
+      headers: { cookie: adminCookie },
+      body: JSON.stringify({ trigger_type: "rag_upgrade", threshold: 5 }),
+    });
     expect(withThreshold.status).toBe(400);
     expect((await jsonOf(withThreshold)).error.details.fields.threshold).toContain("not accepted");
-    const ok = await nextRequest(rulesPath(W1), { method: "POST", headers: { cookie: adminCookie }, body: JSON.stringify({ trigger_type: "rag_downgrade", threshold: null }) });
+    const ok = await nextRequest(rulesPath(W1), {
+      method: "POST",
+      headers: { cookie: adminCookie },
+      body: JSON.stringify({ trigger_type: "rag_downgrade", threshold: null }),
+    });
     expect(ok.status).toBe(201);
     expect((await jsonOf(ok)).data.threshold).toBeNull();
   });
 
   test("trigger_type must be from the watch_rule CHECK's 7-value set (not the notification set)", async () => {
     for (const trigger of ["pipeline_paused", "establishment_step_reopened", "test", "not_a_trigger"]) {
-      const res = await nextRequest(rulesPath(W1), { method: "POST", headers: { cookie: adminCookie }, body: JSON.stringify({ trigger_type: trigger, ...(trigger === "not_a_trigger" ? {} : { threshold: trigger === "threshold_breach" || trigger === "staleness" ? 1 : null }) }) });
+      const res = await nextRequest(rulesPath(W1), {
+        method: "POST",
+        headers: { cookie: adminCookie },
+        body: JSON.stringify({
+          trigger_type: trigger,
+          ...(trigger === "not_a_trigger"
+            ? {}
+            : { threshold: trigger === "threshold_breach" || trigger === "staleness" ? 1 : null }),
+        }),
+      });
       expect(res.status).toBe(400);
     }
   });
 
   test("cooldown_hours bounds 1–720 integer", async () => {
     for (const cooldown of [0, 721, 1.5, "24"]) {
-      const res = await nextRequest(rulesPath(W1), { method: "POST", headers: { cookie: adminCookie }, body: JSON.stringify({ trigger_type: "rag_downgrade", cooldown_hours: cooldown }) });
+      const res = await nextRequest(rulesPath(W1), {
+        method: "POST",
+        headers: { cookie: adminCookie },
+        body: JSON.stringify({ trigger_type: "rag_downgrade", cooldown_hours: cooldown }),
+      });
       expect(res.status).toBe(400);
     }
     for (const cooldown of [1, 720]) {
-      const res = await nextRequest(rulesPath(W1), { method: "POST", headers: { cookie: adminCookie }, body: JSON.stringify({ trigger_type: "rag_downgrade", cooldown_hours: cooldown }) });
+      const res = await nextRequest(rulesPath(W1), {
+        method: "POST",
+        headers: { cookie: adminCookie },
+        body: JSON.stringify({ trigger_type: "rag_downgrade", cooldown_hours: cooldown }),
+      });
       expect(res.status).toBe(201);
     }
-    const def = await nextRequest(rulesPath(W1), { method: "POST", headers: { cookie: adminCookie }, body: JSON.stringify({ trigger_type: "rag_downgrade" }) });
+    const def = await nextRequest(rulesPath(W1), {
+      method: "POST",
+      headers: { cookie: adminCookie },
+      body: JSON.stringify({ trigger_type: "rag_downgrade" }),
+    });
     expect((await jsonOf(def)).data.cooldown_hours).toBe(24); // default
   });
 
   test("channel gating: in_app and 'all' always; email needs SMTP env; webhook needs an enabled target row", async () => {
     // Nothing configured.
-    expect((await nextRequest(rulesPath(W1), { method: "POST", headers: { cookie: adminCookie }, body: JSON.stringify({ trigger_type: "rag_downgrade", channel: "email" }) })).status).toBe(400);
-    expect((await nextRequest(rulesPath(W1), { method: "POST", headers: { cookie: adminCookie }, body: JSON.stringify({ trigger_type: "rag_downgrade", channel: "webhook" }) })).status).toBe(400);
-    expect((await nextRequest(rulesPath(W1), { method: "POST", headers: { cookie: adminCookie }, body: JSON.stringify({ trigger_type: "rag_downgrade", channel: "all" }) })).status).toBe(201);
-    expect((await nextRequest(rulesPath(W1), { method: "POST", headers: { cookie: adminCookie }, body: JSON.stringify({ trigger_type: "rag_downgrade", channel: "in_app" }) })).status).toBe(201);
+    expect(
+      (
+        await nextRequest(rulesPath(W1), {
+          method: "POST",
+          headers: { cookie: adminCookie },
+          body: JSON.stringify({ trigger_type: "rag_downgrade", channel: "email" }),
+        })
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await nextRequest(rulesPath(W1), {
+          method: "POST",
+          headers: { cookie: adminCookie },
+          body: JSON.stringify({ trigger_type: "rag_downgrade", channel: "webhook" }),
+        })
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await nextRequest(rulesPath(W1), {
+          method: "POST",
+          headers: { cookie: adminCookie },
+          body: JSON.stringify({ trigger_type: "rag_downgrade", channel: "all" }),
+        })
+      ).status,
+    ).toBe(201);
+    expect(
+      (
+        await nextRequest(rulesPath(W1), {
+          method: "POST",
+          headers: { cookie: adminCookie },
+          body: JSON.stringify({ trigger_type: "rag_downgrade", channel: "in_app" }),
+        })
+      ).status,
+    ).toBe(201);
 
     // SMTP configured → email opens.
     process.env.NOTIFY_SMTP_HOST = "smtp.example.com";
     process.env.NOTIFY_SMTP_FROM = "co-newbiz@example.com";
-    expect((await nextRequest(rulesPath(W1), { method: "POST", headers: { cookie: adminCookie }, body: JSON.stringify({ trigger_type: "rag_downgrade", channel: "email" }) })).status).toBe(201);
+    expect(
+      (
+        await nextRequest(rulesPath(W1), {
+          method: "POST",
+          headers: { cookie: adminCookie },
+          body: JSON.stringify({ trigger_type: "rag_downgrade", channel: "email" }),
+        })
+      ).status,
+    ).toBe(201);
     delete process.env.NOTIFY_SMTP_HOST;
     delete process.env.NOTIFY_SMTP_FROM;
 
     // Disabled-only webhook target does NOT open the channel; enabled does.
-    db.run("INSERT OR REPLACE INTO notify_webhook_target (channel_key, env_var, format, enabled) VALUES ('deals', 'NOTIFY_WEBHOOK_URL_DEALS', 'slack', 0)");
-    expect((await nextRequest(rulesPath(W1), { method: "POST", headers: { cookie: adminCookie }, body: JSON.stringify({ trigger_type: "rag_downgrade", channel: "webhook" }) })).status).toBe(400);
+    db.run(
+      "INSERT OR REPLACE INTO notify_webhook_target (channel_key, env_var, format, enabled) VALUES ('deals', 'NOTIFY_WEBHOOK_URL_DEALS', 'slack', 0)",
+    );
+    expect(
+      (
+        await nextRequest(rulesPath(W1), {
+          method: "POST",
+          headers: { cookie: adminCookie },
+          body: JSON.stringify({ trigger_type: "rag_downgrade", channel: "webhook" }),
+        })
+      ).status,
+    ).toBe(400);
     db.run("UPDATE notify_webhook_target SET enabled = 1 WHERE channel_key = 'deals'");
-    const okWebhook = await nextRequest(rulesPath(W1), { method: "POST", headers: { cookie: adminCookie }, body: JSON.stringify({ trigger_type: "rag_downgrade", channel: "webhook" }) });
+    const okWebhook = await nextRequest(rulesPath(W1), {
+      method: "POST",
+      headers: { cookie: adminCookie },
+      body: JSON.stringify({ trigger_type: "rag_downgrade", channel: "webhook" }),
+    });
     expect(okWebhook.status).toBe(201);
     db.run("DELETE FROM notify_webhook_target WHERE channel_key = 'deals'");
   });
 
   test("severity is not storable on watch_rule; unknown fields rejected; enabled=false stored", async () => {
-    const sev = await nextRequest(rulesPath(W1), { method: "POST", headers: { cookie: adminCookie }, body: JSON.stringify({ trigger_type: "rag_downgrade", severity: "urgent" }) });
+    const sev = await nextRequest(rulesPath(W1), {
+      method: "POST",
+      headers: { cookie: adminCookie },
+      body: JSON.stringify({ trigger_type: "rag_downgrade", severity: "urgent" }),
+    });
     expect(sev.status).toBe(400);
     expect((await jsonOf(sev)).error.details.fields.severity).toContain("not stored");
 
-    const junk = await nextRequest(rulesPath(W1), { method: "POST", headers: { cookie: adminCookie }, body: JSON.stringify({ trigger_type: "rag_downgrade", bogus: 1 }) });
+    const junk = await nextRequest(rulesPath(W1), {
+      method: "POST",
+      headers: { cookie: adminCookie },
+      body: JSON.stringify({ trigger_type: "rag_downgrade", bogus: 1 }),
+    });
     expect(junk.status).toBe(400);
 
-    const disabled = await nextRequest(rulesPath(W1), { method: "POST", headers: { cookie: adminCookie }, body: JSON.stringify({ trigger_type: "batch_failure", enabled: false, adr_ref: "ADR-0019" }) });
+    const disabled = await nextRequest(rulesPath(W1), {
+      method: "POST",
+      headers: { cookie: adminCookie },
+      body: JSON.stringify({ trigger_type: "batch_failure", enabled: false, adr_ref: "ADR-0019" }),
+    });
     expect(disabled.status).toBe(201);
     expect((await jsonOf(disabled)).data).toMatchObject({ enabled: 0, adr_ref: "ADR-0019" });
   });
 
   test("rule create is audited", async () => {
     const before = (db.query("SELECT COUNT(*) c FROM audit_log WHERE action = 'watch_rule_create'").get() as any).c;
-    await nextRequest(rulesPath(W1), { method: "POST", headers: { cookie: adminCookie }, body: JSON.stringify({ trigger_type: "regulation_change" }) });
-    expect((db.query("SELECT COUNT(*) c FROM audit_log WHERE action = 'watch_rule_create'").get() as any).c).toBe(before + 1);
+    await nextRequest(rulesPath(W1), {
+      method: "POST",
+      headers: { cookie: adminCookie },
+      body: JSON.stringify({ trigger_type: "regulation_change" }),
+    });
+    expect((db.query("SELECT COUNT(*) c FROM audit_log WHERE action = 'watch_rule_create'").get() as any).c).toBe(
+      before + 1,
+    );
   });
 });
 
 describe("PATCH/DELETE /api/admin/watch-rules/[id]", () => {
   test("PATCH re-validates the composite: switching onto a bearing trigger needs a threshold", async () => {
-    const res = await nextRequest(rulePath(R1), { method: "PATCH", headers: { cookie: adminCookie }, body: JSON.stringify({ trigger_type: "threshold_breach" }) });
+    const res = await nextRequest(rulePath(R1), {
+      method: "PATCH",
+      headers: { cookie: adminCookie },
+      body: JSON.stringify({ trigger_type: "threshold_breach" }),
+    });
     expect(res.status).toBe(400);
     expect((await jsonOf(res)).error.details.fields.threshold).toContain("required");
 
-    const ok = await nextRequest(rulePath(R1), { method: "PATCH", headers: { cookie: adminCookie }, body: JSON.stringify({ trigger_type: "threshold_breach", threshold: 1.5, cooldown_hours: 48 }) });
+    const ok = await nextRequest(rulePath(R1), {
+      method: "PATCH",
+      headers: { cookie: adminCookie },
+      body: JSON.stringify({ trigger_type: "threshold_breach", threshold: 1.5, cooldown_hours: 48 }),
+    });
     expect(ok.status).toBe(200);
-    expect((await jsonOf(ok)).data).toMatchObject({ trigger_type: "threshold_breach", threshold: 1.5, cooldown_hours: 48 });
-    const audit = db.query("SELECT * FROM audit_log WHERE action = 'watch_rule_update' ORDER BY created_at DESC, id DESC").get() as any;
+    expect((await jsonOf(ok)).data).toMatchObject({
+      trigger_type: "threshold_breach",
+      threshold: 1.5,
+      cooldown_hours: 48,
+    });
+    const audit = db
+      .query("SELECT * FROM audit_log WHERE action = 'watch_rule_update' ORDER BY created_at DESC, id DESC")
+      .get() as any;
     expect(audit.target).toContain("trigger rag_downgrade→threshold_breach");
     // Restore.
-    db.run("UPDATE watch_rule SET trigger_type = 'rag_downgrade', threshold = NULL, cooldown_hours = 24 WHERE id = ?", [R1]);
+    db.run("UPDATE watch_rule SET trigger_type = 'rag_downgrade', threshold = NULL, cooldown_hours = 24 WHERE id = ?", [
+      R1,
+    ]);
   });
 
   test("PATCH enabled toggle and 404", async () => {
-    const res = await nextRequest(rulePath(R2), { method: "PATCH", headers: { cookie: adminCookie }, body: JSON.stringify({ enabled: true }) });
+    const res = await nextRequest(rulePath(R2), {
+      method: "PATCH",
+      headers: { cookie: adminCookie },
+      body: JSON.stringify({ enabled: true }),
+    });
     expect(res.status).toBe(200);
     expect((await jsonOf(res)).data.enabled).toBe(1);
-    expect((await nextRequest(rulePath("no-such-rule"), { method: "PATCH", headers: { cookie: adminCookie }, body: JSON.stringify({ enabled: true }) })).status).toBe(404);
+    expect(
+      (
+        await nextRequest(rulePath("no-such-rule"), {
+          method: "PATCH",
+          headers: { cookie: adminCookie },
+          body: JSON.stringify({ enabled: true }),
+        })
+      ).status,
+    ).toBe(404);
     db.run("UPDATE watch_rule SET enabled = 0 WHERE id = ?", [R2]);
   });
 
@@ -347,9 +586,13 @@ describe("PATCH/DELETE /api/admin/watch-rules/[id]", () => {
     expect(res.status).toBe(200);
     expect((await jsonOf(res)).data).toMatchObject({ id: "rule-del", deleted: true });
     expect(db.query("SELECT COUNT(*) c FROM watch_rule WHERE id = ?").get("rule-del")).toMatchObject({ c: 0 });
-    const audit = db.query("SELECT * FROM audit_log WHERE action = 'watch_rule_delete' ORDER BY created_at DESC, id DESC").get() as any;
+    const audit = db
+      .query("SELECT * FROM audit_log WHERE action = 'watch_rule_delete' ORDER BY created_at DESC, id DESC")
+      .get() as any;
     expect(audit.target).toContain("rule-del");
-    expect((await nextRequest(rulePath("rule-del"), { method: "DELETE", headers: { cookie: adminCookie } })).status).toBe(404);
+    expect(
+      (await nextRequest(rulePath("rule-del"), { method: "DELETE", headers: { cookie: adminCookie } })).status,
+    ).toBe(404);
   });
 });
 
@@ -376,10 +619,23 @@ describe("POST /api/admin/watch-rules/preview", () => {
 
   test("staleness: would-fire on an old anchor series with resolved masked recipients — and writes NOTHING", async () => {
     const runId = ulid();
-    db.run("INSERT INTO run (id, project_id, label, input_hash, created_by, created_at) VALUES (?,?,?,?,?,?)", [runId, PX, "manual", "hash", "test", NOW]);
-    db.run("INSERT INTO assumption (id, run_id, assumption_key, kind, value, anchor_ref, as_of) VALUES (?,?,?,?,?,?,?)", [ulid(), runId, "oil_price", "live", 70, "SERIES-PREV", NOW]);
+    db.run("INSERT INTO run (id, project_id, label, input_hash, created_by, created_at) VALUES (?,?,?,?,?,?)", [
+      runId,
+      PX,
+      "manual",
+      "hash",
+      "test",
+      NOW,
+    ]);
+    db.run(
+      "INSERT INTO assumption (id, run_id, assumption_key, kind, value, anchor_ref, as_of) VALUES (?,?,?,?,?,?,?)",
+      [ulid(), runId, "oil_price", "live", 70, "SERIES-PREV", NOW],
+    );
     const fortyFiveDaysAgo = new Date(Date.parse(NOW) - 45 * 86_400_000).toISOString();
-    db.run("INSERT INTO data_change_log (id, series_id, detected_at, change_type, old_value, new_value) VALUES (?,?,?,?,?,?)", [ulid(), "SERIES-PREV", fortyFiveDaysAgo, "revised", 70, 55]);
+    db.run(
+      "INSERT INTO data_change_log (id, series_id, detected_at, change_type, old_value, new_value) VALUES (?,?,?,?,?,?)",
+      [ulid(), "SERIES-PREV", fortyFiveDaysAgo, "revised", 70, 55],
+    );
 
     const before = counts();
     const res = await nextRequest("/api/admin/watch-rules/preview", {
@@ -389,7 +645,15 @@ describe("POST /api/admin/watch-rules/preview", () => {
     });
     expect(res.status).toBe(200);
     const d = (await jsonOf(res)).data;
-    expect(d).toMatchObject({ watch_id: WX, evaluated: true, would_fire: true, suppressed_by_cooldown: false, severity: "warning", channel: "all", in_app_user_ids: ["w-owner"] });
+    expect(d).toMatchObject({
+      watch_id: WX,
+      evaluated: true,
+      would_fire: true,
+      suppressed_by_cooldown: false,
+      severity: "warning",
+      channel: "all",
+      in_app_user_ids: ["w-owner"],
+    });
     expect(d.reason).toContain("45.0 days");
     expect(d.recipients).toEqual([{ user_id: "w-owner", email_masked: "w***@example.com", channels: ["email"] }]);
 
@@ -399,7 +663,14 @@ describe("POST /api/admin/watch-rules/preview", () => {
 
   test("rag_downgrade: matches the latest transition direction; cooldown suppression flips would_fire", async () => {
     const runId = ulid();
-    db.run("INSERT INTO run (id, project_id, label, input_hash, created_by, created_at) VALUES (?,?,?,?,?,?)", [runId, PX, "manual", "hash", "test", NOW]);
+    db.run("INSERT INTO run (id, project_id, label, input_hash, created_by, created_at) VALUES (?,?,?,?,?,?)", [
+      runId,
+      PX,
+      "manual",
+      "hash",
+      "test",
+      NOW,
+    ]);
     db.run(
       "INSERT INTO rag_transition (id, project_id, from_grade, to_grade, run_id, at, reason, notified) VALUES (?,?,?,?,?,?,?,0)",
       [ulid(), PX, "amber", "red", runId, NOW, "dscr deterioration"],
@@ -451,12 +722,36 @@ describe("POST /api/admin/watch-rules/preview", () => {
   });
 
   test("validation and 404s: unknown watch, missing watch_id, invalid draft", async () => {
-    expect((await nextRequest("/api/admin/watch-rules/preview", { method: "POST", headers: { cookie: adminCookie }, body: JSON.stringify({ trigger_type: "rag_downgrade" }) })).status).toBe(400);
-    expect((await nextRequest("/api/admin/watch-rules/preview", { method: "POST", headers: { cookie: adminCookie }, body: JSON.stringify({ watch_id: "no-such-watch", trigger_type: "rag_downgrade" }) })).status).toBe(404);
-    const bad = await nextRequest("/api/admin/watch-rules/preview", { method: "POST", headers: { cookie: adminCookie }, body: JSON.stringify({ watch_id: WX, trigger_type: "pipeline_paused" }) });
+    expect(
+      (
+        await nextRequest("/api/admin/watch-rules/preview", {
+          method: "POST",
+          headers: { cookie: adminCookie },
+          body: JSON.stringify({ trigger_type: "rag_downgrade" }),
+        })
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await nextRequest("/api/admin/watch-rules/preview", {
+          method: "POST",
+          headers: { cookie: adminCookie },
+          body: JSON.stringify({ watch_id: "no-such-watch", trigger_type: "rag_downgrade" }),
+        })
+      ).status,
+    ).toBe(404);
+    const bad = await nextRequest("/api/admin/watch-rules/preview", {
+      method: "POST",
+      headers: { cookie: adminCookie },
+      body: JSON.stringify({ watch_id: WX, trigger_type: "pipeline_paused" }),
+    });
     expect(bad.status).toBe(400);
     expect((await jsonOf(bad)).error.details.fields.trigger_type).toBeDefined();
-    const unconfigured = await nextRequest("/api/admin/watch-rules/preview", { method: "POST", headers: { cookie: adminCookie }, body: JSON.stringify({ watch_id: WX, trigger_type: "rag_downgrade", channel: "webhook" }) });
+    const unconfigured = await nextRequest("/api/admin/watch-rules/preview", {
+      method: "POST",
+      headers: { cookie: adminCookie },
+      body: JSON.stringify({ watch_id: WX, trigger_type: "rag_downgrade", channel: "webhook" }),
+    });
     expect(unconfigured.status).toBe(400);
   });
 });

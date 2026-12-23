@@ -3,6 +3,7 @@
 
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 
 const TEST_DB_PATH = testDataPath("test-wacc-session.sqlite");
@@ -42,13 +43,25 @@ async function loginCookie(userId: string, password: string): Promise<string> {
 }
 
 beforeAll(async () => {
-  await createUser(db, { userId: USER, role: "analyst", password: "pw-analyst-12345", createdBy: "test", now: NOW });
+  await createUser(db, {
+    userId: USER,
+    role: "analyst",
+    password: testPassword("analyst-12345"),
+    createdBy: "test",
+    now: NOW,
+  });
   approveUser(db, { userId: USER, approvedBy: "test", now: NOW });
-  await createUser(db, { userId: VIEWER, role: "viewer", password: "pw-viewer-12345", createdBy: "test", now: NOW });
+  await createUser(db, {
+    userId: VIEWER,
+    role: "viewer",
+    password: testPassword("viewer-12345"),
+    createdBy: "test",
+    now: NOW,
+  });
   approveUser(db, { userId: VIEWER, approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0");
-  analystCookie = await loginCookie(USER, "pw-analyst-12345");
-  viewerCookie = await loginCookie(VIEWER, "pw-viewer-12345");
+  analystCookie = await loginCookie(USER, testPassword("analyst-12345"));
+  viewerCookie = await loginCookie(VIEWER, testPassword("viewer-12345"));
   projectId = createProject("NP-WACC-1").id;
   grantProjectMembership(db, {
     projectId,

@@ -3,6 +3,7 @@
 // stored profile -> Accept-Language -> default, plus the scheduled-run rule.
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { describe, expect, test, beforeAll, afterAll } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
@@ -30,7 +31,7 @@ beforeAll(async () => {
   await createUser(db, {
     userId: "locale-alice",
     role: "analyst",
-    password: "pw-locale-alice-123",
+    password: testPassword("locale-alice-123"),
     createdBy: "test",
     now: NOW,
   });

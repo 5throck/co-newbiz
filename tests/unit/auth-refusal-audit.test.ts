@@ -2,6 +2,7 @@
 // 2026-12-21-auth-audit-findings-remediation-design §3, finding #6).
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { Database } from "bun:sqlite";
 import { createHash } from "node:crypto";
 import { existsSync, rmSync } from "node:fs";
@@ -60,7 +61,7 @@ const countRows = (action: string, target?: string): number =>
     : (db.query("SELECT COUNT(*) AS n FROM audit_log WHERE action = ?").get(action) as { n: number }).n;
 
 async function makeUser(userId: string, role: "admin" | "analyst" | "viewer", keepMustChange = false): Promise<void> {
-  await createUser(db, { userId, role, password: "pw-refusal-12345", createdBy: "boot", now: NOW });
+  await createUser(db, { userId, role, password: testPassword("refusal-12345"), createdBy: "boot", now: NOW });
   await approveUser(db, { userId, approvedBy: "boot", now: NOW });
   if (!keepMustChange) db.run("UPDATE app_user SET must_change_password = 0 WHERE user_id = ?", [userId]);
 }

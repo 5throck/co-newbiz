@@ -15,6 +15,7 @@
 
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { Database } from "bun:sqlite";
@@ -61,7 +62,7 @@ beforeAll(async () => {
   await createUser(db, {
     userId: "analyst1",
     role: "analyst",
-    password: "pw-analyst-12345",
+    password: testPassword("analyst-12345"),
     createdBy: "test",
     now: NOW,
   });
@@ -69,14 +70,14 @@ beforeAll(async () => {
   await createUser(db, {
     userId: "viewer1",
     role: "viewer",
-    password: "pw-viewer-123456",
+    password: testPassword("viewer-123456"),
     createdBy: "test",
     now: NOW,
   });
   approveUser(db, { userId: "viewer1", approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0");
-  analystCookie = await loginCookie("analyst1", "pw-analyst-12345");
-  viewerCookie = await loginCookie("viewer1", "pw-viewer-123456");
+  analystCookie = await loginCookie("analyst1", testPassword("analyst-12345"));
+  viewerCookie = await loginCookie("viewer1", testPassword("viewer-123456"));
 
   // Dedicated rows so the 409 collision tests never depend on side effects
   // of other tests: "code-owner" holds 28299 for both the POST and PATCH

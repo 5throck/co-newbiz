@@ -7,6 +7,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 import { ulid } from "../../db/lib/ulid.ts";
 
@@ -39,16 +40,22 @@ beforeAll(async () => {
   await createUser(db, {
     userId: "analyst1",
     role: "analyst",
-    password: "pw-analyst-12345",
+    password: testPassword("analyst-12345"),
     createdBy: "test",
     now: NOW,
   });
   approveUser(db, { userId: "analyst1", approvedBy: "test", now: NOW });
-  await createUser(db, { userId: "viewer1", role: "viewer", password: "pw-viewer-12345", createdBy: "test", now: NOW });
+  await createUser(db, {
+    userId: "viewer1",
+    role: "viewer",
+    password: testPassword("viewer-12345"),
+    createdBy: "test",
+    now: NOW,
+  });
   approveUser(db, { userId: "viewer1", approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0");
-  analystCookie = await login("analyst1", "pw-analyst-12345");
-  viewerCookie = await login("viewer1", "pw-viewer-12345");
+  analystCookie = await login("analyst1", testPassword("analyst-12345"));
+  viewerCookie = await login("viewer1", testPassword("viewer-12345"));
 
   oppId = `opp-${ulid().slice(-8)}`;
   db.run("INSERT INTO opportunity (id, name, market_scope, status, created_by, created_at) VALUES (?,?,?,?,?,?)", [

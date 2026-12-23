@@ -8,6 +8,7 @@
 
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 import { resetDb, getDb, type getDb as GetDb } from "../../db/client.ts";
 import { runMigrations } from "../../db/migrate.ts";
@@ -40,14 +41,14 @@ beforeAll(async () => {
     [ANALYST, "analyst"],
     [OUTSIDER, "analyst"],
   ] as const) {
-    await createUser(db, { userId: u, role, password: "pw-12345-abcde", createdBy: "test", now: NOW });
+    await createUser(db, { userId: u, role, password: testPassword("12345-abcde"), createdBy: "test", now: NOW });
     approveUser(db, { userId: u, approvedBy: "test", now: NOW });
   }
   db.run("UPDATE app_user SET must_change_password = 0");
   const login = async (userId: string): Promise<string> => {
     const res = await req("/api/auth/login", {
       method: "POST",
-      body: JSON.stringify({ userId, password: "pw-12345-abcde" }),
+      body: JSON.stringify({ userId, password: testPassword("12345-abcde") }),
     });
     return (res.headers.getSetCookie()[0] ?? "").split(";")[0];
   };

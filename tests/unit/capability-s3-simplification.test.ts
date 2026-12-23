@@ -5,6 +5,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, describe, beforeAll } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
@@ -42,12 +43,18 @@ describe("S3 PUT preserves S5-owned resolution and legacy holders", () => {
     });
   beforeAll(async () => {
     const NOW = new Date().toISOString();
-    await createUser(db, { userId: USER, role: "analyst", password: `pw-${USER}-12345`, createdBy: "test", now: NOW });
+    await createUser(db, {
+      userId: USER,
+      role: "analyst",
+      password: testPassword(`${USER}-12345`),
+      createdBy: "test",
+      now: NOW,
+    });
     approveUser(db, { userId: USER, approvedBy: "test", now: NOW });
     db.run("UPDATE app_user SET must_change_password = 0");
     const login = await nextRequest("/api/auth/login", {
       method: "POST",
-      body: JSON.stringify({ userId: USER, password: `pw-${USER}-12345` }),
+      body: JSON.stringify({ userId: USER, password: testPassword(`${USER}-12345`) }),
     });
     cookie = (login.headers.getSetCookie()[0] ?? "").split(";")[0];
     db.run("INSERT INTO opportunity (id, name, market_scope, status, created_by, created_at) VALUES (?,?,?,?,?,?)", [
@@ -220,6 +227,6 @@ describe("S3 UI has no 해소 힌트 and no holders inputs", () => {
       key === "components.capabilityJudgement.heldDialog.existingHoldingEntitiesP1"
         ? `기존 보유 주체: ${values?.entities}`
         : key;
-    expect(legacyHoldersCaption(["레인보우로보틱스"], tr)).toBe("기존 보유 주체: 레인보우로보틱스");
+    expect(legacyHoldersCaption(["가상누리로보틱스"], tr)).toBe("기존 보유 주체: 가상누리로보틱스");
   });
 });

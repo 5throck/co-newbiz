@@ -13,6 +13,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, afterEach, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { Database } from "bun:sqlite";
 import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -54,7 +55,7 @@ const cookies: Record<string, string> = {};
 async function login(userId: string): Promise<string> {
   const res = await nextRequest("/api/auth/login", {
     method: "POST",
-    body: JSON.stringify({ userId, password: `pw-${userId}-123456` }),
+    body: JSON.stringify({ userId, password: testPassword(`${userId}-123456`) }),
   });
   return (res.headers.getSetCookie()[0] ?? "").split(";")[0];
 }
@@ -65,7 +66,7 @@ beforeAll(async () => {
     [VIEWER, "viewer"],
     [ADMIN, "admin"],
   ] as const) {
-    await createUser(db, { userId, role, password: `pw-${userId}-123456`, createdBy: "test", now: NOW });
+    await createUser(db, { userId, role, password: testPassword(`${userId}-123456`), createdBy: "test", now: NOW });
     approveUser(db, { userId, approvedBy: "test", now: NOW });
   }
   db.run("UPDATE app_user SET must_change_password = 0");

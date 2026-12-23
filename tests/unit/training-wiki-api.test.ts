@@ -8,6 +8,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 
 const TEST_DB_PATH = testDataPath("test-training-wiki-api.sqlite");
@@ -39,13 +40,13 @@ beforeAll(async () => {
   await createUser(db, {
     userId: "trn-viewer",
     role: "viewer",
-    password: "pw-trn-123456",
+    password: testPassword("trn-123456"),
     createdBy: "test",
     now: NOW,
   });
   approveUser(db, { userId: "trn-viewer", approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0");
-  viewerCookie = await loginCookie("trn-viewer", "pw-trn-123456");
+  viewerCookie = await loginCookie("trn-viewer", testPassword("trn-123456"));
   const tokenRes = await req("/api/tokens", {
     method: "POST",
     headers: { cookie: viewerCookie },

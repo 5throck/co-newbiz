@@ -19,6 +19,7 @@
 
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 
 const TEST_DB_PATH = testDataPath("test-business-case-revenue-anchor.sqlite");
@@ -56,7 +57,7 @@ let targetAId = "";
 let targetBId = "";
 const companyAId = ulid();
 const DART_CORP_CODE = "00345678";
-// 로보티즈-shaped series (원): latest 2025 = 29,127,949,488 → 29,127.95 KRW-M.
+// 가상모션-shaped series (원): latest 2025 = 29,127,949,488 → 29,127.95 KRW-M.
 const REVENUE_WON: Array<[year: number, value: number]> = [
   [2023, 22_358_193_241],
   [2024, 25_856_449_323],
@@ -68,7 +69,7 @@ beforeAll(async () => {
   await createUser(db, {
     userId: "anchor-test",
     role: "analyst",
-    password: "pw-anchor-12345",
+    password: testPassword("anchor-12345"),
     createdBy: "test",
     now: NOW,
   });

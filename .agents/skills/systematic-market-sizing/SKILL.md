@@ -22,8 +22,8 @@ description: >
   demand estimate", "market cross-validation against filings", "scenario
   bands for market size", "S1 evidence acquisition", "publisher series
   evidence", "evidence review".
-version: 1.9.0
-last_reviewed: 2026-12-18
+version: 1.9.1
+last_reviewed: 2026-12-24
 status: active
 owner: market-intelligence-agent
 prerequisites:
@@ -495,9 +495,7 @@ run exists:
 - every row carries `rationale` (including the adjustment basis) and
   `anchor_ref` pointing at the source doc's section
 - rows get a `ttl_days` appropriate to the data's freshness horizon
-- write through `recordAssumption` (the FR-DATA-07 enforcement path) —
-  see `scripts/co-newbiz/register-hydraulic-breaker-assumptions.ts` as the
-  reference implementation
+- write through `recordAssumption` (the FR-DATA-07 enforcement path)
 - the registry is append-only: corrections land as new rows under the
   supersede discipline, never as edits
 

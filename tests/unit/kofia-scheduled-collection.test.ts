@@ -10,6 +10,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
@@ -486,12 +487,12 @@ describe("POST .../wacc/kofia/collect is read-mostly", () => {
   const cookies: Record<string, string> = {};
   let project = "";
   async function mkUser(userId: string, role: "analyst" | "admin"): Promise<void> {
-    await createUser(db, { userId, role, password: `pw-${userId}-12345`, createdBy: "test", now: NOW });
+    await createUser(db, { userId, role, password: testPassword(`${userId}-12345`), createdBy: "test", now: NOW });
     approveUser(db, { userId, approvedBy: "test", now: NOW });
     db.run("UPDATE app_user SET must_change_password = 0 WHERE user_id = ?", [userId]);
     const res = await nextRequest("/api/auth/login", {
       method: "POST",
-      body: JSON.stringify({ userId, password: `pw-${userId}-12345` }),
+      body: JSON.stringify({ userId, password: testPassword(`${userId}-12345`) }),
     });
     cookies[userId] = (res.headers.getSetCookie()[0] ?? "").split(";")[0];
   }
@@ -658,7 +659,7 @@ async function mkSuggestionsProject(): Promise<void> {
   await createUser(db, {
     userId: "ks-sugg",
     role: "analyst",
-    password: "pw-ks-sugg-12345",
+    password: testPassword("ks-sugg-12345"),
     createdBy: "test",
     now: NOW,
   });
@@ -666,7 +667,7 @@ async function mkSuggestionsProject(): Promise<void> {
   db.run("UPDATE app_user SET must_change_password = 0 WHERE user_id = 'ks-sugg'");
   const login = await nextRequest("/api/auth/login", {
     method: "POST",
-    body: JSON.stringify({ userId: "ks-sugg", password: "pw-ks-sugg-12345" }),
+    body: JSON.stringify({ userId: "ks-sugg", password: testPassword("ks-sugg-12345") }),
   });
   suggestionsCookie = (login.headers.getSetCookie()[0] ?? "").split(";")[0];
   const company = ulid();

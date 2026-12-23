@@ -88,9 +88,7 @@ describe("root-env value parsing (design 2026-08-31-pipeline-execution-environme
   // 2026-11-04 divergence. On disk this line loaded as 64 characters through
   // this loader while dotenv read `custom`.
   test("the measured 2026-11-04 line resolves to `custom`, not the 64-character form", () => {
-    loadWith(
-      "CO_NEWBIZ_LLM_PROVIDER=custom  # openai-compatible | anthropic | gemini | custom | none",
-    );
+    loadWith("CO_NEWBIZ_LLM_PROVIDER=custom  # openai-compatible | anthropic | gemini | custom | none");
     expect(process.env.CO_NEWBIZ_LLM_PROVIDER).toBe("custom");
     expect(process.env.CO_NEWBIZ_LLM_PROVIDER?.length).toBe(6);
   });
@@ -284,14 +282,14 @@ describe("OAuth/request-meta SSOT keys (design 2026-11-13-env-single-source §10
   test("imports the four keys from the root .env walk", () => {
     loadWith(
       `${[
-        "CO_NEWBIZ_PUBLIC_ORIGIN=https://newbiz.bizknights.org",
+        "CO_NEWBIZ_PUBLIC_ORIGIN=https://newbiz.example.org",
         "CO_NEWBIZ_OAUTH_REDIRECT_HOST_ALLOWLIST=chatgpt.com,claude.ai",
         "CO_NEWBIZ_AUDIT_IP_HMAC_KEY=deadbeef",
         "CO_NEWBIZ_TRUST_PROXY_HEADERS=cloudflare",
         "CO_NEWBIZ_EDGE_SECRET=deadbeefdeadbeef",
       ].join("\n")}\n`,
     );
-    expect(process.env.CO_NEWBIZ_PUBLIC_ORIGIN).toBe("https://newbiz.bizknights.org");
+    expect(process.env.CO_NEWBIZ_PUBLIC_ORIGIN).toBe("https://newbiz.example.org");
     expect(process.env.CO_NEWBIZ_OAUTH_REDIRECT_HOST_ALLOWLIST).toBe("chatgpt.com,claude.ai");
     expect(process.env.CO_NEWBIZ_AUDIT_IP_HMAC_KEY).toBe("deadbeef");
     expect(process.env.CO_NEWBIZ_TRUST_PROXY_HEADERS).toBe("cloudflare");

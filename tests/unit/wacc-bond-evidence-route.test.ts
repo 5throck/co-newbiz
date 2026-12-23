@@ -9,6 +9,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
@@ -73,10 +74,10 @@ async function loginCookie(userId: string, password: string): Promise<string> {
   return (res.headers.getSetCookie()[0] ?? "").split(";")[0];
 }
 async function mkUser(userId: string, role: "analyst" | "viewer" | "admin"): Promise<string> {
-  await createUser(db, { userId, role, password: `pw-${userId}-12345`, createdBy: "test", now: NOW });
+  await createUser(db, { userId, role, password: testPassword(`${userId}-12345`), createdBy: "test", now: NOW });
   approveUser(db, { userId, approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0 WHERE user_id = ?", [userId]);
-  return loginCookie(userId, `pw-${userId}-12345`);
+  return loginCookie(userId, testPassword(`${userId}-12345`));
 }
 function mkProject(no: string, companyId: string | null): string {
   const id = ulid();

@@ -12,6 +12,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
@@ -56,10 +57,16 @@ let exclusionRowId: string;
 let normalRowId: string;
 
 beforeAll(async () => {
-  await createUser(db, { userId: "ana", role: "analyst", password: "pw-ana-1234567", createdBy: "test", now: NOW });
+  await createUser(db, {
+    userId: "ana",
+    role: "analyst",
+    password: testPassword("ana-1234567"),
+    createdBy: "test",
+    now: NOW,
+  });
   await approveUser(db, { userId: "ana", approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0");
-  analystCookie = await loginCookie("ana", "pw-ana-1234567");
+  analystCookie = await loginCookie("ana", testPassword("ana-1234567"));
   industryId = `ind-decide-${Math.random().toString(36).slice(2, 8)}`;
   db.run("INSERT INTO md_industry (id, ksic_code, name_ko, name_en, created_at) VALUES (?,?,?,?,?)", [
     industryId,

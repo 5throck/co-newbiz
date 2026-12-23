@@ -12,6 +12,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
@@ -61,12 +62,12 @@ beforeAll(async () => {
     ["s1asst", "analyst"],
     ["s1asstv", "viewer"],
   ] as const) {
-    await createUser(db, { userId, role, password: "pw-s1-asst-123456", createdBy: "test", now: NOW });
+    await createUser(db, { userId, role, password: testPassword("s1-asst-123456"), createdBy: "test", now: NOW });
     approveUser(db, { userId, approvedBy: "test", now: NOW });
   }
   db.run("UPDATE app_user SET must_change_password = 0");
-  analystCookie = await login("s1asst", "pw-s1-asst-123456");
-  viewerCookie = await login("s1asstv", "pw-s1-asst-123456");
+  analystCookie = await login("s1asst", testPassword("s1-asst-123456"));
+  viewerCookie = await login("s1asstv", testPassword("s1-asst-123456"));
 });
 
 function newAnalysis(geography: "domestic" | "global"): string {

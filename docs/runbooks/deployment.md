@@ -319,13 +319,15 @@ bun scripts/co-newbiz/scheduler-install.ts --job port-probe --dry-run   # previe
 bun scripts/co-newbiz/scheduler-install.ts --job port-probe             # install
 ```
 
-This writes `~/Library/LaunchAgents/org.bizknights.co-newbiz.prod.portprobe.plist` (`StartInterval 300`, `RunAtLoad true` — a dead publish left over from a previous session alerts at load, `ProcessType Background`) and creates the log files under `~/Library/Logs/co-newbiz/`. Uninstall: `bun scripts/co-newbiz/scheduler-install.ts --job port-probe --uninstall`.
+The label prefix in this section is `local`. It comes from `CO_NEWBIZ_LABEL_PREFIX`; when that is unset, the installer keeps the prefix of the agents already installed on the host and uses `local` only on a new host. Replace `local` in the commands below with your prefix.
+
+This writes `~/Library/LaunchAgents/local.co-newbiz.prod.portprobe.plist` (`StartInterval 300`, `RunAtLoad true` — a dead publish left over from a previous session alerts at load, `ProcessType Background`) and creates the log files under `~/Library/Logs/co-newbiz/`. Uninstall: `bun scripts/co-newbiz/scheduler-install.ts --job port-probe --uninstall`.
 
 **Verify**:
 
 ```bash
 launchctl list | grep portprobe                                            # label + PID (or "-" between fires) + last exit code
-launchctl print gui/$UID/org.bizknights.co-newbiz.prod.portprobe           # state = waiting, run interval = 300000 milliseconds
+launchctl print gui/$UID/local.co-newbiz.prod.portprobe           # state = waiting, run interval = 300000 milliseconds
 bun scripts/co-newbiz/prod-port-probe.ts                                   # manual run; expect {"outcome":"OK",...} and exit 0
 ```
 
@@ -392,7 +394,7 @@ Because `--stall-ms 20000` exceeds the default 15000 ms bound, the probe on dev/
 
 ## 9. Scheduler (Minute-Tick)
 
-Periodic jobs fire from the host OS scheduler, one launchd entry per environment (`org.bizknights.co-newbiz.<env>.tick`, ADR-0189). The dev tick runs `schedule-tick.ts` as a host process against the dev DB; the prod tick runs it **inside the `co-newbiz-web` container** via `docker exec -e CO_NEWBIZ_SCHEDULER_ENV=prod ...` — the prod tick therefore requires the container to be up, and the installer injects the environment flag itself (no container env setup needed). Install, verify (heartbeat), seed, uninstall, and troubleshooting: `docs/runbooks/scheduler.md`. §7 applies unchanged: container replacement must not disturb the host scheduler registrations.
+Periodic jobs fire from the host OS scheduler, one launchd entry per environment (`local.co-newbiz.<env>.tick`, ADR-0189). The dev tick runs `schedule-tick.ts` as a host process against the dev DB; the prod tick runs it **inside the `co-newbiz-web` container** via `docker exec -e CO_NEWBIZ_SCHEDULER_ENV=prod ...` — the prod tick therefore requires the container to be up, and the installer injects the environment flag itself (no container env setup needed). Install, verify (heartbeat), seed, uninstall, and troubleshooting: `docs/runbooks/scheduler.md`. §7 applies unchanged: container replacement must not disturb the host scheduler registrations.
 
 ## 10. Related
 

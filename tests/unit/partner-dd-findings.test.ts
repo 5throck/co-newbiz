@@ -9,6 +9,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 
 const TEST_DB_PATH = testDataPath("test-partner-dd-findings.sqlite");
@@ -52,7 +53,7 @@ beforeAll(async () => {
   await createUser(db, {
     userId: ANALYST,
     role: "analyst",
-    password: "pw-partner-dd-1234",
+    password: testPassword("partner-dd-1234"),
     createdBy: "test",
     now: NOW,
   });
@@ -60,7 +61,7 @@ beforeAll(async () => {
   await createUser(db, {
     userId: VIEWER,
     role: "viewer",
-    password: "pw-partner-view-1234",
+    password: testPassword("partner-view-1234"),
     createdBy: "test",
     now: NOW,
   });
@@ -71,8 +72,8 @@ beforeAll(async () => {
     const res = await req("/api/auth/login", { method: "POST", body: JSON.stringify({ userId, password }) });
     return (res.headers.getSetCookie()[0] ?? "").split(";")[0];
   };
-  analystCookie = await login(ANALYST, "pw-partner-dd-1234");
-  viewerCookie = await login(VIEWER, "pw-partner-view-1234");
+  analystCookie = await login(ANALYST, testPassword("partner-dd-1234"));
+  viewerCookie = await login(VIEWER, testPassword("partner-view-1234"));
 
   projectId = ulid();
   db.run("INSERT INTO md_project (id, project_no, created_at) VALUES (?,?,?)", [

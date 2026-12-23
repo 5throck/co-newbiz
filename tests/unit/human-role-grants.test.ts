@@ -6,6 +6,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, afterEach, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import * as yaml from "js-yaml";
@@ -39,7 +40,7 @@ let analystCookie = "";
 async function login(userId: string): Promise<string> {
   const res = await nextRequest("/api/auth/login", {
     method: "POST",
-    body: JSON.stringify({ userId, password: `pw-${userId}-12345` }),
+    body: JSON.stringify({ userId, password: testPassword(`${userId}-12345`) }),
   });
   return (res.headers.getSetCookie()[0] ?? "").split(";")[0];
 }
@@ -50,7 +51,7 @@ beforeAll(async () => {
     [A, "analyst"],
     [B, "analyst"],
   ] as const) {
-    await createUser(db, { userId: u, role, password: `pw-${u}-12345`, createdBy: "test", now: NOW });
+    await createUser(db, { userId: u, role, password: testPassword(`${u}-12345`), createdBy: "test", now: NOW });
     approveUser(db, { userId: u, approvedBy: "test", now: NOW });
   }
   db.run("UPDATE app_user SET must_change_password = 0");
@@ -255,8 +256,8 @@ describe("scenario support seed (design 3.11)", () => {
   test("seedGrantedReviewers creates two distinct holders, one per human role", async () => {
     const { seedGrantedReviewers } = await import("../scenarios/_support/deals.ts");
     await seedGrantedReviewers(TEST_DB_PATH, ADMIN, {
-      entity: { userId: "gr-entity", password: "pw-gr-entity-12345" },
-      group: { userId: "gr-group", password: "pw-gr-group-12345" },
+      entity: { userId: "gr-entity", password: testPassword("gr-entity-12345") },
+      group: { userId: "gr-group", password: testPassword("gr-group-12345") },
     });
     expect(H.hasHumanRole(db, "gr-entity", ["entity-ic-reviewer"])).toBe(true);
     expect(H.hasHumanRole(db, "gr-entity", ["group-ic-reviewer"])).toBe(false);

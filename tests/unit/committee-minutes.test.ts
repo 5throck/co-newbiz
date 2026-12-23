@@ -8,6 +8,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { describe, test, expect, beforeAll, afterAll, afterEach, mock } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
@@ -72,16 +73,34 @@ let _analyst2Cookie: string;
 let viewerCookie: string;
 
 beforeAll(async () => {
-  await createUser(db, { userId: "carol", role: "analyst", password: "pw-carol-12345", createdBy: "test", now: NOW });
+  await createUser(db, {
+    userId: "carol",
+    role: "analyst",
+    password: testPassword("carol-12345"),
+    createdBy: "test",
+    now: NOW,
+  });
   approveUser(db, { userId: "carol", approvedBy: "test", now: NOW });
-  await createUser(db, { userId: "drew", role: "analyst", password: "pw-drew-123456", createdBy: "test", now: NOW });
+  await createUser(db, {
+    userId: "drew",
+    role: "analyst",
+    password: testPassword("drew-123456"),
+    createdBy: "test",
+    now: NOW,
+  });
   approveUser(db, { userId: "drew", approvedBy: "test", now: NOW });
-  await createUser(db, { userId: "vince", role: "viewer", password: "pw-vince-12345", createdBy: "test", now: NOW });
+  await createUser(db, {
+    userId: "vince",
+    role: "viewer",
+    password: testPassword("vince-12345"),
+    createdBy: "test",
+    now: NOW,
+  });
   approveUser(db, { userId: "vince", approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0");
-  analystCookie = await loginCookie("carol", "pw-carol-12345");
-  _analyst2Cookie = await loginCookie("drew", "pw-drew-123456");
-  viewerCookie = await loginCookie("vince", "pw-vince-12345");
+  analystCookie = await loginCookie("carol", testPassword("carol-12345"));
+  _analyst2Cookie = await loginCookie("drew", testPassword("drew-123456"));
+  viewerCookie = await loginCookie("vince", testPassword("vince-12345"));
 });
 
 afterAll(async () => {

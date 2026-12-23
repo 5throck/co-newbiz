@@ -26,9 +26,7 @@
 -- lower-cased from the record's KOSPI/KOSDAQ spelling to satisfy the CHECK; KONEX is out of scope for beta
 -- (source-adapters.ts krxServiceFor) and would violate the CHECK, so the WHERE excludes it. Deterministic
 -- seed_ ids keep the statement re-runnable by inspection and give the rollback a precise predicate.
--- Verified against the live DB (2026-11-02): both runtime series backfill —
---   01M1MP84WFEHPHT3N57VCMCQFW 로보티즈 108490 KOSDAQ (246 observations)
---   01M1MP84VV12QG0H6HA8AZMQKV 레인보우로보틱스 277810 KOSDAQ (246 observations)
+-- Verified against a live database (2026-11-02): every runtime-registered series backfills.
 
 CREATE TABLE stock_series (
   id TEXT PRIMARY KEY NOT NULL,

@@ -1,4 +1,5 @@
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -88,7 +89,7 @@ beforeAll(async () => {
   await createUser(db, {
     userId: "lead-rv",
     role: "analyst",
-    password: "pw-lead-rv-12345",
+    password: testPassword("lead-rv-12345"),
     createdBy: "test",
     now: NOW,
   });
@@ -96,7 +97,7 @@ beforeAll(async () => {
   db.run("UPDATE app_user SET must_change_password = 0");
   const res = await nextRequest("/api/auth/login", {
     method: "POST",
-    body: JSON.stringify({ userId: "lead-rv", password: "pw-lead-rv-12345" }),
+    body: JSON.stringify({ userId: "lead-rv", password: testPassword("lead-rv-12345") }),
   });
   leadCookie = (res.headers.getSetCookie()[0] ?? "").split(";")[0];
 });

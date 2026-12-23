@@ -6,6 +6,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, afterEach, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
@@ -59,19 +60,25 @@ afterEach(() => {
 async function login(userId: string): Promise<string> {
   const res = await nextRequest("/api/auth/login", {
     method: "POST",
-    body: JSON.stringify({ userId, password: `pw-${userId}-12345` }),
+    body: JSON.stringify({ userId, password: testPassword(`${userId}-12345`) }),
   });
   return (res.headers.getSetCookie()[0] ?? "").split(";")[0];
 }
 beforeAll(async () => {
   for (const u of [MAKER, CHECKER, NOGRANT]) {
-    await createUser(db, { userId: u, role: "analyst", password: `pw-${u}-12345`, createdBy: "test", now: S.NOW });
+    await createUser(db, {
+      userId: u,
+      role: "analyst",
+      password: testPassword(`${u}-12345`),
+      createdBy: "test",
+      now: S.NOW,
+    });
     approveUser(db, { userId: u, approvedBy: "test", now: S.NOW });
   }
   await createUser(db, {
     userId: "na-admin",
     role: "admin",
-    password: "pw-na-admin-12345",
+    password: testPassword("na-admin-12345"),
     createdBy: "test",
     now: S.NOW,
   });

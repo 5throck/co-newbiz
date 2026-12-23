@@ -13,6 +13,7 @@
 
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { createHash, randomBytes } from "node:crypto";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -71,12 +72,12 @@ beforeAll(async () => {
     ["dave", "admin"],
     [AGENT_ID, "analyst"],
   ] as const) {
-    await createUser(db, { userId, role, password: `pw-${userId}-12345`, createdBy: "test", now: NOW });
+    await createUser(db, { userId, role, password: testPassword(`${userId}-12345`), createdBy: "test", now: NOW });
     approveUser(db, { userId, approvedBy: "test", now: NOW });
   }
   db.run("UPDATE app_user SET must_change_password = 0");
   for (const userId of ["alice", "bob", "carol", "dave", AGENT_ID]) {
-    const r = await login(db, { userId, password: `pw-${userId}-12345`, now: NOW });
+    const r = await login(db, { userId, password: testPassword(`${userId}-12345`), now: NOW });
     if (!r.ok) throw new Error(`login failed for ${userId}`);
     sessions[userId] = r.session.token;
   }
@@ -369,7 +370,7 @@ describe("propose tools create proposals only", () => {
   });
 
   test("a propose-only token proposes but cannot call write tools; a write-only token cannot propose", async () => {
-    const { access: proposeOnly, sid: sid } = await mcpSession("alice", "propose");
+    const { access: proposeOnly, sid } = await mcpSession("alice", "propose");
     await propose(proposeOnly, sid, "propose_gate_decision", { ...GATE_ARGS, entityId: oppId });
     const w = await callMcpTool(proposeOnly, sid, "create_opportunity", { name: "should not exist" });
     expect(w.isError).toBe(true);
@@ -406,7 +407,7 @@ describe("propose tools create proposals only", () => {
   });
 
   test("a project the proposer cannot see is not found, and a viewer cannot propose", async () => {
-    const { access: carol, sid: sid } = await mcpSession("carol", "read propose");
+    const { access: carol, sid } = await mcpSession("carol", "read propose");
     const r = await callMcpTool(carol, sid, "propose_case_adoption", { projectId, model_id: "M1", rationale: "x" });
     expect(JSON.parse(r.text).error.code).toBe("not_found");
     const bobRes = await proposalsRoute.POST(
@@ -654,7 +655,7 @@ describe("expired, foreign, bearer, and agent confirmations are rejected", () =>
 
 describe("status tools", () => {
   test("get_proposal_status and list_my_proposals work over MCP and never expose another user's proposals", async () => {
-    const { access: alice, sid: sid } = await mcpSession("alice", "read propose");
+    const { access: alice, sid } = await mcpSession("alice", "read propose");
     const made = await propose(alice, sid, "propose_gate_decision", {
       ...GATE_ARGS,
       entityId: oppId,

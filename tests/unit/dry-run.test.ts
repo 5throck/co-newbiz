@@ -16,6 +16,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe, beforeEach, afterEach } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
@@ -49,9 +50,9 @@ const { completeOrFallback, PmGateError } = await import("../../app/web-next/lib
 
 const NOW = new Date().toISOString();
 const PASSWORDS: Record<string, string> = {
-  root: "pw-root-12345",
-  alice: "pw-alice-12345",
-  bob: "pw-bob-123456",
+  root: testPassword("root-12345"),
+  alice: testPassword("alice-12345"),
+  bob: testPassword("bob-123456"),
 };
 let adminCookie: string;
 let analystCookie: string;
@@ -121,9 +122,9 @@ beforeAll(async () => {
     approveUser(db, { userId, approvedBy: "test", now: NOW });
   }
   db.run("UPDATE app_user SET must_change_password = 0");
-  adminCookie = await loginCookie("root", "pw-root-12345");
-  analystCookie = await loginCookie("alice", "pw-alice-12345");
-  viewerCookie = await loginCookie("bob", "pw-bob-123456");
+  adminCookie = await loginCookie("root", testPassword("root-12345"));
+  analystCookie = await loginCookie("alice", testPassword("alice-12345"));
+  viewerCookie = await loginCookie("bob", testPassword("bob-123456"));
   unconfigure();
 });
 

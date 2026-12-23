@@ -53,13 +53,13 @@ function seedSecondTarget(app: TestApp): void {
   app.writeDb((d) => {
     const now = new Date().toISOString();
     d.run(
-      "INSERT OR IGNORE INTO md_company (id, dart_corp_code, name_ko, name_en, created_at) VALUES ('e2e-target-b-company', 'DEMO0002', '레인보우로보틱스 E2E', 'Rainbow Robotics E2E', ?)",
+      "INSERT OR IGNORE INTO md_company (id, dart_corp_code, name_ko, name_en, created_at) VALUES ('e2e-target-b-company', 'DEMO0002', '가상누리로보틱스 E2E', 'Example Robotics E2E', ?)",
       [now],
     );
     d.run(
       `INSERT OR REPLACE INTO brownfield_target
        (id, opportunity_id, company_name, dart_corp_code, universe_note, status, rank, created_at, updated_at, discovery_source)
-       VALUES ('e2e-target-b', '${O}', '레인보우로보틱스 E2E', 'DEMO0002', 'E2E selector fixture', 'shortlisted', 2, ?, ?, 'manual')`,
+       VALUES ('e2e-target-b', '${O}', '가상누리로보틱스 E2E', 'DEMO0002', 'E2E selector fixture', 'shortlisted', 2, ?, ?, 'manual')`,
       [now, now],
     );
     for (const [pid, fy] of [
@@ -120,7 +120,7 @@ describe("brownfield M&A S1 to S12", () => {
     await expect(s.page.getByRole("button", { name: /게이트 기준/ }).getAttribute("aria-pressed")).resolves.toBe(
       "true",
     );
-    const chip = s.page.getByRole("button", { name: /레인보우로보틱스 E2E/ });
+    const chip = s.page.getByRole("button", { name: /가상누리로보틱스 E2E/ });
     await chip.click();
     await see(s.page, "개별 대상 세션"); // per-target scope note — the GET refetches with target_id
     // The gate-basis target is the project-level binding (scopeId null), so its refetch carries NO target_id.
@@ -137,8 +137,8 @@ describe("brownfield M&A S1 to S12", () => {
   test("ADR-0156: financial-analysis shows the per-target company metrics", async () => {
     await visit(s.page, app, `/projects/${P}/financial-analysis`);
     await see(s.page, "분석 대상");
-    await s.page.getByRole("button", { name: /레인보우로보틱스 E2E/ }).click();
-    await see(s.page, "레인보우로보틱스 E2E");
+    await s.page.getByRole("button", { name: /가상누리로보틱스 E2E/ }).click();
+    await see(s.page, "가상누리로보틱스 E2E");
     await see(s.page, "매출액 (최근 연도)"); // metrics card rendered from fact_financial
     await see(s.page, "개별 대상 보기는 읽기 전용입니다");
     // Back to the gate-basis target (project-level binding).
@@ -405,7 +405,7 @@ describe("brownfield M&A S1 to S12", () => {
       const gateRowsBefore = gateScopeRows();
 
       // A listed-but-unopened target offers no checklist, only 'DD 열기'.
-      await selector.getByRole("button", { name: /레인보우로보틱스 E2E/ }).click();
+      await selector.getByRole("button", { name: /가상누리로보틱스 E2E/ }).click();
       await see(s.page, "DD가 열리지 않은 대상입니다");
       await s.page.getByRole("button", { name: "DD 열기", exact: true }).click();
       const dialog = s.page.getByRole("dialog");

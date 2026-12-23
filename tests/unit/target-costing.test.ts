@@ -11,6 +11,7 @@
 
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 
 const TEST_DB_PATH = testDataPath("test-target-costing.sqlite");
@@ -40,17 +41,29 @@ function req(path: string, init?: RequestInit) {
 }
 
 beforeAll(async () => {
-  await createUser(db, { userId: ANALYST, role: "analyst", password: "pw-tc-12345", createdBy: "test", now: NOW });
+  await createUser(db, {
+    userId: ANALYST,
+    role: "analyst",
+    password: testPassword("tc-12345"),
+    createdBy: "test",
+    now: NOW,
+  });
   approveUser(db, { userId: ANALYST, approvedBy: "test", now: NOW });
-  await createUser(db, { userId: VIEWER, role: "viewer", password: "pw-tc-viewer-1", createdBy: "test", now: NOW });
+  await createUser(db, {
+    userId: VIEWER,
+    role: "viewer",
+    password: testPassword("tc-viewer-1"),
+    createdBy: "test",
+    now: NOW,
+  });
   approveUser(db, { userId: VIEWER, approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0");
   const login = async (userId: string, password: string) => {
     const res = await req("/api/auth/login", { method: "POST", body: JSON.stringify({ userId, password }) });
     return (res.headers.getSetCookie()[0] ?? "").split(";")[0];
   };
-  analystCookie = await login(ANALYST, "pw-tc-12345");
-  viewerCookie = await login(VIEWER, "pw-tc-viewer-1");
+  analystCookie = await login(ANALYST, testPassword("tc-12345"));
+  viewerCookie = await login(VIEWER, testPassword("tc-viewer-1"));
 
   projectId = ulid();
   db.run("INSERT INTO md_project (id, project_no, created_at) VALUES (?,?,?)", [projectId, "P-TC", NOW]);

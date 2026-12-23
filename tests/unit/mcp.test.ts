@@ -16,6 +16,7 @@
 
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 
@@ -49,9 +50,21 @@ beforeAll(async () => {
   server = Bun.serve({ port: 0, fetch: nextFetch });
   process.env.CO_NEWBIZ_API_BASE_URL = `http://localhost:${server.port}`;
 
-  await createUser(db, { userId: "alice", role: "analyst", password: "pw-alice-12345", createdBy: "test", now: NOW });
+  await createUser(db, {
+    userId: "alice",
+    role: "analyst",
+    password: testPassword("alice-12345"),
+    createdBy: "test",
+    now: NOW,
+  });
   approveUser(db, { userId: "alice", approvedBy: "test", now: NOW });
-  await createUser(db, { userId: "bob", role: "viewer", password: "pw-bob-123456", createdBy: "test", now: NOW });
+  await createUser(db, {
+    userId: "bob",
+    role: "viewer",
+    password: testPassword("bob-123456"),
+    createdBy: "test",
+    now: NOW,
+  });
   approveUser(db, { userId: "bob", approvedBy: "test", now: NOW });
   // createUser flags must_change_password=1; clear it so the seeded API
   // tokens exercise the relay paths, not the change-password gate.

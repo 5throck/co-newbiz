@@ -22,6 +22,7 @@
 
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, describe, afterAll } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -31,7 +32,7 @@ const PROJECT_ROOT = join(import.meta.dirname, "../..");
 const ORIGIN = "http://localhost:7750";
 process.env.CO_NEWBIZ_PUBLIC_ORIGIN = ORIGIN;
 const HUMAN = "parity-human";
-const HUMAN_PW = "pw-parity-human-12345";
+const HUMAN_PW = testPassword("parity-human-12345");
 const REDIRECT = "http://127.0.0.1:33419/callback";
 
 const { resetDb, getDb } = await import("../../db/client.ts");

@@ -207,7 +207,7 @@ describe("syncCompanyFinancialFacts", () => {
   test("T6 — mixed per-year fsDiv payload syncs every year (CFS one year, BFS the rest)", async () => {
     // dart-client v1.3.0 연도별 폴백의 페이로드 형태 — yearly 항목에 연도별 fsDiv가
     // 도장 찍혀 온다(정본은 items[].fsDiv). writer는 yearly/items를 범용으로 소비하므로
-    // 출처 필드가 있어도 모든 연도가 저장되어야 한다(수산아이앤티 재현: FY2024/2025 복원).
+    // 출처 필드가 있어도 모든 연도가 저장되어야 한다(가상아이앤티 재현: FY2024/2025 복원).
     const companyId = insertCompany("㈜혼합기준", "08777777");
     const mixed: FakeItem[] = [
       ...YEAR_2023.map((i) => ({ ...i, fsDiv: "CFS" as const })),

@@ -7,6 +7,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, afterEach, describe, setSystemTime } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 
 const TEST_DB_PATH = testDataPath("test-wacc-erp-reference.sqlite");
@@ -32,7 +33,7 @@ const NOW = "2026-11-26T00:00:00.000Z";
 const PIN = new Date("2026-11-26T12:00:00Z");
 setSystemTime(PIN);
 const USER = "erp-analyst";
-const PW = "pw-erp-analyst-12345";
+const PW = testPassword("erp-analyst-12345");
 let cookie = "";
 let projectKr = "";
 let projectNoCompany = "";
@@ -296,7 +297,7 @@ describe("GET /api/projects/[id]/wacc/suggestions - ERP reference", () => {
     await createUser(db, {
       userId: "erp-outsider",
       role: "analyst",
-      password: "pw-outsider-12345",
+      password: testPassword("outsider-12345"),
       createdBy: "test",
       now: NOW,
     });
@@ -304,7 +305,7 @@ describe("GET /api/projects/[id]/wacc/suggestions - ERP reference", () => {
     db.run("UPDATE app_user SET must_change_password = 0");
     const res = await req("/api/auth/login", {
       method: "POST",
-      body: JSON.stringify({ userId: "erp-outsider", password: "pw-outsider-12345" }),
+      body: JSON.stringify({ userId: "erp-outsider", password: testPassword("outsider-12345") }),
     });
     const outsider = (res.headers.getSetCookie()[0] ?? "").split(";")[0];
     const r = await req(`/api/projects/${projectKr}/wacc/suggestions`, { headers: { cookie: outsider } });

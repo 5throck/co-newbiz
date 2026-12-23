@@ -1,4 +1,5 @@
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { existsSync, rmSync } from "node:fs";
 
@@ -42,13 +43,13 @@ beforeAll(async () => {
     ["outsider-a", "analyst"],
     ["admin-a", "admin"],
   ] as const) {
-    await createUser(db, { userId: u, role, password: `pw-${u}-12345`, createdBy: "test", now: NOW });
+    await createUser(db, { userId: u, role, password: testPassword(`${u}-12345`), createdBy: "test", now: NOW });
     approveUser(db, { userId: u, approvedBy: "test", now: NOW });
   }
   db.run("UPDATE app_user SET must_change_password = 0");
-  memberCookie = await loginCookie("member-a", "pw-member-a-12345");
-  outsiderCookie = await loginCookie("outsider-a", "pw-outsider-a-12345");
-  adminCookie = await loginCookie("admin-a", "pw-admin-a-12345");
+  memberCookie = await loginCookie("member-a", testPassword("member-a-12345"));
+  outsiderCookie = await loginCookie("outsider-a", testPassword("outsider-a-12345"));
+  adminCookie = await loginCookie("admin-a", testPassword("admin-a-12345"));
 
   projId = ulid();
   oppId = ulid();

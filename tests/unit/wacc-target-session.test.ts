@@ -3,6 +3,7 @@
 
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 
 const TEST_DB_PATH = testDataPath("test-wacc-target-session.sqlite");
@@ -42,10 +43,16 @@ async function loginCookie(userId: string, password: string): Promise<string> {
 }
 
 beforeAll(async () => {
-  await createUser(db, { userId: USER, role: "analyst", password: "pw-target-12345", createdBy: "test", now: NOW });
+  await createUser(db, {
+    userId: USER,
+    role: "analyst",
+    password: testPassword("target-12345"),
+    createdBy: "test",
+    now: NOW,
+  });
   approveUser(db, { userId: USER, approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0");
-  analystCookie = await loginCookie(USER, "pw-target-12345");
+  analystCookie = await loginCookie(USER, testPassword("target-12345"));
 
   // Brownfield project with two shortlisted targets, each with a resolved
   // md_company (dart_corp_code link, the ADR-0143 rule).

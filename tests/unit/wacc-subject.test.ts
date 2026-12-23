@@ -13,6 +13,7 @@
 
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 
 const TEST_DB_PATH = testDataPath("test-wacc-subject.sqlite");
@@ -72,7 +73,7 @@ beforeAll(async () => {
   await createUser(db, {
     userId: ANALYST,
     role: "analyst",
-    password: "pw-waccsubj-12345",
+    password: testPassword("waccsubj-12345"),
     createdBy: "test",
     now: NOW,
   });
@@ -80,7 +81,7 @@ beforeAll(async () => {
   db.run("UPDATE app_user SET must_change_password = 0");
   const res = await req("/api/auth/login", {
     method: "POST",
-    body: JSON.stringify({ userId: ANALYST, password: "pw-waccsubj-12345" }),
+    body: JSON.stringify({ userId: ANALYST, password: testPassword("waccsubj-12345") }),
   });
   analystCookie = (res.headers.getSetCookie()[0] ?? "").split(";")[0];
   greenfieldProject = seedProject("greenfield");

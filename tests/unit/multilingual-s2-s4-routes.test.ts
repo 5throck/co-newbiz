@@ -5,6 +5,7 @@
 // ja data-row support while the ja UI catalog is preview-only.
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { describe, expect, test, beforeAll, afterAll } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
@@ -181,13 +182,13 @@ beforeAll(async () => {
   await createUser(db, {
     userId: "s2s4-locale",
     role: "analyst",
-    password: "pw-s2s4-locale-123",
+    password: testPassword("s2s4-locale-123"),
     createdBy: "test",
     now: NOW,
   });
   approveUser(db, { userId: "s2s4-locale", approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0");
-  cookie = await login("s2s4-locale", "pw-s2s4-locale-123");
+  cookie = await login("s2s4-locale", testPassword("s2s4-locale-123"));
 });
 
 afterAll(() => {

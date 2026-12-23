@@ -3,6 +3,7 @@
 // ASCII-only source (homoglyph gate): Korean via \u escapes, plus-minus written as +/-.
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 // Type-only namespace for the dynamically imported generator module (value usages go through `gen` below).
@@ -82,12 +83,12 @@ beforeAll(async () => {
     [LEAD, "analyst"],
     [VIEWER, "viewer"],
   ] as const) {
-    await createUser(db, { userId: id, role, password: `pw-${id}-12345`, createdBy: "test", now: NOW });
+    await createUser(db, { userId: id, role, password: testPassword(`${id}-12345`), createdBy: "test", now: NOW });
     approveUser(db, { userId: id, approvedBy: "test", now: NOW });
   }
   db.run("UPDATE app_user SET must_change_password = 0");
-  leadCookie = await loginCookie(LEAD, `pw-${LEAD}-12345`);
-  viewerCookie = await loginCookie(VIEWER, `pw-${VIEWER}-12345`);
+  leadCookie = await loginCookie(LEAD, testPassword(`${LEAD}-12345`));
+  viewerCookie = await loginCookie(VIEWER, testPassword(`${VIEWER}-12345`));
   oppId = ulid();
   db.run("INSERT INTO opportunity (id, name, market_scope, status, created_by, created_at) VALUES (?,?,?,?,?,?)", [
     oppId,

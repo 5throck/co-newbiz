@@ -1,4 +1,4 @@
-// @version 1.0.0
+// @version 1.0.1
 /**
  * Host-side production port-publish invariant probe tests (design addendum 2026-11-28:
  * docs/designs/2026-09-21-docker-prod-cicd-design.md, REQ-P8..P11). Pure-logic coverage
@@ -8,7 +8,7 @@
  * JSON report shape, the portprobe plist template/render, and the installer CLI contract
  * for --job port-probe (no side effects in print/dry-run mode).
  */
-import { test, expect, describe } from "bun:test";
+import { test, expect, describe, afterAll } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -19,11 +19,21 @@ const OPS = join(REPO_ROOT, "ops", "scheduler");
 const probe = await import("../../scripts/co-newbiz/prod-port-probe.ts");
 const inst = await import("../../scripts/co-newbiz/scheduler-install.ts");
 
+// Fixed label prefix: without it the installer adopts the prefix of the LaunchAgents installed on this host.
+const PREVIOUS_PREFIX = process.env.CO_NEWBIZ_LABEL_PREFIX;
+process.env.CO_NEWBIZ_LABEL_PREFIX = "com.example";
+
 const TMP = mkdtempSync(join(tmpdir(), "port-probe-"));
 process.on("exit", () => rmSync(TMP, { recursive: true, force: true }));
+afterAll(() => {
+  if (PREVIOUS_PREFIX === undefined) delete process.env.CO_NEWBIZ_LABEL_PREFIX;
+  else process.env.CO_NEWBIZ_LABEL_PREFIX = PREVIOUS_PREFIX;
+});
 
 const runCli = (args: string[]) =>
-  Bun.spawnSync([process.execPath, join(REPO_ROOT, "scripts", "co-newbiz", "scheduler-install.ts"), ...args]);
+  Bun.spawnSync([process.execPath, join(REPO_ROOT, "scripts", "co-newbiz", "scheduler-install.ts"), ...args], {
+    env: { ...process.env },
+  });
 
 // Inspect payloads shaped like the real `docker inspect co-newbiz-web` output
 // (only the fields parseInspect reads are populated).
@@ -221,7 +231,7 @@ describe("portprobe plist template and rendering", () => {
   skipUnlessMac("rendered plist: label, host-process arguments, PATH pinning, log paths (snapshot)", () => {
     const plist = inst.renderPortProbePlist();
     expect(normalizePaths(plist)).toMatchSnapshot();
-    expect(plist).toContain("<key>Label</key>\n\t<string>org.bizknights.co-newbiz.prod.portprobe</string>");
+    expect(plist).toContain("<key>Label</key>\n\t<string>com.example.co-newbiz.prod.portprobe</string>");
     expect(plist).toContain(`<string>${process.execPath}</string>`);
     expect(plist).toContain("<string>scripts/co-newbiz/prod-port-probe.ts</string>");
     // host process, not docker exec: the HTTP check must originate on the host (REQ-P8)
@@ -245,10 +255,10 @@ describe("portprobe plist template and rendering", () => {
   });
 
   test("label, plist path, and the three log files (incl. the probe's own alert log)", () => {
-    expect(inst.portProbeLabel()).toBe("org.bizknights.co-newbiz.prod.portprobe");
+    expect(inst.portProbeLabel()).toBe("com.example.co-newbiz.prod.portprobe");
     const home = join(TMP, "paths");
     expect(inst.portProbePlistPath(home)).toBe(
-      join(home, "Library", "LaunchAgents", "org.bizknights.co-newbiz.prod.portprobe.plist"),
+      join(home, "Library", "LaunchAgents", "com.example.co-newbiz.prod.portprobe.plist"),
     );
     const logs = inst.portProbeLogPaths(home);
     expect(logs.out).toBe(join(home, "Library", "Logs", "co-newbiz", "prod-portprobe.out.log"));
@@ -264,7 +274,7 @@ describe("CLI --job port-probe (no side effects in print/dry-run mode)", () => {
     expect(p.exitCode).toBe(0);
     const out = p.stdout.toString();
     expect(out.startsWith("<?xml")).toBe(true);
-    expect(out).toContain("org.bizknights.co-newbiz.prod.portprobe");
+    expect(out).toContain("com.example.co-newbiz.prod.portprobe");
     expect(out).toContain("prod-port-probe.ts");
     expect(out).toContain("<integer>300</integer>");
   });

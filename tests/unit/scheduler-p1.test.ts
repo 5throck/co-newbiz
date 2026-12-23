@@ -5,6 +5,7 @@
  * handlers. Everything runs against a scratch SQLite under the OS temp dir - never the dev (7748) or prod (7749) DB.
  */
 import { test, expect, describe, beforeAll, afterAll } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { Database } from "bun:sqlite";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -40,13 +41,28 @@ afterAll(() => {
 });
 
 const utc = (s: string) => new Date(s);
-function addJob(key: string, cronExpr: string, enabled = 1, extra: { last?: string | null; timeout?: number; retries?: number } = {}) {
+function addJob(
+  key: string,
+  cronExpr: string,
+  enabled = 1,
+  extra: { last?: string | null; timeout?: number; retries?: number } = {},
+) {
   db.run(
     "INSERT OR REPLACE INTO schedule_job (id, job_key, cron_expr, enabled, created_at, timeout_sec, max_retries, last_fire_minute) VALUES (?,?,?,?,?,?,?,?)",
-    [`id-${key}`, key, cronExpr, enabled, "2026-10-29T00:00:00Z", extra.timeout ?? 600, extra.retries ?? 0, extra.last ?? null],
+    [
+      `id-${key}`,
+      key,
+      cronExpr,
+      enabled,
+      "2026-10-29T00:00:00Z",
+      extra.timeout ?? 600,
+      extra.retries ?? 0,
+      extra.last ?? null,
+    ],
   );
 }
-const runs = (key: string) => db.query("SELECT * FROM job_run WHERE job_key = ? ORDER BY started_at, id").all(key) as any[];
+const runs = (key: string) =>
+  db.query("SELECT * FROM job_run WHERE job_key = ? ORDER BY started_at, id").all(key) as any[];
 
 describe("cron module (KST)", () => {
   test("parses lists, ranges, steps and rejects garbage", () => {
@@ -55,7 +71,19 @@ describe("cron module (KST)", () => {
     expect([...s.hour]).toEqual([8, 9, 10]);
     expect([...s.dayOfMonth]).toEqual([1, 15]);
     expect([...s.dayOfWeek]).toEqual([1, 2, 3, 4, 5]);
-    for (const bad of ["", "* * * *", "* * * * * *", "60 * * * *", "* 24 * * *", "* * 0 * *", "* * * 13 *", "*/0 * * * *", "a * * * *", "5-1 * * * *", "MON * * * *"]) {
+    for (const bad of [
+      "",
+      "* * * *",
+      "* * * * * *",
+      "60 * * * *",
+      "* 24 * * *",
+      "* * 0 * *",
+      "* * * 13 *",
+      "*/0 * * * *",
+      "a * * * *",
+      "5-1 * * * *",
+      "MON * * * *",
+    ]) {
       expect(cron.validateCron(bad).ok).toBe(false);
     }
     expect(cron.validateCron("0 7 * * 7").ok).toBe(true); // 7 = Sunday
@@ -75,7 +103,9 @@ describe("cron module (KST)", () => {
   test("month ends, leap day, dom/dow OR rule, impossible dates", () => {
     const dec31 = cron.nextFireTimes("0 0 31 * *", utc("2026-11-01T00:00:00Z"), 1)[0];
     expect(dec31.toISOString()).toBe("2026-12-30T15:00:00.000Z");
-    expect(cron.nextFireTimes("0 0 29 2 *", utc("2026-01-01T00:00:00Z"), 1)[0].toISOString()).toBe("2028-02-28T15:00:00.000Z");
+    expect(cron.nextFireTimes("0 0 29 2 *", utc("2026-01-01T00:00:00Z"), 1)[0].toISOString()).toBe(
+      "2028-02-28T15:00:00.000Z",
+    );
     // 1st of month OR Monday (both restricted -> union)
     const spec = cron.parseCron("0 9 1 * 1");
     expect(cron.cronMatches(spec, utc("2026-11-01T00:00:00Z"))).toBe(true); // Nov 1 09:00 KST (Sunday, day 1)
@@ -92,7 +122,12 @@ describe("cron module (KST)", () => {
 
 describe("secret scrubber", () => {
   test("redacts credential env values, URL key params, bearer tokens and URL passwords", () => {
-    const env = { DART_API_KEY: "dart-secret-123456", ECOS_API_KEY: "short", NOTIFY_SMTP_PASS: "smtp-pass-abcdef", NOTIFY_WEBHOOK_URL_OPS: "https://hooks.slack.com/services/T0/B0/XYZ123456" };
+    const env = {
+      DART_API_KEY: "dart-secret-123456",
+      ECOS_API_KEY: "short",
+      NOTIFY_SMTP_PASS: "smtp-pass-abcdef",
+      NOTIFY_WEBHOOK_URL_OPS: "https://hooks.slack.com/services/T0/B0/XYZ123456",
+    };
     const msg =
       "fetch https://opendart.fss.or.kr/api/x.json?crtfc_key=dart-secret-123456&corp=1 failed; " +
       "https://x/y?serviceKey=abc%2Fdef&OC=myid&page=1 Authorization: Bearer tok_1234567890abcdef " +
@@ -118,10 +153,15 @@ describe("secret scrubber", () => {
 
 describe("migration 0183", () => {
   const DIR = join(import.meta.dirname, "..", "..", "db", "migrations");
-  const files = readdirSync(DIR).filter((f) => f.endsWith(".sql")).sort();
+  const files = readdirSync(DIR)
+    .filter((f) => f.endsWith(".sql"))
+    .sort();
   const TARGET = files.find((f) => f.startsWith("0183_"))!;
-  const run = (d: Database, sql: string) => { for (const s of splitSqlStatements(sql)) d.run(s); };
-  const cols = (d: Database, t: string) => (d.query(`PRAGMA table_info(${t})`).all() as Array<{ name: string }>).map((c) => c.name);
+  const run = (d: Database, sql: string) => {
+    for (const s of splitSqlStatements(sql)) d.run(s);
+  };
+  const cols = (d: Database, t: string) =>
+    (d.query(`PRAGMA table_info(${t})`).all() as Array<{ name: string }>).map((c) => c.name);
 
   test("has the reversible header and rebuilds job_run without losing legacy rows", () => {
     const sql = readFileSync(join(DIR, TARGET), "utf-8");
@@ -129,25 +169,63 @@ describe("migration 0183", () => {
     expect(sql).toContain("ROLLBACK-SQL-BEGIN");
     const d = new Database(":memory:");
     d.run("PRAGMA foreign_keys = ON");
-    d.run("CREATE TABLE IF NOT EXISTS schema_migrations (id TEXT PRIMARY KEY, filename TEXT NOT NULL UNIQUE, applied_at TEXT NOT NULL)");
+    d.run(
+      "CREATE TABLE IF NOT EXISTS schema_migrations (id TEXT PRIMARY KEY, filename TEXT NOT NULL UNIQUE, applied_at TEXT NOT NULL)",
+    );
     for (const f of files) if (f < TARGET) run(d, readFileSync(join(DIR, f), "utf-8"));
-    d.run("INSERT INTO job_run (id, job_key, started_at, status, error) VALUES ('old1','watch:run','2026-10-01T00:00:00Z','failed','boom')");
-    d.run("INSERT INTO schedule_job (id, job_key, cron_expr, enabled, created_at) VALUES ('s1','k','* * * * *',1,'2026-10-01T00:00:00Z')");
+    d.run(
+      "INSERT INTO job_run (id, job_key, started_at, status, error) VALUES ('old1','watch:run','2026-10-01T00:00:00Z','failed','boom')",
+    );
+    d.run(
+      "INSERT INTO schedule_job (id, job_key, cron_expr, enabled, created_at) VALUES ('s1','k','* * * * *',1,'2026-10-01T00:00:00Z')",
+    );
     run(d, sql);
     const old = d.query("SELECT * FROM job_run WHERE id = 'old1'").get() as any;
     expect(old.error).toBe("boom");
     expect(old.trigger).toBeNull();
     expect(old.attempt).toBe(1);
-    expect(cols(d, "job_run")).toEqual(expect.arrayContaining(["trigger", "actor", "env", "rows_read", "rows_written", "rows_changed", "attempt", "detail_json"]));
-    expect(cols(d, "schedule_job")).toEqual(expect.arrayContaining(["display_name", "description", "timeout_sec", "max_retries", "updated_at", "updated_by", "last_fire_minute"]));
-    expect((d.query("SELECT timeout_sec, max_retries FROM schedule_job WHERE id = 's1'").get() as any)).toEqual({ timeout_sec: 600, max_retries: 0 });
+    expect(cols(d, "job_run")).toEqual(
+      expect.arrayContaining([
+        "trigger",
+        "actor",
+        "env",
+        "rows_read",
+        "rows_written",
+        "rows_changed",
+        "attempt",
+        "detail_json",
+      ]),
+    );
+    expect(cols(d, "schedule_job")).toEqual(
+      expect.arrayContaining([
+        "display_name",
+        "description",
+        "timeout_sec",
+        "max_retries",
+        "updated_at",
+        "updated_by",
+        "last_fire_minute",
+      ]),
+    );
+    expect(d.query("SELECT timeout_sec, max_retries FROM schedule_job WHERE id = 's1'").get() as any).toEqual({
+      timeout_sec: 600,
+      max_retries: 0,
+    });
     // status vocabulary and trigger CHECK
     d.run("INSERT INTO job_run (id, job_key, started_at, status) VALUES ('n1','k','t','skipped')");
     d.run("INSERT INTO job_run (id, job_key, started_at, status) VALUES ('n2','k','t','timeout')");
-    expect(() => d.run("INSERT INTO job_run (id, job_key, started_at, status) VALUES ('n3','k','t','bogus')")).toThrow();
-    expect(() => d.run(`INSERT INTO job_run (id, job_key, started_at, status, "trigger") VALUES ('n4','k','t','running','cron')`)).toThrow();
+    expect(() =>
+      d.run("INSERT INTO job_run (id, job_key, started_at, status) VALUES ('n3','k','t','bogus')"),
+    ).toThrow();
+    expect(() =>
+      d.run(`INSERT INTO job_run (id, job_key, started_at, status, "trigger") VALUES ('n4','k','t','running','cron')`),
+    ).toThrow();
     expect(() => d.run("INSERT INTO schedule_heartbeat (env, last_tick_at) VALUES ('stage','t')")).toThrow();
-    expect(() => d.run("INSERT INTO schedule_job_request (id, job_key, requested_by, requested_at, status) VALUES ('r','k','u','t','weird')")).toThrow();
+    expect(() =>
+      d.run(
+        "INSERT INTO schedule_job_request (id, job_key, requested_by, requested_at, status) VALUES ('r','k','u','t','weird')",
+      ),
+    ).toThrow();
   });
 });
 
@@ -167,8 +245,12 @@ describe("schedule-tick: due computation", () => {
     expect(s.dispatched.map((d) => d.jobKey)).toEqual(["t.every5"]);
     expect(spawned.map((x) => x.jobKey)).toEqual(["t.every5"]);
     expect(spawned[0].trigger).toBe("schedule");
-    expect((db.query("SELECT last_tick_at FROM schedule_heartbeat WHERE env = 'dev'").get() as any).last_tick_at).toBe("2026-10-29T10:05:20.000Z");
-    expect((db.query("SELECT last_fire_minute FROM schedule_job WHERE job_key = 't.every5'").get() as any).last_fire_minute).toBe("2026-10-29T10:05:00.000Z");
+    expect((db.query("SELECT last_tick_at FROM schedule_heartbeat WHERE env = 'dev'").get() as any).last_tick_at).toBe(
+      "2026-10-29T10:05:20.000Z",
+    );
+    expect(
+      (db.query("SELECT last_fire_minute FROM schedule_job WHERE job_key = 't.every5'").get() as any).last_fire_minute,
+    ).toBe("2026-10-29T10:05:00.000Z");
   });
 
   test("never double-fires within the same minute (two ticks, one dispatch)", () => {
@@ -177,7 +259,10 @@ describe("schedule-tick: due computation", () => {
     const b = tick("2026-10-29T10:10:40Z");
     expect(b.dispatched).toEqual([]);
     // the loser of the compare-and-set sees changes = 0
-    const stale = db.run("UPDATE schedule_job SET last_fire_minute = ? WHERE job_key = 't.every5' AND COALESCE(last_fire_minute,'') = COALESCE(?, '')", ["x", "2026-10-29T10:05:00.000Z"]);
+    const stale = db.run(
+      "UPDATE schedule_job SET last_fire_minute = ? WHERE job_key = 't.every5' AND COALESCE(last_fire_minute,'') = COALESCE(?, '')",
+      ["x", "2026-10-29T10:05:00.000Z"],
+    );
     expect(stale.changes).toBe(0);
   });
 
@@ -231,8 +316,14 @@ describe("environment guard", () => {
   test("schedule-tick.ts and run-job.ts exit 2 without CO_NEWBIZ_SCHEDULER_ENV (scratch DB, nothing written)", () => {
     const env = { ...process.env, CO_NEWBIZ_DB_PATH: join(TMP, "guard.sqlite") } as Record<string, string | undefined>;
     delete env.CO_NEWBIZ_SCHEDULER_ENV;
-    for (const [script, extra] of [["schedule-tick.ts", []], ["run-job.ts", ["--job", "watch.evaluate"]]] as const) {
-      const p = Bun.spawnSync([process.execPath, join(import.meta.dirname, "../../scripts/co-newbiz", script), ...extra], { env: env as any });
+    for (const [script, extra] of [
+      ["schedule-tick.ts", []],
+      ["run-job.ts", ["--job", "watch.evaluate"]],
+    ] as const) {
+      const p = Bun.spawnSync(
+        [process.execPath, join(import.meta.dirname, "../../scripts/co-newbiz", script), ...extra],
+        { env: env as any },
+      );
       expect(p.exitCode).toBe(2);
       expect(p.stderr.toString()).toContain("CO_NEWBIZ_SCHEDULER_ENV");
     }
@@ -254,28 +345,60 @@ describe("lock, runner, timeout, stale reclaim", () => {
   });
 
   test("runJob while another holder has the lease records nothing; a manual request is rejected_locked", async () => {
-    jobs.registerJobHandler({ key: "t.lock", displayName: "t", description: "t", defaultCron: "* * * * *", timeoutSec: 5, maxRetries: 0, catchup: { mode: "skip" }, run: () => ({ rowsRead: 1 }) });
+    jobs.registerJobHandler({
+      key: "t.lock",
+      displayName: "t",
+      description: "t",
+      defaultCron: "* * * * *",
+      timeoutSec: 5,
+      maxRetries: 0,
+      catchup: { mode: "skip" },
+      run: () => ({ rowsRead: 1 }),
+    });
     addJob("t.lock", "* * * * *");
     sched.acquireLock(db, "t.lock", "someone-else", new Date(), 600);
     const rid = sched.enqueueRequest(db, "t.lock", "u1", new Date());
     const r = await runJob(db, { jobKey: "t.lock", env: "dev", trigger: "manual", actor: "u1", requestId: rid });
     expect(r.outcome).toBe("locked");
     expect(runs("t.lock")).toEqual([]);
-    expect((db.query("SELECT status FROM schedule_job_request WHERE id = ?").get(rid) as any).status).toBe("rejected_locked");
+    expect((db.query("SELECT status FROM schedule_job_request WHERE id = ?").get(rid) as any).status).toBe(
+      "rejected_locked",
+    );
     sched.releaseLock(db, "t.lock", "someone-else");
   });
 
   test("success records complete job_run row (trigger, actor, env, counts, detail) and completes the request", async () => {
-    jobs.registerJobHandler({ key: "t.ok", displayName: "t", description: "t", defaultCron: "* * * * *", timeoutSec: 5, maxRetries: 0, catchup: { mode: "skip" }, run: () => ({ rowsRead: 7, rowsWritten: 3, rowsChanged: 2, detail: { src: "x" } }) });
+    jobs.registerJobHandler({
+      key: "t.ok",
+      displayName: "t",
+      description: "t",
+      defaultCron: "* * * * *",
+      timeoutSec: 5,
+      maxRetries: 0,
+      catchup: { mode: "skip" },
+      run: () => ({ rowsRead: 7, rowsWritten: 3, rowsChanged: 2, detail: { src: "x" } }),
+    });
     addJob("t.ok", "* * * * *", 0); // disabled: manual still allowed
     const rid = sched.enqueueRequest(db, "t.ok", "admin-1", new Date());
     const r = await runJob(db, { jobKey: "t.ok", env: "prod", trigger: "manual", actor: "admin-1", requestId: rid });
     expect(r.outcome).toBe("success");
     const row = runs("t.ok")[0];
-    expect(row).toMatchObject({ status: "success", trigger: "manual", actor: "admin-1", env: "prod", rows_read: 7, rows_written: 3, rows_changed: 2, attempt: 1 });
+    expect(row).toMatchObject({
+      status: "success",
+      trigger: "manual",
+      actor: "admin-1",
+      env: "prod",
+      rows_read: 7,
+      rows_written: 3,
+      rows_changed: 2,
+      attempt: 1,
+    });
     expect(JSON.parse(row.detail_json)).toEqual({ src: "x" });
     expect(row.finished_at).toBeTruthy();
-    expect(db.query("SELECT status, job_run_id FROM schedule_job_request WHERE id = ?").get(rid)).toEqual({ status: "done", job_run_id: row.id });
+    expect(db.query("SELECT status, job_run_id FROM schedule_job_request WHERE id = ?").get(rid)).toEqual({
+      status: "done",
+      job_run_id: row.id,
+    });
     expect(db.query("SELECT 1 FROM schedule_job_lock WHERE job_key = 't.ok'").get()).toBeNull();
   });
 
@@ -289,7 +412,18 @@ describe("lock, runner, timeout, stale reclaim", () => {
 
   test("handler error is scrubbed and truncated; the lock is released", async () => {
     process.env.DART_API_KEY = ["dart", "key-for-test-9999"].join("-");
-    jobs.registerJobHandler({ key: "t.fail", displayName: "t", description: "t", defaultCron: "* * * * *", timeoutSec: 5, maxRetries: 0, catchup: { mode: "skip" }, run: () => { throw new Error("GET https://x/api?crtfc_key=dart-key-for-test-9999 -> 500"); } });
+    jobs.registerJobHandler({
+      key: "t.fail",
+      displayName: "t",
+      description: "t",
+      defaultCron: "* * * * *",
+      timeoutSec: 5,
+      maxRetries: 0,
+      catchup: { mode: "skip" },
+      run: () => {
+        throw new Error("GET https://x/api?crtfc_key=dart-key-for-test-9999 -> 500");
+      },
+    });
     addJob("t.fail", "* * * * *");
     const r = await runJob(db, { jobKey: "t.fail", env: "dev", trigger: "schedule" });
     delete process.env.DART_API_KEY;
@@ -303,9 +437,28 @@ describe("lock, runner, timeout, stale reclaim", () => {
 
   test("timeout ends the run as 'timeout', does not retry, and exits 124 without releasing the lock", async () => {
     const exits: number[] = [];
-    jobs.registerJobHandler({ key: "t.slow", displayName: "t", description: "t", defaultCron: "* * * * *", timeoutSec: 5, maxRetries: 2, catchup: { mode: "skip" }, run: (ctx) => new Promise((res) => ctx.signal.addEventListener("abort", () => res({}))).then(() => new Promise(() => {})) as any });
+    jobs.registerJobHandler({
+      key: "t.slow",
+      displayName: "t",
+      description: "t",
+      defaultCron: "* * * * *",
+      timeoutSec: 5,
+      maxRetries: 2,
+      catchup: { mode: "skip" },
+      run: (ctx) =>
+        new Promise((res) => ctx.signal.addEventListener("abort", () => res({}))).then(
+          () => new Promise(() => {}),
+        ) as any,
+    });
     addJob("t.slow", "* * * * *", 1, { retries: 2 });
-    const r = await runJob(db, { jobKey: "t.slow", env: "dev", trigger: "schedule", timeoutMsOverride: 40, retryDelayMs: 0, exit: (c) => void exits.push(c) });
+    const r = await runJob(db, {
+      jobKey: "t.slow",
+      env: "dev",
+      trigger: "schedule",
+      timeoutMsOverride: 40,
+      retryDelayMs: 0,
+      exit: (c) => void exits.push(c),
+    });
     expect(r.outcome).toBe("timeout");
     expect(exits).toEqual([124]); // M1: the process exits; the lock is NOT released (lease expiry frees it)
     expect(db.query("SELECT 1 FROM schedule_job_lock WHERE job_key = 't.slow'").get()).toBeTruthy();
@@ -316,25 +469,76 @@ describe("lock, runner, timeout, stale reclaim", () => {
 
   test("RetryableJobError retries up to max_retries, one job_run row per attempt", async () => {
     let calls = 0;
-    jobs.registerJobHandler({ key: "t.retry", displayName: "t", description: "t", defaultCron: "* * * * *", timeoutSec: 5, maxRetries: 1, catchup: { mode: "skip" }, run: () => { calls++; if (calls < 3) throw new RetryableJobError("429"); return { rowsRead: 1 }; } });
+    jobs.registerJobHandler({
+      key: "t.retry",
+      displayName: "t",
+      description: "t",
+      defaultCron: "* * * * *",
+      timeoutSec: 5,
+      maxRetries: 1,
+      catchup: { mode: "skip" },
+      run: () => {
+        calls++;
+        if (calls < 3) throw new RetryableJobError("429");
+        return { rowsRead: 1 };
+      },
+    });
     addJob("t.retry", "* * * * *", 1, { retries: 1 });
     const r = await runJob(db, { jobKey: "t.retry", env: "dev", trigger: "schedule", retryDelayMs: 0 });
     expect(r.outcome).toBe("failed"); // 1 retry allowed -> 2 attempts, both retryable errors
-    expect(runs("t.retry").map((x) => [x.attempt, x.status])).toEqual([[1, "failed"], [2, "failed"]]);
+    expect(runs("t.retry").map((x) => [x.attempt, x.status])).toEqual([
+      [1, "failed"],
+      [2, "failed"],
+    ]);
     let calls2 = 0;
-    jobs.registerJobHandler({ key: "t.retry2", displayName: "t", description: "t", defaultCron: "* * * * *", timeoutSec: 5, maxRetries: 2, catchup: { mode: "skip" }, run: () => { calls2++; if (calls2 < 3) throw new RetryableJobError("5xx"); return {}; } });
+    jobs.registerJobHandler({
+      key: "t.retry2",
+      displayName: "t",
+      description: "t",
+      defaultCron: "* * * * *",
+      timeoutSec: 5,
+      maxRetries: 2,
+      catchup: { mode: "skip" },
+      run: () => {
+        calls2++;
+        if (calls2 < 3) throw new RetryableJobError("5xx");
+        return {};
+      },
+    });
     addJob("t.retry2", "* * * * *", 1, { retries: 2 });
     const r2 = await runJob(db, { jobKey: "t.retry2", env: "dev", trigger: "schedule", retryDelayMs: 0 });
     expect(r2.outcome).toBe("success");
     expect(runs("t.retry2").map((x) => x.status)).toEqual(["failed", "failed", "success"]);
     // a non-retryable error is never retried
-    jobs.registerJobHandler({ key: "t.noretry", displayName: "t", description: "t", defaultCron: "* * * * *", timeoutSec: 5, maxRetries: 3, catchup: { mode: "skip" }, run: () => { throw new Error("400 bad request"); } });
+    jobs.registerJobHandler({
+      key: "t.noretry",
+      displayName: "t",
+      description: "t",
+      defaultCron: "* * * * *",
+      timeoutSec: 5,
+      maxRetries: 3,
+      catchup: { mode: "skip" },
+      run: () => {
+        throw new Error("400 bad request");
+      },
+    });
     addJob("t.noretry", "* * * * *", 1, { retries: 3 });
-    expect((await runJob(db, { jobKey: "t.noretry", env: "dev", trigger: "schedule", retryDelayMs: 0 })).attempts).toBe(1);
+    expect((await runJob(db, { jobKey: "t.noretry", env: "dev", trigger: "schedule", retryDelayMs: 0 })).attempts).toBe(
+      1,
+    );
   });
 
   test("a handler-reported skip ends as 'skipped' with the reason (e.g. credential_missing)", async () => {
-    jobs.registerJobHandler({ key: "t.skip", displayName: "t", description: "t", defaultCron: "* * * * *", timeoutSec: 5, maxRetries: 0, catchup: { mode: "skip" }, run: () => ({ skipped: "credential_missing" }) });
+    jobs.registerJobHandler({
+      key: "t.skip",
+      displayName: "t",
+      description: "t",
+      defaultCron: "* * * * *",
+      timeoutSec: 5,
+      maxRetries: 0,
+      catchup: { mode: "skip" },
+      run: () => ({ skipped: "credential_missing" }),
+    });
     addJob("t.skip", "* * * * *");
     const r = await runJob(db, { jobKey: "t.skip", env: "dev", trigger: "schedule" });
     expect(r.outcome).toBe("skipped");
@@ -351,20 +555,32 @@ describe("lock, runner, timeout, stale reclaim", () => {
     addJob("t.stale", "* * * * *", 1, { timeout: 60 });
     // lease = 60 + 300 s; started 10 minutes ago -> stale. started 2 minutes ago -> still within lease.
     const now = utc("2026-10-29T13:00:00Z");
-    db.run("INSERT INTO job_run (id, job_key, started_at, status, env, attempt) VALUES ('stale1','t.stale','2026-10-29T12:50:00.000Z','running','dev',1)");
-    db.run("INSERT INTO job_run (id, job_key, started_at, status, env, attempt) VALUES ('fresh1','t.stale','2026-10-29T12:58:00.000Z','running','dev',1)");
+    db.run(
+      "INSERT INTO job_run (id, job_key, started_at, status, env, attempt) VALUES ('stale1','t.stale','2026-10-29T12:50:00.000Z','running','dev',1)",
+    );
+    db.run(
+      "INSERT INTO job_run (id, job_key, started_at, status, env, attempt) VALUES ('fresh1','t.stale','2026-10-29T12:58:00.000Z','running','dev',1)",
+    );
     sched.acquireLock(db, "t.stale", "dead", utc("2026-10-29T12:50:00Z"), 360);
     const r = sched.sweepStaleRuns(db, now);
     expect(r.reclaimed).toBe(1);
     expect(r.locksCleared).toBeGreaterThanOrEqual(1);
-    expect(db.query("SELECT status, error FROM job_run WHERE id = 'stale1'").get()).toEqual({ status: "timeout", error: "timeout_or_crash" });
+    expect(db.query("SELECT status, error FROM job_run WHERE id = 'stale1'").get()).toEqual({
+      status: "timeout",
+      error: "timeout_or_crash",
+    });
     expect((db.query("SELECT status FROM job_run WHERE id = 'fresh1'").get() as any).status).toBe("running");
   });
 
   test("consecutiveFailures counts the trailing failed/timeout streak", () => {
     db.run("DELETE FROM job_run WHERE job_key = 't.cf'");
     for (const [i, s] of ["success", "failed", "timeout", "failed"].entries())
-      db.run("INSERT INTO job_run (id, job_key, started_at, finished_at, status) VALUES (?, 't.cf', ?, ?, ?)", [`cf${i}`, `2026-10-29T0${i}:00:00Z`, `2026-10-29T0${i}:01:00Z`, s]);
+      db.run("INSERT INTO job_run (id, job_key, started_at, finished_at, status) VALUES (?, 't.cf', ?, ?, ?)", [
+        `cf${i}`,
+        `2026-10-29T0${i}:00:00Z`,
+        `2026-10-29T0${i}:01:00Z`,
+        s,
+      ]);
     expect(sched.consecutiveFailures(db, "t.cf")).toBe(3);
   });
 });
@@ -376,11 +592,26 @@ describe("handlers", () => {
     );
     addJob("gate_integrity.shadow_report", "0 8 * * 1", 1, {});
     const reportDir = join(TMP, "reports");
-    const mk = () => runJob(db, { jobKey: "gate_integrity.shadow_report", env: "dev", trigger: "manual", actor: "op", reportDir, clock: () => utc("2026-10-29T02:00:00Z") });
+    const mk = () =>
+      runJob(db, {
+        jobKey: "gate_integrity.shadow_report",
+        env: "dev",
+        trigger: "manual",
+        actor: "op",
+        reportDir,
+        clock: () => utc("2026-10-29T02:00:00Z"),
+      });
     const r = await mk();
     expect(r.outcome).toBe("success");
     const row = runs("gate_integrity.shadow_report")[0];
-    expect(row).toMatchObject({ status: "success", rows_read: 1, rows_written: 1, rows_changed: 0, env: "dev", trigger: "manual" });
+    expect(row).toMatchObject({
+      status: "success",
+      rows_read: 1,
+      rows_written: 1,
+      rows_changed: 0,
+      env: "dev",
+      trigger: "manual",
+    });
     const file = join(reportDir, "2026-W44.json");
     expect(isoWeekLabel(utc("2026-10-29T02:00:00Z"))).toBe("2026-W44");
     expect(JSON.parse(readFileSync(file, "utf-8")).totals.would_block).toBe(1);
@@ -391,11 +622,25 @@ describe("handlers", () => {
 
   test("watch.evaluate: runs the cycle on the scratch DB and records counts", async () => {
     // one watched project with no live anchors: changed = false, nothing fires, watermark advances
-    db.run("INSERT INTO md_project (id, project_no, created_at, current_stage_gate, origin, track, status) VALUES ('wp1','WP-1','2026-10-01T00:00:00Z','fs','internal','greenfield','open')");
-    const cols = (db.query("PRAGMA table_info(watch)").all() as Array<{ name: string; notnull: number; dflt_value: unknown }>);
+    db.run(
+      "INSERT INTO md_project (id, project_no, created_at, current_stage_gate, origin, track, status) VALUES ('wp1','WP-1','2026-10-01T00:00:00Z','fs','internal','greenfield','open')",
+    );
+    const cols = db.query("PRAGMA table_info(watch)").all() as Array<{
+      name: string;
+      notnull: number;
+      dflt_value: unknown;
+    }>;
     const fields = cols.filter((c) => c.notnull && c.dflt_value === null).map((c) => c.name);
-    const vals: Record<string, string> = { id: "w1", project_id: "wp1", user_id: "u1", created_at: "2026-10-01T00:00:00Z" };
-    db.run(`INSERT INTO watch (${fields.join(",")}) VALUES (${fields.map(() => "?").join(",")})`, fields.map((f) => vals[f] ?? "x"));
+    const vals: Record<string, string> = {
+      id: "w1",
+      project_id: "wp1",
+      user_id: "u1",
+      created_at: "2026-10-01T00:00:00Z",
+    };
+    db.run(
+      `INSERT INTO watch (${fields.join(",")}) VALUES (${fields.map(() => "?").join(",")})`,
+      fields.map((f) => vals[f] ?? "x"),
+    );
     addJob("watch.evaluate", "*/30 * * * *", 1, {});
     const r = await runJob(db, { jobKey: "watch.evaluate", env: "dev", trigger: "manual", actor: "op" });
     expect(r.outcome).toBe("success");
@@ -411,14 +656,20 @@ describe("handlers", () => {
 describe("seed", () => {
   test("creates disabled default rows for the P1 handlers and never overwrites an existing row", () => {
     const d = new Database(":memory:");
-    d.run("CREATE TABLE schedule_job (id TEXT PRIMARY KEY, job_key TEXT UNIQUE, cron_expr TEXT, enabled INTEGER DEFAULT 1, created_at TEXT, display_name TEXT, description TEXT, timeout_sec INTEGER, max_retries INTEGER, updated_at TEXT, updated_by TEXT, last_fire_minute TEXT)");
-    d.run("INSERT INTO schedule_job (id, job_key, cron_expr, enabled, created_at) VALUES ('x','watch.evaluate','5 5 * * *',1,'t')");
+    d.run(
+      "CREATE TABLE schedule_job (id TEXT PRIMARY KEY, job_key TEXT UNIQUE, cron_expr TEXT, enabled INTEGER DEFAULT 1, created_at TEXT, display_name TEXT, description TEXT, timeout_sec INTEGER, max_retries INTEGER, updated_at TEXT, updated_by TEXT, last_fire_minute TEXT)",
+    );
+    d.run(
+      "INSERT INTO schedule_job (id, job_key, cron_expr, enabled, created_at) VALUES ('x','watch.evaluate','5 5 * * *',1,'t')",
+    );
     const first = seedScheduleJobs(d, utc("2026-10-29T00:00:00Z"));
     expect(first.existing).toContain("watch.evaluate");
     expect(first.inserted).toContain("gate_integrity.shadow_report");
     const w = d.query("SELECT cron_expr, enabled FROM schedule_job WHERE job_key = 'watch.evaluate'").get() as any;
     expect(w).toEqual({ cron_expr: "5 5 * * *", enabled: 1 });
-    const g = d.query("SELECT cron_expr, enabled FROM schedule_job WHERE job_key = 'gate_integrity.shadow_report'").get() as any;
+    const g = d
+      .query("SELECT cron_expr, enabled FROM schedule_job WHERE job_key = 'gate_integrity.shadow_report'")
+      .get() as any;
     expect(g).toEqual({ cron_expr: "0 8 * * 1", enabled: 0 });
     expect(seedScheduleJobs(d, utc("2026-10-29T00:00:00Z")).inserted).toEqual([]);
     const empty = new Database(":memory:");
@@ -439,9 +690,24 @@ describe("P1 review fixes", () => {
 
   test("H2: run-job's own hard backstop records a timeout and exits non-zero", async () => {
     const exits: number[] = [];
-    jobs.registerJobHandler({ key: "t.hang", displayName: "t", description: "t", defaultCron: "* * * * *", timeoutSec: 600, maxRetries: 0, catchup: { mode: "skip" }, run: () => new Promise(() => {}) });
+    jobs.registerJobHandler({
+      key: "t.hang",
+      displayName: "t",
+      description: "t",
+      defaultCron: "* * * * *",
+      timeoutSec: 600,
+      maxRetries: 0,
+      catchup: { mode: "skip" },
+      run: () => new Promise(() => {}),
+    });
     addJob("t.hang", "* * * * *");
-    const p = runJob(db, { jobKey: "t.hang", env: "dev", trigger: "schedule", backstopMsOverride: 40, exit: (c) => void exits.push(c) });
+    const p = runJob(db, {
+      jobKey: "t.hang",
+      env: "dev",
+      trigger: "schedule",
+      backstopMsOverride: 40,
+      exit: (c) => void exits.push(c),
+    });
     await new Promise((r) => setTimeout(r, 120));
     expect(exits).toEqual([125]);
     const row = runs("t.hang")[0];
@@ -464,7 +730,18 @@ describe("P1 review fixes", () => {
 
   test("M3: failure streaks count distinct runs; retried attempts are marked and skipped", async () => {
     db.run("DELETE FROM job_run WHERE job_key = 't.streak'");
-    jobs.registerJobHandler({ key: "t.streak", displayName: "t", description: "t", defaultCron: "* * * * *", timeoutSec: 5, maxRetries: 2, catchup: { mode: "skip" }, run: () => { throw new RetryableJobError("429"); } });
+    jobs.registerJobHandler({
+      key: "t.streak",
+      displayName: "t",
+      description: "t",
+      defaultCron: "* * * * *",
+      timeoutSec: 5,
+      maxRetries: 2,
+      catchup: { mode: "skip" },
+      run: () => {
+        throw new RetryableJobError("429");
+      },
+    });
     addJob("t.streak", "* * * * *", 1, { retries: 2 });
     await runJob(db, { jobKey: "t.streak", env: "dev", trigger: "schedule", retryDelayMs: 0 });
     const rows = runs("t.streak");
@@ -486,24 +763,59 @@ describe("P1 review fixes", () => {
   });
 
   test("M5/M6: generic secret names are scrubbed without importing scripts/", () => {
-    const env = { MY_SERVICE_TOKEN: "tok-abcdef-1", OTHER_PASSWORD: "pw-abcdef-2", X_SECRET: "sec-abcdef-3", FOO_PASS: "pass-abcdef-4", DATABASE_URL: "postgres://u:p@h/db_abcdef", SESSION_SECRET: "sess-abcdef-5", PLAIN: "visible-value" };
-    const out = scrubSecrets("a tok-abcdef-1 b pw-abcdef-2 c sec-abcdef-3 d pass-abcdef-4 e postgres://u:p@h/db_abcdef f sess-abcdef-5 g visible-value", { env });
-    for (const v of ["tok-abcdef-1", "pw-abcdef-2", "sec-abcdef-3", "pass-abcdef-4", "db_abcdef", "sess-abcdef-5"]) expect(out).not.toContain(v);
+    const env = {
+      MY_SERVICE_TOKEN: "tok-abcdef-1",
+      OTHER_PASSWORD: testPassword("abcdef-2"),
+      X_SECRET: "sec-abcdef-3",
+      FOO_PASS: "pass-abcdef-4",
+      DATABASE_URL: "postgres://u:p@h/db_abcdef",
+      SESSION_SECRET: "sess-abcdef-5",
+      PLAIN: "visible-value",
+    };
+    const out = scrubSecrets(
+      "a tok-abcdef-1 b pw-abcdef-2 c sec-abcdef-3 d pass-abcdef-4 e postgres://u:p@h/db_abcdef f sess-abcdef-5 g visible-value",
+      { env },
+    );
+    for (const v of [
+      "tok-abcdef-1",
+      testPassword("abcdef-2"),
+      "sec-abcdef-3",
+      "pass-abcdef-4",
+      "db_abcdef",
+      "sess-abcdef-5",
+    ])
+      expect(out).not.toContain(v);
     expect(out).toContain("visible-value");
-    expect(readFileSync(join(import.meta.dirname, "../../db/lib/secret-scrubber.ts"), "utf-8")).not.toMatch(/from\s+["'][^"']*scripts\//);
+    expect(readFileSync(join(import.meta.dirname, "../../db/lib/secret-scrubber.ts"), "utf-8")).not.toMatch(
+      /from\s+["'][^"']*scripts\//,
+    );
   });
 
   test("M5: the run-job CLI scrubs secrets from its stdout/stderr", () => {
-    const p = Bun.spawnSync([process.execPath, join(import.meta.dirname, "../../scripts/co-newbiz/run-job.ts"), "--job", "no.such.job"], {
-      env: { ...process.env, CO_NEWBIZ_SCHEDULER_ENV: "dev", CO_NEWBIZ_DB_PATH: join(TMP, "cli.sqlite"), DART_API_KEY: "cli-leak-secret-0001" } as any,
-    });
+    const p = Bun.spawnSync(
+      [process.execPath, join(import.meta.dirname, "../../scripts/co-newbiz/run-job.ts"), "--job", "no.such.job"],
+      {
+        env: {
+          ...process.env,
+          CO_NEWBIZ_SCHEDULER_ENV: "dev",
+          CO_NEWBIZ_DB_PATH: join(TMP, "cli.sqlite"),
+          DART_API_KEY: "cli-leak-secret-0001",
+        } as any,
+      },
+    );
     const out = p.stdout.toString() + p.stderr.toString();
     expect(out).not.toContain("cli-leak-secret-0001");
   });
 
   test("L1: a spawn that throws after the CAS leaves a skipped job_run with reason spawn_failed", () => {
     addJob("t.spawnfail", "* * * * *");
-    const s = runTick(db, { env: "dev", now: utc("2026-10-29T15:00:10Z"), spawn: () => { throw new Error("EAGAIN https://x?apiKey=abcdefghij"); } });
+    const s = runTick(db, {
+      env: "dev",
+      now: utc("2026-10-29T15:00:10Z"),
+      spawn: () => {
+        throw new Error("EAGAIN https://x?apiKey=abcdefghij");
+      },
+    });
     expect(s.dispatched.some((d) => d.jobKey === "t.spawnfail")).toBe(true);
     const row = runs("t.spawnfail")[0];
     expect(row.status).toBe("skipped");
@@ -513,7 +825,9 @@ describe("P1 review fixes", () => {
 
   test("L4: the sweep only touches scheduler-owned rows (env IS NOT NULL)", () => {
     addJob("watch:run", "* * * * *", 0);
-    db.run("INSERT INTO job_run (id, job_key, started_at, status) VALUES ('legacy-run','watch:run','2020-01-01T00:00:00.000Z','running')");
+    db.run(
+      "INSERT INTO job_run (id, job_key, started_at, status) VALUES ('legacy-run','watch:run','2020-01-01T00:00:00.000Z','running')",
+    );
     sched.sweepStaleRuns(db, utc("2026-10-29T16:00:00Z"));
     expect((db.query("SELECT status FROM job_run WHERE id = 'legacy-run'").get() as any).status).toBe("running");
   });
@@ -526,10 +840,22 @@ describe("P1 review fixes", () => {
     expect(validateRequest(db, id, "t.fail")).toContain("not 't.fail'");
     expect(validateRequest(db, "01HZZZZZZZZZZZZZZZZZZZZZZZ", "t.ok")).toContain("not found");
     expect(validateRequest(db, "x'; DROP", "t.ok")).toContain("invalid --request");
-    await expect(runJob(db, { jobKey: "t.fail", env: "dev", trigger: "manual", actor: "u", requestId: id })).rejects.toThrow(/not 't.fail'/);
-    const p = Bun.spawnSync([process.execPath, join(import.meta.dirname, "../../scripts/co-newbiz/run-job.ts"), "--job", "t.ok", "--request", "bad"], {
-      env: { ...process.env, CO_NEWBIZ_SCHEDULER_ENV: "dev", CO_NEWBIZ_DB_PATH: join(TMP, "cli2.sqlite") } as any,
-    });
+    await expect(
+      runJob(db, { jobKey: "t.fail", env: "dev", trigger: "manual", actor: "u", requestId: id }),
+    ).rejects.toThrow(/not 't.fail'/);
+    const p = Bun.spawnSync(
+      [
+        process.execPath,
+        join(import.meta.dirname, "../../scripts/co-newbiz/run-job.ts"),
+        "--job",
+        "t.ok",
+        "--request",
+        "bad",
+      ],
+      {
+        env: { ...process.env, CO_NEWBIZ_SCHEDULER_ENV: "dev", CO_NEWBIZ_DB_PATH: join(TMP, "cli2.sqlite") } as any,
+      },
+    );
     expect(p.exitCode).toBe(2);
   });
 });

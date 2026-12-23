@@ -6,6 +6,7 @@
  * No DART, LLM or web call leaves the process. Financial-only runs (`categories: "financial"`) need no LLM at all.
  */
 import { mkdtempSync, rmSync } from "node:fs";
+import { testPassword } from "../../helpers/test-password.ts";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -37,14 +38,14 @@ export async function createHarness(tag: string) {
     [ANALYST, "analyst"],
     [VIEWER, "viewer"],
   ] as const) {
-    await createUser(db, { userId: id, role, password: `pw-${id}-12345`, createdBy: "test", now: NOW });
+    await createUser(db, { userId: id, role, password: testPassword(`${id}-12345`), createdBy: "test", now: NOW });
     approveUser(db, { userId: id, approvedBy: "test", now: NOW });
   }
   db.run("UPDATE app_user SET must_change_password = 0");
   const login = async (userId: string): Promise<string> => {
     const res = await nextRequest("/api/auth/login", {
       method: "POST",
-      body: JSON.stringify({ userId, password: `pw-${userId}-12345` }),
+      body: JSON.stringify({ userId, password: testPassword(`${userId}-12345`) }),
     });
     return (res.headers.getSetCookie()[0] ?? "").split(";")[0];
   };

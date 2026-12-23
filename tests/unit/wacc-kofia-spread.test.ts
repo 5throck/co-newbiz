@@ -11,6 +11,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
@@ -41,7 +42,7 @@ const { collectKofiaGradeYields } = await import("../../app/web-next/lib/kofia-c
 const { KOFIA_PAGE_URL } = await import("../../db/lib/kofia-grade-yield.ts");
 
 const NOW = new Date().toISOString();
-const PW = "pw-kf-analyst-12345";
+const PW = testPassword("kf-analyst-12345");
 const USER = "kf-analyst";
 const B = 1e9;
 let cookie = "";

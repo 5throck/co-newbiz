@@ -19,6 +19,7 @@
 
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 
 const TEST_DB_PATH = testDataPath("test-business-targets.sqlite");
@@ -140,12 +141,18 @@ function adoptedCase(): NonNullable<Parameters<typeof evaluateTargets>[2]> {
 
 describe("business-target standards (ADR-0114)", () => {
   beforeAll(async () => {
-    await createUser(db, { userId: ADMIN, role: "admin", password: "pw-admin-12345", createdBy: "test", now: NOW });
+    await createUser(db, {
+      userId: ADMIN,
+      role: "admin",
+      password: testPassword("admin-12345"),
+      createdBy: "test",
+      now: NOW,
+    });
     approveUser(db, { userId: ADMIN, approvedBy: "test", now: NOW });
     await createUser(db, {
       userId: ANALYST,
       role: "analyst",
-      password: "pw-analyst-12345",
+      password: testPassword("analyst-12345"),
       createdBy: "test",
       now: NOW,
     });
@@ -153,7 +160,7 @@ describe("business-target standards (ADR-0114)", () => {
     await createUser(db, {
       userId: OUTSIDER,
       role: "analyst",
-      password: "pw-outsider-12345",
+      password: testPassword("outsider-12345"),
       createdBy: "test",
       now: NOW,
     });
@@ -161,16 +168,16 @@ describe("business-target standards (ADR-0114)", () => {
     await createUser(db, {
       userId: "viewer1",
       role: "viewer",
-      password: "pw-viewer-12345",
+      password: testPassword("viewer-12345"),
       createdBy: "test",
       now: NOW,
     });
     approveUser(db, { userId: "viewer1", approvedBy: "test", now: NOW });
     db.run("UPDATE app_user SET must_change_password = 0");
-    adminCookie = await loginCookie(ADMIN, "pw-admin-12345");
-    analystCookie = await loginCookie(ANALYST, "pw-analyst-12345");
-    outsiderCookie = await loginCookie(OUTSIDER, "pw-outsider-12345");
-    viewerCookie = await loginCookie("viewer1", "pw-viewer-12345");
+    adminCookie = await loginCookie(ADMIN, testPassword("admin-12345"));
+    analystCookie = await loginCookie(ANALYST, testPassword("analyst-12345"));
+    outsiderCookie = await loginCookie(OUTSIDER, testPassword("outsider-12345"));
+    viewerCookie = await loginCookie("viewer1", testPassword("viewer-12345"));
 
     db.run("INSERT INTO company_group (id, name, created_by, created_at) VALUES (?,?,?,?)", [
       G1,

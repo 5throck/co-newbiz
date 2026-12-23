@@ -319,13 +319,15 @@ bun scripts/co-newbiz/scheduler-install.ts --job port-probe --dry-run   # previe
 bun scripts/co-newbiz/scheduler-install.ts --job port-probe             # install
 ```
 
-これは `~/Library/LaunchAgents/org.bizknights.co-newbiz.prod.portprobe.plist` (`StartInterval 300`、`RunAtLoad true` — 前のセッションから残った死んだ公開はロード時に通知されます、`ProcessType Background`) を書き出し、`~/Library/Logs/co-newbiz/` の下にログファイルを作成します。アンインストール: `bun scripts/co-newbiz/scheduler-install.ts --job port-probe --uninstall`。
+この節のラベル接頭辞は `local` です。接頭辞は `CO_NEWBIZ_LABEL_PREFIX` から取得します。未設定の場合、インストーラーはホストに導入済みのエージェントの接頭辞を引き継ぎ、新しいホストでのみ `local` を使います。以下のコマンドの `local` は自分の接頭辞に置き換えてください。
+
+これは `~/Library/LaunchAgents/local.co-newbiz.prod.portprobe.plist` (`StartInterval 300`、`RunAtLoad true` — 前のセッションから残った死んだ公開はロード時に通知されます、`ProcessType Background`) を書き出し、`~/Library/Logs/co-newbiz/` の下にログファイルを作成します。アンインストール: `bun scripts/co-newbiz/scheduler-install.ts --job port-probe --uninstall`。
 
 **確認**:
 
 ```bash
 launchctl list | grep portprobe                                            # label + PID (or "-" between fires) + last exit code
-launchctl print gui/$UID/org.bizknights.co-newbiz.prod.portprobe           # state = waiting, run interval = 300000 milliseconds
+launchctl print gui/$UID/local.co-newbiz.prod.portprobe           # state = waiting, run interval = 300000 milliseconds
 bun scripts/co-newbiz/prod-port-probe.ts                                   # manual run; expect {"outcome":"OK",...} and exit 0
 ```
 
@@ -390,7 +392,7 @@ grep -rE '16\.5\.1|19\.3\.1|19\.3\.0-canary' app/web-next/.next/static app/web-n
 
 ## 9. スケジューラ (分刻みティック)
 
-定期ジョブはホスト OS スケジューラから環境ごとに 1 つの launchd エントリ (`org.bizknights.co-newbiz.<env>.tick`、ADR-0189) で発火します。開発ティックは開発 DB に対して `schedule-tick.ts` をホストプロセスとして実行します。本番ティックは `docker exec -e CO_NEWBIZ_SCHEDULER_ENV=prod ...` 経由で **`co-newbiz-web` コンテナ内**で実行します — したがって本番ティックにはコンテナが起動している必要があり、インストーラーが環境フラグ自体を注入します (コンテナの環境設定は不要)。インストール、確認 (ハートビート)、seed、アンインストール、トラブルシューティング: `docs/runbooks/scheduler.md`。§7 は変わらず適用されます: コンテナの差し替えがホストスケジューラ登録を乱してはなりません。
+定期ジョブはホスト OS スケジューラから環境ごとに 1 つの launchd エントリ (`local.co-newbiz.<env>.tick`、ADR-0189) で発火します。開発ティックは開発 DB に対して `schedule-tick.ts` をホストプロセスとして実行します。本番ティックは `docker exec -e CO_NEWBIZ_SCHEDULER_ENV=prod ...` 経由で **`co-newbiz-web` コンテナ内**で実行します — したがって本番ティックにはコンテナが起動している必要があり、インストーラーが環境フラグ自体を注入します (コンテナの環境設定は不要)。インストール、確認 (ハートビート)、seed、アンインストール、トラブルシューティング: `docs/runbooks/scheduler.md`。§7 は変わらず適用されます: コンテナの差し替えがホストスケジューラ登録を乱してはなりません。
 
 ## 10. 関連
 

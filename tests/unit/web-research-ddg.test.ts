@@ -16,7 +16,7 @@ import { loadRootEnvPipelineKeys } from "../../app/web-next/lib/root-env.ts";
 const DDG_FIXTURE = `
 <div class="result results_links">
   <h2 class="result__title">
-    <a rel="nofollow" class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fexample.com%2Fma%3Fid%3D1&amp;rut=abc">로보티즈 <b>지분 인수</b> 관련 기사</a>
+    <a rel="nofollow" class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fexample.com%2Fma%3Fid%3D1&amp;rut=abc">가상모션 <b>지분 인수</b> 관련 기사</a>
   </h2>
   <a class="result__snippet" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fexample.com%2Fma%3Fid%3D1">매도자가 존재하며 &amp;규제 이슈는 없음</a>
 </div>
@@ -73,7 +73,7 @@ describe("parseDdgResults", () => {
     const out = parseDdgResults(DDG_FIXTURE, 10);
     expect(out.length).toBe(2); // 내부 광고(/internal-ad)는 https 필터로 제외
     expect(out[0].url).toBe("https://example.com/ma?id=1");
-    expect(out[0].title).toBe("로보티즈 지분 인수 관련 기사");
+    expect(out[0].title).toBe("가상모션 지분 인수 관련 기사");
     expect(out[0].snippet).toContain("매도자가 존재하며");
     expect(out[1].url).toBe("https://news.example.kr/direct-article");
   });
@@ -96,7 +96,7 @@ describe("provider chain (tavily → ddg)", () => {
       return new Response("not found", { status: 404 });
     }) as typeof fetch;
 
-    const r = await researchSourcesDetailed(["로보티즈 지분 인수 가능성"], 10);
+    const r = await researchSourcesDetailed(["가상모션 지분 인수 가능성"], 10);
     expect(r.quotaExceeded).toBe(true); // 폴백해도 쿼터 초과 사실은 보존
     expect(r.sources.length).toBeGreaterThanOrEqual(2);
     expect(r.sources[0].url).toBe("https://example.com/ma?id=1");

@@ -21,6 +21,7 @@
 
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 
 const TEST_DB_PATH = testDataPath("test-dd-target-axis.sqlite");
@@ -99,9 +100,9 @@ const count = (sql: string, ...args: Array<string | null>) => (db.query(sql).get
 
 beforeAll(async () => {
   for (const [id, role, pw] of [
-    [ANALYST, "analyst", "pw-dt-analyst-12"],
-    [VIEWER, "viewer", "pw-dt-viewer-123"],
-    [OUTSIDER, "analyst", "pw-dt-outsider-1"],
+    [ANALYST, "analyst", testPassword("dt-analyst-12")],
+    [VIEWER, "viewer", testPassword("dt-viewer-123")],
+    [OUTSIDER, "analyst", testPassword("dt-outsider-1")],
   ] as const) {
     await createUser(db, { userId: id, role, password: pw, createdBy: "test", now: NOW });
     approveUser(db, { userId: id, approvedBy: "test", now: NOW });
@@ -110,16 +111,16 @@ beforeAll(async () => {
   await createUser(db, {
     userId: agentKey,
     role: "analyst",
-    password: "pw-dt-agent-1234",
+    password: testPassword("dt-agent-1234"),
     createdBy: "test",
     now: NOW,
   });
   approveUser(db, { userId: agentKey, approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0");
-  analystCookie = await loginCookie(ANALYST, "pw-dt-analyst-12");
-  viewerCookie = await loginCookie(VIEWER, "pw-dt-viewer-123");
-  outsiderCookie = await loginCookie(OUTSIDER, "pw-dt-outsider-1");
-  agentCookie = await loginCookie(agentKey, "pw-dt-agent-1234");
+  analystCookie = await loginCookie(ANALYST, testPassword("dt-analyst-12"));
+  viewerCookie = await loginCookie(VIEWER, testPassword("dt-viewer-123"));
+  outsiderCookie = await loginCookie(OUTSIDER, testPassword("dt-outsider-1"));
+  agentCookie = await loginCookie(agentKey, testPassword("dt-agent-1234"));
   bearer = issueApiToken(db, { userId: ANALYST, label: "agent", scopes: ["read", "write"], now: NOW }).token;
 
   oppId = ulid();

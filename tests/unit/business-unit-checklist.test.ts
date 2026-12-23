@@ -6,6 +6,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { load as parseYaml } from "js-yaml";
@@ -184,7 +185,7 @@ describe("IC standing risk", () => {
     await createUser(db, {
       userId: "bu_analyst",
       role: "analyst",
-      password: "pw-bu-analyst-1",
+      password: testPassword("bu-analyst-1"),
       createdBy: "test",
       now: NOW,
     });
@@ -192,7 +193,7 @@ describe("IC standing risk", () => {
     db.run("UPDATE app_user SET must_change_password = 0");
     const login = await nextRequest("/api/auth/login", {
       method: "POST",
-      body: JSON.stringify({ userId: "bu_analyst", password: "pw-bu-analyst-1" }),
+      body: JSON.stringify({ userId: "bu_analyst", password: testPassword("bu-analyst-1") }),
     });
     const cookie = (login.headers.getSetCookie()[0] ?? "").split(";")[0];
     const read = async (mode: string) => {

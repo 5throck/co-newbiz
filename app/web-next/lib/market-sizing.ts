@@ -5,7 +5,7 @@
 // data) and the /market report UI (which renders any matrix with the same
 // rich charts). The historical hydraulic-breaker research matrix is not a
 // code constant — it is persisted as a regular analysis version
-// (scripts/co-newbiz/backfill-hyd-brk-report.ts, ADR-0112).
+// (ADR-0112).
 
 import { hasGroundedEqualShare, type PriorRegionCode, type RegionPrior } from "./region-prior.ts";
 import type { MarketGeography } from "./market-pinning.ts";
@@ -1581,7 +1581,7 @@ export const REGISTRY = {
   keyPrefix: "hb.",
   expectedRows: { baseline: 18, cagr: 54, total: 72 },
   ttlDays: 365,
-  referenceImplementation: "scripts/co-newbiz/register-hydraulic-breaker-assumptions.ts",
+  referenceImplementation: "skills/systematic-market-sizing",
 };
 
 export const AXES = [

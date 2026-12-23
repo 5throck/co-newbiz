@@ -8,6 +8,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, describe, beforeAll } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
@@ -452,12 +453,18 @@ describe("route: POST /api/greenfield/[oppId] round trip (temp DB)", () => {
   const get = () => nextRequest(`/api/greenfield/${oppId}`, { headers: { cookie } });
 
   beforeAll(async () => {
-    await createUser(db, { userId: LEAD, role: "analyst", password: `pw-${LEAD}-12345`, createdBy: "test", now: NOW });
+    await createUser(db, {
+      userId: LEAD,
+      role: "analyst",
+      password: testPassword(`${LEAD}-12345`),
+      createdBy: "test",
+      now: NOW,
+    });
     approveUser(db, { userId: LEAD, approvedBy: "test", now: NOW });
     db.run("UPDATE app_user SET must_change_password = 0");
     const res = await nextRequest("/api/auth/login", {
       method: "POST",
-      body: json({ userId: LEAD, password: `pw-${LEAD}-12345` }),
+      body: json({ userId: LEAD, password: testPassword(`${LEAD}-12345`) }),
     });
     cookie = (res.headers.getSetCookie()[0] ?? "").split(";")[0];
     oppId = ulid();

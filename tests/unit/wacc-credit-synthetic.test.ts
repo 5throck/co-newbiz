@@ -7,6 +7,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 
 const TEST_DB_PATH = testDataPath("test-wacc-credit-synthetic.sqlite");
@@ -33,7 +34,7 @@ const { seoulToday } = await import("../../db/lib/iso-date.ts");
 const NOW = new Date().toISOString();
 const TODAY = seoulToday(new Date());
 const ago = (months: number) => addMonthsIso(TODAY, -months);
-const PW = "pw-sy-analyst-12345";
+const PW = testPassword("sy-analyst-12345");
 const USER = "sy-analyst";
 let cookie = "";
 let unitId = "";

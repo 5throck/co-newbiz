@@ -13,6 +13,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
@@ -41,7 +42,7 @@ async function loginCookie(userId: string, password: string): Promise<string> {
   return (res.headers.getSetCookie()[0] ?? "").split(";")[0];
 }
 
-const PASSWORDS: Record<string, string> = { ana: "pw-ana-1234567", vic: "pw-vic-1234567" };
+const PASSWORDS: Record<string, string> = { ana: testPassword("ana-1234567"), vic: testPassword("vic-1234567") };
 let analystCookie: string;
 let viewerCookie: string;
 let industryA: string;

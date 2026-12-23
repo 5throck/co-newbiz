@@ -1,6 +1,7 @@
 // Repository-layer data_access_log.ip propagation follow-ups (design 2026-12-22-audit-followups-design §1).
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 
 import { clearTrustedEdge, declareTrustedEdge, edgeHeaders } from "./helpers/edge-identity.ts";
@@ -165,7 +166,7 @@ beforeAll(async () => {
     [R, "analyst"],
     [ADMIN, "admin"],
   ] as const) {
-    await createUser(db, { userId: id, role, password: "pw-ip-followups-123", createdBy: "boot", now: NOW });
+    await createUser(db, { userId: id, role, password: testPassword("ip-followups-123"), createdBy: "boot", now: NOW });
     await approveUser(db, { userId: id, approvedBy: "boot", now: NOW });
     db.run("UPDATE app_user SET must_change_password = 0 WHERE user_id = ?", [id]);
     sessions[id] = issueSession(db, { userId: id, now: new Date().toISOString() }).token;

@@ -2,6 +2,7 @@
 // 2026-12-21-auth-audit-findings-remediation-design §4.1, finding #7).
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 
 import { clearTrustedEdge, declareTrustedEdge, edgeHeaders } from "./helpers/edge-identity.ts";
@@ -46,7 +47,7 @@ beforeAll(async () => {
     await createUser(db, {
       userId,
       role: "viewer",
-      password: "pw-login-origin-123",
+      password: testPassword("login-origin-123"),
       createdBy: "boot",
       now: NOW,
     });
@@ -85,7 +86,7 @@ describe("POST /api/auth/login audit origin", () => {
 
     const okRes = await postLogin(
       "lao-active",
-      "pw-login-origin-123",
+      testPassword("login-origin-123"),
       edgeHeaders({
         "cf-connecting-ip": "203.0.113.11",
         "user-agent": "LoginOriginTest/2.0",
@@ -130,7 +131,7 @@ describe("POST /api/auth/login audit origin", () => {
   test("disabled and pending responses keep their 403 shape and audit account_disabled/account_pending", async () => {
     const disabled = await postLogin(
       "lao-disabled",
-      "pw-login-origin-123",
+      testPassword("login-origin-123"),
       edgeHeaders({
         "cf-connecting-ip": "203.0.113.21",
       }),
@@ -142,7 +143,7 @@ describe("POST /api/auth/login audit origin", () => {
 
     const pending = await postLogin(
       "lao-pending",
-      "pw-login-origin-123",
+      testPassword("login-origin-123"),
       edgeHeaders({
         "cf-connecting-ip": "203.0.113.22",
       }),

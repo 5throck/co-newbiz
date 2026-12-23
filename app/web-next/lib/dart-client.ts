@@ -522,7 +522,7 @@ export function checkSummation(items: Array<{ name: string; value: number }>): b
 
 /** Latest-year single-company full financial statements (reprt_code 11011).
  *  v1.3.0 (P2-6 재설계): 윈도우 단위 폴백을 연도 단위 폴백으로 바꾼다 — 일부 연도만
- *  연결(CFS)이 비어 있는 회사(예: (주)수산아이앤티, FY2024부터 개별만 제출)가 CFS
+ *  연결(CFS)이 비어 있는 회사(예: (주)가상아이앤티, FY2024부터 개별만 제출)가 CFS
  *  성공 하나로 BFS 조회를 영영 건너뛰어 최신 연도가 통째로 누락되던 결함의 수정.
  *  각 연도마다 CFS를 먼저 조회하고, 그 연도가 미스(status != 000 또는 000인데
  *  WANTED_ACCOUNTS 필터 결과 0건)일 때 같은 연도에 한해 BFS를 다시 시도한다.

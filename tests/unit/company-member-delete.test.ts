@@ -1,4 +1,5 @@
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { existsSync, rmSync } from "node:fs";
 
@@ -33,13 +34,13 @@ beforeAll(async () => {
   await createUser(db, {
     userId: "member-del",
     role: "analyst",
-    password: "pw-member-12345",
+    password: testPassword("member-12345"),
     createdBy: "test",
     now: NOW,
   });
   approveUser(db, { userId: "member-del", approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0");
-  cookie = await loginCookie("member-del", "pw-member-12345");
+  cookie = await loginCookie("member-del", testPassword("member-12345"));
 
   groupId = ulid();
   db.run("INSERT INTO company_group (id, name, created_by, created_at) VALUES (?,?,?,?)", [

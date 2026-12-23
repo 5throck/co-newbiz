@@ -5,6 +5,7 @@
 // judgement_confirmations sidecar (persisted, sanitized, echoed in history).
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 import { readFileSync } from "node:fs";
 import { ulid } from "../../db/lib/ulid.ts";
@@ -46,13 +47,13 @@ beforeAll(async () => {
   await createUser(db, {
     userId: "score-eval",
     role: "analyst",
-    password: "pw-score-eval-12345",
+    password: testPassword("score-eval-12345"),
     createdBy: "test",
     now: NOW,
   });
   approveUser(db, { userId: "score-eval", approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0");
-  cookie = await loginCookie("score-eval", "pw-score-eval-12345");
+  cookie = await loginCookie("score-eval", testPassword("score-eval-12345"));
 
   oppId = ulid();
   db.run("INSERT INTO opportunity (id, name, status, created_by, created_at) VALUES (?,?,?,?,?)", [

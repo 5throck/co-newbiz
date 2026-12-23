@@ -13,22 +13,22 @@ describe("checkPublicOrigin", () => {
     expect(checkPublicOrigin(prod("   "))).toHaveLength(1);
   });
   test("valid origin passes", () => {
-    expect(checkPublicOrigin(prod("https://newbiz.bizknights.org"))).toEqual([]);
+    expect(checkPublicOrigin(prod("https://newbiz.example.org"))).toEqual([]);
     expect(checkPublicOrigin(prod("http://localhost:7749"))).toEqual([]);
   });
   test("trailing slash is ok", () => {
-    expect(checkPublicOrigin(prod("https://newbiz.bizknights.org/"))).toEqual([]);
+    expect(checkPublicOrigin(prod("https://newbiz.example.org/"))).toEqual([]);
   });
   test("missing scheme warns and echoes only the value", () => {
-    const w = checkPublicOrigin(prod("newbiz.bizknights.org"));
+    const w = checkPublicOrigin(prod("newbiz.example.org"));
     expect(w).toHaveLength(1);
-    expect(w[0]).toContain("newbiz.bizknights.org");
+    expect(w[0]).toContain("newbiz.example.org");
   });
   test("path warns", () => {
-    expect(checkPublicOrigin(prod("https://newbiz.bizknights.org/app"))).toHaveLength(1);
+    expect(checkPublicOrigin(prod("https://newbiz.example.org/app"))).toHaveLength(1);
   });
   test("non-http scheme warns", () => {
-    expect(checkPublicOrigin(prod("ftp://newbiz.bizknights.org"))).toHaveLength(1);
+    expect(checkPublicOrigin(prod("ftp://newbiz.example.org"))).toHaveLength(1);
   });
   test("non-production never warns", () => {
     expect(checkPublicOrigin({ NODE_ENV: "development" })).toEqual([]);

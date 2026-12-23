@@ -7,6 +7,7 @@
  * real Route Handler through nextRequest() on a scratch SQLite.
  */
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -63,17 +64,17 @@ beforeAll(async () => {
     ],
   );
   for (const [userId, role, password] of [
-    ["pc-admin", "admin", "pw-pc-admin-123"],
-    ["pc-analyst", "analyst", "pw-pc-analyst-1"],
-    ["pc-viewer", "viewer", "pw-pc-viewer-1"],
+    ["pc-admin", "admin", testPassword("pc-admin-123")],
+    ["pc-analyst", "analyst", testPassword("pc-analyst-1")],
+    ["pc-viewer", "viewer", testPassword("pc-viewer-1")],
   ] as const) {
     await createUser(db, { userId, role, password, createdBy: "test", now: NOW });
     approveUser(db, { userId, approvedBy: "test", now: NOW });
   }
   db.run("UPDATE app_user SET must_change_password = 0 WHERE user_id IN ('pc-admin','pc-analyst','pc-viewer')");
-  adminCookie = await loginCookie("pc-admin", "pw-pc-admin-123");
-  analystCookie = await loginCookie("pc-analyst", "pw-pc-analyst-1");
-  viewerCookie = await loginCookie("pc-viewer", "pw-pc-viewer-1");
+  adminCookie = await loginCookie("pc-admin", testPassword("pc-admin-123"));
+  analystCookie = await loginCookie("pc-analyst", testPassword("pc-analyst-1"));
+  viewerCookie = await loginCookie("pc-viewer", testPassword("pc-viewer-1"));
 });
 
 afterAll(() => {
