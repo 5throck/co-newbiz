@@ -6,6 +6,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 import { resetDb, getDb, type getDb as GetDb } from "../../db/client.ts";
 import { runMigrations } from "../../db/migrate.ts";
@@ -68,9 +69,21 @@ beforeAll(async () => {
 
   const ANALYST = "bf-llm-analyst";
   const VIEWER = "bf-llm-viewer";
-  await createUser(db, { userId: ANALYST, role: "analyst", password: "pw-analyst-12345", createdBy: "test", now: NOW });
+  await createUser(db, {
+    userId: ANALYST,
+    role: "analyst",
+    password: testPassword("analyst-12345"),
+    createdBy: "test",
+    now: NOW,
+  });
   approveUser(db, { userId: ANALYST, approvedBy: "test", now: NOW });
-  await createUser(db, { userId: VIEWER, role: "viewer", password: "pw-viewer-12345", createdBy: "test", now: NOW });
+  await createUser(db, {
+    userId: VIEWER,
+    role: "viewer",
+    password: testPassword("viewer-12345"),
+    createdBy: "test",
+    now: NOW,
+  });
   approveUser(db, { userId: VIEWER, approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0");
 
@@ -78,8 +91,8 @@ beforeAll(async () => {
     const res = await req("/api/auth/login", { method: "POST", body: JSON.stringify({ userId, password }) });
     return (res.headers.getSetCookie()[0] ?? "").split(";")[0];
   };
-  analystCookie = await login(ANALYST, "pw-analyst-12345");
-  viewerCookie = await login(VIEWER, "pw-viewer-12345");
+  analystCookie = await login(ANALYST, testPassword("analyst-12345"));
+  viewerCookie = await login(VIEWER, testPassword("viewer-12345"));
 
   oppId = ulid();
   db.run(

@@ -1,5 +1,5 @@
 // Sketch JSON v2 schema — the business-model-canvas + ERRC integrated sketch
-// (docs/designs workflow: 목업 bms-v2.html 확정안). Stored in
+// (design confirmed through the docs/designs workflow). Stored in
 // opportunity.sketch_json as `{ schema: 2, ... }`; legacy rows (no schema
 // field, the v1 six-field shape) are rendered by the caller's text fallback.
 //

@@ -22,6 +22,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 
 const TEST_DB_PATH = testDataPath("test-business-case-round-archival.sqlite");
@@ -129,7 +130,7 @@ beforeAll(async () => {
   await createUser(db, {
     userId: ACTOR,
     role: "analyst",
-    password: "pw-round-archival-1",
+    password: testPassword("round-archival-1"),
     createdBy: "test",
     now: NOW,
   });
@@ -279,7 +280,7 @@ describe("FIX 2 - irr bracket widening", () => {
     expect(r).not.toBeNull();
     expect(r! > 1e3).toBe(true);
     // Bisection recomputation: NPV at the returned rate must be ~0.
-    const npv = (rate: number) => flows.reduce((a, cf, i) => a + cf / Math.pow(1 + rate, i), 0);
+    const npv = (rate: number) => flows.reduce((a, cf, i) => a + cf / (1 + rate) ** i, 0);
     expect(Math.abs(npv(r!))).toBeLessThan(1e-6);
     // Deterministic: the same flows always give the same IRR.
     expect(irr(flows)).toBe(r);

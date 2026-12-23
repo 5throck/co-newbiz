@@ -2,6 +2,7 @@
 // (ADR-0230 / design 2026-12-16-llm-output-locale §4.1, §5, §8, §12 row 11).
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 
 const TEST_DB_PATH = testDataPath("test-agent-chains-route.sqlite");
@@ -40,13 +41,13 @@ beforeAll(async () => {
   await createUser(db, {
     userId: "chain-analyst",
     role: "analyst",
-    password: "pw-chain-123456",
+    password: testPassword("chain-123456"),
     createdBy: "test",
     now: NOW,
   });
   approveUser(db, { userId: "chain-analyst", approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0");
-  cookie = await login("chain-analyst", "pw-chain-123456");
+  cookie = await login("chain-analyst", testPassword("chain-123456"));
   opportunityId = ulid();
   db.run("INSERT INTO opportunity (id, name, market_scope, status, created_by, created_at) VALUES (?,?,?,?,?,?)", [
     opportunityId,

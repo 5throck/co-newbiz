@@ -3,6 +3,7 @@
 // side-effect free, request validation/auth/idempotency/audit/rate limit.
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { describe, expect, test, beforeAll, afterAll } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
@@ -120,7 +121,7 @@ beforeAll(async () => {
   await createUser(db, {
     userId: "loc-api-analyst",
     role: "analyst",
-    password: "pw-loc-api-analyst-123",
+    password: testPassword("loc-api-analyst-123"),
     createdBy: "test",
     now: NOW,
   });
@@ -128,14 +129,14 @@ beforeAll(async () => {
   await createUser(db, {
     userId: "loc-api-viewer",
     role: "viewer",
-    password: "pw-loc-api-viewer-123",
+    password: testPassword("loc-api-viewer-123"),
     createdBy: "test",
     now: NOW,
   });
   approveUser(db, { userId: "loc-api-viewer", approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0");
-  analystCookie = await login("loc-api-analyst", "pw-loc-api-analyst-123");
-  viewerCookie = await login("loc-api-viewer", "pw-loc-api-viewer-123");
+  analystCookie = await login("loc-api-analyst", testPassword("loc-api-analyst-123"));
+  viewerCookie = await login("loc-api-viewer", testPassword("loc-api-viewer-123"));
   resetLocalizationRequestRateLimits();
 });
 

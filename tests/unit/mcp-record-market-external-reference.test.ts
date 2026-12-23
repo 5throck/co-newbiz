@@ -12,6 +12,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
@@ -68,7 +69,7 @@ beforeAll(async () => {
     ["ana", "analyst"],
     ["vic", "viewer"],
   ] as const) {
-    await createUser(db, { userId, role, password: `pw-${userId}-1234567`, createdBy: "test", now: NOW });
+    await createUser(db, { userId, role, password: testPassword(`${userId}-1234567`), createdBy: "test", now: NOW });
     approveUser(db, { userId, approvedBy: "test", now: NOW });
   }
   db.run("UPDATE app_user SET must_change_password = 0");
@@ -167,7 +168,7 @@ describe("record_market_external_reference over the in-process port", () => {
   test("a REST cookie session records the same reference with via=ui in the audit target", async () => {
     const login = await nextRequest("/api/auth/login", {
       method: "POST",
-      body: JSON.stringify({ userId: "ana", password: "pw-ana-1234567" }),
+      body: JSON.stringify({ userId: "ana", password: testPassword("ana-1234567") }),
     });
     const cookie = (login.headers.getSetCookie()[0] ?? "").split(";")[0];
     const res = await nextRequest(`/api/market-overview/industry/${INDUSTRY}/external-reference`, {

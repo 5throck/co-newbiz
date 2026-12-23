@@ -7,6 +7,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
@@ -118,17 +119,17 @@ function insertFact(opts: {
 
 beforeAll(async () => {
   for (const [userId, role, password] of [
-    ["api-analyst", "analyst", "pw-api-analyst-123"],
-    ["api-viewer", "viewer", "pw-api-viewer-123"],
-    ["api-admin", "admin", "pw-api-admin-123"],
+    ["api-analyst", "analyst", testPassword("api-analyst-123")],
+    ["api-viewer", "viewer", testPassword("api-viewer-123")],
+    ["api-admin", "admin", testPassword("api-admin-123")],
   ] as const) {
     await createUser(db, { userId, role, password, createdBy: "test", now: NOW });
     approveUser(db, { userId, approvedBy: "test", now: NOW });
   }
   db.run("UPDATE app_user SET must_change_password = 0");
-  analystCookie = await loginCookie("api-analyst", "pw-api-analyst-123");
-  viewerCookie = await loginCookie("api-viewer", "pw-api-viewer-123");
-  adminCookie = await loginCookie("api-admin", "pw-api-admin-123");
+  analystCookie = await loginCookie("api-analyst", testPassword("api-analyst-123"));
+  viewerCookie = await loginCookie("api-viewer", testPassword("api-viewer-123"));
+  adminCookie = await loginCookie("api-admin", testPassword("api-admin-123"));
 });
 
 afterAll(() => {
@@ -269,7 +270,7 @@ describe("resolve / candidates / choose + idempotency + audit", () => {
   test("deterministic CIK resolution, candidates/choose, Idempotency-Key replay + conflict", async () => {
     seedCompany("api_c_idem");
     const body = { source_code: "sec_edgar", hints: { country_iso: "US", cik: "320193" } };
-    const key = "resolve-key-1234567890";
+    const key = "resolve-key-aaaaaaaaaa";
     const first = await req("/api/companies/api_c_idem/financial-sources/resolve", {
       method: "POST",
       cookie: analystCookie,
@@ -384,7 +385,7 @@ describe("fetch / failures + audit + 429 + pagination", () => {
         extraction: null,
       };
     });
-    const key = "fetch-key-1234567890";
+    const key = "fetch-key-aaaaaaaaaa";
     const res = await req("/api/companies/api_c_fetch/financial-sources/fetch", {
       method: "POST",
       cookie: analystCookie,

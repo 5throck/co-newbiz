@@ -12,6 +12,7 @@
 
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 import { resetDb, getDb, type getDb as GetDb } from "../../db/client.ts";
 import { runMigrations } from "../../db/migrate.ts";
@@ -523,7 +524,7 @@ describe("POST /api/opportunities/[id]/promote — role boundary", () => {
     await createAccount(db, {
       userId: "viewer-promoter",
       role: "viewer",
-      password: "pw-viewer-12345",
+      password: testPassword("viewer-12345"),
       createdBy: "test",
       now: NOW,
     });
@@ -531,7 +532,7 @@ describe("POST /api/opportunities/[id]/promote — role boundary", () => {
     db.run("UPDATE app_user SET must_change_password = 0");
     const login = await nextRequest("/api/auth/login", {
       method: "POST",
-      body: JSON.stringify({ userId: "viewer-promoter", password: "pw-viewer-12345" }),
+      body: JSON.stringify({ userId: "viewer-promoter", password: testPassword("viewer-12345") }),
     });
     expect(login.status).toBe(200);
     const cookie = (login.headers.getSetCookie()[0] ?? "").split(";")[0];

@@ -10,6 +10,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 
 const TEST_DB_PATH = testDataPath("test-s8-excluded-target-handling.sqlite");
@@ -32,7 +33,7 @@ resetDb();
 runMigrations(TEST_DB_PATH);
 const db = getDb(TEST_DB_PATH);
 const USER = "ex-analyst";
-const ANALYST_PW = "pw-ex-analyst-12345";
+const ANALYST_PW = testPassword("ex-analyst-12345");
 const NOW = "2026-11-24T00:00:00Z";
 let cookie = "";
 let clock = 0;

@@ -3,6 +3,7 @@
 // time (ADR-0230 §4.2, design 2026-12-16-llm-output-locale §4.2).
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { describe, expect, test, beforeAll, afterAll } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
@@ -82,13 +83,13 @@ beforeAll(async () => {
   await createUser(db, {
     userId: "s1-locale",
     role: "analyst",
-    password: "pw-s1-locale-12345",
+    password: testPassword("s1-locale-12345"),
     createdBy: "test",
     now: NOW,
   });
   approveUser(db, { userId: "s1-locale", approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0");
-  cookie = await login("s1-locale", "pw-s1-locale-12345");
+  cookie = await login("s1-locale", testPassword("s1-locale-12345"));
 });
 
 afterAll(async () => {

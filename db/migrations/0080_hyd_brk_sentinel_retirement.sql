@@ -2,9 +2,8 @@
 -- back to 'HYD-BRK'; only rows literally holding the sentinel are touched.)
 -- Retires the HYD-BRK freeze sentinel (ADR-0112): 유압브레이커's ksic_code
 -- becomes the real KSIC 29241 (건설 및 채광용 기계장비 제조업 — verified via
--- DART-registered induty codes of Soosan-group breaker affiliates). The
--- report itself is persisted as a regular market_sizing_version by
--- scripts/co-newbiz/backfill-hyd-brk-report.ts. Guarded: if another row
+-- DART-registered induty codes of breaker manufacturers). The
+-- report itself is persisted as a regular market_sizing_version. Guarded: if another row
 -- already owns 29241 the sentinel row falls back to NULL (미지정) instead of
 -- violating the unique index.
 

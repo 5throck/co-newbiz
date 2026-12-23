@@ -3,6 +3,7 @@
 // validation 400, update/delete effects and audit rows.
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 
 const TEST_DB_PATH = testDataPath("test-debt-edit-delete.sqlite");
@@ -66,7 +67,7 @@ beforeAll(async () => {
     await createUser(db, {
       userId,
       role: (role === "outsider" ? "analyst" : role) as "analyst",
-      password: "pw-debt-ed-1234",
+      password: testPassword("debt-ed-1234"),
       createdBy: "test",
       now: NOW,
     });
@@ -76,7 +77,7 @@ beforeAll(async () => {
   for (const [role, userId] of Object.entries(USERS)) {
     const res = await nextRequest("/api/auth/login", {
       method: "POST",
-      body: JSON.stringify({ userId, password: "pw-debt-ed-1234" }),
+      body: JSON.stringify({ userId, password: testPassword("debt-ed-1234") }),
     });
     cookies[role] = (res.headers.getSetCookie()[0] ?? "").split(";")[0];
   }

@@ -14,6 +14,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { Database } from "bun:sqlite";
 import { existsSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -127,21 +128,21 @@ function seedCase(id: string, scenario: string, opts: { npv?: number; irr?: numb
 
 beforeAll(async () => {
   for (const [id, role, pw] of [
-    [ANALYST, "analyst", "pw-analyst-12345"],
-    [VIEWER, "viewer", "pw-viewer-12345"],
-    [OUTSIDER, "analyst", "pw-outsider-12345"],
-    [ADMIN, "admin", "pw-admin-12345"],
-    [AGENT, "analyst", "pw-agent-1234567"],
+    [ANALYST, "analyst", testPassword("analyst-12345")],
+    [VIEWER, "viewer", testPassword("viewer-12345")],
+    [OUTSIDER, "analyst", testPassword("outsider-12345")],
+    [ADMIN, "admin", testPassword("admin-12345")],
+    [AGENT, "analyst", testPassword("agent-1234567")],
   ] as const) {
     await createUser(db, { userId: id, role, password: pw, createdBy: "test", now: NOW });
     approveUser(db, { userId: id, approvedBy: "test", now: NOW });
   }
   db.run("UPDATE app_user SET must_change_password = 0");
-  analystCookie = await loginCookie(ANALYST, "pw-analyst-12345");
-  viewerCookie = await loginCookie(VIEWER, "pw-viewer-12345");
-  outsiderCookie = await loginCookie(OUTSIDER, "pw-outsider-12345");
-  adminCookie = await loginCookie(ADMIN, "pw-admin-12345");
-  agentCookie = await loginCookie(AGENT, "pw-agent-1234567");
+  analystCookie = await loginCookie(ANALYST, testPassword("analyst-12345"));
+  viewerCookie = await loginCookie(VIEWER, testPassword("viewer-12345"));
+  outsiderCookie = await loginCookie(OUTSIDER, testPassword("outsider-12345"));
+  adminCookie = await loginCookie(ADMIN, testPassword("admin-12345"));
+  agentCookie = await loginCookie(AGENT, testPassword("agent-1234567"));
   bearer = issueApiToken(db, { userId: ANALYST, label: "agent", scopes: ["read", "write"], now: NOW }).token;
 
   projectId = seedProject("목표 테스트 기회", ANALYST);

@@ -7,6 +7,7 @@
 // badge + regenerate action).
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
@@ -49,7 +50,7 @@ beforeAll(async () => {
   await createUser(db, {
     userId: "loc-analyst",
     role: "analyst",
-    password: "pw-loc-analyst-12345",
+    password: testPassword("loc-analyst-12345"),
     createdBy: "test",
     now: NOW,
   });
@@ -57,7 +58,7 @@ beforeAll(async () => {
   db.run("UPDATE app_user SET must_change_password = 0");
   const res = await nextRequest("/api/auth/login", {
     method: "POST",
-    body: JSON.stringify({ userId: "loc-analyst", password: "pw-loc-analyst-12345" }),
+    body: JSON.stringify({ userId: "loc-analyst", password: testPassword("loc-analyst-12345") }),
   });
   cookie = (res.headers.getSetCookie()[0] ?? "").split(";")[0];
 });

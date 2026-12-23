@@ -81,7 +81,7 @@ describe("collectEnvDrift (design 2026-11-13-env-single-source §3.4A)", () => {
     // state since the §10 amendment. Root-only SSOT keys must never be flagged.
     const report = collectEnvDrift(
       `${[
-        "CO_NEWBIZ_PUBLIC_ORIGIN=https://newbiz.bizknights.org",
+        "CO_NEWBIZ_PUBLIC_ORIGIN=https://newbiz.example.org",
         "CO_NEWBIZ_OAUTH_REDIRECT_HOST_ALLOWLIST=chatgpt.com,claude.ai",
         "CO_NEWBIZ_AUDIT_IP_HMAC_KEY=deadbeef",
         "CO_NEWBIZ_TRUST_PROXY_HEADERS=cloudflare",

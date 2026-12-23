@@ -36,3 +36,11 @@ not change and must need no new setting.
 
 `docker compose config` before and after differs only by the `CO_NEWBIZ_IMAGE_SOURCE` build argument, which
 carries the same image label value as before. Unit tests, type check and audit.
+
+## Follow-up (2026-12-24): label prefix and leftover deployment names
+
+Decision 2 kept the organization label prefix in code. The export does not rewrite text, so the prefix is now
+a setting: `CO_NEWBIZ_LABEL_PREFIX`, else the prefix of the installed LaunchAgents of the same instance slug,
+else `local`. The running host needs no new setting and keeps its labels. An install that would register a job
+already present under another prefix is refused. The same change replaces the remaining real host and company
+names in shipped files, builds test passwords at run time and repoints references to one-off scripts.

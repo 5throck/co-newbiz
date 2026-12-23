@@ -1,9 +1,10 @@
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { existsSync, rmSync } from "node:fs";
 
 // Business-model sketch v2 — the canvas + ERRC integrated shape
-// (docs/designs workflow, mockup bms-v2.html 확정안). The generation route
+// (docs/designs workflow). The generation route
 // stores schema:2 sketches, normalizing LLM output (string items, unknown
 // actions) and falling back to a deterministic v2 skeleton when the LLM is
 // unavailable or its output is unparseable — 400 sketch_parse_failed is gone.
@@ -42,7 +43,7 @@ beforeAll(async () => {
   await createUser(db, {
     userId: "sketch-a",
     role: "analyst",
-    password: "pw-sketch-a-12345",
+    password: testPassword("sketch-a-12345"),
     createdBy: "test",
     now: NOW,
   });
@@ -50,13 +51,13 @@ beforeAll(async () => {
   await createUser(db, {
     userId: "sketch-view",
     role: "viewer",
-    password: "pw-sketch-view-12345",
+    password: testPassword("sketch-view-12345"),
     createdBy: "test",
     now: NOW,
   });
   approveUser(db, { userId: "sketch-view", approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0");
-  cookie = await loginCookie("sketch-a", "pw-sketch-a-12345");
+  cookie = await loginCookie("sketch-a", testPassword("sketch-a-12345"));
 
   oppId = ulid();
   db.run("INSERT INTO opportunity (id, name, status, created_by, created_at) VALUES (?,?,?,?,?)", [

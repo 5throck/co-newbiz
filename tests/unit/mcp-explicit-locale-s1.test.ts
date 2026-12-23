@@ -4,6 +4,7 @@
 // output_locale = 'en'; omitting it keeps the stored profile preference ('ko').
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
@@ -127,7 +128,7 @@ beforeAll(async () => {
   await createUser(db, {
     userId: USER,
     role: "analyst",
-    password: "pw-mcp-locale-12345",
+    password: testPassword("mcp-locale-12345"),
     createdBy: "test",
     now: NOW,
   });

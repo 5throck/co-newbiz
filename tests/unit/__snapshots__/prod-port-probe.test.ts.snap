@@ -6,7 +6,7 @@ exports[`portprobe plist template and rendering rendered plist: label, host-proc
 <plist version="1.0">
 <dict>
 	<key>Label</key>
-	<string>org.bizknights.co-newbiz.prod.portprobe</string>
+	<string>com.example.co-newbiz.prod.portprobe</string>
 	<key>ProgramArguments</key>
 	<array>
 		<string><BUN_BIN>/bun</string>

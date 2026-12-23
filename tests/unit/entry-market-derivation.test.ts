@@ -11,6 +11,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe, mock } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { Database } from "bun:sqlite";
 import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -217,16 +218,22 @@ beforeAll(async () => {
   await createUser(db, {
     userId: ANALYST,
     role: "analyst",
-    password: "pw-entry-market-1",
+    password: testPassword("entry-market-1"),
     createdBy: "test",
     now: NOW,
   });
   approveUser(db, { userId: ANALYST, approvedBy: "test", now: NOW });
-  await createUser(db, { userId: VIEWER, role: "viewer", password: "pw-entry-viewer-1", createdBy: "test", now: NOW });
+  await createUser(db, {
+    userId: VIEWER,
+    role: "viewer",
+    password: testPassword("entry-viewer-1"),
+    createdBy: "test",
+    now: NOW,
+  });
   approveUser(db, { userId: VIEWER, approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0");
-  cookie = await login(ANALYST, "pw-entry-market-1");
-  viewerCookie = await login(VIEWER, "pw-entry-viewer-1");
+  cookie = await login(ANALYST, testPassword("entry-market-1"));
+  viewerCookie = await login(VIEWER, testPassword("entry-viewer-1"));
 });
 afterAll(() => {
   // Release the process-wide llm.ts module mock — bun runs the whole suite

@@ -2,6 +2,7 @@
 // §4.1/§4.2) and the LocaleSwitcher's best-effort persistence.
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { describe, expect, test, beforeAll, afterAll } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
@@ -36,7 +37,7 @@ beforeAll(async () => {
   await createUser(db, {
     userId: "pref-analyst",
     role: "analyst",
-    password: "pw-pref-analyst-123",
+    password: testPassword("pref-analyst-123"),
     createdBy: "test",
     now: NOW,
   });
@@ -44,14 +45,14 @@ beforeAll(async () => {
   await createUser(db, {
     userId: "pref-viewer",
     role: "viewer",
-    password: "pw-pref-viewer-123",
+    password: testPassword("pref-viewer-123"),
     createdBy: "test",
     now: NOW,
   });
   approveUser(db, { userId: "pref-viewer", approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0");
-  analystCookie = await loginCookie("pref-analyst", "pw-pref-analyst-123");
-  viewerCookie = await loginCookie("pref-viewer", "pw-pref-viewer-123");
+  analystCookie = await loginCookie("pref-analyst", testPassword("pref-analyst-123"));
+  viewerCookie = await loginCookie("pref-viewer", testPassword("pref-viewer-123"));
   analystBearer = issueApiToken(db, {
     userId: "pref-analyst",
     label: "pref",

@@ -12,6 +12,7 @@
 
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { createHash, randomBytes } from "node:crypto";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -45,10 +46,10 @@ const NOW = new Date().toISOString();
 const NOW2 = new Date(Date.parse(NOW) + 1000).toISOString();
 const REDIRECT = "http://127.0.0.1:33419/callback";
 const PW: Record<string, string> = {
-  root: "pw-root-12345",
-  alice: "pw-alice-12345",
-  bob: "pw-bob-123456",
-  carol: "pw-carol-12345",
+  root: testPassword("root-12345"),
+  alice: testPassword("alice-12345"),
+  bob: testPassword("bob-123456"),
+  carol: testPassword("carol-12345"),
 };
 const sessions: Record<string, string> = {};
 let alphaId: string;

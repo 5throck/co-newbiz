@@ -10,6 +10,7 @@
 
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 
 const TEST_DB_PATH = testDataPath("test-wiki-api-auth.sqlite");
@@ -40,11 +41,17 @@ let viewerCookie: string;
 let readToken: string;
 
 beforeAll(async () => {
-  await createUser(db, { userId: "bob", role: "viewer", password: "pw-bob-123456", createdBy: "test", now: NOW });
+  await createUser(db, {
+    userId: "bob",
+    role: "viewer",
+    password: testPassword("bob-123456"),
+    createdBy: "test",
+    now: NOW,
+  });
   approveUser(db, { userId: "bob", approvedBy: "test", now: NOW });
   // createUser는 must_change_password=1로 심는다 — 세션 제약 해제(api.test.ts 규약).
   db.run("UPDATE app_user SET must_change_password = 0");
-  viewerCookie = await loginCookie("bob", "pw-bob-123456");
+  viewerCookie = await loginCookie("bob", testPassword("bob-123456"));
   const tokenRes = await req("/api/tokens", {
     method: "POST",
     headers: { cookie: viewerCookie },

@@ -5,6 +5,7 @@
 // invalidates the person's confirmation, the same score keeps it.
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 import { readFileSync } from "node:fs";
 import { ulid } from "../../db/lib/ulid.ts";
@@ -47,13 +48,13 @@ beforeAll(async () => {
   await createUser(db, {
     userId: "rescore-test",
     role: "analyst",
-    password: "pw-rescore-12345",
+    password: testPassword("rescore-12345"),
     createdBy: "test",
     now: NOW,
   });
   approveUser(db, { userId: "rescore-test", approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0");
-  cookie = await loginCookie("rescore-test", "pw-rescore-12345");
+  cookie = await loginCookie("rescore-test", testPassword("rescore-12345"));
 
   // completed S1 market the rescore reads (same query as the pipeline)
   const indId = ulid();

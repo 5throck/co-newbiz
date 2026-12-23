@@ -11,6 +11,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
@@ -89,10 +90,16 @@ const getInsights = (headers: Record<string, string> = { cookie }) =>
   nextRequest("/api/market-overview/insights", { method: "GET", headers });
 
 beforeAll(async () => {
-  await createUser(db, { userId: ANALYST, role: "analyst", password: "pw-insights-1", createdBy: "test", now: NOW });
+  await createUser(db, {
+    userId: ANALYST,
+    role: "analyst",
+    password: testPassword("insights-1"),
+    createdBy: "test",
+    now: NOW,
+  });
   approveUser(db, { userId: ANALYST, approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0");
-  cookie = await login(ANALYST, "pw-insights-1");
+  cookie = await login(ANALYST, testPassword("insights-1"));
 });
 
 afterAll(() => {

@@ -21,11 +21,17 @@ const OPS = join(REPO_ROOT, "ops", "scheduler");
 
 const inst = await import("../../scripts/co-newbiz/scheduler-install.ts");
 
+// Fixed label prefix: without it the installer adopts the prefix of the LaunchAgents installed on this host.
+const PREVIOUS_PREFIX = process.env.CO_NEWBIZ_LABEL_PREFIX;
+process.env.CO_NEWBIZ_LABEL_PREFIX = "com.example";
+
 afterAll(() => {
+  if (PREVIOUS_PREFIX === undefined) delete process.env.CO_NEWBIZ_LABEL_PREFIX;
+  else process.env.CO_NEWBIZ_LABEL_PREFIX = PREVIOUS_PREFIX;
   rmSync(TMP, { recursive: true, force: true });
 });
 
-const runCli = (args: string[]) => Bun.spawnSync([process.execPath, SCRIPT, ...args]);
+const runCli = (args: string[]) => Bun.spawnSync([process.execPath, SCRIPT, ...args], { env: { ...process.env } });
 // Bun 1.4 spawnSync cannot feed a string to stdin: lint through a temp file.
 const xmlLintOk = (xml: string) => {
   if (!Bun.which("xmllint")) return true;
@@ -72,7 +78,7 @@ describe("launchd rendering (both envs)", () => {
 
   const assertMandatoryKeys = (plist: string) => {
     expect(normalizePaths(plist)).toMatchSnapshot();
-    expect(plist).toContain(`<key>Label</key>\n\t<string>org.bizknights.co-newbiz.`);
+    expect(plist).toContain(`<key>Label</key>\n\t<string>com.example.co-newbiz.`);
     expect(plist).toContain("<key>StartInterval</key>\n\t<integer>60</integer>");
     expect(plist).toContain("<key>RunAtLoad</key>\n\t<false/>");
     expect(plist).toContain("<key>ProcessType</key>\n\t<string>Background</string>");
@@ -107,8 +113,8 @@ describe("launchd rendering (both envs)", () => {
         expect(plistProd).toContain("<string>co-newbiz-web</string>");
         expect(plistProd).not.toContain("WorkingDirectory");
       }
-      expect(inst.launchdLabel("dev")).toBe("org.bizknights.co-newbiz.dev.tick");
-      expect(inst.launchdLabel("prod")).toBe("org.bizknights.co-newbiz.prod.tick");
+      expect(inst.launchdLabel("dev")).toBe("com.example.co-newbiz.dev.tick");
+      expect(inst.launchdLabel("prod")).toBe("com.example.co-newbiz.prod.tick");
     },
   );
 
@@ -153,7 +159,7 @@ describe("launchd rendering (both envs)", () => {
     expect(paths.out).toBe(join(home, "Library", "Logs", "co-newbiz", "dev-tick.out.log"));
     expect(paths.err).toBe(join(home, "Library", "Logs", "co-newbiz", "dev-tick.err.log"));
     expect(inst.launchdPlistPath("prod", home)).toBe(
-      join(home, "Library", "LaunchAgents", "org.bizknights.co-newbiz.prod.tick.plist"),
+      join(home, "Library", "LaunchAgents", "com.example.co-newbiz.prod.tick.plist"),
     );
   });
 });
@@ -246,7 +252,7 @@ describe("CLI behaviour (no side effects in print/dry-run mode)", () => {
     expect(p.exitCode).toBe(0);
     const out = p.stdout.toString();
     expect(out.startsWith("<?xml")).toBe(true);
-    expect(out).toContain("org.bizknights.co-newbiz.dev.tick");
+    expect(out).toContain("com.example.co-newbiz.dev.tick");
     expect(out).toContain("AbandonProcessGroup");
     expect(out).toContain("scripts/co-newbiz/schedule-tick.ts");
   });
@@ -255,7 +261,7 @@ describe("CLI behaviour (no side effects in print/dry-run mode)", () => {
     const p = runCli(["--env", "prod", "--print"]);
     expect(p.exitCode).toBe(0);
     const out = p.stdout.toString();
-    expect(out).toContain("org.bizknights.co-newbiz.prod.tick");
+    expect(out).toContain("com.example.co-newbiz.prod.tick");
     expect(out).toContain(`<string>${DOCKER_BIN}</string>`);
     expect(out).toContain("<string>co-newbiz-web</string>");
     expect(out).not.toContain("WorkingDirectory");
@@ -348,5 +354,19 @@ describe("uninstall removes only its own plist", () => {
     });
     expect(r.removed).toBe(false);
     expect(calls).toBe(0);
+  });
+});
+
+describe("a job already registered under another label prefix", () => {
+  test("is reported, so an install cannot run it twice", () => {
+    const home = join(TMP, "other-prefix");
+    const laDir = join(home, "Library", "LaunchAgents");
+    mkdirSync(laDir, { recursive: true });
+    writeFileSync(join(laDir, "org.old.co-newbiz.prod.tick.plist"), "");
+    writeFileSync(join(laDir, "org.old.co-newbiz.dev.tick.plist"), "");
+    expect(inst.otherPrefixPlists("com.example.co-newbiz.prod.tick", home)).toEqual([
+      "org.old.co-newbiz.prod.tick.plist",
+    ]);
+    expect(inst.otherPrefixPlists("org.old.co-newbiz.prod.tick", home)).toEqual([]);
   });
 });

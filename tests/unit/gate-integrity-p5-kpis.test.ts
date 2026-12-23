@@ -5,6 +5,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync, mkdtempSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
@@ -40,12 +41,12 @@ const W = { from: "2026-09-07T00:00:00.000Z", to: "2026-09-14T00:00:00.000Z", no
 const at = (d: string) => `${d}T10:00:00.000Z`;
 
 async function login(userId: string, role: "analyst" | "admin"): Promise<string> {
-  await createUser(db, { userId, role, password: `pw-${userId}-123456`, createdBy: "test", now: S.NOW });
+  await createUser(db, { userId, role, password: testPassword(`${userId}-123456`), createdBy: "test", now: S.NOW });
   approveUser(db, { userId, approvedBy: "test", now: S.NOW });
   db.run("UPDATE app_user SET must_change_password = 0 WHERE user_id = ?", [userId]);
   const res = await nextRequest("/api/auth/login", {
     method: "POST",
-    body: JSON.stringify({ userId, password: `pw-${userId}-123456` }),
+    body: JSON.stringify({ userId, password: testPassword(`${userId}-123456`) }),
   });
   return (res.headers.getSetCookie()[0] ?? "").split(";")[0];
 }

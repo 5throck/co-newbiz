@@ -7,6 +7,7 @@
 // and country_tags / market_geography persistence on entry_market_step.
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe, mock } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 
 const TEST_DB_PATH = testDataPath("test-s1-s2-consumption.sqlite");
@@ -208,13 +209,13 @@ beforeAll(async () => {
   await createUser(db, {
     userId: ANALYST,
     role: "analyst",
-    password: "pw-s2-analyst-123",
+    password: testPassword("s2-analyst-123"),
     createdBy: "test",
     now: NOW,
   });
   approveUser(db, { userId: ANALYST, approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0");
-  cookie = await login(ANALYST, "pw-s2-analyst-123");
+  cookie = await login(ANALYST, testPassword("s2-analyst-123"));
 });
 afterAll(() => {
   for (const [k, v] of LLM_ENV_ORIGINALS) {

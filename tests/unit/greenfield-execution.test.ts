@@ -15,6 +15,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 
 const TEST_DB_PATH = testDataPath("test-greenfield-execution.sqlite");
@@ -162,17 +163,17 @@ const tranche = (p: string, no: number, amount: number) =>
 
 beforeAll(async () => {
   for (const [id, pw] of [
-    [A1, "pw-gx-analyst-1"],
-    [A2, "pw-gx-analyst-2"],
-    [AGENT, "pw-agent-1234567"],
+    [A1, testPassword("gx-analyst-1")],
+    [A2, testPassword("gx-analyst-2")],
+    [AGENT, testPassword("agent-1234567")],
   ] as const) {
     await createUser(db, { userId: id, role: "analyst", password: pw, createdBy: "test", now: NOW });
     approveUser(db, { userId: id, approvedBy: "test", now: NOW });
   }
   db.run("UPDATE app_user SET must_change_password = 0");
-  c1 = await loginCookie(A1, "pw-gx-analyst-1");
-  c2 = await loginCookie(A2, "pw-gx-analyst-2");
-  agentCookie = await loginCookie(AGENT, "pw-agent-1234567");
+  c1 = await loginCookie(A1, testPassword("gx-analyst-1"));
+  c2 = await loginCookie(A2, testPassword("gx-analyst-2"));
+  agentCookie = await loginCookie(AGENT, testPassword("agent-1234567"));
   bearer = issueApiToken(db, { userId: A1, label: "agent", scopes: ["read", "write"], now: NOW }).token;
 });
 

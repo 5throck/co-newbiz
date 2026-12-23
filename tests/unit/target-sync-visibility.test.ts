@@ -17,6 +17,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { describe, expect, test, beforeAll, afterAll } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 
 const WEB = "../../app/web-next";
@@ -73,12 +74,18 @@ const companyId = ulid();
 let savedDartKey: string | undefined;
 
 beforeAll(async () => {
-  await createUser(db, { userId: ANALYST, role: "analyst", password: "pw-syncvis-12345", createdBy: "test", now: NOW });
+  await createUser(db, {
+    userId: ANALYST,
+    role: "analyst",
+    password: testPassword("syncvis-12345"),
+    createdBy: "test",
+    now: NOW,
+  });
   approveUser(db, { userId: ANALYST, approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0");
   const res = await nextRequest("/api/auth/login", {
     method: "POST",
-    body: JSON.stringify({ userId: ANALYST, password: "pw-syncvis-12345" }),
+    body: JSON.stringify({ userId: ANALYST, password: testPassword("syncvis-12345") }),
   });
   analystCookie = (res.headers.getSetCookie()[0] ?? "").split(";")[0];
   db.run("INSERT INTO md_company (id, name_ko, created_at) VALUES (?,?,?)", [companyId, "동기화가시회사", NOW]);

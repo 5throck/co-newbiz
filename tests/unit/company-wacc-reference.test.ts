@@ -7,6 +7,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 
 const TEST_DB_PATH = testDataPath("test-company-wacc-reference.sqlite");
@@ -100,12 +101,18 @@ beforeAll(async () => {
     "A",
     NOW,
   ]);
-  await createUser(db, { userId: "cwr1", role: "analyst", password: "pw-cwr-12345678", createdBy: "test", now: NOW });
+  await createUser(db, {
+    userId: "cwr1",
+    role: "analyst",
+    password: testPassword("cwr-12345678"),
+    createdBy: "test",
+    now: NOW,
+  });
   approveUser(db, { userId: "cwr1", approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0");
   const res = await nextRequest("/api/auth/login", {
     method: "POST",
-    body: JSON.stringify({ userId: "cwr1", password: "pw-cwr-12345678" }),
+    body: JSON.stringify({ userId: "cwr1", password: testPassword("cwr-12345678") }),
   });
   cookie = (res.headers.getSetCookie()[0] ?? "").split(";")[0];
 });

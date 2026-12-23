@@ -14,6 +14,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 
 const TEST_DB_PATH = testDataPath("test-share-guard.sqlite");
@@ -82,7 +83,7 @@ beforeAll(async () => {
   await createUser(db, {
     userId: ACTOR,
     role: "analyst",
-    password: "pw-share-analyst-12",
+    password: testPassword("share-analyst-12"),
     createdBy: "test",
     now: NOW,
   });

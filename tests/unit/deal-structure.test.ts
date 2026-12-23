@@ -15,6 +15,7 @@
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { judgeAllStandardDdItems } from "./_dd-standard.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 import { ulid } from "../../db/lib/ulid.ts";
 
@@ -48,12 +49,18 @@ function req(path: string, init?: RequestInit) {
 }
 
 beforeAll(async () => {
-  await createUser(db, { userId: ANALYST, role: "analyst", password: "pw-analyst-12345", createdBy: "test", now: NOW });
+  await createUser(db, {
+    userId: ANALYST,
+    role: "analyst",
+    password: testPassword("analyst-12345"),
+    createdBy: "test",
+    now: NOW,
+  });
   approveUser(db, { userId: ANALYST, approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0");
   const res = await req("/api/auth/login", {
     method: "POST",
-    body: JSON.stringify({ userId: ANALYST, password: "pw-analyst-12345" }),
+    body: JSON.stringify({ userId: ANALYST, password: testPassword("analyst-12345") }),
   });
   analystCookie = (res.headers.getSetCookie()[0] ?? "").split(";")[0];
 

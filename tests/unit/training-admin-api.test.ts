@@ -2,6 +2,7 @@
 // Admin training APIs: auth/RBAC, no-store, plan/apply/remove/reset, re-auth
 // rate limit, request validation and training-account user-route guards.
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -26,8 +27,8 @@ const { nextRequest } = await import("./helpers/next-route-dispatch.ts");
 let adminCookie = "";
 let analystCookie = "";
 let limitAdminCookie = "";
-const ADMIN_PW = "pw-root-12345";
-const LIMIT_ADMIN_PW = "pw-limit-12345";
+const ADMIN_PW = testPassword("root-12345");
+const LIMIT_ADMIN_PW = testPassword("limit-12345");
 
 const req = (path: string, init?: RequestInit) => nextRequest(path, init);
 
@@ -59,7 +60,7 @@ beforeAll(async () => {
   for (const [userId, role, password] of [
     ["root", "admin", ADMIN_PW],
     ["limit-admin", "admin", LIMIT_ADMIN_PW],
-    ["alice", "analyst", "pw-alice-12345"],
+    ["alice", "analyst", testPassword("alice-12345")],
   ] as const) {
     await createUser(db, { userId, role, password, createdBy: "test", now });
     approveUser(db, { userId, approvedBy: "test", now });
@@ -67,7 +68,7 @@ beforeAll(async () => {
   db.run("UPDATE app_user SET must_change_password = 0");
   adminCookie = await login("root", ADMIN_PW);
   limitAdminCookie = await login("limit-admin", LIMIT_ADMIN_PW);
-  analystCookie = await login("alice", "pw-alice-12345");
+  analystCookie = await login("alice", testPassword("alice-12345"));
 });
 
 afterAll(() => {

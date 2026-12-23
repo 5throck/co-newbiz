@@ -307,13 +307,15 @@ bun scripts/co-newbiz/scheduler-install.ts --job port-probe --dry-run   # 미리
 bun scripts/co-newbiz/scheduler-install.ts --job port-probe             # 설치
 ```
 
-`~/Library/LaunchAgents/org.bizknights.co-newbiz.prod.portprobe.plist`를 기록한다(`StartInterval 300`, `RunAtLoad true` — 이전 세션에서 남은 죽은 공개는 적재 시점에 바로 알림, `ProcessType Background`)와 `~/Library/Logs/co-newbiz/` 아래 기록 파일들을 만든다. 제거: `bun scripts/co-newbiz/scheduler-install.ts --job port-probe --uninstall`.
+이 절의 레이블 접두사는 `local`입니다. 접두사는 `CO_NEWBIZ_LABEL_PREFIX`에서 가져옵니다. 값이 없으면 설치 스크립트는 호스트에 이미 설치된 에이전트의 접두사를 그대로 쓰고, 새 호스트에서만 `local`을 씁니다. 아래 명령의 `local`은 자신의 접두사로 바꿔 쓰십시오.
+
+`~/Library/LaunchAgents/local.co-newbiz.prod.portprobe.plist`를 기록한다(`StartInterval 300`, `RunAtLoad true` — 이전 세션에서 남은 죽은 공개는 적재 시점에 바로 알림, `ProcessType Background`)와 `~/Library/Logs/co-newbiz/` 아래 기록 파일들을 만든다. 제거: `bun scripts/co-newbiz/scheduler-install.ts --job port-probe --uninstall`.
 
 **검증**:
 
 ```bash
 launchctl list | grep portprobe                                            # 레이블 + PID(실행 사이에는 "-") + 마지막 종료 코드
-launchctl print gui/$UID/org.bizknights.co-newbiz.prod.portprobe           # state = waiting, run interval = 300000 milliseconds
+launchctl print gui/$UID/local.co-newbiz.prod.portprobe           # state = waiting, run interval = 300000 milliseconds
 bun scripts/co-newbiz/prod-port-probe.ts                                   # 수동 실행; {"outcome":"OK",...}와 종료 코드 0을 기대
 ```
 
@@ -378,7 +380,7 @@ grep -rE '16\.5\.1|19\.3\.1|19\.3\.0-canary' app/web-next/.next/static app/web-n
 
 ## 9. 스케줄러 (분 틱)
 
-주기 잡은 호스트 OS 스케줄러에서 실행됩니다. 환경마다 하나의 launchd 항목(`org.bizknights.co-newbiz.<env>.tick`, ADR-0189)입니다. dev 틱은 호스트 프로세스로 `schedule-tick.ts`를 dev DB에 대해 실행하고, prod 틱은 `docker exec -e CO_NEWBIZ_SCHEDULER_ENV=prod ...`로 **`co-newbiz-web` 컨테이너 안에서** 실행합니다 — 따라서 prod 틱에는 컨테이너가 떠 있어야 하고, 환경 플래그는 설치기가 자체 주입합니다(컨테이너 환경 설정 불필요). 설치·검증(심박)·시드·제거·문제 해결은 `docs/runbooks/scheduler_ko.md`를 참고하세요. §7은 그대로 적용됩니다: 컨테이너 교체가 호스트 스케줄러 등록을 건드리지 않아야 합니다.
+주기 잡은 호스트 OS 스케줄러에서 실행됩니다. 환경마다 하나의 launchd 항목(`local.co-newbiz.<env>.tick`, ADR-0189)입니다. dev 틱은 호스트 프로세스로 `schedule-tick.ts`를 dev DB에 대해 실행하고, prod 틱은 `docker exec -e CO_NEWBIZ_SCHEDULER_ENV=prod ...`로 **`co-newbiz-web` 컨테이너 안에서** 실행합니다 — 따라서 prod 틱에는 컨테이너가 떠 있어야 하고, 환경 플래그는 설치기가 자체 주입합니다(컨테이너 환경 설정 불필요). 설치·검증(심박)·시드·제거·문제 해결은 `docs/runbooks/scheduler_ko.md`를 참고하세요. §7은 그대로 적용됩니다: 컨테이너 교체가 호스트 스케줄러 등록을 건드리지 않아야 합니다.
 
 ## 10. 관련 문서
 

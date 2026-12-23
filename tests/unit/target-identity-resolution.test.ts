@@ -12,6 +12,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 
 const TEST_DB_PATH = testDataPath("test-target-identity.sqlite");
@@ -62,13 +63,13 @@ beforeAll(async () => {
   await createUser(db, {
     userId: ANALYST,
     role: "analyst",
-    password: "pw-identity-12345",
+    password: testPassword("identity-12345"),
     createdBy: "test",
     now: NOW,
   });
   approveUser(db, { userId: ANALYST, approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0");
-  analystCookie = await loginCookie(ANALYST, "pw-identity-12345");
+  analystCookie = await loginCookie(ANALYST, testPassword("identity-12345"));
   oppId = ulid();
   db.run(
     `INSERT INTO opportunity (id, name, market_scope, status, created_by, created_at)

@@ -5,6 +5,7 @@
  * route handlers; never touches db/data.
  */
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { mkdtempSync, rmSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
@@ -29,13 +30,25 @@ const NOW = new Date().toISOString();
 let cookie = "";
 
 beforeAll(async () => {
-  await createUser(db, { userId: "analyst1", role: "analyst", password: "pw-analyst-12345", createdBy: "test", now: NOW });
+  await createUser(db, {
+    userId: "analyst1",
+    role: "analyst",
+    password: testPassword("analyst-12345"),
+    createdBy: "test",
+    now: NOW,
+  });
   approveUser(db, { userId: "analyst1", approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0");
   for (const pid of [bf.projectId, gf.projectId]) {
-    db.run("INSERT OR IGNORE INTO project_member (project_id, user_id, project_role, granted_by, granted_at, need_to_know_basis) VALUES (?, 'analyst1', 'lead', 'test', ?, 'test')", [pid, NOW]);
+    db.run(
+      "INSERT OR IGNORE INTO project_member (project_id, user_id, project_role, granted_by, granted_at, need_to_know_basis) VALUES (?, 'analyst1', 'lead', 'test', ?, 'test')",
+      [pid, NOW],
+    );
   }
-  const res = await nextRequest("/api/auth/login", { method: "POST", body: JSON.stringify({ userId: "analyst1", password: "pw-analyst-12345" }) });
+  const res = await nextRequest("/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ userId: "analyst1", password: testPassword("analyst-12345") }),
+  });
   cookie = (res.headers.getSetCookie()[0] ?? "").split(";")[0];
 });
 
@@ -46,10 +59,20 @@ afterAll(() => {
 
 describe("W1-05 / D-13 market figures agree across S1, S2, S4", () => {
   test("seeded bottomUpCagr is a percent number equal to the opportunity growth rate", () => {
-    for (const [oppId, analysisId] of [[bf.opportunityId, "demo-s1-s12-analysis"], [gf.opportunityId, "demo-gf-analysis"]] as const) {
-      const opp = db.query("SELECT growth_rate, market_size_krw_m FROM opportunity WHERE id = ?").get(oppId) as { growth_rate: number; market_size_krw_m: number };
-      const v = db.query("SELECT payload FROM market_sizing_version WHERE analysis_id = ?").get(analysisId) as { payload: string };
-      const m = (JSON.parse(v.payload) as { matrix: { consistency: { bottomUpCagr: number }; anchor: { total: number } } }).matrix;
+    for (const [oppId, analysisId] of [
+      [bf.opportunityId, "demo-s1-s12-analysis"],
+      [gf.opportunityId, "demo-gf-analysis"],
+    ] as const) {
+      const opp = db.query("SELECT growth_rate, market_size_krw_m FROM opportunity WHERE id = ?").get(oppId) as {
+        growth_rate: number;
+        market_size_krw_m: number;
+      };
+      const v = db.query("SELECT payload FROM market_sizing_version WHERE analysis_id = ?").get(analysisId) as {
+        payload: string;
+      };
+      const m = (
+        JSON.parse(v.payload) as { matrix: { consistency: { bottomUpCagr: number }; anchor: { total: number } } }
+      ).matrix;
       // consumers print `${bottomUpCagr}%` / toFixed(1)% — a fraction would show 0.1%
       expect(m.consistency.bottomUpCagr).toBeGreaterThanOrEqual(1);
       expect(m.consistency.bottomUpCagr).toBeCloseTo(opp.growth_rate * 100, 0);
@@ -74,14 +97,28 @@ describe("W1-14 NPV labels use the right unit", () => {
 
 describe("W1-12 timeline status follows the stage rail", () => {
   test("not-applicable stages are flagged, nothing shows in progress when the rail is complete, SLA is seeded", async () => {
-    for (const [pid, skipped] of [[bf.projectId, ["S5"]], [gf.projectId, ["S6", "S7"]]] as const) {
+    for (const [pid, skipped] of [
+      [bf.projectId, ["S5"]],
+      [gf.projectId, ["S6", "S7"]],
+    ] as const) {
       const res = await nextRequest(`/api/projects/${pid}/timeline`, { headers: { cookie } });
       expect(res.status).toBe(200);
-      const body = (await res.json()) as { data: { stages: Array<{ stage_id: string; in_progress: boolean; not_applicable: boolean; sla_set: boolean; status: string | null }> } };
+      const body = (await res.json()) as {
+        data: {
+          stages: Array<{
+            stage_id: string;
+            in_progress: boolean;
+            not_applicable: boolean;
+            sla_set: boolean;
+            status: string | null;
+          }>;
+        };
+      };
       const byId = new Map(body.data.stages.map((s) => [s.stage_id, s]));
       for (const sid of skipped) expect(byId.get(sid)?.not_applicable).toBe(true);
       // S1/S3 have no timestamp-less "in progress" artefact any more
-      for (const sid of ["S1", "S3", "S5"]) if (!skipped.includes(sid as never)) expect(byId.get(sid)?.in_progress).toBe(false);
+      for (const sid of ["S1", "S3", "S5"])
+        if (!skipped.includes(sid as never)) expect(byId.get(sid)?.in_progress).toBe(false);
       expect(body.data.stages.every((s) => s.sla_set)).toBe(true);
     }
   });
@@ -90,7 +127,9 @@ describe("W1-12 timeline status follows the stage rail", () => {
 describe("D-15 / D-16 seed consistency", () => {
   test("confirmed synergy score has a linked completed analysis", () => {
     for (const oppId of [bf.opportunityId, gf.opportunityId]) {
-      const c = db.query("SELECT COUNT(*) c FROM synergy_analysis WHERE opportunity_id = ? AND status = 'completed'").get(oppId) as { c: number };
+      const c = db
+        .query("SELECT COUNT(*) c FROM synergy_analysis WHERE opportunity_id = ? AND status = 'completed'")
+        .get(oppId) as { c: number };
       expect(c.c).toBe(1);
     }
   });

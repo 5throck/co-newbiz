@@ -11,6 +11,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
@@ -67,18 +68,18 @@ let viewerCookie: string;
 beforeAll(async () => {
   process.env.CO_NEWBIZ_SCHEDULER_ENV = "dev"; // D3: dev seeds disabled — matches what the endpoint must report
   const seed: [string, "admin" | "analyst" | "viewer", string][] = [
-    ["seedadmin", "admin", "pw-seedadm-123"],
-    ["seedanalyst", "analyst", "pw-seedana-123"],
-    ["seedviewer", "viewer", "pw-seedview-12"],
+    ["seedadmin", "admin", testPassword("seedadm-123")],
+    ["seedanalyst", "analyst", testPassword("seedana-123")],
+    ["seedviewer", "viewer", testPassword("seedview-12")],
   ];
   for (const [userId, role, password] of seed) {
     await createUser(db, { userId, role, password, createdBy: "test", now: NOW });
     approveUser(db, { userId, approvedBy: "test", now: NOW });
   }
   db.run("UPDATE app_user SET must_change_password = 0");
-  adminCookie = await loginCookie("seedadmin", "pw-seedadm-123");
-  analystCookie = await loginCookie("seedanalyst", "pw-seedana-123");
-  viewerCookie = await loginCookie("seedviewer", "pw-seedview-12");
+  adminCookie = await loginCookie("seedadmin", testPassword("seedadm-123"));
+  analystCookie = await loginCookie("seedanalyst", testPassword("seedana-123"));
+  viewerCookie = await loginCookie("seedviewer", testPassword("seedview-12"));
 });
 
 afterAll(() => {

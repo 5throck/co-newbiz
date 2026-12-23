@@ -10,6 +10,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, describe, expect, beforeAll } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 import type { ValueChainLinkRow } from "../../db/repositories/value-chain-link.repository.ts";
 
@@ -41,7 +42,7 @@ beforeAll(async () => {
   await createUser(db, {
     userId: "vcl-analyst",
     role: "analyst",
-    password: "pw-vcl-12345",
+    password: testPassword("vcl-12345"),
     createdBy: "test",
     now: NOW,
   });

@@ -1,4 +1,5 @@
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { existsSync, rmSync } from "node:fs";
 
@@ -41,13 +42,19 @@ async function loginCookie(userId: string, password: string): Promise<string> {
 
 beforeAll(async () => {
   for (const u of ["lead-del", "contrib-del", "outsider-del"]) {
-    await createUser(db, { userId: u, role: "analyst", password: `pw-${u}-12345`, createdBy: "test", now: NOW });
+    await createUser(db, {
+      userId: u,
+      role: "analyst",
+      password: testPassword(`${u}-12345`),
+      createdBy: "test",
+      now: NOW,
+    });
     approveUser(db, { userId: u, approvedBy: "test", now: NOW });
   }
   db.run("UPDATE app_user SET must_change_password = 0");
-  leadCookie = await loginCookie("lead-del", "pw-lead-del-12345");
-  contribCookie = await loginCookie("contrib-del", "pw-contrib-del-12345");
-  outsiderCookie = await loginCookie("outsider-del", "pw-outsider-del-12345");
+  leadCookie = await loginCookie("lead-del", testPassword("lead-del-12345"));
+  contribCookie = await loginCookie("contrib-del", testPassword("contrib-del-12345"));
+  outsiderCookie = await loginCookie("outsider-del", testPassword("outsider-del-12345"));
 
   projId = ulid();
   oppA = ulid();

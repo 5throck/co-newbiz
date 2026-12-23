@@ -6,6 +6,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, describe, beforeAll } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 // Type-only: narrows the isStaffingPlanEntry guard result (Partial<StaffingPlanEntry>) to the full entry.
@@ -271,7 +272,10 @@ describe("routes: partial saves, masking, audit", () => {
   const login = async (u: string) =>
     (
       (
-        await nextRequest("/api/auth/login", { method: "POST", body: json({ userId: u, password: `pw-${u}-12345` }) })
+        await nextRequest("/api/auth/login", {
+          method: "POST",
+          body: json({ userId: u, password: testPassword(`${u}-12345`) }),
+        })
       ).headers.getSetCookie()[0] ?? ""
     ).split(";")[0];
   const post = (body: unknown, cookie = lead) =>
@@ -308,7 +312,7 @@ describe("routes: partial saves, masking, audit", () => {
       [LEAD, "analyst"],
       [VIEW, "viewer"],
     ] as const) {
-      await createUser(db, { userId: u, role, password: `pw-${u}-12345`, createdBy: "test", now: NOW });
+      await createUser(db, { userId: u, role, password: testPassword(`${u}-12345`), createdBy: "test", now: NOW });
       approveUser(db, { userId: u, approvedBy: "test", now: NOW });
     }
     db.run("UPDATE app_user SET must_change_password = 0");

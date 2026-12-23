@@ -9,6 +9,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
@@ -95,14 +96,20 @@ const notes = (userId: string, type?: string) =>
 
 beforeAll(async () => {
   for (const id of [LEAD, ACTOR, ASSIGNEE, GONE, AGENT]) {
-    await createUser(db, { userId: id, role: "analyst", password: `pw-${id}-12345`, createdBy: "test", now: NOW });
+    await createUser(db, {
+      userId: id,
+      role: "analyst",
+      password: testPassword(`${id}-12345`),
+      createdBy: "test",
+      now: NOW,
+    });
     approveUser(db, { userId: id, approvedBy: "test", now: NOW });
   }
   db.run("UPDATE app_user SET must_change_password = 0");
   db.run("UPDATE app_user SET display_name = '실행 담당자' WHERE user_id = ?", [ACTOR]);
-  leadCookie = await loginCookie(LEAD, `pw-${LEAD}-12345`);
-  actorCookie = await loginCookie(ACTOR, `pw-${ACTOR}-12345`);
-  agentCookie = await loginCookie(AGENT, `pw-${AGENT}-12345`);
+  leadCookie = await loginCookie(LEAD, testPassword(`${LEAD}-12345`));
+  actorCookie = await loginCookie(ACTOR, testPassword(`${ACTOR}-12345`));
+  agentCookie = await loginCookie(AGENT, testPassword(`${AGENT}-12345`));
   bearer = issueApiToken(db, { userId: ACTOR, label: "followup", scopes: ["read", "write"], now: NOW }).token;
 
   oppId = ulid();

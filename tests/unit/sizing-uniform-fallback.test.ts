@@ -16,6 +16,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, describe, afterAll, beforeAll, beforeEach, mock } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 import { proseKo, proseListKo, summaryKo, pendingKo } from "./helpers/prose-render.ts";
 
@@ -495,7 +496,7 @@ describe("GET /api/market-overview/analyses/[id] — uniformFallback 필드", ()
     await createUser(db, {
       userId: "uniform-reader",
       role: "analyst",
-      password: "pw-uniform-reader-123",
+      password: testPassword("uniform-reader-123"),
       createdBy: "test",
       now: NOW,
     });
@@ -503,7 +504,7 @@ describe("GET /api/market-overview/analyses/[id] — uniformFallback 필드", ()
     db.run("UPDATE app_user SET must_change_password = 0");
     const res = await nextRequest("/api/auth/login", {
       method: "POST",
-      body: JSON.stringify({ userId: "uniform-reader", password: "pw-uniform-reader-123" }),
+      body: JSON.stringify({ userId: "uniform-reader", password: testPassword("uniform-reader-123") }),
     });
     cookie = (res.headers.getSetCookie()[0] ?? "").split(";")[0];
   });

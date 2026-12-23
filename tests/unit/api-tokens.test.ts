@@ -13,6 +13,7 @@
 
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { createHash } from "node:crypto";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -67,24 +68,24 @@ let bearerToken: string;
 
 beforeAll(async () => {
   const seed: [string, "admin" | "analyst" | "viewer", string, string][] = [
-    ["pat", "analyst", "pw-pat-1234567", "patCookie"],
-    ["patv", "viewer", "pw-patv-123456", "viewerCookie"],
-    ["patadmin", "admin", "pw-patadm-12345", "adminCookie"],
-    ["patcap", "analyst", "pw-patcap-12345", "capCookie"],
-    ["patrate", "analyst", "pw-patrate-1234", "rateCookie"],
-    ["patob", "analyst", "pw-patob-12345", "patobCookie"],
+    ["pat", "analyst", testPassword("pat-1234567"), "patCookie"],
+    ["patv", "viewer", testPassword("patv-123456"), "viewerCookie"],
+    ["patadmin", "admin", testPassword("patadm-12345"), "adminCookie"],
+    ["patcap", "analyst", testPassword("patcap-12345"), "capCookie"],
+    ["patrate", "analyst", testPassword("patrate-1234"), "rateCookie"],
+    ["patob", "analyst", testPassword("patob-12345"), "patobCookie"],
   ];
   for (const [userId, role, password] of seed) {
     await createUser(db, { userId, role, password, createdBy: "test", now: NOW });
     approveUser(db, { userId, approvedBy: "test", now: NOW });
   }
   db.run("UPDATE app_user SET must_change_password = 0");
-  patCookie = await loginCookie("pat", "pw-pat-1234567");
-  viewerCookie = await loginCookie("patv", "pw-patv-123456");
-  adminCookie = await loginCookie("patadmin", "pw-patadm-12345");
-  capCookie = await loginCookie("patcap", "pw-patcap-12345");
-  rateCookie = await loginCookie("patrate", "pw-patrate-1234");
-  patobCookie = await loginCookie("patob", "pw-patob-12345");
+  patCookie = await loginCookie("pat", testPassword("pat-1234567"));
+  viewerCookie = await loginCookie("patv", testPassword("patv-123456"));
+  adminCookie = await loginCookie("patadmin", testPassword("patadm-12345"));
+  capCookie = await loginCookie("patcap", testPassword("patcap-12345"));
+  rateCookie = await loginCookie("patrate", testPassword("patrate-1234"));
+  patobCookie = await loginCookie("patob", testPassword("patob-12345"));
 });
 
 afterAll(async () => {

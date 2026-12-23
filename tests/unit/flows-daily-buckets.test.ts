@@ -1,6 +1,7 @@
 // @version 1.0.0
 /** summary.daily — design 2026-10-26-ledger-daily-buckets-design. */
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
@@ -47,12 +48,18 @@ const dayOf = (back: number) => {
 };
 
 beforeAll(async () => {
-  await createUser(db, { userId: "alice", role: "analyst", password: "pw-alice-12345", createdBy: "test", now: NOW });
+  await createUser(db, {
+    userId: "alice",
+    role: "analyst",
+    password: testPassword("alice-12345"),
+    createdBy: "test",
+    now: NOW,
+  });
   approveUser(db, { userId: "alice", approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0");
   const res = await nextRequest("/api/auth/login", {
     method: "POST",
-    body: JSON.stringify({ userId: "alice", password: "pw-alice-12345" }),
+    body: JSON.stringify({ userId: "alice", password: testPassword("alice-12345") }),
   });
   cookie = (res.headers.getSetCookie()[0] ?? "").split(";")[0];
   // today: 3 ok + 1 failed; 2 days ago: 1 ok; 10 days ago: 2 failed; dry-run today excluded.

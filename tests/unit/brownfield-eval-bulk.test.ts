@@ -7,6 +7,7 @@
  * Covers T1, T3-T11, T13-T15, T21, T23, T25 (route-table scan) and the A5/A7/A8 additions.
  */
 import { test, expect, describe, beforeAll, afterAll } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -56,7 +57,7 @@ const req = (path: string, init?: RequestInit) => nextRequest(path, init);
 async function login(userId: string): Promise<string> {
   const res = await req("/api/auth/login", {
     method: "POST",
-    body: JSON.stringify({ userId, password: `pw-${userId}-12345` }),
+    body: JSON.stringify({ userId, password: testPassword(`${userId}-12345`) }),
   });
   return (res.headers.getSetCookie()[0] ?? "").split(";")[0];
 }
@@ -89,7 +90,7 @@ beforeAll(async () => {
     [ANALYST, "analyst"],
     [VIEWER, "viewer"],
   ] as const) {
-    await createUser(db, { userId: id, role, password: `pw-${id}-12345`, createdBy: "test", now: NOW });
+    await createUser(db, { userId: id, role, password: testPassword(`${id}-12345`), createdBy: "test", now: NOW });
     approveUser(db, { userId: id, approvedBy: "test", now: NOW });
   }
   db.run("UPDATE app_user SET must_change_password = 0");
@@ -148,7 +149,7 @@ let clock = NOW;
 let gate: Promise<void> | null = null;
 let llmMode: "ok" | "fail" | "disclosure_only" | "insufficient" = "ok";
 const webConfigured = true;
-let onFetch: (() => void) | null = null;
+const onFetch: (() => void) | null = null;
 let dartConfigured = true;
 let llmConfigured = true;
 

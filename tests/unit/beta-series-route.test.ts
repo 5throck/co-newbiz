@@ -6,6 +6,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 
 const TEST_DB_PATH = testDataPath("test-beta-series-route.sqlite");
@@ -62,12 +63,18 @@ async function get(query = "") {
 }
 
 beforeAll(async () => {
-  await createUser(db, { userId: "member", role: "analyst", password: "pw-member-12345", createdBy: "test", now: NOW });
+  await createUser(db, {
+    userId: "member",
+    role: "analyst",
+    password: testPassword("member-12345"),
+    createdBy: "test",
+    now: NOW,
+  });
   approveUser(db, { userId: "member", approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0");
   const res = await nextRequest("/api/auth/login", {
     method: "POST",
-    body: JSON.stringify({ userId: "member", password: "pw-member-12345" }),
+    body: JSON.stringify({ userId: "member", password: testPassword("member-12345") }),
   });
   cookie = (res.headers.getSetCookie()[0] ?? "").split(";")[0];
 
@@ -174,7 +181,7 @@ describe("index choice (listing market default, ?index override)", () => {
     expect(
       await upsertKrxListing(db, sourceId, {
         company_id: companyId,
-        short_code: "108490",
+        short_code: "900001",
         market: "KOSDAQ",
         name_ko: "테스트전자",
         resolved_at: NOW,
@@ -184,7 +191,7 @@ describe("index choice (listing market default, ?index override)", () => {
     expect(
       await upsertKrxListing(db, sourceId, {
         company_id: companyId,
-        short_code: "108490",
+        short_code: "900001",
         market: "KOSDAQ",
         name_ko: "테스트전자",
         resolved_at: NOW,

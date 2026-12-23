@@ -4,6 +4,7 @@
 // selector, global knowledge citations, history re-check, rate limiter.
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 const TEST_DB_PATH = testDataPath("test-agents-workspace.sqlite");
 process.env.CO_NEWBIZ_DB_PATH = TEST_DB_PATH;
@@ -51,10 +52,10 @@ async function login(userId: string, password: string): Promise<string> {
 }
 
 async function addUser(userId: string, role: "analyst" | "admin" | "viewer"): Promise<string> {
-  await createUser(db, { userId, role, password: "pw-agents-123456", createdBy: "test", now: NOW });
+  await createUser(db, { userId, role, password: testPassword("agents-123456"), createdBy: "test", now: NOW });
   approveUser(db, { userId, approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0 WHERE user_id = ?", [userId]);
-  return login(userId, "pw-agents-123456");
+  return login(userId, testPassword("agents-123456"));
 }
 
 function addProject(id: string, no: string, mnpi = 0): void {

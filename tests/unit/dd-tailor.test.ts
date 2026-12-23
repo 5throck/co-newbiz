@@ -19,6 +19,7 @@
 
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 
 const TEST_DB_PATH = testDataPath("test-dd-tailor.sqlite");
@@ -63,22 +64,34 @@ let outsiderCookie = "";
 let projectId = "";
 
 beforeAll(async () => {
-  await createUser(db, { userId: ANALYST, role: "analyst", password: "pw-analyst-12345", createdBy: "test", now: NOW });
+  await createUser(db, {
+    userId: ANALYST,
+    role: "analyst",
+    password: testPassword("analyst-12345"),
+    createdBy: "test",
+    now: NOW,
+  });
   approveUser(db, { userId: ANALYST, approvedBy: "test", now: NOW });
-  await createUser(db, { userId: VIEWER, role: "viewer", password: "pw-viewer-12345", createdBy: "test", now: NOW });
+  await createUser(db, {
+    userId: VIEWER,
+    role: "viewer",
+    password: testPassword("viewer-12345"),
+    createdBy: "test",
+    now: NOW,
+  });
   approveUser(db, { userId: VIEWER, approvedBy: "test", now: NOW });
   await createUser(db, {
     userId: OUTSIDER,
     role: "analyst",
-    password: "pw-outsider-12345",
+    password: testPassword("outsider-12345"),
     createdBy: "test",
     now: NOW,
   });
   approveUser(db, { userId: OUTSIDER, approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0");
-  analystCookie = await loginCookie(ANALYST, "pw-analyst-12345");
-  viewerCookie = await loginCookie(VIEWER, "pw-viewer-12345");
-  outsiderCookie = await loginCookie(OUTSIDER, "pw-outsider-12345");
+  analystCookie = await loginCookie(ANALYST, testPassword("analyst-12345"));
+  viewerCookie = await loginCookie(VIEWER, testPassword("viewer-12345"));
+  outsiderCookie = await loginCookie(OUTSIDER, testPassword("outsider-12345"));
 
   const oppId = ulid();
   db.run("INSERT INTO opportunity (id, name, market_scope, status, created_by, created_at) VALUES (?,?,?,?,?,?)", [

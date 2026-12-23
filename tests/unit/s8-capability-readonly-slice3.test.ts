@@ -7,6 +7,7 @@
  * Runs on a :memory: database. ASCII-only source: Korean strings are written as \u escapes.
  */
 import { test, expect, beforeAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -41,37 +42,112 @@ let target = "";
 let otherTarget = "";
 
 const legacyAtt = (over: Record<string, unknown> = {}) => ({
-  closingCostKrwM: 300, monthsToAttain: 9, grade: "medium", rationale: "legacy rationale", evidence: [], draftedBy: "human", category: "labor",
-  confirmedBy: "someone", confirmedAt: NOW, ...over,
+  closingCostKrwM: 300,
+  monthsToAttain: 9,
+  grade: "medium",
+  rationale: "legacy rationale",
+  evidence: [],
+  draftedBy: "human",
+  category: "labor",
+  confirmedBy: "someone",
+  confirmedAt: NOW,
+  ...over,
 });
 const s3 = () => stamp(raw3());
-const stamp = (rows: any[]) => rows.map((r) => (r.attainability ? { ...r, attainability: { ...r.attainability, basisHash: capabilityRowHash(normalizeGapRows([r])[0]) } } : r));
+const stamp = (rows: any[]) =>
+  rows.map((r) =>
+    r.attainability
+      ? { ...r, attainability: { ...r.attainability, basisHash: capabilityRowHash(normalizeGapRows([r])[0]) } }
+      : r,
+  );
 const raw3 = () => [
-  { id: "a", capability: "Precision machining", source: "manual", requiredNote: "", held: { status: "none" }, requiredLevel: "advanced", currentLevel: "basic", resolution: "hire", attainability: legacyAtt({ expectedLevel: "team runs it" }) },
-  { id: "b", capability: "Quality certification", source: "manual", requiredNote: "", held: { status: "partial" }, requiredLevel: "working", currentLevel: "basic" },
-  { id: "c", capability: "Logistics", source: "manual", requiredNote: "", held: { status: "none" }, requiredLevel: "working", currentLevel: "basic", resolution: "build", attainability: legacyAtt({ grade: "low", rationale: "hard", expectedLevel: "own line" }) },
+  {
+    id: "a",
+    capability: "Precision machining",
+    source: "manual",
+    requiredNote: "",
+    held: { status: "none" },
+    requiredLevel: "advanced",
+    currentLevel: "basic",
+    resolution: "hire",
+    attainability: legacyAtt({ expectedLevel: "team runs it" }),
+  },
+  {
+    id: "b",
+    capability: "Quality certification",
+    source: "manual",
+    requiredNote: "",
+    held: { status: "partial" },
+    requiredLevel: "working",
+    currentLevel: "basic",
+  },
+  {
+    id: "c",
+    capability: "Logistics",
+    source: "manual",
+    requiredNote: "",
+    held: { status: "none" },
+    requiredLevel: "working",
+    currentLevel: "basic",
+    resolution: "build",
+    attainability: legacyAtt({ grade: "low", rationale: "hard", expectedLevel: "own line" }),
+  },
 ];
-const stored = (t: string) => db.query("SELECT * FROM brownfield_target_capability_judgement WHERE brownfield_target_id = ?").all(t) as any[];
-const auditCount = (action: string) => (db.query("SELECT COUNT(*) n FROM audit_log WHERE action = ?").get(action) as { n: number }).n;
+const stored = (t: string) =>
+  db.query("SELECT * FROM brownfield_target_capability_judgement WHERE brownfield_target_id = ?").all(t) as any[];
+const auditCount = (action: string) =>
+  (db.query("SELECT COUNT(*) n FROM audit_log WHERE action = ?").get(action) as { n: number }).n;
 
 beforeAll(async () => {
-  await createUser(db, { userId: USER, role: "analyst", password: `pw-${USER}-12345`, createdBy: "test", now: NOW });
+  await createUser(db, {
+    userId: USER,
+    role: "analyst",
+    password: testPassword(`${USER}-12345`),
+    createdBy: "test",
+    now: NOW,
+  });
   approveUser(db, { userId: USER, approvedBy: "test", now: NOW });
   oppId = ulid();
-  db.run("INSERT INTO opportunity (id, name, market_scope, status, created_by, created_at) VALUES (?,?,?,?,?,?)", [oppId, "bf opp", "industry", "selected", USER, NOW]);
+  db.run("INSERT INTO opportunity (id, name, market_scope, status, created_by, created_at) VALUES (?,?,?,?,?,?)", [
+    oppId,
+    "bf opp",
+    "industry",
+    "selected",
+    USER,
+    NOW,
+  ]);
   db.run("UPDATE opportunity SET capability_gap_json = ? WHERE id = ?", [json({ rows: s3(), updatedAt: NOW }), oppId]);
   const mk = (name: string, rank: number) => {
     const id = ulid();
-    db.run("INSERT INTO brownfield_target (id, opportunity_id, company_name, status, rank, created_at, updated_at) VALUES (?,?,?,?,?,?,?)", [id, oppId, name, "shortlisted", rank, NOW, NOW]);
+    db.run(
+      "INSERT INTO brownfield_target (id, opportunity_id, company_name, status, rank, created_at, updated_at) VALUES (?,?,?,?,?,?,?)",
+      [id, oppId, name, "shortlisted", rank, NOW, NOW],
+    );
     return id;
   };
   target = mk("Selected Co", 1);
   otherTarget = mk("Other Co", 2);
   projectId = ulid();
-  db.run("INSERT INTO md_project (id, project_no, created_at, source_opportunity_id, origin, track) VALUES (?,?,?,?,?,?)", [projectId, `BF-${projectId.slice(-8)}`, NOW, oppId, "internal", "brownfield"]);
+  db.run(
+    "INSERT INTO md_project (id, project_no, created_at, source_opportunity_id, origin, track) VALUES (?,?,?,?,?,?)",
+    [projectId, `BF-${projectId.slice(-8)}`, NOW, oppId, "internal", "brownfield"],
+  );
   db.run(
     "INSERT INTO process_run (id, entity_type, entity_id, project_id, spec_version, stage, status, source, started_by, started_at, finished_at, meta_json) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
-    [ulid(), "project", projectId, projectId, "t", "s8_target_select", "done", "web", USER, NOW, NOW, json({ target_id: target })],
+    [
+      ulid(),
+      "project",
+      projectId,
+      projectId,
+      "t",
+      "s8_target_select",
+      "done",
+      "web",
+      USER,
+      NOW,
+      NOW,
+      json({ target_id: target }),
+    ],
   );
   crit.listOrSeedCriteria(oppId, USER, db);
 });
@@ -95,7 +171,19 @@ describe("legacy copy script", () => {
 
   test("apply copies to the selected target only, UNCONFIRMED, one audit row per copy; an existing judgement is never overwritten", () => {
     // Pre-existing judgement for row c on the selected target: must survive untouched.
-    const existing = json({ resolution: "partner", attainability: { closingCostKrwM: 1, monthsToAttain: 1, grade: "high", rationale: "mine", evidence: [], draftedBy: "human", confirmedBy: null, confirmedAt: null } });
+    const existing = json({
+      resolution: "partner",
+      attainability: {
+        closingCostKrwM: 1,
+        monthsToAttain: 1,
+        grade: "high",
+        rationale: "mine",
+        evidence: [],
+        draftedBy: "human",
+        confirmedBy: null,
+        confirmedAt: null,
+      },
+    });
     db.run(
       `INSERT INTO brownfield_target_capability_judgement (id, brownfield_target_id, capability_row_id, criterion_id, judgement_json, eval_basis_hash, created_by, created_at, updated_by, updated_at)
        VALUES (?,?,?,?,?,?,?,?,?,?)`,
@@ -113,9 +201,13 @@ describe("legacy copy script", () => {
     expect(a.attainability.confirmedBy).toBeNull();
     expect(a.attainability.rationale).toBe("legacy rationale"); // copied, not invented
     expect(rows.find((r) => r.capability_row_id === "a").criterion_id).not.toBeNull();
-    expect(JSON.parse(rows.find((r) => r.capability_row_id === "c").judgement_json).attainability.rationale).toBe("mine");
+    expect(JSON.parse(rows.find((r) => r.capability_row_id === "c").judgement_json).attainability.rationale).toBe(
+      "mine",
+    );
     expect(stored(otherTarget)).toHaveLength(0); // only the selected target
-    const audits = db.query("SELECT actor_user_id a, target FROM audit_log WHERE action = 'capability_attainability.legacy_copy'").all() as Array<{ a: string; target: string }>;
+    const audits = db
+      .query("SELECT actor_user_id a, target FROM audit_log WHERE action = 'capability_attainability.legacy_copy'")
+      .all() as Array<{ a: string; target: string }>;
     expect(audits).toHaveLength(1);
     expect(audits[0].target).toBe(`${oppId}#capability@script:surface=S7:target_id=${target}:row=a`);
   });
@@ -130,17 +222,33 @@ describe("legacy copy script", () => {
 
   test("rows without a seeded S7 criterion are skipped, never invented", () => {
     const rows = s3();
-    rows.push({ id: "d", capability: "New row", source: "manual", requiredNote: "", held: { status: "none" }, requiredLevel: "x", currentLevel: "y", resolution: "invest", attainability: legacyAtt() } as any);
+    rows.push({
+      id: "d",
+      capability: "New row",
+      source: "manual",
+      requiredNote: "",
+      held: { status: "none" },
+      requiredLevel: "x",
+      currentLevel: "y",
+      resolution: "invest",
+      attainability: legacyAtt(),
+    } as any);
     db.run("UPDATE opportunity SET capability_gap_json = ? WHERE id = ?", [json({ rows, updatedAt: NOW }), oppId]);
     const rep = runLegacyCopy(db, { apply: true, now: NOW }).find((r) => r.projectId === projectId)!;
     expect(rep.items.find((i) => i.rowId === "d")!.outcome).toBe("skip_no_criterion");
     expect(stored(target).some((r) => r.capability_row_id === "d")).toBe(false);
-    db.run("UPDATE opportunity SET capability_gap_json = ? WHERE id = ?", [json({ rows: s3(), updatedAt: NOW }), oppId]);
+    db.run("UPDATE opportunity SET capability_gap_json = ? WHERE id = ?", [
+      json({ rows: s3(), updatedAt: NOW }),
+      oppId,
+    ]);
   });
 
   test("a project without a selected target is skipped", () => {
     const p2 = ulid();
-    db.run("INSERT INTO md_project (id, project_no, created_at, source_opportunity_id, origin, track) VALUES (?,?,?,?,?,?)", [p2, `BF-${p2.slice(-8)}`, NOW, oppId, "internal", "brownfield"]);
+    db.run(
+      "INSERT INTO md_project (id, project_no, created_at, source_opportunity_id, origin, track) VALUES (?,?,?,?,?,?)",
+      [p2, `BF-${p2.slice(-8)}`, NOW, oppId, "internal", "brownfield"],
+    );
     const rep = runLegacyCopy(db, { apply: true, now: NOW }).find((r) => r.projectId === p2)!;
     expect(rep.skipped).toBe("no selected target");
   });
@@ -158,7 +266,11 @@ describe("S8 reads the selected target's S7 judgements (Brown Field)", () => {
   test("after a person confirms, T1 reflects it; a low grade shows caution; no grade cap is applied", () => {
     const scope = bf.targetScope(db, target);
     if (!scope.ok) throw new Error("scope");
-    const res = bf.confirmTargetJudgements(db, scope.target, ["a"], USER, { action: "capability_attainability.confirm", via: "ui", at: NOW });
+    const res = bf.confirmTargetJudgements(db, scope.target, ["a"], USER, {
+      action: "capability_attainability.confirm",
+      via: "ui",
+      at: NOW,
+    });
     if (!res.ok) throw new Error(JSON.stringify(res.error));
     const t1 = buildS8LensSummary(db, projectId).technical.items.find((i) => i.key === "T1")!;
     expect(t1.note).toContain("1/3"); // row a confirmed by a person
@@ -171,14 +283,23 @@ describe("S8 reads the selected target's S7 judgements (Brown Field)", () => {
     db.run("UPDATE opportunity SET capability_gap_json = ? WHERE id = ?", [json({ rows, updatedAt: NOW }), oppId]);
     const s = buildS8LensSummary(db, projectId);
     expect(s.technical.staleCount).toBeGreaterThanOrEqual(1);
-    const view = bf.buildTargetView(db, bf.targetScope(db, target).ok ? (bf.targetScope(db, target) as any).target : null);
+    const view = bf.buildTargetView(
+      db,
+      bf.targetScope(db, target).ok ? (bf.targetScope(db, target) as any).target : null,
+    );
     expect(view.rows.find((r) => r.id === "a")!.stale).toBe(true);
-    db.run("UPDATE opportunity SET capability_gap_json = ? WHERE id = ?", [json({ rows: s3(), updatedAt: NOW }), oppId]);
+    db.run("UPDATE opportunity SET capability_gap_json = ? WHERE id = ?", [
+      json({ rows: s3(), updatedAt: NOW }),
+      oppId,
+    ]);
   });
 
   test("a Brown Field project without a selected target ignores the S3 rows' own judgement", () => {
     const p3 = ulid();
-    db.run("INSERT INTO md_project (id, project_no, created_at, source_opportunity_id, origin, track) VALUES (?,?,?,?,?,?)", [p3, `BF-${p3.slice(-8)}`, NOW, oppId, "internal", "brownfield"]);
+    db.run(
+      "INSERT INTO md_project (id, project_no, created_at, source_opportunity_id, origin, track) VALUES (?,?,?,?,?,?)",
+      [p3, `BF-${p3.slice(-8)}`, NOW, oppId, "internal", "brownfield"],
+    );
     const t1 = buildS8LensSummary(db, p3).technical.items.find((i) => i.key === "T1")!;
     expect(t1.judged).toBe(false);
     expect(t1.note).toContain("0/3");
@@ -208,7 +329,7 @@ describe("source guards", () => {
     const panel = read("app/web-next/components/stages/CapabilityAttainabilityPanel.tsx");
     expect(panel).toContain("editable={false}");
     expect(panel).not.toContain("<input");
-    expect(panel).not.toContain("method: \"PUT\"");
+    expect(panel).not.toContain('method: "PUT"');
   });
 
   test("S9 round 2/3: the panel mirrors capability-dd verdicts read-only and routes brownfield judgement to the S9 tab", () => {
@@ -221,7 +342,7 @@ describe("source guards", () => {
     const table = read("app/web-next/components/stages/CapabilityJudgementTable.tsx");
     // round 4: no separate S9 column — the verdict rides inside the merged 판정 cell
     expect(table).not.toContain('data-testid="capability-s9-col"');
-    expect(table).toContain('data-testid={`capability-s9-cell-${r.id}`}');
+    expect(table).toContain("data-testid={`capability-s9-cell-${r.id}`}");
     // brownfield detection comes from the GET track field; judgement entry follows the S9 tab
     expect(panel).toContain('view.track === "brownfield"');
     expect(panel).toContain("judgeHref={isBrownfield ? s9Href : editHref}");

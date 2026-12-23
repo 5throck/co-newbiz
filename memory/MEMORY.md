@@ -4,6 +4,7 @@
 
 | Date | Summary |
 |------|---------|
+| [2026-12-24](2026-12-24.md) | chore(template): remove deployment and organization names from shipped files |
 | [2026-12-23](2026-12-23.md) | fix(i18n): avoid locale literal comparison in date-time formatter |
 | [2026-12-22](2026-12-22.md) | fix(security): complete audit follow-ups and tamper-evident audit chain |
 | [2026-12-22](2026-12-22.md) | chore: merge origin/main into feat/training-remaining-phases |

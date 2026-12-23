@@ -11,6 +11,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
@@ -30,7 +31,7 @@ const { nextRequest } = await import("./helpers/next-route-dispatch.ts");
 const { createUser, approveUser } = await import("../../db/lib/accounts.ts");
 
 const NOW = new Date().toISOString();
-const PASSWORDS: Record<string, string> = { ana: "pw-ana-1234567", vic: "pw-vic-1234567" };
+const PASSWORDS: Record<string, string> = { ana: testPassword("ana-1234567"), vic: testPassword("vic-1234567") };
 let analystCookie: string;
 let viewerCookie: string;
 let industryId: string;

@@ -14,6 +14,7 @@
 
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 
 const TEST_DB_PATH = testDataPath("test-share-mnpi.sqlite");
@@ -34,7 +35,7 @@ const { grantProjectMembership, setMnpiFlag } = await import("../../db/lib/acces
 const { issueApiToken } = await import("../../db/lib/api-tokens.ts");
 
 const NOW = "2026-11-22T00:00:00Z";
-const USER = { userId: "sl-ana", password: "pw-sl-ana-123456" };
+const USER = { userId: "sl-ana", password: testPassword("sl-ana-123456") };
 
 let cookie: string;
 let bearer: string;

@@ -7,6 +7,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 
 const TEST_DB_PATH = testDataPath("test-value-chain-links-idempotency-route.sqlite");
@@ -65,19 +66,19 @@ const keyRows = () => count("SELECT COUNT(*) c FROM request_idempotency");
 
 beforeAll(async () => {
   for (const [id, role, pw] of [
-    [A, "analyst", "pw-idem-a-123456"],
-    [B, "analyst", "pw-idem-b-123456"],
-    [VIEWER, "viewer", "pw-idem-v-123456"],
-    [OUTSIDER, "analyst", "pw-idem-o-123456"],
+    [A, "analyst", testPassword("idem-a-123456")],
+    [B, "analyst", testPassword("idem-b-123456")],
+    [VIEWER, "viewer", testPassword("idem-v-123456")],
+    [OUTSIDER, "analyst", testPassword("idem-o-123456")],
   ] as const) {
     await createUser(db, { userId: id, role, password: pw, createdBy: "test", now: NOW });
     approveUser(db, { userId: id, approvedBy: "test", now: NOW });
   }
   db.run("UPDATE app_user SET must_change_password = 0");
-  cookieA = await loginCookie(A, "pw-idem-a-123456");
-  cookieB = await loginCookie(B, "pw-idem-b-123456");
-  cookieViewer = await loginCookie(VIEWER, "pw-idem-v-123456");
-  cookieOutsider = await loginCookie(OUTSIDER, "pw-idem-o-123456");
+  cookieA = await loginCookie(A, testPassword("idem-a-123456"));
+  cookieB = await loginCookie(B, testPassword("idem-b-123456"));
+  cookieViewer = await loginCookie(VIEWER, testPassword("idem-v-123456"));
+  cookieOutsider = await loginCookie(OUTSIDER, testPassword("idem-o-123456"));
   readBearer = issueApiToken(db, { userId: A, label: "read-only", scopes: ["read"], now: NOW }).token;
 
   for (let i = 0; i < 8; i++) {

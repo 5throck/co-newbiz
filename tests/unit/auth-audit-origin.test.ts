@@ -2,6 +2,7 @@
 // (design 2026-12-21-auth-audit-findings-remediation-design §2, §4).
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { Database } from "bun:sqlite";
 import { existsSync, rmSync } from "node:fs";
 
@@ -171,7 +172,7 @@ describe("authenticate() login audit attribution", () => {
     await createUser(db, {
       userId: "aud-origin-plain",
       role: "viewer",
-      password: "pw-origin-12345",
+      password: testPassword("origin-12345"),
       createdBy: "boot",
       now: NOW,
     });
@@ -196,12 +197,12 @@ describe("authenticate() login audit attribution", () => {
     await createUser(db, {
       userId: "aud-origin-disabled",
       role: "viewer",
-      password: "pw-origin-12345",
+      password: testPassword("origin-12345"),
       createdBy: "boot",
       now: NOW,
     });
     db.run("UPDATE app_user SET status = 'disabled' WHERE user_id = 'aud-origin-disabled'");
-    await authenticate(db, { userId: "aud-origin-disabled", password: "pw-origin-12345", now: NOW });
+    await authenticate(db, { userId: "aud-origin-disabled", password: testPassword("origin-12345"), now: NOW });
     row = lastAudit("login_failed", "aud-origin-disabled");
     expect(row.actor_user_id).toBe("(anonymous)");
     expect(row.detail).toBe("account_disabled");
@@ -209,11 +210,11 @@ describe("authenticate() login audit attribution", () => {
     await createUser(db, {
       userId: "aud-origin-pending",
       role: "viewer",
-      password: "pw-origin-12345",
+      password: testPassword("origin-12345"),
       createdBy: "boot",
       now: NOW,
     });
-    await authenticate(db, { userId: "aud-origin-pending", password: "pw-origin-12345", now: NOW });
+    await authenticate(db, { userId: "aud-origin-pending", password: testPassword("origin-12345"), now: NOW });
     row = lastAudit("login_failed", "aud-origin-pending");
     expect(row.actor_user_id).toBe("(anonymous)");
     expect(row.detail).toBe("account_pending");
@@ -223,7 +224,7 @@ describe("authenticate() login audit attribution", () => {
     await createUser(db, {
       userId: "aud-origin-lock",
       role: "viewer",
-      password: "pw-origin-12345",
+      password: testPassword("origin-12345"),
       createdBy: "boot",
       now: NOW,
     });
@@ -286,7 +287,7 @@ describe("authenticate() login audit attribution", () => {
 
     const res = await authenticate(db, {
       userId: "aud-origin-plain",
-      password: "pw-origin-12345",
+      password: testPassword("origin-12345"),
       now: NOW,
       origin,
     });

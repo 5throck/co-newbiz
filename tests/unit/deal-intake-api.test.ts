@@ -13,6 +13,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
@@ -49,17 +50,17 @@ let viewerCookie: string;
 
 beforeAll(async () => {
   const seed: [string, "admin" | "analyst" | "viewer", string][] = [
-    ["di-analyst", "analyst", "pw-di-ana-12345"],
-    ["di-viewer", "viewer", "pw-di-view-123"],
-    ["di-admin", "admin", "pw-di-admin-123"],
+    ["di-analyst", "analyst", testPassword("di-ana-12345")],
+    ["di-viewer", "viewer", testPassword("di-view-123")],
+    ["di-admin", "admin", testPassword("di-admin-123")],
   ];
   for (const [userId, role, password] of seed) {
     await createUser(db, { userId, role, password, createdBy: "test", now: NOW });
     approveUser(db, { userId, approvedBy: "test", now: NOW });
   }
   db.run("UPDATE app_user SET must_change_password = 0");
-  analystCookie = await loginCookie("di-analyst", "pw-di-ana-12345");
-  viewerCookie = await loginCookie("di-viewer", "pw-di-view-123");
+  analystCookie = await loginCookie("di-analyst", testPassword("di-ana-12345"));
+  viewerCookie = await loginCookie("di-viewer", testPassword("di-view-123"));
 });
 
 afterAll(async () => {

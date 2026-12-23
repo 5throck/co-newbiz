@@ -6,6 +6,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
@@ -56,15 +57,15 @@ let analyst = "";
 
 beforeAll(async () => {
   for (const [u, role, pw] of [
-    ["root", "admin", "pw-root-12345"],
-    ["alice", "analyst", "pw-alice-12345"],
+    ["root", "admin", testPassword("root-12345")],
+    ["alice", "analyst", testPassword("alice-12345")],
   ] as const) {
     await createUser(db, { userId: u, role, password: pw, createdBy: "test", now: NOW });
     approveUser(db, { userId: u, approvedBy: "test", now: NOW });
   }
   db.run("UPDATE app_user SET must_change_password = 0");
-  admin = await loginCookie("root", "pw-root-12345");
-  analyst = await loginCookie("alice", "pw-alice-12345");
+  admin = await loginCookie("root", testPassword("root-12345"));
+  analyst = await loginCookie("alice", testPassword("alice-12345"));
 });
 
 afterAll(() => {

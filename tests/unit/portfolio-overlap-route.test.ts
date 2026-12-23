@@ -10,6 +10,7 @@
 
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 
 const TEST_DB_PATH = testDataPath("test-portfolio-overlap-route.sqlite");
@@ -47,25 +48,43 @@ const INDUSTRY_ID = "ind-test-overlap";
 const OTHER_INDUSTRY_ID = "ind-test-other";
 
 beforeAll(async () => {
-  await createUser(db, { userId: "member", role: "analyst", password: "pw-member-12345", createdBy: "test", now: NOW });
+  await createUser(db, {
+    userId: "member",
+    role: "analyst",
+    password: testPassword("member-12345"),
+    createdBy: "test",
+    now: NOW,
+  });
   approveUser(db, { userId: "member", approvedBy: "test", now: NOW });
   await createUser(db, {
     userId: "outsider",
     role: "analyst",
-    password: "pw-outsider-12345",
+    password: testPassword("outsider-12345"),
     createdBy: "test",
     now: NOW,
   });
   approveUser(db, { userId: "outsider", approvedBy: "test", now: NOW });
-  await createUser(db, { userId: "viewer1", role: "viewer", password: "pw-viewer-12345", createdBy: "test", now: NOW });
+  await createUser(db, {
+    userId: "viewer1",
+    role: "viewer",
+    password: testPassword("viewer-12345"),
+    createdBy: "test",
+    now: NOW,
+  });
   approveUser(db, { userId: "viewer1", approvedBy: "test", now: NOW });
-  await createUser(db, { userId: "admin1", role: "admin", password: "pw-admin-123456", createdBy: "test", now: NOW });
+  await createUser(db, {
+    userId: "admin1",
+    role: "admin",
+    password: testPassword("admin-123456"),
+    createdBy: "test",
+    now: NOW,
+  });
   approveUser(db, { userId: "admin1", approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0");
 
-  memberCookie = await loginCookie("member", "pw-member-12345");
-  outsiderCookie = await loginCookie("outsider", "pw-outsider-12345");
-  viewerCookie = await loginCookie("viewer1", "pw-viewer-12345");
+  memberCookie = await loginCookie("member", testPassword("member-12345"));
+  outsiderCookie = await loginCookie("outsider", testPassword("outsider-12345"));
+  viewerCookie = await loginCookie("viewer1", testPassword("viewer-12345"));
 
   db.run("INSERT INTO md_industry (id, ksic_code, name_ko, name_en, created_at) VALUES (?,?,?,?,?)", [
     INDUSTRY_ID,
@@ -133,7 +152,7 @@ describe("GET /api/portfolio/overlap", () => {
   });
 
   test("403 admin (role separation — admins read no deal content)", async () => {
-    const res = await req(PATH, { headers: { cookie: await loginCookie("admin1", "pw-admin-123456") } });
+    const res = await req(PATH, { headers: { cookie: await loginCookie("admin1", testPassword("admin-123456")) } });
     expect(res.status).toBe(403);
     const body = await res.json();
     expect(body.error.code).toBe("role_forbidden");

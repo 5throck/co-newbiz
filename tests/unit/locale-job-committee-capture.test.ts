@@ -8,6 +8,7 @@
 //    process_run.meta_json.outputLocale, and the convene route passes it.
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { describe, expect, test, beforeAll, afterAll } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
@@ -108,13 +109,13 @@ beforeAll(async () => {
   await createUser(db, {
     userId: "job-locale",
     role: "analyst",
-    password: "pw-job-locale-1234",
+    password: testPassword("job-locale-1234"),
     createdBy: "test",
     now: NOW,
   });
   approveUser(db, { userId: "job-locale", approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0");
-  cookie = await login("job-locale", "pw-job-locale-1234");
+  cookie = await login("job-locale", testPassword("job-locale-1234"));
 });
 
 afterAll(async () => {

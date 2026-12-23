@@ -515,7 +515,9 @@ async function main() {
       // incident (10 rogue `Test <test@example.com>` commits, ~393 files, three
       // L1 core scripts deleted). Never spawn a test runner here without it. The
       // payload must be a FULL env: Bun Shell's `.env()` replaces the child env.
-      await $`bun test ${changedTestFiles}`.env(gitCleanEnvForShell());
+      // LOCAL-PATCH(upstream-request: pending) - `--isolate`: without it every changed test file shares one
+      // process and leaked env/module state fails pushes that touch many files. CI and the unit runner isolate.
+      await $`bun test --isolate ${changedTestFiles}`.env(gitCleanEnvForShell());
     } catch {
       console.error("\n\x1b[31m❌ Changed-path tests failed — push blocked. Fix test failures before pushing.\x1b[0m");
       process.exit(1);

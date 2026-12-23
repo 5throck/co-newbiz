@@ -8,6 +8,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, afterAll, beforeAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { Database } from "bun:sqlite";
 import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -67,7 +68,13 @@ const norm = (lines: unknown[]) =>
   cl.normalizeBusinessCaseLines([...lines, { source: "plan_meta", horizonYears: 5 }], [], null, actor);
 
 beforeAll(async () => {
-  await createUser(db, { userId: ACTOR, role: "analyst", password: "pw-prelaunch-12", createdBy: "test", now: NOW });
+  await createUser(db, {
+    userId: ACTOR,
+    role: "analyst",
+    password: testPassword("prelaunch-12"),
+    createdBy: "test",
+    now: NOW,
+  });
   approveUser(db, { userId: ACTOR, approvedBy: "test", now: NOW });
 });
 afterAll(() => {

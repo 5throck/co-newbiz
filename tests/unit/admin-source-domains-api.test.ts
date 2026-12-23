@@ -6,6 +6,7 @@
  * validation/duplicate status codes and audit rows.
  */
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -66,17 +67,17 @@ const auditRows = (action: string, target: string) =>
 beforeAll(async () => {
   adminUserId = "sdadmin";
   for (const [userId, role, password] of [
-    [adminUserId, "admin", "pw-sdadmin-123"],
-    ["sdanalyst", "analyst", "pw-sdanalyst-1"],
-    ["sdviewer", "viewer", "pw-sdviewer-1"],
+    [adminUserId, "admin", testPassword("sdadmin-123")],
+    ["sdanalyst", "analyst", testPassword("sdanalyst-1")],
+    ["sdviewer", "viewer", testPassword("sdviewer-1")],
   ] as const) {
     await createUser(db, { userId, role, password, createdBy: "test", now: NOW });
     approveUser(db, { userId, approvedBy: "test", now: NOW });
   }
   db.run("UPDATE app_user SET must_change_password = 0 WHERE user_id IN ('sdadmin','sdanalyst','sdviewer')");
-  adminCookie = await loginCookie(adminUserId, "pw-sdadmin-123");
-  analystCookie = await loginCookie("sdanalyst", "pw-sdanalyst-1");
-  viewerCookie = await loginCookie("sdviewer", "pw-sdviewer-1");
+  adminCookie = await loginCookie(adminUserId, testPassword("sdadmin-123"));
+  analystCookie = await loginCookie("sdanalyst", testPassword("sdanalyst-1"));
+  viewerCookie = await loginCookie("sdviewer", testPassword("sdviewer-1"));
 });
 
 afterAll(() => {

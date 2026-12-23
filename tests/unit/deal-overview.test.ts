@@ -1,4 +1,5 @@
 import { test, expect, describe, beforeAll, afterAll } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { existsSync, rmSync } from "node:fs";
 import { buildDealOverview, isArtifactDone } from "../../app/web-next/lib/deal-overview.ts";
@@ -302,7 +303,7 @@ describe("GET /api/synergy/analyses?opportunityId=", () => {
     await createUser(db, {
       userId: "syn-flt",
       role: "analyst",
-      password: "pw-syn-flt-12345",
+      password: testPassword("syn-flt-12345"),
       createdBy: "test",
       now: NOW,
     });
@@ -310,7 +311,7 @@ describe("GET /api/synergy/analyses?opportunityId=", () => {
     db.run("UPDATE app_user SET must_change_password = 0");
     const res = await nextRequest("/api/auth/login", {
       method: "POST",
-      body: JSON.stringify({ userId: "syn-flt", password: "pw-syn-flt-12345" }),
+      body: JSON.stringify({ userId: "syn-flt", password: testPassword("syn-flt-12345") }),
     });
     cookie = (res.headers.getSetCookie()[0] ?? "").split(";")[0];
     oppA = ulid();

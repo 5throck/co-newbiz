@@ -21,6 +21,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 
 const TEST_DB_PATH = testDataPath("test-s67-completion-visibility.sqlite");
@@ -44,7 +45,7 @@ const ANALYST = "s67-analyst";
 // Not named "*PASSWORD*" — the pre-commit secret regex gate (pre-commit.ts §7
 // pattern 1) matches `password\s*=\s*"…"`-shaped assignments; test login
 // secrets flow as a plain constant with a neutral name instead.
-const DEMO_PW = "pw-s67-12345";
+const DEMO_PW = testPassword("s67-12345");
 let cookie = "";
 let bfOppId = ""; // the seeded brownfield opportunity (S1–S12 complete before mutation)
 let patchOppId = ""; // fresh opportunity for the PATCH (Contract B) tests

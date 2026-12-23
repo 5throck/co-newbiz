@@ -15,6 +15,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 
 const TEST_DB_PATH = testDataPath("test-sizing-correction.sqlite");
@@ -46,7 +47,7 @@ beforeAll(async () => {
   await createUser(db, {
     userId: "corr-analyst",
     role: "analyst",
-    password: "pw-corr-analyst-123",
+    password: testPassword("corr-analyst-123"),
     createdBy: "test",
     now: NOW,
   });
@@ -54,7 +55,7 @@ beforeAll(async () => {
   await createUser(db, {
     userId: "corr-viewer",
     role: "viewer",
-    password: "pw-corr-viewer-123",
+    password: testPassword("corr-viewer-123"),
     createdBy: "test",
     now: NOW,
   });
@@ -62,12 +63,12 @@ beforeAll(async () => {
   db.run("UPDATE app_user SET must_change_password = 0");
   const res = await nextRequest("/api/auth/login", {
     method: "POST",
-    body: JSON.stringify({ userId: "corr-analyst", password: "pw-corr-analyst-123" }),
+    body: JSON.stringify({ userId: "corr-analyst", password: testPassword("corr-analyst-123") }),
   });
   cookie = (res.headers.getSetCookie()[0] ?? "").split(";")[0];
   const resViewer = await nextRequest("/api/auth/login", {
     method: "POST",
-    body: JSON.stringify({ userId: "corr-viewer", password: "pw-corr-viewer-123" }),
+    body: JSON.stringify({ userId: "corr-viewer", password: testPassword("corr-viewer-123") }),
   });
   viewerCookie = (resViewer.headers.getSetCookie()[0] ?? "").split(";")[0];
 });

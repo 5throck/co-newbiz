@@ -1,4 +1,5 @@
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { existsSync, rmSync } from "node:fs";
 
@@ -41,19 +42,25 @@ beforeAll(async () => {
   process.env.CO_NEWBIZ_LLM_API_KEY = "";
   process.env.CO_NEWBIZ_LLM_BASE_URL = "";
   process.env.CO_NEWBIZ_LLM_MODEL = "";
-  await createUser(db, { userId: "reco-a", role: "analyst", password: "pw-reco-a-12345", createdBy: "test", now: NOW });
+  await createUser(db, {
+    userId: "reco-a",
+    role: "analyst",
+    password: testPassword("reco-a-12345"),
+    createdBy: "test",
+    now: NOW,
+  });
   approveUser(db, { userId: "reco-a", approvedBy: "test", now: NOW });
   await createUser(db, {
     userId: "reco-view",
     role: "viewer",
-    password: "pw-reco-view-123456",
+    password: testPassword("reco-view-123456"),
     createdBy: "test",
     now: NOW,
   });
   approveUser(db, { userId: "reco-view", approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0");
-  cookie = await loginCookie("reco-a", "pw-reco-a-12345");
-  viewerCookie = await loginCookie("reco-view", "pw-reco-view-123456");
+  cookie = await loginCookie("reco-a", testPassword("reco-a-12345"));
+  viewerCookie = await loginCookie("reco-view", testPassword("reco-view-123456"));
 
   oppId = ulid();
   db.run(

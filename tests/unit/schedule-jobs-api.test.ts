@@ -28,6 +28,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
@@ -104,18 +105,18 @@ beforeAll(async () => {
     "INSERT INTO job_run (id, job_key, started_at, status, env, trigger, attempt) VALUES ('jr-2','notify.deliver','2026-10-31T00:05:00.000Z','running','dev','schedule',1)",
   );
   const seed: [string, "admin" | "analyst" | "viewer", string][] = [
-    ["sjadmin", "admin", "pw-sjadmin-123"],
-    ["sjanalyst", "analyst", "pw-sjanalyst-1"],
-    ["sjviewer", "viewer", "pw-sjviewer-1"],
+    ["sjadmin", "admin", testPassword("sjadmin-123")],
+    ["sjanalyst", "analyst", testPassword("sjanalyst-1")],
+    ["sjviewer", "viewer", testPassword("sjviewer-1")],
   ];
   for (const [userId, role, password] of seed) {
     await createUser(db, { userId, role, password, createdBy: "test", now: NOW });
     approveUser(db, { userId, approvedBy: "test", now: NOW });
   }
   db.run("UPDATE app_user SET must_change_password = 0");
-  adminCookie = await loginCookie("sjadmin", "pw-sjadmin-123");
-  analystCookie = await loginCookie("sjanalyst", "pw-sjanalyst-1");
-  viewerCookie = await loginCookie("sjviewer", "pw-sjviewer-1");
+  adminCookie = await loginCookie("sjadmin", testPassword("sjadmin-123"));
+  analystCookie = await loginCookie("sjanalyst", testPassword("sjanalyst-1"));
+  viewerCookie = await loginCookie("sjviewer", testPassword("sjviewer-1"));
 });
 
 afterAll(() => {

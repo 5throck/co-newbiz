@@ -7,6 +7,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
@@ -75,18 +76,24 @@ let admin: Record<string, string>;
 
 beforeAll(async () => {
   declareTrustedEdge();
-  await createUser(db, { userId: "root", role: "admin", password: "pw-root-12345", createdBy: "test", now: NOW });
+  await createUser(db, {
+    userId: "root",
+    role: "admin",
+    password: testPassword("root-12345"),
+    createdBy: "test",
+    now: NOW,
+  });
   approveUser(db, { userId: "root", approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0 WHERE user_id = 'root'");
   await createUser(db, {
     userId: "wan8028",
     role: "analyst",
-    password: "pw-initial-1234",
+    password: testPassword("initial-1234"),
     createdBy: "test",
     now: NOW,
   });
   approveUser(db, { userId: "wan8028", approvedBy: "test", now: NOW });
-  admin = jar(await login("root", "pw-root-12345"));
+  admin = jar(await login("root", testPassword("root-12345")));
 });
 
 afterAll(async () => {
@@ -130,7 +137,7 @@ describe("admin reset_password -> login -> forced change", () => {
     // password-change with current = temp, over CSRF + origin like the page does.
     const change = await nextRequest("/api/auth/password-change", {
       method: "POST",
-      body: JSON.stringify({ currentPassword: temp, newPassword: "NewPass-98765" }),
+      body: JSON.stringify({ currentPassword: temp, newPassword: testPassword("after-reset") }),
       headers: browserHeaders(user),
     });
     expect(change.status).toBe(200);
@@ -140,7 +147,7 @@ describe("admin reset_password -> login -> forced change", () => {
     const me2 = await nextRequest("/api/auth/me", { headers: { cookie: cookieHeader(after) } });
     expect(((await me2.json()) as { data: { mustChangePassword: boolean } }).data.mustChangePassword).toBe(false);
 
-    expect((await login("wan8028", "NewPass-98765")).status).toBe(200);
+    expect((await login("wan8028", testPassword("after-reset"))).status).toBe(200);
     expect((await login("wan8028", temp)).status).toBe(401);
   });
 
@@ -197,7 +204,7 @@ describe("login user-id normalization", () => {
     await createUser(db, {
       userId: "  padded1  ",
       role: "viewer",
-      password: "pw-padded-1234",
+      password: testPassword("padded-1234"),
       createdBy: "test",
       now: NOW,
     });

@@ -6,6 +6,7 @@
 // explicit ja data-row support, and write-path locale capture.
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
@@ -129,13 +130,13 @@ beforeAll(async () => {
   await createUser(db, {
     userId: "s8-locale",
     role: "analyst",
-    password: "pw-s8-locale-123",
+    password: testPassword("s8-locale-123"),
     createdBy: "test",
     now: NOW,
   });
   approveUser(db, { userId: "s8-locale", approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0");
-  cookie = await login("s8-locale", "pw-s8-locale-123");
+  cookie = await login("s8-locale", testPassword("s8-locale-123"));
   projectId = seedProject("S8 다국어 테스트");
 });
 

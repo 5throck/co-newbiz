@@ -8,6 +8,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
@@ -51,13 +52,13 @@ beforeAll(async () => {
   await createUser(db, {
     userId: "s1evr",
     role: "analyst",
-    password: "pw-s1-evidence-123456",
+    password: testPassword("s1-evidence-123456"),
     createdBy: "test",
     now: NOW,
   });
   approveUser(db, { userId: "s1evr", approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0");
-  analystCookie = await login("s1evr", "pw-s1-evidence-123456");
+  analystCookie = await login("s1evr", testPassword("s1-evidence-123456"));
 });
 
 afterEach(() => {

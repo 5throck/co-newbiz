@@ -9,6 +9,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
@@ -90,15 +91,15 @@ beforeAll(async () => {
     [VIEWER, "viewer"],
     [OUTSIDER, "analyst"],
   ] as const) {
-    await createUser(db, { userId: id, role, password: `pw-${id}-12345`, createdBy: "test", now: NOW });
+    await createUser(db, { userId: id, role, password: testPassword(`${id}-12345`), createdBy: "test", now: NOW });
     approveUser(db, { userId: id, approvedBy: "test", now: NOW });
   }
   db.run("UPDATE app_user SET must_change_password = 0");
   db.run("UPDATE app_user SET display_name = '담당 홍길동' WHERE user_id = ?", [MEMBER]);
-  leadCookie = await loginCookie(LEAD, `pw-${LEAD}-12345`);
-  memberCookie = await loginCookie(MEMBER, `pw-${MEMBER}-12345`);
-  viewerCookie = await loginCookie(VIEWER, `pw-${VIEWER}-12345`);
-  outsiderCookie = await loginCookie(OUTSIDER, `pw-${OUTSIDER}-12345`);
+  leadCookie = await loginCookie(LEAD, testPassword(`${LEAD}-12345`));
+  memberCookie = await loginCookie(MEMBER, testPassword(`${MEMBER}-12345`));
+  viewerCookie = await loginCookie(VIEWER, testPassword(`${VIEWER}-12345`));
+  outsiderCookie = await loginCookie(OUTSIDER, testPassword(`${OUTSIDER}-12345`));
 
   oppId = ulid();
   db.run("INSERT INTO opportunity (id, name, market_scope, status, created_by, created_at) VALUES (?,?,?,?,?,?)", [

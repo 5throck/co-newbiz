@@ -23,6 +23,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
@@ -57,7 +58,7 @@ const { createUser, approveUser } = await import("../../db/lib/accounts.ts");
 const { companyKey } = await import("../../app/web-next/lib/name-similarity.ts");
 
 const NOW = "2026-11-13T10:00:00Z";
-const PASSWORDS: Record<string, string> = { ana: "pw-ana-1234567", vic: "pw-vic-1234567" };
+const PASSWORDS: Record<string, string> = { ana: testPassword("ana-1234567"), vic: testPassword("vic-1234567") };
 let analystCookie = "";
 let viewerCookie = "";
 let oppRoute = ""; // §5.1/5.2/5.3 ignore-route contract

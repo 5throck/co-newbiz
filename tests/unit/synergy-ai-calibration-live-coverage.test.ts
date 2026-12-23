@@ -12,6 +12,7 @@
 // mock.module is process-global).
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, afterEach, describe, mock } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 import { ulid } from "../../db/lib/ulid.ts";
 
@@ -143,13 +144,13 @@ beforeAll(async () => {
   await createUser(db, {
     userId: "calibration-live",
     role: "analyst",
-    password: "pw-calibration-12345",
+    password: testPassword("calibration-12345"),
     createdBy: "test",
     now: NOW,
   });
   approveUser(db, { userId: "calibration-live", approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0");
-  cookie = await loginCookie("calibration-live", "pw-calibration-12345");
+  cookie = await loginCookie("calibration-live", testPassword("calibration-12345"));
 });
 
 afterAll(() => {

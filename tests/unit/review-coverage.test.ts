@@ -8,6 +8,7 @@
 // The LLM is ALWAYS mocked; no real provider is ever called.
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 import * as yaml from "js-yaml";
@@ -84,7 +85,7 @@ beforeAll(async () => {
   await createUser(db, {
     userId: USER,
     role: "admin",
-    password: "pw-coverage-12345",
+    password: testPassword("coverage-12345"),
     createdBy: "test",
     now: NOW,
   });
@@ -93,7 +94,7 @@ beforeAll(async () => {
   await createUser(db, {
     userId: ANALYST,
     role: "analyst",
-    password: "pw-analyst-12345",
+    password: testPassword("analyst-12345"),
     createdBy: "test",
     now: NOW,
   });
@@ -106,8 +107,8 @@ beforeAll(async () => {
     });
     return (res.headers.getSetCookie()[0] ?? "").split(";")[0];
   };
-  cookie = await login(USER, "pw-coverage-12345");
-  analystCookie = await login(ANALYST, "pw-analyst-12345");
+  cookie = await login(USER, testPassword("coverage-12345"));
+  analystCookie = await login(ANALYST, testPassword("analyst-12345"));
 });
 
 afterAll(() => {

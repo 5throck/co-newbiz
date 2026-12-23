@@ -1,6 +1,7 @@
 // @version 1.0.0
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
@@ -18,7 +19,11 @@ const { nextRequest } = await import("./helpers/next-route-dispatch.ts");
 const { createUser, approveUser, deleteUser, listOrphanedMemberships } = await import("../../db/lib/accounts.ts");
 
 const NOW = new Date().toISOString();
-const PW: Record<string, string> = { root: "pw-root-12345", carol: "pw-carol-12345", dave: "pw-dave-123456" };
+const PW: Record<string, string> = {
+  root: testPassword("root-12345"),
+  carol: testPassword("carol-12345"),
+  dave: testPassword("dave-123456"),
+};
 
 function seedProject(id: string) {
   db.run("INSERT INTO md_project (id, project_no, created_at) VALUES (?,?,?)", [id, "NP-" + id, NOW]);

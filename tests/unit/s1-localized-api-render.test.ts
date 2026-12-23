@@ -4,6 +4,7 @@
 // the resolved request locale, while the stored payload stays untouched.
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { describe, expect, test, beforeAll, afterAll } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
@@ -37,13 +38,13 @@ beforeAll(async () => {
   await createUser(db, {
     userId: "api-render",
     role: "analyst",
-    password: "pw-api-render-12345",
+    password: testPassword("api-render-12345"),
     createdBy: "test",
     now: NOW,
   });
   approveUser(db, { userId: "api-render", approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0");
-  cookie = await login("api-render", "pw-api-render-12345");
+  cookie = await login("api-render", testPassword("api-render-12345"));
 });
 
 afterAll(() => {

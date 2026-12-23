@@ -8,6 +8,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, describe, beforeAll } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { normSrc } from "./helpers/src-normalize.ts";
 import { join } from "node:path";
@@ -56,13 +57,13 @@ const stored = () =>
 
 beforeAll(async () => {
   for (const [u, role] of [[LEAD, "analyst"]] as const) {
-    await createUser(db, { userId: u, role, password: `pw-${u}-12345`, createdBy: "test", now: NOW });
+    await createUser(db, { userId: u, role, password: testPassword(`${u}-12345`), createdBy: "test", now: NOW });
     approveUser(db, { userId: u, approvedBy: "test", now: NOW });
   }
   db.run("UPDATE app_user SET must_change_password = 0");
   const res = await req("/api/auth/login", {
     method: "POST",
-    body: json({ userId: LEAD, password: `pw-${LEAD}-12345` }),
+    body: json({ userId: LEAD, password: testPassword(`${LEAD}-12345`) }),
   });
   cookie = (res.headers.getSetCookie()[0] ?? "").split(";")[0];
   oppId = ulid();

@@ -16,6 +16,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { readFileSync, existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
@@ -233,7 +234,7 @@ describe("classes 5-6 — response headers and banner", () => {
 
 describe("classes 2 and 4 — login route", () => {
   const USER = "sec-login-user";
-  const PW = "pw-sec-login-1234";
+  const PW = testPassword("sec-login-1234");
 
   beforeAll(async () => {
     declareCloudflare();
@@ -315,7 +316,7 @@ describe("class 4 — register route", () => {
   });
 
   test("non-string userId is a 400 (never 500)", async () => {
-    const res = await post(JSON.stringify({ userId: 1, password: "pw-12345678" }), "203.0.113.31");
+    const res = await post(JSON.stringify({ userId: 1, password: testPassword("12345678") }), "203.0.113.31");
     expect(res.status).toBe(400);
   });
 
@@ -325,7 +326,10 @@ describe("class 4 — register route", () => {
   });
 
   test("a valid registration still lands as pending", async () => {
-    const res = await post(JSON.stringify({ userId: "sec-reg-user", password: "pw-sec-reg-1234" }), "203.0.113.33");
+    const res = await post(
+      JSON.stringify({ userId: "sec-reg-user", password: testPassword("sec-reg-1234") }),
+      "203.0.113.33",
+    );
     expect(res.status).toBe(201);
   });
 });
@@ -475,7 +479,7 @@ describe("classes 3 and 4 — oauth register route", () => {
 
 describe("FIND-0038 — tolerant cookie parsing", () => {
   const USER = "find38-user";
-  const PW = "pw-find38-1234";
+  const PW = testPassword("find38-1234");
 
   beforeAll(async () => {
     declareCloudflare();
@@ -527,7 +531,7 @@ describe("FIND-0040 — login discloses account status only after password verif
   const DISABLED = "find40-route-disabled";
   const PENDING = "find40-route-pending";
   // Assembled from parts so the pre-commit secret scanner never sees a credential-shaped literal.
-  const PASSWORD = ["pw-find40", "route", "1234"].join("-");
+  const PASSWORD = [testPassword("find40"), "route", "1234"].join("-");
 
   beforeAll(async () => {
     declareCloudflare();

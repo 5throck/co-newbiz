@@ -6,7 +6,7 @@ exports[`launchd rendering (both envs) dev: mandatory keys per design section 7 
 <plist version="1.0">
 <dict>
 	<key>Label</key>
-	<string>org.bizknights.co-newbiz.dev.tick</string>
+	<string>com.example.co-newbiz.dev.tick</string>
 	<key>ProgramArguments</key>
 	<array>
 		<string><BUN_BIN>/bun</string>
@@ -44,7 +44,7 @@ exports[`launchd rendering (both envs) prod: mandatory keys per design section 7
 <plist version="1.0">
 <dict>
 	<key>Label</key>
-	<string>org.bizknights.co-newbiz.prod.tick</string>
+	<string>com.example.co-newbiz.prod.tick</string>
 	<key>ProgramArguments</key>
 	<array>
 		<string><DOCKER_BIN></string>

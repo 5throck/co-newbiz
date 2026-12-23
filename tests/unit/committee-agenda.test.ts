@@ -7,6 +7,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { describe, test, expect, beforeAll, afterAll, afterEach, mock } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
@@ -104,10 +105,16 @@ async function loginCookie(userId: string, password: string): Promise<string> {
 let analystCookie: string;
 
 beforeAll(async () => {
-  await createUser(db, { userId: "bob", role: "analyst", password: "pw-bob-123456", createdBy: "test", now: NOW });
+  await createUser(db, {
+    userId: "bob",
+    role: "analyst",
+    password: testPassword("bob-123456"),
+    createdBy: "test",
+    now: NOW,
+  });
   approveUser(db, { userId: "bob", approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0");
-  analystCookie = await loginCookie("bob", "pw-bob-123456");
+  analystCookie = await loginCookie("bob", testPassword("bob-123456"));
 });
 
 afterAll(async () => {

@@ -13,6 +13,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 
 const TEST_DB_PATH = testDataPath("test-industry-growth-route.sqlite");
@@ -50,7 +51,7 @@ let seq = 0;
 async function login(): Promise<string> {
   const res = await nextRequest("/api/auth/login", {
     method: "POST",
-    body: JSON.stringify({ userId: "analyst1", password: "pw-analyst-12345" }),
+    body: JSON.stringify({ userId: "analyst1", password: testPassword("analyst-12345") }),
   });
   const setCookie = res.headers.getSetCookie()[0] ?? "";
   return setCookie.split(";")[0];
@@ -167,7 +168,7 @@ beforeAll(async () => {
   await createUser(db, {
     userId: "analyst1",
     role: "analyst",
-    password: "pw-analyst-12345",
+    password: testPassword("analyst-12345"),
     createdBy: "test",
     now: NOW,
   });

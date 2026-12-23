@@ -6,6 +6,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
@@ -480,12 +481,18 @@ describe("S3 PUT route round trip", () => {
     ).rows;
 
   beforeAll(async () => {
-    await createUser(db, { userId: USER, role: "analyst", password: `pw-${USER}-12345`, createdBy: "test", now: NOW });
+    await createUser(db, {
+      userId: USER,
+      role: "analyst",
+      password: testPassword(`${USER}-12345`),
+      createdBy: "test",
+      now: NOW,
+    });
     approveUser(db, { userId: USER, approvedBy: "test", now: NOW });
     db.run("UPDATE app_user SET must_change_password = 0");
     const login = await req("/api/auth/login", {
       method: "POST",
-      body: json({ userId: USER, password: `pw-${USER}-12345` }),
+      body: json({ userId: USER, password: testPassword(`${USER}-12345`) }),
     });
     cookie = (login.headers.getSetCookie()[0] ?? "").split(";")[0];
     oppId = ulid();

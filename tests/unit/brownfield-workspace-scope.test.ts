@@ -14,6 +14,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 
 const TEST_DB_PATH = testDataPath("test-brownfield-workspace-scope.sqlite");
@@ -104,15 +105,15 @@ const F = DD_WORKSPACE_CHECKLISTS.financial!;
 
 beforeAll(async () => {
   for (const [id, pw] of [
-    [A1, "pw-bfws-analyst-1"],
-    [AGENT, "pw-agent-1234567"],
+    [A1, testPassword("bfws-analyst-1")],
+    [AGENT, testPassword("agent-1234567")],
   ] as const) {
     await createUser(db, { userId: id, role: "analyst", password: pw, createdBy: "test", now: NOW });
     approveUser(db, { userId: id, approvedBy: "test", now: NOW });
   }
   db.run("UPDATE app_user SET must_change_password = 0");
-  c1 = await loginCookie(A1, "pw-bfws-analyst-1");
-  agentCookie = await loginCookie(AGENT, "pw-agent-1234567");
+  c1 = await loginCookie(A1, testPassword("bfws-analyst-1"));
+  agentCookie = await loginCookie(AGENT, testPassword("agent-1234567"));
   bearer = issueApiToken(db, { userId: A1, label: "agent", scopes: ["read", "write"], now: NOW }).token;
 });
 

@@ -5,6 +5,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
@@ -43,15 +44,15 @@ async function login(userId: string, password: string): Promise<string> {
 
 beforeAll(async () => {
   for (const [userId, role, pw] of [
-    ["s1ana", "analyst", "pw-s1-ana-123456"],
-    ["s1vic", "viewer", "pw-s1-vic-123456"],
+    ["s1ana", "analyst", testPassword("s1-ana-123456")],
+    ["s1vic", "viewer", testPassword("s1-vic-123456")],
   ] as const) {
     await createUser(db, { userId, role, password: pw, createdBy: "test", now: NOW });
     approveUser(db, { userId, approvedBy: "test", now: NOW });
   }
   db.run("UPDATE app_user SET must_change_password = 0");
-  cookie = await login("s1ana", "pw-s1-ana-123456");
-  viewerCookie = await login("s1vic", "pw-s1-vic-123456");
+  cookie = await login("s1ana", testPassword("s1-ana-123456"));
+  viewerCookie = await login("s1vic", testPassword("s1-vic-123456"));
   bearer = issueApiToken(db, { userId: "s1ana", scopes: ["read", "write"], label: "test", now: NOW }).token;
   industryId = ulid();
   db.run("INSERT INTO md_industry (id, ksic_code, name_ko, name_en, created_at) VALUES (?,?,?,?,?)", [

@@ -187,7 +187,7 @@ describe("D-16/D-17 detail_json sanitizer", () => {
           purposeDetail: "S1 step 2 — 웹 발췌 시장규모 추정 추출",
           prompt: "RAW PROMPT MUST NOT BE LOGGED",
           query: "RAW QUERY",
-          api_key: "sk-secret-12345678",
+          api_key: "sk-secret-xxxxxxxx",
         },
       }),
     });

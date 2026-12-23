@@ -6,6 +6,7 @@
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync, readFileSync } from "node:fs";
 import { translateProseValue } from "../../app/web-next/lib/localization/server-prose.ts";
 const koText = (v: unknown) => translateProseValue(v as never, "ko");
@@ -54,13 +55,25 @@ let analystCookie = "";
 let viewerCookie = "";
 
 beforeAll(async () => {
-  await createUser(db, { userId: "alice", role: "analyst", password: "pw-alice-12345", createdBy: "test", now: NOW });
+  await createUser(db, {
+    userId: "alice",
+    role: "analyst",
+    password: testPassword("alice-12345"),
+    createdBy: "test",
+    now: NOW,
+  });
   approveUser(db, { userId: "alice", approvedBy: "test", now: NOW });
-  await createUser(db, { userId: "vera", role: "viewer", password: "pw-vera-123456", createdBy: "test", now: NOW });
+  await createUser(db, {
+    userId: "vera",
+    role: "viewer",
+    password: testPassword("vera-123456"),
+    createdBy: "test",
+    now: NOW,
+  });
   approveUser(db, { userId: "vera", approvedBy: "test", now: NOW });
   db.run("UPDATE app_user SET must_change_password = 0");
-  analystCookie = await loginCookie("alice", "pw-alice-12345");
-  viewerCookie = await loginCookie("vera", "pw-vera-123456");
+  analystCookie = await loginCookie("alice", testPassword("alice-12345"));
+  viewerCookie = await loginCookie("vera", testPassword("vera-123456"));
 });
 afterAll(async () => {
   _profileJobs.clear();
@@ -76,8 +89,8 @@ afterAll(async () => {
 // ── fakes ──
 const PUBLIC = { allowed: true as const, hostname: "example.test", resolvedAddresses: ["93.184.216.34"] };
 const longHtml = (body: string) =>
-  `<html><head><title>수산세보틱스 소개</title><style>.x{}</style><script>alert(1)</script></head><body><p>${body}</p></body></html>`;
-const BIG_TEXT = "수산세보틱스는 유압 브레이커를 만드는 건설기계 부품 회사입니다. ".repeat(20);
+  `<html><head><title>가상정밀테크 소개</title><style>.x{}</style><script>alert(1)</script></head><body><p>${body}</p></body></html>`;
+const BIG_TEXT = "가상정밀테크는 유압 브레이커를 만드는 건설기계 부품 회사입니다. ".repeat(20);
 const html = (body: string, type = "text/html; charset=utf-8", status = 200) => ({
   status,
   headers: { "content-type": type },
@@ -194,7 +207,7 @@ describe("safe-fetch-text", () => {
       transport: async () => html(longHtml(`${BIG_TEXT} &amp; 건설기계<b>굴삭기</b>\u0007`)),
     });
     expect(r.status).toBe("ok");
-    expect(r.title).toBe("수산세보틱스 소개");
+    expect(r.title).toBe("가상정밀테크 소개");
     expect(r.text).toContain("유압 브레이커");
     expect(r.text).toContain("& 건설기계");
     expect(r.text).not.toContain("alert(1)");
@@ -203,7 +216,7 @@ describe("safe-fetch-text", () => {
     expect(r.charCount).toBe(r.text.length);
   });
   test("a thin page (dynamic site) is recorded as fetched:true, status thin", async () => {
-    const r = await safe.fetchUserSourceText("https://www.youtube.com/@soosancebotics", {
+    const r = await safe.fetchUserSourceText("https://www.youtube.com/@example-precision", {
       validate: okValidate,
       transport: async () => html("<html><body>Loading</body></html>"),
     });
@@ -236,7 +249,7 @@ const profileJson = (o: Record<string, unknown> = {}) =>
     weaknesses: ["내수 의존 [N]"],
     opportunities: ["건설기계 교체 수요"],
     threats: ["원가 상승"],
-    businessAssessment: "구 수산중공업, 건설기계용 유압 브레이커 제조 [U1][N]",
+    businessAssessment: "구 가상중공업, 건설기계용 유압 브레이커 제조 [U1][N]",
     industryExposure: ["건설기계"],
     ...o,
   });
@@ -260,8 +273,8 @@ describe("pipeline with analyst evidence", () => {
     setWebResearchOverrideForTests({ configured: true, sources: [] });
     const mid = await memberViaApi();
     await runCompanyProfilePipeline(db, resolveMemberSubject(db, mid), "alice", {
-      sourceUrls: ["https://soosancebotics.com/", "https://www.youtube.com/@soosancebotics"],
-      companyNote: "구 수산중공업. 유압 브레이커 제조.",
+      sourceUrls: ["https://example-precision.example.com/", "https://www.youtube.com/@example-precision"],
+      companyNote: "구 가상중공업. 유압 브레이커 제조.",
       deps: {
         fetch: {
           validate: okValidate,
@@ -275,14 +288,16 @@ describe("pipeline with analyst evidence", () => {
     expect(p.dataSources.webResearchCount).toBe(0);
     expect(p.dataSources.userSourceCount).toBe(2);
     expect(p.dataSources.analystNote).toBe(true);
-    expect(p.userNote).toBe("구 수산중공업. 유압 브레이커 제조.");
+    expect(p.userNote).toBe("구 가상중공업. 유압 브레이커 제조.");
     expect(p.dataSources.userSources?.map((s) => s.status)).toEqual(["ok", "thin"]);
     expect(p.dataSources.userSources?.every((s) => !("text" in s))).toBe(true);
-    expect(p.researchSources.filter((s) => s.provided).map((s) => s.url)).toContain("https://soosancebotics.com/");
+    expect(p.researchSources.filter((s) => s.provided).map((s) => s.url)).toContain(
+      "https://example-precision.example.com/",
+    );
     const ledger = p.verificationLedger!;
     expect(ledger.find((l) => koText(l.item).startsWith("강점: 유압"))).toMatchObject({ status: "confirmed" });
     expect(ledger.find((l) => koText(l.item).startsWith("강점: 유압"))?.evidence).toContain(
-      "https://soosancebotics.com/",
+      "https://example-precision.example.com/",
     );
     const uncited = ledger.find((l) => koText(l.item).startsWith("강점: 근거 없는"))!;
     expect(uncited.status).toBe("needs_judgement");
@@ -352,7 +367,7 @@ async function memberViaApi(): Promise<string> {
   await req(`/api/our-company/groups/${groupId}/members`, {
     method: "POST",
     headers: { cookie: analystCookie },
-    body: JSON.stringify({ company_name: "수산세보틱스", role: "hq" }),
+    body: JSON.stringify({ company_name: "가상정밀테크", role: "hq" }),
   });
   const detail = await req(`/api/our-company/groups/${groupId}`, { headers: { cookie: analystCookie } });
   const members = ((await detail.json()) as { data: { members: Array<{ id: string }> } }).data.members;
@@ -411,7 +426,7 @@ async function seededProfile(degraded = true) {
   setWebResearchOverrideForTests({ configured: true, sources: [] });
   const mid = await memberViaApi();
   await runCompanyProfilePipeline(db, resolveMemberSubject(db, mid), "alice", {
-    sourceUrls: degraded ? [] : ["https://soosancebotics.com/"],
+    sourceUrls: degraded ? [] : ["https://example-precision.example.com/"],
     deps: {
       fetch: goodDeps.fetch,
       complete: fakeComplete(
@@ -439,7 +454,7 @@ describe("manual sources", () => {
     const added = await post(`/api/our-company/members/${mid}/profile/sources`, {
       url: "https://www.hankyung.com/article/2025040264841",
       title: "한경 기사",
-      excerpt: "수산세보틱스는 수산중공업에서 사명을 바꾼 유압 브레이커 제조사다.",
+      excerpt: "가상정밀테크는 가상중공업에서 사명을 바꾼 유압 브레이커 제조사다.",
     });
     expect(added.status).toBe(201);
     let p = loadLatestProfile(db, { kind: "member", id: mid })!;
@@ -532,7 +547,7 @@ describe("field overrides", () => {
     const res = await post(`/api/our-company/members/${mid}/profile/overrides`, {
       industryExposure: ["건설기계", "유압 브레이커"],
       strengths: ["유압 브레이커 제조"],
-      businessAssessment: "구 수산중공업, 건설기계용 유압 브레이커 제조사",
+      businessAssessment: "구 가상중공업, 건설기계용 유압 브레이커 제조사",
       reason: "공식 사이트 확인",
       citeSource: "U1",
     });
@@ -570,7 +585,7 @@ describe("field overrides", () => {
     expect(audit.action).toBe("profile.override fields=industryExposure+strengths+businessAssessment");
     expect(JSON.stringify(db.query("SELECT * FROM audit_log").all())).not.toContain("공식 사이트 확인");
     // downstream consumers read the edited text as verified
-    expect(profileEvidence("수산세보틱스", p).lines.join("\n")).toContain("Industry exposure [verified");
+    expect(profileEvidence("가상정밀테크", p).lines.join("\n")).toContain("Industry exposure [verified");
   });
   test("degraded stays when no provided source or note exists", async () => {
     const mid = await seededProfile();

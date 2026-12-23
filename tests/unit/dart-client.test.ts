@@ -87,7 +87,7 @@ describe("k-dart dart-client (pure logic)", () => {
 });
 
 /* ── fetchFinancials: 연도별 CFS→BFS 폴백 + fsDiv 출처 표기 (v1.3.0, design §4) ──
- * T1 혼합 윈도우(수산아이앤티 재현), T2 순수 CFS 효율, T3 순수 BFS 유지,
+ * T1 혼합 윈도우(가상아이앤티 재현), T2 순수 CFS 효율, T3 순수 BFS 유지,
  * T4 같은 연도 CFS/BFS 혼입 부재, T5 000-무원계정은 미스 취급.
  * 연도는 fetchFinancials와 같은 식(latest = 올해-1)으로 계산해 연도가 지나도
  * 깨지지 않는다 — 라우팅 키는 "bsns_year:fs_div"이다. */
@@ -146,7 +146,7 @@ describe("fetchFinancials: 연도별 CFS→BFS 폴백", () => {
     else process.env.DART_API_KEY = savedKey;
   });
 
-  test("T1 — 혼합 윈도우: CFS 부분 성공만으로 BFS 연도가 누락되지 않는다 (수산아이앤티 재현)", async () => {
+  test("T1 — 혼합 윈도우: CFS 부분 성공만으로 BFS 연도가 누락되지 않는다 (가상아이앤티 재현)", async () => {
     // 최근 완결 연도는 개별(BFS)만, 중간 연도도 개별만, 최오래 연도만 연결(CFS) 제출 —
     // 라이브 케이스(CFS ≤2023, OFS 2024/2025)와 동일한 형태.
     stubFinancialRoutes({

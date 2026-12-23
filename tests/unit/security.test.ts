@@ -12,6 +12,7 @@
 
 import { testDataPath } from "../helpers/test-data-path.ts";
 import { test, expect, beforeAll, afterAll, describe } from "bun:test";
+import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 import { resetDb, getDb } from "../../db/client.ts";
 import { runMigrations } from "../../db/migrate.ts";
@@ -69,7 +70,14 @@ beforeAll(async () => {
     ["walled", "analyst", "competitor-desk"],
   ];
   for (const [userId, role, wallGroup] of users) {
-    await createUser(db, { userId, role, password: `pw-${userId}-12345`, createdBy: "boot", now: NOW, wallGroup });
+    await createUser(db, {
+      userId,
+      role,
+      password: testPassword(`${userId}-12345`),
+      createdBy: "boot",
+      now: NOW,
+      wallGroup,
+    });
     await approveUser(db, { userId, approvedBy: "root", now: NOW });
   }
 
@@ -339,7 +347,7 @@ describe("security-model §7 item 7 — audit_log is append-only (FR-SEC-07)", (
 describe("security-model §7 item 8 — password is not recoverable from the DB (FR-SEC-09)", () => {
   test("a direct dump of app_user contains no plaintext password", () => {
     const dump = JSON.stringify(db.query("SELECT * FROM app_user WHERE user_id = 'alice'").all());
-    expect(dump).not.toContain("pw-alice-12345");
+    expect(dump).not.toContain(testPassword("alice-12345"));
     expect(dump).toContain("password_hash"); // hash material exists, plaintext does not
   });
 
@@ -352,7 +360,7 @@ describe("security-model §7 item 8 — password is not recoverable from the DB 
       password_iterations: number;
     };
     expect(
-      await verifyPassword("pw-alice-12345", {
+      await verifyPassword(testPassword("alice-12345"), {
         salt: row.password_salt,
         hash: row.password_hash,
         iterations: row.password_iterations,
@@ -368,7 +376,7 @@ describe("security-model §7 item 8 — password is not recoverable from the DB 
   });
 
   test("session tokens are stored hashed — a session-table dump cannot be replayed", async () => {
-    const auth = await authenticate(db, { userId: "alice", password: "pw-alice-12345", now: NOW });
+    const auth = await authenticate(db, { userId: "alice", password: testPassword("alice-12345"), now: NOW });
     expect(auth.ok).toBe(true);
     if (!auth.ok) return;
     const dump = JSON.stringify(db.query("SELECT * FROM session").all());
@@ -425,8 +433,14 @@ describe("membership grant guards (design §4-9-1(a) / FR-SEC-08)", () => {
 
 describe("account lifecycle and lockout (security-model §4, T-20261208-006 class 2)", () => {
   test("a fresh account cannot authenticate before approval", async () => {
-    await createUser(db, { userId: "dave", role: "viewer", password: "pw-dave-12345", createdBy: "boot", now: NOW });
-    const res = await authenticate(db, { userId: "dave", password: "pw-dave-12345", now: NOW });
+    await createUser(db, {
+      userId: "dave",
+      role: "viewer",
+      password: testPassword("dave-12345"),
+      createdBy: "boot",
+      now: NOW,
+    });
+    const res = await authenticate(db, { userId: "dave", password: testPassword("dave-12345"), now: NOW });
     expect(res).toEqual({ ok: false, reason: "pending_approval" });
   });
 
@@ -451,7 +465,11 @@ describe("account lifecycle and lockout (security-model §4, T-20261208-006 clas
   });
 
   test("the correct password is accepted during the window — an unauthenticated party cannot lock the owner out", async () => {
-    const res = await authenticate(db, { userId: "dave", password: "pw-dave-12345", now: "2026-08-20T10:10:00Z" });
+    const res = await authenticate(db, {
+      userId: "dave",
+      password: testPassword("dave-12345"),
+      now: "2026-08-20T10:10:00Z",
+    });
     expect(res.ok).toBe(true);
     const row = db.query("SELECT failed_attempts, locked_until FROM app_user WHERE user_id = 'dave'").get() as {
       failed_attempts: number;
@@ -464,7 +482,7 @@ describe("account lifecycle and lockout (security-model §4, T-20261208-006 clas
 
 describe("session lifecycle", () => {
   test("an issued session validates and carries the account role", async () => {
-    const auth = await authenticate(db, { userId: "alice", password: "pw-alice-12345", now: NOW });
+    const auth = await authenticate(db, { userId: "alice", password: testPassword("alice-12345"), now: NOW });
     expect(auth.ok).toBe(true);
     if (!auth.ok) return;
     const v = validateSession(db, auth.session.token, NOW);
@@ -472,14 +490,14 @@ describe("session lifecycle", () => {
   });
 
   test("revocation kills the session immediately", async () => {
-    const auth = await authenticate(db, { userId: "alice", password: "pw-alice-12345", now: NOW });
+    const auth = await authenticate(db, { userId: "alice", password: testPassword("alice-12345"), now: NOW });
     if (!auth.ok) return;
     revokeSessions(db, { userId: "alice", now: NOW });
     expect(validateSession(db, auth.session.token, NOW)).toBeNull();
   });
 
   test("an expired session does not validate", async () => {
-    const auth = await authenticate(db, { userId: "alice", password: "pw-alice-12345", now: NOW });
+    const auth = await authenticate(db, { userId: "alice", password: testPassword("alice-12345"), now: NOW });
     if (!auth.ok) return;
     expect(validateSession(db, auth.session.token, "2026-08-21T00:00:00Z")).toBeNull();
   });
@@ -489,29 +507,39 @@ describe("password change and reset (security-model §4)", () => {
   test("changing to a previously used password is refused via password_history", async () => {
     const first = await changePassword(db, {
       userId: "bob",
-      currentPassword: "pw-bob-12345",
-      newPassword: "pw-bob-67890",
+      currentPassword: testPassword("bob-12345"),
+      newPassword: testPassword("bob-67890"),
       now: NOW,
     });
     expect(first.token.length).toBe(64);
     await expect(
-      changePassword(db, { userId: "bob", currentPassword: "pw-bob-67890", newPassword: "pw-bob-12345", now: NOW }),
+      changePassword(db, {
+        userId: "bob",
+        currentPassword: testPassword("bob-67890"),
+        newPassword: testPassword("bob-12345"),
+        now: NOW,
+      }),
     ).rejects.toThrow(/password_history/);
   });
 
   test("a wrong current password is refused", async () => {
     await expect(
-      changePassword(db, { userId: "bob", currentPassword: "nope-nope-nope", newPassword: "pw-bob-abcde", now: NOW }),
+      changePassword(db, {
+        userId: "bob",
+        currentPassword: "nope-nope-nope",
+        newPassword: testPassword("bob-abcde"),
+        now: NOW,
+      }),
     ).rejects.toThrow(/Current password does not match/);
   });
 
   test("password change revokes prior sessions and issues a fresh one", async () => {
-    const before = await authenticate(db, { userId: "bob", password: "pw-bob-67890", now: NOW });
+    const before = await authenticate(db, { userId: "bob", password: testPassword("bob-67890"), now: NOW });
     if (!before.ok) throw new Error("authenticate failed");
     const changed = await changePassword(db, {
       userId: "bob",
-      currentPassword: "pw-bob-67890",
-      newPassword: "pw-bob-abcde",
+      currentPassword: testPassword("bob-67890"),
+      newPassword: testPassword("bob-abcde"),
       now: "2026-08-20T11:00:00Z",
     });
     expect(validateSession(db, before.session.token, "2026-08-20T11:01:00Z")).toBeNull();
@@ -519,7 +547,11 @@ describe("password change and reset (security-model §4)", () => {
   });
 
   test("admin reset forces the change flow and revokes every session", async () => {
-    const live = await authenticate(db, { userId: "bob", password: "pw-bob-abcde", now: "2026-08-20T12:00:00Z" });
+    const live = await authenticate(db, {
+      userId: "bob",
+      password: testPassword("bob-abcde"),
+      now: "2026-08-20T12:00:00Z",
+    });
     if (!live.ok) throw new Error("authenticate failed");
     await resetPassword(db, {
       userId: "bob",
@@ -539,7 +571,7 @@ describe("failed-login auditing (design 2026-11-11-admin-security-and-board-fixe
     await createUser(db, {
       userId: "aud-plain",
       role: "viewer",
-      password: "pw-aud-123456",
+      password: testPassword("aud-123456"),
       createdBy: "boot",
       now: NOW,
     });
@@ -547,7 +579,7 @@ describe("failed-login auditing (design 2026-11-11-admin-security-and-board-fixe
     await createUser(db, {
       userId: "aud-disabled",
       role: "viewer",
-      password: "pw-aud-123456",
+      password: testPassword("aud-123456"),
       createdBy: "boot",
       now: NOW,
     });
@@ -556,7 +588,7 @@ describe("failed-login auditing (design 2026-11-11-admin-security-and-board-fixe
     await createUser(db, {
       userId: "aud-pending",
       role: "viewer",
-      password: "pw-aud-123456",
+      password: testPassword("aud-123456"),
       createdBy: "boot",
       now: NOW,
     });
@@ -596,7 +628,7 @@ describe("failed-login auditing (design 2026-11-11-admin-security-and-board-fixe
     await createUser(db, {
       userId: "aud-lock",
       role: "viewer",
-      password: "pw-aud-123456",
+      password: testPassword("aud-123456"),
       createdBy: "boot",
       now: NOW,
     });
@@ -624,13 +656,13 @@ describe("failed-login auditing (design 2026-11-11-admin-security-and-board-fixe
   });
 
   test("a disabled account audits login_failed", async () => {
-    const res = await authenticate(db, { userId: "aud-disabled", password: "pw-aud-123456", now: NOW });
+    const res = await authenticate(db, { userId: "aud-disabled", password: testPassword("aud-123456"), now: NOW });
     expect(res).toEqual({ ok: false, reason: "disabled" });
     expect(failedCount("aud-disabled")).toBe(1);
   });
 
   test("a pending-approval account audits login_failed", async () => {
-    const res = await authenticate(db, { userId: "aud-pending", password: "pw-aud-123456", now: NOW });
+    const res = await authenticate(db, { userId: "aud-pending", password: testPassword("aud-123456"), now: NOW });
     expect(res).toEqual({ ok: false, reason: "pending_approval" });
     expect(failedCount("aud-pending")).toBe(1);
   });
@@ -644,12 +676,12 @@ describe("failed-login auditing (design 2026-11-11-admin-security-and-board-fixe
     await createUser(db, {
       userId: "aud2-plain",
       role: "viewer",
-      password: "pw-aud2-12345",
+      password: testPassword("aud2-12345"),
       createdBy: "boot",
       now: NOW,
     });
     await approveUser(db, { userId: "aud2-plain", approvedBy: "root", now: NOW });
-    const res = await authenticate(db, { userId: "aud2-plain", password: "pw-aud2-12345", now: NOW });
+    const res = await authenticate(db, { userId: "aud2-plain", password: testPassword("aud2-12345"), now: NOW });
     expect(res.ok).toBe(true);
     const after = (
       db.query("SELECT COUNT(*) n FROM audit_log WHERE action = 'login' AND actor_user_id = 'aud2-plain'").get() as {
@@ -682,7 +714,7 @@ describe("FIND-0040 — password verified before status disclosure", () => {
     await createUser(db, {
       userId: "find40-disabled",
       role: "viewer",
-      password: "pw-find40-1234",
+      password: testPassword("find40-1234"),
       createdBy: "boot",
       now: NOW,
     });
@@ -690,7 +722,7 @@ describe("FIND-0040 — password verified before status disclosure", () => {
     await createUser(db, {
       userId: "find40-pending",
       role: "viewer",
-      password: "pw-find40-1234",
+      password: testPassword("find40-1234"),
       createdBy: "boot",
       now: NOW,
     });
@@ -713,11 +745,15 @@ describe("FIND-0040 — password verified before status disclosure", () => {
   });
 
   test("correct password still discloses disabled / pending_approval (existing contract preserved)", async () => {
-    expect(await authenticate(db, { userId: "find40-disabled", password: "pw-find40-1234", now: NOW })).toEqual({
+    expect(
+      await authenticate(db, { userId: "find40-disabled", password: testPassword("find40-1234"), now: NOW }),
+    ).toEqual({
       ok: false,
       reason: "disabled",
     });
-    expect(await authenticate(db, { userId: "find40-pending", password: "pw-find40-1234", now: NOW })).toEqual({
+    expect(
+      await authenticate(db, { userId: "find40-pending", password: testPassword("find40-1234"), now: NOW }),
+    ).toEqual({
       ok: false,
       reason: "pending_approval",
     });
@@ -743,7 +779,7 @@ describe("FIND-0041 — state mutation and audit commit atomically", () => {
         createUser(db, {
           userId: "find41-create",
           role: "viewer",
-          password: "pw-find41-1234",
+          password: testPassword("find41-1234"),
           createdBy: "boot",
           now: NOW,
         }),
@@ -760,7 +796,7 @@ describe("FIND-0041 — state mutation and audit commit atomically", () => {
     await createUser(db, {
       userId: "find41-approve",
       role: "viewer",
-      password: "pw-find41-1234",
+      password: testPassword("find41-1234"),
       createdBy: "boot",
       now: NOW,
     });
