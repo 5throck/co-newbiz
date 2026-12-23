@@ -479,15 +479,16 @@ const CAPEX_RATIO = 0.1;
  *  초기투자가 없으면 모든 플로우가 양수라 IRR이 정의되지 않는다(null/0%).
  *  그린필드/프로젝트 레벨 케이스의 기본 경로다. */
 const INITIAL_INVESTMENT_RATIO = 0.5;
-/** 브라운필드 인수 가격 — 진입 EV/Revenue 배수 기본값. 외부 사례 (design
- *  2026-10-10-s8-acquisition-price-benchmark): 글로벌 로보틱스/자동화 M&A
- *  컴프는 2~6× 매출 배수 밴드(하드웨어 중심 저마진 1~3×, SW 결합형 5~10×),
- *  한국 전략적 휴머노이드 프리미엄은 훨씬 높다(삼성전자–레인보우로보틱스
- *  2023.12: 지분+유상증자 약 2,674억 — 당기 매출 152억; 2026년 기업가치
- *  약 2조 / 매출 341억 ≈ 59×). 3.0×는 보수적 스크리닝 기준값이며,
- *  2026-10-19 split: 이 값은 진입(인수가격)의 폴백이며 확정 밴드의 기본 배수가
- *  있으면 그 값이 이긴다. 처분 배수는 별도 결정 — bc.exit_ev_revenue (사람 확정),
- *  미확정 시 진입 배수와 동일 (멀티플 확대 없음). */
+/** Brownfield acquisition price: default entry EV/Revenue multiple. External
+ *  comparables (design 2026-10-10-s8-acquisition-price-benchmark): global
+ *  robotics/automation M&A trades in a 2-6x revenue band (hardware-heavy,
+ *  low-margin 1-3x; software-combined 5-10x), while strategic premiums for
+ *  emerging segments such as humanoid robotics can be far higher (tens of
+ *  times revenue). 3.0x is a conservative screening baseline.
+ *  2026-10-19 split: this value is only the fallback for the entry (acquisition
+ *  price) multiple; the base multiple of a confirmed band wins when present. The
+ *  exit multiple is a separate decision, bc.exit_ev_revenue (human-confirmed);
+ *  until confirmed it equals the entry multiple (no multiple expansion). */
 export const ACQUISITION_EV_REVENUE_DEFAULT = 3.0;
 /** 이중 구조 교차검증(페이드 DCF)의 명시적 창구 기본 연수 — 표준 기업가치
  *  DCF의 명시적 전망 창구(10년) 관행을 따른다 (사용자 bc.fade_horizon_years

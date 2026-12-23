@@ -6,6 +6,7 @@ lang_reason: source-material
 All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
+- **[2026-12-24]**: docs(code): the acquisition-multiple default comment in `business-case-generator.ts` now describes its comparables generically; comment only, no behavior change.
 - **[2026-12-24]**: test: scheduler label and client-address fixtures now use reserved example values (`com.example.*`, `org.example.*`, documentation address range), so the template export gates need no exception for them.
 - **[2026-12-24]**: fix(hooks): the pre-push changed-path test run isolates each test file (`bun test --isolate`), as CI and the unit runner do; file selection and blocking are unchanged (`LOCAL-PATCH(upstream-request: pending)`).
 - **[2026-12-24]**: chore(template): **shipped files carry no deployment or organization names** (design `2026-12-23-variant-template-source-preparation-design`, follow-up) — the launchd label prefix is now `CO_NEWBIZ_LABEL_PREFIX`, else the prefix of the installed LaunchAgents, else `local` (a running host needs no setting and keeps its labels; a second copy of a job is refused); real host, company and record names in runbooks, migration comments and tests are replaced with fictitious ones; test passwords are built at run time by `tests/helpers/test-password.ts`; references to one-off scripts and a mockup are removed; a stray NUL byte in `graph-map.ts` is gone; `systematic-market-sizing` 1.9.1
