@@ -244,7 +244,7 @@ bun run <alias>                     # via package.json alias (preferred for CI)
 | `hooks/post-write-lifecycle-check.ts` | L0 | 1.3.0 | active | —| —| L0+L1 | —|
 | `hooks/pre-commit.ts` | L0 | 1.16.0 | active | —| —| L0+L1 | —|
 | `hooks/pre-push.ts` | L0 | 1.10.0 | active | — | —| L0+L1 | —|
-| `lib/auth.ts` | L0 | 1.0.0 | active | —| —| L0+L1 | —|
+| `lib/auth.ts` | L0 | 1.1.0 | active | —| —| L0+L1 | —|
 | `lib/encoding-utils.ts` | L0 | 1.6.1 | active | —| —| L0+L1 | —|
 | `lib/error-handling.ts` | L0 | 1.4.0 | active | —| —| L0+L1 | —|
 | `lib/prerelease-evidence-gate.ts` | co-newbiz | 1.0.0 | active | 2026-12-10 | — | L3-only (project-local pure helper for deploy-web.ts: parseEvidenceFlag and checkPrereleaseEvidence wrap verifyEvidence from co-newbiz/prerelease-db-check.ts with a 24h max age; docker-free, never opens a DB; unit-pinned by tests/unit/deploy-web-prerelease-evidence.test.ts) | — |

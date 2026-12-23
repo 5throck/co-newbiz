@@ -1,4 +1,4 @@
-# co-newbiz-model-sync — Project Context
+# co-newbiz — Project Context
 
 > Shared reference for all AI tools (Claude Code, Antigravity, Codex, Hermes; Gemini CLI as the legacy Google path).
 > Tool-specific behaviors: CLAUDE.md (Claude Code), GEMINI.md (Antigravity), CODEX.md (Codex), HERMES.md (Hermes).
