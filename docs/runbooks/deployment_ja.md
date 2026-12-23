@@ -131,6 +131,8 @@ MCP サーバーは各 AI クライアント自身の設定でクライアント
 
 §7 のデプロイ後確認は変わらず適用されます: スケジュールジョブは ADR-0019 に従い**ホスト OS スケジューラ** (launchd) に登録されたままであり、コンテナはインプロセスのタイマーを動かさず、コンテナの差し替えがホストスケジューラ登録を乱してはなりません。
 
+**デプロイ名 (2026-12-23)。** このデプロイのイメージ名とコンテナ名は `docker-compose.override.yml` にあり、Compose が自動でマージします。このファイルがない場合、Compose はプロジェクトのディレクトリ名から両方を作ります。1 台のホストの 2 つ目のインストールでは `CO_NEWBIZ_HOST_PORT`、`CO_NEWBIZ_DEV_PORT`、`CO_NEWBIZ_INSTANCE_SLUG`(スケジューラのエントリ名とログディレクトリ名)を指定します。CI がイメージを公開するのは、override ファイルがこのリポジトリの ghcr イメージをデプロイする場合か、リポジトリ変数 `CO_NEWBIZ_PUBLISH_IMAGE` が `true` の場合だけです。
+
 ### プル経路とローカルビルド経路 (CI パブリッシュがブロックされている場合)
 
 プルが推奨経路です: `bun scripts/deploy-web.ts` は CI がビルドした `ghcr.io/5throck/co-newbiz-web:latest` をデプロイします。この経路は GitHub Actions がパブリッシュしている前提です。本アカウントの Actions 請求がブロックされている間はそうではありません:
@@ -193,7 +195,7 @@ docker build -f docker/Dockerfile --build-arg SIM_GPU=cuda -t co-newbiz-web:cuda
 
 ### 運用担当者カットオーバー手順 (2026-10-11 ポート入れ替え)
 
-Cloudflare トンネル (`cloudflared`、運用担当者マシン上の docker コンテナで、このリポジトリの外で設定) は `https://newbiz.bizknights.org` 向けにホストポート 7749 を指します。入れ替え前は 7749 が開発サーバーで、以降は本番コンテナです。順番に実行します:
+Cloudflare トンネル (`cloudflared`、運用担当者マシン上の docker コンテナで、このリポジトリの外で設定) は `https://newbiz.example.org` 向けにホストポート 7749 を指します。入れ替え前は 7749 が開発サーバーで、以降は本番コンテナです。順番に実行します:
 
 ```bash
 # 1. stop the dev server that currently holds 7749 (Ctrl-C in its terminal, or)
@@ -204,12 +206,12 @@ cd app/web-next && bun run dev            # http://localhost:7748
 docker compose pull web && docker compose up -d
 bun scripts/deploy-web.ts                 # alternative: pull + up + health check in one step
 curl -s http://127.0.0.1:7749/api/health  # expect {"status":"ok"}
-curl -sI https://newbiz.bizknights.org/ | head -1
+curl -sI https://newbiz.example.org/ | head -1
 ```
 
-開発サーバーの前段に立つ新しい Cloudflare または Tailscale のホスト名 (たとえば `dev-newbiz.bizknights.org`) は、ルート `.env` の `CO_NEWBIZ_ALLOWED_DEV_ORIGINS` に列挙する必要があります (カンマまたは空白区切りのベアホスト名または IP。スキームとポートは不要。コード変更も不要です)。後で開発サーバーを再起動します。`next.config` は起動時に評価され、ルート `.env` は監視されないためです。そうしないと開発サーバーは `/_next/webpack-hmr` と開発チャンクに対して 403 を返し、ページがハイドレートできません。本番ビルドはこの変数を無視します。
+開発サーバーの前段に立つ新しい Cloudflare または Tailscale のホスト名 (たとえば `dev-newbiz.example.org`) は、ルート `.env` の `CO_NEWBIZ_ALLOWED_DEV_ORIGINS` に列挙する必要があります (カンマまたは空白区切りのベアホスト名または IP。スキームとポートは不要。コード変更も不要です)。後で開発サーバーを再起動します。`next.config` は起動時に評価され、ルート `.env` は監視されないためです。そうしないと開発サーバーは `/_next/webpack-hmr` と開発チャンクに対して 403 を返し、ページがハイドレートできません。本番ビルドはこの変数を無視します。
 
-`.env.prod` に `CO_NEWBIZ_PUBLIC_ORIGIN=https://newbiz.bizknights.org` も設定します (`.env.sample` の Production セクションを参照)。ローカルの MCP クライアント設定は `CO_NEWBIZ_API_BASE_URL=http://localhost:7748` (または公開 URL) に更新します。本番コンテナは `co-newbiz-data` が既に存在しない限り空のボリュームで起動します。初回起動時は管理パスワードを `docker exec co-newbiz-web cat /repo/db/data/bootstrap-admin-password.txt` で 1 回だけ読みます (権限 0600 で書き出され、ログには出ません — 初回ログイン後にファイルを削除してください)。
+`.env.prod` に `CO_NEWBIZ_PUBLIC_ORIGIN=https://newbiz.example.org` も設定します (`.env.sample` の Production セクションを参照)。ローカルの MCP クライアント設定は `CO_NEWBIZ_API_BASE_URL=http://localhost:7748` (または公開 URL) に更新します。本番コンテナは `co-newbiz-data` が既に存在しない限り空のボリュームで起動します。初回起動時は管理パスワードを `docker exec co-newbiz-web cat /repo/db/data/bootstrap-admin-password.txt` で 1 回だけ読みます (権限 0600 で書き出され、ログには出ません — 初回ログイン後にファイルを削除してください)。
 
 ロールバック: `docker compose down` を実行し、7749 で開発サーバーをもう一度起動します (`cd app/web-next && bun --bun next dev -p 7749`)。これでトンネルは以前どおりに配信します。スクリプトを元に戻すにはポート入れ替えのコミットをリバートします。
 
@@ -263,7 +265,7 @@ for base in http://127.0.0.1:7748 http://127.0.0.1:7749; do
   curl -s -i -X OPTIONS -H "Origin: https://evil.example" "$base/api/oauth/register" \
     | grep -i "^access-control-allow-origin:" || echo "$base denied origin: no ACAO"
   # allowed origin: expect access-control-allow-origin echo + vary: Origin
-  curl -s -i -X OPTIONS -H "Origin: https://newbiz.bizknights.org" \
+  curl -s -i -X OPTIONS -H "Origin: https://newbiz.example.org" \
     "$base/api/oauth/register" | grep -iE "^(access-control-allow-origin|vary):"
   # framework banner absent: expect no output
   curl -s -I "$base/" | grep -i "^x-powered-by:" || echo "$base x-powered-by absent"
@@ -283,7 +285,7 @@ done
 
 診断 (確認結果): サーバーアプリは `/api/oauth/register` から 201·400·429 しか返しません (許可リスト違反も 400 です)。Next の開発時クロスオリジンチェック (`blockCrossSiteDEV`) は `/_next` と `/__nextjs` パスにのみ適用されるため `/api` には無関係です。同じ ChatGPT の UA·Origin ヘッダーと同じボディを別の IP から送ると 201 が返ります。したがって 403 は **Cloudflare エッジの IP/TLS フィンガープリントによるボットスコアリング**が OpenAI 発のリクエストをフラグ付けしていることから来ています。Anthropic 発のリクエストは通過します。アプリ側の変更は不要です。
 
-修正 (Cloudflare ダッシュボード、`bizknights.org` ゾーン — このリポジトリの外で設定):
+修正 (Cloudflare ダッシュボード、`example.org` ゾーン — このリポジトリの外で設定):
 
 1. Security → Bots を確認します: **Bot Fight Mode** または **Block AI Scrapers and Crawlers** がオンではありませんか。どちらかがオンだと、AI ベンダーの ASN (OpenAI、Anthropic) からの自動 POST を 403 にします。
 2. 有料プラン (Super Bot Fight Mode) の場合: Allow に切り替えるか、OAuth·MCP パスにスコープした WAF のカスタム Skip ルールを追加します:
@@ -351,7 +353,7 @@ docker compose up -d --force-recreate web   # plain docker restart replays the d
 | 対象 | リクエスト形状 | 実際に起きること | 何が上限にするか |
 |---|---|---|---|
 | `http://127.0.0.1:7749/api/auth/login` | `Content-Length: 500` を宣言し、11 バイトだけ送って停滞 | 7 秒間バイトが返らず、20 秒でも同じ。クライアントが半クローズ (FIN) した瞬間に素の **400** が届く | クライアント自身の半クローズ。ソケットを開いたままにしている間は何もない |
-| `https://newbiz.bizknights.org/api/auth/login` | 同上、完全に停滞 | **約 15.2 秒**で接続リセット (`read ECONNRESET`)、HTTP ステータスなし。4/4 回で再現 | エッジ自身 (仕組みは推定: エッジのアイドル上限。アプリコードは動いていない) |
+| `https://newbiz.example.org/api/auth/login` | 同上、完全に停滞 | **約 15.2 秒**で接続リセット (`read ECONNRESET`)、HTTP ステータスなし。4/4 回で再現 | エッジ自身 (仕組みは推定: エッジのアイドル上限。アプリコードは動いていない) |
 | 同上、`--drip-ms 1000` 付き | 1 バイト/秒でアップロードを目に見える形で生かしておく | **150 秒**経っても保持されたまま、応答なし | 150 秒以内に観測されず |
 
 以前の再テストで得たエッジの値 (約 100 秒 → `524`) は、停滞アップロードの形状では再現しません。`524` は origin の応答が遅い**完了済み**リクエストを制限するもので、進行中のアップロードではありません。ミドルウェアを含むデプロイでは、5 秒ガードを遅いアップロード対策として挙げないでください — Next の前段のソケットレベルの上限は別の決定です (T-20261208-011)。そのソケットレベルの上限は、2026-12-19 のリクエスト受信プリロードによりインプロセスで実装されました (次のサブセクションを参照)。
@@ -361,8 +363,8 @@ docker compose up -d --force-recreate web   # plain docker restart replays the d
 ```bash
 bun scripts/co-newbiz/body-timeout-probe.ts                      # origin, 7 s stall
 bun scripts/co-newbiz/body-timeout-probe.ts --stall-ms 20000     # historical pre-fix: still no 408
-bun scripts/co-newbiz/body-timeout-probe.ts --url https://newbiz.bizknights.org/api/auth/login
-bun scripts/co-newbiz/body-timeout-probe.ts --url https://newbiz.bizknights.org/api/auth/login --drip-ms 1000 --stall-ms 150000
+bun scripts/co-newbiz/body-timeout-probe.ts --url https://newbiz.example.org/api/auth/login
+bun scripts/co-newbiz/body-timeout-probe.ts --url https://newbiz.example.org/api/auth/login --drip-ms 1000 --stall-ms 150000
 ```
 
 1 回の実行につき JSON 1 行 (`ts`、`target`、`declared_body_bytes`、`sent_body_bytes`、`stall_ms`、`grace_ms`、`drip_ms`、`outcome`、`http_status`、`elapsed_ms`、`detail`)。結果の値: `guard_408` (文書化されたガードが実際に発火)、`early_response`、`bare_400_after_half_close`、`response_after_half_close`、`peer_reset`、`peer_closed_no_response`、`no_response`、`connect_failed`。計測が完了した場合は常に終了コード 0、使用法エラーは終了コード 2 (JSON 行なし)。

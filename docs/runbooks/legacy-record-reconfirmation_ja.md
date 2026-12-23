@@ -1,11 +1,11 @@
 ---
 lang: ja
-counterpart: prj-dse4pw-reconfirmation.md
+counterpart: legacy-record-reconfirmation.md
 ---
 
-# 手順: 新しい利用の前の PRJ-DSE4PW 再確認(ADR-0186 オーナー決定 O-6)
+# 手順: 新しい利用の前のレガシー記録の再確認(ADR-0186 オーナー決定 O-6)
 
-オーナー: `process-governance-manager`(手順)。`quant-methodologist` が WACC セッションを支援します。すべての決定ステップは人間の行為です。対象範囲: プロジェクト PRJ-DSE4PW(グリーンフィールド)。その記録された履歴(単一ユーザーによる `fs`、`dd`、`entity_ic`、`group_ic` の GO、17 件の必須 `na` 行、WACC 前提なし)は**レガシーとして残り、決して書き換えられません**。この手順は*新しい*利用のみを対象とします。
+オーナー: `process-governance-manager`(手順)。`quant-methodologist` が WACC セッションを支援します。すべての決定ステップは人間の行為です。対象範囲: レガシーのゲート規則で記録されたプロジェクト(以下の `<project-number>`)。その記録された履歴(例: 単一ユーザーによる `fs`、`dd`、`entity_ic`、`group_ic` の GO、未確認の必須 `na` 行、WACC 前提なし)は**レガシーとして残り、決して書き換えられません**。この手順は*新しい*利用のみを対象とします。
 
 ## 新しい利用に該当するもの
 
@@ -14,7 +14,7 @@ counterpart: prj-dse4pw-reconfirmation.md
 ## 手順(すべて人間が実施。エージェントはエビデンスを準備できます)
 
 1. **WACC セッション。** アナリストロール以上の人が WACC 入力セッションを開催します(スキル `wacc-input-session`、quant-methodologist が入力を準備)。成果: `md_project.wacc_subject` が根拠と決定者付きで設定され、`wacc` と `hurdle_irr` の前提が `kind=user` として保存されます(システムの `fin.wacc_source_status` は `sourced` を読み取ります)。エージェントが前提とした値はカウントされません。
-2. **17 件のレガシー `na` 行のレビュー。** 元の入力者以外の人が各行をレビューします。確認(実質的な理由付き)、保留中への再オープン、または理由付きで受け入れ済みレガシーとして記録します。第二者確認フィールド(`na_confirmed_by`、`na_confirmed_at`)がエビデンスです。
+2. **レガシー `na` 行のレビュー。** 元の入力者以外の人が各行をレビューします。確認(実質的な理由付き)、保留中への再オープン、または理由付きで受け入れ済みレガシーとして記録します。第二者確認フィールド(`na_confirmed_by`、`na_confirmed_at`)がエビデンスです。
 3. **IC 副署。** `entity-ic-reviewer`(グループレベルでは `group-ic-reviewer` も)を保持し、元の IC 決定の記録者では**ない**人が、承認チェーンを通じて副署します。これには O-1 のプロビジョニング(少なくとも 2 人のグラント保有者)が必要です。
 4. **要件をクリアする。** ステップ 1〜3 がエビデンス化されたら、資格のある人が理由付きでマーカーをクリアします。クリアは監査記録されます(誰が、いつ、なぜ)。資格は以下に定義します。
 
@@ -23,11 +23,11 @@ counterpart: prj-dse4pw-reconfirmation.md
 先にバックアップを取ります(ADR-0014。`docs/runbooks/backup-restore.md` を参照)。その後、ドライランを実行し、出力をレビューして適用します:
 
 ```
-bun scripts/co-newbiz/reconfirm-requirement.ts --project PRJ-DSE4PW --by <admin-user>
-bun scripts/co-newbiz/reconfirm-requirement.ts --project PRJ-DSE4PW --by <admin-user> --apply
+bun scripts/co-newbiz/reconfirm-requirement.ts --project <project-number> --by <admin-user>
+bun scripts/co-newbiz/reconfirm-requirement.ts --project <project-number> --by <admin-user> --apply
 ```
 
-`--project` は人間向けのプロジェクト番号(`PRJ-DSE4PW`)または内部の `md_project.id` のいずれかを受け付けます。出力は解決されたマッピングを表示します。任意フラグ: `--items`、`--reason`、`--db-path`。API 経由の同等: `POST /api/projects/PRJ-DSE4PW/reconfirm`(管理者)。プロジェクトごとに開いている要件は 1 つだけです(2 回目の試行は 409 `reconfirm_exists` を返します)。エージェントはエビデンスを準備できますが、本番で `--apply` を実行してはなりません。
+`--project` は人間向けのプロジェクト番号(`<project-number>`)または内部の `md_project.id` のいずれかを受け付けます。出力は解決されたマッピングを表示します。任意フラグ: `--items`、`--reason`、`--db-path`。API 経由の同等: `POST /api/projects/<project-number>/reconfirm`(管理者)。プロジェクトごとに開いている要件は 1 つだけです(2 回目の試行は 409 `reconfirm_exists` を返します)。エージェントはエビデンスを準備できますが、本番で `--apply` を実行してはなりません。
 
 ## システムがマーク・ブロック・クリアする方法(実装済みの動作)
 

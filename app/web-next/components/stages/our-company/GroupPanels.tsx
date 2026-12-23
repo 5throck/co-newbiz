@@ -51,7 +51,7 @@ export function GroupSelectPanel({ ctx }: { ctx: OurCompanyStageState }) {
               <input
                 value={groupName}
                 onChange={(e) => setGroupName(e.target.value)}
-                placeholder={t("eGTechcrossGroup")}
+                placeholder={t("eGCompanyGroup")}
                 required
                 className="sizing-new-input"
                 // biome-ignore lint/a11y/noAutofocus: the group form opens on a person's click and its first field should take focus

@@ -1,12 +1,12 @@
 ---
 lang: ko
 lang_reason: source-material
-counterpart: prj-dse4pw-reconfirmation.md
+counterpart: legacy-record-reconfirmation.md
 ---
 
-# 절차: 새로 쓰기 전 PRJ-DSE4PW 재확인 (ADR-0186 소유자 결정 O-6)
+# 절차: 새로 쓰기 전 옛 기록 재확인 (ADR-0186 소유자 결정 O-6)
 
-담당: `process-governance-manager`(절차), `quant-methodologist`(WACC 세션 지원). 모든 결정 단계는 사람이 한다. 범위: 프로젝트 PRJ-DSE4PW(그린필드). 기록된 이력(`fs`, `dd`, `entity_ic`, `group_ic`를 한 명이 GO 처리, 필수 `na` 17행, WACC 가정 없음)은 **옛 기록으로 남기며 고쳐 쓰지 않는다**. 이 절차는 *새로 쓰는* 경우만 다룬다.
+담당: `process-governance-manager`(절차), `quant-methodologist`(WACC 세션 지원). 모든 결정 단계는 사람이 한다. 범위: 옛 관문 규칙으로 기록된 프로젝트(아래 `<project-number>`). 기록된 이력(예: `fs`, `dd`, `entity_ic`, `group_ic`를 한 명이 GO 처리, 확인되지 않은 필수 `na` 행, WACC 가정 없음)은 **옛 기록으로 남기며 고쳐 쓰지 않는다**. 이 절차는 *새로 쓰는* 경우만 다룬다.
 
 ## 새로 쓰기에 해당하는 경우
 
@@ -15,7 +15,7 @@ counterpart: prj-dse4pw-reconfirmation.md
 ## 단계 (모두 사람이 한다. 에이전트는 근거 준비만 가능)
 
 1. **WACC 세션.** 분석가 이상 역할의 사람이 WACC 입력 세션(스킬 `wacc-input-session`, quant-methodologist가 입력 준비)을 연다. 결과: `md_project.wacc_subject`에 사유와 결정자가 기록되고, `wacc`와 `hurdle_irr` 가정이 `kind=user`로 저장된다(시스템의 `fin.wacc_source_status`가 `sourced`). 에이전트가 가정한 값은 인정하지 않는다.
-2. **옛 `na` 17행 검토.** 처음 입력한 사람이 아닌 사람이 각 행을 확인(실질 사유 포함), 대기 상태로 되돌림, 또는 사유를 적어 옛 기록으로 수용 중 하나로 처리한다. 2인 확인 필드(`na_confirmed_by`, `na_confirmed_at`)가 근거다.
+2. **옛 `na` 행 검토.** 처음 입력한 사람이 아닌 사람이 각 행을 확인(실질 사유 포함), 대기 상태로 되돌림, 또는 사유를 적어 옛 기록으로 수용 중 하나로 처리한다. 2인 확인 필드(`na_confirmed_by`, `na_confirmed_at`)가 근거다.
 3. **IC 연서.** `entity-ic-reviewer`(그룹 수준은 `group-ic-reviewer`) 권한을 가진 사람 중 원래 IC 결정을 기록한 사람이 **아닌** 사람이 승인 체인으로 연서한다. O-1 권한 부여(권한 보유자 2명 이상)가 필요하다.
 4. **요건 해제.** 1~3단계 근거가 갖춰지면 자격 있는 사람이 사유를 적어 표지를 해제하며, 해제는 감사 기록(누가, 언제, 왜)에 남는다. 자격은 아래에 정의한다.
 
@@ -24,11 +24,11 @@ counterpart: prj-dse4pw-reconfirmation.md
 먼저 백업한다(ADR-0014, `docs/runbooks/backup-restore_ko.md` 참고). 이어서 모의 실행으로 출력을 검토한 뒤 적용한다.
 
 ```
-bun scripts/co-newbiz/reconfirm-requirement.ts --project PRJ-DSE4PW --by <admin-user>
-bun scripts/co-newbiz/reconfirm-requirement.ts --project PRJ-DSE4PW --by <admin-user> --apply
+bun scripts/co-newbiz/reconfirm-requirement.ts --project <project-number> --by <admin-user>
+bun scripts/co-newbiz/reconfirm-requirement.ts --project <project-number> --by <admin-user> --apply
 ```
 
-`--project`는 사람이 읽는 프로젝트 번호(`PRJ-DSE4PW`)와 내부 `md_project.id` 둘 다 받으며, 출력에 풀이된 대응을 보여 준다. 선택 옵션: `--items`, `--reason`, `--db-path`. API로는 `POST /api/projects/PRJ-DSE4PW/reconfirm`(관리자)과 같다. 프로젝트당 열린 요건은 하나뿐이다(두 번째 시도는 409 `reconfirm_exists`). 에이전트는 근거를 준비할 수 있으나 운영 환경에서 `--apply`를 실행하지 않는다.
+`--project`는 사람이 읽는 프로젝트 번호(`<project-number>`)와 내부 `md_project.id` 둘 다 받으며, 출력에 풀이된 대응을 보여 준다. 선택 옵션: `--items`, `--reason`, `--db-path`. API로는 `POST /api/projects/<project-number>/reconfirm`(관리자)과 같다. 프로젝트당 열린 요건은 하나뿐이다(두 번째 시도는 409 `reconfirm_exists`). 에이전트는 근거를 준비할 수 있으나 운영 환경에서 `--apply`를 실행하지 않는다.
 
 ## 시스템이 표시, 차단, 해제하는 방식 (구현된 동작)
 

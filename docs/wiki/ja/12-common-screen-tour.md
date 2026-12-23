@@ -17,7 +17,7 @@ source_verified_on: '2026-11-27'
 verified_on: '2026-12-21'
 verified_build: dev-7748
 translated_from_build: dev-7748
-translated_from_hash: 05b3b139cbf177d1c2cd1bdcc13ba7d66d392e614ed0bb95f3b028bddd84d280
+translated_from_hash: b056badd86d420598c1c8e84889fb0825004304e1438e3fcd217c307ab1dcc02
 translator: claude-sonnet-5-5 (AI draft)
 review_status: reviewed
 ---
@@ -118,7 +118,7 @@ review_status: reviewed
 
 ### ChatGPT・Claude.ai の連携手順(実測)
 
-ホスト型AIアプリは、上記 `アプリを連携する` のコネクタURL(`https://dev-newbiz.bizknights.org/api/mcp`)を、各アプリのカスタムコネクタ(MCP)追加画面に入力します。連携が完了すると、この画面の一覧にアプリ名・状態(`Unverified`)・スコープ(`read write propose`)・最終利用が表示され、一覧の失効(Revoke)でいつでも切断できます。アプリは自分のアカウントの権限の範囲内でのみ動作し、ゲートの承認・投資決定はアプリが記録することはできません。
+ホスト型AIアプリは、上記 `アプリを連携する` のコネクタURL(`https://dev-newbiz.example.org/api/mcp`)を、各アプリのカスタムコネクタ(MCP)追加画面に入力します。連携が完了すると、この画面の一覧にアプリ名・状態(`Unverified`)・スコープ(`read write propose`)・最終利用が表示され、一覧の失効(Revoke)でいつでも切断できます。アプリは自分のアカウントの権限の範囲内でのみ動作し、ゲートの承認・投資決定はアプリが記録することはできません。
 
 **ChatGPT(Web):**
 

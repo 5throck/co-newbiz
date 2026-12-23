@@ -27,7 +27,7 @@
 //
 // Usage:
 //   bun scripts/co-newbiz/body-timeout-probe.ts                          # origin default
-//   bun scripts/co-newbiz/body-timeout-probe.ts --url https://newbiz.bizknights.org/api/auth/login
+//   bun scripts/co-newbiz/body-timeout-probe.ts --url https://newbiz.example.org/api/auth/login
 //   bun scripts/co-newbiz/body-timeout-probe.ts --stall-ms 120000 --grace-ms 10000   # edge bound
 //   bun scripts/co-newbiz/body-timeout-probe.ts --url https://... --drip-ms 1000      # slow-drip
 //   CO_NEWBIZ_BODY_PROBE_URL=... bun scripts/co-newbiz/body-timeout-probe.ts

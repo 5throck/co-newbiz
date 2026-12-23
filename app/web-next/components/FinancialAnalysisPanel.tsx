@@ -318,7 +318,7 @@ export function FinancialAnalysisPanel({ projectId }: { projectId: string }) {
                         search();
                       }
                     }}
-                    placeholder={t("eGKebotic01234567")}
+                    placeholder={t("eGCompanyNameAndCode")}
                     aria-label={t("companySearch")}
                   />
                 </div>

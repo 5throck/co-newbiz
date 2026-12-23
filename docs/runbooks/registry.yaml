@@ -113,15 +113,15 @@ entries:
       ja: docs/runbooks/gate-integrity-enforce-flip_ja.md
     status: active
 
-  - id: rb-prj-dse4pw-reconfirmation
+  - id: rb-legacy-reconfirmation
     layer: runbook
-    title: "Procedure — PRJ-DSE4PW Re-confirmation Before New Use (ADR-0186 O-6)"
+    title: "Procedure — Legacy Record Re-confirmation Before New Use (ADR-0186 O-6)"
     audience: system owner, dba, entity/group IC reviewers
     owner: process-governance-manager
     files:
-      en: docs/runbooks/prj-dse4pw-reconfirmation.md
-      ko: docs/runbooks/prj-dse4pw-reconfirmation_ko.md
-      ja: docs/runbooks/prj-dse4pw-reconfirmation_ja.md
+      en: docs/runbooks/legacy-record-reconfirmation.md
+      ko: docs/runbooks/legacy-record-reconfirmation_ko.md
+      ja: docs/runbooks/legacy-record-reconfirmation_ja.md
     status: active
 
   # ── Guidelines ───────────────────────────────────────────────────────────

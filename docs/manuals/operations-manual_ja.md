@@ -165,7 +165,7 @@ bun scripts/co-newbiz/verify-audit-chain.ts [--db-path <path>] [--json] [--requi
 1. **作成**は既知の使い捨てパスワードで行います(管理者セッションが必要。応答はパスワードを一度返します):
 
    ```bash
-   BASE=http://127.0.0.1:7749          # または https://newbiz.bizknights.org
+   BASE=http://127.0.0.1:7749          # または https://newbiz.example.org
    ADMIN_TOKEN=<管理者セッショントークン>
    PW=$(openssl rand -hex 16)
 

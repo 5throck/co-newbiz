@@ -1,5 +1,7 @@
 #!/usr/bin/env bun
-// @version 1.1.0
+// @version 1.2.0
+// v1.2.0 (2026-12-23): the container name comes from the compose files and CO_NEWBIZ_INSTANCE_SLUG (default
+// co-newbiz) names labels, units, task names and the log directory (lib/deployment-identity.ts).
 // v1.1.0 (2026-11-28): --job port-probe - registers the host-side production port-publish invariant probe
 // (org.bizknights.co-newbiz.prod.portprobe, StartInterval 300, RunAtLoad true; prod-scoped, launchd-only,
 // host process - never docker exec; design 2026-09-21-docker-prod-cicd addendum REQ-P8..P11). The uninstall
@@ -51,6 +53,7 @@ import {
 } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
+import { instanceSlug, webContainerName } from "./lib/deployment-identity.ts";
 
 export type SchedulerEnv = "prod" | "dev";
 export type Platform = "launchd" | "systemd" | "schtasks";
@@ -66,8 +69,9 @@ const PROBE_REL = "scripts/co-newbiz/prod-port-probe.ts";
 // scripts/... path fails with `Module not found` (observed 2026-11-04, P7 prod-tick
 // registration). The docker-exec variants therefore pass the container-absolute path.
 const CONTAINER_TICK_ABS = "/repo/scripts/co-newbiz/schedule-tick.ts";
-const DOCKER_CONTAINER = "co-newbiz-web";
-const LABEL_BASE = "org.bizknights.co-newbiz";
+const DOCKER_CONTAINER = webContainerName(REPO_ROOT);
+const SLUG = instanceSlug();
+const LABEL_BASE = `org.bizknights.${SLUG}`;
 
 const LAUNCHD_TMPL = join(REPO_ROOT, "ops", "scheduler", "launchd", "co-newbiz-tick.plist.tmpl");
 const PORTPROBE_TMPL = join(REPO_ROOT, "ops", "scheduler", "launchd", "co-newbiz-portprobe.plist.tmpl");
@@ -102,7 +106,7 @@ export function launchdPlistPath(env: SchedulerEnv, home: string = homedir()): s
 }
 
 export function launchdLogDir(home: string = homedir()): string {
-  return join(home, "Library", "Logs", "co-newbiz");
+  return join(home, "Library", "Logs", SLUG);
 }
 
 export function launchdLogPaths(env: SchedulerEnv, home: string = homedir()): { out: string; err: string } {
@@ -163,7 +167,7 @@ export function systemdUserDir(home: string = homedir()): string {
 }
 
 export function schtasksTaskName(env: SchedulerEnv): string {
-  return `co-newbiz-${env}-tick`;
+  return `${SLUG}-${env}-tick`;
 }
 
 /** Explicit host PATH for the LaunchAgent: launchd's inherited PATH is minimal and misses bun/docker. */
@@ -254,7 +258,7 @@ export function renderSystemdService(env: SchedulerEnv, opts: RenderOptions = {}
 }
 
 export function renderSystemdTimer(): string {
-  return readFileSync(SYSTEMD_TIMER_SRC, "utf-8");
+  return readFileSync(SYSTEMD_TIMER_SRC, "utf-8").replaceAll("co-newbiz-tick@", `${SLUG}-tick@`);
 }
 
 export function renderSchtasksXml(env: SchedulerEnv, opts: RenderOptions = {}): string {
@@ -445,9 +449,9 @@ function installSystemd(env: SchedulerEnv, { dryRun, print }: Mode): void {
   const service = renderSystemdService(env);
   const timer = renderSystemdTimer();
   const dir = systemdUserDir();
-  const servicePath = join(dir, "co-newbiz-tick@.service");
-  const timerPath = join(dir, "co-newbiz-tick@.timer");
-  const enableCmds = ["systemctl --user daemon-reload", `systemctl --user enable --now co-newbiz-tick@${env}.timer`];
+  const servicePath = join(dir, `${SLUG}-tick@.service`);
+  const timerPath = join(dir, `${SLUG}-tick@.timer`);
+  const enableCmds = ["systemctl --user daemon-reload", `systemctl --user enable --now ${SLUG}-tick@${env}.timer`];
   if (print) {
     console.log(`# ${servicePath}\n${service}`);
     console.log(`# ${timerPath}\n${timer}`);
@@ -472,8 +476,8 @@ function installSystemd(env: SchedulerEnv, { dryRun, print }: Mode): void {
 
 function uninstallSystemd(env: SchedulerEnv, { dryRun, print }: Mode): void {
   const dir = systemdUserDir();
-  const disableCmd = `systemctl --user disable --now co-newbiz-tick@${env}.timer`;
-  const files = [join(dir, "co-newbiz-tick@.service"), join(dir, "co-newbiz-tick@.timer")];
+  const disableCmd = `systemctl --user disable --now ${SLUG}-tick@${env}.timer`;
+  const files = [join(dir, `${SLUG}-tick@.service`), join(dir, `${SLUG}-tick@.timer`)];
   if (print || dryRun) {
     console.log(`[dry-run] would suggest: ${disableCmd}`);
     console.log("[dry-run] would remove (shared template units - both env instances stop):");

@@ -8,8 +8,8 @@
 //   bun scripts/co-newbiz/reconfirm-requirement.ts --project <id|project_no> --by <admin-user> [--items wacc_confirmed,ic_countersign,na_review]
 //        [--reason "<text>"] [--db-path <path>] [--apply]
 //
-// PRJ-DSE4PW (owner/dba runs this on the real DB after a backup):
-//   bun scripts/co-newbiz/reconfirm-requirement.ts --project PRJ-DSE4PW --by <admin-user> --apply
+// a legacy-record project (owner/dba runs this on the real DB after a backup):
+//   bun scripts/co-newbiz/reconfirm-requirement.ts --project <project-number> --by <admin-user> --apply
 import { getDb } from "../../db/client.ts";
 import { runMigrations } from "../../db/migrate.ts";
 import {

@@ -727,7 +727,7 @@ terms:
       en: Using records from before a rule was strengthened defeats the purpose of the new rule. HOLD and KILL are not blocked, and an IC GO is allowed if only the second review remains. The person lifting it must not be the person who recorded that project's IC decision. It is a different mechanism from the reconfirmation-required notice that appears when the S11 baseline changes.
       ja: 規則が強化される前の記録をそのまま使うと、新規則の趣旨が損なわれます。HOLDとKILLは妨げず、第二レビューだけが残っていれば投資委員会GOは許可します。解除する人は、そのプロジェクトの投資委員会決定を記録した人であってはいけません。S11基準線の変更時に出る「再確定必要」とは別の仕組みです。
     category: business
-    source: ADR-0186 P5 (migration 0179); docs/runbooks/prj-dse4pw-reconfirmation.md
+    source: ADR-0186 P5 (migration 0179); docs/runbooks/legacy-record-reconfirmation.md
     related: [Countersign, Maker Checker Separation, WACC Confirmation, Condition Precedent]
     used_in: [stage-gate-governance, compliance-monitoring]
     owner: process-governance-manager

@@ -2,7 +2,7 @@
 /**
  * Project re-confirmation requirement - ADR-0186 owner decision O-6 (migration 0179).
  *
- * A project recorded under the legacy gate rules (e.g. PRJ-DSE4PW) is re-confirmed by people before it is used for anything
+ * A project recorded under the legacy gate rules is re-confirmed by people before it is used for anything
  * new. An administrator OPENS a requirement (data, no hard-coded project id) naming the items still needed:
  *   wacc_confirmed  - resolveWaccConfirmation(...).confirmed (subject set, WACC and hurdle kind=user)
  *   ic_countersign  - every IC gate with a recorded GO has its latest decision countersigned by a different grant holder,

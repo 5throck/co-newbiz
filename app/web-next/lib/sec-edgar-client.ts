@@ -307,7 +307,7 @@ export interface SecResponse<T = unknown> {
 }
 
 const defaultFetcher: SecFetcher = async (url, init) => {
-  const { safeFetch } = await import("../../../scripts/lib/ssrf.ts");
+  const { safeFetch } = await import("../../../db/lib/guarded-fetch.ts");
   return safeFetch(url, init);
 };
 

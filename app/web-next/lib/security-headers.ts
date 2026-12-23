@@ -13,7 +13,7 @@
 //
 // HSTS is emitted on every response; browsers honour it only over HTTPS. The
 // production origin reaches users through the Cloudflare tunnel
-// (https://newbiz.bizknights.org), so the public origin is HTTPS.
+// (https://newbiz.example.org), so the public origin is HTTPS.
 
 export const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",

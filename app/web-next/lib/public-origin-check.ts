@@ -29,6 +29,6 @@ export function checkPublicOrigin(env: Record<string, string | undefined> = proc
     !url.password;
   if (valid) return [];
   return [
-    `${PUBLIC_ORIGIN_ENV_KEY}="${raw}" is not a valid http(s) origin. Use scheme and host only (optionally a port), with no path, query or credentials, e.g. https://newbiz.bizknights.org.`,
+    `${PUBLIC_ORIGIN_ENV_KEY}="${raw}" is not a valid http(s) origin. Use scheme and host only (optionally a port), with no path, query or credentials, e.g. https://newbiz.example.org.`,
   ];
 }

@@ -13,7 +13,13 @@ describe("next.config allowedDevOrigins", () => {
     expect(origins).toContain("co-newbiz.bizknights.org");
   });
   test("includes the dev tunnel hostname, current Tailscale IP and MagicDNS name, and keeps older entries", () => {
-    for (const o of ["dev-newbiz.bizknights.org", "100.87.220.26", "macmini.tail03efbe.ts.net", "100.104.16.127", "192.168.0.44"]) {
+    for (const o of [
+      "dev-newbiz.bizknights.org",
+      "100.87.220.26",
+      "macmini.tail03efbe.ts.net",
+      "100.104.16.127",
+      "192.168.0.44",
+    ]) {
       expect(origins).toContain(o);
     }
   });
@@ -33,17 +39,20 @@ describe("port layout", () => {
     // Cloudflare tunnel ingress (host.docker.internal:7748) and localhost
     // MCP clients keep working while the LAN-direct path (CF-Connecting-IP
     // spoofing) is closed — same contract as the compose loopback binding.
-    expect(pkg).toContain("next dev -H 127.0.0.1 -p 7748");
-    // The un-hardened bare form must not coexist; the hardened form above
-    // cannot satisfy it, so a revert to the wide binding trips this check.
-    expect(pkg).not.toContain("next dev -p 7748");
+    // The dev script runs dev-server.ts (the port is settable, default 7748).
+    expect(pkg).toContain("bun dev-server.ts");
+    // A direct `next dev` must not come back beside it: that would skip the binding.
+    expect(pkg).not.toContain("next dev");
+    const devServer = readFileSync(join(root, "app", "web-next", "dev-server.ts"), "utf8");
+    expect(devServer).toContain('CO_NEWBIZ_DEV_PORT || "7748"');
+    expect(devServer).toContain('"next", "dev", "-H", "127.0.0.1", "-p", port');
     expect(pkg).toContain("next start -p 7748");
     // Deployment contract: host port 7749 → container 7749, bound to 127.0.0.1 only.
     // Loopback binding is a TRUST_PROXY_HEADERS precondition: an interface-wide
     // binding would let any LAN peer hit 7749 directly and spoof CF-Connecting-IP,
     // bypassing the Cloudflare tunnel (docs/runbooks/deployment.md §8).
     const compose = readFileSync(join(root, "docker-compose.yml"), "utf8");
-    expect(compose).toContain('"127.0.0.1:7749:7749"');
+    expect(compose).toContain('"127.0.0.1:${CO_NEWBIZ_HOST_PORT:-7749}:7749"');
     // The un-hardened bare mapping must not coexist. The quoted form requires a
     // double quote directly before 7749:7749, so the loopback line above can
     // never satisfy it — a revert to the wide binding trips this check too.

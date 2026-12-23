@@ -57,7 +57,9 @@ ENV DATABASE_URL="file:/tmp/prisma-build.db"
 RUN cd app/web-next && bun run prisma:generate && bun run build
 
 FROM oven/bun:${BUN_VERSION} AS runtime
-LABEL org.opencontainers.image.source=https://github.com/5throck/co-newbiz
+# Source repository URL for the image label; empty unless the build passes it.
+ARG CO_NEWBIZ_IMAGE_SOURCE=""
+LABEL org.opencontainers.image.source=${CO_NEWBIZ_IMAGE_SOURCE}
 LABEL org.opencontainers.image.description="co-newbiz web + API (Next.js on Bun)"
 # Which commit this image was built from. Stamped at build time so "which
 # commit is deployed?" is answerable from metadata alone: CI passes GITHUB_SHA,

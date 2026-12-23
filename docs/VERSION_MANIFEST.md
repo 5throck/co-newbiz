@@ -258,7 +258,7 @@
 | dependency-audit.ts | 1.4.1 | scripts/dependency-audit.ts | fs, path |
 | deploy-handbook.ts | 1.1.2 | scripts/handbook/deploy-handbook.ts | child_process, fs, path |
 | deploy-readme-patch.test.ts | 1.0.2 | scripts/tests/deploy-readme-patch.test.ts | bun:test, fs, os, path |
-| deploy-web.ts | 1.3.0 | scripts/deploy-web.ts | child_process, path |
+| deploy-web.ts | 1.4.0 | scripts/deploy-web.ts | child_process, path |
 | design-lint.ts | 1.8.0 | scripts/co-newbiz/design-lint.ts | fs, path |
 | design-lint.ts | 2.6.1 | scripts/design-lint.ts | fs, path |
 | detect-backport.ts | 1.0.1 | scripts/detect-backport.ts | child_process, crypto, fs, path |
@@ -354,7 +354,7 @@
 | prisma-schema-sync.ts | 1.0.0 | scripts/co-newbiz/prisma-schema-sync.ts | fs, os, path |
 | proc-resolve.ts | 1.2.1 | scripts/co-newbiz/proc-resolve.ts | fs, js-yaml, path |
 | process-ssot-check.ts | 4.2.0 | scripts/co-newbiz/process-ssot-check.ts | fs, js-yaml, path, url |
-| prod-port-probe.ts | 1.0.0 | scripts/co-newbiz/prod-port-probe.ts | fs, os, path |
+| prod-port-probe.ts | 1.1.0 | scripts/co-newbiz/prod-port-probe.ts | fs, os, path |
 | prompt-literal-lint.ts | 1.0.0 | scripts/co-newbiz/prompt-literal-lint.ts | fs, path |
 | qa-gate.ts | 1.3.0 | scripts/qa-gate.ts | bun, crypto |
 | rag.ts | 1.3.0 | scripts/co-newbiz/rag.ts | bun:sqlite, crypto, fs, path |
@@ -382,7 +382,7 @@
 | schedule-seed.ts | 1.1.0 | scripts/co-newbiz/schedule-seed.ts | bun:sqlite |
 | schedule-tick.ts | 1.0.0 | scripts/co-newbiz/schedule-tick.ts | path |
 | scheduler-core.ts | 1.0.0 | scripts/co-newbiz/scheduler-core.ts | N/A |
-| scheduler-install.ts | 1.1.0 | scripts/co-newbiz/scheduler-install.ts | fs, os, path |
+| scheduler-install.ts | 1.2.0 | scripts/co-newbiz/scheduler-install.ts | fs, os, path |
 | scope-impact.ts | 1.0.0 | scripts/co-newbiz/scope-impact.ts | bun:sqlite |
 | scorecard-rollup.ts | 1.0.0 | scripts/co-newbiz/scorecard-rollup.ts | N/A |
 | seed-benchmark-cases.ts | 1.0.0 | scripts/co-newbiz/seed-benchmark-cases.ts | bun:sqlite, path |
