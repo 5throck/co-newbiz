@@ -119,7 +119,7 @@ export function UniverseSection({ ctx }: { ctx: BrownfieldStageState }) {
                             setNewTarget({ ...newTarget, company_name: e.target.value });
                             setDartResults(null);
                           }}
-                          placeholder={t("eGRainbowRobotics")}
+                          placeholder={t("eGCandidateCompany")}
                           required
                           className="sizing-new-input w-full"
                         />

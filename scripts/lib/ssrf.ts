@@ -25,13 +25,7 @@
  * instead (verified empirically: fetch()'s `dns` init option is silently
  * ignored, while http(s).request()'s `lookup` option is honored).
  *
- * @version 1.3.1
- * v1.3.1 (2026-12-23, T-20261222-009 adjudication): project-side training-profile
- *          preflight guard preserved as LOCAL-PATCH(upstream-request: pending) on
- *          the template v1.3.0 body — assertIntegrationAllowed() runs at the top of
- *          fetchPinned()/safeFetch() before any DNS or network activity (design
- *          §9.2). Upstream request: add a generic preflight-guard hook to the
- *          delivered ssrf.ts so this fork can be retired.
+ * @version 1.3.0
  * v1.3.0 (2026-12-23, learning promotion T-20261222-018 from co-security
  *          cf328b4c54 / PR #317): IPv6 blocked-range coverage expanded —
  *          site-local fec0::/10, IETF protocol assignments 2001::/23 (Teredo
@@ -76,7 +70,6 @@ import * as net from "node:net";
 import * as URL from "node:url";
 import * as http from "node:http";
 import * as https from "node:https";
-import { assertIntegrationAllowed } from "../../db/lib/deployment-profile.ts";
 
 // ============================================================================
 // CONSTANTS
@@ -328,8 +321,6 @@ export async function fetchPinned(
   portOverride?: number,
   init: SafeFetchInit = {},
 ): Promise<Response> {
-  // Design §9.2: no direct pinned HTTP call in the training profile either.
-  assertIntegrationAllowed();
   const parsed = new URL.URL(targetUrl);
   const isHttps = parsed.protocol === "https:";
   const requestFn = isHttps ? https.request : http.request;
@@ -434,8 +425,6 @@ export async function fetchPinned(
  * @throws {SSRFBlockedError} if validateUrl() rejects the target.
  */
 export async function safeFetch(targetUrl: string, init: SafeFetchInit = {}): Promise<Response> {
-  // Design §9.2: fail closed before DNS resolution or any network activity.
-  assertIntegrationAllowed();
   resolveSafeHeaders(init.headers); // fail fast, before any DNS/network
   const check = await validateUrl(targetUrl);
   if (!check.allowed) {

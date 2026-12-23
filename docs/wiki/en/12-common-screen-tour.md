@@ -17,7 +17,7 @@ source_verified_on: '2026-11-27'
 verified_on: '2026-12-21'
 verified_build: dev-7748
 translated_from_build: dev-7748
-translated_from_hash: 05b3b139cbf177d1c2cd1bdcc13ba7d66d392e614ed0bb95f3b028bddd84d280
+translated_from_hash: b056badd86d420598c1c8e84889fb0825004304e1438e3fcd217c307ab1dcc02
 translator: claude-sonnet-5-5 (AI draft)
 review_status: reviewed
 ---
@@ -118,7 +118,7 @@ A person views a decision proposal created by an agent (AI) on the `/proposals/{
 
 ### How to connect ChatGPT and Claude.ai (verified in practice)
 
-For a hosted AI app, enter the connector address from `Connect an app` above (`https://dev-newbiz.bizknights.org/api/mcp`) on that app's screen for adding a custom connector (MCP). When the connection is complete, the app name, status (`Unverified`), scope (`read write propose`), and last use appear in this screen's list, and you can disconnect at any time with Revoke in the list. The app works only within your account's permissions, and an app cannot record gate approvals or investment decisions.
+For a hosted AI app, enter the connector address from `Connect an app` above (`https://dev-newbiz.example.org/api/mcp`) on that app's screen for adding a custom connector (MCP). When the connection is complete, the app name, status (`Unverified`), scope (`read write propose`), and last use appear in this screen's list, and you can disconnect at any time with Revoke in the list. The app works only within your account's permissions, and an app cannot record gate approvals or investment decisions.
 
 **ChatGPT (web):**
 

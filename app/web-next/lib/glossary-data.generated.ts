@@ -1749,7 +1749,7 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     },
     "why_it_matters_ko": "규칙이 강화되기 전의 기록을 그대로 쓰면 새 규칙의 취지가 무너진다. HOLD와 KILL은 막지 않고, 두 번째 검토만 남았다면 투자심의 GO는 허용한다. 해제하는 사람은 그 프로젝트의 투자심의 결정을 기록한 사람이 아니어야 한다. S11 기준선 변경 때 뜨는 '재확정 필요'와는 다른 장치다.",
     "category": "business",
-    "source": "ADR-0186 P5 (migration 0179); docs/runbooks/prj-dse4pw-reconfirmation.md",
+    "source": "ADR-0186 P5 (migration 0179); docs/runbooks/legacy-record-reconfirmation.md",
     "related": [
       "Countersign",
       "Maker Checker Separation",

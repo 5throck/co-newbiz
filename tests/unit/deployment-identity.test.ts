@@ -1,0 +1,44 @@
+/**
+ * Deployment names (design 2026-12-23-co-newbiz-variant-template-design §7): this repository keeps its
+ * container, image and port through docker-compose.override.yml; a checkout without it gets derived names.
+ */
+import { afterAll, describe, expect, test } from "bun:test";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import {
+  hostPort,
+  instanceSlug,
+  webContainerName,
+  webImage,
+  webLocalImageRepo,
+} from "../../scripts/co-newbiz/lib/deployment-identity.ts";
+
+const ROOT = resolve(import.meta.dir, "../..");
+const TMP = mkdtempSync(join(tmpdir(), "My.Deal-Review-"));
+writeFileSync(join(TMP, "docker-compose.yml"), "services:\n  web:\n    restart: unless-stopped\n");
+afterAll(() => rmSync(TMP, { recursive: true, force: true }));
+
+describe("deployment identity", () => {
+  test("this repository resolves to the names production already uses, with no settings", () => {
+    expect(webContainerName(ROOT, {})).toBe("co-newbiz-web");
+    expect(webImage(ROOT, {})).toBe("ghcr.io/5throck/co-newbiz-web:latest");
+    expect(webLocalImageRepo(ROOT, {})).toBe("co-newbiz-web");
+    expect(hostPort({})).toBe(7749);
+    expect(instanceSlug({})).toBe("co-newbiz");
+  });
+
+  test("without an override, names follow the Compose project name", () => {
+    const project = webContainerName(TMP, {}).replace(/-web-1$/, "");
+    expect(project).toMatch(/^mydeal-review-[a-z0-9_-]*$/);
+    expect(webImage(TMP, {})).toBe(`${project}-web`);
+    expect(webContainerName(TMP, { COMPOSE_PROJECT_NAME: "second" })).toBe("second-web-1");
+  });
+
+  test("port and slug can be set, and bad values are refused", () => {
+    expect(hostPort({ CO_NEWBIZ_HOST_PORT: "7849" })).toBe(7849);
+    expect(() => hostPort({ CO_NEWBIZ_HOST_PORT: "nope" })).toThrow("CO_NEWBIZ_HOST_PORT");
+    expect(instanceSlug({ CO_NEWBIZ_INSTANCE_SLUG: "second-unit" })).toBe("second-unit");
+    expect(() => instanceSlug({ CO_NEWBIZ_INSTANCE_SLUG: "../x" })).toThrow("CO_NEWBIZ_INSTANCE_SLUG");
+  });
+});

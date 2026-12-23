@@ -131,6 +131,8 @@ Layout: host port **7749** → container 7749 (compose `127.0.0.1:7749:7749` —
 
 §7 post-deployment checks apply unchanged: scheduled jobs stay registered at the **host OS scheduler** (launchd) per ADR-0019 — the container runs no in-process timers, and container replacement must not disturb the host scheduler registrations.
 
+**Deployment names (2026-12-23).** The image and container names of this deployment live in `docker-compose.override.yml`, which Compose merges automatically. Without that file Compose derives both from the project directory. A second installation on one host sets `CO_NEWBIZ_HOST_PORT`, `CO_NEWBIZ_DEV_PORT` and `CO_NEWBIZ_INSTANCE_SLUG` (scheduler entry and log directory names). CI publishes the image only when the override file deploys this repository's own ghcr image or the repository variable `CO_NEWBIZ_PUBLISH_IMAGE` is `true`.
+
 ### Pull path vs local build path (when CI publish is blocked)
 
 Pulling is the preferred path: `bun scripts/deploy-web.ts` deploys the CI-built `ghcr.io/5throck/co-newbiz-web:latest`. That path assumes GitHub Actions is publishing. While this account's Actions billing is blocked, it is not:
@@ -193,7 +195,7 @@ Post-deploy rule: if the health check fails, run `docker logs co-newbiz-web` fir
 
 ### Operator cutover steps (2026-10-11 port swap)
 
-The Cloudflare tunnel (`cloudflared`, a docker container on the operator machine, configured outside this repository) targets host port 7749 for `https://newbiz.bizknights.org`. Until the swap, 7749 was the dev server; afterwards it is the production container. Run in order:
+The Cloudflare tunnel (`cloudflared`, a docker container on the operator machine, configured outside this repository) targets host port 7749 for `https://newbiz.example.org`. Until the swap, 7749 was the dev server; afterwards it is the production container. Run in order:
 
 ```bash
 # 1. stop the dev server that currently holds 7749 (Ctrl-C in its terminal, or)
@@ -204,12 +206,12 @@ cd app/web-next && bun run dev            # http://localhost:7748
 docker compose pull web && docker compose up -d
 bun scripts/deploy-web.ts                 # alternative: pull + up + health check in one step
 curl -s http://127.0.0.1:7749/api/health  # expect {"status":"ok"}
-curl -sI https://newbiz.bizknights.org/ | head -1
+curl -sI https://newbiz.example.org/ | head -1
 ```
 
-Any new Cloudflare or Tailscale hostname that fronts the dev server (for example `dev-newbiz.bizknights.org`) must be listed in `CO_NEWBIZ_ALLOWED_DEV_ORIGINS` in the root `.env` (comma- or space-separated bare hostnames or IPs, no scheme or port; no code change needed). Restart the dev server afterwards: `next.config` is evaluated at startup and the root `.env` is not watched. Otherwise the dev server returns 403 for `/_next/webpack-hmr` and dev chunks and the page cannot hydrate. Production builds ignore this variable.
+Any new Cloudflare or Tailscale hostname that fronts the dev server (for example `dev-newbiz.example.org`) must be listed in `CO_NEWBIZ_ALLOWED_DEV_ORIGINS` in the root `.env` (comma- or space-separated bare hostnames or IPs, no scheme or port; no code change needed). Restart the dev server afterwards: `next.config` is evaluated at startup and the root `.env` is not watched. Otherwise the dev server returns 403 for `/_next/webpack-hmr` and dev chunks and the page cannot hydrate. Production builds ignore this variable.
 
-Also set `CO_NEWBIZ_PUBLIC_ORIGIN=https://newbiz.bizknights.org` in `.env.prod` (see the Production section of `.env.sample`) and update any local MCP client config to `CO_NEWBIZ_API_BASE_URL=http://localhost:7748` (or the public URL). The production container starts with a fresh volume unless `co-newbiz-data` already exists; on first boot read the admin password once from `docker exec co-newbiz-web cat /repo/db/data/bootstrap-admin-password.txt` (written with permissions 0600, never logged — delete the file after the first login).
+Also set `CO_NEWBIZ_PUBLIC_ORIGIN=https://newbiz.example.org` in `.env.prod` (see the Production section of `.env.sample`) and update any local MCP client config to `CO_NEWBIZ_API_BASE_URL=http://localhost:7748` (or the public URL). The production container starts with a fresh volume unless `co-newbiz-data` already exists; on first boot read the admin password once from `docker exec co-newbiz-web cat /repo/db/data/bootstrap-admin-password.txt` (written with permissions 0600, never logged — delete the file after the first login).
 
 Rollback: `docker compose down`, then start the dev server on 7749 again (`cd app/web-next && bun --bun next dev -p 7749`) so the tunnel serves it as before; revert the port swap commit to restore the scripts.
 
@@ -263,7 +265,7 @@ for base in http://127.0.0.1:7748 http://127.0.0.1:7749; do
   curl -s -i -X OPTIONS -H "Origin: https://evil.example" "$base/api/oauth/register" \
     | grep -i "^access-control-allow-origin:" || echo "$base denied origin: no ACAO"
   # allowed origin: expect access-control-allow-origin echo + vary: Origin
-  curl -s -i -X OPTIONS -H "Origin: https://newbiz.bizknights.org" \
+  curl -s -i -X OPTIONS -H "Origin: https://newbiz.example.org" \
     "$base/api/oauth/register" | grep -iE "^(access-control-allow-origin|vary):"
   # framework banner absent: expect no output
   curl -s -I "$base/" | grep -i "^x-powered-by:" || echo "$base x-powered-by absent"
@@ -283,7 +285,7 @@ Symptom: adding a custom connector in ChatGPT fails at the dynamic-client-regist
 
 Diagnosis (observed): the server app returns only 201·400·429 from `/api/oauth/register` (an allowlist violation is also a 400). Next's dev cross-origin check (`blockCrossSiteDEV`) applies to `/_next` and `/__nextjs` paths only, so it is irrelevant for `/api`. Sending the same ChatGPT UA·Origin headers and the same body from a different IP returns 201. The 403 therefore comes from **Cloudflare edge IP/TLS-fingerprint bot scoring** flagging OpenAI-originated requests; Anthropic-originated ones pass. No app change is needed.
 
-Fix (Cloudflare dashboard, the `bizknights.org` zone — configured outside this repository):
+Fix (Cloudflare dashboard, the `example.org` zone — configured outside this repository):
 
 1. Check Security → Bots: is **Bot Fight Mode** or **Block AI Scrapers and Crawlers** on? Either one 403s automated POSTs from AI-vendor ASNs (OpenAI, Anthropic).
 2. On a paid plan (Super Bot Fight Mode): switch it to Allow, or add a WAF custom Skip rule scoped to the OAuth·MCP paths:
@@ -353,7 +355,7 @@ The public-route guard (`app/web-next/lib/public-route-guards.ts`) races the bod
 | Target | Request shape | What actually happens | What bounds it |
 |---|---|---|---|
 | `http://127.0.0.1:7749/api/auth/login` | declares `Content-Length: 500`, sends 11 bytes, stalls | no bytes back for 7 s, and still none at 20 s; a bare **400** arrives the instant the client half-closes (FIN) | the client's own half-close, or nothing at all while it holds the socket open |
-| `https://newbiz.bizknights.org/api/auth/login` | same, fully stalled | connection reset at **~15.2 s** (`read ECONNRESET`), no HTTP status; reproducible 4/4 runs | the edge itself (mechanism inferred: an edge idle limit; no app code ran) |
+| `https://newbiz.example.org/api/auth/login` | same, fully stalled | connection reset at **~15.2 s** (`read ECONNRESET`), no HTTP status; reproducible 4/4 runs | the edge itself (mechanism inferred: an edge idle limit; no app code ran) |
 | the same, with `--drip-ms 1000` | 1 byte/s keeps the upload visibly alive | still held, no answer, at **150 s** | none observed within 150 s |
 
 The earlier retest's edge figure (~100 s → `524`) does not reproduce in the stalled-upload shape: a `524` bounds a **completed** request whose origin response is slow, not an upload still in progress. Do not cite the 5 s guard as slow-upload protection in a middleware-bearing deployment — a socket-level bound in front of Next is a separate decision (T-20261208-011). That socket-level bound is now implemented in-process by the 2026-12-19 request-receive preload (see the next subsection).
@@ -363,8 +365,8 @@ The earlier retest's edge figure (~100 s → `524`) does not reproduce in the st
 ```bash
 bun scripts/co-newbiz/body-timeout-probe.ts                      # origin, 7 s stall
 bun scripts/co-newbiz/body-timeout-probe.ts --stall-ms 20000     # historical pre-fix: still no 408
-bun scripts/co-newbiz/body-timeout-probe.ts --url https://newbiz.bizknights.org/api/auth/login
-bun scripts/co-newbiz/body-timeout-probe.ts --url https://newbiz.bizknights.org/api/auth/login --drip-ms 1000 --stall-ms 150000
+bun scripts/co-newbiz/body-timeout-probe.ts --url https://newbiz.example.org/api/auth/login
+bun scripts/co-newbiz/body-timeout-probe.ts --url https://newbiz.example.org/api/auth/login --drip-ms 1000 --stall-ms 150000
 ```
 
 One JSON line per run (`ts`, `target`, `declared_body_bytes`, `sent_body_bytes`, `stall_ms`, `grace_ms`, `drip_ms`, `outcome`, `http_status`, `elapsed_ms`, `detail`). Outcomes: `guard_408` (the documented guard really fired), `early_response`, `bare_400_after_half_close`, `response_after_half_close`, `peer_reset`, `peer_closed_no_response`, `no_response`, `connect_failed`. Exit 0 for any completed measurement; exit 2 for a usage error (no JSON line).

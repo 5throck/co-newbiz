@@ -7,6 +7,7 @@ on:
       - "db/**"
       - "docker/**"
       - "docker-compose.yml"
+      - "docker-compose.override.yml"
       - ".github/workflows/docker.yml"
   push:
     branches: [main]
@@ -15,6 +16,7 @@ on:
       - "db/**"
       - "docker/**"
       - "docker-compose.yml"
+      - "docker-compose.override.yml"
       - ".github/workflows/docker.yml"
 
 permissions:
@@ -44,9 +46,33 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+  # Publishing is opt-in: repository variable CO_NEWBIZ_PUBLISH_IMAGE=true, or a
+  # docker-compose.override.yml that deploys this repository's own ghcr image.
+  publish-gate:
+    name: Publish gate
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      enabled: ${{ steps.gate.outputs.enabled }}
+      image: ${{ steps.gate.outputs.image }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: gate
+        env:
+          OPT_IN: ${{ vars.CO_NEWBIZ_PUBLISH_IMAGE }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          image="ghcr.io/${REPOSITORY,,}-web"
+          enabled=false
+          if [ "$OPT_IN" = "true" ] || grep -qsF "image: ${image}:" docker-compose.override.yml; then enabled=true; fi
+          echo "enabled=${enabled}" >> "$GITHUB_OUTPUT"
+          echo "image=${image}" >> "$GITHUB_OUTPUT"
+
   publish:
     name: Publish image to ghcr.io
-    if: github.event_name == 'push'
+    needs: publish-gate
+    if: needs.publish-gate.outputs.enabled == 'true'
     runs-on: ubuntu-24.04
     # review F-31: multi-arch (amd64 + QEMU arm64) build is the slow leg; raised
     # 30 -> 45m after run 46649680403 hit 30m during #98 exporting layers (cold
@@ -85,9 +111,10 @@ jobs:
           platforms: linux/amd64,linux/arm64
           push: true
           tags: |
-            ghcr.io/5throck/co-newbiz-web:latest
-            ghcr.io/5throck/co-newbiz-web:sha-${{ github.sha }}
+            ${{ needs.publish-gate.outputs.image }}:latest
+            ${{ needs.publish-gate.outputs.image }}:sha-${{ github.sha }}
           build-args: |
             CO_NEWBIZ_REVISION=${{ github.sha }}
+            CO_NEWBIZ_IMAGE_SOURCE=${{ github.server_url }}/${{ github.repository }}
           cache-from: type=gha
           cache-to: type=gha,mode=max

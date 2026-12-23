@@ -128,7 +128,7 @@ export interface SourceAdapter {
 
 async function getJson(url: string): Promise<unknown> {
   assertIntegrationAllowed();
-  const { safeFetch } = await import("../lib/ssrf.ts");
+  const { safeFetch } = await import("../../db/lib/guarded-fetch.ts");
   const res = await safeFetch(url, { signal: AbortSignal.timeout(30_000) });
   if (!res.ok) throw new Error(`HTTP ${res.status} from ${new URL(url).host}`);
   const text = await res.text();
@@ -177,7 +177,7 @@ const dartAdapter: SourceAdapter = {
     // ZIP, decompress, and parse the COMPANY rows. (Full XML parsing lives in
     // the CLI case — here we produce upserts from the standard list.)
     const url = `https://opendart.fss.or.kr/api/corpCode.xml?crtfc_key=${encodeURIComponent(apiKey)}`;
-    const { safeFetch } = await import("../lib/ssrf.ts");
+    const { safeFetch } = await import("../../db/lib/guarded-fetch.ts");
     const res = await safeFetch(url, {
       signal: AbortSignal.timeout(60_000),
       headers: {

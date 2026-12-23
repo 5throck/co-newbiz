@@ -1,16 +1,17 @@
 # PROMOTION_CHECKLIST.md — Phase B Promotion Conditions
 
-> ## ⛔ PROMOTION HOLD — explicit user approval required
+> ## Promotion hold lifted (2026-12-23)
 >
-> **This project MUST NOT be promoted to a variant template
-> (`templates/co-newbiz/`) without the user's explicit permission**, even if
-> every condition below shows Done. The readiness gate
-> (`bun scripts/validate-variant-readiness.ts`) verifies technical readiness
-> only — it is not a permission grant. Any promotion request must be presented
-> to the user and approved in plain language before
-> `l3-to-variant-pipeline.ts` is run.
+> The user approved promoting this project to `templates/co-newbiz/` in chat on
+> 2026-12-23. This lifts the standing directive of 2026-08-29, which required
+> that permission. The approved plan is the workspace design
+> `2026-12-23-co-newbiz-variant-template-design` (open decisions O1-O4; O3 was
+> changed: this project stays an upgrade target once the template is finished).
 >
-> — Recorded 2026-08-29 by standing directive.
+> While the template is being built, `variant.json` carries
+> `template_role: "source"` so that upgrades apply common updates only. The
+> finishing step removes it together with a delivery baseline (design §9.3).
+> The readiness gate verifies technical readiness only.
 
 | # | Condition | Verification | Status |
 |---|-----------|--------------|--------|

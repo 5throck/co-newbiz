@@ -166,7 +166,7 @@ bun scripts/co-newbiz/verify-audit-chain.ts [--db-path <path>] [--json] [--requi
 1. **계정 생성** — 미리 아는 일회용 비밀번호로 만든다(관리자 세션 필요, 응답이 비밀번호를 한 번 돌려준다):
 
    ```bash
-   BASE=http://127.0.0.1:7749          # 또는 https://newbiz.bizknights.org
+   BASE=http://127.0.0.1:7749          # 또는 https://newbiz.example.org
    ADMIN_TOKEN=<관리자 세션 토큰>
    PW=$(openssl rand -hex 16)
 

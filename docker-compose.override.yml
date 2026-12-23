@@ -1,0 +1,12 @@
+# Identity of THIS repository's deployment (image and container name). Docker
+# Compose merges this file into docker-compose.yml automatically. It is not part
+# of the co-newbiz variant template: a project without it gets names derived
+# from its directory. The publish job in .github/workflows/docker.yml also reads
+# the `image:` line below. scripts/co-newbiz/lib/deployment-identity.ts reads both.
+services:
+  web:
+    image: ghcr.io/5throck/co-newbiz-web:latest
+    container_name: co-newbiz-web
+    build:
+      args:
+        CO_NEWBIZ_IMAGE_SOURCE: https://github.com/5throck/co-newbiz

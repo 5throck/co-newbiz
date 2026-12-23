@@ -165,7 +165,7 @@ Never drive a real account to the threshold. Verify on a disposable account:
 1. **Create it** with a known throwaway password (administrator session required; the response echoes the password once):
 
    ```bash
-   BASE=http://127.0.0.1:7749          # or https://newbiz.bizknights.org
+   BASE=http://127.0.0.1:7749          # or https://newbiz.example.org
    ADMIN_TOKEN=<an admin session token>
    PW=$(openssl rand -hex 16)
 

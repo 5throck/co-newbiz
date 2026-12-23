@@ -111,7 +111,7 @@ beforeAll(async () => {
       50,
       "구 확정 근거",
       NOW,
-      "techcross",
+      "test-owner",
       gapJson,
       "test",
       NOW,

@@ -1,12 +1,12 @@
 # Production deployment of the co-newbiz web service on the local-PC Docker
 # host. Development still runs directly on the host (bun, port 7748) — this
-# stack is production only and serves on host port 7749 (the port the
-# Cloudflare tunnel targets). Operational
+# stack is production only and serves on host port 7749 by default (the port
+# the Cloudflare tunnel targets). Deployment names live in
+# docker-compose.override.yml. Operational
 # procedure: docs/runbooks/deployment.md §8 (deploy via `bun scripts/deploy-web.ts`;
 # `--build` is the supported path while CI publish is billing-blocked).
 services:
   web:
-    image: ghcr.io/5throck/co-newbiz-web:latest
     build:
       context: .
       dockerfile: docker/Dockerfile
@@ -17,11 +17,12 @@ services:
         # manual `docker compose build web` can set it in the shell. The
         # "unknown" default marks an image whose revision was never recorded.
         CO_NEWBIZ_REVISION: ${CO_NEWBIZ_REVISION:-unknown}
-    container_name: co-newbiz-web
+        CO_NEWBIZ_IMAGE_SOURCE: ${CO_NEWBIZ_IMAGE_SOURCE:-}
     restart: unless-stopped
     # Loopback binding required before TRUST_PROXY_HEADERS is enabled (spoofed CF-Connecting-IP otherwise) — docs/runbooks/deployment.md
     ports:
-      - "127.0.0.1:7749:7749"
+      # CO_NEWBIZ_HOST_PORT lets a second installation share one host; default 7749.
+      - "127.0.0.1:${CO_NEWBIZ_HOST_PORT:-7749}:7749"
     env_file:
       # Create from the Production section of .env.sample — secrets never enter git or the image.
       - path: .env.prod

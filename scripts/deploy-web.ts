@@ -1,4 +1,4 @@
-// @version 1.3.0
+// @version 1.4.0
 /**
  * deploy-web.ts — deploy (or roll forward) the co-newbiz web production
  * container on this host. Implements the ADR-0014 deployment order end to
@@ -23,6 +23,7 @@
 
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
+import { hostPort, webContainerName, webImage, webLocalImageRepo } from "./co-newbiz/lib/deployment-identity.ts";
 import { die } from "./lib/error-handling.ts";
 import {
   EVIDENCE_FLAG,
@@ -32,11 +33,12 @@ import {
   parseEvidenceFlag,
 } from "./lib/prerelease-evidence-gate.ts";
 
-const IMAGE = "ghcr.io/5throck/co-newbiz-web:latest";
 const SERVICE = "web";
-const CONTAINER = "co-newbiz-web";
 const REPO_ROOT = join(import.meta.dir, "..");
-const HEALTH_URL = process.env.CO_NEWBIZ_HEALTH_URL ?? "http://127.0.0.1:7749/api/health";
+const IMAGE = webImage(REPO_ROOT);
+const CONTAINER = webContainerName(REPO_ROOT);
+const LOCAL_IMAGE_REPO = webLocalImageRepo(REPO_ROOT);
+const HEALTH_URL = process.env.CO_NEWBIZ_HEALTH_URL ?? `http://127.0.0.1:${hostPort()}/api/health`;
 const TIMEOUT_SECONDS = Number(process.env.CO_NEWBIZ_HEALTH_TIMEOUT ?? "120");
 
 interface RunResult {
@@ -57,7 +59,7 @@ function pruneSupersededGenerations(): void {
   const inspect = run(["docker", "inspect", "--format", "{{.Image}}", CONTAINER], true);
   const runningId = inspect.status === 0 ? inspect.stdout.trim() : "";
   const list = run(
-    ["docker", "images", "--format", "{{.CreatedAt}}|{{.ID}}|{{.Repository}}:{{.Tag}}", CONTAINER],
+    ["docker", "images", "--format", "{{.CreatedAt}}|{{.ID}}|{{.Repository}}:{{.Tag}}", LOCAL_IMAGE_REPO],
     true,
   );
   if (list.status !== 0) return;

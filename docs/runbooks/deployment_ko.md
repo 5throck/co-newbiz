@@ -132,6 +132,8 @@ MCP 서버는 각 AI 클라이언트 자체의 설정(Claude Code는 `.mcp.json`
 
 §7의 배포 후 확인은 동일하게 적용됩니다: 예약 작업은 ADR-0019에 따라 **호스트 OS 스케줄러**(launchd)에 등록된 채로 유지됩니다 — 컨테이너는 in-process 타이머를 실행하지 않으며 컨테이너 교체가 호스트 스케줄러 등록을 흔들어서는 안 됩니다.
 
+**배포 이름 (2026-12-23).** 이 배포의 이미지와 컨테이너 이름은 `docker-compose.override.yml`에 있고 Compose가 자동으로 합친다. 이 파일이 없으면 Compose가 프로젝트 폴더 이름으로 둘 다 만든다. 한 호스트의 두 번째 설치는 `CO_NEWBIZ_HOST_PORT`, `CO_NEWBIZ_DEV_PORT`, `CO_NEWBIZ_INSTANCE_SLUG`(스케줄러 항목과 로그 폴더 이름)를 지정한다. CI는 override 파일이 이 저장소의 ghcr 이미지를 배포하거나 저장소 변수 `CO_NEWBIZ_PUBLISH_IMAGE`가 `true`일 때만 이미지를 게시한다.
+
 ### pull 경로와 로컬 빌드 경로 (CI 발행이 막혔을 때)
 
 pull이 선호 경로입니다: `bun scripts/deploy-web.ts`가 CI가 빌드한 `ghcr.io/5throck/co-newbiz-web:latest`를 배포합니다. 이 경로는 GitHub Actions이 발행 중이라는 전제 위에 있습니다. 이 계정의 Actions 결제가 막혀 있는 동안에는 그 전제가 성립하지 않습니다:
@@ -188,7 +190,7 @@ docker build -f docker/Dockerfile --build-arg SIM_GPU=cuda -t co-newbiz-web:cuda
 
 ### 운영자 전환 절차 (2026-10-11 포트 교체)
 
-Cloudflare 터널(`cloudflared`, 운영 PC의 docker 컨테이너이며 설정은 이 저장소 밖에 있음)은 `https://newbiz.bizknights.org`를 호스트 포트 7749로 연결합니다. 교체 전 7749는 개발 서버였고, 교체 후에는 운영 컨테이너입니다. 순서대로 실행:
+Cloudflare 터널(`cloudflared`, 운영 PC의 docker 컨테이너이며 설정은 이 저장소 밖에 있음)은 `https://newbiz.example.org`를 호스트 포트 7749로 연결합니다. 교체 전 7749는 개발 서버였고, 교체 후에는 운영 컨테이너입니다. 순서대로 실행:
 
 ```bash
 # 1. 현재 7749를 점유한 개발 서버 중지 (해당 터미널에서 Ctrl-C 또는)
@@ -199,12 +201,12 @@ cd app/web-next && bun run dev            # http://localhost:7748
 docker compose pull web && docker compose up -d
 bun scripts/deploy-web.ts                 # 대안: pull + up + 헬스 체크를 한 번에
 curl -s http://127.0.0.1:7749/api/health  # {"status":"ok"} 기대
-curl -sI https://newbiz.bizknights.org/ | head -1
+curl -sI https://newbiz.example.org/ | head -1
 ```
 
-개발 서버를 가리키는 Cloudflare 또는 Tailscale 호스트명(예: `dev-newbiz.bizknights.org`)을 새로 추가하면 루트 `.env`의 `CO_NEWBIZ_ALLOWED_DEV_ORIGINS`에 쉼표 또는 공백으로 구분해 넣습니다(스킴·포트 없는 호스트명 또는 IP, 코드 변경 불필요). 이후 개발 서버를 재시작해야 합니다. `next.config`는 시작 시점에 평가되고 루트 `.env`는 감시되지 않기 때문입니다. 그렇지 않으면 개발 서버가 `/_next/webpack-hmr`와 개발 청크에 403을 반환하여 페이지가 hydrate되지 않습니다. 운영 빌드는 이 변수를 무시합니다.
+개발 서버를 가리키는 Cloudflare 또는 Tailscale 호스트명(예: `dev-newbiz.example.org`)을 새로 추가하면 루트 `.env`의 `CO_NEWBIZ_ALLOWED_DEV_ORIGINS`에 쉼표 또는 공백으로 구분해 넣습니다(스킴·포트 없는 호스트명 또는 IP, 코드 변경 불필요). 이후 개발 서버를 재시작해야 합니다. `next.config`는 시작 시점에 평가되고 루트 `.env`는 감시되지 않기 때문입니다. 그렇지 않으면 개발 서버가 `/_next/webpack-hmr`와 개발 청크에 403을 반환하여 페이지가 hydrate되지 않습니다. 운영 빌드는 이 변수를 무시합니다.
 
-또한 `.env.prod`에 `CO_NEWBIZ_PUBLIC_ORIGIN=https://newbiz.bizknights.org`를 설정하고(`.env.sample`의 Production 섹션 참조), 로컬 MCP 클라이언트 설정은 `CO_NEWBIZ_API_BASE_URL=http://localhost:7748`(또는 공개 URL)로 갱신합니다. `co-newbiz-data` 볼륨이 이미 없으면 운영 컨테이너는 빈 볼륨으로 시작하며, 첫 부팅 시 관리자 비밀번호는 `docker exec co-newbiz-web cat /repo/db/data/bootstrap-admin-password.txt`로 한 번만 읽습니다(권한 0600으로 기록되며 로그에는 기록되지 않음 — 첫 로그인 후 파일 삭제).
+또한 `.env.prod`에 `CO_NEWBIZ_PUBLIC_ORIGIN=https://newbiz.example.org`를 설정하고(`.env.sample`의 Production 섹션 참조), 로컬 MCP 클라이언트 설정은 `CO_NEWBIZ_API_BASE_URL=http://localhost:7748`(또는 공개 URL)로 갱신합니다. `co-newbiz-data` 볼륨이 이미 없으면 운영 컨테이너는 빈 볼륨으로 시작하며, 첫 부팅 시 관리자 비밀번호는 `docker exec co-newbiz-web cat /repo/db/data/bootstrap-admin-password.txt`로 한 번만 읽습니다(권한 0600으로 기록되며 로그에는 기록되지 않음 — 첫 로그인 후 파일 삭제).
 
 롤백: `docker compose down` 후 개발 서버를 다시 7749에서 시작(`cd app/web-next && bun --bun next dev -p 7749`)하여 터널이 이전처럼 서빙하게 하고 스크립트 복원은 포트 교체 커밋을 되돌립니다.
 
@@ -251,7 +253,7 @@ for base in http://127.0.0.1:7748 http://127.0.0.1:7749; do
   curl -s -i -X OPTIONS -H "Origin: https://evil.example" "$base/api/oauth/register" \
     | grep -i "^access-control-allow-origin:" || echo "$base denied origin: no ACAO"
   # 허용된 origin: access-control-allow-origin 반환 + vary: Origin 기대
-  curl -s -i -X OPTIONS -H "Origin: https://newbiz.bizknights.org" \
+  curl -s -i -X OPTIONS -H "Origin: https://newbiz.example.org" \
     "$base/api/oauth/register" | grep -iE "^(access-control-allow-origin|vary):"
   # 프레임워크 배너 없음: 출력 없음 기대
   curl -s -I "$base/" | grep -i "^x-powered-by:" || echo "$base x-powered-by absent"
@@ -271,7 +273,7 @@ done
 
 원인 판별(실측): 서버 앱 코드는 `/api/oauth/register`에서 201·400·429만 반환한다(allowlist 위반도 400). Next 개발 서버의 cross-origin 검사(`blockCrossSiteDEV`)는 `/_next`·`/__nextjs` 경로에만 적용되어 `/api`와 무관하다. 동일한 헤더(ChatGPT UA·Origin)와 동일한 본문을 다른 IP에서 보내면 201이 돌아온다. 즉 403은 **Cloudflare 엣지의 IP·TLS 지문 기반 봇 차단**이 OpenAI 발신 요청을 걸은 것이고, Anthropic 발신은 스코어링을 통과한 것이다. 앱 코드 변경은 불필요하다.
 
-조치(Cloudflare 대시보드, `bizknights.org` 존 — 저장소 밖 설정):
+조치(Cloudflare 대시보드, `example.org` 존 — 저장소 밖 설정):
 
 1. Security → Bots에서 **Bot Fight Mode**와 **Block AI Scrapers and Crawlers** 상태를 확인한다. 둘 중 하나가 켜져 있으면 AI 벤더 ASN(OpenAI·Anthropic)의 자동화 POST가 여기서 403을 맞는다.
 2. 유료 플랜(Super Bot Fight Mode)이면 해당 항목을 Allow로 바꾸거나, WAF 사용자 지정 규칙(Skip)으로 OAuth·MCP 경로만 예외를 둔다:
@@ -339,7 +341,7 @@ docker compose up -d --force-recreate web   # 단순 docker restart는 죽은 �
 | 대상 | 요청 형태 | 실제로 일어나는 일 | 경계를 짓는 것 |
 |---|---|---|---|
 | `http://127.0.0.1:7749/api/auth/login` | `Content-Length: 500` 선언, 11바이트 전송 후 정지 | 7초 동안 아무 응답 없음, 20초에도 여전히 없음. 클라이언트가 half-close(FIN)하는 순간 맨 **400**이 도착 | 클라이언트 자신의 half-close. 소켓을 붙잡고 있는 동안에는 경계가 없음 |
-| `https://newbiz.bizknights.org/api/auth/login` | 같은 요청, 완전 정지 | **~15.2초**에 연결 리셋(`read ECONNRESET`), HTTP 상태 없음. 4회 모두 재현 | 엣지 자체(메커니즘은 추정: 엣지 유휴 한도. 앱 코드는 실행되지 않음) |
+| `https://newbiz.example.org/api/auth/login` | 같은 요청, 완전 정지 | **~15.2초**에 연결 리셋(`read ECONNRESET`), HTTP 상태 없음. 4회 모두 재현 | 엣지 자체(메커니즘은 추정: 엣지 유휴 한도. 앱 코드는 실행되지 않음) |
 | 위와 같되 `--drip-ms 1000` | 1바이트/초로 업로드를 살아 있게 유지 | **150초**에도 응답 없이 연결 유지 | 150초 안에는 관측된 경계 없음 |
 
 이전 재시험의 엣지 수치(~100초 → `524`)는 멈춘 업로드 형태에서는 재현되지 않습니다. `524`는 **완료된** 요청의 origin 응답이 느릴 때의 경계이지, 진행 중인 업로드의 경계가 아닙니다. 미들웨어가 본문을 미리 물질화하는 배포에서 5초 가드를 느린 업로드 방어로 인용하지 마십시오 — Next 앞단의 소켓 수준 경계는 별도 결정입니다(T-20261208-011). 그 소켓 수준 경계는 이제 2026-12-19 요청 수신 프리로드가 프로세스 안에서 구현합니다(다음 하위 절 참조).
@@ -349,8 +351,8 @@ docker compose up -d --force-recreate web   # 단순 docker restart는 죽은 �
 ```bash
 bun scripts/co-newbiz/body-timeout-probe.ts                      # origin, 7초 정지
 bun scripts/co-newbiz/body-timeout-probe.ts --stall-ms 20000     # 2026-12-19 이전 기준: 그래도 408 없음
-bun scripts/co-newbiz/body-timeout-probe.ts --url https://newbiz.bizknights.org/api/auth/login
-bun scripts/co-newbiz/body-timeout-probe.ts --url https://newbiz.bizknights.org/api/auth/login --drip-ms 1000 --stall-ms 150000
+bun scripts/co-newbiz/body-timeout-probe.ts --url https://newbiz.example.org/api/auth/login
+bun scripts/co-newbiz/body-timeout-probe.ts --url https://newbiz.example.org/api/auth/login --drip-ms 1000 --stall-ms 150000
 ```
 
 실행마다 JSON 한 줄(`ts`, `target`, `declared_body_bytes`, `sent_body_bytes`, `stall_ms`, `grace_ms`, `drip_ms`, `outcome`, `http_status`, `elapsed_ms`, `detail`). 결과 값: `guard_408`(문서화된 가드가 실제로 발동), `early_response`, `bare_400_after_half_close`, `response_after_half_close`, `peer_reset`, `peer_closed_no_response`, `no_response`, `connect_failed`. 측정이 끝나면 종료 코드 0, 사용법 오류면 2(JSON 줄 없음).

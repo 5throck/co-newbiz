@@ -16,7 +16,7 @@ source_verified_on: '2026-11-19'
 verified_on: '2026-12-21'
 verified_build: dev-7748
 translated_from_build: dev-7748
-translated_from_hash: 8d49dcf4156dc709a8e79b507e5fac625f09b762e0e886356a3fc289f73aeba5
+translated_from_hash: 48c2c52950852a5175f2b25089c0c835b047b9c518a3c720938d91b5df284dc1
 translator: claude-sonnet-5-5 (AI draft)
 review_status: reviewed
 ---
@@ -262,7 +262,7 @@ WACC画面のスプレッドと、`参照データの収集`の`格付け別利�
 3. そのコールバックアドレスを登録エンドポイントに登録して`client_id`を受け取ります。登録はどのコンピューターからでも1行で行えます:
 
    ```sh
-   curl -X POST https://dev-newbiz.bizknights.org/api/oauth/register \
+   curl -X POST https://dev-newbiz.example.org/api/oauth/register \
      -H "Content-Type: application/json" \
      -d '{"client_name":"ChatGPT","redirect_uris":["https://chatgpt.com/connector_platform_oauth_redirect"],"grant_types":["authorization_code","refresh_token"],"response_types":["code"],"token_endpoint_auth_method":"none"}'
    ```

@@ -1,5 +1,7 @@
 #!/usr/bin/env bun
-// @version 1.0.0
+// @version 1.1.0
+// v1.1.0 (2026-12-23): container name, host port and log directory follow the compose files and
+// CO_NEWBIZ_HOST_PORT / CO_NEWBIZ_INSTANCE_SLUG (lib/deployment-identity.ts). Defaults are unchanged.
 //
 // prod-port-probe - host-side production port-publish invariant probe (design addendum
 // 2026-11-28: docs/designs/2026-09-21-docker-prod-cicd-design.md, REQ-P8..P11). Detects the
@@ -35,10 +37,12 @@
 import { appendFileSync, chmodSync, closeSync, existsSync, mkdirSync, openSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { hostPort, instanceSlug, webContainerName } from "./lib/deployment-identity.ts";
 
-const CONTAINER = "co-newbiz-web";
+const REPO_ROOT = join(import.meta.dir, "..", "..");
+const CONTAINER = webContainerName(REPO_ROOT);
 const PORT_KEY = "7749/tcp";
-const HEALTH_URL = process.env.CO_NEWBIZ_HEALTH_URL ?? "http://127.0.0.1:7749/api/health";
+const HEALTH_URL = process.env.CO_NEWBIZ_HEALTH_URL ?? `http://127.0.0.1:${hostPort()}/api/health`;
 const HTTP_TIMEOUT_MS = 3000;
 const DOCKER = Bun.which("docker") ?? "docker";
 
@@ -79,7 +83,7 @@ export function exitCodeFor(outcome: Outcome): number {
 
 /** Alert log the probe appends to on any non-OK outcome (design: the scheduler-install log dir, no new location). */
 export function alertLogPath(home: string = homedir()): string {
-  return join(home, "Library", "Logs", "co-newbiz", "prod-port-probe.log");
+  return join(home, "Library", "Logs", instanceSlug(), "prod-port-probe.log");
 }
 
 /**
@@ -204,7 +208,7 @@ function notify(line: ReportLine): void {
   if (process.platform !== "darwin" || !Bun.which("osascript")) return;
   const subtitle =
     line.outcome === "PUBLISH_DEAD"
-      ? "PUBLISH_DEAD: host 7749 unpublished"
+      ? `PUBLISH_DEAD: host ${hostPort()} unpublished`
       : `DEGRADED (${line.sub_reason ?? "unknown"})`;
   const script = `display notification "${applescriptEscape(line.detail)}" with title "co-newbiz prod" subtitle "${applescriptEscape(subtitle)}"`;
   try {
