@@ -13,7 +13,13 @@ describe("next.config allowedDevOrigins", () => {
     expect(origins).toContain("co-newbiz.bizknights.org");
   });
   test("includes the dev tunnel hostname, current Tailscale IP and MagicDNS name, and keeps older entries", () => {
-    for (const o of ["dev-newbiz.bizknights.org", "100.87.220.26", "macmini.tail03efbe.ts.net", "100.104.16.127", "192.168.0.44"]) {
+    for (const o of [
+      "dev-newbiz.bizknights.org",
+      "100.87.220.26",
+      "macmini.tail03efbe.ts.net",
+      "100.104.16.127",
+      "192.168.0.44",
+    ]) {
       expect(origins).toContain(o);
     }
   });
