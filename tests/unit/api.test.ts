@@ -148,7 +148,7 @@ describe("auth", () => {
     // fall into (bun test --isolate is not load-bearing for this file).
     const res = await req(
       "/api/auth/login",
-      loginBody("carol", testPassword("carol-12345"), edgeHeaders({ "cf-connecting-ip": "10.97.0.1" })),
+      loginBody("carol", testPassword("carol-12345"), edgeHeaders({ "cf-connecting-ip": "203.0.113.1" })),
     );
     expect(res.status).toBe(403);
     expect((await res.json()).error.code).toBe("pending_approval");
@@ -157,7 +157,7 @@ describe("auth", () => {
   test("wrong password does not leak existence", async () => {
     const res = await req(
       "/api/auth/login",
-      loginBody("alice", "wrong-password", edgeHeaders({ "cf-connecting-ip": "10.97.0.2" })),
+      loginBody("alice", "wrong-password", edgeHeaders({ "cf-connecting-ip": "203.0.113.2" })),
     );
     expect(res.status).toBe(401);
     expect((await res.json()).error.code).toBe("invalid_credentials");

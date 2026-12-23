@@ -67,8 +67,8 @@ describe("launchd label prefix", () => {
   });
 
   test("the setting wins; bad values and ambiguous installs are refused", () => {
-    const home = homeWith("two", ["com.a.co-newbiz.dev.tick.plist", "com.b.co-newbiz.prod.tick.plist"]);
-    expect(launchdLabelPrefix({ CO_NEWBIZ_LABEL_PREFIX: "com.b" }, home)).toBe("com.b");
+    const home = homeWith("two", ["com.example.a.co-newbiz.dev.tick.plist", "com.example.b.co-newbiz.prod.tick.plist"]);
+    expect(launchdLabelPrefix({ CO_NEWBIZ_LABEL_PREFIX: "com.example.b" }, home)).toBe("com.example.b");
     expect(() => launchdLabelPrefix({}, home)).toThrow("CO_NEWBIZ_LABEL_PREFIX");
     expect(() => launchdLabelPrefix({ CO_NEWBIZ_LABEL_PREFIX: "../x" }, home)).toThrow("CO_NEWBIZ_LABEL_PREFIX");
   });
