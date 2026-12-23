@@ -1,11 +1,11 @@
 ---
 lang: en
-counterpart: prj-dse4pw-reconfirmation_ko.md
+counterpart: legacy-record-reconfirmation_ko.md
 ---
 
-# Procedure: PRJ-DSE4PW re-confirmation before new use (ADR-0186 owner decision O-6)
+# Procedure: legacy record re-confirmation before new use (ADR-0186 owner decision O-6)
 
-Owner: `process-governance-manager` (procedure); `quant-methodologist` supports the WACC session; every decision step is a human act. Scope: project PRJ-DSE4PW (greenfield). Its recorded history (`fs`, `dd`, `entity_ic`, `group_ic` GO by a single user, 17 mandatory `na` rows, no WACC assumption) **stays legacy and is never rewritten**; this procedure only governs *new* use.
+Owner: `process-governance-manager` (procedure); `quant-methodologist` supports the WACC session; every decision step is a human act. Scope: a project recorded under the legacy gate rules (`<project-number>` below). Its recorded history (for example `fs`, `dd`, `entity_ic`, `group_ic` GO by a single user, unconfirmed mandatory `na` rows, no WACC assumption) **stays legacy and is never rewritten**; this procedure only governs *new* use.
 
 ## What counts as new use
 
@@ -14,7 +14,7 @@ Any of: a new gate decision (including a re-decision) on the project; generating
 ## Steps (all by humans; agents may prepare evidence)
 
 1. **WACC session.** A person with analyst role or higher holds a WACC input session (skill `wacc-input-session`, quant-methodologist preparing inputs). Outcome: `md_project.wacc_subject` set with rationale and decider, and `wacc` and `hurdle_irr` assumptions saved as `kind=user` (the system's `fin.wacc_source_status` reads `sourced`). Agent-assumed values do not count.
-2. **Review of the 17 legacy `na` rows.** A person other than the original entrant reviews each row: confirm (with substantive reason), reopen to pending, or record as accepted legacy with a reason. The second-person confirmation fields (`na_confirmed_by`, `na_confirmed_at`) are the evidence.
+2. **Review of the legacy `na` rows.** A person other than the original entrant reviews each row: confirm (with substantive reason), reopen to pending, or record as accepted legacy with a reason. The second-person confirmation fields (`na_confirmed_by`, `na_confirmed_at`) are the evidence.
 3. **IC countersign.** A person holding `entity-ic-reviewer` (and `group-ic-reviewer` for the group level) who is **not** the recorder of the original IC decisions countersigns, through the approval chain. This needs the O-1 provisioning (at least two grant holders).
 4. **Clear the requirement.** Once steps 1 to 3 are evidenced, an eligible person clears the marker with a reason; the clearance is audited (who, when, why). Eligibility is defined below.
 
@@ -23,11 +23,11 @@ Any of: a new gate decision (including a re-decision) on the project; generating
 Back up first (ADR-0014; see `docs/runbooks/backup-restore.md`). Then run a dry run, review the output, and apply:
 
 ```
-bun scripts/co-newbiz/reconfirm-requirement.ts --project PRJ-DSE4PW --by <admin-user>
-bun scripts/co-newbiz/reconfirm-requirement.ts --project PRJ-DSE4PW --by <admin-user> --apply
+bun scripts/co-newbiz/reconfirm-requirement.ts --project <project-number> --by <admin-user>
+bun scripts/co-newbiz/reconfirm-requirement.ts --project <project-number> --by <admin-user> --apply
 ```
 
-`--project` accepts either the human project number (`PRJ-DSE4PW`) or the internal `md_project.id`; the output prints the resolved mapping. Optional flags: `--items`, `--reason`, `--db-path`. Equivalent over the API: `POST /api/projects/PRJ-DSE4PW/reconfirm` (administrator). Only one open requirement per project exists (a second attempt returns 409 `reconfirm_exists`). Agents may prepare the evidence but never run `--apply` on production.
+`--project` accepts either the human project number (`<project-number>`) or the internal `md_project.id`; the output prints the resolved mapping. Optional flags: `--items`, `--reason`, `--db-path`. Equivalent over the API: `POST /api/projects/<project-number>/reconfirm` (administrator). Only one open requirement per project exists (a second attempt returns 409 `reconfirm_exists`). Agents may prepare the evidence but never run `--apply` on production.
 
 ## How the system marks, blocks and clears it (implemented behaviour)
 
