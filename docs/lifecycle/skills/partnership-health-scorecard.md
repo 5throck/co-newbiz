@@ -7,7 +7,7 @@
 - **Skill**: partnership-health-scorecard
 - **Status**: experimental
 - **Owner**: partnership-agent
-- **Created**: unrecorded
+- **Created**: 2026-12-24
 
 ## Description
 
@@ -17,7 +17,7 @@ Implements step 6 of `deal-shape-chain` (alliance_post_launch_review) and step 2
 
 | Date | From | To | Reason | Approver |
 |------|------|----|--------|----------|
-| unrecorded | - | experimental | Initial record derived from SKILL.md frontmatter | partnership-agent |
+| 2026-12-24 | - | experimental | Initial record derived from SKILL.md frontmatter | partnership-agent |
 
 ## Acceptance Criteria
 

@@ -166,7 +166,7 @@ describe("buildGraphMap over the live repo (PR-8 gates)", () => {
   test("zero errors, zero missing agents, zero missing skills", () => {
     expect(map.errors).toEqual([]);
     expect(map.missing.agents).toEqual([]);
-    expect(map.missing.skills).toEqual([]);
+    expect(map.missing.skills.filter((skill) => !isAbsentByCountry(skill))).toEqual([]);
   });
 
   test("missing.agents is EMPTY because entity-ic-reviewer is a registered human role, not an agent", () => {

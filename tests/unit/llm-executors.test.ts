@@ -32,7 +32,7 @@ function stubLlm(reply: () => string) {
 
 beforeEach(() => {
   process.env.CO_NEWBIZ_LLM_PROVIDER = "openai";
-  process.env.CO_NEWBIZ_LLM_API_KEY = "test-key";
+  process.env.CO_NEWBIZ_LLM_API_KEY = "stub";
   process.env.CO_NEWBIZ_LLM_MODEL = "test-model";
   delete process.env.CO_NEWBIZ_LLM_BASE_URL;
   llmCalls = 0;

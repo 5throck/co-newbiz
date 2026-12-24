@@ -7,7 +7,7 @@
 - **Skill**: waiver-management
 - **Status**: experimental
 - **Owner**: compliance-officer
-- **Created**: unrecorded
+- **Created**: 2026-12-24
 
 ## Description
 
@@ -17,7 +17,7 @@ Does not cover the six M&A mandatory validators, which have no waiver path (bf-0
 
 | Date | From | To | Reason | Approver |
 |------|------|----|--------|----------|
-| unrecorded | - | experimental | Initial record derived from SKILL.md frontmatter | compliance-officer |
+| 2026-12-24 | - | experimental | Initial record derived from SKILL.md frontmatter | compliance-officer |
 
 ## Acceptance Criteria
 

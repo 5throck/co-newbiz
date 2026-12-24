@@ -7,7 +7,7 @@
 - **Skill**: ip-fto-review
 - **Status**: experimental
 - **Owner**: ip-agent
-- **Created**: unrecorded
+- **Created**: 2026-12-24
 
 ## Description
 
@@ -17,7 +17,7 @@ Implements step 3.5 of `brownfield-dd` (R&BD deals only): the patent landscape, 
 
 | Date | From | To | Reason | Approver |
 |------|------|----|--------|----------|
-| unrecorded | - | experimental | Initial record derived from SKILL.md frontmatter | ip-agent |
+| 2026-12-24 | - | experimental | Initial record derived from SKILL.md frontmatter | ip-agent |
 
 ## Acceptance Criteria
 
