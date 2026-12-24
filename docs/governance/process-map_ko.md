@@ -71,7 +71,7 @@ R = Responsible(작업 수행), A = Accountable(결과에 대한 책임, 단일 
 
 **S9 디스패치는 일곱 DD 도메인 전체를 커버 (flow.spec v2.7.0, ADR-0160 부칙 c, Accepted)**: `commercial-dd`, `technical-dd`, `legal-dd`, `dd-waiver-review`와 함께 S9는 `financial-dd`(financial-analyst), `hr-dd`(hr-integration-agent), `market-dd`(market-intelligence-agent), `financing-dd`(financing-agent)를 선언하며 각각 양 트랙 모두에서 `[greenfield-dd, brownfield-dd]`에 걸친다. 각 활동은 자기 에이전트가 소유한 스킬만 나열한다(`financing-plan-review`는 valuation-agent 소유이므로 `financing-dd`에는 없다). 이들은 스테이지 레벨 디스패치 항목일 뿐이며 프로시저의 `agent_key` 값이 여전히 내부 단계를 소유하고 게이트와 완료 기준은 변경되지 않는다.
 
-Entity IC와 Group IC의 의사결정 모델은 모두 네 번째 상태인 `withdrawn_pending_resubmission`을 갖는데 이는 `docs/pilots/pilot-003-doosan-bobcat-robotics.md` 발견 F-2에 따라 추가된 것으로, 기존 3상태(approved/rejected/conditional) 모델이 표현할 수 없었던 실제 사건의 철회 후 재제출 패턴이다.
+Entity IC와 Group IC의 의사결정 모델은 모두 네 번째 상태인 `withdrawn_pending_resubmission`을 갖는데 이는 pilot 003 발견 F-2에 따라 추가된 것으로, 기존 3상태(approved/rejected/conditional) 모델이 표현할 수 없었던 실제 사건의 철회 후 재제출 패턴이다.
 
 **병렬 진입 체인 — 딜 형태 선택 (ADR-0052 §A)**: `procedures/_shared/deal-shape-chain/`은 위의 시장 기반 체인과 병행되는 두 번째 진입 경로로, 인수 이전에(또는 인수 대신) 파트너를 원하는 역량 격차 해소를 위한 것이다: P0 필요도·퍼널 → P1 파트너십 스크린 → P2 파트너 DD → P3 딜 형태 선택 → P4 계약(형태 키 프리사이닝 게이트, `checklists/deal-shape-presigning-checklist.yaml`) → P5 출시 후 리뷰. 완전 M&A 결과는 변경 없이 brownfield 체인으로 OUT 라우팅된다; P3 결정이 분류 축을 *기록*하므로(ADR-0047 §A.5) 이 체인 자체는 분류가 존재하기 전에 실행되므로 `applies_when`을 갖지 않는다.
 

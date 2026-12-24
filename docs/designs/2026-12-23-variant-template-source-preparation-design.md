@@ -44,3 +44,10 @@ a setting: `CO_NEWBIZ_LABEL_PREFIX`, else the prefix of the installed LaunchAgen
 else `local`. The running host needs no new setting and keeps its labels. An install that would register a job
 already present under another prefix is refused. The same change replaces the remaining real host and company
 names in shipped files, builds test passwords at run time and repoints references to one-off scripts.
+
+## Follow-up 2 (2026-12-24): skill capability keys, lifecycle records, pilot-case references
+
+Seven skills whose names also exist in other variants declare a `newbiz-*` capability key and
+`catalog-parity: skip`. Two skill lifecycle records are brought in line with the template lifecycle check.
+Shipped text refers to pilot cases by number only and names no real companies. Functional data, lookup
+probes, applied migrations, industry profiles and evaluation fixtures stay unchanged. No behavior change.

@@ -1,5 +1,7 @@
 ---
+catalog-parity: skip  # variant-maintained fork — excluded from the root Variant-Exclusive catalog
 name: org-readiness-assessment
+capability: newbiz-org-readiness-assessment
 scope: co-newbiz
 description: >
   Diagnoses an organization's capacity to absorb and sustain a Brown Field
@@ -9,8 +11,8 @@ description: >
 
   Use when: "organizational readiness", "change readiness", "change capacity",
   "readiness assessment", "transformation readiness".
-version: 1.1.0
-last_reviewed: 2026-08-23
+version: 1.1.1
+last_reviewed: 2026-12-24
 status: active
 owner: hr-integration-agent
 prerequisites: none

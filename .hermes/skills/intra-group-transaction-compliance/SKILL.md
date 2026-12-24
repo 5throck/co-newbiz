@@ -6,12 +6,12 @@ description: >
   Art. 47 related-party-transaction screen, run only when the deal involves
   affiliate transactions (sibling-entity deals within the same corporate
   group — the design's "group vs. entity" distinction, validated against a
-  real intra-group case in `docs/pilots/pilot-003-doosan-bobcat-robotics.md`).
+  real intra-group case in pilot 003).
 
   Use when: "related party transaction", "Fair Trade Act Art. 47",
   "intra-group transaction", "affiliate transaction screen".
-version: 1.1.0
-last_reviewed: 2026-08-23
+version: 1.1.1
+last_reviewed: 2026-12-24
 status: active
 owner: group-review-agent
 prerequisites:
@@ -41,7 +41,7 @@ relates_to:
 Runs **only if** the proposal involves a transaction between affiliates of
 the same corporate group (e.g. one subsidiary acquiring or merging with
 another, a spin-off between sibling entities) — not every Group IC
-submission. `docs/pilots/pilot-003-doosan-bobcat-robotics.md` is the
+submission. pilot 003 is the
 validated real-world case: a group proposing to move a profitable
 subsidiary into a loss-making one, a textbook Fair Trade Act Art. 47
 related-party scenario, distinct from a cross-group acquisition (which

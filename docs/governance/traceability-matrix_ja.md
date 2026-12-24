@@ -34,7 +34,7 @@ counterpart: traceability-matrix.md
 | 設計 §2-2 | FR-GOV-03 | 監査スクリプトの重複検出器 | ステージ 5: `_shared` の手順をエンティティのオーバーライドに意図的に複製 → 監査が失敗すること |
 | `procedures/_shared/group-investment-review/schema.yaml` ステップ 1 | FR-GOV-04 | `approval_chain` テーブル、強制拒否ロジック | ステージ 5: Entity IC レコードなしで Group レベルの手順入力を試行 → 強制拒否 + `blocked_reason` に値を設定 |
 | ADR-0029 | FR-GOV-05 | `group_agenda` ランキングビュー | ステージ 5: 一つのサイクルで同時に 3 件の提案 → 3 件の独立した承認ではなく、順位付き比較ビュー |
-| `docs/pilots/pilot-003-doosan-bobcat-robotics.md` F-2 | FR-GOV-06 | `entity_ic_decision`/`group_ic_decision` の 4 状態 enum | 検証済み: パイロット 003 のウォークスルーで、実際の取り下げ・再提出ケースにこの状態が必要であることを確認 |
+| pilot 003 F-2 | FR-GOV-06 | `entity_ic_decision`/`group_ic_decision` の 4 状態 enum | 検証済み: パイロット 003 のウォークスルーで、実際の取り下げ・再提出ケースにこの状態が必要であることを確認 |
 | ADR-0021 | FR-GOV-07 | `project_policy_pin` テーブル | ステージ 5(設計 §12 検証項目 4):ポリシー改定後も進行中のプロジェクトは固定されたバージョンを維持する |
 | 設計 §2-4 | FR-GOV-08 | `policy_change` + `policy_impact` テーブル | ステージ 5:`policy:impact --from vX --to vY` が影響を受けるオブジェクトのリストを生成する |
 | 設計 §2-5、`docs/governance/governance-operations.md` §1 | FR-GOV-09 | `compliance_check` ゲート遮断ロジック | ステージ 5(設計 §12 検証項目、ガバナンス運用):必須チェックリストが未完了 → 免除がない場合はゲートを遮断 |
@@ -44,11 +44,11 @@ counterpart: traceability-matrix.md
 
 | 出典 | 要件 | 実装対象 | 検証 |
 |---|---|---|---|
-| ADR-0016、`docs/governance/rag-framework.md` §3 | FR-RAG-01 | `rag_rule` 優先順位順の評価エンジン | 手動で検証済み:`docs/pilots/pilot-010-affinity-lotte-rental.md` §3(初の実際の Red グレード事例);ステージ 5 自動テスト:チェーングレードを C に強制 → 財務力にかかわらず全体評価の上限は Amber |
+| ADR-0016、`docs/governance/rag-framework.md` §3 | FR-RAG-01 | `rag_rule` 優先順位順の評価エンジン | 手動で検証済み:pilot 010 §3(初の実際の Red グレード事例);ステージ 5 自動テスト:チェーングレードを C に強制 → 財務力にかかわらず全体評価の上限は Amber |
 | `docs/governance/rag-framework.md` §2(会議 M3 D-M3-1) | FR-RAG-02 | 財務面の格付け機能 | ステージ 5:IRR/DSCR 境界値テストマトリクス |
 | `docs/governance/rag-framework.md` §3 | FR-RAG-03 | データ信頼度のマッピング機能 | ステージ 5:チェーングレード A/B/C → 信頼度 Green/Amber/Red のマッピングテスト |
 | `docs/governance/rag-framework.md` §4 | FR-RAG-04 | `run` のタイムスタンプに紐づくヒステリシス状態機械 | ステージ 5:同日に手動実行を重複しても 7 日間の保留要件を満たさない |
-| `docs/governance/rag-framework.md` §2.5、`docs/pilots/pilot-008-delivery-hero-woowa-brothers.md` F-1 | FR-RAG-05 | 規制・許認可の格付け機能における構造的措置と行動的措置の識別 | 一部検証済み:パイロット 008 のウォークスルー;ステージ 5:履行完了が確認された構造的措置は Green に向けて再格付けされ、継続中の行動的措置は上限が維持される |
+| `docs/governance/rag-framework.md` §2.5、pilot 008 F-1 | FR-RAG-05 | 規制・許認可の格付け機能における構造的措置と行動的措置の識別 | 一部検証済み:パイロット 008 のウォークスルー;ステージ 5:履行完了が確認された構造的措置は Green に向けて再格付けされ、継続中の行動的措置は上限が維持される |
 | `greenfield-fs`/`brownfield-fs` 中止基準 | FR-RAG-06 | 過去・同業他社の分布に照らしたベースレートチェック | ステージ 5(設計 §12 検証項目 7):成長率を上位 5% に強制 → 自動警告 |
 | `docs/governance/rag-framework.md` §7 | FR-RAG-08 | `rag_rule` シードデータ読み込みスクリプト | ステージ 5:`docs/governance/rag-framework.md` §2-4 に明記された区分に対するシードデータの読み込みテスト |
 
@@ -57,10 +57,10 @@ counterpart: traceability-matrix.md
 | 出典 | 要件 | 実装対象 | 検証 |
 |---|---|---|---|
 | 設計 §8.9-1(f) | FR-MA-01 | `dd_finding` 六つの検証項目の完全性チェック、免除不可の徹底 | ステージ 5(設計 §12 検証項目):DD 終了時に六つの検証項目のいずれかが欠けている → 完全に遮断 |
-| `docs/pilots/pilot-010-affinity-lotte-rental.md` F-2 | FR-MA-02 | `antitrust_finding` 共通所有の企業結合タイプ | パイロット 010 を通じて手動で検証済み;ステージ 5:共通支配下の事例(直接合併ではない)に正しくフラグが付けられる |
+| pilot 010 F-2 | FR-MA-02 | `antitrust_finding` 共通所有の企業結合タイプ | パイロット 010 を通じて手動で検証済み;ステージ 5:共通支配下の事例(直接合併ではない)に正しくフラグが付けられる |
 | `checklists/ma-special-topics-checklist.yaml` ma-02 | FR-MA-03 | 複数法域の届出トラッカー | 検証済み:パイロット 001(単一法域)と 002(複数法域)はいずれも手動で正しく処理された |
 | 設計 §4-6 | FR-MA-04 | ガンジャンピングの手続上の遮断(承認前の統合行動に対するガード) | ステージ 5:承認前の統合行動の試み → 事後にフラグを付けるだけでなく遮断 |
-| `docs/pilots/pilot-002-hanwha-impact-hsd-engine.md` F-2 | FR-MA-05 | 顧客契約とサプライヤー契約の両方を対象とする CoC 条項スキャン | `checklists/ma-special-topics-checklist.yaml` ma-07/08(ステージ 3)に適用済み |
+| pilot 002 F-2 | FR-MA-05 | 顧客契約とサプライヤー契約の両方を対象とする CoC 条項スキャン | `checklists/ma-special-topics-checklist.yaml` ma-07/08(ステージ 3)に適用済み |
 | 設計 §4-9-1(b) | FR-MA-06 | `management_package.executive_ref` 役割に基づくキー制約、`comp_benchmark` 集計データのみのスキーマ | ステージ 5(設計 §12 検証項目 6):個人単位の給与行はゼロ、実名はゼロ |
 | ADR-0027 | FR-MA-07 | 報酬の統一における上方バイアスの計算 | ステージ 5(設計 §12 の検証項目):target-higher と acquirer-higher の入力はいずれも、モデル上の人件費を増加させる |
 | ADR-0026 | FR-MA-08 | `contingent_liability` テーブルと Monte Carlo の統合 | ステージ 5(設計 §12 の検証項目):偶発債務を追加すると、NPV の下方裾が目に見えて厚くなる |
@@ -71,25 +71,25 @@ counterpart: traceability-matrix.md
 
 | 出典 | 要件 | 実装対象 | 検証 |
 |---|---|---|---|
-| `checklists/rbd-technology-checklist.yaml`、`docs/pilots/pilot-011-posco-amberoad.md`、`docs/pilots/pilot-012-lg-studio341.md` | FR-RBD-01, FR-RBD-03, FR-RBD-04, FR-RBD-05 | `dd_finding.category='rbd'` 拡張フィールド(コア技術の TRL、IP/FTO の状況、事業化経路の決定、親組織との関係条件) | 構造が異なる二つの実例で手動検証済み:pilot 011(完全に内部)と pilot 012(アクセラレーターとの提携) |
-| `checklists/rbd-technology-checklist.yaml` rbd-02、`docs/pilots/pilot-012-lg-studio341.md` 調査結果 F-1 | FR-RBD-02 | `dd_finding.category='rbd'` 政府共同出資フィールド | 手動検証済み:pilot 012 における TIPS/DIPS の関与は、パイロット群におけるこの項目の初の実例による陽性テスト |
+| `checklists/rbd-technology-checklist.yaml`、pilot 011、pilot 012 | FR-RBD-01, FR-RBD-03, FR-RBD-04, FR-RBD-05 | `dd_finding.category='rbd'` 拡張フィールド(コア技術の TRL、IP/FTO の状況、事業化経路の決定、親組織との関係条件) | 構造が異なる二つの実例で手動検証済み:pilot 011(完全に内部)と pilot 012(アクセラレーターとの提携) |
+| `checklists/rbd-technology-checklist.yaml` rbd-02、pilot 012 調査結果 F-1 | FR-RBD-02 | `dd_finding.category='rbd'` 政府共同出資フィールド | 手動検証済み:pilot 012 における TIPS/DIPS の関与は、パイロット群におけるこの項目の初の実例による陽性テスト |
 | `procedures/_shared/brownfield-pre-fs/schema.yaml` v1.2.0 | FR-RBD-07 | `deal_structure_hypothesis.vehicle` enum を `internal_venture_spinoff` で拡張 | pilot 011 と pilot 012 で手動検証済み。この構造を実際に適用した二つの実例 |
-| `docs/pilots/pilot-011-posco-amberoad.md` F-2、`docs/pilots/pilot-012-lg-studio341.md` F-2、`docs/pilots/pilot-013-hexapro-etri.md` F-4 | FR-RBD-08 | `dd_finding.rbd_source` enum(`internal_only` \| `accelerator_partnered` \| `external_technology_acquisition`) | 手動検証済み:三つの enum 値すべてに、少なくとも一つの裏付けとなる実例が存在する(それぞれ pilot 011、012、013)。2026-08-21 に構築(`db/migrations/0011_dd_finding_and_remaining_tables.sql`、`CHECK (rbd_source IS NULL OR rbd_source IN (...))`)— システムでの再検証はまだ行っていない(上記の手動ウォークスルーのみ) |
-| `checklists/rbd-technology-checklist.yaml` v1.1.0、`docs/pilots/pilot-013-hexapro-etri.md` | FR-RBD-09 | `external_technology_acquisition` 案件向けの rbd-01/rbd-05 分岐ロジック | 手動検証済み:pilot 013(Hexapro/ETRI)は、両方の分岐を明らかにし、検証した実例 |
-| `checklists/rbd-technology-checklist.yaml` v1.2.0、`docs/pilots/pilot-014-c2y-university-techholdings.md` F-1 | FR-RBD-10 | rbd-02 政府との関係の公式・非公式の分類 | 手動検証済み:pilot 014 の KRISS との関係は、このギャップを明らかにした曖昧な実例 |
-| `checklists/rbd-technology-checklist.yaml` v1.2.0、`docs/pilots/pilot-014-c2y-university-techholdings.md` F-2 | FR-RBD-11 | rbd-03 IP 共同所有のデューデリジェンス分岐 | 手動検証済み:pilot 014 で進行中の KRISS との共同研究は、この分岐が対象とする実例 |
-| `procedures/_shared/brownfield-pre-fs/schema.yaml` v1.3.0、`docs/pilots/pilot-014-c2y-university-techholdings.md` F-4 | FR-RBD-12 | `deal_structure_hypothesis` ベンチャーへの少数持分投資オプション | 手動検証済み:pilot 014(C2Y)は、少数持分投資の形をとる R&BD の実例 |
+| pilot 011 F-2、pilot 012 F-2、pilot 013 F-4 | FR-RBD-08 | `dd_finding.rbd_source` enum(`internal_only` \| `accelerator_partnered` \| `external_technology_acquisition`) | 手動検証済み:三つの enum 値すべてに、少なくとも一つの裏付けとなる実例が存在する(それぞれ pilot 011、012、013)。2026-08-21 に構築(`db/migrations/0011_dd_finding_and_remaining_tables.sql`、`CHECK (rbd_source IS NULL OR rbd_source IN (...))`)— システムでの再検証はまだ行っていない(上記の手動ウォークスルーのみ) |
+| `checklists/rbd-technology-checklist.yaml` v1.1.0、pilot 013 | FR-RBD-09 | `external_technology_acquisition` 案件向けの rbd-01/rbd-05 分岐ロジック | 手動検証済み:pilot 013は、両方の分岐を明らかにし、検証した実例 |
+| `checklists/rbd-technology-checklist.yaml` v1.2.0、pilot 014 F-1 | FR-RBD-10 | rbd-02 政府との関係の公式・非公式の分類 | 手動検証済み:pilot 014 の政府研究機関との関係は、このギャップを明らかにした曖昧な実例 |
+| `checklists/rbd-technology-checklist.yaml` v1.2.0、pilot 014 F-2 | FR-RBD-11 | rbd-03 IP 共同所有のデューデリジェンス分岐 | 手動検証済み:pilot 014 で進行中の共同研究は、この分岐が対象とする実例 |
+| `procedures/_shared/brownfield-pre-fs/schema.yaml` v1.3.0、pilot 014 F-4 | FR-RBD-12 | `deal_structure_hypothesis` ベンチャーへの少数持分投資オプション | 手動検証済み:pilot 014は、少数持分投資の形をとる R&BD の実例 |
 
 ## 5. Green Field
 
 | 出典 | 要件 | 実装対象 | 検証 |
 |---|---|---|---|
-| 会議 M6 D-M6-1 | FR-GF-01 | `site_candidate` フィルタリング後にスコアリングする二段階パイプライン | 手動検証済み:`docs/pilots/pilot-007-punggu-offshore-wind.md` §4 F-3 で、実際の欠陥のある代替案との対比により設計上の選択を確認 |
-| `docs/pilots/pilot-007-punggu-offshore-wind.md` F-1 | FR-GF-02 | 法的基準に基づく影響範囲の半径計算を `greenfield-screening` のステップ 2 に適用(ADR-0051 の戦略的適合性の挿入後はステップ 3) | `procedures/_shared/greenfield-screening/schema.yaml` v1.2.0 に適用済み(ステージ 3) |
-| `docs/pilots/pilot-005-sk-hynix-yongin-cluster.md` F-1 | FR-GF-03 | `infrastructure_plan_not_finalized_at_site_announcement` 中止基準 | `greenfield-screening` v1.1.0 に適用済み(ステージ 3) |
+| 会議 M6 D-M6-1 | FR-GF-01 | `site_candidate` フィルタリング後にスコアリングする二段階パイプライン | 手動検証済み:pilot 007 §4 F-3 で、実際の欠陥のある代替案との対比により設計上の選択を確認 |
+| pilot 007 F-1 | FR-GF-02 | 法的基準に基づく影響範囲の半径計算を `greenfield-screening` のステップ 2 に適用(ADR-0051 の戦略的適合性の挿入後はステップ 3) | `procedures/_shared/greenfield-screening/schema.yaml` v1.2.0 に適用済み(ステージ 3) |
+| pilot 005 F-1 | FR-GF-03 | `infrastructure_plan_not_finalized_at_site_announcement` 中止基準 | `greenfield-screening` v1.1.0 に適用済み(ステージ 3) |
 | 設計 §4-7 | FR-GF-04 | `site_candidate.incentive_npv`、`infra_capex`、`logistics_cost` を比較可能な一つの行に表示 | ステージ 5:`compare_sites` の出力では三つすべてが一つのテーブルに表示される |
 | 設計 §4-7、§5-2 | FR-GF-05 | `permit`/`permit_edge` DAG と期限対クリティカルパスのチェック | ステージ 5(設計 §12 の検証項目):建設期限が許認可のクリティカルパスより短い → 警告が発動 |
-| `docs/pilots/pilot-005-sk-hynix-yongin-cluster.md` F-2 | FR-GF-06 | `checklists/site-selection-checklist.yaml` ss-08 の範囲拡大 | 適用済み(ステージ 3) |
+| pilot 005 F-2 | FR-GF-06 | `checklists/site-selection-checklist.yaml` ss-08 の範囲拡大 | 適用済み(ステージ 3) |
 
 ## 6. 情報保護(スコープ縮小不可)
 

@@ -6,6 +6,7 @@ lang_reason: source-material
 All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
+- **[2026-12-24]**: chore(template): seven skills that share a name with other variants now declare their own `newbiz-*` capability key and `catalog-parity: skip`; two skill lifecycle records are corrected; shipped text refers to pilot cases by number only and names no real companies (functional data, probes and applied migrations are unchanged); text and comments only, no behavior change.
 - **[2026-12-24]**: docs(template): example text that ships in the export now uses fictitious or no company names — the name-canonicalization doc comment and its test fixtures, one kill-criterion comment in the greenfield screening procedure, and the listing-market and ticker-pin examples of the beta-series runbook (en/ko/ja); library projection regenerated, no behavior change.
 - **[2026-12-24]**: docs(code): the acquisition-multiple default comment in `business-case-generator.ts` now describes its comparables generically; comment only, no behavior change.
 - **[2026-12-24]**: test: scheduler label and client-address fixtures now use reserved example values (`com.example.*`, `org.example.*`, documentation address range), so the template export gates need no exception for them.

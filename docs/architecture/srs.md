@@ -32,7 +32,7 @@ This SRS covers Stage 5's system build. It does not re-litigate process content 
 | FR-GOV-03 | Audit script (or its Stage 5 equivalent) detects and rejects duplicated copies of a `_shared` procedure in an entity/region override | Must | Design §2-2 (verification gate) |
 | FR-GOV-04 | `approval_chain(level ∈ {entity, group})` — Group-level procedure entry hard-rejected (not soft-warned) without a recorded Entity IC approval; `blocked_reason` populated | Must | Design §2-3, `procedures/_shared/group-investment-review/schema.yaml` step 1 |
 | FR-GOV-05 | `group_agenda` ranking view comparing concurrent proposals in one review cycle — ranking, not per-project isolated approval | Must | Design §2-3, ADR-0029 |
-| FR-GOV-06 | `entity_ic_decision` / `group_ic_decision` support four states: approved / rejected / conditional / **withdrawn_pending_resubmission** | Must | `docs/pilots/pilot-003-doosan-bobcat-robotics.md` finding F-2 |
+| FR-GOV-06 | `entity_ic_decision` / `group_ic_decision` support four states: approved / rejected / conditional / **withdrawn_pending_resubmission** | Must | pilot 003 finding F-2 |
 | FR-GOV-07 | `project_policy_pin(project_id, policy_doc_id, pinned_version, pinned_at, superseded_by)` — a project is evaluated against its pinned version; one live pin per (project, policy doc), re-pinning is append-only (migration 0015, ADR-0047 §4); new-policy application requires an explicit `policy_change` migration record, never silent | Must | Design §2-4, ADR-0021 |
 | FR-GOV-08 | `policy_change` impact analysis identifies affected `procedure`/`rag_rule`/`assumption`/checklist/glossary-term references on a regulation amendment | Must | Design §2-4 |
 | FR-GOV-09 | `compliance_check`: gate blocked if a required deliverable or mandatory checklist item is missing, unless covered by an active (non-expired) `waiver` | Must | Design §2-5, `docs/governance/governance-operations.md` §1 |
@@ -44,13 +44,13 @@ This SRS covers Stage 5's system build. It does not re-litigate process content 
 
 | ID | Requirement | Priority | Source |
 |---|---|---|---|
-| FR-RAG-01 | Six-dimension rule-based grading: Red if any dimension Red or Kill Criteria triggered; Green only if all six Green (including data confidence); else Amber — priority-ordered, **never averaged** | Must | `docs/governance/rag-framework.md` §3, ADR-0016; validated Red-path-for-real by `docs/pilots/pilot-010-affinity-lotte-rental.md` |
+| FR-RAG-01 | Six-dimension rule-based grading: Red if any dimension Red or Kill Criteria triggered; Green only if all six Green (including data confidence); else Amber — priority-ordered, **never averaged** | Must | `docs/governance/rag-framework.md` §3, ADR-0016; validated Red-path-for-real by pilot 010 |
 | FR-RAG-02 | Financial dimension bands: Green = IRR≥hurdle+2.0pp AND DSCR≥1.3x; Amber = IRR≥hurdle below Green band; Red = IRR<hurdle | Must | `docs/governance/rag-framework.md` §2 (meeting M3 D-M3-1) |
 | FR-RAG-03 | Data confidence mapping: chain grade A→Green, B→Amber, C/staleness-violation→Red; caps the overall grade structurally | Must | `docs/governance/rag-framework.md` §3 |
 | FR-RAG-04 | Hysteresis: promote Amber→Green at IRR≥hurdle+2.0pp sustained one full run cycle; demote Green→Amber at IRR<hurdle+0.5pp; 7-day minimum hold measured against `run` timestamps, not wall-clock | Must | `docs/governance/rag-framework.md` §4 |
-| FR-RAG-05 | Regulatory/Permit dimension distinguishes structural remedies (re-gradable once discharge confirmed) from behavioral remedies (capped for the full obligation duration) | Must | `docs/governance/rag-framework.md` §2.5, `docs/pilots/pilot-008-delivery-hero-woowa-brothers.md` finding F-1 |
+| FR-RAG-05 | Regulatory/Permit dimension distinguishes structural remedies (re-gradable once discharge confirmed) from behavioral remedies (capped for the full obligation duration) | Must | `docs/governance/rag-framework.md` §2.5, pilot 008 finding F-1 |
 | FR-RAG-06 | Base-rate check: a growth projection outside the top decile of historical/peer distribution auto-warns and requires explicit risk-officer sign-off to proceed | Must | `docs/governance/rag-framework.md` §7 forward reference, `greenfield-fs`/`brownfield-fs` kill criteria |
-| FR-RAG-07 | Calibration dry-run against 5-10 historical decisions before live gating is trusted; group-agenda-ranking's quantitative mechanics require internal historical cases specifically — no public-data calibration substitute exists | Should | `docs/governance/rag-framework.md` §6, `docs/pilots/pilot-004-sk-group-capital-rebalancing.md` finding F-1 |
+| FR-RAG-07 | Calibration dry-run against 5-10 historical decisions before live gating is trusted; group-agenda-ranking's quantitative mechanics require internal historical cases specifically — no public-data calibration substitute exists | Should | `docs/governance/rag-framework.md` §6, pilot 004 finding F-1 |
 | FR-RAG-08 | `rag_rule(stage_gate, dimension, grade, condition_expr, priority)` seed data encodable directly from `docs/governance/rag-framework.md` §2-4 without re-deriving from meeting transcripts | Must | `docs/governance/rag-framework.md` §7 |
 
 ## 5. Monitoring, Notification, and Alerting
@@ -69,20 +69,20 @@ This SRS covers Stage 5's system build. It does not re-litigate process content 
 | FR-FIN-01 | Historical financial pipeline reused from co-consult: DART ingest → accounting-consistency validation → IFRS-canonical normalization → KPI → 5-stage ROIC driver tree | Must | Design §4-4 |
 | FR-FIN-02 | `peer_group`/`peer_member` selection rationale mandatorily recorded — arbitrary peer selection defeats the benchmark | Must | Design §4-4 |
 | FR-FIN-03 | Proxy chain: engineering hops (fixed coefficient) vs. statistical hops (regression-estimated) classified explicitly per hop; chain reliability grade (A/B/C) driven by **statistical hop count only** | Must | `docs/guidelines/proxy-chain-hop-classification.md`, ADR-0006, meeting M4 |
-| FR-FIN-04 | `value_chain_link` and `proxy_link` stored in separate tables with no shared coefficient reference — code-level check verifies neither reads the other's beta | Must | Design §4-5, ADR-0025, `docs/pilots/pilot-006-orion-ligachem-bio.md` §3 (null-result case) |
-| FR-FIN-05 | A value-chain-linkage analysis producing a null result across all six axes is a valid, expected outcome for a pure-diversification thesis — not treated as an analysis failure | Should | `docs/pilots/pilot-006-orion-ligachem-bio.md` finding F-3 |
-| FR-FIN-06 | QoE/normalized-EBITDA step requires an alternate path (pipeline/licensing-value or comparable-deal-value approach) for pre-revenue or R&D-stage targets that have no historical EBITDA to normalize | Should | `docs/pilots/pilot-006-orion-ligachem-bio.md` finding F-2 |
-| FR-FIN-07 | Certification-transferability step requires an alternate branch (regulatory-pathway/clinical-stage risk assessment) for targets whose regulatory approval is asset-tied rather than entity-tied | Should | `docs/pilots/pilot-006-orion-ligachem-bio.md` finding F-1 |
+| FR-FIN-04 | `value_chain_link` and `proxy_link` stored in separate tables with no shared coefficient reference — code-level check verifies neither reads the other's beta | Must | Design §4-5, ADR-0025, pilot 006 §3 (null-result case) |
+| FR-FIN-05 | A value-chain-linkage analysis producing a null result across all six axes is a valid, expected outcome for a pure-diversification thesis — not treated as an analysis failure | Should | pilot 006 finding F-3 |
+| FR-FIN-06 | QoE/normalized-EBITDA step requires an alternate path (pipeline/licensing-value or comparable-deal-value approach) for pre-revenue or R&D-stage targets that have no historical EBITDA to normalize | Should | pilot 006 finding F-2 |
+| FR-FIN-07 | Certification-transferability step requires an alternate branch (regulatory-pathway/clinical-stage risk assessment) for targets whose regulatory approval is asset-tied rather than entity-tied | Should | pilot 006 finding F-1 |
 
 ## 7. M&A Special Topics
 
 | ID | Requirement | Priority | Source |
 |---|---|---|---|
 | FR-MA-01 | Six-validator BF completeness check at DD exit: antitrust, customer-retention, incentive, hr-integration, contingent-liability, certification — **no waiver path** | Must | Design §8.9-1(f), `procedures/_shared/brownfield-dd/schema.yaml` step 14 |
-| FR-MA-02 | Antitrust screening covers HHI/HHI-delta including **common-ownership/common-control** combinations (a sponsor controlling one competitor acquiring another), not only direct target-to-target mergers | Must | `docs/pilots/pilot-010-affinity-lotte-rental.md` finding F-2 |
+| FR-MA-02 | Antitrust screening covers HHI/HHI-delta including **common-ownership/common-control** combinations (a sponsor controlling one competitor acquiring another), not only direct target-to-target mergers | Must | pilot 010 finding F-2 |
 | FR-MA-03 | Multi-jurisdiction filing determination — real cases confirm both single-jurisdiction (pilots 001, 008) and multi-jurisdiction (pilot 002) shapes occur | Must | `checklists/ma-special-topics-checklist.yaml` ma-02 |
 | FR-MA-04 | Gun-jumping prohibition enforced procedurally, not just checked retrospectively | Must | Design §4-6 |
-| FR-MA-05 | Change-of-control clause scan covers customer **and supplier** contracts, debt covenants, and executive compensation — not customer-only | Must | `docs/pilots/pilot-002-hanwha-impact-hsd-engine.md` finding F-2 |
+| FR-MA-05 | Change-of-control clause scan covers customer **and supplier** contracts, debt covenants, and executive compensation — not customer-only | Must | pilot 002 finding F-2 |
 | FR-MA-06 | `management_package.executive_ref` uses a role-based substitute key, never a real name; `comp_benchmark` stores job-family/grade aggregates only, never individual salary rows | Must | Design §4-9-1(b) |
 | FR-MA-07 | Compensation harmonization applies an **upward bias** in both directions (target-higher and acquirer-higher both raise the post-integration floor) | Must | ADR-0027 |
 | FR-MA-08 | Contingent liabilities carry probability + amount distribution (low/expected/high) + expected timing, integrated directly into Monte Carlo — no narrative-only entries | Must | Design §4-6, ADR-0026 |
@@ -96,28 +96,28 @@ Per user decision (2026-08-20): R&BD (Research & Business Development — techno
 | ID | Requirement | Priority | Source |
 |---|---|---|---|
 | FR-RBD-01 | Core-technology TRL assessed distinctly from production-process TRL (`technical-dd-checklist.yaml` tdd-03) — an R&BD target's core risk is whether the underlying technology works, before production readiness is relevant | Must | `checklists/rbd-technology-checklist.yaml` rbd-01 |
-| FR-RBD-02 | Government co-funding conditions (technology-fee repayment, IP walk-away/ownership, employment/localization conditions) identified when applicable — conditional on funding source, not blanket | Should | `checklists/rbd-technology-checklist.yaml` rbd-02, `docs/pilots/pilot-011-posco-amberoad.md` (N/A case), `docs/pilots/pilot-012-lg-studio341.md` (real positive case — TIPS/DIPS) |
+| FR-RBD-02 | Government co-funding conditions (technology-fee repayment, IP walk-away/ownership, employment/localization conditions) identified when applicable — conditional on funding source, not blanket | Should | `checklists/rbd-technology-checklist.yaml` rbd-02, pilot 011 (N/A case), pilot 012 (real positive case — TIPS/DIPS) |
 | FR-RBD-03 | Freedom-to-operate/IP ownership diligence — who owns the IP and whether license terms transfer cleanly on the contemplated structure | Must | `checklists/rbd-technology-checklist.yaml` rbd-03 |
-| FR-RBD-04 | Commercialization-path decision (build internal / license out / spin off) documented with explicit rationale, not defaulted | Must | `checklists/rbd-technology-checklist.yaml` rbd-04, validated by `docs/pilots/pilot-011-posco-amberoad.md` |
+| FR-RBD-04 | Commercialization-path decision (build internal / license out / spin off) documented with explicit rationale, not defaulted | Must | `checklists/rbd-technology-checklist.yaml` rbd-04, validated by pilot 011 |
 | FR-RBD-05 | Continuing parent-entity relationship (equity retained, customer/supplier ties, brand association, non-compete scope) documented as part of deal structure when the target originated as an internal venture | Must | `checklists/rbd-technology-checklist.yaml` rbd-05 |
 | FR-RBD-06 | Track-record evidence independently corroborated, not accepted from the target's own reporting alone | Should | `checklists/rbd-technology-checklist.yaml` rbd-06 |
 | FR-RBD-07 | `deal_structure_hypothesis` names "internal-venture spin-off carve-out" as an explicit structure option alongside direct/SPC/holdco | Must | `procedures/_shared/brownfield-pre-fs/schema.yaml` v1.2.0 |
-| FR-RBD-08 | `dd_finding.rbd_source` distinguishes `internal_only`, `accelerator_partnered`, and `external_technology_acquisition` — each has a materially different public-disclosure/DD profile (real-case-validated across all three) | Must | `docs/pilots/pilot-011-posco-amberoad.md`, `pilot-012-lg-studio341.md`, `pilot-013-hexapro-etri.md` |
-| FR-RBD-09 | For `external_technology_acquisition` deals, rbd-01 (TRL) and rbd-05 (originator relationship) both branch: TRL leans on direct licensor documentation over public corroboration; the continuing relationship is royalty/follow-on-program-shaped, not equity/brand-shaped | Should | `checklists/rbd-technology-checklist.yaml` v1.1.0, `docs/pilots/pilot-013-hexapro-etri.md` findings F-1/F-2 |
-| FR-RBD-10 | rbd-02 classifies a government-institute relationship as formal co-funded grant (binding conditions) vs. informal/in-kind collaboration (conditions may not apply) before assessing DD implications | Must | `checklists/rbd-technology-checklist.yaml` v1.2.0, `docs/pilots/pilot-014-c2y-university-techholdings.md` finding F-1 |
-| FR-RBD-11 | rbd-03 covers joint-IP-ownership diligence for active co-research/co-development relationships, distinct from a simple license-in ownership chain | Must | `checklists/rbd-technology-checklist.yaml` v1.2.0, `docs/pilots/pilot-014-c2y-university-techholdings.md` finding F-2 |
-| FR-RBD-12 | `deal_structure_hypothesis` names "minority venture investment" as a fourth R&BD deal shape alongside build/license/spin-off — not every R&BD review is an acquisition/absorption thesis | Must | `procedures/_shared/brownfield-pre-fs/schema.yaml` v1.3.0, `docs/pilots/pilot-014-c2y-university-techholdings.md` finding F-4 |
+| FR-RBD-08 | `dd_finding.rbd_source` distinguishes `internal_only`, `accelerator_partnered`, and `external_technology_acquisition` — each has a materially different public-disclosure/DD profile (real-case-validated across all three) | Must | pilot 011, pilot 012, pilot 013 |
+| FR-RBD-09 | For `external_technology_acquisition` deals, rbd-01 (TRL) and rbd-05 (originator relationship) both branch: TRL leans on direct licensor documentation over public corroboration; the continuing relationship is royalty/follow-on-program-shaped, not equity/brand-shaped | Should | `checklists/rbd-technology-checklist.yaml` v1.1.0, pilot 013 findings F-1/F-2 |
+| FR-RBD-10 | rbd-02 classifies a government-institute relationship as formal co-funded grant (binding conditions) vs. informal/in-kind collaboration (conditions may not apply) before assessing DD implications | Must | `checklists/rbd-technology-checklist.yaml` v1.2.0, pilot 014 finding F-1 |
+| FR-RBD-11 | rbd-03 covers joint-IP-ownership diligence for active co-research/co-development relationships, distinct from a simple license-in ownership chain | Must | `checklists/rbd-technology-checklist.yaml` v1.2.0, pilot 014 finding F-2 |
+| FR-RBD-12 | `deal_structure_hypothesis` names "minority venture investment" as a fourth R&BD deal shape alongside build/license/spin-off — not every R&BD review is an acquisition/absorption thesis | Must | `procedures/_shared/brownfield-pre-fs/schema.yaml` v1.3.0, pilot 014 finding F-4 |
 
 ## 8. Green Field (Site Selection, Infrastructure, Incentives)
 
 | ID | Requirement | Priority | Source |
 |---|---|---|---|
 | FR-GF-01 | Two-stage site selection: hard infrastructure pre-filter, then weighted score (infra 30% / incentive NPV 25% / logistics 15% / labor 15% / permit critical path 15%) — pre-filter excludes, never just down-weights | Must | Meeting M6 D-M6-1, `procedures/_shared/greenfield-screening/schema.yaml` |
-| FR-GF-02 | Community-notification/consultation boundary computed from the **legally applicable affected-area radius**, never assumed equal to the project's administrative jurisdiction | Must | `docs/pilots/pilot-007-punggu-offshore-wind.md` finding F-1 |
-| FR-GF-03 | Kill-criteria escalation when infrastructure plans are not finalized at site announcement — an elevated-risk path, not a silent pass | Must | `docs/pilots/pilot-005-sk-hynix-yongin-cluster.md` finding F-1 |
+| FR-GF-02 | Community-notification/consultation boundary computed from the **legally applicable affected-area radius**, never assumed equal to the project's administrative jurisdiction | Must | pilot 007 finding F-1 |
+| FR-GF-03 | Kill-criteria escalation when infrastructure plans are not finalized at site announcement — an elevated-risk path, not a silent pass | Must | pilot 005 finding F-1 |
 | FR-GF-04 | Incentive NPV compared on the same table as infra capex and logistics cost per site — never a separate, uncomparable figure | Must | Design §4-7 |
 | FR-GF-05 | Permit-pathway DAG with per-agency statutory lead time; incentive application/construction deadlines checked against the DAG's critical path | Must | Design §4-7, §5-2 |
-| FR-GF-06 | Site-selection checklist covers inter-regional resource disputes (e.g. upstream water-rights objections from a different jurisdiction), not only local-community-adjacent objections | Must | `docs/pilots/pilot-005-sk-hynix-yongin-cluster.md` finding F-2 |
+| FR-GF-06 | Site-selection checklist covers inter-regional resource disputes (e.g. upstream water-rights objections from a different jurisdiction), not only local-community-adjacent objections | Must | pilot 005 finding F-2 |
 
 ## 9. Partnership
 

@@ -14,7 +14,7 @@ items:
     mandatory: true
     waiver_eligible: true
   - id: rbd-02
-    text: 国家研究開発事業の政府出資金・企業負担金の条件を確認(該当する場合):技術料の返還義務、IPの放棄・所有条件、出資に付随する雇用・現地化条件 — 支配権変更(change of control)後も維持される可能性があり、一般的なデューデリジェンスでは見落としやすい。まず、政府出資研究機関との関係を、正式な国家研究開発事業の課題(政府出資金・企業負担金の構造、拘束条件が適用)と非公式・現物による共同研究(条件が適用されない可能性あり)に区別すること — 両者のデューデリジェンス上の意味合いは大きく異なる(pilot 014 finding F-1、docs/pilots/pilot-014-c2y-university-techholdings.md参照)
+    text: 国家研究開発事業の政府出資金・企業負担金の条件を確認(該当する場合):技術料の返還義務、IPの放棄・所有条件、出資に付随する雇用・現地化条件 — 支配権変更(change of control)後も維持される可能性があり、一般的なデューデリジェンスでは見落としやすい。まず、政府出資研究機関との関係を、正式な国家研究開発事業の課題(政府出資金・企業負担金の構造、拘束条件が適用)と非公式・現物による共同研究(条件が適用されない可能性あり)に区別すること — 両者のデューデリジェンス上の意味合いは大きく異なる(pilot 014 finding F-1)
     mandatory: true
     waiver_eligible: true
   - id: rbd-03
@@ -26,7 +26,7 @@ items:
     mandatory: true
     waiver_eligible: true
   - id: rbd-05
-    text: '技術源との継続的な関係を完全に独立したものと見なさず、取引構造の一部として文書化 — 分社化(rbd_source: internal_only / accelerator_partnered)の場合は残存持分、顧客・供給関係、ブランドのつながり、競業禁止の範囲(docs/pilots/pilot-011-posco-amberoad.md参照);研究機関などの外部源からの技術導入(rbd_source: external_technology_acquisition)の場合は、持分・ブランドではなく、継続的なロイヤルティ義務と技術提供者の後続共同出資事業への参加資格(pilot 013 finding F-2、docs/pilots/pilot-013-hexapro-etri.md参照)'
+    text: '技術源との継続的な関係を完全に独立したものと見なさず、取引構造の一部として文書化 — 分社化(rbd_source: internal_only / accelerator_partnered)の場合は残存持分、顧客・供給関係、ブランドのつながり、競業禁止の範囲(pilot 011参照);研究機関などの外部源からの技術導入(rbd_source: external_technology_acquisition)の場合は、持分・ブランドではなく、継続的なロイヤルティ義務と技術提供者の後続共同出資事業への参加資格(pilot 013 finding F-2)'
     mandatory: true
     waiver_eligible: true
   - id: rbd-06
@@ -72,8 +72,8 @@ items:
 legal_basis:
   - 'design v1.0 §10 user decision (2026-08-20): R&BD treated as a Brown Field sub-type'
   - ADR-0052 §D.1-D.3 (TRL/MRL evidence matrix, GAO evidence-quality rules, staged funding as real options — items rbd-08..rbd-15)
-  - docs/pilots/pilot-006-orion-ligachem-bio.md findings F-1/F-2 (certification and QoE steps don't fit R&D-stage/asset-tied-regulatory-pathway targets — the same gap class R&BD targets exercise)
-  - docs/pilots/pilot-011-posco-amberoad.md
-  - docs/pilots/pilot-012-lg-studio341.md
-  - docs/pilots/pilot-013-hexapro-etri.md
-  - docs/pilots/pilot-014-c2y-university-techholdings.md
+  - pilot 006 findings F-1/F-2 (certification and QoE steps don't fit R&D-stage/asset-tied-regulatory-pathway targets — the same gap class R&BD targets exercise)
+  - pilot 011
+  - pilot 012
+  - pilot 013
+  - pilot 014

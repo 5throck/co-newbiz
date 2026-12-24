@@ -1,5 +1,7 @@
 ---
+catalog-parity: skip  # variant-maintained fork — excluded from the root Variant-Exclusive catalog
 name: executive-presentation
+capability: newbiz-executive-presentation
 scope: co-newbiz
 description: >
   Designs and builds Entity IC / Group IC decision decks. Uses Pyramid Principle
@@ -8,8 +10,8 @@ description: >
 
   Use when: "executive presentation", "executive deck", "IC presentation",
   "decision deck", "strategy deck", "board presentation".
-version: 1.0.0
-last_reviewed: 2026-08-20
+version: 1.0.1
+last_reviewed: 2026-12-24
 status: active
 owner: docs-writer
 prerequisites:

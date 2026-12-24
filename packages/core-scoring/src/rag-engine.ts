@@ -121,7 +121,7 @@ export interface RegulatoryInput {
  *     discharge event partway through.
  *   structural: Amber while the closing condition is open (real closing
  *     risk), re-gradable toward Green once discharge is confirmed.
- *   prohibited: Red (pilot 010 — the Affinity/Lotte Rental prohibition).
+ *   prohibited: Red (pilot 010 — a prohibition decision).
  */
 export function regulatoryPermitGrade(input: RegulatoryInput): {
   grade: RagGrade;

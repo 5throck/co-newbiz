@@ -29,7 +29,7 @@ steps:
       Deal-structure intent note (reduced in 1.6.0). Record the Pre-FS intent
       for the four structure axes only — asset vs. stock, full vs. partial
       stake, primary vs. secondary instrument mix, and acquisition vehicle
-      (direct / SPC / holdco, per docs/pilots/pilot-009-emart-ebay-korea.md
+      (direct / SPC / holdco, per pilot 009
       finding F-3) — as a hypothesis the FS can price. The deal SHAPE (M&A / JV
       / strategic investment / minority stake / partnership / R&BD / CVC) is no
       longer judged here: it is evaluated against the ranked 최종 후보 목록 in
@@ -40,9 +40,9 @@ steps:
       `checklists/rbd-technology-checklist.yaml` rbd-04's build / license /
       spin-off / minority-invest choice as an open question for the shape
       evaluation. Real worked examples of the structures:
-      docs/pilots/pilot-002-hanwha-impact-hsd-engine.md §2 (mixed secondary +
-      primary rights issue), docs/pilots/pilot-011-posco-amberoad.md (internal
-      venture spin-off) and docs/pilots/pilot-014-c2y-university-techholdings.md
+      pilot 002 §2 (mixed secondary +
+      primary rights issue), pilot 011 (internal
+      venture spin-off) and pilot 014
       (minority venture investment).
   - id: 3
     gate: Pre-FS
@@ -88,8 +88,8 @@ legal_basis:
   - "Design v1.0 §4-1, non-negotiable boundary #5 (permit/certification separation, no inference)"
   - "docs/governance/process-map.md — Pre-FS row"
   - "Meeting M1 (process-2026-08-20-m1-process-skeleton.md)"
-  - "docs/pilots/pilot-011-posco-amberoad.md (R&BD as a Brown Field sub-type)"
-  - "docs/pilots/pilot-014-c2y-university-techholdings.md finding F-4 (minority venture investment as an R&BD deal shape)"
+  - "pilot 011 (R&BD as a Brown Field sub-type)"
+  - "pilot 014 finding F-4 (minority venture investment as an R&BD deal shape)"
 
   - "ADR-0187 (process SSOT and decision evidence) phase P2 — Pre-FS kill-criteria declaration (M4)"
   - "Owner decision 2026-11-08 (deal-shape evaluation moves from S4 to S7): step 2 reduced to a deal-structure intent note — docs/designs/2026-11-08-deal-shape-to-s7-design.md; ADR-0195"

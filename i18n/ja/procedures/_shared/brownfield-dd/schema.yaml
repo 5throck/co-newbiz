@@ -35,7 +35,7 @@ steps:
     skill_key: technical-due-diligence
     output_type: dd_finding
     description: |
-      R&BD案件のみ(3軸分類でtechnology_track: rbd — 技術・IPの取得、ライセンスイン、または社内ベンチャーのスピンオフ・カーブアウト。このステップが以前参照していた`case_subtype`のフィールドはADR-0047で廃止):ステップ2に加え、`checklists/rbd-technology-checklist.yaml`のTRL/生産プロセス/コア技術に関する部分を実施する。内容は、コア技術のTRL(生産プロセスのTRLとは別)、政府共同出資の条件、自社開発/ライセンス/スピンオフの事業化経路の決定、および対象が社内ベンチャーとして生まれた場合の親法人との継続的な関係に関する条件。IP/事業実施の自由に関するデューデリジェンスはステップ3.5に移された(ADR-0185)。docs/pilots/pilot-011-posco-amberoad.mdを参照。R&BD以外の案件には適用されない(スキップ)。
+      R&BD案件のみ(3軸分類でtechnology_track: rbd — 技術・IPの取得、ライセンスイン、または社内ベンチャーのスピンオフ・カーブアウト。このステップが以前参照していた`case_subtype`のフィールドはADR-0047で廃止):ステップ2に加え、`checklists/rbd-technology-checklist.yaml`のTRL/生産プロセス/コア技術に関する部分を実施する。内容は、コア技術のTRL(生産プロセスのTRLとは別)、政府共同出資の条件、自社開発/ライセンス/スピンオフの事業化経路の決定、および対象が社内ベンチャーとして生まれた場合の親法人との継続的な関係に関する条件。IP/事業実施の自由に関するデューデリジェンスはステップ3.5に移された(ADR-0185)。pilot 011を参照。R&BD以外の案件には適用されない(スキップ)。
   - id: 3.5
     gate: DD
     agent_key: ip-agent
@@ -82,7 +82,7 @@ steps:
     skill_key: antitrust-screening
     output_type: dd_finding
     description: |
-      HHI/HHI-deltaの確定、複数法域での届出の確認、gun-jumpingのチェック — `checklists/ma-special-topics-checklist.yaml` ma-01/02/03。対象企業同士の直接合併だけでなく、共通所有/共通支配下での統合(すでに競合企業を支配しているスポンサーが別の競合企業を買収する場合)も対象とする。docs/pilots/pilot-010-affinity-lotte-rental.mdは、まさにこの形態の実際に禁止された取引であり、パイロット群で最初に全面禁止となった事例である。実例パターンの参照:docs/pilots/pilot-001-hd-hyundai-stx-heavy-industries.md(水平型、条件付き承認)対docs/pilots/pilot-002-hanwha-impact-hsd-engine.md(垂直型、無条件承認)— 同じステップで、単一のテンプレートを適用するのではなく、これらのリスク形態を正しく区別しなければならない。
+      HHI/HHI-deltaの確定、複数法域での届出の確認、gun-jumpingのチェック — `checklists/ma-special-topics-checklist.yaml` ma-01/02/03。対象企業同士の直接合併だけでなく、共通所有/共通支配下での統合(すでに競合企業を支配しているスポンサーが別の競合企業を買収する場合)も対象とする。pilot 010は、まさにこの形態の実際に禁止された取引であり、パイロット群で最初に全面禁止となった事例である。実例パターンの参照:pilot 001(水平型、条件付き承認)対pilot 002(垂直型、無条件承認)— 同じステップで、単一のテンプレートを適用するのではなく、これらのリスク形態を正しく区別しなければならない。
   - id: 6.5
     gate: DD
     agent_key: region-lead
@@ -102,7 +102,7 @@ steps:
     skill_key: customer-attrition-risk
     output_type: dd_finding
     description: |
-      顧客契約とサプライヤー契約の両方にわたる支配権変更条項の調査(チェックリスト ma-07/08、docs/pilots/pilot-002-hanwha-impact-hsd-engine.md の調査結果 F-2 に従い対象を拡大 — 継続する売り手側との供給関係は、顧客契約と同じリスクカテゴリーに属する)。
+      顧客契約とサプライヤー契約の両方にわたる支配権変更条項の調査(チェックリスト ma-07/08、pilot 002 の調査結果 F-2 に従い対象を拡大 — 継続する売り手側との供給関係は、顧客契約と同じリスクカテゴリーに属する)。
   - id: 9
     gate: DD
     agent_key: incentive-agent
@@ -173,7 +173,7 @@ legal_basis:
   - docs/governance/governance-operations.md §2 (no waiver for completeness checks)
   - Meeting M5 (m5-ma-model-linkage.md) — fixed evaluation order
   - checklists/ma-special-topics-checklist.yaml
-  - docs/pilots/pilot-010-affinity-lotte-rental.md finding F-2
+  - pilot 010 finding F-2
   - checklists/rbd-technology-checklist.yaml (R&BD sub-type, design v1.0 §10 user decision 2026-08-20)
   - checklists/market-dd-checklist.yaml (chk-market-dd, step 4 — ADR-0051)
   - checklists/legal-dd-checklist.yaml (chk-legal-dd, step 5 — ADR-0051)

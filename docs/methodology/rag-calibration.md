@@ -68,11 +68,11 @@ Target before any calibration claim: at least 30 labelled, pre-decision-gradable
 
 | Pilot | Label | What the fixture lacks | Unblocks |
 |---|---|---|---|
-| 010 Affinity / Lotte Rental | prohibition | Per-party pre-deal shares per segment (`pre_deal_shares_pct` + `merging_parties`) from public market-share reporting dated before 2026-01-26 | Engine track n = 1 (kill trigger → Red) |
-| 008 Delivery Hero / Woowa | conditional approval | A pre-decision S7 `rag_overall` label; financial (`irr`, `hurdle`, `dscrDownside`) is not public, so expect `not_graded` unless the kill trigger fires. See the known disagreement in `docs/audits/2026-10-08-pilot-008-hhi-presumption-vs-certain-block.md`. | A Red-on-favourable point, the case that tests the rule |
-| 009 Emart / eBay Korea | closed | Market/risk grades and a chain grade, if the pilot record supports them | A second favourable point |
-| 003 Doosan Bobcat / Robotics | suspended | Out of scope for six-dimension RAG (share-exchange restructuring); keep excluded | — |
-| 001 HD Hyundai / STX, 002 Hanwha / HSD Engine | closed (doc mentions; not yet labelled) | An outcome label under design §3.3, and per-party shares for the HHI screen | Two favourable points |
+| 010 | prohibition | Per-party pre-deal shares per segment (`pre_deal_shares_pct` + `merging_parties`) from public market-share reporting dated before 2026-01-26 | Engine track n = 1 (kill trigger → Red) |
+| 008 | conditional approval | A pre-decision S7 `rag_overall` label; financial (`irr`, `hurdle`, `dscrDownside`) is not public, so expect `not_graded` unless the kill trigger fires. See the known disagreement in `docs/audits/2026-10-08-pilot 008. | A Red-on-favourable point, the case that tests the rule |
+| 009 | closed | Market/risk grades and a chain grade, if the pilot record supports them | A second favourable point |
+| 003 | suspended | Out of scope for six-dimension RAG (share-exchange restructuring); keep excluded | — |
+| 001, 002 | closed (doc mentions; not yet labelled) | An outcome label under design §3.3, and per-party shares for the HHI screen | Two favourable points |
 
 Authoring follows the golden rules: cite the pilot doc, add no new numbers, bump `VERSION`, and get a second-domain review.
 

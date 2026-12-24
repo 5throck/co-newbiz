@@ -1,14 +1,16 @@
 ---
 lang: ko
 lang_reason: proper-noun
+catalog-parity: skip  # variant-maintained fork — excluded from the root Variant-Exclusive catalog
 name: sample-driven-report-writing
+capability: newbiz-sample-driven-report-writing
 scope: co-newbiz
 owner: process-governance-manager
 lifecycle:
   phase: production
 status: active
-version: "1.2.0"
-last_reviewed: 2026-12-17
+version: "1.2.1"
+last_reviewed: 2026-12-24
 description: >
   Implements the ic-preparation activity (S11) report drafting: shaping an IC report from an approved sample structure so that sections, evidence references and the verified / could not verify / needs judgement split stay consistent. Does not author analysis content or build the deck (executive-presentation).
   Use when: "report writing", "sample report", "report drafting", "IC report structure", "feasibility report", "investment report", "사업성 보고서", "타당성 보고서".

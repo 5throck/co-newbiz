@@ -1,5 +1,7 @@
 ---
+catalog-parity: skip  # variant-maintained fork — excluded from the root Variant-Exclusive catalog
 name: financial-statement-analysis
+capability: newbiz-financial-statement-analysis
 scope: co-newbiz
 description: >
   Comprehensive Korean financial statement analysis pipeline. Collects DART data,
@@ -13,8 +15,8 @@ description: >
   "financial metrics extraction", "corporate financial analysis".
 status: active
 owner: financial-analyst
-version: 1.0.0
-last_reviewed: 2026-08-20
+version: 1.0.1
+last_reviewed: 2026-12-24
 prerequisites:
   - k-dart
 metadata:

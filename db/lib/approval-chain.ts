@@ -214,7 +214,7 @@ export interface EnterGroupReviewResult {
  *   - rejected                               -> blocked, reason recorded
  *   - withdrawn_pending_resubmission         -> blocked, reason recorded
  *     (FR-GOV-06: withdraw-and-re-propose is NOT an approval — pilot 003
- *     Doosan finding F-2. A resubmission starts a new entity decision.)
+ *     finding F-2. A resubmission starts a new entity decision.)
  */
 export function enterGroupReview(db: Database, options: EnterGroupReviewOptions): EnterGroupReviewResult {
   const group = getChainRow(db, options.projectId, "group");

@@ -91,7 +91,7 @@ steps:
       Record the Group IC decision as approved / rejected / conditional /
       withdrawn_pending_resubmission (meeting M2 D-M2-3 — conditional is
       first-class, not a note on approved; the fourth state was added per
-      docs/pilots/pilot-003-doosan-bobcat-robotics.md finding F-2, matching
+      pilot 003 finding F-2, matching
       entity-ic-review's decision model — a real case can withdraw and
       re-propose with revised terms rather than landing on any of the
       original three states). The decision is recorded together with the

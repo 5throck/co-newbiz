@@ -58,7 +58,7 @@ steps:
     skill_key: site-infrastructure-assessment
     output_type: site_shortlist_prefiltered
     description: |
-      会議M6 D-M6-1に従い、必須の事前フィルター(インフラの最低要件、パートナー依存関係の確認)を適用した後に候補地のショートリストを作成する。事前フィルターを通過しない地点はここで除外し、ステップ4で低く採点するのではない。地域住民への協議・通知の範囲は、法的に適用される影響範囲の半径(発電施設における海岸からの距離など)から必ず算定し、候補地自体の行政管轄区域と同じだと決めつけてはならない。実際のプロジェクト(docs/pilots/pilot-007-punggu-offshore-wind.md)では、自らの州の自治体にのみ通知し、法的に影響半径内にあった隣接州の島々を除外したため、公の紛争と再通知のリスクを招いた。`checklists/greenfield-feasibility-checklist.yaml`の項目gf-01、gf-02、gf-05を作成する。
+      会議M6 D-M6-1に従い、必須の事前フィルター(インフラの最低要件、パートナー依存関係の確認)を適用した後に候補地のショートリストを作成する。事前フィルターを通過しない地点はここで除外し、ステップ4で低く採点するのではない。地域住民への協議・通知の範囲は、法的に適用される影響範囲の半径(発電施設における海岸からの距離など)から必ず算定し、候補地自体の行政管轄区域と同じだと決めつけてはならない。実際のプロジェクト(pilot 007)では、自らの州の自治体にのみ通知し、法的に影響半径内にあった隣接州の島々を除外したため、公の紛争と再通知のリスクを招いた。`checklists/greenfield-feasibility-checklist.yaml`の項目gf-01、gf-02、gf-05を作成する。
   - id: 4
     gate: Screening
     agent_key: greenfield-agent
@@ -96,8 +96,8 @@ legal_basis:
   - Group New Business Review Policy §4.1
   - Design v1.0 §8.7/§8.8
   - Meeting M1, M6 (process-2026-08-20-m1-process-skeleton.md, m6-site-selection-criteria.md)
-  - docs/pilots/pilot-005-sk-hynix-yongin-cluster.md finding F-1
-  - docs/pilots/pilot-007-punggu-offshore-wind.md finding F-1
+  - pilot 005 finding F-1
+  - pilot 007 finding F-1
   - checklists/strategic-fit-screening-checklist.yaml (chk-strategic-fit)
   - checklists/legal-regulatory-checklist.yaml (chk-legal-regulatory), checklists/greenfield-feasibility-checklist.yaml (chk-greenfield-feasibility)
   - Owner decision D6' (2026-10-28, amends ADR-0187 D6; DEC-20261028-03) — synergy identification (market-intelligence-agent) split from quantification (financial-analyst)
