@@ -6,6 +6,7 @@ lang_reason: source-material
 All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
+- **[2026-12-24]**: fix(security): **override transitive `mysql2` 3.24.4 → 3.27.0** in `app/web-next` (`GHSA-f763-mv98-7rv9`, high; vulnerable `<=3.24.6`, patched `3.25.0`). Prisma 7.10.1 pins `mysql2` 3.24.4 exactly, so `app/web-next/package.json` overrides carry the patched release across the tree; lockfile refreshed. Verified: `bun audit` clean (340 packages), `tsc --noEmit`, `bun run build`, `bun run db:prisma-check`, `bun scripts/audit.ts`.
 - **[2026-12-24]**: docs(template): example text that ships in the export now uses fictitious or no company names — the name-canonicalization doc comment and its test fixtures, one kill-criterion comment in the greenfield screening procedure, and the listing-market and ticker-pin examples of the beta-series runbook (en/ko/ja); library projection regenerated, no behavior change.
 - **[2026-12-24]**: docs(code): the acquisition-multiple default comment in `business-case-generator.ts` now describes its comparables generically; comment only, no behavior change.
 - **[2026-12-24]**: test: scheduler label and client-address fixtures now use reserved example values (`com.example.*`, `org.example.*`, documentation address range), so the template export gates need no exception for them.
