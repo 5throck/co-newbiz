@@ -21,7 +21,6 @@
  *        - the human-role registry loads non-empty (fail-closed sanity)
  */
 
-import { existsSync } from "node:fs";
 import { isAbsentByCountry } from "../helpers/scaffold-conditions.ts";
 import { test, expect, describe } from "bun:test";
 import { join } from "node:path";
@@ -167,11 +166,7 @@ describe("buildGraphMap over the live repo (PR-8 gates)", () => {
   test("zero errors, zero missing agents, zero missing skills", () => {
     expect(map.errors).toEqual([]);
     expect(map.missing.agents).toEqual([]);
-    // A project scaffolded without a country gets none of the KR-scoped skills.
-    // Exempt them only then: one missing KR skill among the others still fails.
-    const krSkills = ["k-dart", "k-ecos", "k-kosis", "k-krx", "k-law", "k-opendata"];
-    const noKrPack = krSkills.every((s) => !existsSync(join(import.meta.dir, "..", "..", "skills", s, "SKILL.md")));
-    expect(map.missing.skills.filter((s) => !(noKrPack && krSkills.includes(s)))).toEqual([]);
+    expect(map.missing.skills.filter((skill) => !isAbsentByCountry(skill))).toEqual([]);
   });
 
   test("missing.agents is EMPTY because entity-ic-reviewer is a registered human role, not an agent", () => {
