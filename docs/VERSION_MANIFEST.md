@@ -32,7 +32,7 @@
 | dba | agents/dba.md | medium | claude-sonnet-5-6 | 2026-12-17 |
 | design-system-agent | agents/design-system-agent.md | medium | claude-sonnet-5-6 | 2026-12-17 |
 | design-system-lead | agents/design-system-lead.md | medium | claude-sonnet-5-6 | 2026-11-18 |
-| docs-writer | agents/docs-writer.md | medium | claude-sonnet-5-6 | 2026-12-17 |
+| docs-writer | agents/docs-writer.md | medium | claude-sonnet-5-6 | 2026-12-24 |
 | financial-analyst | agents/financial-analyst.md | high | claude-opus-5-6 | 2026-12-17 |
 | financing-agent | agents/financing-agent.md | medium | claude-sonnet-5-6 | 2026-12-17 |
 | frontend-engineer | agents/frontend-engineer.md | medium | claude-sonnet-5-6 | 2026-12-17 |

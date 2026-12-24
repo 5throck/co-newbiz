@@ -200,7 +200,7 @@ jobs:
               }
               const listReply = replies.find((r) => r.id === 2);
               if (listReply) {
-                const names = (listReply.result?.tools ?? []).map((t) => t.name);
+                const names = (listReply.result?.tools || []).map((t) => t.name);
                 console.log(`smoke OK — ${names.length} tools advertised`);
                 if (names.length === 0) process.exit(1);
                 child.kill();
