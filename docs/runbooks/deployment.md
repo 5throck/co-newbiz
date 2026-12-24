@@ -400,4 +400,4 @@ Periodic jobs fire from the host OS scheduler, one launchd entry per environment
 
 - `docs/runbooks/backup-restore.md` — the rollback mechanism this runbook depends on
 - `docs/security/security-baseline.md` — the pre-deployment gate this runbook executes
-- `skills/deployment-and-release/SKILL.md`, `skills/db-migration-governance/SKILL.md` — the operational disciplines this runbook implements
+- the `deployment-and-release` row in `skills/SKILLS.md`, the `db-migration-governance` row in `skills/SKILLS.md` — the operational disciplines this runbook implements

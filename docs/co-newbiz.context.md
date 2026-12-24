@@ -30,11 +30,21 @@ Distinctive to the domain: many target industries have no direct market data, so
 
 Full roster with per-agent tier and role: `AGENTS.md`. Full definitions: `agents/*.md`.
 
+### Common Platform Agents
+
+Shared agents that the common template layer delivers to every project:
+
+| Agent | File | Tier | Role |
+|-------|------|------|------|
+| Automation Engineer | `agents/automation-engineer.md` | Medium | Executes `/sync`, repository automation, and approved platform-layer implementation |
+| Contract Gate Engineer | `agents/contract-gate-engineer.md` | Medium | Owns runtime Zod contract patterns and the `zod-contract-gate` skill |
+| Design System Lead | `agents/design-system-lead.md` | Medium | Guides design principles and token architecture; owns the `design-foundation` skill |
+
 **Three-stage review** applies to every deliverable: AI 1st (formal/completeness) → AI 2nd (cross-domain — must come from a different domain than the author) → human final (judgement and approval). Regulations, gate approvals, investment decisions, the security/privacy model, and ADRs cannot pass on AI review alone.
 
 ## Skills
 
-110 live skills (`skills/*/SKILL.md` directories, every one registered in `skills/SKILLS.md` — one live row per directory; the registry carries 173 rows across three tables — the 110 live workspace rows, 18 variant-exclusive rows, and a separate retired/tracked-elsewhere table holding 45 entries; source of truth `skills/SKILLS.md` + `docs/VERSION_MANIFEST.md`), spanning:
+The live skills are the `skills/*/SKILL.md` directories, each registered in `skills/SKILLS.md` (source of truth for counts and versions), spanning:
 
 - **Governance & review method** — `policy-and-procedure-governance`, `compliance-monitoring`, `waiver-management`, `two-tier-approval-chain`, `stage-gate-governance`, `rag-scoring-framework`, `strategic-fit-screening`, `group-level-review`, `portfolio-fit-assessment`, `intra-group-transaction-compliance`, `deal-execution-playbook`, `decision-record`, `evidence-ledger`, `assumption-audit`, `sample-driven-report-writing`, `insight-synthesis`, `research-analysis`, `comparable-case-research`, `documentation-writing`, `executive-presentation`, `meeting-facilitation`, `humanize-polish`, `translate`, `explain-me`.
 - **Green Field / Brown Field & gates** — `greenfield-feasibility`, `brownfield-feasibility`, `site-infrastructure-assessment`, `regional-incentive-sourcing`, `talent-pipeline-planning`, `community-partnership-planning`, `certification-roadmap`, `certification-transferability`, `permit-pathway-mapping`, `regulatory-screening`.

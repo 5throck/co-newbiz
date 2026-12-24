@@ -59,5 +59,5 @@ counterpart: backup-restore.md
 
 - `db/migrations/0010_audit_log_created_at_index.sql` — リハーサルに使用したマイグレーション (使い捨てではなく実用的なインデックス)
 - `tests/unit/backup-restore.test.ts` — この挙動を固定した回帰テスト
-- `skills/deployment-and-release/SKILL.md`、`skills/database-operations/SKILL.md` — この手順書が実装する運用規律
+- `skills/SKILLS.md` の `deployment-and-release` 行、`skills/SKILLS.md` の `database-operations` 行 — この手順書が実装する運用規律
 - **初期トレーニングショーケースのスライスを実装済み** — 専用トレーニングプロファイルでのトレーニングシナリオの適用/削除/リセットは、`scripts/co-newbiz/backup.ts` を通じて操作前バックアップを取得し、プラン確認とパスワード再認証を要求し、所有権台帳を通じて行を削除します。詳細は [`docs/runbooks/training-environment.md`](training-environment.md) を参照してください (ADR-0238、`docs/designs/2026-12-19-training-demo-scenarios-design.md`)。練習チェックポイント、ローカライズされたシナリオコンテンツ/日本語ランタイム、wiki トレーニング投影、トレーニングプロファイルでのジョブ/統合の完全抑制は未対応です。多言語スキーマのマイグレーション/バックフィルはマイグレーションのバックアップ規律に従います (ADR-0014/ADR-0236、`docs/designs/2026-12-19-multilingual-coverage-design.md`)。

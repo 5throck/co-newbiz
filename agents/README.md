@@ -6,8 +6,7 @@ the structure and the dispatch model; it deliberately does not duplicate the ros
 
 ## File structure
 
-Every agent file follows the canonical body standard (9 sections; 8 for agents that omit Legal Basis) (design
-[`docs/designs/2026-10-25-agent-and-context-ssot-upgrade-design.md`](../docs/designs/2026-10-25-agent-and-context-ssot-upgrade-design.md)),
+Every agent file follows the canonical body standard (9 sections, or one fewer when Legal Basis is omitted), defined by the agent and context SSOT upgrade design of the source repository,
 in order:
 
 1. **Legal Basis** — conditional: present only for agents whose work rests on concrete statutes, regulations, or permit/certification regimes (DEC-20261026-01; currently antitrust-agent, certification-agent, legal-counsel, region-lead, ip-agent, hr-integration-agent, incentive-agent, compliance-officer). It ends with a **Boundary** paragraph naming sibling-agent ownership. All other agents omit the section and carry the **Boundary** paragraph at the end of Role

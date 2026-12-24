@@ -11,8 +11,7 @@ co-newbiz 신사업 심사 팀의 에이전트 정의 파일. 정본 로스터(�
 
 ## 파일 구조
 
-모든 에이전트 파일은 정본 본문 표준(9개 섹션; Legal Basis를 생략하는 에이전트는 8개)(설계
-[`docs/designs/2026-10-25-agent-and-context-ssot-upgrade-design.md`](../docs/designs/2026-10-25-agent-and-context-ssot-upgrade-design.md))을
+모든 에이전트 파일은 정본 본문 표준(9개 섹션, Legal Basis를 생략하면 하나 적음; 원본 저장소의 에이전트·컨텍스트 SSOT 업그레이드 설계)을
 순서대로 따른다:
 
 1. **Legal Basis** — 조건부: 구체적인 법령·규제·인허가/인증 체계에 근거해 일하는 에이전트에만 둔다(DEC-20261026-01; 현재 antitrust-agent, certification-agent, legal-counsel, region-lead, ip-agent, hr-integration-agent, incentive-agent, compliance-officer). 형제 에이전트 소유권을 명시하는 **Boundary** 단락으로 끝난다. 그 밖의 에이전트는 이 섹션을 생략하고 **Boundary** 단락을 Role 끝에 둔다

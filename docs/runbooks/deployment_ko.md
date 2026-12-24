@@ -386,4 +386,4 @@ grep -rE '16\.5\.1|19\.3\.1|19\.3\.0-canary' app/web-next/.next/static app/web-n
 
 - `docs/runbooks/backup-restore.md` — 이 runbook이 의존하는 롤백 메커니즘
 - `docs/security/security-baseline.md` — 이 runbook이 실행하는 배포 전 게이트
-- `skills/deployment-and-release/SKILL.md`, `skills/db-migration-governance/SKILL.md` — 이 runbook이 구현하는 운영 규율
+- `skills/SKILLS.md`의 `deployment-and-release` 행, `skills/SKILLS.md`의 `db-migration-governance` 행 — 이 runbook이 구현하는 운영 규율
