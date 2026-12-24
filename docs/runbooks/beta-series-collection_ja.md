@@ -18,7 +18,7 @@ counterpart: beta-series-collection.md
 ```bash
 bun scripts/co-newbiz/beta-series.ts --project <md_project.id>            # last ~13 months
 bun scripts/co-newbiz/beta-series.ts --project <id> --from 2025-10 --to 2026-10
-bun scripts/co-newbiz/beta-series.ts --project <id> --ticker 회사명=058050   # pin an unresolved short code
+bun scripts/co-newbiz/beta-series.ts --project <id> --ticker 회사명=000000   # pin an unresolved short code
 ```
 
 ## アプリ内収集 ("`수집 실행`")
@@ -102,7 +102,7 @@ WACC 参照カードは、3 つの ECOS 系列が収集されるまでリスク�
 
 ## 指数の選択 (上場市場)
 
-ベータ回帰はデフォルトで、株式をその**上場市場**の指数とペアにします: KOSDAQ 上場企業 (例: `로보티즈` 108490、`레인보우로보틱스` 277810) は KOSDAQ 指数に対して回帰され、KOSPI 上場企業は KOSPI に対して回帰されます。もう一方の指数はパネル ("`수집 데이터 불러오기`" の隣の "`시장 지수`" セレクト) および `GET .../wacc/beta-series?index=KOSPI|KOSDAQ` で選択可能のままです。
+ベータ回帰はデフォルトで、株式をその**上場市場**の指数とペアにします: KOSDAQ 上場企業は KOSDAQ 指数に対して回帰され、KOSPI 上場企業は KOSPI に対して回帰されます。もう一方の指数はパネル ("`수집 데이터 불러오기`" の隣の "`시장 지수`" セレクト) および `GET .../wacc/beta-series?index=KOSPI|KOSDAQ` で選択可能のままです。
 
 - コレクターは解決済みの短縮コードと市場を DB の raw レイヤー (`raw_payload`、id `krx:stock-master:<md_company.id>`) に記録します。Web ルートはそこから読み取ります (ローカルの `krx-stock-code-cache.json` は Web アプリからは見えません)。
 - 不明な市場 (このレコードが存在する前に収集されたもの) -> 従来どおり KOSPI デフォルト。

@@ -24,8 +24,8 @@ const LEADING_CORPORATE_FORM = /^\((주|재|유)\)/;
 
 /**
  * Canonical company name for identity storage and comparison.
- * `한전KPS(KEPCO KPS)` → `한전KPS`; `삼성에스원(주)(구원)` → `삼성에스원`;
- * `(주)한양` → `한양`. A name that is entirely parenthetical falls back to the
+ * `가람KPS(GARAM KPS)` → `가람KPS`; `나래에스원(주)(구원)` → `나래에스원`;
+ * `(주)다온` → `다온`. A name that is entirely parenthetical falls back to the
  * trimmed raw string (`(주)(구원)` → `(주)(구원)`).
  */
 export function canonicalCompanyName(raw: string): string {

@@ -139,8 +139,8 @@ kill_criteria:
     action: mark_conditional
   - condition: infrastructure_plan_not_finalized_at_site_announcement
     action: escalate_to_risk_officer
-    # Added per docs/pilots/pilot-005-sk-hynix-yongin-cluster.md finding F-1:
-    # a real large-scale Green Field project (SK hynix Yongin cluster) proceeded
+    # Added per pilot-005 finding F-1:
+    # a real large-scale Green Field project proceeded
     # to site designation before power/water infrastructure plans were finalized
     # (concretized ~2 years later). The hard-pre-filter-first design intent
     # (meeting M6 D-M6-1) assumes infrastructure is known before scoring; this

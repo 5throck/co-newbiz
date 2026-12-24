@@ -21,7 +21,7 @@ so over-collecting costs API quota, not correctness.
 ```bash
 bun scripts/co-newbiz/beta-series.ts --project <md_project.id>            # last ~13 months
 bun scripts/co-newbiz/beta-series.ts --project <id> --from 2025-10 --to 2026-10
-bun scripts/co-newbiz/beta-series.ts --project <id> --ticker 회사명=058050   # pin an unresolved short code
+bun scripts/co-newbiz/beta-series.ts --project <id> --ticker 회사명=000000   # pin an unresolved short code
 ```
 
 ## In-app collection ("`수집 실행`")
@@ -256,8 +256,7 @@ evidence only**: never an applied value, never in "apply all", never stored, nev
 ## Index choice (listing market)
 
 The beta regression pairs the stock with the index of its **listing market**
-by default: a KOSDAQ-listed company (e.g. `로보티즈` 108490, `레인보우로보틱스`
-277810) is regressed against the KOSDAQ index, a KOSPI-listed one against
+by default: a KOSDAQ-listed company is regressed against the KOSDAQ index, a KOSPI-listed one against
 KOSPI. The other index stays selectable in the panel ("`시장 지수`" select next
 to "`수집 데이터 불러오기`") and through `GET .../wacc/beta-series?index=KOSPI|KOSDAQ`.
 
