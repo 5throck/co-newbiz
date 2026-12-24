@@ -21,7 +21,7 @@ bun scripts/co-newbiz/beta-series.ts --project <md_project.id>            # 최�
 bun scripts/co-newbiz/beta-series.ts --project <id> --from 2025-10 --to 2026-10
 ```
 
-단축코드가 자동 해석되지 않으면 `--ticker 회사명=058050`으로 지정할 수 있습니다. 해석된 단축코드는 `db/data/krx-stock-code-cache.json`에 캐시됩니다.
+단축코드가 자동 해석되지 않으면 `--ticker 회사명=000000`으로 지정할 수 있습니다. 해석된 단축코드는 `db/data/krx-stock-code-cache.json`에 캐시됩니다.
 
 ## 앱에서 수집 ("수집 실행")
 
@@ -146,7 +146,7 @@ data.go.kr 금융위원회 채권 API `금융위원회_채권기본정보`(`getB
 
 ## 지수 선택 (상장시장 기준)
 
-베타 회귀는 기본적으로 종목의 **상장시장 지수**와 짝지어 계산합니다. 코스닥 상장사(예: 로보티즈 108490, 레인보우로보틱스 277810)는 코스닥 지수, 코스피 상장사는 코스피 지수와 회귀합니다. 다른 지수도 패널의 "시장 지수" 선택 상자("수집 데이터 불러오기" 옆)나 `GET .../wacc/beta-series?index=KOSPI|KOSDAQ`로 고를 수 있습니다.
+베타 회귀는 기본적으로 종목의 **상장시장 지수**와 짝지어 계산합니다. 코스닥 상장사는 코스닥 지수, 코스피 상장사는 코스피 지수와 회귀합니다. 다른 지수도 패널의 "시장 지수" 선택 상자("수집 데이터 불러오기" 옆)나 `GET .../wacc/beta-series?index=KOSPI|KOSDAQ`로 고를 수 있습니다.
 
 - 수집기는 해석한 단축코드와 상장시장을 DB 원천 계층(`raw_payload`, id `krx:stock-master:<md_company.id>`)에 기록하고 웹 경로는 여기서 읽습니다(로컬 `krx-stock-code-cache.json`은 웹 앱에서 보이지 않습니다).
 - 상장시장 기록이 없으면(이 기록이 생기기 전에 수집한 경우) 예전처럼 코스피를 기본으로 씁니다.
