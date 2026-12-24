@@ -55,7 +55,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ oppI
   }>;
   // design 2026-11-13-proposal-ignore-suppression §3.4/§3.6 — the bare
   // name_ko Set.has check could not see through legal-form variants
-  // (주식회사 한양 registered, 한양(주) re-proposed), and a candidate the
+  // (주식회사 가나다 registered, 가나다(주) re-proposed), and a candidate the
   // user has ignored twice must not resurface here either. One pass, two
   // exact-key sets — no fuzzy matching on either.
   const existingKeys = new Set(existing.map((e) => companyKey(e.company_name)));

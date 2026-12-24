@@ -107,7 +107,7 @@ Anchors: `very_high` = semiconductor fab (pilot-005 §1: KRW 9.4T single-fab cap
 | 3 | strong | Substantial direct overlap/transfer with minor gaps |
 | 4 | decisive | Near-complete, independently evidenced |
 
-Anchors `[PILOT]`: pilot-011 §1–§2 walks the full range — customer_overlap 4 (33 deployed internal projects; 16 external enterprise customers incl. POSCO/Kia), tech_overlap 4 (0% production-failure record), brand_transferability 3 (POSCO association explicitly described by the CEO as a commercial asset). pilot-013 §2: tech_overlap 3–4 (licensed core technology) but customer_overlap 1 and brand_transferability 1 (ETRI institutional brand is not a commercial transfer asset; TRL itself not publicly assessable). pilot-014 §2: brand 1–2, tech 2 (standardization co-research still ongoing — validation, not proof).
+Anchors `[PILOT]`: pilot-011 §1–§2 walks the full range — customer_overlap 4 (33 deployed internal projects; 16 external enterprise customers, including large industrial groups), tech_overlap 4 (0% production-failure record), brand_transferability 3 (parent-group association explicitly described by the CEO as a commercial asset). pilot-013 §2: tech_overlap 3–4 (licensed core technology) but customer_overlap 1 and brand_transferability 1 (a research institute's institutional brand is not a commercial transfer asset; TRL itself not publicly assessable). pilot-014 §2: brand 1–2, tech 2 (standardization co-research still ongoing — validation, not proof).
 
 **Calibration basis**: `[PILOT]` for discriminative range as above; `[UCD]` for the exact numeric boundaries — 5 levels and the 0–4 mapping are defaults, first-recalibration candidates.
 

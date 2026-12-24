@@ -92,7 +92,7 @@ steps:
       Community-consultation/notification boundary MUST be computed from the
       legally applicable affected-area radius (e.g. distance-from-coast for
       power generation facilities), never assumed equal to the site's own
-      administrative jurisdiction — a real project (docs/pilots/pilot-007-punggu-offshore-wind.md)
+      administrative jurisdiction — a real project (pilot 007)
       notified only its own province's municipalities and omitted a
       neighboring province's islands that were legally within the affected
       radius, triggering a public dispute and re-notification risk.
@@ -161,8 +161,8 @@ legal_basis:
   - "Group New Business Review Policy §4.1"
   - "Design v1.0 §8.7/§8.8"
   - "Meeting M1, M6 (process-2026-08-20-m1-process-skeleton.md, m6-site-selection-criteria.md)"
-  - "docs/pilots/pilot-005-sk-hynix-yongin-cluster.md finding F-1"
-  - "docs/pilots/pilot-007-punggu-offshore-wind.md finding F-1"
+  - "pilot 005 finding F-1"
+  - "pilot 007 finding F-1"
   - "checklists/strategic-fit-screening-checklist.yaml (chk-strategic-fit)"
   - "checklists/legal-regulatory-checklist.yaml (chk-legal-regulatory), checklists/greenfield-feasibility-checklist.yaml (chk-greenfield-feasibility)"
   - "Owner decision D6' (2026-10-28, amends ADR-0187 D6; DEC-20261028-03) — synergy identification (market-intelligence-agent) split from quantification (financial-analyst)"

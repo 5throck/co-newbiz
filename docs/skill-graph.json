@@ -1209,8 +1209,8 @@
       "name": "antitrust-agent",
       "scope": "root",
       "capability": "antitrust-agent",
-      "content_hash": "afe8fbc3c4468a3c",
-      "version": "1.1.0",
+      "content_hash": "dc0efc16490d8ef4",
+      "version": "1.1.1",
       "mirrors": [
         "agents/antitrust-agent.md"
       ]
@@ -1313,8 +1313,8 @@
       "name": "customer-retention-agent",
       "scope": "root",
       "capability": "customer-retention-agent",
-      "content_hash": "c9b5f0b31b06d724",
-      "version": "1.1.1",
+      "content_hash": "e956606e93836654",
+      "version": "1.1.2",
       "mirrors": [
         "agents/customer-retention-agent.md"
       ]
@@ -2773,9 +2773,9 @@
       "layer": "L3",
       "name": "company-intelligence",
       "scope": "root",
-      "capability": "company-intelligence",
-      "content_hash": "e0424300a2ac0228",
-      "version": "1.1.1",
+      "capability": "newbiz-company-intelligence",
+      "content_hash": "c008b2fe9ed1fc17",
+      "version": "1.1.2",
       "mirrors": [
         "skills/company-intelligence/SKILL.md",
         ".claude/skills/company-intelligence/SKILL.md",
@@ -2827,9 +2827,9 @@
       "layer": "L3",
       "name": "competitive-intelligence",
       "scope": "root",
-      "capability": "competitive-intelligence",
-      "content_hash": "0d43ead2599a317f",
-      "version": "1.2.0",
+      "capability": "newbiz-competitive-intelligence",
+      "content_hash": "eb190f407ed19ce5",
+      "version": "1.2.1",
       "mirrors": [
         "skills/competitive-intelligence/SKILL.md",
         ".claude/skills/competitive-intelligence/SKILL.md",
@@ -3029,9 +3029,9 @@
       "layer": "L3",
       "name": "executive-presentation",
       "scope": "root",
-      "capability": "executive-presentation",
-      "content_hash": "472a0be2265a6988",
-      "version": "1.0.0",
+      "capability": "newbiz-executive-presentation",
+      "content_hash": "18c81d8700a873c1",
+      "version": "1.0.1",
       "mirrors": [
         "skills/executive-presentation/SKILL.md",
         ".claude/skills/executive-presentation/SKILL.md",
@@ -3065,9 +3065,9 @@
       "layer": "L3",
       "name": "financial-statement-analysis",
       "scope": "root",
-      "capability": "financial-statement-analysis",
-      "content_hash": "4d7db8be1181a4b4",
-      "version": "1.0.0",
+      "capability": "newbiz-financial-statement-analysis",
+      "content_hash": "42f260b4edb38946",
+      "version": "1.0.1",
       "mirrors": [
         "skills/financial-statement-analysis/SKILL.md",
         ".claude/skills/financial-statement-analysis/SKILL.md",
@@ -3379,9 +3379,9 @@
       "layer": "L3",
       "name": "insight-synthesis",
       "scope": "root",
-      "capability": "insight-synthesis",
-      "content_hash": "d1291ae6538bba3f",
-      "version": "1.0.0",
+      "capability": "newbiz-insight-synthesis",
+      "content_hash": "75dfc9de44bfd26a",
+      "version": "1.0.1",
       "mirrors": [
         "skills/insight-synthesis/SKILL.md",
         ".claude/skills/insight-synthesis/SKILL.md",
@@ -3398,8 +3398,8 @@
       "name": "intra-group-transaction-compliance",
       "scope": "root",
       "capability": "intra-group-transaction-compliance",
-      "content_hash": "23906b5217f4aadb",
-      "version": "1.1.0",
+      "content_hash": "6994a73a47ef6902",
+      "version": "1.1.1",
       "mirrors": [
         "skills/intra-group-transaction-compliance/SKILL.md",
         ".claude/skills/intra-group-transaction-compliance/SKILL.md",
@@ -3703,9 +3703,9 @@
       "layer": "L3",
       "name": "org-readiness-assessment",
       "scope": "root",
-      "capability": "org-readiness-assessment",
-      "content_hash": "b4966834bf93b218",
-      "version": "1.1.0",
+      "capability": "newbiz-org-readiness-assessment",
+      "content_hash": "b90811ca482658b3",
+      "version": "1.1.1",
       "mirrors": [
         "skills/org-readiness-assessment/SKILL.md",
         ".claude/skills/org-readiness-assessment/SKILL.md",
@@ -4027,9 +4027,9 @@
       "layer": "L3",
       "name": "sample-driven-report-writing",
       "scope": "root",
-      "capability": "sample-driven-report-writing",
-      "content_hash": "d228dccb0741f296",
-      "version": "1.2.0",
+      "capability": "newbiz-sample-driven-report-writing",
+      "content_hash": "61b432be2894b1d8",
+      "version": "1.2.1",
       "mirrors": [
         "skills/sample-driven-report-writing/SKILL.md",
         ".claude/skills/sample-driven-report-writing/SKILL.md",

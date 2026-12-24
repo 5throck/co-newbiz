@@ -34,7 +34,7 @@ items:
     mandatory: true
     waiver_eligible: true
   - id: rbd-02
-    text: "국가연구개발사업 정부출연금·기업 부담금 조건 확인 (해당 시): 기술료 상환 의무, IP 포기·소유 조건, 출연에 붙은 고용·현지화 조건 — 지배권 변경(change of control) 후에도 유지될 수 있어 일반 실사에서 놓치기 쉬움. 먼저 정부출연연구기관과의 관계를 공식 국가연구개발사업 과제(정부출연금·기업 부담금 구조, 구속 조건 적용)와 비공식·현물 공동연구(조건 미적용 가능)로 구분할 것 — 두 경우의 실사 함의가 크게 다름 (pilot 014 finding F-1, docs/pilots/pilot-014-c2y-university-techholdings.md 참조)"
+    text: "국가연구개발사업 정부출연금·기업 부담금 조건 확인 (해당 시): 기술료 상환 의무, IP 포기·소유 조건, 출연에 붙은 고용·현지화 조건 — 지배권 변경(change of control) 후에도 유지될 수 있어 일반 실사에서 놓치기 쉬움. 먼저 정부출연연구기관과의 관계를 공식 국가연구개발사업 과제(정부출연금·기업 부담금 구조, 구속 조건 적용)와 비공식·현물 공동연구(조건 미적용 가능)로 구분할 것 — 두 경우의 실사 함의가 크게 다름 (pilot 014 finding F-1)"
     mandatory: true
     waiver_eligible: true
   - id: rbd-03
@@ -46,7 +46,7 @@ items:
     mandatory: true
     waiver_eligible: true
   - id: rbd-05
-    text: "기술 원천과의 지속 관계를 완전히 독립된 것으로 보지 않고 거래 구조의 일부로 문서화 — 분사(rbd_source: internal_only / accelerator_partnered)의 경우 잔여 지분, 고객·공급 관계, 브랜드 연계, 경업금지 범위(docs/pilots/pilot-011-posco-amberoad.md 참조); 연구기관 등 외부 원천으로부터의 기술 도입(rbd_source: external_technology_acquisition)의 경우 지분·브랜드가 아니라 지속적 로열티 의무와 기술 제공자의 후속 공동출연 사업 참여 자격 (pilot 013 finding F-2, docs/pilots/pilot-013-hexapro-etri.md 참조)"
+    text: "기술 원천과의 지속 관계를 완전히 독립된 것으로 보지 않고 거래 구조의 일부로 문서화 — 분사(rbd_source: internal_only / accelerator_partnered)의 경우 잔여 지분, 고객·공급 관계, 브랜드 연계, 경업금지 범위(pilot 011 참조); 연구기관 등 외부 원천으로부터의 기술 도입(rbd_source: external_technology_acquisition)의 경우 지분·브랜드가 아니라 지속적 로열티 의무와 기술 제공자의 후속 공동출연 사업 참여 자격 (pilot 013 finding F-2)"
     mandatory: true
     waiver_eligible: true
   - id: rbd-06
@@ -93,8 +93,8 @@ items:
 legal_basis:
   - "design v1.0 §10 user decision (2026-08-20): R&BD treated as a Brown Field sub-type"
   - "ADR-0052 §D.1-D.3 (TRL/MRL evidence matrix, GAO evidence-quality rules, staged funding as real options — items rbd-08..rbd-15)"
-  - "docs/pilots/pilot-006-orion-ligachem-bio.md findings F-1/F-2 (certification and QoE steps don't fit R&D-stage/asset-tied-regulatory-pathway targets — the same gap class R&BD targets exercise)"
-  - "docs/pilots/pilot-011-posco-amberoad.md"
-  - "docs/pilots/pilot-012-lg-studio341.md"
-  - "docs/pilots/pilot-013-hexapro-etri.md"
-  - "docs/pilots/pilot-014-c2y-university-techholdings.md"
+  - "pilot 006 findings F-1/F-2 (certification and QoE steps don't fit R&D-stage/asset-tied-regulatory-pathway targets — the same gap class R&BD targets exercise)"
+  - "pilot 011"
+  - "pilot 012"
+  - "pilot 013"
+  - "pilot 014"

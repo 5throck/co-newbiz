@@ -28,8 +28,8 @@ Precondition: WACC/hurdle must be `assumption.kind = 'user'` (design §4-1) befo
 
 An antitrust or regulatory remedy is not a single grading pattern — two real, structurally different shapes have shown up in pilot cases, and they should be graded differently:
 
-- **Behavioral remedy** (an ongoing compliance obligation — e.g. `docs/pilots/pilot-001-hd-hyundai-stx-heavy-industries.md`'s 3-year supply/pricing conditions): grade Amber **for the full duration of the obligation**. There is no discharge event partway through — the obligation is either still active (Amber) or expired (re-evaluate).
-- **Structural remedy** (a one-time closing condition — e.g. `docs/pilots/pilot-008-delivery-hero-woowa-brothers.md`'s mandatory divestiture): grade Amber **while the condition is open** (real closing risk exists — e.g. a divestiture buyer search could fail), but re-gradable toward Green **once the condition is confirmed discharged**, since nothing remains to monitor post-discharge, unlike a behavioral remedy.
+- **Behavioral remedy** (an ongoing compliance obligation — e.g. pilot 001's 3-year supply/pricing conditions): grade Amber **for the full duration of the obligation**. There is no discharge event partway through — the obligation is either still active (Amber) or expired (re-evaluate).
+- **Structural remedy** (a one-time closing condition — e.g. pilot 008's mandatory divestiture): grade Amber **while the condition is open** (real closing risk exists — e.g. a divestiture buyer search could fail), but re-gradable toward Green **once the condition is confirmed discharged**, since nothing remains to monitor post-discharge, unlike a behavioral remedy.
 
 Do not apply one grading pattern to both shapes — a discharged structural remedy and a live behavioral remedy are not the same risk, even if both originated from a "conditional approval."
 
@@ -113,7 +113,7 @@ The kill-criteria registry now has its runtime consumer: `db/lib/kill-criteria.t
 
 Action item A-3 from meeting M3: a calibration dry-run tests the bands above against 5-10 historical decisions before they are trusted for live gating. This runs once entity onboarding under `docs/planning/transition-plan.md` produces enough historical cases to calibrate against — tracked as a Stage 3 follow-up, not a blocker to using the bands manually in the interim (manual application lets a human sanity-check every grade before the calibration dataset exists).
 
-**Two different calibration paths, not one** — `docs/pilots/pilot-004-sk-group-capital-rebalancing.md` finding F-1: the antitrust-screening-adjacent steps (RAG's Regulatory/Permit dimension, `brownfield-dd`'s antitrust step) can be backtested against real, public regulatory decisions — pilots 001-003 did exactly this. `group-investment-review`'s group-agenda-ranking step (step 4: IRR-over-hurdle spread + RAG grade + capital requested) **cannot** — its inputs are internal capital-allocation figures no group discloses at that granularity, publicly, ever. This step's calibration must wait for the team's own internal historical cases; there is no public-case substitute path for it, unlike the other steps.
+**Two different calibration paths, not one** — pilot 004 finding F-1: the antitrust-screening-adjacent steps (RAG's Regulatory/Permit dimension, `brownfield-dd`'s antitrust step) can be backtested against real, public regulatory decisions — pilots 001-003 did exactly this. `group-investment-review`'s group-agenda-ranking step (step 4: IRR-over-hurdle spread + RAG grade + capital requested) **cannot** — its inputs are internal capital-allocation figures no group discloses at that granularity, publicly, ever. This step's calibration must wait for the team's own internal historical cases; there is no public-case substitute path for it, unlike the other steps.
 
 ## 7. Seed Data Shape (Stage 4/5 Forward Reference)
 

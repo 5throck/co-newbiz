@@ -58,7 +58,7 @@ steps:
     skill_key: stage-gate-governance
     output_type: group_ic_decision
     description: |
-      Group ICの決定をapproved / rejected / conditional / withdrawn_pending_resubmissionとして記録する(meeting M2 D-M2-3 — conditionalは独立した正式な状態であり、approvedへの注記ではない。四つ目の状態はdocs/pilots/pilot-003-doosan-bobcat-robotics.md finding F-2に従って追加され、entity-ic-reviewの意思決定モデルと一致している。実際の案件では、元の三つの状態のいずれかに落ち着くのではなく、取り下げて条件を修正したうえで再提案できる)。決定はサーバーが計算したゲートのスナップショットおよび確認事項とともに記録され、資格のある別の人の副署を経て初めて効力を生じる(neb-policy 2.9、ADR-0186)。エージェントはパッケージを準備するが、記録や副署は決して行わない。
+      Group ICの決定をapproved / rejected / conditional / withdrawn_pending_resubmissionとして記録する(meeting M2 D-M2-3 — conditionalは独立した正式な状態であり、approvedへの注記ではない。四つ目の状態はpilot 003 finding F-2に従って追加され、entity-ic-reviewの意思決定モデルと一致している。実際の案件では、元の三つの状態のいずれかに落ち着くのではなく、取り下げて条件を修正したうえで再提案できる)。決定はサーバーが計算したゲートのスナップショットおよび確認事項とともに記録され、資格のある別の人の副署を経て初めて効力を生じる(neb-policy 2.9、ADR-0186)。エージェントはパッケージを準備するが、記録や副署は決して行わない。
 kill_criteria: []
 legal_basis:
   - Group New Business Review Policy §3, §4

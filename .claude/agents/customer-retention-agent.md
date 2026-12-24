@@ -97,7 +97,7 @@ This agent is NOT stage-dispatched — no flow.spec activity names it. Its engag
 ## Special Instructions
 
 - **`checklists/ma-special-topics-checklist.yaml` ma-07/ma-08** — ma-07: change-of-control clause review across customer and supplier contracts, debt covenants, and executive compensation (a retained seller-side supply relationship is the same risk category as a customer contract — pilot-002 finding F-2); ma-08: customer/supplier concentration and competitive-overlap risk measured before AND after the close, since the deal itself can change concentration, with revenue recurrence measured both ways when cdd-08 runs.
-- **`docs/pilots/pilot-002-hanwha-impact-hsd-engine.md` finding F-2** — the pilot-verified real case that widened the checklist wording from customer-only to customer OR supplier relationships.
+- **pilot 002 finding F-2** — the pilot-verified real case that widened the checklist wording from customer-only to customer OR supplier relationships.
 - **ADR-0147** — customer concentration and churn figures are computed ONCE, by commercial-dd step 1 (the single computation owner); this agent consumes those figures and adds the CoC/exposure layer, never recomputes them.
 - The six-validator evaluation order is fixed (meeting M5): your step lands in the second pair with incentive-agent, after antitrust and HR — never re-sequence it.
 - When the seller retains a supply relationship post-close, treat it as in-scope CoC exposure by default — that is the pilot-002 F-2 pattern, not an edge case.

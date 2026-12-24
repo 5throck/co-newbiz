@@ -49,7 +49,7 @@ steps:
       commercialization-path decision, and continuing parent-entity
       relationship terms where the target originated as an internal venture.
       The IP/freedom-to-operate diligence moved to step 3.5 (ADR-0185).
-      See docs/pilots/pilot-011-posco-amberoad.md. Not applicable (skip) for
+      See pilot 011. Not applicable (skip) for
       non-R&BD deals.
   - id: 3.5
     gate: DD
@@ -133,10 +133,10 @@ steps:
       check — `checklists/ma-special-topics-checklist.yaml` ma-01/02/03. Covers
       common-ownership/common-control combinations (a sponsor already
       controlling one competitor acquiring another), not only direct mergers
-      of the target entities — docs/pilots/pilot-010-affinity-lotte-rental.md
+      of the target entities — pilot 010
       is a real prohibited deal of exactly this shape, the pilot set's first
-      outright-block outcome. Real-case pattern reference: docs/pilots/pilot-001-hd-hyundai-stx-heavy-industries.md
-      (horizontal, conditional approval) vs. docs/pilots/pilot-002-hanwha-impact-hsd-engine.md
+      outright-block outcome. Real-case pattern reference: pilot 001
+      (horizontal, conditional approval) vs. pilot 002
       (vertical, unconditional approval) — the same step must correctly
       discriminate between these risk shapes, not apply one template.
   - id: 6.5
@@ -166,7 +166,7 @@ steps:
     output_type: dd_finding
     description: >
       Change-of-control clause scan across customer AND supplier contracts
-      (checklist ma-07/08, widened per docs/pilots/pilot-002-hanwha-impact-hsd-engine.md
+      (checklist ma-07/08, widened per pilot 002
       finding F-2 — a retained seller-side supply relationship is the same
       risk category as a customer contract).
   - id: 9
@@ -297,7 +297,7 @@ legal_basis:
   - "docs/governance/governance-operations.md §2 (no waiver for completeness checks)"
   - "Meeting M5 (m5-ma-model-linkage.md) — fixed evaluation order"
   - "checklists/ma-special-topics-checklist.yaml"
-  - "docs/pilots/pilot-010-affinity-lotte-rental.md finding F-2"
+  - "pilot 010 finding F-2"
   - "checklists/rbd-technology-checklist.yaml (R&BD sub-type, design v1.0 §10 user decision 2026-08-20)"
   - "checklists/market-dd-checklist.yaml (chk-market-dd, step 4 — ADR-0051)"
   - "checklists/legal-dd-checklist.yaml (chk-legal-dd, step 5 — ADR-0051)"

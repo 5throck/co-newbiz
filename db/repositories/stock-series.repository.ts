@@ -24,7 +24,7 @@ export type StockSeriesMarket = "kospi" | "kosdaq";
 export interface StockSeriesRow {
   id: string;
   company_id: string;
-  /** KRX 단축코드 (6-char short code, e.g. 108490 for 로보티즈). */
+  /** KRX 단축코드 (6-char short code). */
   ticker: string;
   market: StockSeriesMarket;
   display_name: string;

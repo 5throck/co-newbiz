@@ -1,5 +1,7 @@
 ---
+catalog-parity: skip  # variant-maintained fork — excluded from the root Variant-Exclusive catalog
 name: competitive-intelligence
+capability: newbiz-competitive-intelligence
 scope: co-newbiz
 description: >
   Systematic market and competitive analysis for new-business review — market
@@ -11,8 +13,8 @@ description: >
   Use when: "competitive analysis", "market analysis", "competitor profiling",
   "market entry analysis", "industry attractiveness", "competitive intelligence",
   "five forces".
-version: 1.2.0
-last_reviewed: 2026-12-18
+version: 1.2.1
+last_reviewed: 2026-12-24
 status: active
 owner: market-intelligence-agent
 prerequisites: none

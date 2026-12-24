@@ -40,7 +40,7 @@ CHECK (trl_grade IS NULL OR trl_grade IN
 | Validation-stage | `tech.trl_grade ∈ {TRL4, TRL5}` | **Amber** |
 | Demonstrated+ | `TRL6`..`TRL9` | no grade from this axis (not Green — Green cap) |
 
-**Basis**. NASA/EU definitions: below TRL4 there is no validated proof of concept in any environment, so the quantitative DD evidentiary base (performance data, pilot results, corroboration under rbd-06) structurally cannot exist — an IC-gated DD case resting on it is definitional Red (it is venture-screening material, not DD material). TRL4–5 = validated in lab/relevant environment but no prototype demonstrated in an operational-representative environment: this is exactly the pilot-012 Studio341 spectrum (~70% pivot rate during selection — pre-commercial validation), contrasted with pilot-011 Amberoad (33 fielded internal deployments ≈ TRL9, no adverse technical signal) and pilot-014 C2Y (active KRISS standardization ≈ TRL5–6, joint-IP risk carried by the IP axis instead). Band boundaries are standard-anchored but not case-calibrated: **TRL band edges are uncalibrated defaults — first-recalibration candidates**.
+**Basis**. NASA/EU definitions: below TRL4 there is no validated proof of concept in any environment, so the quantitative DD evidentiary base (performance data, pilot results, corroboration under rbd-06) structurally cannot exist — an IC-gated DD case resting on it is definitional Red (it is venture-screening material, not DD material). TRL4–5 = validated in lab/relevant environment but no prototype demonstrated in an operational-representative environment: this is exactly the pilot-012 spectrum (~70% pivot rate during selection — pre-commercial validation), contrasted with pilot-011 (33 fielded internal deployments ≈ TRL9, no adverse technical signal) and pilot-014 (active standardization co-research ≈ TRL5–6, joint-IP risk carried by the IP axis instead). Band boundaries are standard-anchored but not case-calibrated: **TRL band edges are uncalibrated defaults — first-recalibration candidates**.
 
 ## D-M-TE-3 — `ip_ownership_status` enum, unfavourable members, and the gate-dependent `is_null`
 
@@ -51,7 +51,7 @@ CHECK (ip_ownership_status IS NULL OR ip_ownership_status IN
   ('owned_by_target','owned_by_originator','licensed_in','jointly_owned','disputed'))
 ```
 
-Members are the ownership-chain shapes the four R&BD pilots actually distinguish: `owned_by_target` (clean chain, pilot-013's one-hop chain from the licensee side), `owned_by_originator` (spin-off with parent-retained IP, pilots 011/012), `licensed_in` (external licensor, pilot 013 ETRI), `jointly_owned` (active co-research, pilot 014 KRISS), `disputed` (contested chain). License quality (exclusivity, field of use) is deliberately out of the enum — it is a checklist/evidence fact, not an ownership status.
+Members are the ownership-chain shapes the four R&BD pilots actually distinguish: `owned_by_target` (clean chain, pilot-013's one-hop chain from the licensee side), `owned_by_originator` (spin-off with parent-retained IP, pilots 011/012), `licensed_in` (external licensor, pilot 013), `jointly_owned` (active co-research, pilot 014), `disputed` (contested chain). License quality (exclusivity, field of use) is deliberately out of the enum — it is a checklist/evidence fact, not an ownership status.
 
 Unfavourable sets and grades (at DD):
 - `disputed` → **Red** (definitional: the core asset's ownership is contested — the valuation basis is invalid as presented).

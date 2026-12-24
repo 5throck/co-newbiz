@@ -69,7 +69,7 @@ R = 実行責任者(作業を行う)、A = 説明責任者(結果に責任を持
 
 **S9のディスパッチは七つすべてのDDドメインを網羅(flow.spec v2.7.0、ADR-0160追補c、承認済み)**:S9は`commercial-dd`、`technical-dd`、`legal-dd`、`dd-waiver-review`に加え、`financial-dd`(financial-analyst)、`hr-dd`(hr-integration-agent)、`market-dd`(market-intelligence-agent)、`financing-dd`(financing-agent)を宣言し、それぞれ両トラックの`[greenfield-dd, brownfield-dd]`を対象とする。各アクティビティには、その担当エージェント自身が所有するスキルのみを列挙する(`financing-plan-review`はvaluation-agentに属するため、`financing-dd`にはない)。これらはステージレベルのディスパッチエントリにすぎず、手順の内部ステップは引き続き各手順の`agent_key`値が担当し、ゲートと完了基準に変更はない。
 
-Entity ICとGroup ICの決定モデルはいずれも、`docs/pilots/pilot-003-doosan-bobcat-robotics.md`の指摘事項F-2に基づいて追加された第四の状態`withdrawn_pending_resubmission`を持つ。これは、元の三状態(承認/却下/条件付き)モデルでは表現できなかった、実際の案件における撤回と再提案のパターンである。
+Entity ICとGroup ICの決定モデルはいずれも、pilot 003の指摘事項F-2に基づいて追加された第四の状態`withdrawn_pending_resubmission`を持つ。これは、元の三状態(承認/却下/条件付き)モデルでは表現できなかった、実際の案件における撤回と再提案のパターンである。
 
 **並行エントリーチェーン — 取引形態の選択(ADR-0052 §A)**:`procedures/_shared/deal-shape-chain/`は、買収の前に、または買収に代えてパートナーを求めるケイパビリティギャップの解消に向けた、上記の市場を起点とするチェーンと並ぶ第二のエントリールートである。P0 ニーズとファネル → P1 パートナーシップ審査 → P2 パートナーDD → P3 取引形態の選択 → P4 契約締結(取引形態をキーとする署名前ゲート、`checklists/deal-shape-presigning-checklist.yaml`)→ P5 立ち上げ後レビュー。完全なM&Aとなった場合は、変更のないbrownfieldチェーンへ移行する。P3の決定が分類軸を書き込む(ADR-0047 §A.5)ため、チェーン自体は`applies_when`を持たない。分類が存在する前に実行されるからである。
 

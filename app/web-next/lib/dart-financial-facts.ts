@@ -128,7 +128,7 @@ type CorpCodeValidator = typeof validateCorpCode;
  *  containment still fails (validated === false — DART responded and KNOWS
  *  the code) the entered/stored code PROCEEDS and the mismatch is recorded —
  *  the name-search downgrade that could silently persist another company's
- *  code (the 한전KPS incident) is REMOVED whenever a code exists. The no-code
+ *  code (the cause of an earlier mis-identification) is REMOVED whenever a code exists. The no-code
  *  path resolves only on an exact VERIFIED hit (validated === true). */
 export async function syncCompanyFinancialFacts(
   db: ReturnType<typeof getDb>,

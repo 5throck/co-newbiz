@@ -83,7 +83,7 @@ steps:
     skill_key: stage-gate-governance
     output_type: entity_ic_decision
     description: |
-      人間のレビュー担当者がAI提案のRAG評価を確認または修正し(修正する場合は理由を付記 — docs/manuals/business-manual.md §3)、決定を記録する:approved | rejected | conditional | withdrawn_pending_resubmission。第四の状態は当初の設計にはなく、docs/pilots/pilot-003-doosan-bobcat-robotics.md の指摘F-2に従って追加された — 実際の事例(Doosan Bobcat/Robotics)では撤回後に条件を修正して再提案しており、当初の三状態モデルではこのパターンを表現できなかった。記録された決定はmakerの記録であり、entity-ic-reviewerを保持する別の人が副署して初めて効力を生じる(neb-policy 2.9);HOLDとKILLは即時に効力を生じる。記録担当者は判断を要する各スナップショット項目を理由とともに確認する。このステップを完了する前に、すべての必須成果物のanalysis_task.reviewed_byが非NULLでなければならない(design §8.9-1)。
+      人間のレビュー担当者がAI提案のRAG評価を確認または修正し(修正する場合は理由を付記 — docs/manuals/business-manual.md §3)、決定を記録する:approved | rejected | conditional | withdrawn_pending_resubmission。第四の状態は当初の設計にはなく、pilot 003 の指摘F-2に従って追加された — 実際の事例では撤回後に条件を修正して再提案しており、当初の三状態モデルではこのパターンを表現できなかった。記録された決定はmakerの記録であり、entity-ic-reviewerを保持する別の人が副署して初めて効力を生じる(neb-policy 2.9);HOLDとKILLは即時に効力を生じる。記録担当者は判断を要する各スナップショット項目を理由とともに確認する。このステップを完了する前に、すべての必須成果物のanalysis_task.reviewed_byが非NULLでなければならない(design §8.9-1)。
 kill_criteria:
   - condition: analysis_task_reviewed_by_null_on_required_deliverable
     action: halt
@@ -96,7 +96,7 @@ legal_basis:
   - ADR-0161 (v1.3.0 — track-scoped IC memo owner, Q6; Proposed)
   - ADR-0196 (v1.5.0 — IC committee deliberation step, Phase E decision 9)
   - docs/manuals/business-manual.md §1, §3
-  - docs/pilots/pilot-003-doosan-bobcat-robotics.md finding F-2 (withdrawn_pending_resubmission state)
+  - pilot 003 finding F-2 (withdrawn_pending_resubmission state)
   - checklists/financing-plan-checklist.yaml (chk-financing — precondition evidence list)
   - ADR-0051 (workflow gap closure — certainty of funds evidenced before final IC)
 owner_agent: process-governance-manager

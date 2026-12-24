@@ -1,5 +1,7 @@
 ---
+catalog-parity: skip  # variant-maintained fork — excluded from the root Variant-Exclusive catalog
 name: insight-synthesis
+capability: newbiz-insight-synthesis
 scope: co-newbiz
 description: >
   Integrates outputs from multiple domain analyses (market intelligence, financial
@@ -10,8 +12,8 @@ description: >
 
   Use when: "synthesize insights", "insight synthesis", "integrate analysis",
   "strategic synthesis", "combine findings", "cross-analysis integration".
-version: 1.0.0
-last_reviewed: 2026-08-20
+version: 1.0.1
+last_reviewed: 2026-12-24
 status: active
 owner: process-governance-manager
 prerequisites: none

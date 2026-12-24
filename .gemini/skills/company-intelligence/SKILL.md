@@ -1,12 +1,14 @@
 ---
+catalog-parity: skip  # variant-maintained fork — excluded from the root Variant-Exclusive catalog
 name: company-intelligence
+capability: newbiz-company-intelligence
 scope: co-newbiz
 owner: market-intelligence-agent
 lifecycle:
   phase: production
 status: active
-version: "1.1.1"
-last_reviewed: 2026-12-16
+version: "1.1.2"
+last_reviewed: 2026-12-24
 description: >
   Implements step 2 of `company-profile-analysis` and step 2 of `brownfield-target-identification`: external research on a company or a candidate target population (analyst reports, industry trends, public sources) producing the research pack and the target longlist. Does not cover financial statement analysis (historical-financial-analysis).
   Use when: "company research", "company profile", "corporate intelligence", "target longlist".
