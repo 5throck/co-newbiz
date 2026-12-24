@@ -19,7 +19,7 @@
 
 | Name | File | Tier | Model | Last Modified |
 |------|------|------|-------|---------------|
-| antitrust-agent | agents/antitrust-agent.md | high | claude-opus-5-6 | 2026-12-17 |
+| antitrust-agent | agents/antitrust-agent.md | high | claude-opus-5-6 | 2026-12-24 |
 | automation-engineer | agents/automation-engineer.md | medium | claude-sonnet-5-6 | 2026-11-18 |
 | backend-engineer | agents/backend-engineer.md | medium | claude-sonnet-5-6 | 2026-12-17 |
 | brownfield-agent | agents/brownfield-agent.md | high | claude-opus-5-6 | 2026-12-17 |
@@ -27,7 +27,7 @@
 | commercial-dd-agent | agents/commercial-dd-agent.md | medium | claude-sonnet-5-6 | 2026-12-17 |
 | compliance-officer | agents/compliance-officer.md | high | claude-opus-5-6 | 2026-12-17 |
 | contract-gate-engineer | agents/contract-gate-engineer.md | medium | claude-sonnet-5-6 | 2026-11-18 |
-| customer-retention-agent | agents/customer-retention-agent.md | medium | claude-sonnet-5-6 | 2026-12-17 |
+| customer-retention-agent | agents/customer-retention-agent.md | medium | claude-sonnet-5-6 | 2026-12-24 |
 | data-architect | agents/data-architect.md | high | claude-opus-5-6 | 2026-12-17 |
 | dba | agents/dba.md | medium | claude-sonnet-5-6 | 2026-12-17 |
 | design-system-agent | agents/design-system-agent.md | medium | claude-sonnet-5-6 | 2026-12-17 |

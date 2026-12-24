@@ -21,19 +21,10 @@
 import type { Database } from "bun:sqlite";
 import { ulid } from "./ulid.ts";
 
-export type ApprovalDecision =
-  | "approved"
-  | "rejected"
-  | "conditional"
-  | "withdrawn_pending_resubmission";
+export type ApprovalDecision = "approved" | "rejected" | "conditional" | "withdrawn_pending_resubmission";
 
 export type ApprovalStatus =
-  | "not_ready"
-  | "pending"
-  | "approved"
-  | "rejected"
-  | "conditional"
-  | "withdrawn_pending_resubmission";
+  "not_ready" | "pending" | "approved" | "rejected" | "conditional" | "withdrawn_pending_resubmission";
 
 /** Entity decisions that satisfy the ADR-0028 group-entry precondition. */
 const ENTITY_ENTRY_SATISFYING: readonly ApprovalDecision[] = ["approved", "conditional"] as const;
@@ -83,9 +74,9 @@ export interface EnsureChainOptions {
  * enterGroupReview() flips the group step based on the entity decision.
  */
 export function ensureApprovalChain(db: Database, options: EnsureChainOptions): void {
-  const existing = db
-    .query("SELECT level FROM approval_chain WHERE project_id = ?")
-    .all(options.projectId) as { level: "entity" | "group" }[];
+  const existing = db.query("SELECT level FROM approval_chain WHERE project_id = ?").all(options.projectId) as {
+    level: "entity" | "group";
+  }[];
   const have = new Set(existing.map((r) => r.level));
 
   if (!have.has("entity")) {
@@ -129,9 +120,17 @@ export function ensureApprovalChain(db: Database, options: EnsureChainOptions): 
  * ADR-0186 D6: note the maker of the latest IC decision on the chain row of that gate (the row is created
  * on demand). The checker's decision is a separate act (recordDecision).
  */
-export function noteChainMaker(db: Database, opts: { projectId: string; gate: "entity_ic" | "group_ic"; recordedBy: string; now: string }): void {
+export function noteChainMaker(
+  db: Database,
+  opts: { projectId: string; gate: "entity_ic" | "group_ic"; recordedBy: string; now: string },
+): void {
   ensureApprovalChain(db, { projectId: opts.projectId, recordedBy: opts.recordedBy, now: opts.now });
-  db.run("UPDATE approval_chain SET recorded_by = ?, updated_at = ? WHERE project_id = ? AND gate = ?", [opts.recordedBy, opts.now, opts.projectId, opts.gate]);
+  db.run("UPDATE approval_chain SET recorded_by = ?, updated_at = ? WHERE project_id = ? AND gate = ?", [
+    opts.recordedBy,
+    opts.now,
+    opts.projectId,
+    opts.gate,
+  ]);
 }
 
 export interface RecordDecisionOptions {
@@ -219,18 +218,16 @@ export interface EnterGroupReviewResult {
 export function enterGroupReview(db: Database, options: EnterGroupReviewOptions): EnterGroupReviewResult {
   const group = getChainRow(db, options.projectId, "group");
   if (!group) {
-    throw new Error(
-      `No group approval_chain row for project ${options.projectId} — call ensureApprovalChain() first.`,
-    );
+    throw new Error(`No group approval_chain row for project ${options.projectId} — call ensureApprovalChain() first.`);
   }
   const entity = getChainRow(db, options.projectId, "entity");
   const entityDecision = entity?.decision ?? null;
 
   if (entityDecision !== null && ENTITY_ENTRY_SATISFYING.includes(entityDecision)) {
-    db.run(
-      "UPDATE approval_chain SET status = 'pending', blocked_reason = NULL, updated_at = ? WHERE id = ?",
-      [options.now, group.id],
-    );
+    db.run("UPDATE approval_chain SET status = 'pending', blocked_reason = NULL, updated_at = ? WHERE id = ?", [
+      options.now,
+      group.id,
+    ]);
     return { entered: true, status: "pending", blockedReason: null };
   }
 
@@ -240,10 +237,11 @@ export function enterGroupReview(db: Database, options: EnterGroupReviewOptions)
       : entityDecision === "withdrawn_pending_resubmission"
         ? "Entity IC decision is withdrawn_pending_resubmission — withdrawal is not approval; the project must be re-decided at entity level before group entry (FR-GOV-06, pilot 003 F-2)."
         : `Entity IC decision is '${entityDecision}' — group-level entry is blocked (ADR-0028).`;
-  db.run(
-    "UPDATE approval_chain SET status = 'not_ready', blocked_reason = ?, updated_at = ? WHERE id = ?",
-    [reason, options.now, group.id],
-  );
+  db.run("UPDATE approval_chain SET status = 'not_ready', blocked_reason = ?, updated_at = ? WHERE id = ?", [
+    reason,
+    options.now,
+    group.id,
+  ]);
   return { entered: false, status: "not_ready", blockedReason: reason };
 }
 
