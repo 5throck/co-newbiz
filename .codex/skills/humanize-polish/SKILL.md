@@ -9,8 +9,8 @@ description: >
   Use when: a Korean-language document, report, summary, or Korean-counterpart
   manual or wiki page is about to be delivered, or the user asks to polish or
   humanize Korean text.
-version: 1.1.0
-last_reviewed: 2026-11-21
+version: 1.1.1
+last_reviewed: 2026-12-24
 status: active
 scope: co-newbiz
 owner: docs-writer
@@ -30,7 +30,7 @@ metadata:
 
 # Skill: humanize-polish
 
-## Overview
+## Context
 
 This skill runs the Humanize polishing flow on a Korean-language deliverable before it is output. Design of record: [`docs/designs/2026-11-21-humanize-server-migration-design.md`](../../docs/designs/2026-11-21-humanize-server-migration-design.md) (spec `humanize-server-migration`; it supersedes the pipeline mechanics of the [2026-11-18 integration design](../../docs/designs/2026-11-18-humanize-polish-integration-design.md), whose eligibility, segmentation and anchor rulings carry over). The design owns the mechanics (eligibility rules, segmentation, gates, exit codes). This skill owns the trigger, the dispatch instruction, and the review-note wording.
 
@@ -64,7 +64,7 @@ Skip polishing (do not run `prepare`) for any of the following. `classify` enfor
 - Files whose frontmatter carries `humanize: skip`, or a `lang_reason` other than `source-material` (`legal`, `proper-noun`, or unknown values are excluded; `source-material` is the normal value for Korean manuals and wiki pages and stays eligible).
 - Any request where the kind is undeclared. Eligibility is default-deny.
 
-## Procedure
+## Execution Steps
 
 Run the commands from the project root. PM orchestrates; the skill never dispatches an agent on its own.
 
@@ -122,7 +122,7 @@ Exit codes:
 
 The output path (the `out/` directory by default) holds `proposal.md`, `report.md`, `report.json`, and `original.md`.
 
-## What the User Sees
+## Output Format
 
 Show `proposal.md` together with `report.md`. The note splits into three sections, as in the project review model:
 
@@ -189,7 +189,7 @@ bun scripts/humanize/humanize-adapter.ts finalize --run /tmp/co-newbiz-humanize/
 
 Present `proposal.md` and `report.md` from the printed output path.
 
-## Related
+## Related Skills
 
 - Design of record: [`docs/designs/2026-11-21-humanize-server-migration-design.md`](../../docs/designs/2026-11-21-humanize-server-migration-design.md)
 - Predecessor design (eligibility/segmentation/anchor rulings): [`docs/designs/2026-11-18-humanize-polish-integration-design.md`](../../docs/designs/2026-11-18-humanize-polish-integration-design.md)

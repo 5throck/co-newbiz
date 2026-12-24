@@ -5,8 +5,9 @@ owner: market-intelligence-agent
 lifecycle:
   phase: production
 status: active
-version: "1.2.0"
-last_reviewed: 2026-12-18
+version: "1.2.1"
+last_reviewed: 2026-12-24
+prerequisites: none
 description: >
   Implements the market-research and data-source-acquisition activities (S1): sourcing, freshness checking and provenance recording of the market series that feed proxy-chain and market-sizing work, including the default standard evidence-acquisition workflow (ADR-0235) — bounded same-edition publisher-series discovery, observation/conflict/coverage review, supporting-source candidates and external-forecast comparability. Does not estimate demand (systematic-market-sizing) or calibrate chains (proxy-industry-chain).
   Use when: "market data", "data pipeline", "data freshness", "series provenance", "evidence acquisition", "publisher evidence", "supporting source", "market analysis evidence".
@@ -24,11 +25,27 @@ metadata:
 
 # market-data-pipeline
 
+## Context
+
 Owned by `market-intelligence-agent`. Referenced from: `market-research` and `data-source-acquisition` activities in `process/flow.spec.yaml` (S1).
 
 The owning procedure is authoritative for what happens and when; this skill carries only how to do the work and never restates procedure steps.
 
-## Artifact
+## When to Use
+
+- This skill implements the market-research and data-source-acquisition activities (S1): sourcing, freshness checking and provenance recording of the market series that feed proxy-chain and market-sizing work, including the default standard evidence-acquisition workflow (ADR-0235) — bounded same-edition publisher-series discovery, observation/conflict/coverage review, supporting-source candidates and external-forecast comparability.
+- Trigger phrases: "market data", "data pipeline", "data freshness", "series provenance", "evidence acquisition", "publisher evidence", "supporting source", "market analysis evidence".
+- Does not estimate demand (systematic-market-sizing) or calibrate chains (proxy-industry-chain).
+
+## Execution Steps
+
+1. Open the activities named in Context; the owning procedure is authoritative.
+2. Acquire evidence by "Default evidence acquisition (ADR-0235)" (E1–E3), following "Search, citation verification and user-assisted acquisition (ADR-0223 / ADR-0225)".
+3. Take the draft through "Reviews, tiers and evidence-preserving rerun".
+4. Hand the evidence on as described in "Evidence handoff to S1 sizing".
+5. Apply Boundaries.
+
+## Output Format
 
 market data pull log: series, source, as-of date, freshness status and gaps flagged UNKNOWN; for the default S1 acquisition path, the saved publisher evidence run, source ledger, coverage/conflict record, supporting-source candidates and external-forecast comparability record.
 
@@ -94,3 +111,8 @@ MarketsandMarkets TC8139, global: USD 27.39 billion 2026 baseline, USD 58.94 bil
 - Output is a proposal; only a person records a decision, gate verdict or waiver. Discovery/drafting never changes an existing analysis version or the active reference.
 - State explicitly what could not be verified; silence is never read as approval.
 - No LLM recollection as a numeric primary, no cross-publisher averaging, no silent conflict choice, no inferred values for unreadable cells, no global/domestic mixing, no automatic approval or publication.
+
+## Related Skills
+
+- `systematic-market-sizing` — estimates demand; receives the evidence handoff
+- `proxy-industry-chain` — calibrates chains

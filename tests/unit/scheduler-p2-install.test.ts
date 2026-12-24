@@ -20,6 +20,9 @@ const SCRIPT = join(REPO_ROOT, "scripts", "co-newbiz", "scheduler-install.ts");
 const OPS = join(REPO_ROOT, "ops", "scheduler");
 
 const inst = await import("../../scripts/co-newbiz/scheduler-install.ts");
+// Container name of this checkout: co-newbiz-web here, derived from the folder name in a scaffolded project.
+const { webContainerName } = await import("../../scripts/co-newbiz/lib/deployment-identity.ts");
+const CONTAINER = webContainerName(REPO_ROOT);
 
 // Fixed label prefix: without it the installer adopts the prefix of the LaunchAgents installed on this host.
 const PREVIOUS_PREFIX = process.env.CO_NEWBIZ_LABEL_PREFIX;
@@ -56,6 +59,7 @@ const normalizePaths = (s: string) => {
     [process.execPath, "<BUN>"],
     [REPO_ROOT, "<REPO_ROOT>"],
     [homedir(), "<HOME>"],
+    [CONTAINER, "co-newbiz-web"],
   ];
   return tokens.reduce((acc, [token, replacement]) => (token ? acc.replaceAll(token, replacement) : acc), s);
 };
@@ -110,7 +114,7 @@ describe("launchd rendering (both envs)", () => {
         expect(plistProd).toContain(`<string>${DOCKER_BIN}</string>`);
         expect(DOCKER_BIN.startsWith("/")).toBe(true);
         expect(plistProd).toContain("<string>exec</string>");
-        expect(plistProd).toContain("<string>co-newbiz-web</string>");
+        expect(plistProd).toContain(`<string>${CONTAINER}</string>`);
         expect(plistProd).not.toContain("WorkingDirectory");
       }
       expect(inst.launchdLabel("dev")).toBe("com.example.co-newbiz.dev.tick");
@@ -129,7 +133,7 @@ describe("launchd rendering (both envs)", () => {
         "exec",
         "-e",
         "CO_NEWBIZ_SCHEDULER_ENV=prod",
-        "co-newbiz-web",
+        CONTAINER,
         "bun",
         "/repo/scripts/co-newbiz/schedule-tick.ts",
       ]);
@@ -217,7 +221,7 @@ describe("templates", () => {
     expect(dev).toContain(`WorkingDirectory=${REPO_ROOT}`);
     const prod = inst.renderSystemdService("prod");
     expect(prod).toContain(
-      "ExecStart=docker exec -e CO_NEWBIZ_SCHEDULER_ENV=prod co-newbiz-web bun /repo/scripts/co-newbiz/schedule-tick.ts",
+      `ExecStart=docker exec -e CO_NEWBIZ_SCHEDULER_ENV=prod ${CONTAINER} bun /repo/scripts/co-newbiz/schedule-tick.ts`,
     );
     expect(prod).not.toContain("WorkingDirectory=");
     expect(dev).not.toMatch(/API_KEY|PASSWORD|SECRET|TOKEN/);
@@ -241,7 +245,7 @@ describe("templates", () => {
     // schtasks resolves the command through PATH, so a bare "docker" is correct here
     // (unlike launchd); the tick path is container-absolute, like the other docker-exec legs.
     expect(inst.renderSchtasksXml("prod")).toContain(
-      "<Arguments>exec -e CO_NEWBIZ_SCHEDULER_ENV=prod co-newbiz-web bun /repo/scripts/co-newbiz/schedule-tick.ts</Arguments>",
+      `<Arguments>exec -e CO_NEWBIZ_SCHEDULER_ENV=prod ${CONTAINER} bun /repo/scripts/co-newbiz/schedule-tick.ts</Arguments>`,
     );
   });
 });
@@ -263,7 +267,7 @@ describe("CLI behaviour (no side effects in print/dry-run mode)", () => {
     const out = p.stdout.toString();
     expect(out).toContain("com.example.co-newbiz.prod.tick");
     expect(out).toContain(`<string>${DOCKER_BIN}</string>`);
-    expect(out).toContain("<string>co-newbiz-web</string>");
+    expect(out).toContain(`<string>${CONTAINER}</string>`);
     expect(out).not.toContain("WorkingDirectory");
   });
 

@@ -9,6 +9,7 @@
 import { test, expect, describe } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { hasAdrHistory } from "../helpers/scaffold-conditions.ts";
 
 const ROOT = join(import.meta.dirname, "../..");
 const read = (rel: string) => readFileSync(join(ROOT, rel), "utf8");
@@ -470,6 +471,10 @@ describe("source structure", () => {
     expect(read("docs/architecture/api-spec.md")).toContain("amountUnit");
     expect(read("docs/architecture/openapi.yaml")).toContain("amountUnitConfirmed");
     expect(read("docs/architecture/ui-spec.md")).toContain("confirmUnitOnAmountEdit");
-    expect(read("docs/adr/0173-capability-cost-and-milestone-linkage.md")).toContain("OD-5 display unit changed");
+  });
+  // A scaffolded project carries no ADR history.
+  const ADR_0173 = "docs/adr/0173-capability-cost-and-milestone-linkage.md";
+  test.skipIf(!hasAdrHistory())("the ADR records the display unit change", () => {
+    expect(read(ADR_0173)).toContain("OD-5 display unit changed");
   });
 });

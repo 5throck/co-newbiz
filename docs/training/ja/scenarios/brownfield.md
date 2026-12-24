@@ -118,7 +118,7 @@ review_status: reviewed
 
 - **既存ウィキページ(利用マニュアル目標、現在韓国語のみ):** ステージ表が S1–S4、S6–S12、ブラウンフィールド・共通ページの既存韓国語ウィキページにリンクし、用語集・ホームの入口は [`docs/wiki/ko/Home.md`](../../../wiki/ko/Home.md) です。トレーニング専用ウィキページ、トークンリンク、`/wiki/training/<locale>/...` 投影はまだ実装されておらず、管理ページは `docs/training/` をリポジトリ文書のテキストとして案内します。
 - **キャプチャ参照:** ステージ表のキャプチャ ID(`s1-01..04`、`s4-01..03`、`s6-01..03`、`s7-01..03`、`s8-bf-01`、`s9-bf-01`、`s10-bf-01..02`、`s11-bf-01`、`s12-bf-01`、`bf-customer-coc`、`bf-comp-parity`、`bf-interviews`、`risk-heatmap`、`backtest`、`timeline`、`portfolio` および関連する `common-*`・`reports`・`share`・`agent-runs`・`charter` 目標)は設計のマニュアル対応に由来します。シナリオ・ロケール引数のキャプチャパイプライン(`capture-training.ts`)とトレーニングマニフェスト解決が実装され、トレーニングキャプチャマニフェストは `training/captures/` にあり、既存の `docs/wiki/ko/capture-manifest.json` も引き続き対応します。
-- **関連トレーニング文書:** [setup.md](../setup.md)、[guidelines.md](../guidelines.md)、[グリーンフィールドシナリオ](greenfield.md)、[トレーニング索引](../../README.md) / [ロケール索引](../README.md)、[ランブック](../../../runbooks/training-environment.md)、[設計](../../../designs/2026-12-19-training-demo-scenarios-design.md)、[ADR-0238](../../../adr/0238-training-demo-scenarios-and-training-profile.md)、[管理者マニュアル](../../../manuals/admin-manual.md)、[トレーニングインスタンスマニュアル](../../../manuals/training-instance-manual_ja.md)。
+- **関連トレーニング文書:** [setup.md](../setup.md)、[guidelines.md](../guidelines.md)、[グリーンフィールドシナリオ](greenfield.md)、[トレーニング索引](../../README.md) / [ロケール索引](../README.md)、[ランブック](../../../runbooks/training-environment.md)、設計、ADR-0238、[管理者マニュアル](../../../manuals/admin-manual.md)、[トレーニングインスタンスマニュアル](../../../manuals/training-instance-manual_ja.md)。
 
 ## 7. トラック固有の制限
 

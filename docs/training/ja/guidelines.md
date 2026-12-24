@@ -164,5 +164,5 @@ review_status: reviewed
 - [トレーニング設定ガイド](setup.md)
 - [ブラウンフィールドシナリオ](scenarios/brownfield.md) · [グリーンフィールドシナリオ](scenarios/greenfield.md)
 - [トレーニング索引](../README.md) · [ロケール索引](README.md)
-- [設計](../../designs/2026-12-19-training-demo-scenarios-design.md) · [ADR-0238](../../adr/0238-training-demo-scenarios-and-training-profile.md)
+- 設計 · ADR-0238
 - 既存ウィキの入口(韓国語): [`docs/wiki/ko/Home.md`](../../wiki/ko/Home.md)

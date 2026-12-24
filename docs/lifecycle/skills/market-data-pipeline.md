@@ -17,6 +17,7 @@ Implements the market-research activity (S1): sourcing, freshness checking and p
 |------|------|----|--------|----------|
 | unrecorded | - | experimental | Initial record derived from SKILL.md frontmatter | market-intelligence-agent |
 | 2026-12-16 | experimental | production | Promoted to active: skill-existence bar met (distinct trigger, owner, non-trivial artifact); PM-approved recommendation | PM |
+| 2026-12-24 | production | production | v1.2.1: restructured into the required skill sections and frontmatter fields; method unchanged | pending PR review |
 
 ## Acceptance Criteria
 

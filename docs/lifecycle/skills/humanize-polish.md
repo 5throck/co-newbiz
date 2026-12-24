@@ -9,6 +9,7 @@
 | Date | From | To | Reason | Approver |
 |------|------|-----|---------|----------|
 | 2026-11-18 | (new) | production | Skill created per spec humanize-polish (design 2026-11-18-humanize-polish-integration-design.md); distinct trigger (Korean deliverable before output), owner docs-writer, non-trivial artifact (polish note and proposal) | pm |
+| 2026-12-24 | production | production | v1.1.1: restructured into the required skill sections and frontmatter fields; method unchanged | pending PR review |
 
 ## Acceptance Criteria
 
@@ -22,5 +23,5 @@
 ## Metadata
 
 - **Current Phase**: production
-- **Version**: 1.0.1
+- **Version**: 1.1.1
 - **Owner**: docs-writer

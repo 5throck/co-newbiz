@@ -25,7 +25,7 @@ counterpart: gate-pass-record-template_ko.md
   four visible at the gate.
 -->
 
-# [Project Name] — Gate Pass Record
+# [Deal Name] — Gate Pass Record
 
 **Run ID**: [run_id] · **Procedure**: [procedure_key] v[procedure.version] · **Gate**: [gate] · **As of**: [as_of] · **Policy version**: [project_policy_pin]
 

@@ -14,8 +14,8 @@ description: >
   Use when: "investment vehicle structure", "SPV structuring", "direct
   investment vs SPV", "holding company routing", "deal structure hypothesis
   vehicle axis".
-version: 1.3.0
-last_reviewed: 2026-08-23
+version: 1.3.1
+last_reviewed: 2026-12-24
 status: active
 owner: brownfield-agent
 prerequisites: none
@@ -54,8 +54,6 @@ relates_to:
   - skill: partner-due-diligence
     type: composes_with
   - skill: certification-transferability
-    type: composes_with
-  - skill: k-law
     type: composes_with
   - skill: legal-due-diligence
     type: composes_with
@@ -128,3 +126,4 @@ questions, not just an acquisition.
 - `jv-structuring` — partnership governance where a JV vehicle is one of the options under review
 - `debt-and-contingent-liability-simulation` — the covenant-breach stress test for each financing option
 - `legal-risk-register` — where a liability-isolation weakness gets tracked
+- `k-law` — Korean statute research; composes with this skill where Korea is the target country

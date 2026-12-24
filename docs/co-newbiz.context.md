@@ -60,6 +60,20 @@ The live skills are the `skills/*/SKILL.md` directories, each registered in `ski
 
 Full registry with per-skill status/owner/version: `skills/SKILLS.md`.
 
+<!-- VARIANT-INJECT: guidelines [REQUIRED] -->
+## New Business Review Guidelines
+
+### Core Principles
+
+| Principle | Description |
+|-----------|-------------|
+| **Human decisions** | AI output is a proposal; only a person records a decision, gate verdict or waiver |
+| **Three-stage review** | AI 1st, then AI 2nd from a different domain than the author, then human final |
+| **Visible gaps** | State what could not be verified; silence is never read as approval |
+| **Sourced figures** | Missing figures are recorded as missing, never invented; sources are not silently mixed or averaged |
+
+The rules behind these principles are in Domain Configuration below. Working guidelines are in `docs/guidelines/`, each with `_ko` and `_ja` counterparts: `evidence-file-policy.md`, `expert-interview-conduct.md`, `number-format.md` and `proxy-chain-hop-classification.md`.
+
 ## Domain Configuration
 
 - **RAG signal system** (`docs/governance/rag-framework.md`): six dimensions (financial, market, data confidence, regulatory/permit, technical/execution, risk) plus overall, rule-based (not weighted-average) — a Kill Criteria trigger or any assessed Red dimension forces overall Red immediately; an incomplete assessment (fewer than six dimensions genuinely assessed, none Red) yields no overall grade rather than defaulting to a color (see `docs/pilots/pilot-001-system-rerun.md`).

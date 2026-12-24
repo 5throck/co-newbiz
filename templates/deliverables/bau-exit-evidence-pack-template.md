@@ -30,7 +30,7 @@ counterpart: bau-exit-evidence-pack-template_ko.md
    escalation / >=15% steering intervention / >=20% failure classification.
 -->
 
-# [Project Name] — BAU-Exit Evidence Pack
+# [Deal Name] — BAU-Exit Evidence Pack
 
 **Run ID**: [run_id] · **Project**: [project_id] · **Review point**: [as_of] · **IMO**: [integration management office] · **Policy version**: [project_policy_pin]
 

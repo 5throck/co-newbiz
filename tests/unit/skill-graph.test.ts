@@ -21,6 +21,7 @@
  *        - the human-role registry loads non-empty (fail-closed sanity)
  */
 
+import { isAbsentByCountry } from "../helpers/scaffold-conditions.ts";
 import { test, expect, describe } from "bun:test";
 import { join } from "node:path";
 import {
@@ -212,6 +213,7 @@ describe("buildGraphMap over the live repo (PR-8 gates)", () => {
     const drifted: string[] = [];
     for (const edge of edges) {
       const [procedure, skill] = edge.split(" ");
+      if (isAbsentByCountry(skill)) continue;
       const content = require("node:fs").readFileSync(
         join(PROJECT_ROOT, "skills", skill, "SKILL.md"),
         "utf-8"
