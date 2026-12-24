@@ -45,7 +45,7 @@ describe("checkAiAgentAuthority (pure, ADR-0186 decision 6)", () => {
       "p @ KR",
       { id: 5, agent_key: "process-governance-manager", decision_authority: "human" },
       roles,
-      exists
+      exists,
     );
     expect(err).toContain("step 5");
     expect(err).toContain("process-governance-manager");
@@ -55,12 +55,19 @@ describe("checkAiAgentAuthority (pure, ADR-0186 decision 6)", () => {
 
   test("human-role key + decision_authority: human ⇒ passes", () => {
     expect(
-      checkAiAgentAuthority("p @ KR", { id: 5, agent_key: "group-ic-reviewer", decision_authority: "human" }, roles, exists)
+      checkAiAgentAuthority(
+        "p @ KR",
+        { id: 5, agent_key: "group-ic-reviewer", decision_authority: "human" },
+        roles,
+        exists,
+      ),
     ).toBeNull();
   });
 
   test("AI agent key without decision_authority ⇒ passes", () => {
-    expect(checkAiAgentAuthority("p @ KR", { id: 5, agent_key: "process-governance-manager" }, roles, exists)).toBeNull();
+    expect(
+      checkAiAgentAuthority("p @ KR", { id: 5, agent_key: "process-governance-manager" }, roles, exists),
+    ).toBeNull();
   });
 });
 
@@ -78,7 +85,7 @@ describe("checkSkillMetadata (pure)", () => {
         requires_tools: ["DART OpenAPI"],
       },
       knownProcedures,
-      knownSkills
+      knownSkills,
     );
     expect(errors).toEqual([]);
   });
@@ -92,7 +99,7 @@ describe("checkSkillMetadata (pure)", () => {
       "some-skill",
       { procedure_keys: ["brownfield-dd", "no-such-procedure"] },
       knownProcedures,
-      knownSkills
+      knownSkills,
     );
     expect(errors).toHaveLength(1);
     expect(errors[0]).toContain("procedure_keys entry 'no-such-procedure'");
@@ -100,45 +107,25 @@ describe("checkSkillMetadata (pure)", () => {
   });
 
   test("unknown requires_skills entry ⇒ error", () => {
-    const errors = checkSkillMetadata(
-      "some-skill",
-      { requires_skills: ["ghost-skill"] },
-      knownProcedures,
-      knownSkills
-    );
+    const errors = checkSkillMetadata("some-skill", { requires_skills: ["ghost-skill"] }, knownProcedures, knownSkills);
     expect(errors).toHaveLength(1);
     expect(errors[0]).toContain("metadata.requires_skills entry 'ghost-skill'");
   });
 
   test("unknown related_skills entry ⇒ error", () => {
-    const errors = checkSkillMetadata(
-      "some-skill",
-      { related_skills: ["ghost-skill"] },
-      knownProcedures,
-      knownSkills
-    );
+    const errors = checkSkillMetadata("some-skill", { related_skills: ["ghost-skill"] }, knownProcedures, knownSkills);
     expect(errors).toHaveLength(1);
     expect(errors[0]).toContain("metadata.related_skills entry 'ghost-skill'");
   });
 
   test("malformed field (not a list) ⇒ one shape error, treated as empty", () => {
-    const errors = checkSkillMetadata(
-      "some-skill",
-      { procedure_keys: "brownfield-dd" },
-      knownProcedures,
-      knownSkills
-    );
+    const errors = checkSkillMetadata("some-skill", { procedure_keys: "brownfield-dd" }, knownProcedures, knownSkills);
     expect(errors).toHaveLength(1);
     expect(errors[0]).toContain("must be a list of non-empty strings");
   });
 
   test("empty-string entry in requires_tools ⇒ shape error", () => {
-    const errors = checkSkillMetadata(
-      "some-skill",
-      { requires_tools: [""] },
-      knownProcedures,
-      knownSkills
-    );
+    const errors = checkSkillMetadata("some-skill", { requires_tools: [""] }, knownProcedures, knownSkills);
     expect(errors).toHaveLength(1);
     expect(errors[0]).toContain("metadata.requires_tools");
   });
@@ -192,9 +179,16 @@ describe("buildGraphMap over the live repo (PR-8 gates)", () => {
 
   test("exactly six human-authority steps — the two IC decisions, the PMI BAU-exit certification, the venture-portfolio transition decision, the S8 target selection, and the greenfield execution-baseline confirmation (ADR-0053 / ADR-0052 §B/§E / ADR-0143 / ADR-0161)", () => {
     const marked = map.procedures.flatMap((p) =>
-      p.steps.filter((s) => s.decision_authority === "human").map((s) => `${p.procedure}#${s.id}`)
+      p.steps.filter((s) => s.decision_authority === "human").map((s) => `${p.procedure}#${s.id}`),
     );
-    expect(marked.sort()).toEqual(["brownfield-fs-comparative#2", "entity-ic-review#5", "greenfield-execution-baseline#6", "group-investment-review#5", "pmi-integration-execution#5", "portfolio-venture-monitoring#3"]);
+    expect(marked.sort()).toEqual([
+      "brownfield-fs-comparative#2",
+      "entity-ic-review#5",
+      "greenfield-execution-baseline#6",
+      "group-investment-review#5",
+      "pmi-integration-execution#5",
+      "portfolio-venture-monitoring#3",
+    ]);
   });
 
   test("bidirectional contract: every (procedure → skill) edge is in the skill's metadata.procedure_keys", () => {
@@ -214,10 +208,7 @@ describe("buildGraphMap over the live repo (PR-8 gates)", () => {
     for (const edge of edges) {
       const [procedure, skill] = edge.split(" ");
       if (isAbsentByCountry(skill)) continue;
-      const content = require("node:fs").readFileSync(
-        join(PROJECT_ROOT, "skills", skill, "SKILL.md"),
-        "utf-8"
-      );
+      const content = require("node:fs").readFileSync(join(PROJECT_ROOT, "skills", skill, "SKILL.md"), "utf-8");
       const fm = parseSkillFrontmatter(content);
       const meta = ((fm as Record<string, unknown> | null)?.metadata ?? {}) as Record<string, unknown>;
       const declared = Array.isArray(meta.procedure_keys) ? (meta.procedure_keys as string[]) : [];
