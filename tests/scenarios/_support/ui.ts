@@ -3,6 +3,7 @@
 import type { Locator, Page } from "./playwright.ts";
 import type { TestApp } from "./harness.ts";
 import { visit, type Session } from "./browser.ts";
+import { escapeRegExp } from "../../../app/web-next/lib/text-sanitize.ts";
 
 export type GateDecision = "go" | "hold" | "kill";
 
@@ -175,7 +176,7 @@ export async function closeProjectViaModal(
     .getByText("전제조건을 확인하는 중")
     .waitFor({ state: "detached", timeout: 20_000 })
     .catch(() => undefined);
-  await dialog.getByRole("radio", { name: new RegExp(type.replace(/[()]/g, "\\$&")) }).check();
+  await dialog.getByRole("radio", { name: new RegExp(escapeRegExp(type)) }).check();
   const [reasonBox, learningBox] = [dialog.locator("textarea").nth(0), dialog.locator("textarea").nth(1)];
   await reasonBox.fill(reason);
   if (opts.learning) await learningBox.fill(opts.learning);

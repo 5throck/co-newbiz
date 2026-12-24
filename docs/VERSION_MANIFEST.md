@@ -259,7 +259,7 @@
 | deploy-handbook.ts | 1.1.2 | scripts/handbook/deploy-handbook.ts | child_process, fs, path |
 | deploy-readme-patch.test.ts | 1.0.2 | scripts/tests/deploy-readme-patch.test.ts | bun:test, fs, os, path |
 | deploy-web.ts | 1.4.0 | scripts/deploy-web.ts | child_process, path |
-| design-lint.ts | 1.8.0 | scripts/co-newbiz/design-lint.ts | fs, path |
+| design-lint.ts | 1.8.1 | scripts/co-newbiz/design-lint.ts | fs, path |
 | design-lint.ts | 2.6.1 | scripts/design-lint.ts | fs, path |
 | detect-backport.ts | 1.0.1 | scripts/detect-backport.ts | child_process, crypto, fs, path |
 | deterministic.ts | 1.1.0 | scripts/eval/deterministic.ts | fs, path |
@@ -267,7 +267,7 @@
 | dispatch-parallel.ts | 1.1.2 | scripts/dispatch-parallel.ts | N/A |
 | dispatch-serial.ts | 1.2.0 | scripts/dispatch-serial.ts | fs, path, url |
 | dispatch.ts | 1.2.0 | scripts/dispatch.ts | fs, path |
-| driver-tree.ts | 1.0.0 | scripts/co-newbiz/driver-tree.ts | child_process, fs, path |
+| driver-tree.ts | 1.0.1 | scripts/co-newbiz/driver-tree.ts | child_process, fs, path |
 | ecos.ts | 1.0.0 | scripts/co-newbiz/jobs/collect/ecos.ts | N/A |
 | eligibility.test.ts | 1.0.0 | scripts/humanize/tests/eligibility.test.ts | bun:test, fs, path |
 | env-check.ts | 1.3.0 | scripts/co-newbiz/env-check.ts | fs, path |
@@ -276,8 +276,8 @@
 | external-deps.ts | 1.2.0 | scripts/external-deps.ts | child_process, fs, path |
 | extract-copycode.ts | 1.0.0 | scripts/handbook/extract-copycode.ts | fs, path |
 | fetch-source.ts | 1.3.1 | scripts/co-newbiz/jobs/collect/fetch-source.ts | bun:sqlite |
-| fin-analyze.ts | 1.0.0 | scripts/co-newbiz/fin-analyze.ts | child_process, fs, path |
-| fin-pipeline.ts | 1.0.0 | scripts/co-newbiz/fin-pipeline.ts | child_process, fs, path |
+| fin-analyze.ts | 1.0.1 | scripts/co-newbiz/fin-analyze.ts | child_process, fs, path |
+| fin-pipeline.ts | 1.0.1 | scripts/co-newbiz/fin-pipeline.ts | child_process, fs, path |
 | fin-project.ts | 1.0.1 | scripts/co-newbiz/fin-project.ts | N/A |
 | fix-construction-machinery-link.ts | 1.0.0 | scripts/co-newbiz/fix-construction-machinery-link.ts | N/A |
 | gate-integrity-shadow-report.ts | 1.1.0 | scripts/co-newbiz/gate-integrity-shadow-report.ts | bun:sqlite, fs, path |
@@ -309,7 +309,7 @@
 | humanize-adapter.ts | 2.0.0 | scripts/humanize/humanize-adapter.ts | child_process, crypto, fs, os, path |
 | humanize-contract.test.ts | 2.0.0 | scripts/humanize/tests/humanize-contract.test.ts | bun:test, fs, path, url |
 | hwp-extract.ts | 1.0.0 | scripts/co-newbiz/hwp-extract.ts | child_process, fs, path |
-| i18n-lint.ts | 1.3.1 | scripts/co-newbiz/i18n-lint.ts | fs, path |
+| i18n-lint.ts | 1.3.2 | scripts/co-newbiz/i18n-lint.ts | fs, path |
 | import-base-rates.ts | 1.1.0 | scripts/co-newbiz/import-base-rates.ts | fs, path |
 | import-benchmark-cases.ts | 1.0.0 | scripts/co-newbiz/import-benchmark-cases.ts | fs |
 | index.ts | 1.4.0 | scripts/co-newbiz/jobs/index.ts | N/A |
@@ -364,7 +364,7 @@
 | register-hydraulic-breaker-assumptions.ts | 1.0.0 | scripts/co-newbiz/register-hydraulic-breaker-assumptions.ts | N/A |
 | render-commands.ts | 1.1.0 | scripts/render-commands.ts | fs, path |
 | render-pdf-deck.ts | 1.0.2 | scripts/render-pdf-deck.ts | fs, path, url |
-| report.ts | 1.1.0 | scripts/co-newbiz/report.ts | child_process, fs, path |
+| report.ts | 1.1.1 | scripts/co-newbiz/report.ts | child_process, fs, path |
 | reset-ungrounded-s1.ts | 1.0.0 | scripts/co-newbiz/reset-ungrounded-s1.ts | bun:sqlite |
 | resolve-variants.ts | 1.0.3 | scripts/resolve-variants.ts | fs, js-yaml, path |
 | restore-capability-levels.ts | 1.0.1 | scripts/co-newbiz/restore-capability-levels.ts | bun:sqlite, fs |
@@ -395,7 +395,7 @@
 | setup-github-branch-protection.ts | 1.1.1 | scripts/setup-github-branch-protection.ts | bun, fs, os, path |
 | setup-python-env.ts | 1.0.0 | scripts/co-newbiz/setup-python-env.ts | child_process, crypto, fs, path |
 | shadow-compare.ts | 1.0.0 | scripts/co-newbiz/shadow-compare.ts | N/A |
-| simulate.ts | 1.0.0 | scripts/co-newbiz/simulate.ts | child_process, fs, path |
+| simulate.ts | 1.0.1 | scripts/co-newbiz/simulate.ts | child_process, fs, path |
 | skill-lifecycle-audit.ts | 1.16.0 | scripts/skill-lifecycle-audit.ts | fs, path, process |
 | skill-session-review.ts | 1.5.2 | scripts/skill-session-review.ts | bun, fs, path |
 | source-adapters.ts | 1.6.0 | scripts/co-newbiz/source-adapters.ts | bun:sqlite |

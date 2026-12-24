@@ -7,6 +7,7 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **[2026-12-25]**: refactor: replace ad-hoc tag stripping, regular-expression escaping and Windows argument quoting with small shared helpers, and compare host names instead of substrings in test mocks; same behaviour, except that a Windows argument ending in a backslash is now quoted correctly.
 - **[2026-12-25]**: chore: remove three replacements that changed nothing (one generator, two tests) and advance the version header of four files whose content changed.
 - **[2026-12-24]**: fix: harden input handling across API routes, committee text processing, industry analysis and source parsing — stricter request validation (a new `name_too_long` error for industry names over 200 characters), source reliability grades match listed domains only, and small text-processing corrections.
 - **[2026-12-24]**: Project context: added the Tech Stack, Development Workflow, File Organization Policy and Domain Rules sections, replaced three Korean-only phrases with English, and refreshed three skill lifecycle records.
