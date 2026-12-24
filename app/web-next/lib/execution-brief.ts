@@ -1,4 +1,4 @@
-// @version 1.0.0
+// @version 1.0.1
 /** Pure execution-brief markdown composer. Inputs come from a read-only DB snapshot; no writes. */
 
 export interface ExecutionBriefGate {

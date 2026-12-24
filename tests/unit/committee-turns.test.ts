@@ -1,4 +1,4 @@
-// @version 1.0.0
+// @version 1.0.1
 /**
  * Turn-based committee meeting engine, phase 2 (ADR-0204, design
  * 2026-11-20 §13 / §15). Covers the engine rules (speaker order, stop rules,
