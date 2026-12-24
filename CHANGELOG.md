@@ -7,6 +7,7 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **[2026-12-24]**: fix: harden input handling across API routes, committee text processing, industry analysis and source parsing — stricter request validation (a new `name_too_long` error for industry names over 200 characters), source reliability grades match listed domains only, and small text-processing corrections.
 - **[2026-12-24]**: Project context: added the Tech Stack, Development Workflow, File Organization Policy and Domain Rules sections, replaced three Korean-only phrases with English, and refreshed three skill lifecycle records.
 - **[2026-12-24]**: fix(template): make source content hold in a scaffolded project — 20 skills carry the required sections and frontmatter fields (structure only, patch versions); the context document has a guidelines injection zone; training documents no longer link ADRs or designs; six deliverable templates use `[Deal Name]`, which scaffolding does not replace; the Korea-scoped `k-law` relation moved from skill frontmatter to the body; tests that depend on ADR history, the compose override, the folder name or a target country adapt to their absence; the touched tests are Biome-formatted.
 - **[2026-12-24]**: docs(template): runbooks and `ui-spec.md` cite registry rows instead of missing `SKILL.md` paths; the context document drops a fixed skill count and lists the common platform agents; `agents/docs-writer.md` no longer extends a workspace-root body. Found by the first template export; no behavior change.
