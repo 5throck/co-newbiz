@@ -20,7 +20,7 @@ counterpart: ic-memo-template_ko.md
   by an assumption_key or dd_finding.
 -->
 
-# [Project Name] — Investment Committee Memo
+# [Deal Name] — Investment Committee Memo
 
 **Run ID**: [run_id] · **As of**: [as_of] · **Version**: [document.version] · **Policy version**: [project_policy_pin]
 

@@ -164,5 +164,5 @@ review_status: draft
 - [훈련 설정 안내](setup.md)
 - [브라운필드 시나리오](scenarios/brownfield.md) · [그린필드 시나리오](scenarios/greenfield.md)
 - [훈련 문서 색인](../README.md) · [로케일 색인](README.md)
-- [설계](../../designs/2026-12-19-training-demo-scenarios-design.md) · [ADR-0238](../../adr/0238-training-demo-scenarios-and-training-profile.md)
+- 설계 · ADR-0238
 - 기존 위키 진입점(한국어): [`docs/wiki/ko/Home.md`](../../wiki/ko/Home.md)

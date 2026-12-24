@@ -164,5 +164,5 @@ Use the checklist as an observation record per participant or cohort. A learner 
 - [Training setup guide](setup.md)
 - [Brown Field scenarios](scenarios/brownfield.md) · [Green Field scenarios](scenarios/greenfield.md)
 - [Training index](../README.md) · [Locale index](README.md)
-- [Design](../../designs/2026-12-19-training-demo-scenarios-design.md) · [ADR-0238](../../adr/0238-training-demo-scenarios-and-training-profile.md)
+- Design · ADR-0238
 - Existing wiki entry point (Korean): [`docs/wiki/ko/Home.md`](../../wiki/ko/Home.md)

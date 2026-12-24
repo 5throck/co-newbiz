@@ -15,7 +15,7 @@ description: >
   "financial metrics extraction", "corporate financial analysis".
 status: active
 owner: financial-analyst
-version: 1.0.1
+version: 1.0.2
 last_reviewed: 2026-12-24
 prerequisites:
   - k-dart
@@ -79,6 +79,11 @@ validated Python pipeline, never calculated directly by the agent.
 
 **Owner Agent**: `financial-analyst` (dispatched by PM, per §1-4 of the design)
 
+## When to Use
+
+- This skill comprehensive Korean financial statement analysis pipeline. Collects DART data, validates accounting integrity, normalizes to canonical financial model, extracts KPIs (profitability, growth, leverage, cash flow), builds a 5-level ROIC value driver tree, and generates a structured KPI/driver-tree report.
+- Trigger phrases: "financial statement analysis", "ROIC analysis", "value driver tree", "financial KPI", "profitability analysis", "cash flow analysis", "fundamental analysis", "DART analysis", "financial metrics extraction", "corporate financial analysis".
+
 ## Prerequisites
 
 - `k-dart` skill — for DART data collection (Phase ①)
@@ -132,7 +137,9 @@ a basis mismatch is the most common source of an apparent discrepancy, not a dat
 mismatch beyond ~1% as material and diagnose which stage produced it before treating the analysis
 as complete. Skip for non-domestic-listed entities.
 
-## Execution Protocol (for financial-analyst agent)
+## Execution Steps
+
+Protocol for the `financial-analyst` agent.
 
 1. Receive dispatch from PM with company/target name and year range
 2. Collect data via `k-dart` (or reuse existing `deliverables/<project>/dart/` data)
@@ -141,6 +148,10 @@ as complete. Skip for non-domestic-listed entities.
 5. Cross-validate against FnGuide for domestic listed targets; record match/mismatch
 6. Feed KPI/driver-tree outputs into the RAG financial dimension and `dd_finding.value_impact`
 7. Hand off to `valuation-agent` for the valuation bridge
+
+## Output Format
+
+A structured KPI/driver-tree report: the KPI groups and the 5-level ROIC value driver tree described under Pipeline Stages, with the validation pass rate, mapping coverage and, for domestic listed targets, the FnGuide match or mismatch.
 
 ## Error Handling
 

@@ -51,3 +51,12 @@ Seven skills whose names also exist in other variants declare a `newbiz-*` capab
 `catalog-parity: skip`. Two skill lifecycle records are brought in line with the template lifecycle check.
 Shipped text refers to pilot cases by number only and names no real companies. Functional data, lookup
 probes, applied migrations, industry profiles and evaluation fixtures stay unchanged. No behavior change.
+
+## Addendum (2026-12-24): stale content found by the first template export
+
+The first export of `templates/co-newbiz` found stale content that the template validators reject. The source fixes it, because the export does not rewrite content.
+
+- Runbooks and `ui-spec.md` cited `SKILL.md` paths of registry-only skills. They now cite the registry row.
+- `docs/co-newbiz.context.md` no longer states a skill count, and lists the common platform agents in a table.
+- `agents/docs-writer.md` no longer extends a body in the workspace root. Its own body is complete.
+- Not changed: the `owner_agent` of gate G8 in `process/stages.yaml` names a human role. The `post_close` slot spans several agents, so the owner is a decision for the process owner.

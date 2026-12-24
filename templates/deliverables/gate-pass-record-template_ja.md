@@ -24,7 +24,7 @@ counterpart: gate-pass-record-template.md
   これら四つのいずれかを可視化するために存在する。
 -->
 
-# [Project Name] — ゲート通過記録
+# [Deal Name] — ゲート通過記録
 
 **実行ID**: [run_id] · **手順**: [procedure_key] v[procedure.version] · **ゲート**: [gate] · **基準時点**: [as_of] · **ポリシーバージョン**: [project_policy_pin]
 

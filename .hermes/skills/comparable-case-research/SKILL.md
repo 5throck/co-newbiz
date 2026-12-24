@@ -6,8 +6,8 @@ scope: co-newbiz
 lifecycle:
   phase: production
 status: active
-version: "1.0.0"
-last_reviewed: 2026-12-17
+version: "1.0.1"
+last_reviewed: 2026-12-24
 description: >
   Researches location- and asset-keyed comparable cases and precedent transactions to establish base rates for a new-business or investment opportunity. Records units, dates, structuring constraints and outcomes; presents conflicting sources as ranges rather than silently choosing one; extracts why comparables failed or underperformed as candidate risks.
   Use when: "comparable case research", "comparative cases", "precedent research", "base rate research", "comparable transactions", "유사사례 조사", "선례 조사", "비교 사례".
@@ -49,6 +49,8 @@ relates_to:
 
 # comparable-case-research
 
+## Context
+
 Owned by `market-intelligence-agent`. Use this skill when a review needs a base rate or precedent for a specific site, asset class, market or transaction shape — before a growth, margin, cost, occupancy, utilization or delay assumption is treated as plausible.
 
 ## When to Use
@@ -86,3 +88,11 @@ Owned by `market-intelligence-agent`. Use this skill when a review needs a base 
 - Never fabricate a comparable, benchmark, yield or occupancy figure; a missing comparable is reported as missing.
 - Do not borrow findings from another engagement as evidence for this case (isolation rule).
 - Do not duplicate `competitive-intelligence`'s competitive-structure analysis or `financial-statement-analysis`'s accounting analysis; this skill supplies location/asset-keyed precedent and base-rate evidence.
+
+## Related Skills
+
+- `research-analysis` — composes with this skill
+- `competitive-intelligence` — competitive-structure analysis; not duplicated here
+- `company-intelligence` — composes with this skill
+- `financial-statement-analysis` — accounting analysis; not duplicated here
+- `stage-gate-governance` — composes with this skill

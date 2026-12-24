@@ -19,7 +19,7 @@ counterpart: ic-memo-template.md
   assumption_keyまたはdd_findingの裏付けがない数値を手入力しないでください。
 -->
 
-# [Project Name] — 投資委員会メモ
+# [Deal Name] — 投資委員会メモ
 
 **実行ID**: [run_id] · **基準日**: [as_of] · **バージョン**: [document.version] · **方針バージョン**: [project_policy_pin]
 

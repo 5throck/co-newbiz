@@ -3,7 +3,7 @@
  * container, image and port through docker-compose.override.yml; a checkout without it gets derived names.
  */
 import { afterAll, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import {
@@ -20,8 +20,11 @@ const TMP = mkdtempSync(join(tmpdir(), "My.Deal-Review-"));
 writeFileSync(join(TMP, "docker-compose.yml"), "services:\n  web:\n    restart: unless-stopped\n");
 afterAll(() => rmSync(TMP, { recursive: true, force: true }));
 
+// The override names the source repository's deployment and is not part of the variant template.
+const HAS_OVERRIDE = existsSync(join(ROOT, "docker-compose.override.yml"));
+
 describe("deployment identity", () => {
-  test("this repository resolves to the names production already uses, with no settings", () => {
+  test.skipIf(!HAS_OVERRIDE)("this repository resolves to the names production already uses, with no settings", () => {
     expect(webContainerName(ROOT, {})).toBe("co-newbiz-web");
     expect(webImage(ROOT, {})).toBe("ghcr.io/5throck/co-newbiz-web:latest");
     expect(webLocalImageRepo(ROOT, {})).toBe("co-newbiz-web");

@@ -10,8 +10,8 @@ description: >
   and valuation adjustments.
 
   Use when: "legal DD", "change-of-control clause scan", "IP title chain".
-version: 1.1.1
-last_reviewed: 2026-10-28
+version: 1.1.2
+last_reviewed: 2026-12-24
 status: active
 owner: legal-counsel
 prerequisites: none
@@ -28,8 +28,6 @@ metadata:
     - greenfield-dd
 relates_to:
   - skill: antitrust-screening
-    type: follows
-  - skill: k-law
     type: follows
   - skill: technical-due-diligence
     type: composes_with

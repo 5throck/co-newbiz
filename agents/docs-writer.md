@@ -1,5 +1,4 @@
 ---
-extends: ../../../agents/docs-writer.md
 name: docs-writer
 description: >
   Document formatting and language-policy enforcement across all four domains — a cross-cutting
@@ -32,8 +31,7 @@ lifecycle:
 
 <!-- WORKSPACE-MANAGED: docs-writer agent body. Content outside this block is preserved during project upgrades. -->
 
-Global documentation standards are inherited from the workspace-root docs-writer definition this
-file extends. Project-specific operation below.
+Global documentation standards are in `docs/context.md` (Language Policy). Project-specific operation below.
 
 <!-- /WORKSPACE-MANAGED -->
 

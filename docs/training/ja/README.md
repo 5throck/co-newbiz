@@ -66,8 +66,8 @@ review_status: reviewed
 
 ## 6. 関連記録
 
-- 設計: [トレーニング用デモシナリオ設計](../../designs/2026-12-19-training-demo-scenarios-design.md)
-- ADR: [ADR-0238 — トレーニング用デモシナリオとトレーニングプロファイル](../../adr/0238-training-demo-scenarios-and-training-profile.md)
+- 設計: トレーニング用デモシナリオ設計
+- ADR: ADR-0238 — トレーニング用デモシナリオとトレーニングプロファイル
 - ランブック: [トレーニング環境](../../runbooks/training-environment.md) · 韓国語版 `docs/runbooks/training-environment_ko.md`
 - マニュアル: [管理者マニュアル](../../manuals/admin-manual.md) · [運用マニュアル](../../manuals/operations-manual.md) · [トレーニングインスタンスマニュアル](../../manuals/training-instance-manual_ja.md)
 - 既存ウィキの入口(韓国語): [`docs/wiki/ko/Home.md`](../../wiki/ko/Home.md)

@@ -29,7 +29,7 @@ counterpart: bau-exit-evidence-pack-template.md
    エスカレーション / >=15% ステアリングによる介入 / >=20% 失敗と分類。
 -->
 
-# [Project Name] — BAU移行完了エビデンスパック
+# [Deal Name] — BAU移行完了エビデンスパック
 
 **実行ID**: [run_id] · **プロジェクト**: [project_id] · **レビュー時点**: [as_of] · **IMO**: [integration management office] · **ポリシーバージョン**: [project_policy_pin]
 

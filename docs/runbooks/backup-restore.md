@@ -59,5 +59,5 @@ Fixed by checkpoint-truncating the live connection's own WAL in place (`PRAGMA w
 
 - `db/migrations/0010_audit_log_created_at_index.sql` — the migration used for the rehearsal (a genuine, useful index, not a throwaway)
 - `tests/unit/backup-restore.test.ts` — the encoded regression tests for this behavior
-- `skills/deployment-and-release/SKILL.md`, `skills/database-operations/SKILL.md` — the operational disciplines this runbook implements
+- the `deployment-and-release` row in `skills/SKILLS.md`, the `database-operations` row in `skills/SKILLS.md` — the operational disciplines this runbook implements
 - **Initial training showcase slice implemented** — training scenario apply/remove/reset on the dedicated training profile now takes a pre-operation backup through `scripts/co-newbiz/backup.ts`, requires plan confirmation and password re-authentication, and removes rows through the ownership ledger; see [`docs/runbooks/training-environment.md`](training-environment.md) (ADR-0238, `docs/designs/2026-12-19-training-demo-scenarios-design.md`). Practice checkpoints, localized scenario content/Japanese runtime, wiki training projection and full training-profile job/integration suppression are pending. Multilingual schema migration/backfill follows the migration backup discipline (ADR-0014/ADR-0236, `docs/designs/2026-12-19-multilingual-coverage-design.md`).

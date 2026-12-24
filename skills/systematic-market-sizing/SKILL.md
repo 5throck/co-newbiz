@@ -22,7 +22,7 @@ description: >
   demand estimate", "market cross-validation against filings", "scenario
   bands for market size", "S1 evidence acquisition", "publisher series
   evidence", "evidence review".
-version: 1.9.1
+version: 1.9.2
 last_reviewed: 2026-12-24
 status: active
 owner: market-intelligence-agent
@@ -113,7 +113,14 @@ research document (`docs/research/<topic>-<year>-<descriptor>.md`) whose
 final tables are registered into the assumption registry — a sizing that
 never reaches the registry is not finished.
 
-## The Eight Steps (apply in order; document each in the research doc)
+## When to Use
+
+- This skill eight-step systematic market sizing and validation method, distilled from the hydraulic-breaker region×segment×scenario engagement (2026-08) and applied to every new market sizing task. Covers axis definition, anchor triangulation, region×segment allocation, scenario bands, bottom-up vs top-down consistency checking, first-party (company filing) cross-validation, a limitations register, and formal registration into the assumption registry. Since v1.7.0 it also covers the correction write path (inputs only, server re-derivation, gate before save, change record), the value-chain propagation of a correction (an item for a person, never a silent rewrite), CAGR legs (trend first, an accepted break only when the data earns it), and the size-weighted forward-demand growth rate. Since v1.9.0 it covers the S1 default evidence-acquisition workflow (ADR-0235): standard vs lightweight modes, evidence tiers, human evidence review and publication, evidence-preserving reruns, and the OT Security v20 evidence-depth path.
+- Trigger phrases: "market sizing", "TAM/SAM/SOM", "market matrix", "region×segment demand estimate", "market cross-validation against filings", "scenario bands for market size", "S1 evidence acquisition", "publisher series evidence", "evidence review".
+
+## Execution Steps
+
+The eight steps: apply in order and document each in the research doc.
 
 **Scope note (v1.9.0).** In the S1 web service, the default evidence-acquisition workflow above runs around these steps and ADR-0217 single-source pinning governs: one adopted primary source sets the anchor, region axis, segments, growth rates and external forecast; other estimates stay comparison/supporting evidence and are never averaged into the anchor. The multi-source triangulation and model-allocation instructions below describe the standalone research-document method and do not override the S1 web rules (use the sourced regional model with publisher observations for the standard evidence path).
 
@@ -499,7 +506,7 @@ run exists:
 - the registry is append-only: corrections land as new rows under the
   supersede discipline, never as edits
 
-## Output Contract
+## Output Format
 
 A sizing is complete when ALL of the following exist:
 1. `docs/research/<topic>-<year>-<descriptor>.md` with the eight steps
@@ -603,3 +610,9 @@ and the two branches are structurally different:
   never appear before the Brownfield Short List.
 - **Project is the shared execution unit** of both branches; only the path
   from Route Decision to Project differs.
+
+## Related Skills
+
+- `proxy-industry-chain` — prerequisite; this skill follows it
+- `scenario-planning` — composes with this skill
+- `evidence-ledger` — enabled by this skill

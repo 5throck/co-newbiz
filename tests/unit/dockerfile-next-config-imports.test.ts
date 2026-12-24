@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { hasAdrHistory } from "../helpers/scaffold-conditions.ts";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 
@@ -200,12 +201,15 @@ describe(".dockerignore database and docs family patterns", () => {
       "db/lib/repo-root.ts",
       "db/repositories/certification.repository.ts",
       "app/web-next/prisma/schema.prisma",
-      "docs/adr/0001-adopt-sqlite-as-the-database-engine.md",
       "docs/governance/governance-registry.generated.json",
       "docs/wiki/ko/images/admin-adr.png",
       "docs/wiki/en/images/admin-adr.png",
       "docs/wiki/ja/images/admin-adr.png",
     ];
+    // A scaffolded project carries no ADR history; the rule must still include the path.
+    const adr = "docs/adr/0001-adopt-sqlite-as-the-database-engine.md";
+    expect(isIncludedByDockerignore(adr, lines)).toBe(true);
+    if (hasAdrHistory()) expect(existsSync(join(ROOT, adr))).toBe(true);
     for (const p of included) {
       expect(existsSync(join(ROOT, p))).toBe(true);
       expect(isIncludedByDockerignore(p, lines)).toBe(true);

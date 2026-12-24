@@ -66,8 +66,8 @@ review_status: reviewed
 
 ## 6. Related records
 
-- Design: [Training demo scenarios design](../../designs/2026-12-19-training-demo-scenarios-design.md)
-- ADR: [ADR-0238 — Training demo scenarios and a training profile](../../adr/0238-training-demo-scenarios-and-training-profile.md)
+- Design: Training demo scenarios design
+- ADR: ADR-0238 — Training demo scenarios and a training profile
 - Runbook: [Training environment](../../runbooks/training-environment.md) · Korean counterpart `docs/runbooks/training-environment_ko.md`
 - Manuals: [Admin manual](../../manuals/admin-manual.md) · [Operations manual](../../manuals/operations-manual.md) · [Training instance manual](../../manuals/training-instance-manual.md)
 - Existing wiki entry point (Korean): [`docs/wiki/ko/Home.md`](../../wiki/ko/Home.md)

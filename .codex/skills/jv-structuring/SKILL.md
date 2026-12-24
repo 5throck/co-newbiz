@@ -12,8 +12,8 @@ description: >
   Use when: "JV structuring", "joint venture governance", "veto matters",
   "drag-along tag-along", "deadlock resolution", "technology contribution
   valuation".
-version: 1.2.0
-last_reviewed: 2026-08-23
+version: 1.2.1
+last_reviewed: 2026-12-24
 status: active
 owner: partnership-agent
 prerequisites:
@@ -44,8 +44,6 @@ relates_to:
   - skill: project-review
     type: composes_with
   - skill: certification-transferability
-    type: composes_with
-  - skill: k-law
     type: composes_with
   - skill: legal-due-diligence
     type: composes_with
@@ -98,3 +96,4 @@ a contributing party's self-reported technology value is not a neutral input.
 
 - `partner-due-diligence` — the candidate screening this structuring follows
 - `stage-gate-governance` — where a hard partner-dependency Kill Criteria interacts with JV terms
+- `k-law` — Korean statute research; composes with this skill where Korea is the target country

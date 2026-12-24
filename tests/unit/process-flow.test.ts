@@ -4,6 +4,7 @@
 // the completeness of the Gate definitions, and that docs/process-flow.md
 // is the up-to-date regeneration of the spec.
 import { testDataPath } from "../helpers/test-data-path.ts";
+import { isAbsentByCountry } from "../helpers/scaffold-conditions.ts";
 import { test, expect, describe, beforeAll, afterAll } from "bun:test";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -103,6 +104,7 @@ describe("process flow spec integrity (ADR-0074)", () => {
     for (const s of spec.stages) {
       for (const a of s.activities) {
         for (const sk of a.skills) {
+          if (isAbsentByCountry(sk)) continue;
           expect(existsSync(join(skillsDir, sk))).toBe(true);
         }
       }

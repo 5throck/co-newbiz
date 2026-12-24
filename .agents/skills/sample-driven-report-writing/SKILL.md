@@ -9,8 +9,9 @@ owner: process-governance-manager
 lifecycle:
   phase: production
 status: active
-version: "1.2.1"
+version: "1.2.2"
 last_reviewed: 2026-12-24
+prerequisites: none
 description: >
   Implements the ic-preparation activity (S11) report drafting: shaping an IC report from an approved sample structure so that sections, evidence references and the verified / could not verify / needs judgement split stay consistent. Does not author analysis content or build the deck (executive-presentation).
   Use when: "report writing", "sample report", "report drafting", "IC report structure", "feasibility report", "investment report", "사업성 보고서", "타당성 보고서".
@@ -28,11 +29,26 @@ metadata:
 
 # sample-driven-report-writing
 
+## Context
+
 Owned by `process-governance-manager`. Referenced from: ic-preparation activity in `process/flow.spec.yaml` (S11).
 
 The owning procedure is authoritative for what happens and when; this skill carries only how to do the work and never restates procedure steps.
 
-## Artifact
+## When to Use
+
+- This skill implements the ic-preparation activity (S11) report drafting: shaping an IC report from an approved sample structure so that sections, evidence references and the verified / could not verify / needs judgement split stay consistent.
+- Trigger phrases: "report writing", "sample report", "report drafting", "IC report structure", "feasibility report", "investment report", "사업성 보고서", "타당성 보고서".
+- Does not author analysis content or build the deck (executive-presentation).
+
+## Execution Steps
+
+1. Open the references named in Context. The owning procedure is authoritative for what happens and when; its steps are not restated here.
+2. Apply the rules in "Feasibility report structure and decision gates" below.
+3. Produce the result described in Output Format.
+4. Apply Boundaries: hand the result over as a proposal and state what could not be verified.
+
+## Output Format
 
 report draft following the sample structure, with each section citing its source artifact.
 
@@ -46,3 +62,7 @@ Pull every number from one exported model/result snapshot so the body, tables an
 
 - Output is a proposal; only a person records a decision, gate verdict or waiver.
 - State explicitly what could not be verified; silence is never read as approval.
+
+## Related Skills
+
+- `executive-presentation` — builds the deck; this skill does not

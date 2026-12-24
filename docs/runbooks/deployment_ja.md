@@ -398,4 +398,4 @@ grep -rE '16\.5\.1|19\.3\.1|19\.3\.0-canary' app/web-next/.next/static app/web-n
 
 - `docs/runbooks/backup-restore.md` — この手順書が依存するロールバックの仕組み
 - `docs/security/security-baseline.md` — この手順書が実行するデプロイ前ゲート
-- `skills/deployment-and-release/SKILL.md`、`skills/db-migration-governance/SKILL.md` — この手順書が実装する運用規律
+- `skills/SKILLS.md` の `deployment-and-release` 行、`skills/SKILLS.md` の `db-migration-governance` 行 — この手順書が実装する運用規律

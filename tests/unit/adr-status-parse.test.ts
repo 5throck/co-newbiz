@@ -3,6 +3,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { parseAdrStatus } from "../../app/web-next/lib/adr-status.ts";
+import { hasAdrHistory } from "../helpers/scaffold-conditions.ts";
 
 describe("parseAdrStatus", () => {
   test("bold format", () => {
@@ -16,8 +17,10 @@ describe("parseAdrStatus", () => {
   test("missing status returns null", () => {
     expect(parseAdrStatus("# ADR-3: x\n\nno header")).toBeNull();
   });
-  test("ADR-0188 file parses as Accepted", () => {
-    const raw = readFileSync("docs/adr/0188-standalone-simulation-engine-device-layer.md", "utf-8");
+  // A scaffolded project carries no ADR history.
+  const ADR_0188 = "docs/adr/0188-standalone-simulation-engine-device-layer.md";
+  test.skipIf(!hasAdrHistory())("ADR-0188 file parses as Accepted", () => {
+    const raw = readFileSync(ADR_0188, "utf-8");
     expect(parseAdrStatus(raw)).toBe("Accepted");
   });
 });

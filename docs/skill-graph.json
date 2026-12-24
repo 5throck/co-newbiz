@@ -1378,7 +1378,7 @@
       "name": "docs-writer",
       "scope": "root",
       "capability": "docs-writer",
-      "content_hash": "24a5758ff3bcbdf7",
+      "content_hash": "8e56277de57b2304",
       "version": "1.1.1",
       "mirrors": [
         "agents/docs-writer.md"
@@ -2644,8 +2644,8 @@
       "name": "assumption-audit",
       "scope": "root",
       "capability": "assumption-audit",
-      "content_hash": "74e92aa954366b86",
-      "version": "1.3.0",
+      "content_hash": "33642c65d10105c6",
+      "version": "1.3.1",
       "mirrors": [
         "skills/assumption-audit/SKILL.md",
         ".claude/skills/assumption-audit/SKILL.md",
@@ -2774,8 +2774,8 @@
       "name": "company-intelligence",
       "scope": "root",
       "capability": "newbiz-company-intelligence",
-      "content_hash": "c008b2fe9ed1fc17",
-      "version": "1.1.2",
+      "content_hash": "7623422c6357199d",
+      "version": "1.1.3",
       "mirrors": [
         "skills/company-intelligence/SKILL.md",
         ".claude/skills/company-intelligence/SKILL.md",
@@ -2792,8 +2792,8 @@
       "name": "comparable-case-research",
       "scope": "root",
       "capability": "comparable-case-research",
-      "content_hash": "8e9fd212ba8860ac",
-      "version": "1.0.0",
+      "content_hash": "acd6b807acdb2591",
+      "version": "1.0.1",
       "mirrors": [
         "skills/comparable-case-research/SKILL.md",
         ".claude/skills/comparable-case-research/SKILL.md",
@@ -2900,8 +2900,8 @@
       "name": "deal-execution-playbook",
       "scope": "root",
       "capability": "deal-execution-playbook",
-      "content_hash": "d843206fbaadb5c2",
-      "version": "1.2.1",
+      "content_hash": "8b38d82e32b0b636",
+      "version": "1.2.2",
       "mirrors": [
         "skills/deal-execution-playbook/SKILL.md",
         ".claude/skills/deal-execution-playbook/SKILL.md",
@@ -3066,8 +3066,8 @@
       "name": "financial-statement-analysis",
       "scope": "root",
       "capability": "newbiz-financial-statement-analysis",
-      "content_hash": "42f260b4edb38946",
-      "version": "1.0.1",
+      "content_hash": "1c909e9bdb0e9b51",
+      "version": "1.0.2",
       "mirrors": [
         "skills/financial-statement-analysis/SKILL.md",
         ".claude/skills/financial-statement-analysis/SKILL.md",
@@ -3120,8 +3120,8 @@
       "name": "forward-industry-research",
       "scope": "root",
       "capability": "forward-industry-research",
-      "content_hash": "b9b6cc94f9d0cce2",
-      "version": "1.2.0",
+      "content_hash": "8c28fada0c1685e0",
+      "version": "1.2.1",
       "mirrors": [
         "skills/forward-industry-research/SKILL.md",
         ".claude/skills/forward-industry-research/SKILL.md",
@@ -3178,8 +3178,8 @@
       "name": "group-level-review",
       "scope": "root",
       "capability": "group-level-review",
-      "content_hash": "d007c93b16dda808",
-      "version": "1.1.1",
+      "content_hash": "580cf6976ea85242",
+      "version": "1.1.2",
       "mirrors": [
         "skills/group-level-review/SKILL.md",
         ".claude/skills/group-level-review/SKILL.md",
@@ -3268,8 +3268,8 @@
       "name": "humanize-polish",
       "scope": "root",
       "capability": "humanize-polish",
-      "content_hash": "84aeb6288f0c4b76",
-      "version": "1.1.0",
+      "content_hash": "08a4565864154eea",
+      "version": "1.1.1",
       "mirrors": [
         "skills/humanize-polish/SKILL.md",
         ".claude/skills/humanize-polish/SKILL.md",
@@ -3434,8 +3434,8 @@
       "name": "investment-vehicle-structuring",
       "scope": "root",
       "capability": "investment-vehicle-structuring",
-      "content_hash": "da6e1e0fb2d8ebd8",
-      "version": "1.3.0",
+      "content_hash": "6955836171045a92",
+      "version": "1.3.1",
       "mirrors": [
         "skills/investment-vehicle-structuring/SKILL.md",
         ".claude/skills/investment-vehicle-structuring/SKILL.md",
@@ -3452,8 +3452,8 @@
       "name": "ip-fto-review",
       "scope": "root",
       "capability": "ip-fto-review",
-      "content_hash": "c2d19c229f7d3894",
-      "version": "1.0.1",
+      "content_hash": "2a95ed20049d5b2c",
+      "version": "1.0.2",
       "mirrors": [
         "skills/ip-fto-review/SKILL.md",
         ".claude/skills/ip-fto-review/SKILL.md",
@@ -3470,8 +3470,8 @@
       "name": "jv-structuring",
       "scope": "root",
       "capability": "jv-structuring",
-      "content_hash": "651a2d16f83e3f49",
-      "version": "1.2.0",
+      "content_hash": "47993c0c03d48689",
+      "version": "1.2.1",
       "mirrors": [
         "skills/jv-structuring/SKILL.md",
         ".claude/skills/jv-structuring/SKILL.md",
@@ -3596,8 +3596,8 @@
       "name": "legal-due-diligence",
       "scope": "root",
       "capability": "legal-due-diligence",
-      "content_hash": "71b566c1d74418fa",
-      "version": "1.1.1",
+      "content_hash": "0a5b8d247634dae7",
+      "version": "1.1.2",
       "mirrors": [
         "skills/legal-due-diligence/SKILL.md",
         ".claude/skills/legal-due-diligence/SKILL.md",
@@ -3614,8 +3614,8 @@
       "name": "legal-risk-register",
       "scope": "root",
       "capability": "legal-risk-register",
-      "content_hash": "0bfb2e5a4623423e",
-      "version": "1.1.1",
+      "content_hash": "98bd82590742ad77",
+      "version": "1.1.2",
       "mirrors": [
         "skills/legal-risk-register/SKILL.md",
         ".claude/skills/legal-risk-register/SKILL.md",
@@ -3650,8 +3650,8 @@
       "name": "market-data-pipeline",
       "scope": "root",
       "capability": "market-data-pipeline",
-      "content_hash": "f5d4101369ebf530",
-      "version": "1.2.0",
+      "content_hash": "dc6a7983b7852e93",
+      "version": "1.2.1",
       "mirrors": [
         "skills/market-data-pipeline/SKILL.md",
         ".claude/skills/market-data-pipeline/SKILL.md",
@@ -3758,8 +3758,8 @@
       "name": "partnership-health-scorecard",
       "scope": "root",
       "capability": "partnership-health-scorecard",
-      "content_hash": "bded91cc0f30dab8",
-      "version": "1.0.0",
+      "content_hash": "fa1190df5d60e340",
+      "version": "1.0.1",
       "mirrors": [
         "skills/partnership-health-scorecard/SKILL.md",
         ".claude/skills/partnership-health-scorecard/SKILL.md",
@@ -3866,8 +3866,8 @@
       "name": "policy-and-procedure-governance",
       "scope": "root",
       "capability": "policy-and-procedure-governance",
-      "content_hash": "46f8d542466de7e2",
-      "version": "1.1.1",
+      "content_hash": "b86b5594ae887a4c",
+      "version": "1.1.2",
       "mirrors": [
         "skills/policy-and-procedure-governance/SKILL.md",
         ".claude/skills/policy-and-procedure-governance/SKILL.md",
@@ -3992,8 +3992,8 @@
       "name": "regulatory-screening",
       "scope": "root",
       "capability": "regulatory-screening",
-      "content_hash": "f88e058f02075ddc",
-      "version": "1.1.2",
+      "content_hash": "a7207b73de7b8b1c",
+      "version": "1.1.3",
       "mirrors": [
         "skills/regulatory-screening/SKILL.md",
         ".claude/skills/regulatory-screening/SKILL.md",
@@ -4028,8 +4028,8 @@
       "name": "sample-driven-report-writing",
       "scope": "root",
       "capability": "newbiz-sample-driven-report-writing",
-      "content_hash": "61b432be2894b1d8",
-      "version": "1.2.1",
+      "content_hash": "a42b341205c5db65",
+      "version": "1.2.2",
       "mirrors": [
         "skills/sample-driven-report-writing/SKILL.md",
         ".claude/skills/sample-driven-report-writing/SKILL.md",
@@ -4266,8 +4266,8 @@
       "name": "systematic-market-sizing",
       "scope": "root",
       "capability": "systematic-market-sizing",
-      "content_hash": "b48b9f08ab408739",
-      "version": "1.9.1",
+      "content_hash": "6788b29997b78a84",
+      "version": "1.9.2",
       "mirrors": [
         "skills/systematic-market-sizing/SKILL.md",
         ".claude/skills/systematic-market-sizing/SKILL.md",
@@ -4302,8 +4302,8 @@
       "name": "target-costing-analysis",
       "scope": "root",
       "capability": "target-costing-analysis",
-      "content_hash": "d2e728e047fbee20",
-      "version": "1.1.1",
+      "content_hash": "a16a46c52c95a8c7",
+      "version": "1.1.2",
       "mirrors": [
         "skills/target-costing-analysis/SKILL.md",
         ".claude/skills/target-costing-analysis/SKILL.md",
@@ -4464,8 +4464,8 @@
       "name": "value-chain-driver-identification",
       "scope": "root",
       "capability": "value-chain-driver-identification",
-      "content_hash": "177646e11bfeb611",
-      "version": "1.1.1",
+      "content_hash": "c544225330849810",
+      "version": "1.1.2",
       "mirrors": [
         "skills/value-chain-driver-identification/SKILL.md",
         ".claude/skills/value-chain-driver-identification/SKILL.md",
@@ -4500,8 +4500,8 @@
       "name": "value-chain-stage-financials",
       "scope": "root",
       "capability": "value-chain-stage-financials",
-      "content_hash": "d23e5db25e581027",
-      "version": "1.1.1",
+      "content_hash": "b9434923d34de325",
+      "version": "1.1.2",
       "mirrors": [
         "skills/value-chain-stage-financials/SKILL.md",
         ".claude/skills/value-chain-stage-financials/SKILL.md",
@@ -4536,8 +4536,8 @@
       "name": "waiver-management",
       "scope": "root",
       "capability": "waiver-management",
-      "content_hash": "4ea3478c2c551414",
-      "version": "1.1.2",
+      "content_hash": "cc99e0292ea787e0",
+      "version": "1.1.3",
       "mirrors": [
         "skills/waiver-management/SKILL.md",
         ".claude/skills/waiver-management/SKILL.md",
@@ -8806,6 +8806,12 @@
       }
     },
     {
+      "type": "references",
+      "from": "skill:root/company-intelligence",
+      "to": "skill:root/historical-financial-analysis",
+      "source": "prose"
+    },
+    {
       "type": "used_by",
       "from": "skill:root/comparable-case-research",
       "to": "agent:root/market-intelligence-agent",
@@ -8833,6 +8839,12 @@
         "field": "relates_to",
         "index": 2
       }
+    },
+    {
+      "type": "references",
+      "from": "skill:root/comparable-case-research",
+      "to": "skill:root/company-intelligence",
+      "source": "prose"
     },
     {
       "type": "composes_with",
@@ -8885,6 +8897,12 @@
     {
       "type": "references",
       "from": "skill:root/comparable-case-research",
+      "to": "skill:root/research-analysis",
+      "source": "prose"
+    },
+    {
+      "type": "references",
+      "from": "skill:root/comparable-case-research",
       "to": "skill:root/scenario-planning",
       "source": "prose"
     },
@@ -8899,6 +8917,12 @@
         "field": "relates_to",
         "index": 4
       }
+    },
+    {
+      "type": "references",
+      "from": "skill:root/comparable-case-research",
+      "to": "skill:root/stage-gate-governance",
+      "source": "prose"
     },
     {
       "type": "used_by",
@@ -9649,6 +9673,18 @@
         "field": "required_skills",
         "index": 3
       }
+    },
+    {
+      "type": "references",
+      "from": "skill:root/deal-execution-playbook",
+      "to": "skill:root/jv-structuring",
+      "source": "prose"
+    },
+    {
+      "type": "references",
+      "from": "skill:root/deal-execution-playbook",
+      "to": "skill:root/partner-sourcing-strategy",
+      "source": "prose"
     },
     {
       "type": "used_by",
@@ -10479,6 +10515,12 @@
       }
     },
     {
+      "type": "references",
+      "from": "skill:root/forward-industry-research",
+      "to": "skill:root/systematic-market-sizing",
+      "source": "prose"
+    },
+    {
       "type": "used_by",
       "from": "skill:root/gateguard",
       "to": "agent:root/automation-engineer",
@@ -10646,6 +10688,18 @@
         "field": "required_skills",
         "index": 7
       }
+    },
+    {
+      "type": "references",
+      "from": "skill:root/group-level-review",
+      "to": "skill:root/intra-group-transaction-compliance",
+      "source": "prose"
+    },
+    {
+      "type": "references",
+      "from": "skill:root/group-level-review",
+      "to": "skill:root/portfolio-fit-assessment",
+      "source": "prose"
     },
     {
       "type": "used_by",
@@ -11758,16 +11812,10 @@
       "source": "prose"
     },
     {
-      "type": "composes_with",
+      "type": "references",
       "from": "skill:root/investment-vehicle-structuring",
       "to": "skill:root/k-law",
-      "source": "relates_to",
-      "symmetric": true,
-      "provenance": {
-        "file": "skills/investment-vehicle-structuring/SKILL.md",
-        "field": "relates_to",
-        "index": 11
-      }
+      "source": "prose"
     },
     {
       "type": "composes_with",
@@ -11778,7 +11826,7 @@
       "provenance": {
         "file": "skills/investment-vehicle-structuring/SKILL.md",
         "field": "relates_to",
-        "index": 12
+        "index": 11
       }
     },
     {
@@ -11976,16 +12024,10 @@
       }
     },
     {
-      "type": "composes_with",
+      "type": "references",
       "from": "skill:root/jv-structuring",
       "to": "skill:root/k-law",
-      "source": "relates_to",
-      "symmetric": true,
-      "provenance": {
-        "file": "skills/jv-structuring/SKILL.md",
-        "field": "relates_to",
-        "index": 7
-      }
+      "source": "prose"
     },
     {
       "type": "composes_with",
@@ -11996,7 +12038,7 @@
       "provenance": {
         "file": "skills/jv-structuring/SKILL.md",
         "field": "relates_to",
-        "index": 8
+        "index": 7
       }
     },
     {
@@ -14116,7 +14158,7 @@
       "provenance": {
         "file": "skills/legal-due-diligence/SKILL.md",
         "field": "relates_to",
-        "index": 4
+        "index": 3
       }
     },
     {
@@ -14146,7 +14188,7 @@
       "provenance": {
         "file": "skills/legal-due-diligence/SKILL.md",
         "field": "relates_to",
-        "index": 8
+        "index": 7
       }
     },
     {
@@ -14158,18 +14200,7 @@
       "provenance": {
         "file": "skills/legal-due-diligence/SKILL.md",
         "field": "relates_to",
-        "index": 9
-      }
-    },
-    {
-      "type": "follows",
-      "from": "skill:root/legal-due-diligence",
-      "to": "skill:root/k-law",
-      "source": "relates_to",
-      "provenance": {
-        "file": "skills/legal-due-diligence/SKILL.md",
-        "field": "relates_to",
-        "index": 1
+        "index": 8
       }
     },
     {
@@ -14193,7 +14224,7 @@
       "provenance": {
         "file": "skills/legal-due-diligence/SKILL.md",
         "field": "relates_to",
-        "index": 3
+        "index": 2
       }
     },
     {
@@ -14205,7 +14236,7 @@
       "provenance": {
         "file": "skills/legal-due-diligence/SKILL.md",
         "field": "relates_to",
-        "index": 5
+        "index": 4
       }
     },
     {
@@ -14217,7 +14248,7 @@
       "provenance": {
         "file": "skills/legal-due-diligence/SKILL.md",
         "field": "relates_to",
-        "index": 6
+        "index": 5
       }
     },
     {
@@ -14229,7 +14260,7 @@
       "provenance": {
         "file": "skills/legal-due-diligence/SKILL.md",
         "field": "relates_to",
-        "index": 2
+        "index": 1
       }
     },
     {
@@ -14253,6 +14284,18 @@
         "field": "required_skills",
         "index": 2
       }
+    },
+    {
+      "type": "references",
+      "from": "skill:root/legal-risk-register",
+      "to": "skill:root/k-law",
+      "source": "prose"
+    },
+    {
+      "type": "references",
+      "from": "skill:root/legal-risk-register",
+      "to": "skill:root/legal-due-diligence",
+      "source": "prose"
     },
     {
       "type": "used_by",
@@ -14369,6 +14412,12 @@
         "field": "required_skills",
         "index": 12
       }
+    },
+    {
+      "type": "references",
+      "from": "skill:root/market-data-pipeline",
+      "to": "skill:root/proxy-industry-chain",
+      "source": "prose"
     },
     {
       "type": "references",
@@ -15911,6 +15960,18 @@
       }
     },
     {
+      "type": "references",
+      "from": "skill:root/regulatory-screening",
+      "to": "skill:root/antitrust-screening",
+      "source": "prose"
+    },
+    {
+      "type": "references",
+      "from": "skill:root/regulatory-screening",
+      "to": "skill:root/certification-roadmap",
+      "source": "prose"
+    },
+    {
       "type": "used_by",
       "from": "skill:root/research-analysis",
       "to": "agent:root/market-intelligence-agent",
@@ -15942,6 +16003,12 @@
         "field": "required_skills",
         "index": 18
       }
+    },
+    {
+      "type": "references",
+      "from": "skill:root/sample-driven-report-writing",
+      "to": "skill:root/executive-presentation",
+      "source": "prose"
     },
     {
       "type": "used_by",
@@ -16920,6 +16987,12 @@
     },
     {
       "type": "references",
+      "from": "skill:root/target-costing-analysis",
+      "to": "skill:root/value-chain-stage-financials",
+      "source": "prose"
+    },
+    {
+      "type": "references",
       "from": "skill:root/team-builder",
       "to": "skill:root/agent-lifecycle-manager",
       "source": "prose"
@@ -17235,6 +17308,12 @@
       }
     },
     {
+      "type": "references",
+      "from": "skill:root/value-chain-driver-identification",
+      "to": "skill:root/value-chain-linkage-analysis",
+      "source": "prose"
+    },
+    {
       "type": "used_by",
       "from": "skill:root/value-chain-linkage-analysis",
       "to": "agent:root/market-intelligence-agent",
@@ -17347,6 +17426,18 @@
         "field": "required_skills",
         "index": 24
       }
+    },
+    {
+      "type": "references",
+      "from": "skill:root/value-chain-stage-financials",
+      "to": "skill:root/target-costing-analysis",
+      "source": "prose"
+    },
+    {
+      "type": "references",
+      "from": "skill:root/value-chain-stage-financials",
+      "to": "skill:root/value-chain-driver-identification",
+      "source": "prose"
     },
     {
       "type": "used_by",
