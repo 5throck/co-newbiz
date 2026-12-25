@@ -170,7 +170,7 @@ export function selectTarget(
     | { id: string; track: "greenfield" | "brownfield" | null; source_opportunity_id: string | null }
     | undefined;
   if (!project) throw new NotFoundError(`project '${projectId}' not found`);
-  // T-20261022-036: same single live resolver as the engine predicates — the
+  // same single live resolver as the engine predicates — the
   // promotion-time md_project.track snapshot must not decide selection.
   if (resolveTrack(projectId, db).track !== "brownfield")
     throw new Error("target selection applies to brownfield projects only");
@@ -226,10 +226,7 @@ export interface ListBusinessCasesOptions {
  *  "target-less adoption is never stale" rule for the round dimension only — it now also covers
  *  greenfield; the target dimension rules are unchanged. */
 export type StaleReason =
-  | "selected_target_excluded"
-  | "adopted_target_excluded"
-  | "adopted_target_mismatch"
-  | "adopted_superseded";
+  "selected_target_excluded" | "adopted_target_excluded" | "adopted_target_mismatch" | "adopted_superseded";
 
 /** Pure stale-state rule (no DB access). Records are never altered; only reported.
  *  - selection is stale when its target is no longer on the Short List;

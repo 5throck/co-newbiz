@@ -9,7 +9,7 @@
 // allowed to call /api/mcp (DNS-rebinding defense); the public origin itself
 // is always allowed.
 //
-// Body read bound (T-20261208-011): readForm() races request.text() against
+// Body read bound: readForm() races request.text() against
 // DEFAULT_READ_TIMEOUT_MS, but that timer can only start once the runtime has
 // a body to read. Next's middleware materialises the request body BEFORE the
 // Route Handler runs, so the 5 s race does not bound a stalled upload — the
