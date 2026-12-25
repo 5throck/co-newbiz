@@ -7,6 +7,7 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **[2026-12-25]**: chore(template): this project is now an ordinary upgrade target of `templates/co-newbiz` — the temporary `template_role` field is removed from `variant.json` and the delivery baseline at export commit `917798838` is recorded; no upgrade is applied by this change.
 - **[2026-12-25]**: chore: advance the version of the files whose comments or wording changed.
 - **[2026-12-25]**: docs: examples are invented, procedures are described generically, and code comments no longer cite internal tracking ids.
 - **[2026-12-25]**: docs: two remaining passages use generic wording.
