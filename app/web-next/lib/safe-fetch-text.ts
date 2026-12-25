@@ -134,10 +134,7 @@ export function stripControlChars(s: string): string {
 export function htmlToReadableText(html: string): { title?: string; text: string } {
   const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
   const title = titleMatch
-    ? decodeEntities(stripTags(titleMatch[1]))
-        .replace(/\s+/g, " ")
-        .trim()
-        .slice(0, 200)
+    ? decodeEntities(stripTags(titleMatch[1])).replace(/\s+/g, " ").trim().slice(0, 200)
     : undefined;
   const text = html
     .replace(/<!--[\s\S]*?-->/g, " ")

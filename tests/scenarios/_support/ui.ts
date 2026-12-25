@@ -149,12 +149,7 @@ export async function recordTransition(
 }
 
 export type ClosureTypeLabel =
-  | "게이트 KILL로 종료"
-  | "철회"
-  | "핵심사업 편입"
-  | "매각/청산"
-  | "중단(학습 포착)"
-  | "제외";
+  "게이트 KILL로 종료" | "철회" | "핵심사업 편입" | "매각/청산" | "중단(학습 포착)" | "제외";
 
 /** Open the closure modal from the S12 header action and submit. Returns the dialog for axe scans before submit when `beforeSubmit` is provided. */
 export async function closeProjectViaModal(

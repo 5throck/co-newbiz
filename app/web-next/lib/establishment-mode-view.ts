@@ -251,9 +251,7 @@ export function withBusinessUnitForm(note: string, form: BusinessUnitForm | ""):
 }
 
 export function stripBusinessUnitForm(note: string): string {
-  const labels = Object.values(BUSINESS_UNIT_FORM_LABEL)
-    .map(escapeRegExp)
-    .join("|");
+  const labels = Object.values(BUSINESS_UNIT_FORM_LABEL).map(escapeRegExp).join("|");
   return note.replace(new RegExp(`^${BUSINESS_UNIT_FORM_PREFIX}(?:${labels})(?: / )?`), "");
 }
 
