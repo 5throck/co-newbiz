@@ -7,6 +7,7 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **[2026-12-25]**: fix: the container image carries `skills/` so the glossary console no longer fails; the compose stack sets `CO_NEWBIZ_SCHEDULER_ENV=prod` (cleartext SMTP, `NOTIFY_SMTP_TLS=none`, is therefore refused there); the flow graph and gate-integrity tables are fixed for keyboard and screen-reader use; the project list shows its error instead of loading forever.
 - **[2026-12-25]**: refactor: replace ad-hoc tag stripping, regular-expression escaping and Windows argument quoting with small shared helpers, and compare host names instead of substrings in test mocks; same behaviour, except that a Windows argument ending in a backslash is now quoted correctly.
 - **[2026-12-25]**: chore: remove three replacements that changed nothing (one generator, two tests) and advance the version header of four files whose content changed.
 - **[2026-12-24]**: fix: harden input handling across API routes, committee text processing, industry analysis and source parsing — stricter request validation (a new `name_too_long` error for industry names over 200 characters), source reliability grades match listed domains only, and small text-processing corrections.
