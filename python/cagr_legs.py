@@ -28,7 +28,7 @@ import math
 from typing import Any, Optional
 
 # The value that decides whether a one-year dip becomes a "phase". At 3 a
-# candidate needs 5 points before either leg holds 3 points, so 우리기술's
+# candidate needs 5 points before either leg holds 3 points, so 마루기술's
 # 2021->2022 dip (2-point first leg) can never be promoted to a leg; at 2 the
 # same series splits into -5.1% / +20.7% and the wobble becomes a reported
 # decline (design §2.1, §3.3.2, §10 Q1). User-confirmed 3 on 2026-12-13.

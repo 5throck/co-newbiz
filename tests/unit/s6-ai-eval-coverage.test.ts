@@ -269,7 +269,7 @@ describe("progress panel: names, full step, elapsed time, cancel, nothing trunca
       {
         id: "i1",
         brownfield_target_id: "t1",
-        company_name: "삼미금속",
+        company_name: "솔빛금속",
         seq: 0,
         state: "technical_draft",
         financial_outcome: "versioned",
@@ -294,12 +294,12 @@ describe("progress panel: names, full step, elapsed time, cancel, nothing trunca
     );
   test("candidate, the step as a full phrase, progress count, elapsed 1분 05초 and a cancel button", () => {
     const html = prog(view());
-    expect(html).toContain("<strong>삼미금속</strong> — ");
+    expect(html).toContain("<strong>솔빛금속</strong> — ");
     expect(html).toContain("재무 초안 완료");
     expect(html).toContain("기술 초안 작성 중(LLM 분석)");
     expect(html).toContain("0/1 완료 · 1건 진행 중 · 0건 대기");
     expect(html).toContain("경과 1분 05초");
-    expect(html).toContain('aria-label="삼미금속 평가 중단"');
+    expect(html).toContain('aria-label="솔빛금속 평가 중단"');
     expect(html).toContain(">중단</button>");
   });
   test("elapsed formats: seconds, hours, en", () => {

@@ -395,7 +395,7 @@ describe("D-5 known-target entry", () => {
   test("the named target is pre-filled into S6, but S1–S4 still gate the deal", async () => {
     const res = await call("/api/opportunities", "POST", {
       name: "Emart eBay Korea",
-      known_target: { company_name: "이베이코리아" },
+      known_target: { company_name: "가온커머스" },
     });
     expect(res.status).toBe(201);
     const { id, known_target_id } = ((await res.json()) as { data: { id: string; known_target_id: string } }).data;
@@ -404,7 +404,7 @@ describe("D-5 known-target entry", () => {
       .query("SELECT company_name, universe_note FROM brownfield_target WHERE opportunity_id = ?")
       .all(id) as Array<{ company_name: string; universe_note: string }>;
     expect(t).toHaveLength(1);
-    expect(t[0].company_name).toBe("이베이코리아");
+    expect(t[0].company_name).toBe("가온커머스");
     expect(t[0].universe_note.startsWith("[알려진 대상]")).toBe(true);
     const lc = db
       .query(

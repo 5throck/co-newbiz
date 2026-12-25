@@ -10,8 +10,8 @@ import { expect, test } from "bun:test";
 import type { FinancialAnalysis, FinancialRatioRow } from "../../app/web-next/lib/company-financials.ts";
 import { buildFinancialCommentary, historicalGrowthStats } from "../../app/web-next/lib/financial-commentary.ts";
 
-/** The five-year 매출 series DART carries for 태웅 (design §1.2, 억원). */
-const TAEWOONG = [3223.3, 3938.7, 4437.6, 3863.2, 3496.5];
+/** The five-year 매출 series of the invented company 나온 (억원). */
+const REVERSING = [2180, 2660, 3010, 2640, 2350];
 /** Monotone +20%/yr — the shape the rule never splits. */
 const MONOTONE = [1000, 1200, 1440, 1728, 2073.6];
 
@@ -57,25 +57,25 @@ test("T16 (b) — the monotone metric row is unchanged", () => {
   );
 });
 
-test("T17 — 태웅 names the break year and prints both legs around it, with no headline", () => {
-  const { card } = revenueCard(TAEWOONG);
+test("T17 — 나온 names the break year and prints both legs around it, with no headline", () => {
+  const { card } = revenueCard(REVERSING);
   expect(card.value).toBeNull();
   expect(card.label).toBe("매출액 구간별 CAGR (2구간)");
   expect(card.trend).toBe("down");
-  expect(card.trendText).toBe("▼ 최근 구간 2023→2025 -11.23%");
+  expect(card.trendText).toBe("▼ 최근 구간 2023→2025 -11.64%");
   // The change point leads, and each leg is anchored on it.
   expect(card.say).toBe(
-    "대상 회사 매출 — 2023년 변이점: 2021→2023 연평균 +17.33% (상승), 2023→2025 연평균 -11.23% (하강). 추세가 뚜렷하게 꺾여 단일 CAGR을 표시하지 않습니다 — 구간별 값을 보세요.",
+    "대상 회사 매출 — 2023년 변이점: 2021→2023 연평균 +17.50% (상승), 2023→2025 연평균 -11.64% (하강). 추세가 뚜렷하게 꺾여 단일 CAGR을 표시하지 않습니다 — 구간별 값을 보세요.",
   );
-  // The number this change removes: the +2.1% reversal-spanning average.
-  expect(card.say).not.toContain("연평균 2.1%");
+  // The number this change removes: the +1.9% reversal-spanning average.
+  expect(card.say).not.toContain("연평균 1.9%");
 });
 
 test("T17 (b) — the metric row presents the break and both legs instead of one CAGR", () => {
-  const { commentary } = revenueCard(TAEWOONG);
+  const { commentary } = revenueCard(REVERSING);
   const growth = commentary.metrics.find((m) => m.key === "growth");
-  expect(growth?.say).toContain("2023년 변이점: 2021→2023 연평균 +17.33% (상승), 2023→2025 연평균 -11.23% (하강)");
-  expect(growth?.say).not.toContain("연평균 2.1%");
+  expect(growth?.say).toContain("2023년 변이점: 2021→2023 연평균 +17.50% (상승), 2023→2025 연평균 -11.64% (하강)");
+  expect(growth?.say).not.toContain("연평균 1.9%");
 });
 
 test("T18 — a falling slope with a rising endpoint CAGR says so", () => {
@@ -87,9 +87,9 @@ test("T18 — a falling slope with a rising endpoint CAGR says so", () => {
 });
 
 test("N4 — a reversed trend anchors the growth model on its last leg, not on missing data", () => {
-  const stats = historicalGrowthStats(analysisOf(TAEWOONG));
+  const stats = historicalGrowthStats(analysisOf(REVERSING));
   // The anchor is kept (no silent drop to "데이터 부족") and says which leg it is.
-  expect(stats.cagr).toBeCloseTo(-0.1123, 4);
+  expect(stats.cagr).toBeCloseTo(-0.1164, 4);
   expect(stats.cagrBasis).toBe("last_leg");
   expect(stats.cagrBreakPeriod).toBe("2023");
   expect(stats.cagrLegs.map((leg) => [leg.fromPeriod, leg.toPeriod])).toEqual([

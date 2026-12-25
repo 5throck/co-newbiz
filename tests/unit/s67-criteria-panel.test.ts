@@ -78,7 +78,7 @@ describe("S6CriteriaPanel", () => {
   const blockedGate = gate({
     s6Missing: ["s6.longlist_attributes", "s6.longlist_coverage"],
     s6Blockers: [
-      "필수 속성·출처가 없는 Long List 후보 1건 — 태웅 (식별자·Universe 적합 메모·발굴 출처 기록 필요)",
+      "필수 속성·출처가 없는 Long List 후보 1건 — 나온 (식별자·Universe 적합 메모·발굴 출처 기록 필요)",
       "Long List 커버리지 부족 (1/3 — 필수 속성·출처를 갖춘 후보만 산입)",
     ],
   });
@@ -100,7 +100,7 @@ describe("S6CriteriaPanel", () => {
     expect(html).toContain("Long List 최소 커버리지");
     expect(html).toContain("평가 대상 방향성(Target Universe)");
     // engine prose kept verbatim (paired by index — attributes prose on the attributes row)
-    expect(html).toContain("필수 속성·출처가 없는 Long List 후보 1건 — 태웅");
+    expect(html).toContain("필수 속성·출처가 없는 Long List 후보 1건 — 나온");
     expect(html).toContain("Long List 커버리지 부족 (1/3");
     // sr-only state words (never colour-only)
     expect(html).toContain("충족됨");

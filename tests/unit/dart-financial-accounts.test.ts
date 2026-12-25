@@ -138,7 +138,7 @@ describe("extractCreditInputItems", () => {
     expect(extractCreditInputItems([])).toEqual([]);
   });
 
-  test("shape against a live filing (한화솔루션 2025 CFS excerpt, amounts in KRW as filed)", () => {
+  test("shape against a live filing (아라솔루션 2025 CFS excerpt, amounts in KRW as filed)", () => {
     const items = extractCreditInputItems([
       row("BS", "ifrs-full_CurrentBorrowingsAndCurrentPortionOfNoncurrentBorrowings", "차입금", "7125323000000"),
       row("BS", "ifrs-full_LongtermBorrowings", "장기차입금", "7852018000000"),

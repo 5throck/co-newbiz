@@ -31,8 +31,8 @@ runMigrations(TEST_DB_PATH);
 const db = getDb(TEST_DB_PATH);
 const NOW = "2026-11-24T00:00:00Z";
 
-const KEPT_NAME = "태웅테스트";
-const DROPPED_NAME = "삼미금속테스트";
+const KEPT_NAME = "나온테스트";
+const DROPPED_NAME = "솔빛금속테스트";
 let projectId = "";
 let keptTargetId = "";
 let droppedTargetId = "";

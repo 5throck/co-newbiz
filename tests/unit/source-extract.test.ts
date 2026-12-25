@@ -26,18 +26,18 @@ import {
 
 describe("quote verification", () => {
   const text =
-    "The global hydraulic breaker market was valued at USD 1.25 billion in 2025 and is expected to grow.\n" +
+    "The global pneumatic sorter market was valued at USD 1.25 billion in 2025 and is expected to grow.\n" +
     "국내 시장 규모는 약 3,200억 원으로 추정됩니다. “Global EV Outlook” — 2025 edition.";
 
   test("exact and normalized (whitespace, unicode quotes, dashes, fullwidth) quotes verify", () => {
-    expect(verifyQuoteInText("hydraulic breaker market was valued at USD 1.25 billion", text)).toBe(true);
-    expect(verifyQuoteInText("hydraulic breaker market was valued at USD   1.25\nbillion", text)).toBe(true);
+    expect(verifyQuoteInText("pneumatic sorter market was valued at USD 1.25 billion", text)).toBe(true);
+    expect(verifyQuoteInText("pneumatic sorter market was valued at USD   1.25\nbillion", text)).toBe(true);
     expect(verifyQuoteInText('"Global EV Outlook" - 2025 edition', text)).toBe(true);
     expect(verifyQuoteInText("“Global EV Outlook” — 2025 edition.", text)).toBe(true);
     // NFKC normalizes full-width characters.
     expect(
       verifyQuoteInText(
-        "\uFF48\uFF59\uFF44\uFF52\uFF41\uFF55\uFF4C\uFF49\uFF43 breaker market was valued at USD 1.25 billion",
+        "\uFF50\uFF4E\uFF45\uFF55\uFF4D\uFF41\uFF54\uFF49\uFF43 sorter market was valued at USD 1.25 billion",
         text,
       ),
     ).toBe(true);
@@ -72,7 +72,7 @@ describe("quote verification", () => {
   test("quotes absent from another document are rejected", () => {
     expect(verifyQuoteInTextDetailed("completely different sentence content here", text).reason).toBe("not_found");
     expect(verifyQuoteInText("", text)).toBe(false);
-    expect(verifyQuoteInText("hydraulic breaker market was valued", "")).toBe(false);
+    expect(verifyQuoteInText("pneumatic sorter market was valued", "")).toBe(false);
   });
 
   test("evidenceQuoteInText is a relaxed normalized substring check for short reference evidence", () => {
@@ -264,10 +264,10 @@ describe("metadata normalization", () => {
 
 describe("republished document dedupe (D-5)", () => {
   const textA =
-    "The global hydraulic breaker market reached USD 1.25 billion in 2025. " +
+    "The global pneumatic sorter market reached USD 1.25 billion in 2025. " +
     "Demand from construction and mining equipment is expected to grow steadily over the forecast period.";
   const textAReprint =
-    `  THE GLOBAL HYDRAULIC BREAKER MARKET reached USD 1.25 billion in 2025.\n` +
+    `  THE GLOBAL PNEUMATIC SORTER MARKET reached USD 1.25 billion in 2025.\n` +
     `Demand from construction and mining equipment is expected to grow   steadily over the forecast period.  `;
 
   test("text fingerprint ignores whitespace/case/number formatting and length bucket", () => {
@@ -313,7 +313,7 @@ describe("republished document dedupe (D-5)", () => {
         id: "republisher",
         url: "https://repost.example.com/x",
         publisherDomain: "kdi.re.kr",
-        title: "2026 Market Outlook: Hydraulic Breakers",
+        title: "2026 Market Outlook: Pneumatic Sorters",
         publishedAt: "2025-03-10",
         text: "Short different abstract one for republisher.",
         credibilityTier: 2,
@@ -322,7 +322,7 @@ describe("republished document dedupe (D-5)", () => {
         id: "original",
         url: "https://kdi.re.kr/report",
         publisherDomain: "kdi.re.kr",
-        title: "2026 market outlook hydraulic breakers",
+        title: "2026 market outlook pneumatic sorters",
         publishedAt: "2025-03-01",
         text: "Short different abstract two for original publication.",
         credibilityTier: 2,

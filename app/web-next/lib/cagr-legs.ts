@@ -109,7 +109,7 @@ export interface CagrLegSeries {
 
 // The value that decides whether a one-year dip becomes a "phase".
 // At 3, a candidate needs 5 points before either leg is 3 points long, so
-// 우리기술's 2021→2022 dip (2-point first leg) can never be promoted to a leg;
+// 마루기술's 2021→2022 dip (2-point first leg) can never be promoted to a leg;
 // at 2 that same series splits into −5.1% / +20.7% and the leading one-year
 // wobble becomes a reported decline (design §2.1, §3.3.2, §10 Q1). The user
 // confirmed 3 on 2026-12-13 — do not change it without that decision.

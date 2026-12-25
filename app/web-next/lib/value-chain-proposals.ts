@@ -2,7 +2,7 @@
 // The 1st-pass LLM proposal may return relation labels outside the stored
 // taxonomy (전방|전전방|후방|후후방 — proxy_link CHECK, migration 0093). The
 // panel ruled: never silently DROP a real relationship. Substitutes and
-// complements (e.g. 전기식 브레이커 vs 유압식) are real 6-axis linkage
+// complements (e.g. 전기식 분류기 vs 공압식) are real 6-axis linkage
 // findings, so they are separated out for the UI to surface as "대체 위협
 // (검토 필요)" — not stored as chain candidates, never vanished.
 

@@ -22,7 +22,7 @@ References
 [1] IEA (2025), Global EV Outlook 2025, IEA, https://www.iea.org/reports/global-ev-outlook-2025
 [2] Kim, J. & Lee, S. (2024). "Korean battery market outlook". Korea Battery Association. https://example.org/battery.pdf
 [3] IEA (2024). Global EV Outlook 2024. https://doi.org/10.1234/ev2024
-[4] Smith, J. (2023). "Market size of hydraulic breakers". Trade Press. https://example.org/hb
+[4] Smith, J. (2023). "Market size of pneumatic sorters". Trade Press. https://example.org/hb
 [5] Park, H. (2022). "Demand forecast for construction equipment". KOTI. https://example.org/koti
 [6] Choi, D. (2021). "Semiconductor supply chain". KSIA. https://example.org/ksia
 [7] Other, A. (2020). "Unrelated topic". https://example.org/unrelated

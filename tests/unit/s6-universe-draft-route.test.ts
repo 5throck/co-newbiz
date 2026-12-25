@@ -63,7 +63,7 @@ const { STALE_PIN_FALLBACK_LINE } = await import("../../app/web-next/lib/brownfi
 
 let db: Db;
 let analystCookie = "";
-const SHARED_NAME = "원자력 발전소 핵심 부품·장비 공급 산업";
+const SHARED_NAME = "수처리 플랜트 핵심 부품·장비 공급 산업";
 const idA = ulid(); // the opportunity's industry (FK target)
 const idB = ulid(); // the drifted same-name industry (the shadow)
 const analysisA = ulid();
@@ -75,7 +75,7 @@ const vB2 = ulid(); // the stale shadow — anchor $38.66B, grade C
 function matrixPayload(anchor: number, rich: boolean): string {
   return JSON.stringify({
     matrix: {
-      industryLabel: "원자력 부품·장비",
+      industryLabel: "수처리 부품·장비",
       anchor: { total: anchor },
       primarySource: {
         label: "Verified web source",
@@ -102,7 +102,7 @@ function matrixPayload(anchor: number, rich: boolean): string {
               relatedIndustries: [{ relation: "상류", name: "특수강 소재" }],
             },
             qualitative: {
-              opportunityFactors: ["원전 재가동 수요", "수출 인증 수혜"],
+              opportunityFactors: ["노후 설비 교체 수요", "수출 인증 수혜"],
               riskFactors: ["규제 지연"],
             },
             sectionConfidence: [{ section: "정성 분석", grade: "B-" }],
@@ -137,9 +137,9 @@ function mockLlm(reply: string | null): { messages: () => unknown[] | null } {
 const directionReply = (over: Record<string, unknown> = {}): string =>
   JSON.stringify({
     direction: {
-      headline: { text: "원자력 발전소 부품 공급 기업을 롱리스트로 본다", refs: ["E1"] },
+      headline: { text: "수처리 플랜트 부품 공급 기업을 롱리스트로 본다", refs: ["E1"] },
       scope: {
-        industry: { text: "원자력 발전소 부품·장비 업종 기업", refs: ["E1"] },
+        industry: { text: "수처리 플랜트 부품·장비 업종 기업", refs: ["E1"] },
         region: { text: "국내 기업 중심", refs: [] },
         size: { text: "기준 시장규모 $39.88B 안에서 활동하는 기업", refs: ["E2"] },
       },
@@ -214,7 +214,7 @@ beforeAll(async () => {
   db.run("INSERT INTO md_industry (id, ksic_code, name_ko, name_en, created_at) VALUES (?,?,?,?,?)", [
     idA,
     "35111",
-    "원자력 발전 부품·장비 산업",
+    "수처리 플랜트 부품·장비 산업",
     "NPP parts industry",
     NOW,
   ]);
@@ -276,7 +276,7 @@ const GAP_ROWS = JSON.stringify({
       capability: "정밀 가공",
       source: "manual",
       requiredNote:
-        "핵심부품은 공차 ±0.01mm 이상의 정밀 가공과 원자력 품질보증 체계를 동시에 갖춘 공급이 필요하다 — 표면처리·검사 설비와 절차 문서가 함께 요구된다.",
+        "핵심부품은 공차 ±0.01mm 이상의 정밀 가공과 위생 안전 품질보증 체계를 동시에 갖춘 공급이 필요하다 — 표면처리·검사 설비와 절차 문서가 함께 요구된다.",
       necessity: "essential",
       necessityScopeNote: "",
       held: { status: "none", holders: [], evidence: "" },
@@ -425,7 +425,7 @@ describe("§4.2 — input manifest expansion (S1-declared structure + full S3 ro
       "INSERT INTO market_sizing_version (id, analysis_id, version_no, payload, created_by, created_at, data_confidence_grade, chain_hops) VALUES (?,?,?,?,?,?,?,?)",
       [vRich, rich, 9, matrixPayload(42.0, true), "test", NOW, "A", 0],
     );
-    const longCap = "초정밀 5축 가공과 원자력 품질보증(KEPIC) 절차를 함께 갖춘 공급 능력";
+    const longCap = "초정밀 5축 가공과 위생 안전 품질보증(KC) 절차를 함께 갖춘 공급 능력";
     const opp = insertOpp({
       sizing_version_id: vRich,
       capability_gap_json: JSON.stringify({
@@ -435,7 +435,7 @@ describe("§4.2 — input manifest expansion (S1-declared structure + full S3 ro
             capability: longCap,
             source: "manual",
             requiredNote:
-              "핵심부품은 공차 ±0.01mm 이상의 정밀 가공과 원자력 품질보증 체계를 동시에 갖춘 공급이 필요하다 — 표면처리·검사 설비와 절차 문서가 함께 요구된다.",
+              "핵심부품은 공차 ±0.01mm 이상의 정밀 가공과 위생 안전 품질보증 체계를 동시에 갖춘 공급이 필요하다 — 표면처리·검사 설비와 절차 문서가 함께 요구된다.",
             necessity: "partial_essential",
             necessityScopeNote: "검사·문서 범위는 필수, 양산 규모는 선택",
             held: { status: "partial", holders: [], evidence: "" },
@@ -457,7 +457,7 @@ describe("§4.2 — input manifest expansion (S1-declared structure + full S3 ro
     expect(userText).toContain("Segments: 핵심부품 · 검사장비 · 유지보수 서비스");
     expect(userText).toContain("Region mix: KR 60.00% · US 40.00%");
     expect(userText).toContain("Value-chain position: midstream (chain grade B, hops 2)");
-    expect(userText).toContain("Opportunity factor: 원전 재가동 수요");
+    expect(userText).toContain("Opportunity factor: 노후 설비 교체 수요");
     expect(userText).toContain("Opportunity factor: 수출 인증 수혜");
     expect(userText).toContain("Risk factor: 규제 지연");
     expect(userText).toMatch(/\[E\d+\] S1 v9 · Segments: .* · confidence A/);
@@ -593,7 +593,7 @@ describe("direction envelope (design 2026-11-17 §5.3)", () => {
     expect(data.draft?.support.segments.map((x) => x.key)).toEqual(["size", "growth", "profitability"]);
     expect(data.counts).toEqual({ emptied_fields: 0, dropped_refs: 0, clamped: 0 });
     expect(data.criteria).toEqual({
-      industry: "원자력 발전소 부품·장비 업종 기업",
+      industry: "수처리 플랜트 부품·장비 업종 기업",
       region: "국내 기업 중심",
       size: "기준 시장규모 $39.88B 안에서 활동하는 기업",
       viability: "",

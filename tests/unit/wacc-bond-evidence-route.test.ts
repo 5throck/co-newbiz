@@ -107,7 +107,7 @@ beforeAll(async () => {
   outsiderCookie = await mkUser("be-outsider", "analyst");
   adminCookie = await mkUser("be-admin", "admin");
   const company = ulid();
-  db.run("INSERT INTO md_company (id, name_ko, created_at) VALUES (?,?,?)", [company, "한화솔루션", NOW]);
+  db.run("INSERT INTO md_company (id, name_ko, created_at) VALUES (?,?,?)", [company, "아라솔루션", NOW]);
   projectWithCompany = mkProject("PRJ-BE-A", company);
   projectNoCompany = mkProject("PRJ-BE-B", null);
 });
@@ -163,15 +163,15 @@ describe("evidence", () => {
     expect(res.status).toBe(200);
     const data = ((await res.json()) as { data: Record<string, any> }).data;
     expect(data.project_id).toBe(projectWithCompany);
-    expect(data.company.name_ko).toBe("한화솔루션");
+    expect(data.company.name_ko).toBe("아라솔루션");
     const ev = data.evidence;
     expect(ev).toMatchObject({
       cross_check_only: true,
       status: "ok",
-      issuer: { query_name: "한화솔루션", matched_name: "한화솔루션", crno: "1101110360935", match_basis: "name" },
+      issuer: { query_name: "아라솔루션", matched_name: "아라솔루션", crno: "1101119999999", match_basis: "name" },
     });
     expect(ev.bonds[0]).toMatchObject({
-      isin: "KR6009831E88",
+      isin: "KR6999991E88",
       coupon_pct: 5.95,
       matures_on: "2054-08-14",
       balance_krw_million: 700000, // ADR-0061: INTEGER KRW millions
@@ -202,7 +202,7 @@ describe("evidence", () => {
     });
     expect(res.status).toBe(200);
     const text = JSON.stringify(await res.json());
-    expect(text).not.toContain("KR6009831E88");
+    expect(text).not.toContain("KR6999991E88");
     expect(text).not.toContain("bond_evidence");
     expect(fetched).toHaveLength(0); // the suggestions GET never calls the portal
   }, 60000);

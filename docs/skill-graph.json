@@ -1573,7 +1573,7 @@
       "name": "market-intelligence-agent",
       "scope": "root",
       "capability": "market-intelligence-agent",
-      "content_hash": "b8489836d3f8a805",
+      "content_hash": "581a96ce2d1639cb",
       "version": "1.3.0",
       "mirrors": [
         "agents/market-intelligence-agent.md"
@@ -3650,7 +3650,7 @@
       "name": "market-data-pipeline",
       "scope": "root",
       "capability": "market-data-pipeline",
-      "content_hash": "dc6a7983b7852e93",
+      "content_hash": "e70613676869606e",
       "version": "1.2.1",
       "mirrors": [
         "skills/market-data-pipeline/SKILL.md",
@@ -4266,7 +4266,7 @@
       "name": "systematic-market-sizing",
       "scope": "root",
       "capability": "systematic-market-sizing",
-      "content_hash": "6788b29997b78a84",
+      "content_hash": "abcacc7b08ce9ac7",
       "version": "1.9.2",
       "mirrors": [
         "skills/systematic-market-sizing/SKILL.md",

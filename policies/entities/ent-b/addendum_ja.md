@@ -24,7 +24,7 @@ counterpart: addendum.md
 ## グループポリシーへの追加事項
 
 1. **最低案件規模のオーバーライドなし** — ent-b は内部事前審査を行わず、グループポリシーのデフォルトの Screening 項目に従います(オーバーライド機構がエンティティごとに実際に異なることを証明するため、意図的に別の設定にしている ent-a とは対照的です)。
-2. **Green Field の優先セクター**: ent-b の Green Field 審査では、`industry-profiles/shipbuilding-adjacent.yaml` と整合するよう、Stage 1 M1 のデフォルト業種に従って造船関連の製造業を優先します。
+2. **Green Field の優先セクター**: ent-b の Green Field 審査では、エンティティの既定として設定した業種と、対応する業種プロファイルを優先します。
 
 ## 手順のオーバーライド
 

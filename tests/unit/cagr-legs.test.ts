@@ -103,8 +103,8 @@ for (const testCase of fixture.cases) {
   });
 }
 
-test("T1 — 태웅: the break is accepted at 2023 and no single headline is produced", () => {
-  const result = cagrLegs(toPoints(byId("taewoong").points));
+test("T1 — 나온: the break is accepted at 2023 and no single headline is produced", () => {
+  const result = cagrLegs(toPoints(byId("turning-point").points));
   expect(result.status).toBe("one_break");
   expect(result.headline).toBeNull();
   expect(result.legs.map((leg) => [leg.fromPeriod, leg.toPeriod])).toEqual([
@@ -112,21 +112,21 @@ test("T1 — 태웅: the break is accepted at 2023 and no single headline is pro
     ["2023", "2025"],
   ]);
   expect(result.breakPeriod).toBe("2023");
-  expect(result.legs[0].cagr).toBeCloseTo(0.1733, 4);
-  expect(result.legs[1].cagr).toBeCloseTo(-0.1123, 4);
-  // The rejected single trend averaged +2.1% across the reversal — the number this rule removes.
-  const singleTrend = (3496.5 / 3223.3) ** (1 / 4) - 1;
-  expect(singleTrend).toBeCloseTo(0.0205, 4);
+  expect(result.legs[0].cagr).toBeCloseTo(0.175, 4);
+  expect(result.legs[1].cagr).toBeCloseTo(-0.1164, 4);
+  // The rejected single trend averaged +1.9% across the reversal — the number this rule removes.
+  const singleTrend = (2350 / 2180) ** (1 / 4) - 1;
+  expect(singleTrend).toBeCloseTo(0.0189, 4);
   expect(result.legs.some((leg) => Math.abs((leg.cagr ?? 0) - singleTrend) < 0.005)).toBe(false);
   const selected = result.candidates[0];
   expect(selected.accepted).toBe(true);
   expect(selected.atPeriod).toBe("2023");
-  expect(selected.sseReduction).toBeCloseTo(0.982, 3);
-  expect(selected.amplitudeRatio).toBeCloseTo(0.775, 3);
+  expect(selected.sseReduction).toBeCloseTo(0.9902, 3);
+  expect(selected.amplitudeRatio).toBeCloseTo(0.795, 3);
 });
 
-test("T3 — 한전KPS: a monotone series with a 78.1% SSE reduction is still refused, by the sign gate", () => {
-  const result = cagrLegs(toPoints(byId("kepco-kps").points));
+test("T3 — 해담KPS: a monotone series with an 81.2% SSE reduction is still refused, by the sign gate", () => {
+  const result = cagrLegs(toPoints(byId("steady-rise").points));
   expect(result.status).toBe("single_trend");
   const candidate = result.candidates[0];
   expect(candidate.accepted).toBe(false);
@@ -136,22 +136,22 @@ test("T3 — 한전KPS: a monotone series with a 78.1% SSE reduction is still re
   expect(candidate.oppositeSigns).toBe(false);
 });
 
-test("T2 — 비에이치아이: the acceleration is refused as a reversal", () => {
-  const result = cagrLegs(toPoints(byId("bhi").points));
+test("T2 — 디에프지: the acceleration is refused as a reversal", () => {
+  const result = cagrLegs(toPoints(byId("accelerating").points));
   expect(result.status).toBe("single_trend");
-  expect(result.headline).toBeCloseTo(0.3473, 4);
+  expect(result.headline).toBeCloseTo(0.3454, 4);
   expect(result.candidates[0].rejectedBy).toBe("sign");
-  expect(result.candidates[0].sseReduction).toBeCloseTo(0.4984, 3);
+  expect(result.candidates[0].sseReduction).toBeCloseTo(0.5223, 3);
 });
 
 test("the change point is the shared endpoint of both legs — never a gap year", () => {
-  const result = cagrLegs(toPoints(byId("taewoong").points));
+  const result = cagrLegs(toPoints(byId("turning-point").points));
   expect(result.breakPeriod).toBe("2023");
   // leg 1 ends AT the break and leg 2 starts AT the break: the year is counted twice.
   expect(result.legs[0].toPeriod).toBe(result.breakPeriod as string);
   expect(result.legs[1].fromPeriod).toBe(result.breakPeriod as string);
   expect(result.legs[0].toValue).toBe(result.legs[1].fromValue);
-  expect(result.legs[0].points + result.legs[1].points).toBe(byId("taewoong").points.length + 1);
+  expect(result.legs[0].points + result.legs[1].points).toBe(byId("turning-point").points.length + 1);
 });
 
 test("invariant — the legs compose back to the whole-period change for every split case", () => {
@@ -169,7 +169,7 @@ test("invariant — the legs compose back to the whole-period change for every s
 });
 
 test("invariant — a one-leg series satisfies (1 + g)^n = value_end / value_start", () => {
-  for (const id of ["bhi", "kepco-kps", "woori-tech", "flat"]) {
+  for (const id of ["accelerating", "steady-rise", "early-dip", "flat"]) {
     const testCase = byId(id);
     const result = cagrLegs(toPoints(testCase.points));
     expect(result.status).toBe("single_trend");
@@ -182,13 +182,13 @@ test("invariant — a one-leg series satisfies (1 + g)^n = value_end / value_sta
 });
 
 test("invariant — excluding the break from one leg would leave a gap year and break the composition", () => {
-  const values = byId("taewoong").points.map(([, value]) => value as number);
+  const values = byId("turning-point").points.map(([, value]) => value as number);
   const whole = values[4] / values[0];
   // The off-by-one this pins: leg 1 stops one year BEFORE the break and leg 2 starts
   // one year after it. Each leg still looks plausible; together they skip 2023.
   const gapped = (values[1] / values[0]) * (values[4] / values[3]);
   expect(Math.abs(gapped - whole)).toBeGreaterThan(1e-3);
-  const anchored = cagrLegs(toPoints(byId("taewoong").points));
+  const anchored = cagrLegs(toPoints(byId("turning-point").points));
   const composed = anchored.legs.reduce((acc, leg) => acc * (1 + (leg.cagr as number)) ** leg.periods, 1);
   expect(Math.abs(composed - whole)).toBeLessThan(1e-12);
 });
@@ -248,15 +248,15 @@ test("T12 — a non-positive endpoint kills that leg's CAGR but the leg is still
   expect(cagrLegs(toPoints(byId("zero-periods").points)).legs[0].reason).toBe("non_positive_periods");
 });
 
-test("T14 — minLegPoints 2 lets 우리기술's leading one-year dip become a leg", () => {
-  const result = cagrLegs(toPoints(byId("woori-tech").points), { minLegPoints: 2 });
+test("T14 — minLegPoints 2 lets 마루기술's leading one-year dip become a leg", () => {
+  const result = cagrLegs(toPoints(byId("early-dip").points), { minLegPoints: 2 });
   expect(result.status).toBe("one_break");
   expect(result.legs[0].points).toBe(2);
-  expect(result.legs[0].cagr).toBeCloseTo(-0.0508, 4);
-  expect(result.legs[1].cagr).toBeCloseTo(0.2075, 4);
+  expect(result.legs[0].cagr).toBeCloseTo(-0.061, 4);
+  expect(result.legs[1].cagr).toBeCloseTo(0.2217, 4);
   // The shipped default (3) is what keeps that dip out of the report.
   expect(DEFAULT_MIN_LEG_POINTS).toBe(3);
-  expect(cagrLegs(toPoints(byId("woori-tech").points)).status).toBe("single_trend");
+  expect(cagrLegs(toPoints(byId("early-dip").points)).status).toBe("single_trend");
 });
 
 test("the amplitude gate rejects a case the SSE gate accepts", () => {
@@ -278,7 +278,7 @@ test("the SSE gate rejects a case the amplitude gate accepts", () => {
 });
 
 test("options are validated: maxBreaks > 1 is refused, not silently treated as 1", () => {
-  const points = toPoints(byId("taewoong").points);
+  const points = toPoints(byId("turning-point").points);
   expect(() => cagrLegs(points, { maxBreaks: 2 })).toThrow(/maxBreaks/);
   expect(() => cagrLegs(points, { minLegPoints: 1 })).toThrow(/minLegPoints/);
   expect(cagrLegs(points, { maxBreaks: 0 }).status).toBe("single_trend");

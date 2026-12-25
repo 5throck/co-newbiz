@@ -32,7 +32,7 @@ function fixtureArtifact() {
       limitations: ["The region allocation was not checked against an external benchmark."],
       chainDirection: {
         position: "midstream",
-        note: "Midstream assembly step for hydraulic breakers.",
+        note: "Midstream assembly step for pneumatic sorters.",
         relatedIndustries: [{ relation: "\uC804\uBC29", name: "Construction", note: "Demand-side relation." }],
       },
       competitive: {

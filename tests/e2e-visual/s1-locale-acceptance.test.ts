@@ -37,7 +37,7 @@ function seededPayload() {
     stepSummaries: [
       {
         step: 1,
-        summary: "Market structure defined for hydraulic breakers in English.",
+        summary: "Market structure defined for pneumatic sorters in English.",
         source: "llm",
         summaryCodes: [],
         pendingInputs: [],
@@ -81,7 +81,7 @@ function seededPayload() {
       { step: 8, summary: "Registry status checked.", source: "llm", summaryCodes: [], pendingInputs: [] },
     ],
     matrix: {
-      industryLabel: "Hydraulic breakers",
+      industryLabel: "Pneumatic sorters",
       provenance: "llm-estimate",
       marketGeography: "domestic",
       segments: [{ code: "core", label: "Core" }],
@@ -233,8 +233,8 @@ beforeAll(async () => {
       db.run("INSERT INTO md_industry (id, ksic_code, name_ko, name_en, created_at) VALUES (?,?,?,?,?)", [
         INDUSTRY_ID,
         "29199",
-        "Hydraulic breaker manufacturing",
-        "Hydraulic breaker manufacturing",
+        "Pneumatic sorter manufacturing",
+        "Pneumatic sorter manufacturing",
         NOW,
       ]);
       db.run(

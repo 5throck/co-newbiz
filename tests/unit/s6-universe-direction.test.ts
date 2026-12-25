@@ -23,7 +23,7 @@ import {
 } from "../../app/web-next/lib/universe-direction.ts";
 
 const MATRIX = {
-  industryLabel: "원자력 발전소",
+  industryLabel: "수처리 플랜트",
   anchor: { total: 39.88 },
   competitive: { structure: "과점 구조" },
   consistency: { bottomUpCagr: 0.0073, topDownCagr: 0.05, source: { label: "IEA" } },
@@ -40,7 +40,7 @@ const MATRIX = {
   ],
   chainGrade: { grade: "C", statisticalHops: 0 },
   chainDirection: { position: "midstream" },
-  qualitative: { opportunityFactors: ["원전 재가동 수요"], riskFactors: ["규제 지연 — CAGR 0.73% 둔화"] },
+  qualitative: { opportunityFactors: ["노후 설비 교체 수요"], riskFactors: ["규제 지연 — CAGR 0.73% 둔화"] },
   sectionConfidence: [{ section: "정성 분석", grade: "B-" }],
 };
 
@@ -95,7 +95,7 @@ describe("buildUniverseEvidenceCatalog (§4.1)", () => {
     ]);
     expect(c.map((i) => i.id)).toEqual(c.map((_, n) => `E${n + 1}`));
     expect(c[0]).toMatchObject({ ref: "S1 v7", version_id: "VER7", grade: "U" });
-    expect(c[0].fact).toBe("Industry definition: 원자력 발전소 (pinned v7)");
+    expect(c[0].fact).toBe("Industry definition: 수처리 플랜트 (pinned v7)");
     expect(c[1].fact).toBe("Anchor market size $39.88B (2026, global)");
     expect(c[7].grade).toBe("C"); // chain grade, not the version grade
     expect(c[10].grade).toBe("B-"); // qualitative section grade
@@ -156,7 +156,7 @@ describe("buildUniverseEvidenceCatalog (§4.1)", () => {
 
   test("prompt lines are `[E#] ref · fact · confidence grade`", () => {
     expect(catalogPromptLines(full())[0]).toBe(
-      "[E1] S1 v7 · Industry definition: 원자력 발전소 (pinned v7) · confidence U",
+      "[E1] S1 v7 · Industry definition: 수처리 플랜트 (pinned v7) · confidence U",
     );
   });
 });
@@ -166,9 +166,9 @@ const cat = () => full();
 
 function dir(over: Record<string, unknown> = {}) {
   return {
-    headline: { text: "원자력 발전소 미드스트림 부품 기업을 롱리스트로 본다", refs: ["E1"] },
+    headline: { text: "수처리 플랜트 미드스트림 부품 기업을 롱리스트로 본다", refs: ["E1"] },
     scope: {
-      industry: { text: "원자력 발전소 부품 업종", refs: ["E1"] },
+      industry: { text: "수처리 플랜트 부품 업종", refs: ["E1"] },
       region: { text: "한국 60% 미국 40% 지역 믹스를 따른다", refs: ["E9"] },
       size: { text: "기준 시장규모 $39.9B 안의 기업", refs: ["E2"] },
     },
@@ -311,7 +311,7 @@ describe("normalizeDirection (§5.2)", () => {
     const v = normalizeDirection(
       dir({
         scope: {
-          industry: { text: "KEPIC 인증 보유 기업", refs: ["E1"] },
+          industry: { text: "KC 인증 보유 기업", refs: ["E1"] },
           region: { text: "", refs: [] },
           size: { text: "", refs: [] },
         },
@@ -452,7 +452,7 @@ describe("deterministic fallback and projection", () => {
   test("criteria projection keeps scope text and blanks viability/rationale", () => {
     const v = normalizeDirection(dir(), cat());
     expect(criteriaProjection(v!)).toEqual({
-      industry: "원자력 발전소 부품 업종",
+      industry: "수처리 플랜트 부품 업종",
       region: "한국 60% 미국 40% 지역 믹스를 따른다",
       size: "기준 시장규모 $39.9B 안의 기업",
       viability: "",

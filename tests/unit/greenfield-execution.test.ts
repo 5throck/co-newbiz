@@ -647,9 +647,9 @@ describe("(e) retroactive rule + fail-closed", () => {
       );
     }
   }
-  test("R1: IC GO dates are NOT evidence — DSE4PW-like fixture (GOs 2026-09-04, S11 not complete) is blocking at S11", () => {
+  test("R1: IC GO dates are NOT evidence — example-project-like fixture (GOs 2026-09-04, S11 not complete) is blocking at S11", () => {
     const dse = seedProject("greenfield", "existing_business_rbd", { caseType: "greenfield" });
-    db.run("UPDATE md_project SET project_no = ? WHERE id = ?", [`PRJ-DSE4PW-${dse.slice(-4)}`, dse]);
+    db.run("UPDATE md_project SET project_no = ? WHERE id = ?", [`PRJ-EXAMP1-${dse.slice(-4)}`, dse]);
     seedIcGo(dse, "2026-09-04T00:00:00.000Z");
     expect(gx.executionBaselineS11Check(dse, { otherCriteriaMet: true }, db)).toMatchObject({
       requirement: "blocking",

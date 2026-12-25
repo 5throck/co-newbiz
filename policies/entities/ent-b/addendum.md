@@ -25,7 +25,7 @@ counterpart: addendum_ko.md
 ## Additions to Group Policy
 
 1. **No minimum deal size override** — ent-b follows the group policy's default Screening entry without an internal pre-screen (contrast with ent-a, deliberately kept different to prove the override mechanism actually varies per entity).
-2. **Green Field priority sector**: ent-b's Green Field reviews prioritize shipbuilding-adjacent manufacturing per the Stage 1 M1 default industry, consistent with `industry-profiles/shipbuilding-adjacent.yaml`.
+2. **Green Field priority sector**: ent-b's Green Field reviews prioritize the industry set as the entity default, with its matching industry profile.
 
 ## Procedure Overrides
 

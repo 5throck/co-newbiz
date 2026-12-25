@@ -167,7 +167,6 @@ const INVENTORY: Record<string, { disposition: Disposition; note: string }> = {
     disposition: "offline",
     note: "training exception seed verification reads its own seeded gate decisions",
   },
-  "scripts/co-newbiz/align-existing-projects.ts": { disposition: "offline", note: "alignment script" },
   "scripts/co-newbiz/db-integrity.ts": { disposition: "offline", note: "integrity checker" },
   "scripts/co-newbiz/scope-impact.ts": { disposition: "offline", note: "impact report" },
 };

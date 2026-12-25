@@ -217,7 +217,7 @@ describe("D2 — dart_corp_name 통과·프롬프트 계약·enrichSuggestions",
         '{"candidates":[' +
           '{"company_name":"이름만","rationale":"r","source_indices":[1]},' +
           '{"company_name":"이름과코드명","dart_corp_name":"정확한법인명","rationale":"r","source_indices":[1]},' +
-          '{"company_name":"코드오답","dart_corp_code":"00159218","rationale":"r","source_indices":[1]},' +
+          '{"company_name":"코드오답","dart_corp_code":"00999109","rationale":"r","source_indices":[1]},' +
           '{"company_name":"숫자오답","dart_corp_name":12345,"rationale":"r","source_indices":[1]}' +
           "]}",
       ),
@@ -251,27 +251,27 @@ describe("D2 — dart_corp_name 통과·프롬프트 계약·enrichSuggestions",
 
   test("enrichSuggestions — exact-unique 히트에만 코드를 붙인다", async () => {
     const cache = [
-      { corp_name: "비에이치아이", corp_code: "00409788" },
-      { corp_name: "파워로직스", corp_code: "00269612" },
+      { corp_name: "디에프지", corp_code: "00999103" },
+      { corp_name: "아람로직스", corp_code: "00999102" },
     ];
     const out = await enrichSuggestions(
       [
-        { company_name: "비에이치아이(BHI)", rationale: "r", sources: [], reliability: "A" },
-        { company_name: "파워(Power)", rationale: "r", sources: [], reliability: "B" }, // zero hit on canonical 파워
+        { company_name: "디에프지(DFG)", rationale: "r", sources: [], reliability: "A" },
+        { company_name: "아람(Aram)", rationale: "r", sources: [], reliability: "B" }, // zero hit on canonical 파워
       ],
       async (q) => cache.filter((r) => r.corp_name.includes(q)),
     );
-    expect(out[0].dart_corp_code).toBe("00409788"); // canonical 비에이치아이 — unique exact hit
+    expect(out[0].dart_corp_code).toBe("00999103"); // canonical 디에프지 — unique exact hit
     expect(out[1].dart_corp_code).toBeUndefined(); // 파워 exact hit 없음 → 미부착
   });
 
-  test("enrichSuggestions — 다수 exact 히트(태웅 5건)에는 아무것도 붙이지 않는다", async () => {
-    const cache = ["00216267", "01494631", "01411203", "01697593", "00186799"].map((corp_code) => ({
-      corp_name: "태웅",
+  test("enrichSuggestions — 다수 exact 히트(나온 5건)에는 아무것도 붙이지 않는다", async () => {
+    const cache = ["00999104", "00999105", "00999106", "00999107", "00999108"].map((corp_code) => ({
+      corp_name: "나온",
       corp_code,
     }));
     const out = await enrichSuggestions(
-      [{ company_name: "태웅(Taeung)", rationale: "r", sources: [], reliability: "C" }],
+      [{ company_name: "나온(Naon)", rationale: "r", sources: [], reliability: "C" }],
       async () => cache,
     );
     expect(out[0].dart_corp_code).toBeUndefined();
@@ -290,13 +290,13 @@ describe("D2 — dart_corp_name 통과·프롬프트 계약·enrichSuggestions",
   });
 
   test("enrichSuggestions — company_name 미적중 시 dart_corp_name으로 같은 규칙을 1회 반복한다", async () => {
-    const cache = [{ corp_name: "파워로직스", corp_code: "00269612" }];
+    const cache = [{ corp_name: "아람로직스", corp_code: "00999102" }];
     const searched: string[] = [];
     const out = await enrichSuggestions(
       [
         {
-          company_name: "파워(Power)",
-          dart_corp_name: "파워로직스(주)",
+          company_name: "아람(Aram)",
+          dart_corp_name: "아람로직스(주)",
           rationale: "r",
           sources: [],
           reliability: "A",
@@ -307,8 +307,8 @@ describe("D2 — dart_corp_name 통과·프롬프트 계약·enrichSuggestions",
         return cache.filter((r) => r.corp_name.includes(q));
       },
     );
-    expect(searched).toEqual(["파워", "파워로직스"]); // 1회 반복 — 무한 재검색 없음
-    expect(out[0].dart_corp_code).toBe("00269612"); // dart_corp_name의 canonical 형태로 exact-unique 적중
+    expect(searched).toEqual(["아람", "아람로직스"]); // 1회 반복 — 무한 재검색 없음
+    expect(out[0].dart_corp_code).toBe("00999102"); // dart_corp_name의 canonical 형태로 exact-unique 적중
   });
 });
 
@@ -382,25 +382,25 @@ describe("억제 — normalizeLlmSuggestions / normalizeLlmKnowledgeSuggestions 
   ];
   const llm = (text: string) => ({ source: "llm" as const, provider: "test", text });
 
-  test("억제 집합의 키 변주는 전부 폐기 — 한양·(주)한양 모두 억제 키 한양에 걸린다", async () => {
+  test("억제 집합의 키 변주는 전부 폐기 — 새론·(주)새론 모두 억제 키 새론에 걸린다", async () => {
     const { normalizeLlmSuggestions } = await import(
       "../../app/web-next/app/api/brownfield/[oppId]/target-proposals/web-search/route.ts"
     );
     const { companyKey } = await import("../../app/web-next/lib/name-similarity.ts");
-    const suppressed = new Set([companyKey("주식회사 한양")]);
+    const suppressed = new Set([companyKey("주식회사 새론")]);
     const out = normalizeLlmSuggestions(
       llm(
         '{"candidates":[' +
-          '{"company_name":"한양","rationale":"r","source_indices":[1]},' +
-          '{"company_name":"(주)한양","rationale":"r","source_indices":[1]},' +
-          '{"company_name":"한양전자","rationale":"r","source_indices":[1]}' +
+          '{"company_name":"새론","rationale":"r","source_indices":[1]},' +
+          '{"company_name":"(주)새론","rationale":"r","source_indices":[1]},' +
+          '{"company_name":"새론전자","rationale":"r","source_indices":[1]}' +
           "]}",
       ),
       sources,
       [],
       suppressed,
     );
-    expect(out.map((s) => s.company_name)).toEqual(["한양전자"]); // exact-key만 억제 — 퍼지 없음
+    expect(out.map((s) => s.company_name)).toEqual(["새론전자"]); // exact-key만 억제 — 퍼지 없음
   });
 
   test("억제 집합이 비어 있으면(무시 1회) 통과 — 라우트가 ignore_count 칩을 붙인다", async () => {
@@ -408,11 +408,11 @@ describe("억제 — normalizeLlmSuggestions / normalizeLlmKnowledgeSuggestions 
       "../../app/web-next/app/api/brownfield/[oppId]/target-proposals/web-search/route.ts"
     );
     const out = normalizeLlmKnowledgeSuggestions(
-      llm('{"candidates":[{"company_name":"한양","rationale":"미검증 근거"}]}'),
+      llm('{"candidates":[{"company_name":"새론","rationale":"미검증 근거"}]}'),
       [],
       new Set(), // 1회 무시 — 임계값 미달, 억제 집합에 없다
     );
-    expect(out.map((s) => s.company_name)).toEqual(["한양"]);
+    expect(out.map((s) => s.company_name)).toEqual(["새론"]);
     expect(out[0].reliability).toBe("C"); // 미검증 라벨 계약은 그대로
   });
 
@@ -423,10 +423,10 @@ describe("억제 — normalizeLlmSuggestions / normalizeLlmKnowledgeSuggestions 
     const { companyKey } = await import("../../app/web-next/lib/name-similarity.ts");
     const out = normalizeLlmKnowledgeSuggestions(
       llm(
-        '{"candidates":[{"company_name":"주식회사 한양","rationale":"r"},{"company_name":"다른회사","rationale":"r"}]}',
+        '{"candidates":[{"company_name":"주식회사 새론","rationale":"r"},{"company_name":"다른회사","rationale":"r"}]}',
       ),
       [],
-      new Set([companyKey("한양(주)")]),
+      new Set([companyKey("새론(주)")]),
     );
     expect(out.map((s) => s.company_name)).toEqual(["다른회사"]);
   });
@@ -439,9 +439,9 @@ describe("프롬프트 무시 이력 블록 — 재제안 금지 힌트(어드�
     const { buildPrompt } = await import(
       "../../app/web-next/app/api/brownfield/[oppId]/target-proposals/web-search/route.ts"
     );
-    const prompt = buildPrompt({ name: "기회", market_scope: null }, {}, [], [], sources, ["(주)한양"]);
+    const prompt = buildPrompt({ name: "기회", market_scope: null }, {}, [], [], sources, ["(주)새론"]);
     expect(prompt).toContain("Candidates ignored in previous proposals (do not re-propose):");
-    expect(prompt).toContain("- (주)한양");
+    expect(prompt).toContain("- (주)새론");
   });
 
   test("무시 이력이 없으면 블록 자체가 없다", async () => {
@@ -456,9 +456,9 @@ describe("프롬프트 무시 이력 블록 — 재제안 금지 힌트(어드�
     const { buildKnowledgePrompt } = await import(
       "../../app/web-next/app/api/brownfield/[oppId]/target-proposals/web-search/route.ts"
     );
-    const withHint = buildKnowledgePrompt({ name: "기회", market_scope: null }, {}, [], [], ["주식회사 한양"]);
+    const withHint = buildKnowledgePrompt({ name: "기회", market_scope: null }, {}, [], [], ["주식회사 새론"]);
     expect(withHint).toContain("Candidates ignored in previous proposals (do not re-propose):");
-    expect(withHint).toContain("- 주식회사 한양");
+    expect(withHint).toContain("- 주식회사 새론");
     const without = buildKnowledgePrompt({ name: "기회", market_scope: null }, {}, [], []);
     expect(without).not.toContain("do not re-propose");
   });

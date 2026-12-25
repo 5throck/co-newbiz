@@ -50,7 +50,7 @@ describe("unit conversion without drift", () => {
 describe("legacy detection and normalization without conversion", () => {
   test("the demo revenue line is legacy: category revenue, no unit stamp trusted, growth kept read-only", () => {
     const m = cl.normalizeLegacyLine({
-      line: "유럽 브레이커",
+      line: "유럽 분류기",
       kind: "revenue",
       amount: 5_200_000,
       growth_rate: 0.12,

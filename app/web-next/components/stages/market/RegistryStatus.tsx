@@ -24,7 +24,7 @@ export function RegistryStatus({
     return { ...byPrefix, total: sizing?.assumptions.length ?? 0 };
   }, [sizing]);
 
-  // 레지스트리 패널은 가정이 실제 등록된 run(현재: 유압브레이커 시드 run)에만
+  // 레지스트리 패널은 가정이 실제 등록된 run(현재: 공압분류기 시드 run)에만
   // 표시한다 — isFrozen 센티널이 아니라 run_label 데이터로 판별한다 (ADR-0112).
   if (!sizing || sizing.run_label !== REGISTRY.runLabel) {
     return (

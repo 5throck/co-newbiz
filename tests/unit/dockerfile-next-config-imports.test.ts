@@ -182,7 +182,7 @@ describe(".dockerignore database and docs family patterns", () => {
       "db/scratch.sqlite-wal",
       "db/scratch.sqlite-shm",
       "db/scratch.sqlite.bak-0088",
-      "db/backups/co-newbiz.sqlite.2026-11-20T11-54-04-684Z.bak",
+      "db/backups/co-newbiz.sqlite.2000-01-01T00-00-00-000Z.bak",
       "db/archive/2026-11.db",
       "db/data/base-rates/private.json",
     ];
@@ -219,7 +219,7 @@ describe(".dockerignore database and docs family patterns", () => {
   test("denies non-runtime docs trees in build context", () => {
     const lines = dockerignoreLines();
     const deniedDocs = [
-      "docs/reports/2026-10-28-prj-dse4pw-wacc-draft.md",
+      "docs/reports/2000-01-01-example-draft.md",
       "docs/runbooks/deployment.md",
       "docs/evidence/ledger.md",
       "docs/media/capture.png",
@@ -277,7 +277,7 @@ describe("Dockerfile copies only the selective runtime/build docs subset", () =>
   test("sensitive and non-runtime docs subtrees are not covered by any runtime COPY", () => {
     const runtime = runtimeCopies();
     for (const forbidden of [
-      "/repo/docs/reports/2026-10-28-prj-dse4pw-wacc-draft.md",
+      "/repo/docs/reports/2000-01-01-example-draft.md",
       "/repo/docs/runbooks/deployment.md",
       "/repo/docs/evidence/ledger.md",
       "/repo/docs/media/sample.png",

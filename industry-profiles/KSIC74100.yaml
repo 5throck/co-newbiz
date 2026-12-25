@@ -3,7 +3,7 @@ name_ko: 발전소 O&M 서비스업 (KSIC 74100 사업시설 유지·관리 서�
 
 value_chain_structure:
   source: >
-    한전KPS 사업 구조(원자력·화력·재생에너지 정비 — 국내 독점 근접 구도),
+    발전 정비 전문기업 사업 구조(원자력·화력·재생에너지 정비 — 국내 독점 근접 구도),
     제10차 전력수급기본계획(O&M 자산 수명 연장 필요성), 예지보전 솔루션
     공급사 보도. Links in the research doc.
   verified_on: "2026-09-09"
@@ -13,7 +13,7 @@ value_chain_structure:
       - "진단 기술: AI 예지보전(고장 예측), 초음파·열화상 비파괴검사, 드론 점검(보일러·풍력 블레이드)"
       - "부품·소모품: 터빈 블레이드 재제조, 보일러 튜브, 인버터 캐패시터(태양광 10년 수명 한계)"
     midstream_tiers:
-      - "정비 전문: 한전KPS(원자력·화력 정비 점유율 높음), 발전사 자회사 정비팀, 민간 통합 O&M(CMS·PM·CM 통괄 — SM·세림 등 태양광 O&M)"
+      - "정비 전문: 대형 전문 정비기업(원자력·화력 정비 점유율 높음), 발전사 자회사 정비팀, 민간 통합 O&M(CMS·PM·CM 통괄 — SM·세림 등 태양광 O&M)"
       - "원전 특수 정비: 방사선 환경 작업(전문 자격·면허 필수)"
     downstream_tiers:
       - "발전사·IPP·태양광 SPF 사업자(정비 외주), 산업단지 열병합, 오프그리드 데이터센터(SMR·연료전지 O&M 신규 수요)"
@@ -33,7 +33,7 @@ classification_note: >
 
 cycle_position_indicators:
   source: >
-    한전KPS 공시(정비 매출은 설비 이력 함수), 태양광 O&M 시장 형성 보도
+    정비 전문기업 공시(정비 매출은 설비 이력 함수), 태양광 O&M 시장 형성 보도
     (2010년대 초 대규모 SPF 20년 수명 도래). Links in the research doc.
   verified_on: "2026-09-09"
   maintainer: market-intelligence-agent

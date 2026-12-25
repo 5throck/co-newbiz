@@ -105,9 +105,9 @@ describe("items", () => {
     if (isFscError(page)) throw new Error("unexpected error");
     const b = parseBondBasic(page.items[1]);
     expect(b).toMatchObject({
-      isin: "KR6009832C14",
-      issuer_name: "한화솔루션",
-      crno: "1101110360935",
+      isin: "KR6999992C14",
+      issuer_name: "아라솔루션",
+      crno: "1101119999999",
       issued_on: "2022-01-24",
       matures_on: "2027-01-22",
       coupon_pct: 3.029,
@@ -141,33 +141,33 @@ describe("assembleBondEvidence", () => {
     return page.items;
   };
   test("outstanding bonds, largest balance first; name match ignores company-form words and spaces", () => {
-    const ev = assembleBondEvidence("(주) 한화솔루션", rows(), 3, "2026-11-27", NOW);
+    const ev = assembleBondEvidence("(주) 아라솔루션", rows(), 3, "2026-11-27", NOW);
     expect(ev).toMatchObject({
       cross_check_only: true,
       status: "ok",
-      issuer: { matched_name: "한화솔루션", crno: "1101110360935", match_basis: "name" },
+      issuer: { matched_name: "아라솔루션", crno: "1101119999999", match_basis: "name" },
       basis_date: "2026-11-26",
       truncated: false,
     });
-    expect(ev.bonds.map((b) => b.isin)).toEqual(["KR6009831E88", "KR6009832F29", "KR6009832C14"]);
+    expect(ev.bonds.map((b) => b.isin)).toEqual(["KR6999991E88", "KR6999992F29", "KR6999992C14"]);
     expect(ev.bonds.every((b) => b.price_status === "not_looked_up" && b.last_price === null)).toBe(true);
     expect(ev.attribution).toBe(FSC_ATTRIBUTION);
   });
   test("a matured bond and a zero balance are not outstanding; nothing outstanding -> no_bonds with a reason code", () => {
     const matured = rows().map((r) => ({ ...r, bondExprDt: "20260101" }));
-    expect(assembleBondEvidence("한화솔루션", matured, 3, "2026-11-27", NOW)).toMatchObject({
+    expect(assembleBondEvidence("아라솔루션", matured, 3, "2026-11-27", NOW)).toMatchObject({
       status: "no_bonds",
       reason_code: "no_outstanding_bonds",
       bonds: [],
     });
     const zero = rows().map((r) => ({ ...r, bondBal: "0" }));
-    expect(assembleBondEvidence("한화솔루션", zero, 3, "2026-11-27", NOW).bonds).toEqual([]);
+    expect(assembleBondEvidence("아라솔루션", zero, 3, "2026-11-27", NOW).bonds).toEqual([]);
   });
   test("rows of other issuers are dropped (the search is not guaranteed exact)", () => {
-    const mixed = [...rows(), { ...rows()[0], isinCd: "KR9", bondIsurNm: "한화솔루션케미칼", crno: "999" }];
-    const ev = assembleBondEvidence("한화솔루션", mixed, 4, "2026-11-27", NOW);
+    const mixed = [...rows(), { ...rows()[0], isinCd: "KR9", bondIsurNm: "아라솔루션케미칼", crno: "999" }];
+    const ev = assembleBondEvidence("아라솔루션", mixed, 4, "2026-11-27", NOW);
     expect(ev.bonds).toHaveLength(3);
-    expect(ev.issuer.crno).toBe("1101110360935");
+    expect(ev.issuer.crno).toBe("1101119999999");
     expect(assembleBondEvidence("전혀다른회사", rows(), 3, "2026-11-27", NOW)).toMatchObject({
       status: "no_bonds",
       reason_code: "no_issuer_match",
@@ -175,16 +175,16 @@ describe("assembleBondEvidence", () => {
   });
   test("one name, several corporate registration numbers -> ambiguous_issuer, nothing shown", () => {
     const other = { ...rows()[0], isinCd: "KR9", crno: "2222222222222" };
-    const ev = assembleBondEvidence("한화솔루션", [...rows(), other], 4, "2026-11-27", NOW);
+    const ev = assembleBondEvidence("아라솔루션", [...rows(), other], 4, "2026-11-27", NOW);
     expect(ev).toMatchObject({ status: "ambiguous_issuer", bonds: [] });
     expect(ev.issuer.crno).toBeNull();
   });
   test("truncated when the register holds more rows than were read", () => {
-    expect(assembleBondEvidence("한화솔루션", rows(), 7, "2026-11-27", NOW).truncated).toBe(true);
+    expect(assembleBondEvidence("아라솔루션", rows(), 7, "2026-11-27", NOW).truncated).toBe(true);
   });
   test("normalizeIssuerName", () => {
-    expect(normalizeIssuerName("주식회사 한화 솔루션")).toBe("한화솔루션");
-    expect(normalizeIssuerName("㈜한화솔루션")).toBe("한화솔루션");
+    expect(normalizeIssuerName("주식회사 아라 솔루션")).toBe("아라솔루션");
+    expect(normalizeIssuerName("㈜아라솔루션")).toBe("아라솔루션");
   });
 });
 
@@ -228,20 +228,20 @@ describe("client", () => {
     // the .env loader must not refill it in this process: an explicit empty value counts as missing
     process.env[KEY_ENV] = "  ";
     const t = transport(happy);
-    await expect(fetchBondEvidence("한화솔루션", NOW, t.deps)).rejects.toBeInstanceOf(FscKeyMissingError);
+    await expect(fetchBondEvidence("아라솔루션", NOW, t.deps)).rejects.toBeInstanceOf(FscKeyMissingError);
     expect(t.calls).toHaveLength(0);
   });
 
   test("happy path: one basic-info call by issuer name, one price lookup per bond with the 12-month window; Encoding key sent once-escaped", async () => {
     process.env[KEY_ENV] = "ab%2Bcd%2Fef%3D%3D"; // Encoding form, as in the repo's .env
     const t = transport(happy);
-    const ev = await fetchBondEvidence("한화솔루션", NOW, t.deps);
+    const ev = await fetchBondEvidence("아라솔루션", NOW, t.deps);
     expect(ev.status).toBe("ok");
     const basic = t.calls.filter((u) => u.pathname.endsWith("getBondBasiInfo_V2"));
     const price = t.calls.filter((u) => u.pathname.endsWith("getBondPriceInfo_V2"));
     expect(basic).toHaveLength(1);
     expect(basic[0].host + basic[0].pathname).toBe(FSC_BASIC_ENDPOINT);
-    expect(basic[0].searchParams.get("bondIsurNm")).toBe("한화솔루션");
+    expect(basic[0].searchParams.get("bondIsurNm")).toBe("아라솔루션");
     expect(basic[0].searchParams.get("resultType")).toBe("json");
     expect(basic[0].searchParams.get("serviceKey")).toBe("ab+cd/ef=="); // decoded once, escaped once on the wire
     expect(basic[0].search).toContain("serviceKey=ab%2Bcd%2Fef%3D%3D");
@@ -272,7 +272,7 @@ describe("client", () => {
             text: JSON.stringify({ response: { header: { resultCode: "00" }, body: { totalCount: 0, items: "" } } }),
           },
     );
-    const ev = await fetchBondEvidence("한화솔루션", NOW, t.deps);
+    const ev = await fetchBondEvidence("아라솔루션", NOW, t.deps);
     expect(t.calls.filter((u) => u.pathname.endsWith("getBondPriceInfo_V2"))).toHaveLength(5);
     expect(ev.bonds.map((b) => b.price_status)).toEqual([
       "not_traded_in_window",
@@ -290,7 +290,7 @@ describe("client", () => {
   test("key not yet registered (approval propagation): graceful 'unavailable', no exception, not cached", async () => {
     process.env[KEY_ENV] = "k";
     const t = transport(() => ({ status: 403, text: NOT_REGISTERED }));
-    const ev = await fetchBondEvidence("한화솔루션", NOW, t.deps);
+    const ev = await fetchBondEvidence("아라솔루션", NOW, t.deps);
     expect(ev).toMatchObject({
       status: "unavailable",
       reason_code: "service_key_not_registered",
@@ -301,7 +301,7 @@ describe("client", () => {
     expect(JSON.stringify(ev)).not.toContain("serviceKey");
     // not cached: the next call goes to the portal again
     const again = transport(happy);
-    expect((await fetchBondEvidence("한화솔루션", NOW, again.deps)).status).toBe("ok");
+    expect((await fetchBondEvidence("아라솔루션", NOW, again.deps)).status).toBe("ok");
     expect(again.calls.length).toBeGreaterThan(0);
   });
 
@@ -312,7 +312,7 @@ describe("client", () => {
         throw new Error("socket hang up https://apis.data.go.kr/?serviceKey=SECRET");
       },
     };
-    const ev = await fetchBondEvidence("한화솔루션", NOW, deps);
+    const ev = await fetchBondEvidence("아라솔루션", NOW, deps);
     expect(ev.status).toBe("unavailable");
     expect(JSON.stringify(ev)).not.toContain("SECRET");
   });
@@ -322,7 +322,7 @@ describe("client", () => {
     const t = transport((u) =>
       u.pathname.endsWith("getBondBasiInfo_V2") ? { status: 200, text: BASIC } : { status: 403, text: NOT_REGISTERED },
     );
-    const ev = await fetchBondEvidence("한화솔루션", NOW, t.deps);
+    const ev = await fetchBondEvidence("아라솔루션", NOW, t.deps);
     expect(ev.status).toBe("ok");
     expect(ev.bonds).toHaveLength(3);
     expect(ev.bonds[0].price_status).toBe("lookup_failed");
@@ -333,11 +333,11 @@ describe("client", () => {
   test("results are cached per normalised issuer name for 15 minutes", async () => {
     process.env[KEY_ENV] = "k";
     const t = transport(happy);
-    await fetchBondEvidence("한화솔루션", NOW, t.deps);
+    await fetchBondEvidence("아라솔루션", NOW, t.deps);
     const n = t.calls.length;
-    await fetchBondEvidence("(주)한화솔루션", new Date(NOW.getTime() + 5 * 60_000), t.deps);
+    await fetchBondEvidence("(주)아라솔루션", new Date(NOW.getTime() + 5 * 60_000), t.deps);
     expect(t.calls.length).toBe(n);
-    await fetchBondEvidence("한화솔루션", new Date(NOW.getTime() + 16 * 60_000), t.deps);
+    await fetchBondEvidence("아라솔루션", new Date(NOW.getTime() + 16 * 60_000), t.deps);
     expect(t.calls.length).toBeGreaterThan(n);
   });
 });

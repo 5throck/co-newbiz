@@ -3,23 +3,27 @@ import { matchChainCandidates } from "../../app/web-next/lib/value-chain-proposa
 
 describe("chain candidate matching", () => {
   const masters = [
-    { id: "short", name_ko: "원전 운영 산업" },
-    { id: "exact", name_ko: "원전 운영 정비 산업" },
+    { id: "short", name_ko: "수처리 운영 산업" },
+    { id: "exact", name_ko: "수처리 운영 정비 산업" },
   ];
   test("prefers unique exact matches over earlier partial matches", () => {
     const result = matchChainCandidates(
-      [{ name: "원전 운영 정비 산업", relation: "전방" }],
+      [{ name: "수처리 운영 정비 산업", relation: "전방" }],
       masters,
       "self",
       new Map(),
     );
-    expect(result.proposals[0]).toMatchObject({ name: "원전 운영 정비 산업", industry_id: "exact", relation: "전방" });
+    expect(result.proposals[0]).toMatchObject({
+      name: "수처리 운영 정비 산업",
+      industry_id: "exact",
+      relation: "전방",
+    });
   });
   test("keeps duplicate and contradictory matches unresolved", () => {
     const result = matchChainCandidates(
       [
-        { name: "원전 운영 산업", relation: "전방" },
-        { name: "원전 운영", relation: "후방" },
+        { name: "수처리 운영 산업", relation: "전방" },
+        { name: "수처리 운영", relation: "후방" },
       ],
       masters,
       "self",
@@ -30,10 +34,10 @@ describe("chain candidate matching", () => {
   });
   test("does not choose among ambiguous partial matches", () => {
     const result = matchChainCandidates(
-      [{ name: "원전 운영", relation: "전방" }],
+      [{ name: "수처리 운영", relation: "전방" }],
       [
-        { id: "a", name_ko: "원전 운영 설비" },
-        { id: "b", name_ko: "원전 운영 정비" },
+        { id: "a", name_ko: "수처리 운영 설비" },
+        { id: "b", name_ko: "수처리 운영 정비" },
       ],
       "self",
       new Map(),
@@ -43,7 +47,7 @@ describe("chain candidate matching", () => {
   });
   test("retains active link filtering", () => {
     const result = matchChainCandidates(
-      [{ name: "원전 운영 정비 산업", relation: "전방" }],
+      [{ name: "수처리 운영 정비 산업", relation: "전방" }],
       masters,
       "self",
       new Map([["exact", "전방"]]),

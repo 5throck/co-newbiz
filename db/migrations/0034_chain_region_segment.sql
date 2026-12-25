@@ -5,11 +5,9 @@
 --
 -- Adds nullable region_code/segment_code to chain_node_sensitivity and
 -- structure_simulation_result so a driver/scenario result can be recorded
--- per region×segment, not just per industry — needed to ingest the
--- hydraulic-breaker region×segment×scenario matrix
--- (docs/research/hydraulic-breaker-market-2026-driver-analysis.md §4) as
--- real chain-sensitivity/structure-simulation rows instead of a standalone
--- markdown artifact.
+-- per region×segment, not just per industry — needed to ingest a
+-- region×segment×scenario matrix as real chain-sensitivity/structure-simulation
+-- rows instead of a standalone markdown artifact.
 --
 -- Free-text TEXT, no CHECK enum and no FK — same precedent as
 -- site_candidate.region_code / partner_candidate.region_code (both

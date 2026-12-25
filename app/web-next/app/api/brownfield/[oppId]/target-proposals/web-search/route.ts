@@ -520,7 +520,7 @@ export function normalizeLlmSuggestions(
 }
 
 /** D2 부착 규칙(design 2026-11-11 §4.2) — 캐시 검색 결과에 corp_name === q 인
- *  행이 정확히 하나일 때만 dart_corp_code를 붙인다. 0건·다수(예: `태웅` 5건)·
+ *  행이 정확히 하나일 때만 dart_corp_code를 붙인다. 0건·다수(예: `나온` 5건)·
  *  오류 어느 쪽이든 아무것도 붙이지 않는다. company_name으로 못 찾고 모델이
  *  dart_corp_name을 줬으면 같은 규칙을 그 정규화된 이름으로 1회 반복한다.
  *  부착 코드는 항상 결정론 캐시의 exact-unique 결과 — 모델 출력도 퍼지 히트도

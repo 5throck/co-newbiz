@@ -196,14 +196,14 @@ describe("D6 — hook surfaces sync failures; banner renders the three states", 
       createElement(TargetSyncBanner, {
         ctx: {
           syncError: null,
-          syncWarnings: ["corp_code_name_mismatch: DART corp_name='한국전력공사' for code 00159193"],
+          syncWarnings: ["corp_code_name_mismatch: DART corp_name='한국전력공사' for code 00999101"],
           retrySync: () => {},
         },
       }),
     );
     expect(html).toContain('role="status"');
     expect(html).toContain("한국전력공사");
-    expect(html).toContain("00159193");
+    expect(html).toContain("00999101");
   });
 
   test("clean state renders nothing", () => {
@@ -231,7 +231,7 @@ describe("D7 — 고유번호 미확인 chip on codeless suggestion cards", () =
     generateWebProposals: () => Promise.resolve(),
   };
   const suggestion = (dartCorpCode?: string) => ({
-    company_name: "비에이치아이(BHI)",
+    company_name: "디에프지(DFG)",
     rationale: "r",
     sources: [],
     reliability: "A" as const,
@@ -244,7 +244,7 @@ describe("D7 — 고유번호 미확인 chip on codeless suggestion cards", () =
     expect(without).toContain("DART 고유번호가 확인되지 않은 제안입니다");
 
     const withCode = render(
-      createElement(WebDiscoveryPanel, { ctx: { ...baseCtx, webProposals: [suggestion("00409788")] } }),
+      createElement(WebDiscoveryPanel, { ctx: { ...baseCtx, webProposals: [suggestion("00999103")] } }),
     );
     expect(withCode).not.toContain("고유번호 미확인");
 

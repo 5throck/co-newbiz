@@ -19,7 +19,7 @@ counterpart: deployment.md
 4. **脅威モデルの最新性確認**: 今回のリリースが信頼境界に触れる場合 (新しい API エンドポイント、新しい MCP ツール、新しい認証経路)、`docs/security/security-model.md` §2 の STRIDE マトリクスと §8 の検証状態表が今も正確であることを確認し、後追いの別 PR ではなく同じ PR で更新します。
 5. **リリース前 DB チェック (条件付き)**: リリースにガードまたはプリフック付きのマイグレーションが含まれる場合、`bun run db:prerelease-check --db <path> --source backup-copy|live` を実行します (設計 `docs/designs/2026-12-09-prerelease-db-checks-design.md` D3/D6)。このチェックは読み取り専用です: 指定されたデータベースファイルとそのサイドカーをプライベートな一時ディレクトリにコピーし、コピーのみを開きます。`--source` と `--db` は両方とも必須です。保留中のマイグレーションを判定できるよう `--expect-target <NNNN>` (今回のリリースが追加する最大のマイグレーション番号) を付けます。まず最新のバックアップコピーに対して (`--source backup-copy`)、カットオーバー直前にライブデータベースに対して (`--source live`。この実行にはユーザーの明示的な承認が必要で、PR に記録します) 実行します。集計 JSON を PR に貼り付けます — 集計値のみで、行 ID は決して載せません。終了コード: `0` は go、`1` は hold、`2` は実行不能 (証拠がないことは合格ではありません)、`64` は引数が不正です。`ship_0204: go` のとき、または指摘された項目について記録された人間の承認決定があるときだけ出荷します。デプロイスクリプトでこのステップを強制するには、JSON をファイルに保存し `bun scripts/deploy-web.ts --require-prerelease-evidence <file>` に渡します (セクション 8 の「オプトイン証拠ゲート」を参照)。
 
-   **静穏な WAL データベースには `-shm` がない。** クリーンに停止したコンテナは先行書き込みログをチェックポイントし、`-shm` 調整ファイルを削除します。そのため運用担当者がコピーするデータベースはサイドカーなしの WAL モードファイルとなり、SQLite でそのようなコピーを読み取り専用オープンすると `SQLITE_CANTOPEN` で失敗します。`prerelease-db-check.ts` 1.2.0 以降、チェッカーはこれを自ら処理します。`--verified-standalone-backup` のときだけでなく、あらゆる source モードで、自身の**使い捨てコピー**上で調整ファイルを初期化します (短い書き込み可能オープンの後、読み取り専用チェックの前にクローズ)。指定したソースファイル、そのサイドカー、そのバイト列は一切変更されません — チェッカーはコピー前後でソースのデバイス、inode、サイズ、タイムスタンプ、SHA-256 を比較し、何かが動いていれば fail-closed します。1.2.0 より前は `--source live` と `--source backup-copy` の両方がこの影響を受け、運用担当者がコピー上のサイドカーを手動で初期化する必要がありました (2026-12-12 の本番デプロイ)。`--verified-standalone-backup` はより厳しい意味を維持します: 空でないソース WAL も拒否します。
+   **静穏な WAL データベースには `-shm` がない。** クリーンに停止したコンテナは先行書き込みログをチェックポイントし、`-shm` 調整ファイルを削除します。そのため運用担当者がコピーするデータベースはサイドカーなしの WAL モードファイルとなり、SQLite でそのようなコピーを読み取り専用オープンすると `SQLITE_CANTOPEN` で失敗します。`prerelease-db-check.ts` 1.2.0 以降、チェッカーはこれを自ら処理します。`--verified-standalone-backup` のときだけでなく、あらゆる source モードで、自身の**使い捨てコピー**上で調整ファイルを初期化します (短い書き込み可能オープンの後、読み取り専用チェックの前にクローズ)。指定したソースファイル、そのサイドカー、そのバイト列は一切変更されません — チェッカーはコピー前後でソースのデバイス、inode、サイズ、タイムスタンプ、SHA-256 を比較し、何かが動いていれば fail-closed します。1.2.0 より前は `--source live` と `--source backup-copy` の両方がこの影響を受け、運用担当者がコピー上のサイドカーを手動で初期化する必要がありました。`--verified-standalone-backup` はより厳しい意味を維持します: 空でないソース WAL も拒否します。
 
 ## 2. ビルド (開発/直接プロセス)
 
@@ -74,7 +74,7 @@ curl -s http://127.0.0.1:7749/api/health
 
 ステップ 4 の `-w /repo` は必須です。サービス自身の作業ディレクトリは `/repo/app/web-next` で、マイグレーション CLI と `db/migrations` はリポジトリルートにあるためです。ステップ 4 には新しいイメージが存在する必要があり、それがビルドがマイグレーションより先に来る理由です。ステップ 6 の `--build` はキャッシュから同じタグを再ビルドします。ステップ 4 のコンテナはサービスのエントリポイントを実行するため、マイグレーション前に独自の `backups/pre-deploy-<stamp>.db` も作成します — そのコピーもマイグレーション前ですが、リリース記録に記載する成果物はステップ 2 のファイルです。
 
-警告が 2 つあります。どちらも 2026-12-12 のデプロイから得たものです:
+警告が 2 つあります。どちらも実際のデプロイから得たものです:
 
 - **新コンテナのエントリポイントによるバックアップはロールバック成果物ではありません。** `docker/entrypoint.sh` はコンテナ起動時にデータベースをコピーしますが、このシーケンスではステップ 4 の後に起動するため、そのコピーはすでにマイグレーション済みです。それをリストアすると旧コードに新しいスキーマを渡すことになります。ロールバック成果物はステップ 2 のコピーです。マイグレーション後に取得した `backups/pre-deploy-<stamp>.db` ファイルをマイグレーション前のものと説明してはなりません。
 - **コードのロールバックには再ビルドが必要になる場合があります。** 成功時 `deploy-web.ts` は置き換えられたイメージ世代を整理します (実行中のものと 1 つ前を保持)。同じタグをローカルで `--build` すると世代が 1 つ増えるため、以前デプロイしたイメージが失われていることがあります。まずラベルを確認します (`docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' ghcr.io/5throck/co-newbiz-web:latest`、§8)。前の世代がなければ、前のコミットを再ビルドします (`git switch --detach <previous-sha>`、`CO_NEWBIZ_REVISION=<previous-sha> docker compose build web`)。
@@ -93,7 +93,7 @@ cd app/web-next && bun --bun run start
 
 MCP サーバーは各 AI クライアント自身の設定でクライアントごとに起動されます (Claude Code は `.mcp.json`。その他の 3 クライアントの設定場所は `docs/architecture/mcp-integration.md` §4 を参照) — 別個にデプロイされるサービスではなく、各クライアントが stdio 経由で独自の `bun run mcp/co-newbiz/index.ts` プロセスを起動します。REST API の表面を変更するリリースでは、`dispatch()` レベルのテストだけでなく、`tests/unit/mcp.test.ts` の実際の stdio トランスポートテストも MCP ツール層が合格することを確認する必要があります。実クライアントが使う JSON-RPC ワイヤプロトコルを実際に検証するのはそのテストだからです。
 
-**npm パッケージチャネル (チェックアウト不要)** — リポジトリのクローン外の利用者向けに、同じサーバーが `@co-newbiz/co-newbiz-mcp` として**1 つのタグで 2 つのレジストリ**に公開されます (設計 `docs/designs/2026-11-18-mcp-package-distribution-design.md`)。リリース操作: `mcp/co-newbiz/package.json` のバージョンと一致するタグ `mcp-vX.Y.Z` をプッシュします。`.github/workflows/mcp-package.yml` はまず tarball 境界 (ADR-0011) を 1 回検証し、その同じタグ付きコミットから 2 つの並列パブリッシュジョブを実行します — `publish-npmjs` → `registry.npmjs.org` (`NPM_TOKEN` シークレット、主要チャネル)、`publish` → `npm.pkg.github.com` (`MCP_PACKAGES_PAT` シークレット、副次チャネル。前提: 内部組織向けの `co-newbiz` GitHub org が存在すること) — そして最後にインストールした tarball を実際の stdio でスモークテストします。両ジョブが同じタグから同じマニフェストバージョンを公開するため、レジストリ間で構造上乖離できません。両者に順序依存はありません (スモークはレジストリの往復を待たず、パック済み tarball をインストールします)。主要経路の利用者前提は `bun` だけです。エントリは `bunx @co-newbiz/co-newbiz-mcp` で、**`.npmrc` も PAT も不要**です。npmjs は公開パッケージを匿名で配信するためです (`1.0.1` 以降が npmjs 系列で、`1.0.0` は GitHub Packages にのみ存在します)。GitHub Packages からのインストールには引き続き PAT 経路が必要です — `~/.npmrc` の `@co-newbiz:registry=https://npm.pkg.github.com` スコープマッピングと、`read:packages` PAT を保持する `//npm.pkg.github.com/:_authToken=` 行です。これは公開インストールでも認証しますが、任意の GitHub アカウント自身の PAT で動作します (org メンバーシップやパッケージ単位のアクセス許可は不要)。どちらのレジストリも同じ環境契約 (`CO_NEWBIZ_API_BASE_URL` / `CO_NEWBIZ_API_TOKEN`) を使います。認証モデルは変わりません — これは配信チャネルであり、信頼境界ではありません。**`NPM_TOKEN` のローテーション (90 日ごと):** npmjs のシークレットは `@co-newbiz/*` に対する Read and write を持ち、2FA バイパスが有効で、有効期限が最長 90 日の granular access token でなければなりません。期限切れ前に 90 日ごとにローテーションします。2026-11-18 に設定したトークンはおよそ 2027-02-16 に失効します (正確な日付は npmjs.com で確認してください)。期限切れや権限不足のトークンだと `publish-npmjs` が E403 で失敗しますが、GitHub Packages の `publish` ジョブは合格します。手順とローテーション記録表は `docs/manuals/mcp-admin-guide.md` §4 にあります。`mcp-v*` タグを切る前にその記録を確認してください。
+**npm パッケージチャネル (チェックアウト不要)** — リポジトリのクローン外の利用者向けに、同じサーバーが `@co-newbiz/co-newbiz-mcp` として**1 つのタグで 2 つのレジストリ**に公開されます (設計 `docs/designs/2026-11-18-mcp-package-distribution-design.md`)。リリース操作: `mcp/co-newbiz/package.json` のバージョンと一致するタグ `mcp-vX.Y.Z` をプッシュします。`.github/workflows/mcp-package.yml` はまず tarball 境界 (ADR-0011) を 1 回検証し、その同じタグ付きコミットから 2 つの並列パブリッシュジョブを実行します — `publish-npmjs` → `registry.npmjs.org` (`NPM_TOKEN` シークレット、主要チャネル)、`publish` → `npm.pkg.github.com` (`MCP_PACKAGES_PAT` シークレット、副次チャネル。前提: 内部組織向けの `co-newbiz` GitHub org が存在すること) — そして最後にインストールした tarball を実際の stdio でスモークテストします。両ジョブが同じタグから同じマニフェストバージョンを公開するため、レジストリ間で構造上乖離できません。両者に順序依存はありません (スモークはレジストリの往復を待たず、パック済み tarball をインストールします)。主要経路の利用者前提は `bun` だけです。エントリは `bunx @co-newbiz/co-newbiz-mcp` で、**`.npmrc` も PAT も不要**です。npmjs は公開パッケージを匿名で配信するためです (`1.0.1` 以降が npmjs 系列で、`1.0.0` は GitHub Packages にのみ存在します)。GitHub Packages からのインストールには引き続き PAT 経路が必要です — `~/.npmrc` の `@co-newbiz:registry=https://npm.pkg.github.com` スコープマッピングと、`read:packages` PAT を保持する `//npm.pkg.github.com/:_authToken=` 行です。これは公開インストールでも認証しますが、任意の GitHub アカウント自身の PAT で動作します (org メンバーシップやパッケージ単位のアクセス許可は不要)。どちらのレジストリも同じ環境契約 (`CO_NEWBIZ_API_BASE_URL` / `CO_NEWBIZ_API_TOKEN`) を使います。認証モデルは変わりません — これは配信チャネルであり、信頼境界ではありません。**`NPM_TOKEN` のローテーション (90 日ごと):** npmjs のシークレットは `@co-newbiz/*` に対する Read and write を持ち、2FA バイパスが有効で、有効期限が最長 90 日の granular access token でなければなりません。期限切れ前に 90 日ごとにローテーションします。正確な失効日は npmjs.com で確認してください。期限切れや権限不足のトークンだと `publish-npmjs` が E403 で失敗しますが、GitHub Packages の `publish` ジョブは合格します。手順とローテーション記録表は `docs/manuals/mcp-admin-guide.md` §4 にあります。`mcp-v*` タグを切る前にその記録を確認してください。
 
 ## 6. ロールバック
 
@@ -108,7 +108,7 @@ MCP サーバーは各 AI クライアント自身の設定でクライアント
 
 ## 8. コンテナ本番デプロイ (Docker)
 
-2026-09-21 時点で、本番サーバーは `docker/Dockerfile` からビルドされ運用担当者ワークステーションにデプロイされた Docker コンテナです。開発は引き続きホスト上の直接プロセスです (§2–§4)。CI/CD の分担: **CI** — GitHub Actions の請求が正常な間は、`main` へのプッシュごとにイメージをビルドして `ghcr.io/5throck/co-newbiz-web` にプッシュします (`latest` と `sha-<commit>` タグ。`.github/workflows/docker.yml`)。アプリに触る PR はビルドのみでプッシュしないため、Dockerfile の破損はマージ前に検出されます。**CD** — 本番コンテナへのイメージのデプロイは `bun scripts/deploy-web.ts` による意図的な手動操作です。公開イメージがある間はプルが推奨され、CI パブリッシュが請求でブロックされている間は `--build` (作業ツリーからのローカルビルド) がサポートされる経路です — どちらが該当するかは下記の「プル経路とローカルビルド経路」を参照してください。
+本番サーバーは `docker/Dockerfile` からビルドされ運用担当者ワークステーションにデプロイされた Docker コンテナです。開発は引き続きホスト上の直接プロセスです (§2–§4)。CI/CD の分担: **CI** — GitHub Actions がパブリッシュしている間は、`main` へのプッシュごとにイメージをビルドして `ghcr.io/5throck/co-newbiz-web` にプッシュします (`latest` と `sha-<commit>` タグ。`.github/workflows/docker.yml`)。アプリに触る PR はビルドのみでプッシュしないため、Dockerfile の破損はマージ前に検出されます。**CD** — 本番コンテナへのイメージのデプロイは `bun scripts/deploy-web.ts` による意図的な手動操作です。公開イメージがある間はプルが推奨され、CI パブリッシュが使えない間は `--build` (作業ツリーからのローカルビルド) がサポートされる経路です — どちらが該当するかは下記の「プル経路とローカルビルド経路」を参照してください。
 
 デプロイは ADR-0014 の規律に 1 対 1 で対応します:
 
@@ -127,7 +127,7 @@ MCP サーバーは各 AI クライアント自身の設定でクライアント
 
 `bun scripts/deploy-web.ts --require-prerelease-evidence <file>` は、`<file>` が `ship_0204: go` を含み、その `checked_at` が 24 時間以内である読み取り専用実行の JSON を持っていなければデプロイを拒否します。このフラグは既定でオフです。付けない場合、スクリプトはリマインダーを出力するだけです。デプロイスクリプトは本番データベースを決して開かず、チェック自体も実行しません — 人間が以前に作成したファイルを検証するだけです。CI はチェックを決して実行せず、本番データも見ません。承認された実行の後に `bun run db:prerelease-check ... > <file>` でファイルを生成します。
 
-配置: ホストポート **7749** → コンテナ 7749 (compose は `127.0.0.1:7749:7749` — ループバック限定です。これは TRUST_PROXY_HEADERS の前提条件で、インターフェース全体へのバインドだと LAN 上のピアが 7749 に直接到達して CF-Connecting-IP を偽装できるためです。開発サーバーは 7748 で動き、8787 は無関係なローカル Docker サービスが使用しています)。データベースはアプリ自身の `<repo>/db/data` ディレクトリにマウントされた `co-newbiz-data` 名前付きボリュームにあります — `CO_NEWBIZ_DB_PATH` を別の場所に向けないでください。`db/client.ts` は DB パスの祖父ディレクトリからマイグレーションの場所を導出するためです — これによりコンテナの差し替えがデータに触れることはありません。シークレットはホストローカルの `.env.prod` にのみ存在します (`.env.sample` の Production セクションから作成。gitignore 対象で、イメージには決して焼き込みません)。イメージは public です (オーナー決定 2026-11-20。デプロイホストで匿名プルを検証済み) ので `docker login` は不要です — PAT ログインはイメージ可視性を private に戻した場合にのみ必要になります。Actions の請求ブロックが有効な間は匿名プルも失敗することがあります。下記の「プル経路とローカルビルド経路」を参照してください。
+配置: ホストポート **7749** → コンテナ 7749 (compose は `127.0.0.1:7749:7749` — ループバック限定です。これは TRUST_PROXY_HEADERS の前提条件で、インターフェース全体へのバインドだと LAN 上のピアが 7749 に直接到達して CF-Connecting-IP を偽装できるためです。開発サーバーは 7748 で動き、8787 は無関係なローカル Docker サービスが使用しています)。データベースはアプリ自身の `<repo>/db/data` ディレクトリにマウントされた `co-newbiz-data` 名前付きボリュームにあります — `CO_NEWBIZ_DB_PATH` を別の場所に向けないでください。`db/client.ts` は DB パスの祖父ディレクトリからマイグレーションの場所を導出するためです — これによりコンテナの差し替えがデータに触れることはありません。シークレットはホストローカルの `.env.prod` にのみ存在します (`.env.sample` の Production セクションから作成。gitignore 対象で、イメージには決して焼き込みません)。イメージは public です ので `docker login` は不要です — PAT ログインはイメージ可視性を private に戻した場合にのみ必要になります。CI パブリッシュが使えない間はプルが失敗することがあります。下記の「プル経路とローカルビルド経路」を参照してください。
 
 §7 のデプロイ後確認は変わらず適用されます: スケジュールジョブは ADR-0019 に従い**ホスト OS スケジューラ** (launchd) に登録されたままであり、コンテナはインプロセスのタイマーを動かさず、コンテナの差し替えがホストスケジューラ登録を乱してはなりません。
 
@@ -135,12 +135,12 @@ MCP サーバーは各 AI クライアント自身の設定でクライアント
 
 ### プル経路とローカルビルド経路 (CI パブリッシュがブロックされている場合)
 
-プルが推奨経路です: `bun scripts/deploy-web.ts` は CI がビルドした `ghcr.io/5throck/co-newbiz-web:latest` をデプロイします。この経路は GitHub Actions がパブリッシュしている前提です。本アカウントの Actions 請求がブロックされている間はそうではありません:
+プルが推奨経路です: `bun scripts/deploy-web.ts` は CI がビルドした `ghcr.io/5throck/co-newbiz-web:latest` をデプロイします。この経路は GitHub Actions がパブリッシュしている前提です。CI パブリッシュが使えない間(たとえば Actions のアカウントや割り当ての問題)は、この前提は成り立ちません:
 
-- `.github/workflows/docker.yml` はジョブ開始から数秒で失敗し (`The job was not started because recent account payments have failed or your spending limit needs to be increased`)、`latest` は進まなくなります — 2026-12-08 時点の実測では、ローカルの `:latest` は 3 週間古いままでした。
-- `docker compose pull web` は `error from registry: unauthorized` で失敗します。パッケージはオーナー決定 (2026-11-20) で public ですが、請求ブロックは匿名プル経路も奪いました。
+- `.github/workflows/docker.yml` が失敗するか実行されず、`latest` は進まず、ローカルの `:latest` は古くなります。
+- `docker compose pull web` はレジストリエラーで失敗することがあります。
 
-その状態では **`bun scripts/deploy-web.ts --build` がサポートされるデプロイ経路です。** 同じ ADR-0014 の順序 (エントリポイントのバックアップ → 起動時マイグレーション → `/api/health` ゲート) を実行します。違うのは、イメージをプルする代わりに作業ツリーからビルドする点だけで、デプロイ時間はおよそ 2 倍になります。請求が正常になり `docker.yml` が再びパブリッシュするようになったらプル経路に戻せます — スクリプトの既定 ( `--build` なし) が今もプルなので、手順書の変更は不要です。
+その状態では **`bun scripts/deploy-web.ts --build` がサポートされるデプロイ経路です。** 同じ ADR-0014 の順序 (エントリポイントのバックアップ → 起動時マイグレーション → `/api/health` ゲート) を実行します。違うのは、イメージをプルする代わりに作業ツリーからビルドする点だけで、デプロイ時間はおよそ 2 倍になります。`docker.yml` が再びパブリッシュするようになったらプル経路に戻せます — スクリプトの既定 ( `--build` なし) が今もプルなので、手順書の変更は不要です。
 
 #### デプロイされたコミットの確認
 
@@ -157,7 +157,7 @@ CO_NEWBIZ_REVISION=$(git rev-parse HEAD) docker compose build web
 # or: docker build -f docker/Dockerfile --build-arg CO_NEWBIZ_REVISION=$(git rev-parse HEAD) -t ghcr.io/5throck/co-newbiz-web:latest .
 ```
 
-ラベルが `unknown` または何も出力しない場合、そのイメージは 2026-12-08 より前のものです。内容で識別します — デプロイ済みコミットの区別に使われてきた 3 ファイルの sha256 を、ツリーとイメージで比較します:
+ラベルが `unknown` または何も出力しない場合、そのイメージはリビジョンラベルなしでビルドされたものです。内容で識別します — デプロイ済みコミットの区別に使われてきた 3 ファイルの sha256 を、ツリーとイメージで比較します:
 
 ```bash
 for f in client-identity.ts request-path.ts security-headers.ts; do
@@ -279,7 +279,7 @@ done
 3. レスポンスに `X-Powered-By` がありません。
 4. 1 つの ID から 10 秒間に 120 を超える平文ドキュメントの `GET` リクエストのバーストを送ると、`Retry-After` 付きの `429` が返り、`GET /api/health` は `200` のままです (60 秒間に 1200 を超えるサステイン通信でも `429` が返ります)。偽装した `RSC`/`Next-Router-Prefetch` ヘッダーはバイパスできず、通常の単一ユーザーナビゲーション (RSC/プリフェッチのファンアウトを含む) は両方のウィンドウ内に収まります。
 
-### AI アプリの動的登録 (DCR) が Cloudflare から 403 を返す場合 (2026-11-19 に確認)
+### AI アプリの動的登録 (DCR) が Cloudflare から 403 を返す場合
 
 症状: ChatGPT でカスタムコネクタを追加すると動的クライアント登録の段階で失敗し、`registration endpoint returned 403` (表面には `Some app settings were rejected` と表示) になります。一方、Claude.ai の DCR は同じエンドポイントに正常登録されます。
 
@@ -300,9 +300,9 @@ done
 
 確認: 変更後、既定設定で ChatGPT のカスタムコネクタを再追加します (DCR)。`Some app settings were rejected` なしで作成され、そのルートの 403 は Cloudflare Security → Events から消えるはずです。アプリは登録をすでに IP あたり 1 時間 20 件に制限しているため、濫用対策は維持されます。
 
-### ホスト側ポート公開不変条件プローブ (`prod-port-probe`、2026-11-28 追補)
+### ホスト側ポート公開不変条件プローブ (`prod-port-probe`)
 
-compose のヘルスチェックは**コンテナ内**で `fetch` を実行するため、2026-11-28 に観測された 1 つの障害クラスを見えません。Docker Desktop (macOS) がホストのポートフォワードを失い、コンテナは動き続けて内部的に `/api/health` に応答していたという事例です — `NetworkSettings.Ports["7749/tcp"]` が空で、ホストの 127.0.0.1:7749 を待ち受けるものはなく、Cloudflare トンネルは暗転していました。`docker restart` では**直りませんでした** (同じコンテナオブジェクトが死んだ状態を再現)。直ったのは `docker compose up -d --force-recreate web` だけでした。このプローブ (設計 `docs/designs/2026-09-21-docker-prod-cicd-design.md` の追補 REQ-P8–P11) は読み取り専用の**ホスト**プロセスです — `docker inspect co-newbiz-web` を 1 回、`GET http://127.0.0.1:7749/api/health` を 1 回 (`CO_NEWBIZ_HEALTH_URL` で上書き可)、DB 書き込みゼロ、シークレットなし — 5 分ごとに実行され、不変条件を先に判定します:
+compose のヘルスチェックは**コンテナ内**で `fetch` を実行するため、1 つの障害クラスを検出できません。Docker Desktop (macOS) がホストのポートフォワードを失っても、コンテナは動き続けて内部的に `/api/health` に応答します — `NetworkSettings.Ports["7749/tcp"]` が空で、ホストの 127.0.0.1:7749 を待ち受けるものはなく、Cloudflare トンネルは暗転していました。`docker restart` では**直りませんでした** (同じコンテナオブジェクトが死んだ状態を再現)。直ったのは `docker compose up -d --force-recreate web` だけでした。このプローブ (設計 `docs/designs/2026-09-21-docker-prod-cicd-design.md` の追補 REQ-P8–P11) は読み取り専用の**ホスト**プロセスです — `docker inspect co-newbiz-web` を 1 回、`GET http://127.0.0.1:7749/api/health` を 1 回 (`CO_NEWBIZ_HEALTH_URL` で上書き可)、DB 書き込みゼロ、シークレットなし — 5 分ごとに実行され、不変条件を先に判定します:
 
 | 結果 | 意味 | 終了コード |
 |---|---|---|
@@ -343,22 +343,14 @@ tail -5 ~/Library/Logs/co-newbiz/prod-portprobe.out.log   # every run, one JSON 
 **復旧** (文書化済みで、自動化はされていません — プローブは自己修復しません):
 
 ```bash
-docker compose up -d --force-recreate web   # plain docker restart replays the dead state (2026-11-28 incident)
+docker compose up -d --force-recreate web   # plain docker restart replays the dead state
 ```
 
 ### 停滞したリクエストボディの上限 (`body-timeout-probe`、T-20261208-011 追補)
 
-**2026-12-19 更新:** リクエスト受信タイムアウトのプリロードが、開発と本番で停滞したアップロードを制限するようになりました (次のサブセクションを参照)。下記の 2026-12-09 の計測は修正前のベースラインとして保存しています。
+リクエスト受信タイムアウトのプリロードが、開発と本番で停滞したアップロードを制限します (次のサブセクションを参照)。
 
-公開ルートガード (`app/web-next/lib/public-route-guards.ts`) はボディ読み取りを `DEFAULT_READ_TIMEOUT_MS = 5_000` とレースさせ、`408 request_timeout` を返すと文書化されています。デプロイ済みコンテナではこのガードが停滞したアップロードを制限できません: Next のミドルウェアが Route Handler の実行**前**にリクエストボディを実体化するため、送信を止めたクライアントに対して `readJsonBodyWithinLimits` / `readForm` のタイマーが始まりません。2026-12-09 にデプロイ済みビルドに対して計測した結果:
-
-| 対象 | リクエスト形状 | 実際に起きること | 何が上限にするか |
-|---|---|---|---|
-| `http://127.0.0.1:7749/api/auth/login` | `Content-Length: 500` を宣言し、11 バイトだけ送って停滞 | 7 秒間バイトが返らず、20 秒でも同じ。クライアントが半クローズ (FIN) した瞬間に素の **400** が届く | クライアント自身の半クローズ。ソケットを開いたままにしている間は何もない |
-| `https://newbiz.example.org/api/auth/login` | 同上、完全に停滞 | **約 15.2 秒**で接続リセット (`read ECONNRESET`)、HTTP ステータスなし。4/4 回で再現 | エッジ自身 (仕組みは推定: エッジのアイドル上限。アプリコードは動いていない) |
-| 同上、`--drip-ms 1000` 付き | 1 バイト/秒でアップロードを目に見える形で生かしておく | **150 秒**経っても保持されたまま、応答なし | 150 秒以内に観測されず |
-
-以前の再テストで得たエッジの値 (約 100 秒 → `524`) は、停滞アップロードの形状では再現しません。`524` は origin の応答が遅い**完了済み**リクエストを制限するもので、進行中のアップロードではありません。ミドルウェアを含むデプロイでは、5 秒ガードを遅いアップロード対策として挙げないでください — Next の前段のソケットレベルの上限は別の決定です (T-20261208-011)。そのソケットレベルの上限は、2026-12-19 のリクエスト受信プリロードによりインプロセスで実装されました (次のサブセクションを参照)。
+公開ルートガード (`app/web-next/lib/public-route-guards.ts`) はボディ読み取りを `DEFAULT_READ_TIMEOUT_MS = 5_000` とレースさせ、`408 request_timeout` を返すと文書化されています。そのプリロードがないと、コンテナではこのガードが停滞したアップロードを制限できません: Next のミドルウェアが Route Handler の実行**前**にリクエストボディを実体化するため、送信を止めたクライアントに対して `readJsonBodyWithinLimits` / `readForm` のタイマーが始まりません。そのためハンドラーの前段にソケットレベルの上限が必要です。5 秒ガードを遅いアップロード対策として挙げないでください。
 
 **再現** (読み取り専用: ボディは完結しないため、ハンドラーは動かず行も書き込まれません):
 
@@ -371,7 +363,7 @@ bun scripts/co-newbiz/body-timeout-probe.ts --url https://newbiz.example.org/api
 
 1 回の実行につき JSON 1 行 (`ts`、`target`、`declared_body_bytes`、`sent_body_bytes`、`stall_ms`、`grace_ms`、`drip_ms`、`outcome`、`http_status`、`elapsed_ms`、`detail`)。結果の値: `guard_408` (文書化されたガードが実際に発火)、`early_response`、`bare_400_after_half_close`、`response_after_half_close`、`peer_reset`、`peer_closed_no_response`、`no_response`、`connect_failed`。計測が完了した場合は常に終了コード 0、使用法エラーは終了コード 2 (JSON 行なし)。
 
-### リクエスト受信タイムアウト上限とクライアントバージョンの伏字化 (2026-12-19)
+### リクエスト受信タイムアウト上限とクライアントバージョンの伏字化
 
 最後の残存ハードニング (設計 `2026-12-19-web-assessment-final-residuals-design`) が追加するもの:
 

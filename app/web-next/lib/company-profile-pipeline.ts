@@ -705,7 +705,7 @@ export async function runCompanyProfilePipeline(
   }
   // 검색 근거 0건 — 정성 항목(강점·약점·평가·SWOT·경쟁사)은 LLM 추정이다. 아래 degraded로 표시하고 검색 제공자 진단을 남긴다.
   // 분석가 제공 근거(메모 또는 본문을 읽은 출처)가 하나라도 쓰였으면 근거 없음이 아니다.
-  // DART가 성공한 회차는 그 사실을 사유 안에 명시한다(D-B — 태웅 케이스: DART와 리서치가
+  // DART가 성공한 회차는 그 사실을 사유 안에 명시한다(D-B — 나온 케이스: DART와 리서치가
   // 함께 실패한 것처럼 읽히지 않도록). 접두사는 하위 소비자가 의존하므로 유지된다.
   const noResearchReason =
     research.length === 0 && !evidence.usable
