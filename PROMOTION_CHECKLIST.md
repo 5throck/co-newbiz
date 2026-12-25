@@ -8,9 +8,10 @@
 > `2026-12-23-co-newbiz-variant-template-design` (open decisions O1-O4; O3 was
 > changed: this project stays an upgrade target once the template is finished).
 >
-> While the template is being built, `variant.json` carries
-> `template_role: "source"` so that upgrades apply common updates only. The
-> finishing step removes it together with a delivery baseline (design §9.3).
+> The template is finished (design §9.3, 2026-12-25): the temporary
+> `template_role` field is removed and the delivery baseline at the export
+> commit is recorded, so this project is an ordinary upgrade target of
+> `templates/co-newbiz`. Run an upgrade dry run and review it before applying.
 > The readiness gate verifies technical readiness only.
 
 | # | Condition | Verification | Status |

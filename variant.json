@@ -4,7 +4,6 @@
   "description": "New-business-review AI team and system. Owns the regulations, procedures, guidelines and checklists for new business development and their ongoing operation (axis A), implements and maintains them as a system (axis B), and performs the actual deal reviews on top of that (axis C). Covers Green Field (new establishment) and Brown Field (M&A), with proxy-chain demand estimation for industries that have no direct market data.",
   "variant_type": "consulting",
   "status": "beta",
-  "template_role": "source",
   "promotionHold": {
     "hold": false,
     "reason": "Lifted 2026-12-23: the user approved promotion in chat (workspace design 2026-12-23-co-newbiz-variant-template-design, open decisions O1-O4). The standing directive of 2026-08-29 is satisfied for this promotion.",
