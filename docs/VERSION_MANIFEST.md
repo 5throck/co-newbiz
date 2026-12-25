@@ -165,7 +165,7 @@
 | standup-synthesizer | 1.1.0 | active | skills/standup-synthesizer/SKILL.md | workspace | standup digest, daily standup, synthesize standup, work summary | pm |
 | strategic-fit-screening | 1.2.0 | active | skills/strategic-fit-screening/SKILL.md | workspace | strategic fit screen, knock-out criteria, hunt zone fit | process-governance-manager |
 | sync | 1.13.2 | active | skills/sync/SKILL.md | workspace | sync, /sync, commit and push, create PR | automation-engineer |
-| systematic-market-sizing | 1.9.2 | active | skills/systematic-market-sizing/SKILL.md | workspace | market sizing, TAM SAM SOM, market matrix, region segment demand estimate, market cross-validation, scenario bands | market-intelligence-agent |
+| systematic-market-sizing | 1.9.3 | active | skills/systematic-market-sizing/SKILL.md | workspace | market sizing, TAM SAM SOM, market matrix, region segment demand estimate, market cross-validation, scenario bands | market-intelligence-agent |
 | talent-pipeline-planning | 1.1.3 | active | skills/talent-pipeline-planning/SKILL.md | workspace | talent pipeline, labor market assessment, hiring ramp-up plan, workforce availability, 인력 계획, 인력 파이프라인, 노동시장, 급여 벤치마크, 채용 계획 | hr-integration-agent |
 | target-costing-analysis | 1.1.2 | active | skills/target-costing-analysis/SKILL.md | workspace | target costing, allowable cost, cost gap, target cost | quant-methodologist |
 | team-builder | 1.2.0 | active | skills/team-builder/SKILL.md | workspace | build new agent team, create agent team, agent team setup, team builder | pm |
@@ -204,7 +204,7 @@
 | apply-handbook-theme.ts | 1.3.0 | scripts/handbook/apply-handbook-theme.ts | fs, path |
 | archive-memory.ts | 1.3.0 | scripts/archive-memory.ts | fs, path |
 | assume.ts | 1.0.0 | scripts/co-newbiz/assume.ts | N/A |
-| audit-variant.ts | 1.15.0 | scripts/co-newbiz/audit-variant.ts | fs, path, url |
+| audit-variant.ts | 1.15.1 | scripts/co-newbiz/audit-variant.ts | fs, path, url |
 | audit.ts | 2.83.0 | scripts/audit.ts | bun, child_process, crypto, fs, os, path, url |
 | backfill-brownfield-financial-criteria.ts | 1.0.0 | scripts/co-newbiz/backfill-brownfield-financial-criteria.ts | N/A |
 | backfill-capability-gap.ts | 1.1.1 | scripts/co-newbiz/backfill-capability-gap.ts | N/A |
@@ -216,7 +216,7 @@
 | battery.ts | 1.2.0 | scripts/battery.ts | crypto, fs, path |
 | beta-series-core.ts | 1.0.0 | scripts/co-newbiz/beta-series-core.ts | fs, path, url |
 | beta-series.ts | 1.4.0 | scripts/co-newbiz/beta-series.ts | N/A |
-| body-timeout-probe.ts | 1.0.0 | scripts/co-newbiz/body-timeout-probe.ts | net, tls |
+| body-timeout-probe.ts | 1.0.1 | scripts/co-newbiz/body-timeout-probe.ts | net, tls |
 | bootstrap-stages.ts | 1.1.1 | scripts/bootstrap-stages.ts | fs, js-yaml, path |
 | build-search-index.ts | 1.0.0 | scripts/handbook/build-search-index.ts | fs, path |
 | calibrate.ts | 1.1.0 | scripts/co-newbiz/calibrate.ts | fs, os, path |
@@ -257,7 +257,7 @@
 | dependency-audit.ts | 1.4.1 | scripts/dependency-audit.ts | fs, path |
 | deploy-handbook.ts | 1.1.2 | scripts/handbook/deploy-handbook.ts | child_process, fs, path |
 | deploy-readme-patch.test.ts | 1.0.2 | scripts/tests/deploy-readme-patch.test.ts | bun:test, fs, os, path |
-| deploy-web.ts | 1.4.0 | scripts/deploy-web.ts | child_process, path |
+| deploy-web.ts | 1.4.1 | scripts/deploy-web.ts | child_process, path |
 | design-lint.ts | 1.8.1 | scripts/co-newbiz/design-lint.ts | fs, path |
 | design-lint.ts | 2.6.1 | scripts/design-lint.ts | fs, path |
 | detect-backport.ts | 1.0.1 | scripts/detect-backport.ts | child_process, crypto, fs, path |
@@ -289,7 +289,7 @@
 | generate-glossary-data.ts | 1.1.0 | scripts/co-newbiz/generate-glossary-data.ts | fs, js-yaml, path |
 | generate-ide-rules.ts | 1.0.1 | scripts/generate-ide-rules.ts | fs, path |
 | generate-pm-catalog.ts | 1.6.1 | scripts/co-newbiz/generate-pm-catalog.ts | crypto, fs, js-yaml, path |
-| generate-process-flow.ts | 1.5.1 | scripts/co-newbiz/generate-process-flow.ts | fs, js-yaml |
+| generate-process-flow.ts | 1.5.2 | scripts/co-newbiz/generate-process-flow.ts | fs, js-yaml |
 | generate-prompt-registry.ts | 3.5.0 | scripts/co-newbiz/generate-prompt-registry.ts | fs, path |
 | generate-raci.ts | 1.2.1 | scripts/generate-raci.ts | fs, js-yaml, path |
 | generate-review-matrix.ts | 1.0.0 | scripts/co-newbiz/generate-review-matrix.ts | fs, js-yaml |
@@ -384,11 +384,11 @@
 | scheduler-install.ts | 1.3.0 | scripts/co-newbiz/scheduler-install.ts | fs, os, path |
 | scope-impact.ts | 1.0.0 | scripts/co-newbiz/scope-impact.ts | bun:sqlite |
 | scorecard-rollup.ts | 1.0.0 | scripts/co-newbiz/scorecard-rollup.ts | N/A |
-| seed-benchmark-cases.ts | 1.0.0 | scripts/co-newbiz/seed-benchmark-cases.ts | bun:sqlite, path |
+| seed-benchmark-cases.ts | 1.0.1 | scripts/co-newbiz/seed-benchmark-cases.ts | bun:sqlite, path |
 | seed-committee-turn-demo.ts | 1.2.0 | scripts/co-newbiz/seed-committee-turn-demo.ts | N/A |
 | seed-demo-gate-contract.ts | 1.0.0 | scripts/co-newbiz/seed-demo-gate-contract.ts | bun:sqlite |
 | seed-hydraulic-breaker-matrix.ts | 1.1.0 | scripts/co-newbiz/seed-hydraulic-breaker-matrix.ts | N/A |
-| seed-s1-s12-demo.ts | 1.20.0 | scripts/co-newbiz/seed-s1-s12-demo.ts | N/A |
+| seed-s1-s12-demo.ts | 1.20.1 | scripts/co-newbiz/seed-s1-s12-demo.ts | N/A |
 | seed-training-exceptions.ts | 1.0.0 | scripts/co-newbiz/seed-training-exceptions.ts | bun:sqlite |
 | segment.test.ts | 1.0.0 | scripts/humanize/tests/segment.test.ts | bun:test |
 | setup-github-branch-protection.ts | 1.1.1 | scripts/setup-github-branch-protection.ts | bun, fs, os, path |

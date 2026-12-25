@@ -1,4 +1,4 @@
-// @version 1.0.0
+// @version 1.0.1
 import { test, expect, describe } from "bun:test";
 import { readFileSync } from "node:fs";
 import { auditStaffingPlan, type StaffingPlanEntry } from "../../app/web-next/lib/staffing-plan.ts";

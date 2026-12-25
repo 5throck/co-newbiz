@@ -1,4 +1,4 @@
-// @version 1.0.0
+// @version 1.0.1
 /**
  * Wave M PR M-1 (ADR-0154) — remote MCP transport + OAuth 2.1 authorization
  * server. Exercises the real route handlers (OAuth endpoints, /api/mcp) and

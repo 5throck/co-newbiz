@@ -1,4 +1,4 @@
-// @version 1.0.0
+// @version 1.0.1
 // MCP / OAuth deployment configuration — ADR-0154, design §3.2 and §4.
 //
 // CO_NEWBIZ_PUBLIC_ORIGIN pins the issuer and the RFC 8707 resource

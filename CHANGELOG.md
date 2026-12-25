@@ -7,6 +7,7 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **[2026-12-25]**: chore: advance the version of the files whose comments or wording changed.
 - **[2026-12-25]**: docs: examples are invented, procedures are described generically, and code comments no longer cite internal tracking ids.
 - **[2026-12-25]**: docs: two remaining passages use generic wording.
 - **[2026-12-25]**: chore: sample data, example identifiers and documentation now use invented, generic content; a one-off maintenance script and its test are removed; the dataset registry ships without account-specific records.

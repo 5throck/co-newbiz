@@ -1,4 +1,4 @@
-// @version 1.0.0
+// @version 1.0.1
 // item 1 — test support for the authenticated trusted edge.
 // The app honours CF-Connecting-IP only when the request carries the
 // edge-injected secret matching CO_NEWBIZ_EDGE_SECRET. Tests that intend to

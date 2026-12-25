@@ -1,4 +1,4 @@
-// @version 1.1.0
+// @version 1.1.1
 /**
  * the login form used to submit natively before hydration and
  * leak userId/password into the URL query (login?userId=..&password=..,

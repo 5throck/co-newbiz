@@ -1,4 +1,4 @@
-// @version 1.0.0
+// @version 1.0.1
 /**
  * Wave 5.5 information-protection tests — docs/security/security-model.md §7's full
  * 8-point verification list, one describe per point, plus the account/

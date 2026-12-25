@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-// @version 1.0.0
+// @version 1.0.1
 //
 // body-timeout-probe - what actually bounds a stalled request body, measured on the wire.
 //

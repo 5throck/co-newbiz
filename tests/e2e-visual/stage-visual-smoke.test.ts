@@ -1,4 +1,4 @@
-// @version 1.1.0
+// @version 1.1.1
 /**
  * v1.1.0 (2026-11-23, F-33 dispatch family / DEC-20261123-01 ruling 4): TRACK_SKIPPED_STAGES
  * is now DERIVED from STAGE_META.applicableTracks (app/web-next/lib/stage-meta.ts)

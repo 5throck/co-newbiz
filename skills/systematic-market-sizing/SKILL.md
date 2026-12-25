@@ -22,7 +22,7 @@ description: >
   demand estimate", "market cross-validation against filings", "scenario
   bands for market size", "S1 evidence acquisition", "publisher series
   evidence", "evidence review".
-version: 1.9.2
+version: 1.9.3
 last_reviewed: 2026-12-24
 status: active
 owner: market-intelligence-agent

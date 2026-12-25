@@ -1,4 +1,4 @@
-// @version 1.0.0
+// @version 1.0.1
 /**
  * S1-S12 demo seed E2E: both track demos — the brownfield
  * seedS1ToS12Demo and the greenfield twin seedGreenfieldS1ToS12Demo — must

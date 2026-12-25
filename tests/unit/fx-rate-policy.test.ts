@@ -1,4 +1,4 @@
-// @version 1.0.0
+// @version 1.0.1
 /**
  * ADR-0041 FX rate-type policy + per-run rate snapshot (
  * migration 0205). Proves:

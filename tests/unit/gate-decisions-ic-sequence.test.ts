@@ -1,4 +1,4 @@
-// @version 1.0.0
+// @version 1.0.1
 /**
  * the IC sequence rule (flow.spec.yaml group_ic: "법인
  * 투자심의위원회 승인이 선행되었다") is enforced SERVER-SIDE on the project

@@ -4267,7 +4267,7 @@
       "scope": "root",
       "capability": "systematic-market-sizing",
       "content_hash": "a8a2d52e2c64265d",
-      "version": "1.9.2",
+      "version": "1.9.3",
       "mirrors": [
         "skills/systematic-market-sizing/SKILL.md",
         ".claude/skills/systematic-market-sizing/SKILL.md",

@@ -1,4 +1,4 @@
-// @version 1.0.0
+// @version 1.0.1
 // Request metadata helpers for the public OAuth surface (ADR-0154; design
 // 2026-11-19-oauth-manual-client-registration §3b e1/g1).
 //
