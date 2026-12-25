@@ -6,7 +6,7 @@
  * and the uninstall path removing only its own LaunchAgent plist. Nothing is installed and launchctl is never
  * called - the real bootout is always injected.
  *
- * v1.0.2 (2026-12-01, T-20261201-004): mirror the plutil skipIf pattern for docker-dependent prod-env assertions
+ * v1.0.2 (2026-12-01): mirror the plutil skipIf pattern for docker-dependent prod-env assertions
  * when Bun.which("docker") is null (e.g. under nightly contained-run where PATH excludes /opt/homebrew/bin).
  */
 import { test, expect, describe, afterAll } from "bun:test";

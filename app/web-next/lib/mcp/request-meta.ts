@@ -8,7 +8,7 @@
 //   (CO_NEWBIZ_TRUST_PROXY_HEADERS=cloudflare) AND the request carries the
 //   edge-injected secret (X-Co-Newbiz-Edge == CO_NEWBIZ_EDGE_SECRET). Without
 //   both, every caller shares one fail-closed bucket. Header presence alone is
-//   not trust (T-20261208-007 item 1).
+//   not trust (item 1).
 // - requestId(): always a server-generated UUID (an inbound value is
 //   caller-controlled and must not become the correlation key);
 //   clientRequestId() returns the sanitized inbound value for separate recording.
@@ -38,7 +38,7 @@ export function trustsCloudflare(): boolean {
  * resolver (lib/client-identity.ts): CF-Connecting-IP only when the deployment
  * declares Cloudflare as the trusted edge AND the request carries the matching
  * edge secret, otherwise the shared untrusted bucket. X-Forwarded-For /
- * X-Real-IP are not consulted (T-20261208-006, T-20261208-007 item 1).
+ * X-Real-IP are not consulted (item 1).
  */
 export function clientIp(request: Request): string {
   const identity = resolveClientIdentity(request);

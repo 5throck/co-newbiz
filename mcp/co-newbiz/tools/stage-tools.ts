@@ -102,7 +102,7 @@ const SPECS: readonly RouteToolSpec[] = [
       '{"url":"Public same-edition publisher report URL (supported adapter family for the analysis geography)"}',
     activities: ["data-source-acquisition"],
     description:
-      "Inspect a supported bounded publisher adapter family (TC8139 pilot, a second global publisher adapter and a Korean domestic public-source adapter) and same-edition linked pages. The adapter must match the analysis market geography. Returns public source excerpts, table rows and per-page coverage diagnostics for review; evidence runs and supporting-source candidates never publish or write active references/supporting sources automatically.",
+      "Inspect a supported bounded publisher adapter family (pilot, a second global publisher adapter and a Korean domestic public-source adapter) and same-edition linked pages. The adapter must match the analysis market geography. Returns public source excerpts, table rows and per-page coverage diagnostics for review; evidence runs and supporting-source candidates never publish or write active references/supporting sources automatically.",
   },
   {
     name: "get_market_publisher_evidence",
