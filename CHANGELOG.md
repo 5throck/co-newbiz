@@ -7,6 +7,7 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **[2026-12-25]**: docs: two remaining passages use generic wording.
 - **[2026-12-25]**: chore: sample data, example identifiers and documentation now use invented, generic content; a one-off maintenance script and its test are removed; the dataset registry ships without account-specific records.
 - **[2026-12-25]**: fix: the container image carries `skills/` so the glossary console no longer fails; the compose stack sets `CO_NEWBIZ_SCHEDULER_ENV=prod` (cleartext SMTP, `NOTIFY_SMTP_TLS=none`, is therefore refused there); the flow graph and gate-integrity tables are fixed for keyboard and screen-reader use; the project list shows its error instead of loading forever.
 - **[2026-12-25]**: refactor: replace ad-hoc tag stripping, regular-expression escaping and Windows argument quoting with small shared helpers, and compare host names instead of substrings in test mocks; same behaviour, except that a Windows argument ending in a backslash is now quoted correctly.

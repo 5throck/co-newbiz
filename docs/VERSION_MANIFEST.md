@@ -47,7 +47,7 @@
 | ip-agent | agents/ip-agent.md | medium | claude-sonnet-5-6 | 2026-12-17 |
 | ir-agent | agents/ir-agent.md | medium | claude-sonnet-5-6 | 2026-12-17 |
 | legal-counsel | agents/legal-counsel.md | high | claude-opus-5-6 | 2026-12-17 |
-| market-intelligence-agent | agents/market-intelligence-agent.md | high | claude-opus-5-6 | 2026-12-17 |
+| market-intelligence-agent | agents/market-intelligence-agent.md | high | claude-opus-5-6 | 2026-12-25 |
 | partnership-agent | agents/partnership-agent.md | medium | claude-sonnet-5-6 | 2026-12-17 |
 | platform-lead | agents/platform-lead.md | high | claude-opus-5-6 | 2026-12-17 |
 | pm | agents/pm.md | medium | claude-sonnet-5-6 | 2026-12-22 |
