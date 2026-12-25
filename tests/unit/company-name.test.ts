@@ -12,7 +12,7 @@ import { canonicalCompanyName } from "../../app/web-next/lib/company-name.ts";
 describe("canonicalCompanyName", () => {
   test("strips a single trailing ASCII paren group", () => {
     expect(canonicalCompanyName("가람KPS(GARAM KPS)")).toBe("가람KPS");
-    expect(canonicalCompanyName(" 비에이치아이(BHI) ")).toBe("비에이치아이");
+    expect(canonicalCompanyName(" 디에프지(DFG) ")).toBe("디에프지");
   });
 
   test("strips repeated trailing paren groups right-to-left", () => {

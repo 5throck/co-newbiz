@@ -9,7 +9,7 @@
  * Locked in:
  *   - threshold: 0/1 events → key absent from suppressedProposalKeys; 2
  *     events → present (the ONLY threshold decision site, §3.4).
- *   - accumulation across legal-form variants: 주식회사 한양 → 한양(주) both
+ *   - accumulation across legal-form variants: 주식회사 새론 → 새론(주) both
  *     map to one key and the count accumulates (count = row count).
  *   - NO unique constraint on (opportunity_id, company_key): repeated ignores
  *     accumulate rows — the user's rule counts EVENTS.
@@ -52,7 +52,7 @@ const insertOpp = (id: string, name: string) =>
   db.run("INSERT INTO opportunity (id, name, market_scope, status, created_by, created_at) VALUES (?,?,?,?,?,?)", [
     id,
     name,
-    "한양 산업",
+    "새론 산업",
     "selected",
     "test",
     NOW,
@@ -117,21 +117,22 @@ describe("suppressedProposalKeys — the one threshold decision site (§5.4 thre
   });
 
   test("0 events → key absent; 1 event → key ABSENT (chip state, door still open); 2 events → key PRESENT", () => {
-    expect(suppressedProposalKeys(db, oppA).has(companyKey("한양"))).toBe(false);
-    const first = recordProposalIgnore(db, oppA, "주식회사 한양", "ana");
-    expect(first).toEqual({ companyKey: companyKey("한양"), ignoreCount: 1 });
-    expect(suppressedProposalKeys(db, oppA).has(companyKey("한양"))).toBe(false); // 1 — not yet
-    const second = recordProposalIgnore(db, oppA, "한양(주)", "ana"); // variant → SAME key
+    expect(suppressedProposalKeys(db, oppA).has(companyKey("새론"))).toBe(false);
+    const first = recordProposalIgnore(db, oppA, "주식회사 새론", "ana");
+    expect(first).toEqual({ companyKey: companyKey("새론"), ignoreCount: 1 });
+    expect(suppressedProposalKeys(db, oppA).has(companyKey("새론"))).toBe(false); // 1 — not yet
+    Bun.sleepSync(5); // distinct timestamps: "most recent first" is asserted below
+    const second = recordProposalIgnore(db, oppA, "새론(주)", "ana"); // variant → SAME key
     expect(second.ignoreCount).toBe(2); // accumulation across variants (§5.2)
-    expect(suppressedProposalKeys(db, oppA).has(companyKey("한양"))).toBe(true); // 2 — closed
+    expect(suppressedProposalKeys(db, oppA).has(companyKey("새론"))).toBe(true); // 2 — closed
   });
 
   test("counts and raw-names loaders share the same scan data (chip payload + prompt hint)", () => {
     const counts = proposalIgnoreCounts(db, oppA);
-    expect(counts.get(companyKey("한양"))).toBe(2);
-    expect(counts.get(companyKey("한양전자"))).toBeUndefined(); // 0 events → absent
+    expect(counts.get(companyKey("새론"))).toBe(2);
+    expect(counts.get(companyKey("새론전자"))).toBeUndefined(); // 0 events → absent
     const raws = ignoredProposalRawNames(db, oppA);
-    expect(raws).toEqual(["한양(주)", "주식회사 한양"]); // DISTINCT raws, most recent first
+    expect(raws).toEqual(["새론(주)", "주식회사 새론"]); // DISTINCT raws, most recent first
   });
 
   test("raw-names loader caps at IGNORED_NAMES_PROMPT_CAP (prompt length bound, §3.4)", () => {
@@ -144,10 +145,10 @@ describe("suppressedProposalKeys — the one threshold decision site (§5.4 thre
 
 describe("per-opportunity isolation and append-only shape (§5.10, ruling 6)", () => {
   test("an ignore in opportunity A never suppresses the same key in opportunity B", () => {
-    expect(suppressedProposalKeys(db, oppA).has(companyKey("한양"))).toBe(true);
+    expect(suppressedProposalKeys(db, oppA).has(companyKey("새론"))).toBe(true);
     expect(suppressedProposalKeys(db, oppB).size).toBe(0); // B untouched
-    recordProposalIgnore(db, oppB, "한양", "ana"); // 1 event in B — still below threshold
-    expect(suppressedProposalKeys(db, oppB).has(companyKey("한양"))).toBe(false);
+    recordProposalIgnore(db, oppB, "새론", "ana"); // 1 event in B — still below threshold
+    expect(suppressedProposalKeys(db, oppB).has(companyKey("새론"))).toBe(false);
   });
 
   test("repeated identical clicks accumulate rows (no idempotence, no unique constraint) and each lands an audit row", () => {
@@ -159,7 +160,7 @@ describe("per-opportunity isolation and append-only shape (§5.10, ruling 6)", (
     const auditBefore = (
       db.query("SELECT COUNT(*) AS n FROM audit_log WHERE action = 'target_proposal.ignore'").get() as { n: number }
     ).n;
-    recordProposalIgnore(db, oppB, "한양", "ana");
+    recordProposalIgnore(db, oppB, "새론", "ana");
     const after = (
       db.query("SELECT COUNT(*) AS n FROM brownfield_target_proposal_ignore WHERE opportunity_id = ?").get(oppB) as {
         n: number;
@@ -173,14 +174,14 @@ describe("per-opportunity isolation and append-only shape (§5.10, ruling 6)", (
   });
 
   test("stored rows keep the raw name untouched and the key derived from it (audit trail, §3.1)", () => {
-    recordProposalIgnore(db, oppB, "㈜한양", "ana");
+    recordProposalIgnore(db, oppB, "㈜새론", "ana");
     const row = db
       .query(
         "SELECT company_name_raw, company_key, ignored_by FROM brownfield_target_proposal_ignore WHERE opportunity_id = ? AND company_name_raw = ?",
       )
-      .get(oppB, "㈜한양") as { company_name_raw: string; company_key: string; ignored_by: string };
-    expect(row.company_name_raw).toBe("㈜한양");
-    expect(row.company_key).toBe(companyKey("한양"));
+      .get(oppB, "㈜새론") as { company_name_raw: string; company_key: string; ignored_by: string };
+    expect(row.company_name_raw).toBe("㈜새론");
+    expect(row.company_key).toBe(companyKey("새론"));
     expect(row.ignored_by).toBe("ana");
   });
 });

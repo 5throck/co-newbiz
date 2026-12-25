@@ -3,7 +3,7 @@ name: systematic-market-sizing
 scope: co-newbiz
 description: >
   Eight-step systematic market sizing and validation method, distilled from
-  the hydraulic-breaker region×segment×scenario engagement (2026-08) and
+  a region×segment×scenario market sizing exercise and
   applied to every new market sizing task. Covers axis definition, anchor
   triangulation, region×segment allocation, scenario bands, bottom-up vs
   top-down consistency checking, first-party (company filing)
@@ -15,7 +15,7 @@ description: >
   data earns it), and the size-weighted forward-demand growth rate.
   Since v1.9.0 it covers the S1 default evidence-acquisition workflow
   (ADR-0235): standard vs lightweight modes, evidence tiers, human evidence
-  review and publication, evidence-preserving reruns, and the OT Security v20
+  review and publication, evidence-preserving reruns, and the reference
   evidence-depth path.
 
   Use when: "market sizing", "TAM/SAM/SOM", "market matrix", "region×segment
@@ -52,7 +52,7 @@ relates_to:
 
 ## Default evidence acquisition — standard path for every S1 analysis (ADR-0235)
 
-S1's default new-analysis and standard-rerun path targets the evidence depth of the **OT Security v20** analysis (`manual_curated` lineage preserved, never rewritten) instead of a thin source set. A standard run (`evidence_mode = "standard"`) orchestrates the existing S1 steps inside six evidence stages:
+S1's default new-analysis and standard-rerun path targets the evidence depth of a **reference analysis** (`manual_curated` lineage preserved, never rewritten) instead of a thin source set. A standard run (`evidence_mode = "standard"`) orchestrates the existing S1 steps inside six evidence stages:
 
 - **E0 — Scope and primary anchor.** Validate declared geography, resolve candidates, pin one adopted primary source with reasons and search diagnostics. Zero qualifying externally grounded candidates stops with `data_source_required` and records failure without incrementing the version number.
 - **E1 — Same-edition publisher-series acquisition.** Start bounded publisher-series discovery from the primary source's report edition (or an analyst-supplied public report URL) and persist a version-scoped `s1_publisher_evidence_run` snapshot before review. The adapter family must match the analysis `market_geography`; `global` and `domestic` sources never mix.
@@ -74,7 +74,7 @@ S1's default new-analysis and standard-rerun path targets the evidence depth of 
 - **Evidence-preserving rerun**: `rerun_market_analysis` / `/rerun` defaults to `standard`. It reuses and refreshes the prior edition/source ledger, re-checks coverage, conflicts, digests and base version, carries forward approved supporting sources (marking unchanged vs new candidates), rebuilds the sourced regional model draft, and requires fresh human approval if the model digest/base changes. It must never silently publish `legacy_default` / `no_split_anywhere` as a successful standard result. An incomplete refresh stays `limited` with reasons; the prior grounded version remains current until a new version is approved. Provider quota/config failures and acquisition limits are distinct failure causes that preserve the prior version.
 - **Honesty states**: `restricted`, `unavailable`, `listed_only`/listed without values, `evidence absent after reviewing`, and `budget_exhausted`/incomplete are distinct. Never infer a value; never claim absence from a missing page; never use LLM recollection as a numeric primary. Acquisition is bounded, resumable and idempotent; exhaustion yields a partial `limited` result, not a full one.
 
-### Operating an OT-security-depth analysis
+### Operating a reference-depth analysis
 
 1. Confirm industry scope, market geography (`global` vs `domestic`), base year and horizon. Never mix global publisher pages into a domestic anchor or vice versa.
 2. Start the analysis with the default `evidence_mode = "standard"` (MCP `generate_market_sizing_draft`; browser new-analysis action). Wait for completion or `evidence_review_required`; read `get_market_analysis` / `list_market_analyses` for `evidenceAcquisition`, `evidence_review`, `awaiting_evidence_review` and `missing_actions`.
@@ -98,7 +98,7 @@ Use the sourced regional model shape (the default standard path builds it automa
 
 Before applying a proxy, audit the publisher's world, region and country landing pages and vertical tables using the `market-data-pipeline` checklist. Use qualifying published observations from the same report family before modeled allocations. Track report and source locators, missing leaves, hierarchy, overlaps, CAGR conflicts, and the count and share of nonoverlapping qualifying locations. Treat estimates from other publishers as comparisons. Label modeled amounts and distinguish evidence coverage from modeled allocation.
 
-For the OT security v20 acceptance example (MarketsandMarkets TC8139: USD 27.39 billion 2026 baseline, USD 58.94 billion 2031 projection, 16.6% stated CAGR; 29 distinct URLs, 19 source decisions, 2 supporting sources, 2 publisher evidence runs, 6 external-reference rows (5 superseded, 1 active) across v10–v20), keep the Canadian CAGR conflict visible rather than silently selecting a rate. Check that the APAC-ex-China calculation uses comparable APAC and China terms from the same series and does not double-count China. Record the eight nonoverlapping locations and their 66.86% coverage proxy alongside the 23 observations. The existing OT v20 version remains `manual_curated` lineage and is never rewritten or relabelled.
+For a reference-depth analysis (one adopted publisher series with a baseline, a projection and a stated CAGR, plus supporting sources and evidence runs), keep any CAGR conflict visible rather than silently selecting a rate. Check that the APAC-ex-China calculation uses comparable APAC and China terms from the same series and does not double-count China. Record the eight nonoverlapping locations and their 66.86% coverage proxy alongside the 23 observations. The existing OT v20 version remains `manual_curated` lineage and is never rewritten or relabelled.
 
 The service validates input structure and arithmetic. The analyst checks report scope, observation comparability and provenance before registration. Regional models and considered-source ledgers are stored with the version. Preserve earlier versions and the active calibration reference.
 
@@ -106,8 +106,8 @@ The S1 web report also exposes the bounded publisher evidence workflow through t
 
 ## Context
 
-This skill fixes the PROCEDURE that produced the co-newbiz hydraulic-breaker
-market matrix so future sizings follow the same discipline instead of being
+This skill fixes the PROCEDURE that produced the first co-newbiz
+region×segment market matrix so future sizings follow the same discipline instead of being
 re-derived ad hoc. The deliverable of the procedure is always a frozen
 research document (`docs/research/<topic>-<year>-<descriptor>.md`) whose
 final tables are registered into the assumption registry — a sizing that
@@ -115,7 +115,7 @@ never reaches the registry is not finished.
 
 ## When to Use
 
-- This skill eight-step systematic market sizing and validation method, distilled from the hydraulic-breaker region×segment×scenario engagement (2026-08) and applied to every new market sizing task. Covers axis definition, anchor triangulation, region×segment allocation, scenario bands, bottom-up vs top-down consistency checking, first-party (company filing) cross-validation, a limitations register, and formal registration into the assumption registry. Since v1.7.0 it also covers the correction write path (inputs only, server re-derivation, gate before save, change record), the value-chain propagation of a correction (an item for a person, never a silent rewrite), CAGR legs (trend first, an accepted break only when the data earns it), and the size-weighted forward-demand growth rate. Since v1.9.0 it covers the S1 default evidence-acquisition workflow (ADR-0235): standard vs lightweight modes, evidence tiers, human evidence review and publication, evidence-preserving reruns, and the OT Security v20 evidence-depth path.
+- This skill eight-step systematic market sizing and validation method, distilled from a region×segment×scenario market sizing exercise and applied to every new market sizing task. Covers axis definition, anchor triangulation, region×segment allocation, scenario bands, bottom-up vs top-down consistency checking, first-party (company filing) cross-validation, a limitations register, and formal registration into the assumption registry. Since v1.7.0 it also covers the correction write path (inputs only, server re-derivation, gate before save, change record), the value-chain propagation of a correction (an item for a person, never a silent rewrite), CAGR legs (trend first, an accepted break only when the data earns it), and the size-weighted forward-demand growth rate. Since v1.9.0 it covers the S1 default evidence-acquisition workflow (ADR-0235): standard vs lightweight modes, evidence tiers, human evidence review and publication, evidence-preserving reruns, and the OT Security v20 evidence-depth path.
 - Trigger phrases: "market sizing", "TAM/SAM/SOM", "market matrix", "region×segment demand estimate", "market cross-validation against filings", "scenario bands for market size", "S1 evidence acquisition", "publisher series evidence", "evidence review".
 
 ## Execution Steps

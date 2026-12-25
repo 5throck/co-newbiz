@@ -19,7 +19,7 @@ Run before every release, no exceptions:
 4. **Threat-model currency check**: if this release touches a trust boundary (new API endpoint, new MCP tool, new auth path), confirm `docs/security/security-model.md` §2's STRIDE matrix and §8's verification-status table are still accurate — update them in the same PR, not as a follow-up.
 5. **Pre-release DB check (conditional)**: when the release contains a migration with a guard or pre-hook, run `bun run db:prerelease-check --db <path> --source backup-copy|live` (design `docs/designs/2026-12-09-prerelease-db-checks-design.md` D3/D6). The check is read-only: it copies the named database file and its sidecars to a private temporary directory and opens only the copy. `--source` and `--db` are both required; add `--expect-target <NNNN>` (the highest migration the release adds) so pending migrations are judged. Run it against the newest backup copy first (`--source backup-copy`) and against the live database immediately before cutover (`--source live`; the run needs the user's explicit approval, recorded in the PR). Paste the aggregate JSON in the PR - aggregate counts only, never row ids. Exit codes: `0` go, `1` hold, `2` could not run (no evidence is not a pass), `64` bad arguments. Ship only on `ship_0204: go` or a recorded, human-approved decision for the flagged items. To enforce this step in the deploy script, save the JSON to a file and pass it to `bun scripts/deploy-web.ts --require-prerelease-evidence <file>` (see section 8, "Opt-in evidence gate").
 
-   **A quiescent WAL database has no `-shm`.** A container that stops cleanly checkpoints the write-ahead log and removes the `-shm` coordination file, so the database the operator copies is a WAL-mode file with no sidecars — and on SQLite a read-only open of such a copy fails with `SQLITE_CANTOPEN`. Since `prerelease-db-check.ts` 1.2.0 the checker handles this itself: it initializes the coordination files on its own **disposable copy** (a short writable open, closed before the read-only checks) in every source mode, not only under `--verified-standalone-backup`. The named source file, its sidecars and its bytes are never modified — the checker compares device, inode, size, timestamps and SHA-256 of the source before and after the copy and fails closed if anything moved. Before 1.2.0 this affected `--source live` and `--source backup-copy` alike, and the operator had to initialize sidecars on the copy by hand (2026-12-12 production deployment). `--verified-standalone-backup` keeps its stricter meaning: it also refuses a nonempty source WAL.
+   **A quiescent WAL database has no `-shm`.** A container that stops cleanly checkpoints the write-ahead log and removes the `-shm` coordination file, so the database the operator copies is a WAL-mode file with no sidecars — and on SQLite a read-only open of such a copy fails with `SQLITE_CANTOPEN`. Since `prerelease-db-check.ts` 1.2.0 the checker handles this itself: it initializes the coordination files on its own **disposable copy** (a short writable open, closed before the read-only checks) in every source mode, not only under `--verified-standalone-backup`. The named source file, its sidecars and its bytes are never modified — the checker compares device, inode, size, timestamps and SHA-256 of the source before and after the copy and fails closed if anything moved. Before 1.2.0 this affected `--source live` and `--source backup-copy` alike, and the operator had to initialize sidecars on the copy by hand. `--verified-standalone-backup` keeps its stricter meaning: it also refuses a nonempty source WAL.
 
 ## 2. Build (Development / Direct-Process)
 
@@ -74,7 +74,7 @@ curl -s http://127.0.0.1:7749/api/health
 
 `-w /repo` in step 4 is required: the service's own working directory is `/repo/app/web-next`, while the migration CLI and `db/migrations` live at the repo root. Step 4 needs the new image to exist, which is why the build comes before the migration; step 6's `--build` then rebuilds the same tag from cache. The step 4 container runs the service entrypoint, so it also drops its own `backups/pre-deploy-<stamp>.db` before the migration — that copy is pre-migration too, but the artifact you name in the release record is the step 2 file.
 
-Two warnings, both from the 2026-12-12 deployment:
+Two warnings, both learned from a real deployment:
 
 - **The new container's entrypoint backup is NOT the rollback artifact.** `docker/entrypoint.sh` copies the database when the container starts, which in this sequence happens after step 4 — that copy is already migrated. Restoring it hands the old code a new schema. The rollback artifact is the step 2 copy; `backups/pre-deploy-<stamp>.db` files taken after a migration must never be described as pre-migration.
 - **Code rollback may require a rebuild.** On success `deploy-web.ts` prunes superseded image generations (it keeps the running one plus one older), and a local `--build` of the same tag adds a generation, so the previously deployed image can be gone. Check the label first (`docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' ghcr.io/5throck/co-newbiz-web:latest`, §8); if the prior generation is missing, rebuild the prior commit (`git switch --detach <previous-sha>`, `CO_NEWBIZ_REVISION=<previous-sha> docker compose build web`).
@@ -93,7 +93,7 @@ Health check: `GET /api/health` should return `{"status":"ok"}`. This is the "he
 
 The MCP server is launched per-client via each AI client's own config (`.mcp.json` for Claude Code; see `docs/architecture/mcp-integration.md` §4 for the other three clients' config locations) — it is not a separately deployed service, each client spawns its own `bun run mcp/co-newbiz/index.ts` process over stdio. A release that changes the REST API surface should confirm the MCP tool layer still passes `tests/unit/mcp.test.ts`'s real stdio-transport test, not just the `dispatch()`-level tests, since that's the one that actually exercises the JSON-RPC wire protocol a real client uses.
 
-**npm package channel (no checkout)** — for consumers outside a repository clone, the same server publishes as `@co-newbiz/co-newbiz-mcp` to **two registries on one tag** (design `docs/designs/2026-11-18-mcp-package-distribution-design.md`). Release action: push a tag `mcp-vX.Y.Z` matching `mcp/co-newbiz/package.json`'s version; `.github/workflows/mcp-package.yml` then guards the tarball boundary (ADR-0011) once, then runs two parallel publish jobs from that same tagged commit — `publish-npmjs` → `registry.npmjs.org` with the `NPM_TOKEN` secret (primary channel), and `publish` → `npm.pkg.github.com` with the `MCP_PACKAGES_PAT` secret (secondary channel; prerequisite: the `co-newbiz` GitHub org exists) — and finally smoke-tests the installed tarball over real stdio. Because both jobs publish the same manifest version from the same tag, the registries cannot drift by construction; there is no ordering dependency between them (smoke does not wait on either registry round-trip — it installs the packed tarball). Consumer prerequisite for the primary path is simply `bun`: entry is `bunx @co-newbiz/co-newbiz-mcp` with **no `.npmrc` and no PAT**, since npmjs serves public packages anonymously (`1.0.1` onwards is the npmjs line; `1.0.0` exists only on GitHub Packages). GitHub Packages installs still need the PAT path — the `@co-newbiz:registry=https://npm.pkg.github.com` scope mapping and a `//npm.pkg.github.com/:_authToken=` line holding a `read:packages` PAT in `~/.npmrc`, which authenticates even public installs although any GitHub account's own PAT works (no org membership or package-level access grant). Either registry uses the same env contract (`CO_NEWBIZ_API_BASE_URL` / `CO_NEWBIZ_API_TOKEN`). Auth model is unchanged — this is a distribution channel, not a trust boundary. **`NPM_TOKEN` rotation (every 90 days):** the npmjs secret must be a granular access token with Read and write on `@co-newbiz/*`, bypass 2FA enabled, and an expiry of at most 90 days; rotate it every 90 days before it expires. The token set on 2026-11-18 lapses about 2027-02-16 (confirm the exact date on npmjs.com). An expired or insufficient token fails `publish-npmjs` with E403 while the GitHub Packages `publish` job still passes. Steps and the Rotation record table are in `docs/manuals/mcp-admin-guide.md` §4; check that record before cutting an `mcp-v*` tag.
+**npm package channel (no checkout)** — for consumers outside a repository clone, the same server publishes as `@co-newbiz/co-newbiz-mcp` to **two registries on one tag** (design `docs/designs/2026-11-18-mcp-package-distribution-design.md`). Release action: push a tag `mcp-vX.Y.Z` matching `mcp/co-newbiz/package.json`'s version; `.github/workflows/mcp-package.yml` then guards the tarball boundary (ADR-0011) once, then runs two parallel publish jobs from that same tagged commit — `publish-npmjs` → `registry.npmjs.org` with the `NPM_TOKEN` secret (primary channel), and `publish` → `npm.pkg.github.com` with the `MCP_PACKAGES_PAT` secret (secondary channel; prerequisite: the `co-newbiz` GitHub org exists) — and finally smoke-tests the installed tarball over real stdio. Because both jobs publish the same manifest version from the same tag, the registries cannot drift by construction; there is no ordering dependency between them (smoke does not wait on either registry round-trip — it installs the packed tarball). Consumer prerequisite for the primary path is simply `bun`: entry is `bunx @co-newbiz/co-newbiz-mcp` with **no `.npmrc` and no PAT**, since npmjs serves public packages anonymously (`1.0.1` onwards is the npmjs line; `1.0.0` exists only on GitHub Packages). GitHub Packages installs still need the PAT path — the `@co-newbiz:registry=https://npm.pkg.github.com` scope mapping and a `//npm.pkg.github.com/:_authToken=` line holding a `read:packages` PAT in `~/.npmrc`, which authenticates even public installs although any GitHub account's own PAT works (no org membership or package-level access grant). Either registry uses the same env contract (`CO_NEWBIZ_API_BASE_URL` / `CO_NEWBIZ_API_TOKEN`). Auth model is unchanged — this is a distribution channel, not a trust boundary. **`NPM_TOKEN` rotation (every 90 days):** the npmjs secret must be a granular access token with Read and write on `@co-newbiz/*`, bypass 2FA enabled, and an expiry of at most 90 days; rotate it every 90 days before it expires. Confirm the exact expiry date on npmjs.com. An expired or insufficient token fails `publish-npmjs` with E403 while the GitHub Packages `publish` job still passes. Steps and the Rotation record table are in `docs/manuals/mcp-admin-guide.md` §4; check that record before cutting an `mcp-v*` tag.
 
 ## 6. Rollback
 
@@ -108,7 +108,7 @@ A release held or failed on a guarded migration (for example `0204` aborting at 
 
 ## 8. Container Production Deployment (Docker)
 
-As of 2026-09-21 the production server is the Docker container built from `docker/Dockerfile` and deployed on the operator workstation; development stays a direct host process (§2–§4). The CI/CD split: **CI** — while GitHub Actions billing is healthy, every push to `main` builds the image and pushes it to `ghcr.io/5throck/co-newbiz-web` (`latest` + `sha-<commit>` tags; `.github/workflows/docker.yml`); PRs touching the app build the image without pushing, so Dockerfile breakage is caught before merge. **CD** — deploying an image to the production container is a deliberate manual act through `bun scripts/deploy-web.ts`: pulling is preferred while a published image is available, and `--build` (local build from the working tree) is the supported path while CI publish is billing-blocked — see "Pull path vs local build path" below for which one applies.
+The production server is the Docker container built from `docker/Dockerfile` and deployed on the operator workstation; development stays a direct host process (§2–§4). The CI/CD split: **CI** — while GitHub Actions is publishing, every push to `main` builds the image and pushes it to `ghcr.io/5throck/co-newbiz-web` (`latest` + `sha-<commit>` tags; `.github/workflows/docker.yml`); PRs touching the app build the image without pushing, so Dockerfile breakage is caught before merge. **CD** — deploying an image to the production container is a deliberate manual act through `bun scripts/deploy-web.ts`: pulling is preferred while a published image is available, and `--build` (local build from the working tree) is the supported path while CI publish is unavailable — see "Pull path vs local build path" below for which one applies.
 
 Deployment maps one-to-one onto the ADR-0014 discipline:
 
@@ -127,7 +127,7 @@ Deployment maps one-to-one onto the ADR-0014 discipline:
 
 `bun scripts/deploy-web.ts --require-prerelease-evidence <file>` refuses to deploy unless `<file>` holds the JSON of a read-only run with `ship_0204: go` whose `checked_at` is within 24 hours. The flag is off by default; without it the script only prints a reminder. The deploy script never opens a production database and never runs the check itself - it validates a file a human produced earlier. CI never runs the check and never sees production data. Produce the file with `bun run db:prerelease-check ... > <file>` after the approved run.
 
-Layout: host port **7749** → container 7749 (compose `127.0.0.1:7749:7749` — loopback-bound: a TRUST_PROXY_HEADERS precondition, since an interface-wide binding would let a LAN peer hit 7749 directly and spoof CF-Connecting-IP; the dev server runs on 7748; 8787 is taken by an unrelated local Docker service). The database lives in the `co-newbiz-data` named volume mounted at the app's own `<repo>/db/data` directory — never point `CO_NEWBIZ_DB_PATH` elsewhere, because `db/client.ts` derives the migrations location from the DB path's grandparent directory — so container replacement never touches data. Secrets live only in the host-local `.env.prod` (create from the Production section of `.env.sample`; gitignored, never baked into the image). The image is public (owner decision 2026-11-20; anonymous pull verified on the deployment host), so no `docker login` is needed — a PAT login would only be required if the image visibility were ever flipped back to private. While the Actions billing block is in force, anonymous pull can still fail; see “Pull path vs local build path” below.
+Layout: host port **7749** → container 7749 (compose `127.0.0.1:7749:7749` — loopback-bound: a TRUST_PROXY_HEADERS precondition, since an interface-wide binding would let a LAN peer hit 7749 directly and spoof CF-Connecting-IP; the dev server runs on 7748; 8787 is taken by an unrelated local Docker service). The database lives in the `co-newbiz-data` named volume mounted at the app's own `<repo>/db/data` directory — never point `CO_NEWBIZ_DB_PATH` elsewhere, because `db/client.ts` derives the migrations location from the DB path's grandparent directory — so container replacement never touches data. Secrets live only in the host-local `.env.prod` (create from the Production section of `.env.sample`; gitignored, never baked into the image). The image is public, so no `docker login` is needed — a PAT login would only be required if the image visibility were ever flipped back to private. While CI publish is unavailable, the pull can still fail; see “Pull path vs local build path” below.
 
 §7 post-deployment checks apply unchanged: scheduled jobs stay registered at the **host OS scheduler** (launchd) per ADR-0019 — the container runs no in-process timers, and container replacement must not disturb the host scheduler registrations.
 
@@ -135,12 +135,12 @@ Layout: host port **7749** → container 7749 (compose `127.0.0.1:7749:7749` —
 
 ### Pull path vs local build path (when CI publish is blocked)
 
-Pulling is the preferred path: `bun scripts/deploy-web.ts` deploys the CI-built `ghcr.io/5throck/co-newbiz-web:latest`. That path assumes GitHub Actions is publishing. While this account's Actions billing is blocked, it is not:
+Pulling is the preferred path: `bun scripts/deploy-web.ts` deploys the CI-built `ghcr.io/5throck/co-newbiz-web:latest`. That path assumes GitHub Actions is publishing. While CI publish is unavailable (for example an Actions account or quota problem), it does not hold:
 
-- `.github/workflows/docker.yml` fails within seconds at job start (`The job was not started because recent account payments have failed or your spending limit needs to be increased`), so `latest` stops advancing — measured 2026-12-08, the local `:latest` was three weeks stale.
-- `docker compose pull web` fails with `error from registry: unauthorized`. The package is public by owner decision (2026-11-20), but the billing block also took away the anonymous pull path.
+- `.github/workflows/docker.yml` fails or does not run, so `latest` stops advancing and a local `:latest` goes stale.
+- `docker compose pull web` can fail with a registry error.
 
-In that state **`bun scripts/deploy-web.ts --build` is the supported deployment path.** It runs the same ADR-0014 order (entrypoint backup → boot migrations → `/api/health` gate); the only difference is that the image is built from the working tree instead of pulled, which roughly doubles deploy time. Restore the pull path once billing is healthy and `docker.yml` publishes again — no runbook change is needed, because the script's default (no `--build`) is still pull.
+In that state **`bun scripts/deploy-web.ts --build` is the supported deployment path.** It runs the same ADR-0014 order (entrypoint backup → boot migrations → `/api/health` gate); the only difference is that the image is built from the working tree instead of pulled, which roughly doubles deploy time. Restore the pull path once `docker.yml` publishes again — no runbook change is needed, because the script's default (no `--build`) is still pull.
 
 #### Confirming which commit is deployed
 
@@ -157,7 +157,7 @@ CO_NEWBIZ_REVISION=$(git rev-parse HEAD) docker compose build web
 # or: docker build -f docker/Dockerfile --build-arg CO_NEWBIZ_REVISION=$(git rev-parse HEAD) -t ghcr.io/5throck/co-newbiz-web:latest .
 ```
 
-If the label prints `unknown` or nothing, the image predates 2026-12-08. Identify it by content — sha256 of the three files that have been used to distinguish deployed commits, compared between the tree and the image:
+If the label prints `unknown` or nothing, the image was built without a revision label. Identify it by content — sha256 of the three files that have been used to distinguish deployed commits, compared between the tree and the image:
 
 ```bash
 for f in client-identity.ts request-path.ts security-headers.ts; do
@@ -279,7 +279,7 @@ Checklist on both targets:
 3. `X-Powered-By` is absent on responses.
 4. A bounded burst of plain document `GET` requests over 120 within 10 s from one identity returns `429` with `Retry-After` while `GET /api/health` stays `200` (sustained traffic above 1200 within 60 s also returns `429`); spoofed `RSC`/`Next-Router-Prefetch` headers do not bypass, while normal single-user navigation (including RSC/prefetch fan-out) remains within both windows.
 
-### When AI-app dynamic registration (DCR) gets a 403 from Cloudflare (observed 2026-11-19)
+### When AI-app dynamic registration (DCR) gets a 403 from Cloudflare
 
 Symptom: adding a custom connector in ChatGPT fails at the dynamic-client-registration step with `registration endpoint returned 403` (surfaced as `Some app settings were rejected`), while Claude.ai's DCR registers fine against the same endpoint.
 
@@ -300,9 +300,9 @@ Fix (Cloudflare dashboard, the `example.org` zone — configured outside this re
 
 Verification: after the change, re-add the ChatGPT custom connector with defaults (DCR). It should be created without `Some app settings were rejected`, and the route's 403s should disappear from Cloudflare Security → Events. The app already rate-limits registrations to 20 per IP per hour, so abuse protection stays in place.
 
-### Host-side port-publish invariant probe (`prod-port-probe`, 2026-11-28 addendum)
+### Host-side port-publish invariant probe (`prod-port-probe`)
 
-The compose healthcheck runs its `fetch` **inside** the container, so it cannot see the one outage class observed on 2026-11-28: Docker Desktop (macOS) lost the host port-forward while the container kept running and serving `/api/health` internally — `NetworkSettings.Ports["7749/tcp"]` was empty, nothing listened on host 127.0.0.1:7749, and the Cloudflare tunnel was dark. `docker restart` did **not** fix it (the same container object replayed the dead state); only `docker compose up -d --force-recreate web` did. The probe (design addendum REQ-P8–P11 in `docs/designs/2026-09-21-docker-prod-cicd-design.md`) is a read-only **host** process — one `docker inspect co-newbiz-web`, one `GET http://127.0.0.1:7749/api/health` (override with `CO_NEWBIZ_HEALTH_URL`), zero DB writes, no secrets — that runs every 5 minutes and classifies invariant-first:
+The compose healthcheck runs its `fetch` **inside** the container, so it cannot see one outage class: Docker Desktop (macOS) loses the host port-forward while the container keeps running and serving `/api/health` internally — `NetworkSettings.Ports["7749/tcp"]` is empty, nothing listens on host 127.0.0.1:7749, and the tunnel goes dark. `docker restart` does **not** fix it (the same container object replays the dead state); `docker compose up -d --force-recreate web` does. The probe (design addendum REQ-P8–P11 in `docs/designs/2026-09-21-docker-prod-cicd-design.md`) is a read-only **host** process — one `docker inspect co-newbiz-web`, one `GET http://127.0.0.1:7749/api/health` (override with `CO_NEWBIZ_HEALTH_URL`), zero DB writes, no secrets — that runs every 5 minutes and classifies invariant-first:
 
 | Outcome | Meaning | Exit code |
 |---|---|---|
@@ -343,37 +343,27 @@ Each line is one JSON object (`ts`, `outcome`, `sub_reason`, `publish_binding`, 
 **Recovery** (documented, not automated — the probe never self-heals):
 
 ```bash
-docker compose up -d --force-recreate web   # plain docker restart replays the dead state (2026-11-28 incident)
+docker compose up -d --force-recreate web   # plain docker restart replays the dead state
 ```
 
 ### Stalled request-body bounds (`body-timeout-probe`, T-20261208-011 addendum)
 
-**2026-12-19 update:** the request-receive timeout preload now bounds stalled uploads in dev
-and production (see the next subsection); the 2026-12-09 measurements below are preserved as
-the pre-fix baseline.
+The request-receive timeout preload bounds stalled uploads in dev and production (see the next subsection).
 
-The public-route guard (`app/web-next/lib/public-route-guards.ts`) races the body read against `DEFAULT_READ_TIMEOUT_MS = 5_000` and is documented to answer `408 request_timeout`. In the deployed container that guard cannot bound a stalled upload: Next's middleware materialises the request body **before** the Route Handler runs, so the timer in `readJsonBodyWithinLimits` / `readForm` never starts against a client that has stopped sending. Measured on 2026-12-09 against the deployed build:
-
-| Target | Request shape | What actually happens | What bounds it |
-|---|---|---|---|
-| `http://127.0.0.1:7749/api/auth/login` | declares `Content-Length: 500`, sends 11 bytes, stalls | no bytes back for 7 s, and still none at 20 s; a bare **400** arrives the instant the client half-closes (FIN) | the client's own half-close, or nothing at all while it holds the socket open |
-| `https://newbiz.example.org/api/auth/login` | same, fully stalled | connection reset at **~15.2 s** (`read ECONNRESET`), no HTTP status; reproducible 4/4 runs | the edge itself (mechanism inferred: an edge idle limit; no app code ran) |
-| the same, with `--drip-ms 1000` | 1 byte/s keeps the upload visibly alive | still held, no answer, at **150 s** | none observed within 150 s |
-
-The earlier retest's edge figure (~100 s → `524`) does not reproduce in the stalled-upload shape: a `524` bounds a **completed** request whose origin response is slow, not an upload still in progress. Do not cite the 5 s guard as slow-upload protection in a middleware-bearing deployment — a socket-level bound in front of Next is a separate decision (T-20261208-011). That socket-level bound is now implemented in-process by the 2026-12-19 request-receive preload (see the next subsection).
+The public-route guard (`app/web-next/lib/public-route-guards.ts`) races the body read against `DEFAULT_READ_TIMEOUT_MS = 5_000` and is documented to answer `408 request_timeout`. Without that preload, in the container that guard cannot bound a stalled upload: Next's middleware materialises the request body **before** the Route Handler runs, so the timer in `readJsonBodyWithinLimits` / `readForm` never starts against a client that has stopped sending. A socket-level bound in front of the handler is therefore required; do not cite the 5 s guard as slow-upload protection.
 
 **Reproduce** (read-only: the body is never completed, so no handler runs and no row is written):
 
 ```bash
 bun scripts/co-newbiz/body-timeout-probe.ts                      # origin, 7 s stall
-bun scripts/co-newbiz/body-timeout-probe.ts --stall-ms 20000     # historical pre-fix: still no 408
+bun scripts/co-newbiz/body-timeout-probe.ts --stall-ms 20000     # longer stall
 bun scripts/co-newbiz/body-timeout-probe.ts --url https://newbiz.example.org/api/auth/login
 bun scripts/co-newbiz/body-timeout-probe.ts --url https://newbiz.example.org/api/auth/login --drip-ms 1000 --stall-ms 150000
 ```
 
 One JSON line per run (`ts`, `target`, `declared_body_bytes`, `sent_body_bytes`, `stall_ms`, `grace_ms`, `drip_ms`, `outcome`, `http_status`, `elapsed_ms`, `detail`). Outcomes: `guard_408` (the documented guard really fired), `early_response`, `bare_400_after_half_close`, `response_after_half_close`, `peer_reset`, `peer_closed_no_response`, `no_response`, `connect_failed`. Exit 0 for any completed measurement; exit 2 for a usage error (no JSON line).
 
-### Request-receive timeout bound and client version scrub (2026-12-19)
+### Request-receive timeout bound and client version scrub
 
 The final residual hardening (design `2026-12-19-web-assessment-final-residuals-design`) adds:
 

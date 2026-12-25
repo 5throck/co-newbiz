@@ -54,7 +54,7 @@ const render = (el: unknown, locale: "ko" | "en" = "ko") =>
 
 const shortlisted = {
   id: "t1",
-  company_name: "태웅",
+  company_name: "나온",
   rank: 1,
   status: "shortlisted",
   screening_json: null,

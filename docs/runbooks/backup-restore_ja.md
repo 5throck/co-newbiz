@@ -22,7 +22,7 @@ counterpart: backup-restore.md
 
 - **あらゆるマイグレーションの直前** (ADR-0014) — 「最近」ではなく、即座にです。これにはマイグレーション `0223` (`s1_source_domain`) と `0224` (`market_external_reference.external_cagr_pct` の nullable テーブル再構築 — 行は変わらなくても先にバックアップします) が含まれます。
 - **毎日** (`docs/governance/ops-cadence.md` のケイデンス表、ステージ 5 自動化行)。
-- 現行データに実質的な影響範囲を持つあらゆる操作の前 — S1–S12 デモチェーン削除のような手動データクリーンアップ (運用マニュアル セクション 3.5) を含みます。クリーンアップスクリプトは `--backup-dir` で独自の `sqlite3 .backup` スナップショットを取得できます。2026-12-15 の現行環境クリーンアップでは `db/backups/co-newbiz.sqlite.2026-12-15T10-07-27-977Z.bak` を使用しました。
+- 現行データに実質的な影響範囲を持つあらゆる操作の前 — S1–S12 デモチェーン削除のような手動データクリーンアップ (運用マニュアル セクション 3.5) を含みます。クリーンアップスクリプトは `--backup-dir` で独自の `sqlite3 .backup` スナップショットを取得できます。
 
 ## 3. ロールバック (マイグレーション) 手順
 
@@ -39,7 +39,7 @@ counterpart: backup-restore.md
 2. **マイグレーション**: `bun scripts/co-newbiz/newbiz.ts db:migrate`。0224 は `BEGIN IMMEDIATE … COMMIT` の中で `market_external_reference` を再構築します。S1 パイプラインがこのテーブルに同時書き込みするためです。実行中の S1 分析がない時間帯を選んでください。
 3. **検証**: `GET /api/health` が 200。`PRAGMA foreign_key_check` が空。`PRAGMA table_info(market_external_reference)` で `external_cagr_pct` の `notnull = 0` が確認できる。行数がマイグレーション前の数と一致する。
 4. **新コードのデプロイ** (NULL を理解するライター、ビュー、UI)。
-5. **バックフィルのドライラン**: `bun scripts/co-newbiz/backfill-external-cagr-null.ts --dry-run` を実行し件数を確認します (2026-12-15 の現行コピー: 候補 21 件、`user` 行 6 件は未変更)。
+5. **バックフィルのドライラン**: `bun scripts/co-newbiz/backfill-external-cagr-null.ts --dry-run` を実行し件数を確認します。
 6. **バックフィルの適用**: `bun scripts/co-newbiz/backfill-external-cagr-null.ts --apply --db-path <live.sqlite> --backup-dir <dir>`。`--apply` (および `--rollback <manifest> --apply`) は両方の明示的なパスがないと実行を拒否します。Docker ではバックアップディレクトリを `--backup-dir /backups` にする必要があります。スクリプトは自身でバックアップを取り、その隣にロールバックマニフェストを書き出します。`--rollback <manifest> --apply` はデータを戻し、ステップ 1 のバックアップでの `restore.ts` はすべてを戻します。
 
 ## 4. リハーサル記録

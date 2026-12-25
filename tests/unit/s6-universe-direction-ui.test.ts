@@ -56,8 +56,12 @@ const noop = () => {};
 const field = (text: string, refs: string[] = [], unverified = false) => ({ text, refs, unverified });
 const direction = (over: Record<string, unknown> = {}) => ({
   direction_version: 1 as const,
-  headline: field("원자력 발전소 미드스트림 기자재 공급 기업을 본다", ["E1"]),
-  scope: { industry: field("원전 기자재 제조", ["E1"]), region: field("국내·유럽", ["E3"]), size: field("", [], true) },
+  headline: field("수처리 플랜트 미드스트림 기자재 공급 기업을 본다", ["E1"]),
+  scope: {
+    industry: field("수처리 기자재 제조", ["E1"]),
+    region: field("국내·유럽", ["E3"]),
+    size: field("", [], true),
+  },
   value_chain: field("미드스트림 (기자재·부품 공급)", ["E4"]),
   prioritise: [{ type: "단조 부품 업체", why: "S1 체인의 병목 단계", refs: ["E4"], unverified: false }],
   exclude: [{ type: "원료 채굴 기업", why: "체인 밖", refs: [], unverified: true }],
@@ -73,11 +77,11 @@ const direction = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 const evidence = [
-  { id: "E1", kind: "s1_identity", ref: "S1 v7", version_id: "v7", fact: "Nuclear equipment", grade: "B" },
+  { id: "E1", kind: "s1_identity", ref: "S1 v7", version_id: "v7", fact: "Water treatment equipment", grade: "B" },
   { id: "E4", kind: "s1_chain", ref: "S1 v7", version_id: "v7", fact: "Chain: forging -> assembly", grade: "C" },
 ];
 const universe = (over: Record<string, unknown> = {}) => ({
-  definition: "결론: 원자력 발전소 미드스트림 기자재 공급 기업을 본다",
+  definition: "결론: 수처리 플랜트 미드스트림 기자재 공급 기업을 본다",
   min_long_list: 5,
   direction_version: 1 as const,
   direction: direction(),
@@ -96,7 +100,7 @@ describe("UniverseDirectionCard — conclusion-first view", () => {
     const order = ["결론", "범위", "가치사슬", "우선", "제외", "시장 근거", "최소 후보 수"].map(at);
     expect(order.every((i) => i >= 0)).toBeTrue();
     expect([...order].sort((a, b) => a - b)).toEqual(order);
-    expect(html).toContain("원자력 발전소 미드스트림 기자재 공급 기업을 본다");
+    expect(html).toContain("수처리 플랜트 미드스트림 기자재 공급 기업을 본다");
   });
   test("basis and evidence are collapsed in one <details> that is not open", () => {
     expect(html).toContain("<details");
@@ -250,7 +254,7 @@ describe("UniverseDirectionFields — editable conclusion fields", () => {
     const h = fieldsHtml(base);
     expect(h).toContain('maxLength="90"');
     expect(h).toContain("범위 · 산업");
-    expect(h).toContain("원전 기자재 제조");
+    expect(h).toContain("수처리 기자재 제조");
     expect(h).toContain("단조 부품 업체");
     expect(h).toContain("삭제");
     expect(h).toContain("+ 우선");
@@ -277,7 +281,7 @@ describe("universeDraft helpers — apply, edit, save", () => {
 
   test("applying fills the editable fields only; the minimum count stays", () => {
     expect(applied.min_long_list).toBe("7");
-    expect(applied.direction?.headline.text).toContain("원자력");
+    expect(applied.direction?.headline.text).toContain("수처리");
     expect(applied.evidence as unknown).toEqual(evidence);
     expect(applied.origin).toEqual({ headline: "ai", scope: "ai", value_chain: "ai", prioritise: "ai", exclude: "ai" });
     expect(applied.drafted?.prompt_version).toBe("s6.universe_criteria_draft@3");
@@ -288,8 +292,8 @@ describe("universeDraft helpers — apply, edit, save", () => {
   });
   test("definition is the labelled direction text, not the rationale", () => {
     const lines = applied.definition.split("\n");
-    expect(lines[0]).toBe("결론: 원자력 발전소 미드스트림 기자재 공급 기업을 본다");
-    expect(lines).toContain("산업: 원전 기자재 제조");
+    expect(lines[0]).toBe("결론: 수처리 플랜트 미드스트림 기자재 공급 기업을 본다");
+    expect(lines).toContain("산업: 수처리 기자재 제조");
     expect(lines).toContain("지역: 국내·유럽");
     expect(lines.some((l) => l.startsWith("규모:"))).toBeFalse(); // empty size line is skipped
     expect(lines).toContain("가치사슬: 미드스트림 (기자재·부품 공급)");
@@ -327,7 +331,7 @@ describe("universeDraft helpers — apply, edit, save", () => {
   });
   test("draftFromSaved reads direction records back and leaves legacy records without a direction", () => {
     const saved = draftLib.draftFromSaved(universe() as never);
-    expect(saved.direction?.headline.text).toContain("원자력");
+    expect(saved.direction?.headline.text).toContain("수처리");
     expect(saved.evidence.length).toBe(2);
     expect(saved.origin.headline).toBe("ai");
     const legacy = draftLib.draftFromSaved({ definition: "x", min_long_list: 3 } as never);

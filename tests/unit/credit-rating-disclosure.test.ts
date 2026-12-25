@@ -24,7 +24,7 @@ const REG = loaded.registry;
 const PRE = "Ⅰ. 회사의 개요 1. 회사의 개요 가. 회사의 법적ㆍ상업적 명칭 가나다산업 나. 설립일자 1990년 1월 1일";
 const POST = "아. 종업원 현황 당사의 종업원 수는 다음과 같습니다.";
 
-/** Shape A: narrative sentence + table (the 한화솔루션 form). */
+/** Shape A: narrative sentence + table (the 아라솔루션 form). */
 const SHAPE_A = `${PRE} 사. 신용평가에 관한 사항 당사는 2025년 5월 한국기업평가, 한국신용평가, NICE신용평가로부터 각각 회사채등급 AA-를 받았습니다. 평가일 평가대상 유가증권 신용등급 평가회사 (신용등급범위) 평가구분 2025.05.13 회사채 AA- NICE신용평가(주) (AAA~D) 정기평정 2025.05.12 회사채 AA- 한국신용평가(주) (AAA~D) 정기평정 2025.05.12 회사채 AA- 한국기업평가(주) (AAA~D) 정기평정 ${POST}`;
 
 /** Shape B: table only, multi-year history with a downgrade trail (the 대한항공 form). */

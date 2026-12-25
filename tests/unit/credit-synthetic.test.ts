@@ -313,7 +313,7 @@ describe("isFinancialSectorName", () => {
     ]) {
       expect(isFinancialSectorName(name, rule)).toBe(true);
     }
-    for (const name of ["삼성전자", "한화솔루션", "코오롱생명과학", "대한항공", "", null]) {
+    for (const name of ["삼성전자", "아라솔루션", "코오롱생명과학", "대한항공", "", null]) {
       expect(isFinancialSectorName(name, rule)).toBe(false);
     }
   });

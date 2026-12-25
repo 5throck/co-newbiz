@@ -109,17 +109,17 @@ describe("BondEvidenceBlock (initial render)", () => {
 describe("bond evidence view helpers", () => {
   const payload = (status: string) => ({
     project_id: "p1",
-    company: { id: "c1", name_ko: "한화솔루션" },
+    company: { id: "c1", name_ko: "아라솔루션" },
     evidence: {
       cross_check_only: true,
       status,
       reason_code: null,
       reason: null,
-      issuer: { query_name: "한화솔루션", matched_name: "한화솔루션", crno: "1101110360935", match_basis: "name" },
+      issuer: { query_name: "아라솔루션", matched_name: "아라솔루션", crno: "1101119999999", match_basis: "name" },
       bonds: [
         {
-          isin: "KR6009832C14",
-          name: "한화솔루션279-2",
+          isin: "KR6999992C14",
+          name: "아라솔루션279-2",
           issued_on: "2022-01-24",
           matures_on: "2027-01-22",
           coupon_pct: 3.029,
@@ -131,8 +131,8 @@ describe("bond evidence view helpers", () => {
           price_status: "traded",
         },
         {
-          isin: "KR6009832F29",
-          name: "한화솔루션292-1",
+          isin: "KR6999992F29",
+          name: "아라솔루션292-1",
           issued_on: null,
           matures_on: "2027-02-19",
           coupon_pct: 3.361,
@@ -157,7 +157,7 @@ describe("bond evidence view helpers", () => {
   test("rows only for status ok; yield and its trading day are carried as published", () => {
     const rows = items.bondEvidenceRows(payload("ok"));
     expect(rows).toHaveLength(2);
-    expect(rows[0]).toMatchObject({ key: "KR6009832C14", couponPct: 3.029, yieldPct: 3.997, yieldAsOf: "2022-04-14" });
+    expect(rows[0]).toMatchObject({ key: "KR6999992C14", couponPct: 3.029, yieldPct: 3.997, yieldAsOf: "2022-04-14" });
     expect(rows[1]).toMatchObject({ yieldPct: null, priceStatus: "not_traded_in_window" });
     for (const s of ["unavailable", "ambiguous_issuer", "no_bonds"])
       expect(items.bondEvidenceRows(payload(s))).toEqual([]);

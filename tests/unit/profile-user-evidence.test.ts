@@ -90,7 +90,7 @@ afterAll(async () => {
 const PUBLIC = { allowed: true as const, hostname: "example.test", resolvedAddresses: ["93.184.216.34"] };
 const longHtml = (body: string) =>
   `<html><head><title>가상정밀테크 소개</title><style>.x{}</style><script>alert(1)</script></head><body><p>${body}</p></body></html>`;
-const BIG_TEXT = "가상정밀테크는 유압 브레이커를 만드는 건설기계 부품 회사입니다. ".repeat(20);
+const BIG_TEXT = "가상정밀테크는 공압 분류기를 만드는 건설기계 부품 회사입니다. ".repeat(20);
 const html = (body: string, type = "text/html; charset=utf-8", status = 200) => ({
   status,
   headers: { "content-type": type },
@@ -208,7 +208,7 @@ describe("safe-fetch-text", () => {
     });
     expect(r.status).toBe("ok");
     expect(r.title).toBe("가상정밀테크 소개");
-    expect(r.text).toContain("유압 브레이커");
+    expect(r.text).toContain("공압 분류기");
     expect(r.text).toContain("& 건설기계");
     expect(r.text).not.toContain("alert(1)");
     expect(r.text).not.toContain("<b>");
@@ -245,11 +245,11 @@ describe("safe-fetch-text", () => {
 let seq = 0;
 const profileJson = (o: Record<string, unknown> = {}) =>
   JSON.stringify({
-    strengths: ["유압 브레이커 제조 역량 [U1]", "근거 없는 추정 강점"],
+    strengths: ["공압 분류기 제조 역량 [U1]", "근거 없는 추정 강점"],
     weaknesses: ["내수 의존 [N]"],
     opportunities: ["건설기계 교체 수요"],
     threats: ["원가 상승"],
-    businessAssessment: "구 가상중공업, 건설기계용 유압 브레이커 제조 [U1][N]",
+    businessAssessment: "구 가상중공업, 건설기계용 공압 분류기 제조 [U1][N]",
     industryExposure: ["건설기계"],
     ...o,
   });
@@ -274,7 +274,7 @@ describe("pipeline with analyst evidence", () => {
     const mid = await memberViaApi();
     await runCompanyProfilePipeline(db, resolveMemberSubject(db, mid), "alice", {
       sourceUrls: ["https://example-precision.example.com/", "https://www.youtube.com/@example-precision"],
-      companyNote: "구 가상중공업. 유압 브레이커 제조.",
+      companyNote: "구 가상중공업. 공압 분류기 제조.",
       deps: {
         fetch: {
           validate: okValidate,
@@ -288,15 +288,15 @@ describe("pipeline with analyst evidence", () => {
     expect(p.dataSources.webResearchCount).toBe(0);
     expect(p.dataSources.userSourceCount).toBe(2);
     expect(p.dataSources.analystNote).toBe(true);
-    expect(p.userNote).toBe("구 가상중공업. 유압 브레이커 제조.");
+    expect(p.userNote).toBe("구 가상중공업. 공압 분류기 제조.");
     expect(p.dataSources.userSources?.map((s) => s.status)).toEqual(["ok", "thin"]);
     expect(p.dataSources.userSources?.every((s) => !("text" in s))).toBe(true);
     expect(p.researchSources.filter((s) => s.provided).map((s) => s.url)).toContain(
       "https://example-precision.example.com/",
     );
     const ledger = p.verificationLedger!;
-    expect(ledger.find((l) => koText(l.item).startsWith("강점: 유압"))).toMatchObject({ status: "confirmed" });
-    expect(ledger.find((l) => koText(l.item).startsWith("강점: 유압"))?.evidence).toContain(
+    expect(ledger.find((l) => koText(l.item).startsWith("강점: 공압"))).toMatchObject({ status: "confirmed" });
+    expect(ledger.find((l) => koText(l.item).startsWith("강점: 공압"))?.evidence).toContain(
       "https://example-precision.example.com/",
     );
     const uncited = ledger.find((l) => koText(l.item).startsWith("강점: 근거 없는"))!;
@@ -454,7 +454,7 @@ describe("manual sources", () => {
     const added = await post(`/api/our-company/members/${mid}/profile/sources`, {
       url: "https://www.hankyung.com/article/2025040264841",
       title: "한경 기사",
-      excerpt: "가상정밀테크는 가상중공업에서 사명을 바꾼 유압 브레이커 제조사다.",
+      excerpt: "가상정밀테크는 가상중공업에서 사명을 바꾼 공압 분류기 제조사다.",
     });
     expect(added.status).toBe(201);
     let p = loadLatestProfile(db, { kind: "member", id: mid })!;
@@ -524,7 +524,7 @@ describe("manual sources", () => {
     const mid = await seededProfile();
     await post(`/api/our-company/members/${mid}/profile/sources`, {
       title: "기사",
-      excerpt: "유압 브레이커 제조사. ".repeat(30),
+      excerpt: "공압 분류기 제조사. ".repeat(30),
     });
     const seen = { messages: [] as Array<{ role: string; content: string }> };
     await runCompanyProfilePipeline(db, resolveMemberSubject(db, mid), "alice", {
@@ -534,20 +534,20 @@ describe("manual sources", () => {
     const p = loadLatestProfile(db, { kind: "member", id: mid })!;
     expect(p.degraded).toBeNull();
     expect(p.dataSources.userSources?.[0]).toMatchObject({ manual: true });
-    expect(p.verificationLedger?.find((l) => koText(l.item).startsWith("강점: 유압"))?.status).toBe("confirmed");
+    expect(p.verificationLedger?.find((l) => koText(l.item).startsWith("강점: 공압"))?.status).toBe("confirmed");
   });
 });
 
 describe("field overrides", () => {
   test("creates a new version by the calling user, confirms edited items with the reason, audits, keeps history", async () => {
     const mid = await seededProfile();
-    await post(`/api/our-company/members/${mid}/profile/sources`, { title: "기사", excerpt: "유압 브레이커 제조사" });
+    await post(`/api/our-company/members/${mid}/profile/sources`, { title: "기사", excerpt: "공압 분류기 제조사" });
     const before = loadLatestProfile(db, { kind: "member", id: mid })!;
     expect(koText(before.degraded)).toStartWith("외부 검색 근거 없음");
     const res = await post(`/api/our-company/members/${mid}/profile/overrides`, {
-      industryExposure: ["건설기계", "유압 브레이커"],
-      strengths: ["유압 브레이커 제조"],
-      businessAssessment: "구 가상중공업, 건설기계용 유압 브레이커 제조사",
+      industryExposure: ["건설기계", "공압 분류기"],
+      strengths: ["공압 분류기 제조"],
+      businessAssessment: "구 가상중공업, 건설기계용 공압 분류기 제조사",
       reason: "공식 사이트 확인",
       citeSource: "U1",
     });
@@ -556,15 +556,15 @@ describe("field overrides", () => {
     expect(vs.at(-1)).toMatchObject({ source_ref: "analyst_edit", created_by: "alice" });
     expect(vs.length).toBe(3);
     const p = loadLatestProfile(db, { kind: "member", id: mid })!;
-    expect(p.industryExposure).toEqual(["건설기계", "유압 브레이커"]);
+    expect(p.industryExposure).toEqual(["건설기계", "공압 분류기"]);
     expect(p.weaknesses).toEqual(before.weaknesses);
-    const editedLedger = p.verificationLedger?.find((l) => koText(l.item) === "산업 노출: 유압 브레이커");
+    const editedLedger = p.verificationLedger?.find((l) => koText(l.item) === "산업 노출: 공압 분류기");
     expect(editedLedger?.status).toBe("confirmed");
     expect(koText(editedLedger?.evidence)).toContain("분석가 직접 수정(사유: 공식 사이트 확인)");
     expect(koText(p.verificationLedger?.find((l) => koText(l.item) === "사업 평가")?.evidence)).toContain("근거: 기사");
     expect(p.verificationLedger?.some((l) => koText(l.item).includes("세포치료제"))).toBe(false);
     expect(p.analystEdited).toMatchObject({
-      industryExposure: ["건설기계", "유압 브레이커"],
+      industryExposure: ["건설기계", "공압 분류기"],
       businessAssessment: true,
     });
     expect(p.analystEditLog?.at(-1)).toMatchObject({ editedBy: "alice", reason: "공식 사이트 확인" });
@@ -592,14 +592,14 @@ describe("field overrides", () => {
     expect(
       (
         await post(`/api/our-company/members/${mid}/profile/overrides`, {
-          strengths: ["유압 브레이커 제조"],
+          strengths: ["공압 분류기 제조"],
           reason: "메모",
         })
       ).status,
     ).toBe(201);
     const p = loadLatestProfile(db, { kind: "member", id: mid })!;
     expect(koText(p.degraded)).toStartWith("외부 검색 근거 없음");
-    expect(p.verificationLedger?.find((l) => koText(l.item).startsWith("강점: 유압"))?.status).toBe("confirmed");
+    expect(p.verificationLedger?.find((l) => koText(l.item).startsWith("강점: 공압"))?.status).toBe("confirmed");
   });
   test("validation and permissions", async () => {
     const mid = await seededProfile();

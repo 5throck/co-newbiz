@@ -22,8 +22,8 @@ const NONE: S8Staleness = {
   selection: null,
   adoption: null,
   any: false,
-  selected_target: { id: "t1", name: "태웅" },
-  adopted_target: { id: "t1", name: "태웅" },
+  selected_target: { id: "t1", name: "나온" },
+  adopted_target: { id: "t1", name: "나온" },
   target_ids: [],
 };
 
@@ -36,7 +36,7 @@ describe("staleTargetMessages", () => {
 
   test("selected target excluded names the selected target", () => {
     const st: S8Staleness = { ...NONE, selection: "selected_target_excluded", any: true, target_ids: ["t1"] };
-    expect(staleTargetMessages(st)).toEqual([{ kind: "selectionExcluded", name: "태웅" }]);
+    expect(staleTargetMessages(st)).toEqual([{ kind: "selectionExcluded", name: "나온" }]);
   });
 
   test("adopted target excluded names the adopted target; mismatch names none", () => {

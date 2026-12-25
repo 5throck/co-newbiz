@@ -50,7 +50,7 @@ const CASES: Fixture[] = [
   // the diagnosis state: no universe note, no discovery evidence → both gaps
   {
     id: "t2",
-    company_name: "태웅",
+    company_name: "나온",
     dart_corp_code: null,
     universe_note: null,
     company_id: null,
@@ -151,7 +151,7 @@ describe("clientCandidateGaps mirrors longListCandidateGaps (design 2026-11-21 p
       db.close();
     }
   });
-  test("the seeded 태웅 state reads ['attributes','source'] on both sides", () => {
+  test("the seeded 나온 state reads ['attributes','source'] on both sides", () => {
     const f = CASES[1];
     const db = scratchDb([]);
     expect(longListCandidateGaps(engineRow(f), db)).toEqual(["attributes", "source"]);

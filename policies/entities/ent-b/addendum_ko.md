@@ -26,7 +26,7 @@ counterpart: addendum.md
 ## 그룹 정책에 대한 추가 사항
 
 1. **최소 딜 규모 오버라이드 없음** — ent-b는 내부 사전 스크리닝 없이 그룹 정책의 기본 Screening 진입을 따른다(ent-a와 의도적으로 다르게 설정하여, 오버라이드 메커니즘이 실제로 법인별로 달라짐을 증명한다).
-2. **Green Field 우선 산업 분야**: ent-b의 Green Field 검토는 Stage 1 M1의 기본 산업에 따라 조선 인접 제조업을 우선하며, `industry-profiles/shipbuilding-adjacent.yaml`과 일치한다.
+2. **Green Field 우선 산업 분야**: ent-b의 Green Field 검토는 법인 기본값으로 정한 산업과 그 산업 프로필을 우선한다.
 
 ## 절차 오버라이드
 

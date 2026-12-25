@@ -18,15 +18,12 @@ lang_reason: proper-noun
 #   tests/unit/data-go-kr-registry.test.ts fails when code or a skill references an
 #   apis.data.go.kr endpoint that is not listed here.
 #
-# Account type and expiry: every approval below is a development account
-# (개발계정). An approval expires (expires_on); renew it with 활용연장 on data.go.kr
-# before that date or the dataset answers 403 again. Earliest expiry: 2028-09-03
-# (the seven 관세청 datasets), then 2028-11-26 (금융위원회_채권기본정보).
+# Account type and expiry: record your own account's approval in account_type,
+# applied_on, approved_on, expires_on and evidence. An approval expires; renew it
+# with 활용연장 on data.go.kr before expires_on or the dataset answers 403 again.
 #
-# application_status is a record, not a live check. Source of the 2026-11-26 values:
-# data.go.kr 마이페이지 > 활용신청 현황 (10 applications, all 승인, none pending,
-# rejected, or expired), read by the PM with the project owner logged in. The repo
-# cannot read that page; re-confirm there whenever this file is edited.
+# application_status is a record, not a live check: the repo cannot read
+# data.go.kr 마이페이지 > 활용신청 현황, so confirm there whenever you edit this file.
 #
 # Fields:
 #   id                  unique slug
@@ -59,7 +56,7 @@ lang_reason: proper-noun
 #     (skills/k-opendata/SKILL.md mentions it for discovery only.)
 
 version: 2
-verified_on: "2026-11-26"
+verified_on: null
 verified_source: "data.go.kr 마이페이지 > 활용신청 현황"
 maintainer: public-data-analyst
 env_var: DATA_GO_KR_API_KEY
@@ -75,15 +72,15 @@ datasets:
     endpoint_mapping: verified
     env_var: DATA_GO_KR_API_KEY
     status: in_use
-    application_status: approved
-    account_type: development
-    applied_on: "2026-09-03"
+    application_status: unknown
+    account_type: null
+    applied_on: null
     approved_on: null
-    expires_on: "2028-09-03"
-    evidence: "data.go.kr 마이페이지 > 활용신청 현황, read 2026-11-26: 승인, 개발계정."
+    expires_on: null
+    evidence: null
     used_by: "skill k-opendata (agent lookups). No app screen or scheduled collector calls it yet; the opendata source adapter is a catalog-kind extension point."
     owner: public-data-analyst
-    notes: "Live-tested 2026-09-03 (resultCode 00). The window of strtYymm..endYymm must be 1 year or less. Renew (활용연장) before 2028-09-03."
+    notes: " The window of strtYymm..endYymm must be 1 year or less. Renew (활용연장) before it expires."
 
   - id: customs-itemtrade
     name_ko: "관세청_품목별 수출입실적(GW)"
@@ -95,15 +92,15 @@ datasets:
     endpoint_mapping: verified
     env_var: DATA_GO_KR_API_KEY
     status: in_use
-    application_status: approved
-    account_type: development
-    applied_on: "2026-09-03"
+    application_status: unknown
+    account_type: null
+    applied_on: null
     approved_on: null
-    expires_on: "2028-09-03"
-    evidence: "data.go.kr 마이페이지 > 활용신청 현황, read 2026-11-26: 승인, 개발계정."
+    expires_on: null
+    evidence: null
     used_by: "skill k-opendata (agent lookups)"
     owner: public-data-analyst
-    notes: "Live-tested 2026-09-03. HS code x month, no country split. Renew before 2028-09-03."
+    notes: " HS code x month, no country split. Renew (활용연장) before it expires."
 
   - id: customs-nationtrade
     name_ko: "관세청_국가별 수출입실적(GW)"
@@ -115,15 +112,15 @@ datasets:
     endpoint_mapping: verified
     env_var: DATA_GO_KR_API_KEY
     status: in_use
-    application_status: approved
-    account_type: development
-    applied_on: "2026-09-03"
+    application_status: unknown
+    account_type: null
+    applied_on: null
     approved_on: null
-    expires_on: "2028-09-03"
-    evidence: "data.go.kr 마이페이지 > 활용신청 현황, read 2026-11-26: 승인, 개발계정."
+    expires_on: null
+    evidence: null
     used_by: "skill k-opendata (agent lookups)"
     owner: public-data-analyst
-    notes: "Live-tested 2026-09-03. Country x month, no HS split. Renew before 2028-09-03."
+    notes: " Country x month, no HS split. Renew (활용연장) before it expires."
 
   - id: customs-newtrade
     name_ko: "관세청_수출입총괄(GW)"
@@ -135,15 +132,15 @@ datasets:
     endpoint_mapping: verified
     env_var: DATA_GO_KR_API_KEY
     status: in_use
-    application_status: approved
-    account_type: development
-    applied_on: "2026-09-03"
+    application_status: unknown
+    account_type: null
+    applied_on: null
     approved_on: null
-    expires_on: "2028-09-03"
-    evidence: "data.go.kr 마이페이지 > 활용신청 현황, read 2026-11-26: 승인, 개발계정."
+    expires_on: null
+    evidence: null
     used_by: "skill k-opendata (agent lookups)"
     owner: public-data-analyst
-    notes: "Live-tested 2026-09-03. Pre-aggregated national monthly total. Renew before 2028-09-03."
+    notes: " Pre-aggregated national monthly total. Renew (활용연장) before it expires."
 
   - id: customs-sidotrade
     name_ko: "관세청_시도별 수출입실적(GW)"
@@ -155,15 +152,15 @@ datasets:
     endpoint_mapping: verified
     env_var: DATA_GO_KR_API_KEY
     status: in_use
-    application_status: approved
-    account_type: development
-    applied_on: "2026-09-03"
+    application_status: unknown
+    account_type: null
+    applied_on: null
     approved_on: null
-    expires_on: "2028-09-03"
-    evidence: "data.go.kr 마이페이지 > 활용신청 현황, read 2026-11-26: 승인, 개발계정."
+    expires_on: null
+    evidence: null
     used_by: "skill k-opendata (documented)"
     owner: public-data-analyst
-    notes: "A live test on 2026-09-03 returned HTTP 403 SERVICE_KEY_IS_NOT_REGISTERED_ERROR; the portal now shows the application (2026-09-03) as 승인. Re-test the endpoint, then update the skill text that still describes it as unapproved. Renew before 2028-09-03."
+    notes: "An HTTP 403 SERVICE_KEY_IS_NOT_REGISTERED_ERROR means the key has no approval for this dataset. Re-test the endpoint, then update the skill text that still describes it as unapproved. Renew (활용연장) before it expires."
 
   - id: customs-sido-nature-trade
     name_ko: "관세청_시도별 성질별 수출입실적(GW)"
@@ -174,15 +171,15 @@ datasets:
     endpoint_mapping: none
     env_var: DATA_GO_KR_API_KEY
     status: planned
-    application_status: approved
-    account_type: development
-    applied_on: "2026-09-03"
+    application_status: unknown
+    account_type: null
+    applied_on: null
     approved_on: null
-    expires_on: "2028-09-03"
-    evidence: "data.go.kr 마이페이지 > 활용신청 현황, read 2026-11-26: 승인, 개발계정."
+    expires_on: null
+    evidence: null
     used_by: "none yet; approved but no code or skill calls it"
     owner: public-data-analyst
-    notes: "Approved, never called. The endpoint is not in the repo; read the service URL from the openapi.do page before building. Renew before 2028-09-03."
+    notes: "Approved, never called. The endpoint is not in the repo; read the service URL from the openapi.do page before building. Renew (활용연장) before it expires."
 
   - id: customs-continent-trade
     name_ko: "관세청_대륙별 수출입실적(GW)"
@@ -193,15 +190,15 @@ datasets:
     endpoint_mapping: none
     env_var: DATA_GO_KR_API_KEY
     status: planned
-    application_status: approved
-    account_type: development
-    applied_on: "2026-09-03"
+    application_status: unknown
+    account_type: null
+    applied_on: null
     approved_on: null
-    expires_on: "2028-09-03"
-    evidence: "data.go.kr 마이페이지 > 활용신청 현황, read 2026-11-26: 승인, 개발계정."
+    expires_on: null
+    evidence: null
     used_by: "none yet; approved but no code or skill calls it"
     owner: public-data-analyst
-    notes: "Approved, never called. The endpoint is not in the repo; read the service URL from the openapi.do page before building. Renew before 2028-09-03."
+    notes: "Approved, never called. The endpoint is not in the repo; read the service URL from the openapi.do page before building. Renew (활용연장) before it expires."
 
   - id: nts-business-status
     name_ko: "국세청_사업자등록정보 진위확인 및 상태조회 서비스"
@@ -212,13 +209,13 @@ datasets:
     endpoint_mapping: none
     env_var: DATA_GO_KR_API_KEY
     status: planned
-    application_status: approved
-    account_type: development
-    applied_on: "2026-09-15"
+    application_status: unknown
+    account_type: null
+    applied_on: null
     approved_on: null
     expires_on: null
-    evidence: "data.go.kr 마이페이지 > 활용신청 현황, read 2026-11-26: 승인, 개발계정; the portal shows no expiry date."
-    used_by: "none: no code or skill references it (searched 2026-11-26 for api.odcloud.kr / nts-businessman)"
+    evidence: null
+    used_by: "none: no code or skill references it (searched for api.odcloud.kr / nts-businessman)"
     owner: public-data-analyst
     notes: "Approved but unused. The service URL is not in the repo; read it from the openapi.do page before building. Check the portal for an expiry date."
 
@@ -232,15 +229,15 @@ datasets:
     endpoint_mapping: verified
     env_var: DATA_GO_KR_API_KEY
     status: in_use
-    application_status: approved
-    account_type: development
-    applied_on: "2026-11-26"
+    application_status: unknown
+    account_type: null
+    applied_on: null
     approved_on: null
-    expires_on: "2028-11-26"
-    evidence: "data.go.kr 마이페이지 > 활용신청 현황, read 2026-11-26: 승인, 개발계정. Live call 2026-11-27 with the repo key (Encoding form, passed unchanged): HTTP 200, resultCode 00, 7 bonds for bondIsurNm=한화솔루션 (the 2026-11-26 probe had answered SERVICE_KEY_IS_NOT_REGISTERED; double escaping of the Encoding-form key reproduces that error on every dataset, cause of the earlier probe not established)."
+    expires_on: null
+    evidence: null
     used_by: "app GET /api/projects/:id/wacc/bond-evidence (ADR-0208 slice 4): the subject company's outstanding bonds (coupon, maturity, balance) as CROSS-CHECK evidence next to the credit spread; never an applied value, never in apply-all, never stored. Code: db/lib/fsc-bond-evidence.ts, app/web-next/lib/fsc-bond-client.ts."
     owner: valuation-agent
-    notes: "Service base apis.data.go.kr/1160100/GetBondIssuInfoService_V2, operation getBondBasiInfo_V2 (the openapi.do page lists only the base; the operation was confirmed by a live call). Filters used: bondIsurNm (issuer name), pageNo, numOfRows, resultType=json; crno and basDt also exist (crno alone is not a reliable filter: a crno-only query answered 30422 rows). Verified response fields: basDt, crno, isinCd, isinCdNm, bondIsurNm, bondIssuDt, bondExprDt, bondSrfcInrt (coupon %), bondBal and bondIssuAmt (full KRW strings), grnDcdNm, bondRnknDcdNm, bondOffrMcdNm, irtChngDcdNm, plus per-valuation-firm class fields (kisScrsItmsKcdNm etc., not used). No credit-rating field. License: KOGL type 2 (공공누리 제2유형): source attribution, no commercial use (commercial users contract with 한국예탁결제원); the panel carries the notice. Issuer matching is by NAME: md_company holds the 10-digit business registration number (biz_reg_no), not the 13-digit corporate registration number (crno) this API uses; the response crno is shown as evidence and several crno under one name = ambiguous, nothing shown. Key quirk: the repo's DATA_GO_KR_API_KEY is the Encoding form (percent escapes); it must be sent once-escaped (the client decodes then escapes). Renew (활용연장) before 2028-11-26."
+    notes: "Service base apis.data.go.kr/1160100/GetBondIssuInfoService_V2, operation getBondBasiInfo_V2 (the openapi.do page lists only the base; the operation was confirmed by a live call). Filters used: bondIsurNm (issuer name), pageNo, numOfRows, resultType=json; crno and basDt also exist (crno alone is not a reliable filter: a crno-only query answered 30422 rows). Verified response fields: basDt, crno, isinCd, isinCdNm, bondIsurNm, bondIssuDt, bondExprDt, bondSrfcInrt (coupon %), bondBal and bondIssuAmt (full KRW strings), grnDcdNm, bondRnknDcdNm, bondOffrMcdNm, irtChngDcdNm, plus per-valuation-firm class fields (kisScrsItmsKcdNm etc., not used). No credit-rating field. License: KOGL type 2 (공공누리 제2유형): source attribution, no commercial use (commercial users contract with 한국예탁결제원); the panel carries the notice. Issuer matching is by NAME: md_company holds the 10-digit business registration number (biz_reg_no), not the 13-digit corporate registration number (crno) this API uses; the response crno is shown as evidence and several crno under one name = ambiguous, nothing shown. Key quirk: the repo's DATA_GO_KR_API_KEY is the Encoding form (percent escapes); it must be sent once-escaped (the client decodes then escapes). Renew (활용연장) before it expires."
 
   - id: fsc-bond-price-info
     name_ko: "금융위원회_채권시세정보"
@@ -252,12 +249,12 @@ datasets:
     endpoint_mapping: verified
     env_var: DATA_GO_KR_API_KEY
     status: in_use
-    application_status: approved
-    account_type: development
-    applied_on: "2026-11-26"
-    approved_on: "2026-11-26"
-    expires_on: "2028-11-26"
-    evidence: "[승인] on 마이페이지 > 활용신청 현황, verified 2026-11-26. Live call 2026-11-27 with the repo key: HTTP 200, resultCode 00, 4 trading days for isinCd=KR6009832C14; beginBasDt filters (0 rows for 2026)."
+    application_status: unknown
+    account_type: null
+    applied_on: null
+    approved_on: null
+    expires_on: null
+    evidence: null
     used_by: "app GET /api/projects/:id/wacc/bond-evidence (ADR-0208 slice 4): the latest price-implied yield of the issuer's largest outstanding bonds (at most five lookups per request, 12-month window) shown with the bond list as cross-check evidence; never an applied value. Code: app/web-next/lib/fsc-bond-client.ts."
     owner: valuation-agent
-    notes: "Service base apis.data.go.kr/1160100/GetBondSecuritiesInfoService_V2, operation getBondPriceInfo_V2. Filters used: isinCd, beginBasDt (trading-day lower bound), pageNo, numOfRows, resultType=json; there is no issuer filter, so ISINs come from the basic-info call first. Verified response fields: basDt, srtnCd, isinCd, itmsNm, clprPrc, clprBnfRt (closing yield %, shown exactly as published), clprVs, mkpPrc, hiprPrc, loprPrc, trqu, trPrc. Only days with a trade are listed (the API gives no order guarantee: the client takes the greatest basDt). License: KOGL type 4 (공공누리 제4유형): source attribution, no commercial use, NO MODIFICATION and no redistribution (commercial use is bought from KRX): yields are displayed unchanged with their date and nothing is stored or exported. Whether internal valuation work counts as commercial use is a legal-counsel reading (design 2026-11-26 section 4.2). Renew (활용연장) before 2028-11-26."
+    notes: "Service base apis.data.go.kr/1160100/GetBondSecuritiesInfoService_V2, operation getBondPriceInfo_V2. Filters used: isinCd, beginBasDt (trading-day lower bound), pageNo, numOfRows, resultType=json; there is no issuer filter, so ISINs come from the basic-info call first. Verified response fields: basDt, srtnCd, isinCd, itmsNm, clprPrc, clprBnfRt (closing yield %, shown exactly as published), clprVs, mkpPrc, hiprPrc, loprPrc, trqu, trPrc. Only days with a trade are listed (the API gives no order guarantee: the client takes the greatest basDt). License: KOGL type 4 (공공누리 제4유형): source attribution, no commercial use, NO MODIFICATION and no redistribution (commercial use is bought from KRX): yields are displayed unchanged with their date and nothing is stored or exported. Whether internal valuation work counts as commercial use is a legal-counsel reading (design 2026-11-26 section 4.2). Renew (활용연장) before it expires."

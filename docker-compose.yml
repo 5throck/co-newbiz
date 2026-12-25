@@ -4,7 +4,7 @@
 # the Cloudflare tunnel targets). Deployment names live in
 # docker-compose.override.yml. Operational
 # procedure: docs/runbooks/deployment.md §8 (deploy via `bun scripts/deploy-web.ts`;
-# `--build` is the supported path while CI publish is billing-blocked).
+# `--build` is the supported path while CI publish is unavailable).
 services:
   web:
     build:

@@ -57,7 +57,11 @@ describe("flow state machine", () => {
   });
 
   test("LINKED_UNSCOPED: legacy-opportunity anchor in force, legacy line", () => {
-    const fs = deriveFlowState({ ...base(), linkProvenance: "manual", legacyAnchor: { market_size_krw_m: 80000, growth_rate: 0.03 } });
+    const fs = deriveFlowState({
+      ...base(),
+      linkProvenance: "manual",
+      legacyAnchor: { market_size_krw_m: 80000, growth_rate: 0.03 },
+    });
     expect(fs.state).toBe("LINKED_UNSCOPED");
     expect(fs.anchorInForce).toBe("legacy_opportunity");
     expect(fs.header.stateChipLabel).toBe(STATE_CHIP_LEGACY_ANCHOR);
@@ -112,7 +116,14 @@ describe("flow state machine", () => {
   });
 
   test("stale is advisory-only (manual + newer version), never blocks", () => {
-    const fs = deriveFlowState({ ...base(), linkProvenance: "manual", newerVersionAvailable: true, scopeSet: true, derivationSet: true, computed: { entry_market_krw_m: 1, factor_product: 0.5 } });
+    const fs = deriveFlowState({
+      ...base(),
+      linkProvenance: "manual",
+      newerVersionAvailable: true,
+      scopeSet: true,
+      derivationSet: true,
+      computed: { entry_market_krw_m: 1, factor_product: 0.5 },
+    });
     expect(fs.stale).toBe(true);
     expect(fs.warnings.staleLine).toBe(STALE_LINE);
     // Auto links never go stale.
@@ -160,7 +171,15 @@ describe("fixed 2-step form mappers", () => {
   });
 
   test("derivationStepToForm tolerates malformed rows and preserves the AI origin", () => {
-    const f = derivationStepToForm({ factor: 0.6, source: "est", as_of: "2026-01", note: "n", region_tags: ["kr"], segment_tags: ["s1"], origin: "ai_suggested" });
+    const f = derivationStepToForm({
+      factor: 0.6,
+      source: "est",
+      as_of: "2026-01",
+      note: "n",
+      region_tags: ["kr"],
+      segment_tags: ["s1"],
+      origin: "ai_suggested",
+    });
     expect(f.factor).toBe("0.6");
     expect(f.region_tags).toBe("kr");
     expect(f.origin).toBe("ai_suggested");
@@ -200,8 +219,24 @@ describe("fixed 2-step form mappers", () => {
 
   test("save payload is byte-identical to the previous inline builder (fixture)", () => {
     const forms = [
-      { factor: "0.5", source: " stat", as_of: " 2026 ", note: "  n  ", region_tags: " kr , we ", segment_tags: "", origin: null },
-      { factor: "0.4", source: "b", as_of: "2026", note: "", region_tags: "", segment_tags: "s1", origin: "ai_suggested" as const },
+      {
+        factor: "0.5",
+        source: " stat",
+        as_of: " 2026 ",
+        note: "  n  ",
+        region_tags: " kr , we ",
+        segment_tags: "",
+        origin: null,
+      },
+      {
+        factor: "0.4",
+        source: "b",
+        as_of: "2026",
+        note: "",
+        region_tags: "",
+        segment_tags: "s1",
+        origin: "ai_suggested" as const,
+      },
     ];
     const payload = buildDerivationSavePayload(forms);
     const expected = [
@@ -213,7 +248,15 @@ describe("fixed 2-step form mappers", () => {
   });
 
   test("pre-check messages for bad factor / missing source / missing as_of", () => {
-    const good = { factor: "0.5", source: "a", as_of: "2026", note: "", region_tags: "", segment_tags: "", origin: null };
+    const good = {
+      factor: "0.5",
+      source: "a",
+      as_of: "2026",
+      note: "",
+      region_tags: "",
+      segment_tags: "",
+      origin: null,
+    };
     expect(derivationFormError([])).toContain("1");
     const noFactor = derivationFormError([{ ...good, factor: "1.5" }]);
     expect(noFactor).toContain("factor");
@@ -228,21 +271,25 @@ describe("fixed 2-step form mappers", () => {
 describe("one-release re-export shim (OD-4)", () => {
   test("old import path re-exports the folded module's API", () => {
     expect((shim as { deriveFlowState?: unknown }).deriveFlowState).toBe(deriveFlowState);
-    expect((shim as { buildDerivationSavePayload?: unknown }).buildDerivationSavePayload).toBe(buildDerivationSavePayload);
+    expect((shim as { buildDerivationSavePayload?: unknown }).buildDerivationSavePayload).toBe(
+      buildDerivationSavePayload,
+    );
   });
 });
 
 describe("marketBriefExample (진입 시장 정보 placeholder)", () => {
   test("composes the example from the LINKED S1 industry and the matrix scope", () => {
-    expect(marketBriefExample({ industryName: "산업용 로봇", regionLabels: ["유럽"], segmentLabels: ["자동화"] }))
-      .toBe("예: 유럽 자동화 — 산업용 로봇 수요 중심");
-    expect(marketBriefExample({ industryName: "산업용 로봇", regionLabels: [], segmentLabels: [] }))
-      .toBe("예: 산업용 로봇 — 진입 대상 수요 중심");
+    expect(marketBriefExample({ industryName: "산업용 로봇", regionLabels: ["유럽"], segmentLabels: ["자동화"] })).toBe(
+      "예: 유럽 자동화 — 산업용 로봇 수요 중심",
+    );
+    expect(marketBriefExample({ industryName: "산업용 로봇", regionLabels: [], segmentLabels: [] })).toBe(
+      "예: 산업용 로봇 — 진입 대상 수요 중심",
+    );
   });
   test("degrades to a domain-neutral prompt instead of another industry's example", () => {
     const neutral = marketBriefExample({ industryName: null });
     expect(neutral).toContain("진입할 지역");
     expect(neutral).not.toContain("Stage V");
-    expect(neutral).not.toContain("유압 브레이커");
+    expect(neutral).not.toContain("공압 분류기");
   });
 });

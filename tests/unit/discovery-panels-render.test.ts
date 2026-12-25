@@ -46,7 +46,7 @@ const render = (el: unknown, locale: "ko" | "en" = "ko") =>
 
 const noop = () => {};
 const suggestion = (over: Record<string, unknown> = {}) => ({
-  company_name: "한양",
+  company_name: "새론",
   dart_corp_code: null,
   rationale: "검색 근거 요약",
   sources: [],
@@ -90,7 +90,7 @@ describe("WebDiscoveryPanel — the one-ignore chip (§3.5, §5.9)", () => {
   test("ignore_count undefined renders NO chip (0 events → field absent)", () => {
     const html = panel({ webProposals: [suggestion()] });
     expect(html).not.toContain("무시 1회"); // the button label is 무시 — the CHIP text is the signal
-    expect(html).toContain("한양"); // the card itself is there
+    expect(html).toContain("새론"); // the card itself is there
   });
 
   test("en locale renders the English text from the same key", () => {

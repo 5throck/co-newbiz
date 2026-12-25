@@ -16,7 +16,7 @@
  *             This script never opens a database or runs the check itself.
  *   --build   build the image locally instead of pulling from ghcr.io.
  *             The local build is the supported path while the GitHub Actions
- *             billing block keeps the published ghcr image stale/unpullable;
+ *             CI publish outage keeps the published ghcr image stale/unpullable;
  *             it stamps `git rev-parse HEAD` as the image's
  *             org.opencontainers.image.revision label.
  */
@@ -144,7 +144,7 @@ function reportImageRevision(): void {
     console.log(`[deploy] deployed image revision: ${label}`);
   } else {
     console.log(
-      "[deploy] deployed image carries no revision label (built before 2026-12-08) — " +
+      "[deploy] deployed image carries no revision label — " +
         "confirm the commit with the content check in docs/runbooks/deployment.md §8",
     );
   }

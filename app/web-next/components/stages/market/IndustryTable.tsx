@@ -167,7 +167,7 @@ export function IndustryTable({ ctx, rows }: { ctx: MarketAnalysisStageState; ro
                           style={relation ? { paddingLeft: "2rem" } : undefined}
                         >
                           {/* 핀(★)은 본 산업·연계 산업 모두에 렌더링한다 — 연계 산업도
-                              개별 고정 대상(2026-09-14 사용자 리포트: 유압식 브레이커).
+                              개별 고정 대상(2026-09-14 사용자 리포트: 공압식 분류기).
                               연계 행은 들여쓰기 + ↳ + 관계 칩으로 위계를 표현한다. */}
                           {canCurate ? (
                             <button

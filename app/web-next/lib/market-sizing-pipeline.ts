@@ -1,6 +1,6 @@
 // Market-sizing analysis pipeline — executes the systematic-market-sizing
 // skill's 8 steps for one industry and produces a full SizingMatrix (the same
-// schema the frozen hydraulic-breaker report renders from), so every analysis
+// schema the frozen research report renders from), so every analysis
 // gets the rich chart report, not just summary cards.
 //
 // Data provenance rules:

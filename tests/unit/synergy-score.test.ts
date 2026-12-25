@@ -49,7 +49,7 @@ describe("computeSynergyScore", () => {
   test("piecewise mature-market curve: 5.7% CAGR is NOT flattened to zero", () => {
     const r = computeSynergyScore(
       baseInputs({
-        markets: [{ industry: "유압식 브레이커", cagr: 0.057, relatedIndustries: ["특수강 단조"] }],
+        markets: [{ industry: "공압식 분류기", cagr: 0.057, relatedIndustries: ["특수강 단조"] }],
       }),
     );
     const mkt = r.factors.find((f) => f.key === "market_attractiveness")!;
@@ -161,7 +161,7 @@ describe("computeSynergyScore", () => {
 describe("market_attractiveness fail-closed guard (item C)", () => {
   const INVALID_NOTE = "성장률 비정상/비양수 — 시장 매력도 팩터 미반영";
   const mk = (cagr: number | null) =>
-    baseInputs({ markets: [{ industry: "원자력 발전소 핵심 부품", cagr, relatedIndustries: [] }] });
+    baseInputs({ markets: [{ industry: "수처리 플랜트 핵심 부품", cagr, relatedIndustries: [] }] });
   const marketFactor = (cagr: number | null) =>
     computeSynergyScore(mk(cagr)).factors.find((f) => f.key === "market_attractiveness")!;
 
@@ -192,7 +192,7 @@ describe("market_attractiveness fail-closed guard (item C)", () => {
       baseInputs({
         opportunity: { market_scope: null, value_chain_node: null, name: "op" },
         profile: null,
-        markets: [{ industry: "원자력 발전소 핵심 부품", cagr: -1.0, relatedIndustries: [] }],
+        markets: [{ industry: "수처리 플랜트 핵심 부품", cagr: -1.0, relatedIndustries: [] }],
       }),
     );
     expect(r.score).toBeNull();
@@ -205,12 +205,12 @@ describe("market_attractiveness fail-closed guard (item C)", () => {
     expect(f.value).toBe(100); // 0.36 > 0.35 → curve cap
     // 0.3 renormalized over the usable 0.55 (market + 재무 + 일치도; relatedIndustries 없음)
     expect(f.weight).toBeCloseTo(MARKET_BASE_WEIGHT / 0.55, 5);
-    expect(f.note).toBe("원자력 발전소 핵심 부품 성장률 36.00% → 정규화 100/100");
+    expect(f.note).toBe("수처리 플랜트 핵심 부품 성장률 36.00% → 정규화 100/100");
     // existing expected value on the below-midpoint segment (pins the curve)
     expect(
       computeSynergyScore(
         baseInputs({
-          markets: [{ industry: "유압식 브레이커", cagr: 0.057, relatedIndustries: ["특수강 단조"] }],
+          markets: [{ industry: "공압식 분류기", cagr: 0.057, relatedIndustries: ["특수강 단조"] }],
         }),
       ).factors.find((f2) => f2.key === "market_attractiveness")!.value,
     ).toBeCloseTo((0.057 / 0.08) * 50, 1);

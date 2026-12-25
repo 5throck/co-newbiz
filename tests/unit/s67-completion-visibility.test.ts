@@ -174,7 +174,7 @@ test("API C: a grandfathered opportunity emits gaps [] for every row (S6-predica
 
 // ── API B — PATCH /api/brownfield/targets/{targetId} ────────────────────────
 test("API B: PATCH with discovery fields updates the column and appends ONE discovery evidence row (append-only)", async () => {
-  const targetId = await registerTarget("태웅");
+  const targetId = await registerTarget("나온");
   // registration wrote one discovery row with BOTH content fields empty → source gap open
   expect(longListCandidateGaps(listTargets(patchOppId).find((t) => t.id === targetId)!)).toEqual([
     "attributes",
@@ -208,7 +208,7 @@ test("API B: PATCH with discovery fields updates the column and appends ONE disc
 });
 
 test("API B: a note-only cure works; source_kind follows the carried discovery_source", async () => {
-  const targetId = await registerTarget("태웅메모");
+  const targetId = await registerTarget("나온메모");
   const before = discoveryEvidence(targetId).length;
   const res = await req(`/api/brownfield/targets/${targetId}`, {
     method: "PATCH",

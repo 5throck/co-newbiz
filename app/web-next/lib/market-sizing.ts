@@ -3,7 +3,7 @@
 // `SizingMatrix` is THE contract between the systematic-market-sizing
 // pipeline (which generates a matrix for a new industry via LLM + persisted
 // data) and the /market report UI (which renders any matrix with the same
-// rich charts). The historical hydraulic-breaker research matrix is not a
+// rich charts). The historical research matrix is not a
 // code constant — it is persisted as a regular analysis version
 // (ADR-0112).
 

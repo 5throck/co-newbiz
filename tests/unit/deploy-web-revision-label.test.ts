@@ -1,5 +1,5 @@
 // T-20261208-009: the deployed image must record the commit it was built from.
-// The pull path is preferred when CI billing is healthy, but while it is
+// The pull path is preferred when CI publishing works, but while it is
 // blocked `bun scripts/deploy-web.ts --build` is the supported deploy path and
 // `org.opencontainers.image.revision` is how "which commit is deployed?" is
 // answered without a manual content diff. These pins keep the label wired on

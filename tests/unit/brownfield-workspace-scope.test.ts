@@ -5,7 +5,7 @@
  * SQLite and the REAL route handlers:
  *  (a) per sub-track counts (design §5 / §7) and extra-section scoping (§6);
  *  (b) m_and_a byte-identical; grandfathered and null sub-track unchanged; greenfield unaffected;
- *  (c) opt-in preview on a PRJ-QGB2W5-like 37-judgement fixture; opt-in keeps every row; fails stay unmet;
+ *  (c) opt-in preview on a PRJ-EXAMP2-like 37-judgement fixture; opt-in keeps every row; fails stay unmet;
  *  (d) server enforcement: new judgement on N/X -> 409; na needs a reason;
  *  (e) opt-in route human-only (bearer / agent 403), migration_note, audit, wiring;
  *  (f) fail-closed (unapproved / missing rows, X target not attached, no overlay);
@@ -273,7 +273,7 @@ describe("(b) unchanged paths", () => {
   });
 });
 
-describe("(c) opt-in preview on a PRJ-QGB2W5-like fixture (strategic_investment, 37 judgements)", () => {
+describe("(c) opt-in preview on a PRJ-EXAMP2-like fixture (strategic_investment, 37 judgements)", () => {
   test("preview, opt-in keeps every row, ldd-07/14 move (ldd-22 is R for SI since overlay 1.1.0), fail stays unmet", () => {
     const p = seedProject("brownfield", "strategic_investment", OLD);
     const commercial = getChecklistItems(C)!
@@ -318,7 +318,7 @@ describe("(c) opt-in preview on a PRJ-QGB2W5-like fixture (strategic_investment,
     expect(tailor.upsertChecklistState(p, L, "ldd-14", "pass", A1)).not.toBeNull();
     expect(tailor.ddCompletionSummary(p).mandatoryUnmet).toBe(0);
   });
-  test("PRJ-T7T81A-like (partnership, no S9 rows): nothing moves", () => {
+  test("PRJ-EXAMP3-like (partnership, no S9 rows): nothing moves", () => {
     const p = seedProject("brownfield", "partnership", OLD);
     const pv = tailor.brownfieldOptInPreview(p)!;
     expect(pv.eligible).toBe(true);

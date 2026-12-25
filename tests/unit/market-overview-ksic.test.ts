@@ -126,7 +126,7 @@ describe("migration 0078 — ksic_code nullable + NEW-* cleanup", () => {
       );
       ins.run(["id-1", "NEW-FXENCH", null, null, "가짜코드 산업", "x", NOW]);
       ins.run(["id-2", "NEW-HR", null, null, "휴머노이드 로봇", "x", NOW]);
-      ins.run(["id-3", "HYD-BRK", null, null, "유압브레이커", "x", NOW]);
+      ins.run(["id-3", "HYD-BRK", null, null, "공압분류기", "x", NOW]);
       ins.run(["id-4", "282", null, null, "이차전지", "x", NOW]);
 
       const sql = readFileSync(
@@ -194,7 +194,7 @@ describe("migration 0079 — stale profile-anchor remap", () => {
       ins.run(["r-2", "264", null, null, "반도체 산업", "x", NOW]); // remappable
       ins.run(["r-4", "30111", null, null, "충돌 조선 산업", "x", NOW]); // target 31111 already owned below
       ins.run(["r-5", "31111", null, null, "이미 31111 보유 산업", "x", NOW]);
-      ins.run(["r-6", "HYD-BRK", null, null, "유압브레이커", "x", NOW]); // sentinel untouched
+      ins.run(["r-6", "HYD-BRK", null, null, "공압분류기", "x", NOW]); // sentinel untouched
 
       const sql = readFileSync(
         join(import.meta.dirname, "..", "..", "db", "migrations", "0079_profile_anchor_remap.sql"),

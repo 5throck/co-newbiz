@@ -310,36 +310,36 @@ describe("D5 — corp-code authority (validate → proceed-with-warning, no name
   }
 
   test("entered-code authority wins over a failed containment check — proceeds with the stored code and records the mismatch", async () => {
-    // The 한전KPS incident shape: our name is 한전KPS but DART says the code is 한국전력공사.
-    const companyId = insertCompany("㈜한전케이피에스", "00159193");
+    // The 해담KPS incident shape: our name is 해담KPS but DART says the code is 한국전력공사.
+    const companyId = insertCompany("㈜해담케이피에스", "00999101");
     const log: ValidatorCall[] = [];
     const validator = stubValidator({ validated: false, corpName: "한국전력공사" }, log);
     const { fetcher, codes } = codeRecordingFetcher(YEAR_2025);
 
     const result = await syncCompanyFinancialFacts(db, companyId, { fetcher, validator });
 
-    expect(result.corp_code).toBe("00159193"); // stored code kept — NOT nulled, NOT swapped
+    expect(result.corp_code).toBe("00999101"); // stored code kept — NOT nulled, NOT swapped
     expect(result.warnings).toHaveLength(1);
     expect(result.warnings[0]).toContain("corp_code_name_mismatch");
     expect(result.warnings[0]).toContain("한국전력공사"); // DART's registered name surfaced
     expect(result.inserted).toBe(4); // the sync PROCEEDED — facts were written
-    expect(codes).toEqual(["00159193"]); // fetcher reached with the stored code (no name-search path)
+    expect(codes).toEqual(["00999101"]); // fetcher reached with the stored code (no name-search path)
     const stored = db.query("SELECT dart_corp_code FROM md_company WHERE id = ?").get(companyId) as {
       dart_corp_code: string;
     };
-    expect(stored.dart_corp_code).toBe("00159193"); // no silent re-branding persisted
-    expect(log[0].expectName).toBe("㈜한전케이피에스"); // ㈜ circled mark is not a paren gloss — canonicalization leaves it
+    expect(stored.dart_corp_code).toBe("00999101"); // no silent re-branding persisted
+    expect(log[0].expectName).toBe("㈜해담케이피에스"); // ㈜ circled mark is not a paren gloss — canonicalization leaves it
   });
 
   test("the validateCorpCode expect-name is canonicalized first (paren gloss removed)", async () => {
-    const companyId = insertCompany("한전KPS(KEPCO KPS)", "00159218");
+    const companyId = insertCompany("해담KPS(HAEDAM KPS)", "00999109");
     const log: ValidatorCall[] = [];
-    const validator = stubValidator({ validated: true, corpName: "한전KPS" }, log);
+    const validator = stubValidator({ validated: true, corpName: "해담KPS" }, log);
     const { fetcher } = codeRecordingFetcher(YEAR_2025);
 
     await syncCompanyFinancialFacts(db, companyId, { fetcher, validator });
-    expect(log[0].expectName).toBe("한전KPS"); // canonical — the gloss never reaches containment
-    expect(log[0].corpCode).toBe("00159218");
+    expect(log[0].expectName).toBe("해담KPS"); // canonical — the gloss never reaches containment
+    expect(log[0].corpCode).toBe("00999109");
   });
 
   test("explicit opts.corpCode short-circuits validation (validator never called)", async () => {

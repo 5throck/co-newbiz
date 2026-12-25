@@ -1,7 +1,7 @@
 // @version 1.0.0
 /**
  * ADR-0208 amendment (2026-11-26) - credit-bureau ISSUER ratings ("기업신용평가" table) as a lower-confidence rung.
- * The fixture reproduces the rows of the real dev run (corp 00186799, business report 20260318001708): a yearly table
+ * The fixture reproduces the rows of the real dev run (corp 00999108, business report 20260318001708): a yearly table
  * `date grade cash-flow-grade agency`, grades such as "BBB0", the agency stated only in some rows, and a last row
  * that used to bleed into the next numbered heading ("차. 「상법」 ...").
  */

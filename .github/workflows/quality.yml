@@ -134,8 +134,7 @@ jobs:
 
   # Wave C-1: Playwright golden paths + axe gate (spec 2026-10-08-wave-c-e2e-proof-design).
   # Offline by construction (LLM/DART env blanked by the harness). Runs hosted
-  # on the standard ubuntu runner (review F-35, 2026-11-22: the stale
-  # "blocked by billing" note deleted — e2e has been green on hosted runners).
+  # on the standard ubuntu runner (review F-35).
   e2e:
     runs-on: ubuntu-24.04
     timeout-minutes: 20

@@ -17,35 +17,35 @@ import { describe, expect, test } from "bun:test";
 const { companyKey, normalizeName, isSimilar } = await import("../../app/web-next/lib/name-similarity.ts");
 
 describe("companyKey — legal-form variants collapse to one key (§5.7)", () => {
-  const base = companyKey("한양");
-  test("every table-driven variant equals companyKey('한양')", () => {
+  const base = companyKey("새론");
+  test("every table-driven variant equals companyKey('새론')", () => {
     const variants = [
-      "한양",
-      "(주)한양",
-      "한양(주)",
-      "주식회사 한양",
-      "주식회사한양",
-      "한양 주식회사",
-      "㈜한양",
-      "한양(구원)",
-      " 한양 ",
+      "새론",
+      "(주)새론",
+      "새론(주)",
+      "주식회사 새론",
+      "주식회사새론",
+      "새론 주식회사",
+      "㈜새론",
+      "새론(구원)",
+      " 새론 ",
     ];
     for (const v of variants) {
       expect(companyKey(v)).toBe(base);
     }
     // and the composite is idempotent through its own input space
-    expect(companyKey("(주)한양(구원)")).toBe(base);
+    expect(companyKey("(주)새론(구원)")).toBe(base);
     // trailing-gloss strip (canonicalCompanyName, D1) — the gloss never leaks into the key
-    expect(companyKey("한전KPS(KEPCO KPS)")).toBe(companyKey("한전KPS"));
+    expect(companyKey("해담KPS(HAEDAM KPS)")).toBe(companyKey("해담KPS"));
   });
 
   test("normalizes case and punctuation through normalizeName", () => {
     expect(companyKey("Hanyang")).toBe(companyKey("hanyang"));
-    expect(companyKey("한양·(주)")).toBe(base); // punctuation stripped by normalizeName
+    expect(companyKey("새론·(주)")).toBe(base); // punctuation stripped by normalizeName
   });
 
   test("distinct base names NEVER merge — suppression is exact-key, no fuzzy (§4.3)", () => {
-    expect(companyKey("한양")).not.toBe(companyKey("한양전자"));
+    expect(companyKey("새론")).not.toBe(companyKey("새론전자"));
     expect(companyKey("삼성")).not.toBe(companyKey("삼성전자"));
     // the substring relation isSimilar would catch stays OUT of the key space
     expect(isSimilar("삼성전자", ["삼성"])).toBe(true); // dedupe keeps its wider net…
@@ -57,18 +57,18 @@ describe("companyKey — legal-form variants collapse to one key (§5.7)", () =>
     expect(companyKey("주식회사")).toBe("");
     expect(companyKey("㈜")).toBe("");
     // and the empty key does not equal any real key
-    expect(companyKey("(주)")).not.toBe(companyKey("한양"));
+    expect(companyKey("(주)")).not.toBe(companyKey("새론"));
   });
 
   test("normalizeName/isSimilar regressions — the existing helpers are untouched", () => {
-    expect(normalizeName("(주)한양")).toBe("주한양");
-    expect(isSimilar("(주)한양", ["한양"])).toBe(true); // substring containment
+    expect(normalizeName("(주)새론")).toBe("주새론");
+    expect(isSimilar("(주)새론", ["새론"])).toBe(true); // substring containment
     // The documented GAP the companyKey hardening closes (§3.6): isSimilar
-    // does NOT see through the 주식회사/한양(주) pairing (single-token vs
+    // does NOT see through the 주식회사/새론(주) pairing (single-token vs
     // multi-token raw comparison never reaches the Jaccard branch) — the
     // exact-key comparison on the existing-name filters does.
-    expect(isSimilar("한양(주)", ["주식회사 한양"])).toBe(false);
-    expect(companyKey("한양(주)")).toBe(companyKey("주식회사 한양"));
-    expect(isSimilar("전혀다른회사", ["한양"])).toBe(false);
+    expect(isSimilar("새론(주)", ["주식회사 새론"])).toBe(false);
+    expect(companyKey("새론(주)")).toBe(companyKey("주식회사 새론"));
+    expect(isSimilar("전혀다른회사", ["새론"])).toBe(false);
   });
 });

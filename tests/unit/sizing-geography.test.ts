@@ -197,7 +197,7 @@ describe("normalizeSectionGeography — 전역 표시 정규화 (읽기 전용)"
     const entries = [
       pipelineEntry("한국 조선소 프로젝트", { scope: "domestic" }),
       { ...pipelineEntry("국내 미표식 프로젝트"), jurisdiction: "KR" },
-      pipelineEntry("한국형 원전 프로젝트"),
+      pipelineEntry("한국형 수처리 프로젝트"),
       { ...pipelineEntry("글로벌 프로그램 한국 지사"), scope: "global" as never, jurisdiction: "KR" },
       pipelineEntry("미국 공장 프로젝트", { scope: "overseas", region: "north_america" }),
       pipelineEntry("어느 곳인지 모를 프로젝트"),

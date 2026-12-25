@@ -52,15 +52,15 @@ Release owners publish the package by tag. Follow `docs/runbooks/deployment.md` 
 - `MCP_PACKAGES_PAT` is a **classic PAT with `write:packages`**, owned by a member of the `co-newbiz` GitHub organization. The `co-newbiz` organization must exist.
 - Both jobs publish the same manifest version from the same tag, so the registries cannot drift.
 - `1.0.1` onwards is the npmjs line; `1.0.0` exists only on GitHub Packages.
-- Neither secret is ever written in a document. Consumers need neither: anonymous npmjs install works (verified 2026-11-18, HTTP 200 on the tarball).
+- Neither secret is ever written in a document. Consumers need neither: anonymous npmjs install works.
 
 ## 4. NPM_TOKEN Rotation (every 90 days)
 
 **Requirement.** `NPM_TOKEN` must be an npm **granular access token** with **Read and write** permission on `@co-newbiz/*` and **bypass 2FA** enabled, expiring at most 90 days after creation. Rotate it **every 90 days, before it expires**.
 
-**Current state.** The token in place was set on 2026-11-18, so it lapses about **2027-02-16**. Confirm the exact expiry date on npmjs.com (Access Tokens page) and record it in the table below.
+**Record the dates.** A token lapses at most 90 days after it is set. Confirm the exact expiry date on npmjs.com (Access Tokens page) and record it in the table below.
 
-**Failure signature.** An expired or insufficient token makes `publish-npmjs` fail with E403 while the GitHub Packages `publish` job (a different secret) still passes. The first npmjs publish on 2026-11-18 failed with the same E403 because the token had no 2FA bypass. After you confirm the token has not expired, check the bypass-2FA setting.
+**Failure signature.** An expired or insufficient token makes `publish-npmjs` fail with E403 while the GitHub Packages `publish` job (a different secret) still passes. A token without 2FA bypass fails with the same E403. After you confirm the token has not expired, check the bypass-2FA setting.
 
 **Rotation steps.**
 
@@ -74,7 +74,7 @@ Release owners publish the package by tag. Follow `docs/runbooks/deployment.md` 
 
 | Token created | Expires | Next rotation due | Rotated by | Verified at release |
 |---|---|---|---|---|
-| 2026-11-18 | about 2027-02-16 (confirm on npmjs.com) | before expiry (set after confirming the date) | to be recorded | next `mcp-v*` release |
+| (set date) | (expiry date) | (before expiry) | (result) | (next release) |
 
 ## 5. Incident Symptoms
 
@@ -85,7 +85,7 @@ Release owners publish the package by tag. Follow `docs/runbooks/deployment.md` 
 | `publish-npmjs` fails with E403 while `publish` passes | `NPM_TOKEN` expired or insufficient | Check expiry on npmjs.com, then the bypass-2FA and `@co-newbiz/*` read-write settings; rotate (section 4) |
 | `publish` fails | `MCP_PACKAGES_PAT` invalid or expired, or the `co-newbiz` organization precondition is unmet | Check the PAT owner, its `write:packages` scope and the organization |
 | `smoke` fails | Tarball content or the stub-handshake broke | Read the job log. The workflow lists `smoke` as running after `publish` |
-| A consumer cannot install a just-published version | A registry read can lag shortly after a first publish; 2026-11-18 showed 404 for a few minutes. Observed once, not a guarantee | Retry after a few minutes; then check the job results |
+| A consumer cannot install a just-published version | A registry read can lag shortly after a first publish, and can answer 404 for a few minutes | Retry after a few minutes; then check the job results |
 
 ## 6. Hosted connectors: DCR returns 403 (Cloudflare)
 

@@ -127,7 +127,7 @@ describe("DELETE /api/market-overview/industry/:industryId — cascade", () => {
 
   test("unpromoted S2 opportunities + all S1/S2/S3 dependent rows cascade; counts audited; FK check clean", async () => {
     const industryId = "ind-cascade";
-    const industryName = "원전 운영·정비(MRO) 산업";
+    const industryName = "수처리 운영·정비(MRO) 산업";
     insertIndustry(industryId, industryName);
     insertAnalysis("an-cascade", industryId);
     insertVersion("ver-cascade-1", "an-cascade", 1);

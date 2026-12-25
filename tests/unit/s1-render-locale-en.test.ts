@@ -153,7 +153,7 @@ function fixturePayload() {
       { step: 8, summary: "Registry summary in English.", source: "llm", summaryCodes: [], pendingInputs: [] },
     ],
     matrix: {
-      industryLabel: "Hydraulic breakers",
+      industryLabel: "Pneumatic sorters",
       provenance: "llm-estimate",
       marketGeography: "domestic",
       segments: [{ code: "core", label: "Core" }],
@@ -347,7 +347,7 @@ describe("S1 result render with locale=en (design §11.5 item 1)", () => {
     const { payload } = overlayFixture();
     const matrix = payload.matrix as Record<string, any>;
     const detail = {
-      industry: { id: "ind-1", name_ko: "유압 브레이커 산업", name_en: "Hydraulic breakers" },
+      industry: { id: "ind-1", name_ko: "공압 분류기 산업", name_en: "Pneumatic sorters" },
       driver_sensitivities: [],
       versions: [],
       sizing: null,

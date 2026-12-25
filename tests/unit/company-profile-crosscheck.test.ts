@@ -56,9 +56,9 @@ describe("selectBusinessReport", () => {
 describe("extractDisclosureContext", () => {
   test("키워드 히트 주변 창을 추출한다", () => {
     const pad = "가".repeat(5000);
-    const text = `${pad}경쟁사는 두산밥캣 등이다.${pad}`;
+    const text = `${pad}경쟁사는 미르중장비 등이다.${pad}`;
     const ctx = extractDisclosureContext(text, { window: 400, maxWindows: 3 });
-    expect(ctx).toContain("경쟁사는 두산밥캣");
+    expect(ctx).toContain("경쟁사는 미르중장비");
     expect(ctx.length).toBeLessThanOrEqual(400 * 3);
   });
 
@@ -81,14 +81,14 @@ describe("buildClaims", () => {
   test("경쟁사별 주장 + 포지셔닝 서술 1건", () => {
     const claims = buildClaims({
       competitors: [
-        { name: "한전KPS", note: "발전소 정비 경쟁 [1]" },
-        { name: "두산밥캣", note: "" },
+        { name: "해담KPS", note: "발전소 정비 경쟁 [1]" },
+        { name: "미르중장비", note: "" },
       ],
       positioning: "정비 시장 1위 [2]",
     });
     expect(claims).toEqual([
-      "경쟁사 한전KPS: 발전소 정비 경쟁 [1]",
-      "경쟁사 두산밥캣: 경쟁 관계 존재",
+      "경쟁사 해담KPS: 발전소 정비 경쟁 [1]",
+      "경쟁사 미르중장비: 경쟁 관계 존재",
       "경쟁 포지셔닝: 정비 시장 1위 [2]",
     ]);
   });
@@ -113,7 +113,7 @@ describe("mapVerdictToLedger", () => {
 });
 
 describe("deriveCompetitiveSectionGrade", () => {
-  const competitive = { competitors: [{ name: "한전KPS", note: "경쟁" }], positioning: "1위" };
+  const competitive = { competitors: [{ name: "해담KPS", note: "경쟁" }], positioning: "1위" };
 
   test("미생성·폴백은 D", () => {
     expect(deriveCompetitiveSectionGrade(undefined, undefined).grade).toBe("D");
@@ -133,7 +133,7 @@ describe("deriveCompetitiveSectionGrade", () => {
       status: "cross_checked",
       checkedAt: "2026-09-10T00:00:00Z",
       claims: [
-        { claim: "경쟁사 한전KPS: 경쟁", verdict: "confirmed", source: "dart", evidence: "원문 발췌" },
+        { claim: "경쟁사 해담KPS: 경쟁", verdict: "confirmed", source: "dart", evidence: "원문 발췌" },
         { claim: "경쟁 포지셔닝: 1위", verdict: "directional", source: "research", evidence: "스니펫" },
       ],
     };
@@ -147,7 +147,7 @@ describe("deriveCompetitiveSectionGrade", () => {
     const cc: CompetitiveCrossCheck = {
       status: "cross_checked",
       checkedAt: "2026-09-10T00:00:00Z",
-      claims: [{ claim: "경쟁사 한전KPS: 경쟁", verdict: "directional", source: "dart", evidence: "원문 발췌" }],
+      claims: [{ claim: "경쟁사 해담KPS: 경쟁", verdict: "directional", source: "dart", evidence: "원문 발췌" }],
     };
     expect(deriveCompetitiveSectionGrade(competitive, cc).grade).toBe("C");
   });
@@ -156,7 +156,7 @@ describe("deriveCompetitiveSectionGrade", () => {
     const cc: CompetitiveCrossCheck = {
       status: "cross_checked",
       checkedAt: "2026-09-10T00:00:00Z",
-      claims: [{ claim: "경쟁사 한전KPS: 경쟁", verdict: "contradicted", source: "dart", evidence: "원문과 상충" }],
+      claims: [{ claim: "경쟁사 해담KPS: 경쟁", verdict: "contradicted", source: "dart", evidence: "원문과 상충" }],
     };
     const g = deriveCompetitiveSectionGrade(competitive, cc);
     expect(koNote(g.note)).toContain("상충 1건");

@@ -86,30 +86,30 @@ afterAll(() => {
 // ── D1: resolveOrCreateCompany three-pass idempotent chain (design §3.3) ──
 describe("D1 resolveOrCreateCompany", () => {
   test("raw-name second pass finds a legacy glossed row and normalizes its name_ko in place", () => {
-    const legacyId = insertCompanyLegacy("비에이치아이(BHI)", null);
-    const resolved = resolveOrCreateCompany(db, "비에이치아이(BHI)", null);
+    const legacyId = insertCompanyLegacy("디에프지(DFG)", null);
+    const resolved = resolveOrCreateCompany(db, "디에프지(DFG)", null);
     expect(resolved).toBe(legacyId); // same row — no twin minted
     const row = db.query("SELECT name_ko, dart_corp_code FROM md_company WHERE id = ?").get(legacyId) as {
       name_ko: string;
       dart_corp_code: string | null;
     };
-    expect(row.name_ko).toBe("비에이치아이"); // one-time in-place normalization
+    expect(row.name_ko).toBe("디에프지"); // one-time in-place normalization
     expect(row.dart_corp_code).toBeNull();
-    expect(
-      (db.query("SELECT COUNT(*) AS c FROM md_company WHERE name_ko = '비에이치아이'").get() as { c: number }).c,
-    ).toBe(1);
+    expect((db.query("SELECT COUNT(*) AS c FROM md_company WHERE name_ko = '디에프지'").get() as { c: number }).c).toBe(
+      1,
+    );
   });
 
   test("raw-name pass fills a NULL code but never overwrites an existing code (unique index discipline)", () => {
-    const cleanId = insertCompanyLegacy("한전KPS", "00159218");
+    const cleanId = insertCompanyLegacy("해담KPS", "00999109");
     // by-code pass misses (different code), canonical-name pass hits, fill is conditional on NULL.
-    const resolved = resolveOrCreateCompany(db, "한전KPS(KEPCO KPS)", "00999999");
+    const resolved = resolveOrCreateCompany(db, "해담KPS(HAEDAM KPS)", "00999999");
     expect(resolved).toBe(cleanId);
     expect(
       (db.query("SELECT dart_corp_code FROM md_company WHERE id = ?").get(cleanId) as { dart_corp_code: string })
         .dart_corp_code,
-    ).toBe("00159218");
-    expect((db.query("SELECT COUNT(*) AS c FROM md_company WHERE name_ko LIKE '한전%'").get() as { c: number }).c).toBe(
+    ).toBe("00999109");
+    expect((db.query("SELECT COUNT(*) AS c FROM md_company WHERE name_ko LIKE '해담%'").get() as { c: number }).c).toBe(
       1,
     );
   });
@@ -125,10 +125,10 @@ describe("D1 resolveOrCreateCompany", () => {
   });
 
   test("insert always uses the canonical name", () => {
-    resolveOrCreateCompany(db, "태웅(Taeung)", null);
-    expect((db.query("SELECT COUNT(*) AS c FROM md_company WHERE name_ko = '태웅'").get() as { c: number }).c).toBe(1);
+    resolveOrCreateCompany(db, "나온(Naon)", null);
+    expect((db.query("SELECT COUNT(*) AS c FROM md_company WHERE name_ko = '나온'").get() as { c: number }).c).toBe(1);
     expect(
-      (db.query("SELECT COUNT(*) AS c FROM md_company WHERE name_ko = '태웅(Taeung)'").get() as { c: number }).c,
+      (db.query("SELECT COUNT(*) AS c FROM md_company WHERE name_ko = '나온(Naon)'").get() as { c: number }).c,
     ).toBe(0);
   });
 
@@ -370,7 +370,7 @@ describe("D4 PATCH unification", () => {
     const created = await req(`/api/brownfield/${oppId}/targets`, {
       method: "POST",
       headers: { cookie: analystCookie },
-      body: JSON.stringify({ company_name: "재링크후보(BHI)" }),
+      body: JSON.stringify({ company_name: "재링크후보(DFG)" }),
     });
     const row = (await created.json()) as { data: { id: string } };
     const masterBefore = db.query("SELECT id, dart_corp_code FROM md_company WHERE name_ko = '재링크후보'").get() as {
@@ -383,19 +383,19 @@ describe("D4 PATCH unification", () => {
     const res = await req(`/api/brownfield/${oppId}/targets/${row.data.id}`, {
       method: "PATCH",
       headers: { cookie: analystCookie },
-      body: JSON.stringify({ dart_corp_code: "00409788" }),
+      body: JSON.stringify({ dart_corp_code: "00999103" }),
     });
     expect(res.status).toBe(200);
     const master = db.query("SELECT dart_corp_code, name_ko FROM md_company WHERE id = ?").get(masterBefore.id) as {
       dart_corp_code: string | null;
       name_ko: string;
     };
-    expect(master.dart_corp_code).toBe("00409788"); // NULL filled on the SAME row — relink, not twin
+    expect(master.dart_corp_code).toBe("00999103"); // NULL filled on the SAME row — relink, not twin
     expect(master.name_ko).toBe("재링크후보");
     const target = db.query("SELECT dart_corp_code FROM brownfield_target WHERE id = ?").get(row.data.id) as {
       dart_corp_code: string;
     };
-    expect(target.dart_corp_code).toBe("00409788");
+    expect(target.dart_corp_code).toBe("00999103");
     const audit = db
       .query("SELECT target FROM audit_log WHERE action = 'brownfield_target.update' AND target = ?")
       .get(`${oppId}:${row.data.id}`);

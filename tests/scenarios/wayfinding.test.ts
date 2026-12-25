@@ -436,7 +436,7 @@ describe("R2-A wayfinding", () => {
       }),
     ).toBe(true);
     await s.page.locator("#opp-new-name").fill("E2E 알려진 대상 검토");
-    await s.page.locator("#opp-known-target").fill("이베이코리아");
+    await s.page.locator("#opp-known-target").fill("가온커머스");
     await s.page.getByRole("button", { name: "등록", exact: true }).click();
     await s.page.waitForURL(/\/opportunities\/[^/?]+$/, { timeout: 30_000 });
     const guide = s.page.getByTestId("known-target-guide");

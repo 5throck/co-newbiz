@@ -17,7 +17,7 @@ const direction = {
   ],
   exclude: [{ type: "trading companies", why: "no manufacturing", refs: [], unverified: false }],
 };
-const opp = { name: "Plant parts", market_scope: "nuclear" };
+const opp = { name: "Plant parts", market_scope: "water treatment" };
 
 describe("directionHints", () => {
   test("keeps non-empty lines, caps at three, and is empty without a direction", () => {

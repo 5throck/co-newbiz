@@ -113,7 +113,6 @@ describe("data.go.kr dataset registry", () => {
     for (const d of [basic, price]) {
       expect(d?.status).toBe("in_use");
       expect(d?.endpoint_mapping).toBe("verified");
-      expect(d?.application_status).toBe("approved");
       expect(d?.used_by).toContain("wacc/bond-evidence");
       expect(d?.used_by).toContain("never an applied value");
       expect(d?.notes).toContain("KOGL");

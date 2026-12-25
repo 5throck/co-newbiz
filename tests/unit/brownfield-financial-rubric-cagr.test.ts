@@ -12,8 +12,8 @@ import { draftFinancialVerdict } from "../../app/web-next/lib/brownfield-financi
 import type { FinancialAnalysis } from "../../app/web-next/lib/company-financials.ts";
 
 const YEARS = ["2021", "2022", "2023", "2024", "2025"];
-/** 태웅 매출 (design §1.2, 억원). */
-const TAEWOONG = [3223.3, 3938.7, 4437.6, 3863.2, 3496.5];
+/** 나온 가상 매출 (constructed series, 억원). */
+const REVERSING = [2180, 2660, 3010, 2640, 2350];
 /** Monotone +10%/yr. */
 const MONOTONE = [1000, 1100, 1210, 1331, 1464.1];
 /** Falls for two years, then grows 17%/yr — the last leg clears cagrPass. */
@@ -46,23 +46,23 @@ test("T19 — a monotone series keeps the pre-change verdict verbatim", () => {
   expect(draft.note).toBe("DART 자동초안(수정 가능) — 5개년 CAGR +10.00%(충족 ≥+5.00%), 최근 YoY +10.00% → 충족 제안");
 });
 
-test("T20 — 태웅 is judged on its last leg: the 2023 break fails the 5-year growth item", () => {
-  const draft = draftFinancialVerdict("revenue_5y", analysisOf(TAEWOONG), null);
-  // Last leg 2023→2025 is -11.2%, below cagrPartial (0) — the whole-span +2.1% is gone.
+test("T20 — 나온 is judged on its last leg: the 2023 break fails the 5-year growth item", () => {
+  const draft = draftFinancialVerdict("revenue_5y", analysisOf(REVERSING), null);
+  // Last leg 2023→2025 is -11.6%, below cagrPartial (0) — the whole-span +1.9% is gone.
   expect(draft.status).toBe("fail");
   expect(draft.metrics).toEqual([
-    { label: "최근 매출(2025)", value: "3,497억원" },
-    { label: "2021→2023 CAGR", value: "+17.33%" },
-    { label: "2023→2025 CAGR", value: "-11.23%" },
-    { label: "최근 YoY", value: "-9.49%" },
+    { label: "최근 매출(2025)", value: "2,350억원" },
+    { label: "2021→2023 CAGR", value: "+17.50%" },
+    { label: "2023→2025 CAGR", value: "-11.64%" },
+    { label: "최근 YoY", value: "-10.98%" },
   ]);
   expect(draft.note).toContain(
-    "5개년 추세 — 2023년 변이점: 2021→2023 연평균 +17.33% (상승), 2023→2025 연평균 -11.23% (하강)",
+    "5개년 추세 — 2023년 변이점: 2021→2023 연평균 +17.50% (상승), 2023→2025 연평균 -11.64% (하강)",
   );
-  expect(draft.note).toContain("전환점 채택(SSE 감소 98.20%)");
+  expect(draft.note).toContain("전환점 채택(SSE 감소 99.02%)");
   // Q2 — the cap clause is only printed where the cap bit; on `fail` it says so.
   expect(draft.note).toContain("최근 구간 기준 판정(충족 ≥+5.00%), 상한 미적용");
-  expect(draft.note).not.toContain("5개년 CAGR +2.1%");
+  expect(draft.note).not.toContain("5개년 CAGR +1.9%");
 });
 
 test("T20 (b) — a passing last leg is capped at partial, never pass", () => {

@@ -161,18 +161,18 @@ describe("rowQueueState: bulk and single rows map identically", () => {
 
 describe("row chips (icon + text), 대기 취소 and the row chip of a running item", () => {
   const chipsHtml = (state: Loose, onCancelQueued: unknown = () => {}, locale: "ko" | "en" = "ko") =>
-    render(createElement(panel.RowQueueChips, { state, companyName: "삼미", busy: false, onCancelQueued }), locale);
+    render(createElement(panel.RowQueueChips, { state, companyName: "솔빛", busy: false, onCancelQueued }), locale);
   test("queued: 대기 중 chip plus a labelled 대기 취소 button that starts with its visible text", () => {
     const html = chipsHtml({ kind: "queued", runId: "r1", itemId: "i1", pausedRunId: null });
     expect(html).toContain("대기 중");
     expect(html).toContain('aria-hidden="true">… </span>');
     expect(html).toContain(">대기 취소</button>");
-    expect(html).toContain('aria-label="대기 취소: 삼미"');
+    expect(html).toContain('aria-label="대기 취소: 솔빛"');
     expect(chipsHtml({ kind: "queued", runId: "r1", itemId: "i1", pausedRunId: null }, null, "en")).not.toContain(
       "<button",
     );
     expect(chipsHtml({ kind: "queued", runId: "r1", itemId: "i1", pausedRunId: null }, () => {}, "en")).toContain(
-      'aria-label="Cancel waiting: 삼미"',
+      'aria-label="Cancel waiting: 솔빛"',
     );
   });
   test("a viewer (no cancel handler) sees the waiting chip without the button", () => {
