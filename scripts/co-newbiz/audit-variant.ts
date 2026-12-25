@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-// @version 1.15.0
+// @version 1.15.1
 /**
  * co-newbiz variant audit hook — executed by scripts/audit.ts §27 (the
  * pluggable variant-specific audit checks; declared in variant.json

@@ -1,4 +1,4 @@
-// @version 1.0.0
+// @version 1.0.1
 // Proxy (formerly middleware; Next 16 proxy.ts convention) — items 2 and 3.
 //
 // item 2: reject a malformed percent-encoding before route matching decodes a

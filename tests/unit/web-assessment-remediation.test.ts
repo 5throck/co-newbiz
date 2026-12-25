@@ -1,4 +1,4 @@
-// @version 1.0.0
+// @version 1.0.1
 /**
  * regression suite for the six web-assessment remediation
  * classes on the public (unauthenticated) surfaces.

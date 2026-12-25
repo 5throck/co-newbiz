@@ -1,4 +1,4 @@
-// @version 1.2.0
+// @version 1.2.1
 /**
  * Account/session engine ??Wave 5.5, docs/security/security-model.md 짠4,
  * ADR-0009 (PBKDF2 reuse), design v1.0 짠4-9.

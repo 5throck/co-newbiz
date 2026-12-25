@@ -1,4 +1,4 @@
-// @version 1.1.0 (2026-10-28: goalJudgedCase D4, uncertainty_scope D7)
+// @version 1.1.1 (2026-10-28: goalJudgedCase D4, uncertainty_scope D7)
 // business-case — read/model helpers for the S8 surface (ADR-0098 §3/§4).
 // Both write paths (automatic generation via lib/business-case-generator.ts
 // and manual CRUD via the API) land in the same tables, so every read here is

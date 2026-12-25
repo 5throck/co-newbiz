@@ -1,4 +1,4 @@
-// @version 1.0.0
+// @version 1.0.1
 /**
  * regression suite for the three remaining co-newbiz web
  * findings from the co-security retest (authorization AUTH-2026-CO-NEWBIZ-2).

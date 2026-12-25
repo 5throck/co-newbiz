@@ -1,4 +1,4 @@
-// @version 1.0.0
+// @version 1.0.1
 // Seed idempotent example benchmarking cases (benchmark_case, migration
 // 0041). Every case is invented: it shows the record shape and is neither a
 // valuation input nor evidence. Usage: bun scripts/co-newbiz/seed-benchmark-cases.ts

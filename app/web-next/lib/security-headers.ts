@@ -1,4 +1,4 @@
-// @version 1.0.0
+// @version 1.0.1
 // Security response-header baseline applied to every route by next.config.ts
 // (class 5). Kept as a pure module so a unit test can assert the
 // exact header set without importing the Next config wrapper.

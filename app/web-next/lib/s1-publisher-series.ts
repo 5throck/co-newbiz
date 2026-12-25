@@ -1,4 +1,4 @@
-// @version 1.1.0 (2026-12-17, ADR-0235): generalized publisher-series adapter
+// @version 1.1.1 (2026-12-17, ADR-0235): generalized publisher-series adapter
 // registry — pilot behavior preserved, a second global publisher
 // adapter family (Grand View Research public report pages) and a Korean
 // domestic public-source adapter family added. Discovery remains bounded,

@@ -1,4 +1,4 @@
-// @version 1.2.0
+// @version 1.2.1
 /**
  * KSIC (한국표준산업분류) helpers — shared input validation and curated
  * master-data search for the /market code picker (ADR-0111).

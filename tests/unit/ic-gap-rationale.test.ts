@@ -1,4 +1,4 @@
-// @version 1.0.0
+// @version 1.0.1
 /**
  * R2-B item 3 - IC GO with missing artifacts (UX round 2).
  *
