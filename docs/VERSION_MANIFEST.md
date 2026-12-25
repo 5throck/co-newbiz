@@ -298,7 +298,7 @@
 | generate-skill-lifecycle-records.ts | 1.5.2 | scripts/generate-skill-lifecycle-records.ts | fs, js-yaml, path, url |
 | generate-spec-activities.ts | 1.3.0 | scripts/co-newbiz/generate-spec-activities.ts | fs, js-yaml |
 | generate-version-manifest.ts | 1.16.0 | scripts/generate-version-manifest.ts | bun, child_process, fs, module, path |
-| glossary-lint.ts | 1.1.1 | scripts/co-newbiz/glossary-lint.ts | fs, js-yaml, path |
+| glossary-lint.ts | 1.1.2 | scripts/co-newbiz/glossary-lint.ts | fs, js-yaml, path |
 | governance-sync.ts | 1.0.0 | scripts/co-newbiz/governance-sync.ts | fs, js-yaml, path |
 | graph-delta-log.ts | 1.1.1 | scripts/graph-delta-log.ts | child_process, fs, path, url |
 | graph-map.ts | 1.3.0 | scripts/co-newbiz/graph-map.ts | fs, js-yaml, path |
