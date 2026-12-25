@@ -247,6 +247,7 @@ export function FlowGraph({ stages, agentsByKey, markers, selectedStage, onSelec
         {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a horizontally scrollable region must be keyboard-focusable */}
         {/* biome-ignore lint/a11y/useSemanticElements: the div is the styled keyboard-scroll container (same WAI region pattern as every table-scroll region) */}
         <div ref={scrollRef} role="region" tabIndex={0} aria-label={tg("sectionAria")} title={tg("scrollHint")} style={{ overflowX: "auto", width: "100%" }}>
+          {/* biome-ignore lint/a11y/useSemanticElements: <fieldset> does not exist inside SVG; a group keeps the focusable nodes exposed */}
           <svg
             viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}
             width="100%"

@@ -6,7 +6,7 @@
  * while registered terms still load from the real glossary/*.yaml.
  */
 
-import { test, expect, afterAll } from "bun:test";
+import { test, expect, describe, afterAll } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
