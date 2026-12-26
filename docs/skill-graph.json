@@ -1617,7 +1617,7 @@
       "name": "pm",
       "scope": "root",
       "capability": "pm",
-      "content_hash": "2be2a5e199470fcb",
+      "content_hash": "498e254c8ddbe1fc",
       "version": "1.4.8",
       "mirrors": [
         "agents/pm.md"
@@ -3708,9 +3708,9 @@
       "layer": "L3",
       "name": "org-readiness-assessment",
       "scope": "root",
-      "capability": "newbiz-org-readiness-assessment",
-      "content_hash": "b90811ca482658b3",
-      "version": "1.1.1",
+      "capability": "org-readiness-assessment",
+      "content_hash": "70427d91e2220798",
+      "version": "2.0.0",
       "mirrors": [
         "skills/org-readiness-assessment/SKILL.md",
         ".claude/skills/org-readiness-assessment/SKILL.md",
@@ -3718,6 +3718,11 @@
         ".agents/skills/org-readiness-assessment/SKILL.md",
         ".codex/skills/org-readiness-assessment/SKILL.md",
         ".hermes/skills/org-readiness-assessment/SKILL.md"
+      ],
+      "outputs": [
+        "readiness-scores",
+        "capability-gap-analysis",
+        "change-mgmt-cost-estimates"
       ]
     },
     {
@@ -14655,18 +14660,6 @@
       "source": "skill_manifest"
     },
     {
-      "type": "composes_with",
-      "from": "skill:root/org-readiness-assessment",
-      "to": "skill:root/compensation-harmonization-analysis",
-      "source": "relates_to",
-      "symmetric": true,
-      "provenance": {
-        "file": "skills/org-readiness-assessment/SKILL.md",
-        "field": "relates_to",
-        "index": 4
-      }
-    },
-    {
       "type": "references",
       "from": "skill:root/org-readiness-assessment",
       "to": "skill:root/compensation-harmonization-analysis",
@@ -14676,12 +14669,14 @@
       "type": "follows",
       "from": "skill:root/org-readiness-assessment",
       "to": "skill:root/compliance-monitoring",
-      "source": "relates_to",
-      "provenance": {
-        "file": "skills/org-readiness-assessment/SKILL.md",
-        "field": "relates_to",
-        "index": 0
-      }
+      "source": "override",
+      "reason": "Relation of this variant for the common org-readiness-assessment skill; a common skill cannot name it in relates_to (design 2026-12-26-org-readiness-common-skill)."
+    },
+    {
+      "type": "references",
+      "from": "skill:root/org-readiness-assessment",
+      "to": "skill:root/compliance-monitoring",
+      "source": "prose"
     },
     {
       "type": "references",
@@ -14702,27 +14697,17 @@
       "source": "prose"
     },
     {
-      "type": "composes_with",
-      "from": "skill:root/org-readiness-assessment",
-      "to": "skill:root/stage-gate-governance",
-      "source": "relates_to",
-      "symmetric": true,
-      "provenance": {
-        "file": "skills/org-readiness-assessment/SKILL.md",
-        "field": "relates_to",
-        "index": 3
-      }
-    },
-    {
       "type": "follows",
       "from": "skill:root/org-readiness-assessment",
       "to": "skill:root/stage-gate-governance",
-      "source": "relates_to",
-      "provenance": {
-        "file": "skills/org-readiness-assessment/SKILL.md",
-        "field": "relates_to",
-        "index": 1
-      }
+      "source": "override",
+      "reason": "Relation of this variant for the common org-readiness-assessment skill; a common skill cannot name it in relates_to (design 2026-12-26-org-readiness-common-skill)."
+    },
+    {
+      "type": "references",
+      "from": "skill:root/org-readiness-assessment",
+      "to": "skill:root/stage-gate-governance",
+      "source": "prose"
     },
     {
       "type": "references",
@@ -14734,13 +14719,14 @@
       "type": "composes_with",
       "from": "skill:root/org-readiness-assessment",
       "to": "skill:root/technical-due-diligence",
-      "source": "relates_to",
-      "symmetric": true,
-      "provenance": {
-        "file": "skills/org-readiness-assessment/SKILL.md",
-        "field": "relates_to",
-        "index": 2
-      }
+      "source": "override",
+      "reason": "Relation of this variant for the common org-readiness-assessment skill; a common skill cannot name it in relates_to (design 2026-12-26-org-readiness-common-skill)."
+    },
+    {
+      "type": "references",
+      "from": "skill:root/org-readiness-assessment",
+      "to": "skill:root/technical-due-diligence",
+      "source": "prose"
     },
     {
       "type": "used_by",

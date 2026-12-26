@@ -1,5 +1,12 @@
 # GEMINI.md
 
+<!-- COMMON-BOOTSTRAP:START -->
+> **Session bootstrap (mandatory)**: Before your first response in every session, use your file-read tool on [`AGENTS.md`](AGENTS.md) and [`agents/pm.md`](agents/pm.md).
+> This applies to every request. Short questions, Q&A, and non-code questions are not exempt.
+> Read them once per session, and again after the context is cleared or compacted.
+> Q&A-only turns need no execution plan table. Multi-step work still follows the PM Gateway.
+<!-- COMMON-BOOTSTRAP:END -->
+
 > **Project context, architecture, coding guidelines, and design standards live in [`docs/context.md`](docs/context.md) - read it first.**
 <!-- L0-ONLY: This instruction targets the workspace root (L0). L1/L2 projects must NOT reference context.md — see context.md §7.5 context.md Non-Propagation. merge-frontmatter.ts strips context.md lines from L2 output. -->
 
@@ -312,7 +319,7 @@ Antigravity does not have `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS` or `teammateMod
 
 ---
 
-*Last Updated: 2026-12-09 — added §5 Skill Resolution Priority; added §6 CLAUDE.md/GEMINI.md lifecycle row; added lifecycle-manager and auditor sequence to boilerplate; removed obsolete physical pm approval hooks*
+*Last Updated: 2026-12-27 — added §5 Skill Resolution Priority; added §6 CLAUDE.md/GEMINI.md lifecycle row; added lifecycle-manager and auditor sequence to boilerplate; removed obsolete physical pm approval hooks*
 
 
 

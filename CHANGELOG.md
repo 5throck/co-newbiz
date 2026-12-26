@@ -6,6 +6,7 @@ lang_reason: source-material
 All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
+- **[2026-12-26]**: chore(upgrade): template sync v0.37.0 (52 file(s) delivered; engine-scaffolded — edit or merge before commit; see templates/CHANGELOG.md v0.37.0)
 
 - **[2026-12-27]**: chore(tests): bump the `@version` header of one test whose expectations changed, so upgrades can tell the copies apart. No test logic change.
 - **[2026-12-27]**: fix(web): apply the human-session rule consistently when a record is created or edited, not only on the decision routes themselves (ADR-0241).

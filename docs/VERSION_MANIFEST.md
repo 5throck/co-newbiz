@@ -10,7 +10,7 @@
 
 - **Agents**: 45
 - **Skills**: 110
-- **Scripts**: 261 *(top-level CLI scripts; library/helper modules under `scripts/lib/`, `scripts/helpers/`, `scripts/hooks/`, and `scripts/validators/` plus experiment files under `scripts/experiments/` are excluded here — `scripts/SCRIPTS.md` is the full registry)*
+- **Scripts**: 262 *(top-level CLI scripts; library/helper modules under `scripts/lib/`, `scripts/helpers/`, `scripts/hooks/`, and `scripts/validators/` plus experiment files under `scripts/experiments/` are excluded here — `scripts/SCRIPTS.md` is the full registry)*
 - **Commands**: 7
 
 ---
@@ -134,7 +134,7 @@
 | market-data-pipeline | 1.2.1 | active | skills/market-data-pipeline/SKILL.md | workspace | market data, data pipeline, data freshness, series provenance, evidence acquisition, publisher evidence, supporting source, market analysis evidence | market-intelligence-agent |
 | meeting-facilitation | 1.6.0 | active | skills/meeting-facilitation/SKILL.md | workspace | meeting, agent discussion, collaborative decision, multi-agent coordination, facilitate meeting | pm |
 | monte-carlo-simulation | 1.2.1 | active | skills/monte-carlo-simulation/SKILL.md | workspace | Monte Carlo simulation, seeded simulation, P50 P95 NPV, contingent liability integration, 몬테카를로, 시드 시뮬레이션, NPV 분포, 확률분포 | risk-officer |
-| org-readiness-assessment | 1.1.1 | active | skills/org-readiness-assessment/SKILL.md | workspace | organizational readiness, change readiness, change capacity, readiness assessment, transformation readiness | hr-integration-agent |
+| org-readiness-assessment | 2.0.0 | active | skills/org-readiness-assessment/SKILL.md | workspace | organizational readiness, change readiness, change capacity, readiness assessment, transformation readiness | pm |
 | partner-due-diligence | 1.1.0 | active | skills/partner-due-diligence/SKILL.md | workspace | partner due diligence, partner compliance screening, sanctions screening for a partner, post-transfer competitor risk | partnership-agent |
 | partner-sourcing-strategy | 1.1.0 | active | skills/partner-sourcing-strategy/SKILL.md | workspace | partner sourcing, capability gap for a partner, hard partner dependency, JV partner search | partnership-agent |
 | partnership-health-scorecard | 1.0.1 | experimental | skills/partnership-health-scorecard/SKILL.md | workspace | partnership health scorecard, alliance post-launch review, JV health review, partnership monitoring | partnership-agent |
@@ -205,7 +205,7 @@
 | archive-memory.ts | 1.3.0 | scripts/archive-memory.ts | fs, path |
 | assume.ts | 1.0.0 | scripts/co-newbiz/assume.ts | N/A |
 | audit-variant.ts | 1.15.1 | scripts/co-newbiz/audit-variant.ts | fs, path, url |
-| audit.ts | 2.83.0 | scripts/audit.ts | bun, child_process, crypto, fs, os, path, url |
+| audit.ts | 2.85.0 | scripts/audit.ts | bun, child_process, crypto, fs, os, path, url |
 | backfill-brownfield-financial-criteria.ts | 1.0.0 | scripts/co-newbiz/backfill-brownfield-financial-criteria.ts | N/A |
 | backfill-capability-gap.ts | 1.1.1 | scripts/co-newbiz/backfill-capability-gap.ts | N/A |
 | backfill-external-cagr-null.ts | 1.0.0 | scripts/co-newbiz/backfill-external-cagr-null.ts | bun:sqlite, fs, path |
@@ -260,7 +260,7 @@
 | deploy-web.ts | 1.4.1 | scripts/deploy-web.ts | child_process, path |
 | design-lint.ts | 1.8.1 | scripts/co-newbiz/design-lint.ts | fs, path |
 | design-lint.ts | 2.6.1 | scripts/design-lint.ts | fs, path |
-| detect-backport.ts | 1.0.1 | scripts/detect-backport.ts | child_process, crypto, fs, path |
+| detect-backport.ts | 1.1.0 | scripts/detect-backport.ts | child_process, crypto, fs, path |
 | deterministic.ts | 1.1.0 | scripts/eval/deterministic.ts | fs, path |
 | dev-sync.ts | 1.67.6 | scripts/dev-sync.ts | bun, crypto, fs, path |
 | dispatch-parallel.ts | 1.1.2 | scripts/dispatch-parallel.ts | N/A |
@@ -272,7 +272,7 @@
 | env-check.ts | 1.3.0 | scripts/co-newbiz/env-check.ts | fs, path |
 | evidence-backport-scan.ts | 1.4.0 | scripts/evidence-backport-scan.ts | child_process, fs, path |
 | execution-brief.ts | 1.0.0 | scripts/co-newbiz/execution-brief.ts | util |
-| external-deps.ts | 1.2.0 | scripts/external-deps.ts | child_process, fs, path |
+| external-deps.ts | 1.3.1 | scripts/external-deps.ts | child_process, fs, path |
 | extract-copycode.ts | 1.0.0 | scripts/handbook/extract-copycode.ts | fs, path |
 | fetch-source.ts | 1.3.1 | scripts/co-newbiz/jobs/collect/fetch-source.ts | bun:sqlite |
 | fin-analyze.ts | 1.0.1 | scripts/co-newbiz/fin-analyze.ts | child_process, fs, path |
@@ -402,6 +402,7 @@
 | staleness-report.ts | 1.0.0 | scripts/co-newbiz/staleness-report.ts | util |
 | sync-agent-mirrors.ts | 1.4.1 | scripts/sync-agent-mirrors.ts | fs, path, url |
 | sync-agent-personas.ts | 1.1.0 | scripts/co-newbiz/sync-agent-personas.ts | fs, path |
+| sync-disclaimer.ts | 1.0.0 | scripts/sync-disclaimer.ts | crypto, fs, path |
 | sync-library-projection.ts | 1.3.1 | scripts/co-newbiz/sync-library-projection.ts | fs, js-yaml, path |
 | sync-locales.ts | 1.0.0 | scripts/co-newbiz/sync-locales.ts | bun:sqlite, fs, path |
 | sync-md.ts | 1.4.1 | scripts/sync-md.ts | N/A |
@@ -410,8 +411,8 @@
 | sync-training-docs-projection.ts | 1.0.0 | scripts/co-newbiz/sync-training-docs-projection.ts | fs, js-yaml, path |
 | sync-wiki-projection.ts | 2.3.0 | scripts/co-newbiz/sync-wiki-projection.ts | crypto, fs, js-yaml, path |
 | team-builder.ts | 1.5.0 | scripts/team-builder.ts | fs, path |
-| test-runner.ts | 1.26.2 | scripts/test-runner.ts | fs, os, path |
-| toolchain-check.ts | 2.3.0 | scripts/toolchain-check.ts | fs, path |
+| test-runner.ts | 1.26.4 | scripts/test-runner.ts | fs, os, path |
+| toolchain-check.ts | 2.3.1 | scripts/toolchain-check.ts | fs, path |
 | translate-glossary-aliases.ts | 1.0.0 | scripts/co-newbiz/translate-glossary-aliases.ts | fs, js-yaml, path |
 | translate-library-ja.ts | 1.0.0 | scripts/co-newbiz/translate-library-ja.ts | fs, js-yaml, path |
 | translate-readme.ts | 1.0.0 | scripts/translate-readme.ts | bun, crypto, fs, path, url |
@@ -428,7 +429,7 @@
 | validate-doc-folder.ts | 1.11.0 | scripts/validate-doc-folder.ts | fs, path |
 | validate-docs-links.ts | 1.6.2 | scripts/validate-docs-links.ts | fs, path |
 | validate-handbook.ts | 1.1.0 | scripts/handbook/validate-handbook.ts | child_process, path |
-| validate-md-language.ts | 1.17.0 | scripts/validate-md-language.ts | child_process, fs, path |
+| validate-md-language.ts | 1.18.0 | scripts/validate-md-language.ts | child_process, fs, path |
 | validate-model-registry.ts | 2.5.2 | scripts/validate-model-registry.ts | fs, path, url |
 | validate-nav.ts | 1.0.0 | scripts/handbook/validate-nav.ts | N/A |
 | validate-pm-extends.ts | 0.3.2 | scripts/validate-pm-extends.ts | child_process, fs, path |
@@ -436,9 +437,9 @@
 | validate-process.ts | 1.0.0 | scripts/validate-process.ts | fs, js-yaml, path |
 | validate-raci.ts | 1.2.1 | scripts/validate-raci.ts | fs, js-yaml, path |
 | validate-skills.ts | 1.5.2 | scripts/validate-skills.ts | fs, path, process |
-| validate-surface-registry.ts | 1.1.2 | scripts/validate-surface-registry.ts | fs, path |
-| validate-templates.ts | 1.97.0 | scripts/validate-templates.ts | child_process, crypto, fs, js-yaml, path, url |
-| validate-variant-readiness.ts | 3.0.1 | scripts/validate-variant-readiness.ts | child_process, fs, path |
+| validate-surface-registry.ts | 1.1.3 | scripts/validate-surface-registry.ts | fs, path |
+| validate-templates.ts | 1.103.0 | scripts/validate-templates.ts | child_process, crypto, fs, js-yaml, path, url |
+| validate-variant-readiness.ts | 3.2.0 | scripts/validate-variant-readiness.ts | child_process, fs, path |
 | verify-agent-deliverables.ts | 1.0.1 | scripts/verify-agent-deliverables.ts | fs |
 | verify-audit-chain.ts | 1.0.0 | scripts/co-newbiz/verify-audit-chain.ts | bun:sqlite, fs, path |
 | verify-memory.ts | 1.5.0 | scripts/verify-memory.ts | fs, path |

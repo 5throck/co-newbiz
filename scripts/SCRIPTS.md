@@ -224,7 +224,7 @@ bun run <alias>                     # via package.json alias (preferred for CI)
 | `agent-verify.ts` | L0 | 1.0.3 | active | —| —| L0+L1 | —|
 | `analyze-git-history.ts` | L0 | 1.0.2 | active | —| —| L0+L1 | —|
 | `archive-memory.ts` | L0 | 1.3.0 | active | —| —| L0+L1 | —|
-| `audit.ts` | L0 | 2.83.0 | active | —| —| L0+L1 | —|
+| `audit.ts` | L0 | 2.85.0 | active | —| —| L0+L1 | —|
 | `cleanup-completed-md.ts` | L0 | 1.1.0 | active | —| —| L0+L1 | —|
 | `clear-pm-approval.ts` | L0 | 1.0.0 | active | —| —| L0+L1 | —|
 | `compile-tokens.ts` | L0 | 1.3.0 | active | —| —| L0+L1 | —|
@@ -239,11 +239,11 @@ bun run <alias>                     # via package.json alias (preferred for CI)
 | `helpers/merge-frontmatter.ts` | L0 | 1.8.8 | active | —| —| L0+L1 | —|
 | `helpers/security-validator.ts` | L0 | 1.3.0 | active | —| —| L0+L1 | —|
 | `helpers/pm-md-parser.ts` | L0 | 1.2.0 | active | —| —| L0+L1 | —|
-| `helpers/template-utils.ts` | L0 | 1.4.0 | active | —| —| L0+L1 | —|
-| `hooks/gateguard-fact-force.ts` | L0 | 1.3.4 | active | —| —| L0+L1 | —|
+| `helpers/template-utils.ts` | L0 | 1.5.0 | active | —| —| L0+L1 | —|
+| `hooks/gateguard-fact-force.ts` | L0 | 1.3.5 | active | —| —| L0+L1 | —|
 | `hooks/post-write-lifecycle-check.ts` | L0 | 1.3.0 | active | —| —| L0+L1 | —|
 | `hooks/pre-commit.ts` | L0 | 1.16.0 | active | —| —| L0+L1 | —|
-| `hooks/pre-push.ts` | L0 | 1.10.0 | active | — | —| L0+L1 | —|
+| `hooks/pre-push.ts` | L0 | 1.11.0 | active | — | —| L0+L1 | —|
 | `lib/auth.ts` | L0 | 1.1.0 | active | —| —| L0+L1 | —|
 | `lib/encoding-utils.ts` | L0 | 1.6.1 | active | —| —| L0+L1 | —|
 | `lib/error-handling.ts` | L0 | 1.4.0 | active | —| —| L0+L1 | —|
@@ -271,13 +271,13 @@ bun run <alias>                     # via package.json alias (preferred for CI)
 | `sync-skill-status.ts` | L0 | 1.1.0 | active | — | — | L0+L1 | — |
 | `sync-skills.ts` | L0 | 1.12.0 | active | — | — | L0+L1 | — |
 | `team-builder.ts` | L0 | 1.5.0 | active | —| —| L0+L1 | —|
-| `toolchain-check.ts` | L0 | 2.3.0 | active | —| —| L0+L1 | —|
-| `test-runner.ts` | L0 | 1.26.2 | active | 2026-10-08 | —| L0+L1 (`--parallel`, `--sequential`, `--concurrency <n>`, `--timeout <ms>`, `--allow-empty`) — v1.5.0: empty suites fail by default and scripts suite scans `scripts/tests/*.test.ts`; v1.6.0: bun test runs with `--timeout=30000` (per-test/hook default 5s flaked fresh-DB migration hooks on CI runners); scenarios suite runs sequentially, *.test.ts only (Wave C); v1.10.2: catch handlers narrowed from `:any` to unknown + `Number.isNaN` (lint hygiene, no behavior change); v1.11.0 (review 2026-11-04 H1): the `scripts` suite scans `scripts/tests/*.test.ts` again — a `test-*.ts` filter over top-level `scripts/` matched only the self-excluded runner, so `test:scripts` resolved 0 files and passed vacuously while the three real tests never ran in CI; scripts-only name special-case removed (uniform extension matching), dead `bun-script` exec mode removed (members are bun:test files, per-test budget restored), and an empty suite now hard-fails unless `--allow-empty` is passed; v1.12.0 (review F-36 / DEC-20261122-02): the permanently-empty `integration` suite definition is removed — tests/*.test.ts held zero files for its entire existence and survived only via `--allow-empty`, a configured gate that always passes; `runTests` no longer defaults and the CLI errors on a missing suite name; the `test:integration` alias is gone; the --allow-empty mechanism itself is untouched for the other suites; v1.13.0 (review F-33 / DEC-20261123-01): the `visual` suite joins the runner — `bun run test:visual` previously shelled `bun test tests/e2e-visual` directly with no kill budget and no per-file budgets (the CI kill shape matched the missing ceiling); the suite scans tests/e2e-visual/*.test.ts, runs sequential (each member boots its own Next server + browser against a scratch SQLite) and carries a FILE_TIME_BUDGETS row for stage-visual-smoke.test.ts (darwin first observation 66.6s wall / 37.6s test, 1 pass / 269 expects; suite 900s keeps >6x headroom over the ~2x-slower CI projection, per-test ceiling 900s matches the file's own beforeAll/test declarations) | —|
+| `toolchain-check.ts` | L0 | 2.3.1 | active | —| —| L0+L1 | —|
+| `test-runner.ts` | L0 | 1.26.4 | active | 2026-10-08 | —| L0+L1 (`--parallel`, `--sequential`, `--concurrency <n>`, `--timeout <ms>`, `--allow-empty`) — v1.5.0: empty suites fail by default and scripts suite scans `scripts/tests/*.test.ts`; v1.6.0: bun test runs with `--timeout=30000` (per-test/hook default 5s flaked fresh-DB migration hooks on CI runners); scenarios suite runs sequentially, *.test.ts only (Wave C); v1.10.2: catch handlers narrowed from `:any` to unknown + `Number.isNaN` (lint hygiene, no behavior change); v1.11.0 (review 2026-11-04 H1): the `scripts` suite scans `scripts/tests/*.test.ts` again — a `test-*.ts` filter over top-level `scripts/` matched only the self-excluded runner, so `test:scripts` resolved 0 files and passed vacuously while the three real tests never ran in CI; scripts-only name special-case removed (uniform extension matching), dead `bun-script` exec mode removed (members are bun:test files, per-test budget restored), and an empty suite now hard-fails unless `--allow-empty` is passed; v1.12.0 (review F-36 / DEC-20261122-02): the permanently-empty `integration` suite definition is removed — tests/*.test.ts held zero files for its entire existence and survived only via `--allow-empty`, a configured gate that always passes; `runTests` no longer defaults and the CLI errors on a missing suite name; the `test:integration` alias is gone; the --allow-empty mechanism itself is untouched for the other suites; v1.13.0 (review F-33 / DEC-20261123-01): the `visual` suite joins the runner — `bun run test:visual` previously shelled `bun test tests/e2e-visual` directly with no kill budget and no per-file budgets (the CI kill shape matched the missing ceiling); the suite scans tests/e2e-visual/*.test.ts, runs sequential (each member boots its own Next server + browser against a scratch SQLite) and carries a FILE_TIME_BUDGETS row for stage-visual-smoke.test.ts (darwin first observation 66.6s wall / 37.6s test, 1 pass / 269 expects; suite 900s keeps >6x headroom over the ~2x-slower CI projection, per-test ceiling 900s matches the file's own beforeAll/test declarations) | —|
 | `translate-readme.ts` | L0 | 1.0.0 | active | —| —| L0+L1 | —|
 | `validate-agents.ts` | L0 | 1.4.2 | active | —| —| L0+L1 | —|
 | `validate-doc-folder.ts` | L0 | 1.11.0 | active | —| —| L0+L1 | —|
 | `validate-docs-links.ts` | L0 | 1.6.2 | active | —| —| L0+L1 | —|
-| `validate-md-language.ts` | L0 | 1.17.0 | active | —| —| L0+L1 | —|
+| `validate-md-language.ts` | L0 | 1.18.0 | active | —| —| L0+L1 | —|
 | `validate-model-registry.ts` | L0 | 2.5.2 | active | —| —| L0+L1 (v1.6.0 adds ADR-0183 D3 runtime catalog parity: agent-registry.generated.ts / pm-catalog.generated.ts cross-validated against agents/*.md frontmatter; targets self-skip where the web runtime is not delivered) | —|
 | `validate-skills.ts` | L0 | 1.5.2 | active | —| —| L0+L1 | —|
 | `verify-agent-deliverables.ts` | L0 | 1.0.1 | active | —| —| L0+L1 | —|
@@ -319,12 +319,12 @@ bun run <alias>                     # via package.json alias (preferred for CI)
 | `tests/check-structure.test.ts` | co-newbiz | 1.1.1 | active | —| —| L3-only (project-local bun:test regression tests for handbook/check-structure.ts, fixtures mirror real production bugs) | —|
 | `tests/deploy-readme-patch.test.ts` | co-newbiz | 1.0.2 | active | —| —| L3-only (project-local bun:test unit tests for patchReadmePagesUrl() in handbook/deploy-handbook.ts) | —|
 | `resolve-variants.ts` | L0 | 1.0.3 | active | —| —| L0+L1 | —|
-| `validate-variant-readiness.ts` | L0 | 3.0.1 | active | —| —| L0+L1 | —|
-| `validate-templates.ts` | L0 | 1.97.0 | active | — | —| L0+L1 | —|
+| `validate-variant-readiness.ts` | L0 | 3.2.0 | active | —| —| L0+L1 | —|
+| `validate-templates.ts` | L0 | 1.103.0 | active | — | —| L0+L1 | —|
 | `helpers/upgrade-versions.ts` | L0+L1 | 1.3.0 | active | —| —| L0+L1 | —|
 | `lib/propagation-map-schema.ts` | L0 | 1.3.0 | active | —| —| L0+L1 | —|
 | `lib/constitution-scrub.ts` | L0 | 1.3.2 | active | —| —| L0+L1 | —|
-| `helpers/l0-ref-policy.ts` | L0 | 1.3.1 | active | —| —| L0+L1 | —|
+| `helpers/l0-ref-policy.ts` | L0 | 1.3.2 | active | —| —| L0+L1 | —|
 | `helpers/markers.ts` | L0 | 1.3.0 | active | —| —| L0+L1 | —|
 | `helpers/layer-filter.ts` | L0 | 1.5.0 | active | —| —| L0+L1 | —|
 | `generate-version-manifest.ts` | L0 | 1.16.0 | active | — | —| L0+L1 | —|
@@ -333,7 +333,7 @@ bun run <alias>                     # via package.json alias (preferred for CI)
 | `lib/variant-overlay-guard.ts` | L0 | 1.0.1 | active | —| —| L0+L1 | —|
 | `lib/platform-mirror-freshness.ts` | L0 | 1.1.0 | active | — | —| L0+L1 | —|
 | `helpers/rollback-partial-project.ts` | L0 | 1.1.0 | active | —| —| L0+L1 | —|
-| `helpers/scaffold-markers.ts` | L0 | 1.12.0 | active | — | —| L0+L1 | —|
+| `helpers/scaffold-markers.ts` | L0 | 1.13.0 | active | — | —| L0+L1 | —|
 | `lint-instructions.ts` | L0 | 1.0.0 | active | — | —| L0+L1 | —|
 | `helpers/merge-state.ts` | L0 | 1.1.0 | active | — | —| L0+L1 | —|
 | `bootstrap-stages.ts` | L0 | 1.1.1 | active | —| —| L0+L1 | —|
@@ -344,7 +344,7 @@ bun run <alias>                     # via package.json alias (preferred for CI)
 | `validate-process.ts` | L0 | 1.0.0 | active | — | —| L0+L1 | —|
 | `validate-raci.ts` | L0 | 1.2.1 | active | — | —| L0+L1 | —|
 | `lib/dependency-guard.ts` | L0 | 1.0.2 | active | — | —| L0+L1 | —|
-| `lib/upgrade-policy.ts` | L0 | 1.68.1 | active | — | —| L0+L1 | —|
+| `lib/upgrade-policy.ts` | L0 | 1.71.1 | active | — | —| L0+L1 | —|
 | `helpers/golden-reference-loader.ts` | L0 | 1.1.0 | active | —| —| L0+L1 | —|
 | `helpers/mirror-hygiene.ts` | L0 | 1.0.0 | active | — | —| L0+L1 | —|
 | `helpers/registries/capability-registry.ts` | L0 | 1.1.0 | active | —| —| L0+L1 | —|
@@ -355,7 +355,7 @@ bun run <alias>                     # via package.json alias (preferred for CI)
 | `lib/platforms.ts` | L0 | 1.2.0 | active | — | —| L0+L1 | —|
 | `regenerate-agents-md.ts` | L0 | 1.6.0 | active | — | —| L0+L1 | —|
 | `lib/ci-workflow-merge.ts` | L0 | 1.1.0 | active | — | —| L0+L1 | —|
-| `validate-surface-registry.ts` | L0+L1 | 1.1.2 | active | — | —| L0+L1 | —|
+| `validate-surface-registry.ts` | L0+L1 | 1.1.3 | active | — | —| L0+L1 | —|
 | `hooks/pm-role-bootstrap.ts` | L0 | 1.1.2 | active | — | —| L0+L1 | —|
 | `lib/self-managed-tools.ts` | L0+L1 | 1.3.1 | active | — | —| L0+L1 | —|
 | `dependency-audit.ts` | L0 | 1.4.1 | active | — | —| L0+L1 | —|
@@ -370,14 +370,14 @@ bun run <alias>                     # via package.json alias (preferred for CI)
 | `helpers/local-patch-scan.ts` | L0+L1 | 1.1.1 | active | — | — | L0+L1 | — |
 | `helpers/substitute-placeholders.ts` | L0+L1 | 1.3.0 | active | — | —| L0+L1 | —|
 | `lib/env-sample.ts` | L0+L1 | 1.0.0 | active | —| —| L0+L1 | —|
-| `lib/managed-block-merge.ts` | L0+L1 | 1.9.0 | active | — | —| L0+L1 | —|
+| `lib/managed-block-merge.ts` | L0+L1 | 1.11.0 | active | — | —| L0+L1 | —|
 | `helpers/gitleaks-merge.ts` | L0+L1 | 1.1.0 | active | — | — | L0+L1 | — |
 | `helpers/registry-append.ts` | L0+L1 | 1.2.0 | active | — | — | L0+L1 | — |
 | `hooks/codex-user-prompt-gate.ts` | L0 | 1.0.0 | active | — | —| L0+L1 | —|
 | `hooks/pm-dispatch-gate.ts` | L0 | 1.3.1 | active | — | —| L0+L1 | —|
 | `render-commands.ts` | L0+L1 | 1.1.0 | active | — | — | L0+L1 | — |
 | `helpers/variant-context.ts` | L0+L1 | 1.0.0 | active | — | — | L0+L1 | — |
-| `lib/platform-skeleton-merge.ts` | L0 | 1.2.2 | active | — | —| L0+L1 | —|
+| `lib/platform-skeleton-merge.ts` | L0 | 1.3.0 | active | — | —| L0+L1 | —|
 | `helpers/design-lint-roots.ts` | L0+L1 | 1.1.0 | active | — | — | L0+L1 | — |
 | `helpers/pre-commit-script-gate.ts` | L0 | 1.2.0 | active | — | —| L0+L1 | —|
 | `helpers/theme-token-policy.ts` | L0 | 1.0.0 | active | — | —| L0+L1 | —|
@@ -389,17 +389,17 @@ bun run <alias>                     # via package.json alias (preferred for CI)
 | `lib/hook-dedupe.ts` | L0 | 1.4.0 | active | — | —| L0+L1 | —|
 | `helpers/hub-topology.ts` | L0+L1 | 1.2.0 | active | — | —| L0+L1 | —|
 | `hooks/agent-model-gate.ts` | L0 | 1.3.1 | active | — | —| L0+L1 | —|
-| `external-deps.ts` | L0 | 1.2.0 | active | — | —| L0+L1 | —|
+| `external-deps.ts` | L0 | 1.3.1 | active | — | —| L0+L1 | —|
 | `helpers/agent-mechanical-date-bump.ts` | L0 | 1.0.0 | active | — | —| L0+L1 | —|
-| `helpers/audit-hook-sweep.ts` | L0 | 1.0.0 | active | — | —| L0+L1 | —|
+| `helpers/audit-hook-sweep.ts` | L0 | 1.1.0 | active | — | —| L0+L1 | —|
 | `helpers/memory-union-verify.ts` | L0+L1 | 1.10.0 | active | — | —| L0+L1 | —|
 | `helpers/ticket-drift.ts` | L0+L1 | 1.3.2 | active | — | —| L0+L1 | —|
 | `hooks/delete-guard.ts` | L0 | 1.2.1 | active | — | —| L0+L1 | —|
-| `lib/external-deps.ts` | L0 | 1.8.0 | active | — | —| L0+L1 | —|
+| `lib/external-deps.ts` | L0 | 1.12.2 | active | — | —| L0+L1 | —|
 | `lib/fleet.ts` | L0 | 1.4.0 | active | — | —| L0+L1 | —|
 | `lib/git-aware-scan.ts` | L0 | 1.1.0 | active | — | —| L0+L1 | —|
 | `lib/trail-block-parity.ts` | L0 | 1.1.0 | active | — | —| L0+L1 | —|
-| `detect-backport.ts` | L0 | 1.0.1 | active | — | —| L0+L1 | —|
+| `detect-backport.ts` | L0 | 1.1.0 | active | — | —| L0+L1 | —|
 | `generate-skill-lifecycle-records.ts` | L0 | 1.5.2 | active | — | —| L0+L1 | —|
 | `lib/country-scoped-agents.ts` | L0 | 1.2.0 | active | — | —| L0+L1 | —|
 | `lib/git-env.ts` | L0 | 1.2.0 | active | — | —| L0+L1 | —|
@@ -431,7 +431,11 @@ bun run <alias>                     # via package.json alias (preferred for CI)
 | `handbook/migrate-sidebar-drawer.ts` | L0 | 1.0.0 | active | — | — | common | — |
 | `helpers/context-current-state.ts` | L0+L1 | 1.0.0 | active | v1.0.0 (2026-12-14, context-document current-state rule): pure detection of dated history masquerading as current-state prose in context documents — dated implementation logs, numbered Wave N markers, post-Wave notes, dated wave markers, and legacy multi-version footers (`previous:` chains or a `— description`); `wave systems` and number-free prose never match. Plus parseContextVersionFooter/bumpContextFooterVersion (accepts the legacy footer form, writes the single-line `*context.md version: X.Y*` form). Consumed by validate-templates.ts CN-01 (template tree), audit.ts (fleet projects, WARN), and promote-context-section.ts (footer bump). Unit-pinned by tests/unit/context-current-state.test.ts. | — | L0+L1 | — |
 | `tests/handbook-mobile-drawer.test.ts` | L0 | 1.2.1 | active | — | — | common | — |
-| `lib/ai-governance.ts` | L0 | 1.0.2 | active | v1.0.1 (2026-12-19): biome formatting only — no behavior change. Prior: v1.0.0 (2026-12-19, design docs/designs/2026-12-19-ai-governance-and-audit-design.md): schema-driven AI governance assessment parser/validator (schema SSOT enums/IDs/risk triggers; scope/subject/domain/control validation, evidence path/ref, template-only delegated_to_project, risk-tier derivation, freshness, high-risk human legal review; renderAssessmentSeed). | — | L0+L1 | — |
+| `lib/ai-governance.ts` | L0 | 1.2.0 | active | v1.0.1 (2026-12-19): biome formatting only — no behavior change. Prior: v1.0.0 (2026-12-19, design docs/designs/2026-12-19-ai-governance-and-audit-design.md): schema-driven AI governance assessment parser/validator (schema SSOT enums/IDs/risk triggers; scope/subject/domain/control validation, evidence path/ref, template-only delegated_to_project, risk-tier derivation, freshness, high-risk human legal review; renderAssessmentSeed). | — | L0+L1 | — |
+| `lib/source-files.ts` | L0 | 1.3.0 | active | v1.3.0 (2026-12-24): deny list adds *.jks, *.keystore, *.p8, id_rsa, .npmrc. v1.2.0 (2026-12-24): deny list also covers .gemini/settings.local.json, .mcp.local.json, *.p12, *.pfx. v1.1.0 (2026-12-23): deny list ignores case and covers .envrc, .netrc, *.env. v1.0.0 (2026-12-23): deny list, tracked-file listing, disposable source copy and uncovered-path detection | — | L0+L1 | — |
+| `lib/template-hash.ts` | L0 | 1.0.0 | active | v1.0.0 (2026-12-23): template content hash stored in readiness reports | — | L0+L1 | — |
+| `lib/variant-delivery.ts` | L0 | 1.4.0 | active | v1.4.0 (2026-12-24): skill procedure keys for new projects. v1.3.0 (2026-12-24): Korean source material and new-project steps per variant. v1.2.0 (2026-12-23): app-embedded translations of common documents. v1.1.1 (2026-12-23): formatter layout only. v1.1.0 (2026-12-23): co-newbiz delivery classes and per-variant refresh commands | — | L0+L1 | — |
+| `sync-disclaimer.ts` | L0 | 1.0.0 | active | v1.0.0 (2026-12-26): marked common disclaimer block for README pairs; `--templates` writes it into the template READMEs. | — | L0+L1 | — |
 
 ---
 

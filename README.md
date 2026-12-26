@@ -1,6 +1,6 @@
 ---
 sync_version: 1
-content_hash: 1af187d0e234ce6648b778456892ffe5969612bd5c43e92ba82efc7a546a614a
+content_hash: c0e96b23c915d24018752bed7202f070e4eb760c43cecfa92d65ae1eea2e9fc1
 ---
 
 # co-newbiz
@@ -211,4 +211,20 @@ Internal workspace project — not for external distribution. Governed by the sa
 
 ---
 
-*Last Updated: 2026-12-19*
+*Last Updated: 2026-12-27*
+
+<!-- COMMON-DISCLAIMER:START sha256=e6f3ca246d9f -->
+### Responsibility and Disclaimer
+
+The workspace template used here is a tool. Its outputs support decisions. They are not professional advice.
+
+The individual or company that adopts the template is responsible for:
+
+- how the template and its outputs are used
+- how data is collected, stored, processed and shared
+- compliance with applicable laws and regulations
+- the permits and licenses that its activities need
+- every decision made with or without its outputs
+
+Warranty and liability terms are in the LICENSE file.
+<!-- COMMON-DISCLAIMER:END -->

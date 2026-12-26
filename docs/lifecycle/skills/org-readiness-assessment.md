@@ -6,18 +6,18 @@
 
 - **Skill**: org-readiness-assessment
 - **Status**: active
-- **Owner**: hr-integration-agent
-- **Created**: 2026-08-23
+- **Owner**: pm
+- **Created**: 2026-12-26
 
 ## Description
 
-Diagnoses an organization's capacity to absorb and sustain a Brown Field integration or Green Field ramp-up. Produces readiness scores, capability gap analysis, and integration/change-management cost estimates that feed the financial model and compensation-harmonization analysis. Use when: "organizational readiness", "change readiness", "change capacity", "readiness assessment", "transformation readiness".
+Diagnoses an organization's capacity to absorb and sustain change, including a consulting transformation, an HR redesign, a Brown Field integration or a Green Field ramp-up. Produces readiness scores, a capability gap analysis, and change-management or integration cost estimates that feed engagement budgeting or the financial model. Use when: "organizational readiness", "change readiness", "change capacity", "readiness assessment", "transformation readiness".
 
 ## Phase History
 
 | Date | From | To | Reason | Approver |
 |------|------|----|--------|----------|
-| 2026-08-23 | - | production | Initial record derived from SKILL.md frontmatter | hr-integration-agent |
+| 2026-12-26 | - | production | Initial record derived from SKILL.md frontmatter | pm |
 
 ## Acceptance Criteria
 
@@ -25,4 +25,4 @@ Diagnoses an organization's capacity to absorb and sustain a Brown Field integra
 
 - [x] Skill SKILL.md exists at `skills/org-readiness-assessment/SKILL.md`
 - [x] Frontmatter valid: name, description, status, scope, version, owner populated
-- [x] Owner assigned: hr-integration-agent
+- [x] Owner assigned: pm
