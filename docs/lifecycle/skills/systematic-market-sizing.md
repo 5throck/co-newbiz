@@ -23,6 +23,7 @@ Eight-step systematic market sizing and validation method, distilled from a regi
 
 ### Production Phase
 
+- [x] 1.9.4 (2026-12-26): wording only, see docs/designs/2026-12-26-ui-followups-design.md
 - [x] Skill SKILL.md exists at `skills/systematic-market-sizing/SKILL.md`
 - [x] Frontmatter valid: name, description, status, scope, version, owner populated
 - [x] Owner assigned: market-intelligence-agent
