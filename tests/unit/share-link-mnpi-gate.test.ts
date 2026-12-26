@@ -133,13 +133,13 @@ describe("F-11 — share-link MNPI gate", () => {
     expect(audits("share_link.create", plainId)).toHaveLength(1);
   });
 
-  test("the machine-principal layer already 404s flagged projects for bearer callers (FR-SYS-02) — the gate is defense in depth behind it", async () => {
+  test("a bearer caller never reaches the gate: creating a share link needs a web session", async () => {
     const res = await nextRequest(`/api/projects/${mnpiId}/share-links`, {
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${bearer}` },
       body: JSON.stringify({ title: "machine probe", recipient: "x@example.com", payload: {} }),
     });
-    // F-2 wiring: visibleProject hides MNPI projects from bearer principals → 404, never 403/201.
-    expect(res.status).toBe(404);
+    expect(res.status).toBe(403);
+    expect(((await res.json()) as { error: { code: string } }).error.code).toBe("human_only");
   });
 });
