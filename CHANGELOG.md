@@ -7,6 +7,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **[2026-12-26]**: fix(web): recording a human decision or approval (waivers, route and transition decisions, closure, promotion, confirmations, business-case actions and others, ADR-0241) and every delete require a human web session; API tokens get `403 human_only`. Proposals, drafts and analysis runs still accept tokens.
+- **[2026-12-26]**: docs: the exported deployment and backup runbooks no longer describe one deployment's hosts, ports or history.
 - **[2026-12-26]**: fix(web): the app serves a favicon; the `systematic-market-sizing` skill (1.9.4) and one code comment drop project history.
 - **[2026-12-26]**: fix(web): recording a gate decision (opportunity and project) requires a human web session; API tokens get `403 human_only` and can propose a decision for a person to confirm.
 - **[2026-12-26]**: docs: `docs/co-newbiz.context.md` cites architecture records and the implementation history as plain paths instead of links, so the exported template has no broken links.
