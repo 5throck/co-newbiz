@@ -7,6 +7,7 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **[2026-12-27]**: fix(web): apply the human-session rule consistently when a record is created or edited, not only on the decision routes themselves (ADR-0241).
 - **[2026-12-27]**: chore(tests): bump the `@version` header of two human-session tests whose expectations changed, so upgrades can tell the copies apart. No test logic change.
 - **[2026-12-26]**: fix(web): recording a human decision or approval (waivers, route and transition decisions, closure, promotion, confirmations, business-case actions and others, ADR-0241) and every delete require a human web session; API tokens get `403 human_only`. Proposals, drafts and analysis runs still accept tokens.
 - **[2026-12-26]**: docs: the exported deployment and backup runbooks no longer describe one deployment's hosts, ports or history.
