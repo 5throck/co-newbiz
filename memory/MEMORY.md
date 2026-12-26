@@ -4,6 +4,7 @@
 
 | Date | Summary |
 |------|---------|
+| [2026-12-26](2026-12-26.md) | fix(web): require a human session to record gate decisions |
 | [2026-12-25](2026-12-25.md) | refactor: share text sanitizing and argument quoting helpers |
 | [2026-12-24](2026-12-24.md) | chore(template): remove deployment and organization names from shipped files |
 | [2026-12-23](2026-12-23.md) | fix(i18n): avoid locale literal comparison in date-time formatter |
