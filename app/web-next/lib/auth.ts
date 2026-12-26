@@ -275,7 +275,10 @@ export function authenticate(request: Request): AuthResult {
   }
 
   // Human decisions, approvals and deletions need a web session: no bearer credential reaches them.
-  if (auth.via === "bearer" && (request.method === "DELETE" || isHumanOnly(request.method, requestContext.path, null))) {
+  if (
+    auth.via === "bearer" &&
+    (request.method === "DELETE" || isHumanOnly(request.method, requestContext.path, null))
+  ) {
     return refuse("human_only", auth.userId, "bearer_or_agent_identity", () =>
       forbidden(
         "human_only",

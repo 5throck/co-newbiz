@@ -43,22 +43,25 @@ afterAll(() => {
   for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
 });
 
-describe.each(HUMAN_ONLY_ROUTES.filter((r) => !r.bodyField).map((r) => ({ ...r, label: `${r.method} ${r.pattern}` })))("$label", (rule) => {
-  test("a write-scoped API token is refused 403 human_only", async () => {
-    const file = rule.pattern.replace(/:(\w+)/g, "[$1]");
-    const module = await import(`../../app/web-next/app${file}/route.ts`);
-    const params = Object.fromEntries([...rule.pattern.matchAll(/:(\w+)/g)].map((m) => [m[1], "missing"]));
-    const token = tokens[rule.pattern.startsWith("/api/admin/") ? "admin" : "analyst"];
-    const request = new Request(`http://localhost${rule.pattern.replace(/:\w+/g, "missing")}`, {
-      method: rule.method,
-      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
-      body: "{}",
+describe.each(HUMAN_ONLY_ROUTES.filter((r) => !r.bodyField).map((r) => ({ ...r, label: `${r.method} ${r.pattern}` })))(
+  "$label",
+  (rule) => {
+    test("a write-scoped API token is refused 403 human_only", async () => {
+      const file = rule.pattern.replace(/:(\w+)/g, "[$1]");
+      const module = await import(`../../app/web-next/app${file}/route.ts`);
+      const params = Object.fromEntries([...rule.pattern.matchAll(/:(\w+)/g)].map((m) => [m[1], "missing"]));
+      const token = tokens[rule.pattern.startsWith("/api/admin/") ? "admin" : "analyst"];
+      const request = new Request(`http://localhost${rule.pattern.replace(/:\w+/g, "missing")}`, {
+        method: rule.method,
+        headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+        body: "{}",
+      });
+      const res: Response = await module[rule.method](request, { params: Promise.resolve(params) });
+      const json = (await res.json()) as { error?: { code?: string } };
+      expect(`${res.status} ${json.error?.code}`).toBe("403 human_only");
     });
-    const res: Response = await module[rule.method](request, { params: Promise.resolve(params) });
-    const json = (await res.json()) as { error?: { code?: string } };
-    expect(`${res.status} ${json.error?.code}`).toBe("403 human_only");
-  });
-});
+  },
+);
 
 const bearer = (method: string, path: string, body?: unknown, role = "analyst") =>
   new Request(`http://localhost${path}`, {

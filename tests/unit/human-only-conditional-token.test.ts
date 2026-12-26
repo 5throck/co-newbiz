@@ -49,8 +49,16 @@ const code = async (res: Response) => ((await res.json()) as { error?: { code?: 
 describe("body-conditional human acts refuse an API token", () => {
   test.each([
     ["four-axis completion", () => `/api/projects/${projectId}/deal-structure`, { action: "complete_four_axis" }],
-    ["accepting calibration proposals", () => "/api/market-overview/industry/x/calibration-cycle", { acceptProposals: true }],
-    ["approving a proposed chain link", () => "/api/market-overview/industry/x/chain-links", { approved_proposal: true }],
+    [
+      "accepting calibration proposals",
+      () => "/api/market-overview/industry/x/calibration-cycle",
+      { acceptProposals: true },
+    ],
+    [
+      "approving a proposed chain link",
+      () => "/api/market-overview/industry/x/chain-links",
+      { approved_proposal: true },
+    ],
     ["deciding a grade adjustment", () => "/api/portfolio/backtest/proposals", { action: "approve" }],
     ["recording an IC review step", () => `/api/projects/${projectId}/ic-review-steps`, { action: "record" }],
   ])("%s", async (_name, path, body) => {
@@ -67,14 +75,10 @@ describe("body-conditional human acts refuse an API token", () => {
 
 describe("excluding a candidate", () => {
   const seedTarget = (id: string, status: string) =>
-    db.run("INSERT INTO brownfield_target (id, opportunity_id, company_name, status, created_at, updated_at) VALUES (?,?,?,?,?,?)", [
-      id,
-      oppId,
-      `Candidate ${id}`,
-      status,
-      NOW,
-      NOW,
-    ]);
+    db.run(
+      "INSERT INTO brownfield_target (id, opportunity_id, company_name, status, created_at, updated_at) VALUES (?,?,?,?,?,?)",
+      [id, oppId, `Candidate ${id}`, status, NOW, NOW],
+    );
   const statusOf = (id: string) =>
     (db.query("SELECT status FROM brownfield_target WHERE id = ?").get(id) as { status: string }).status;
 
