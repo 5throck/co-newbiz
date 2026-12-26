@@ -68,7 +68,7 @@ Skills with a `skills/<name>/` directory in the workspace root. These are the pr
 | `management-incentive-review` | 1.1.0 | active | hr-integration-agent | 2026-08-23 | — | Wave 5.8D — CoC-trigger executive compensation, role-based per PII discipline |
 | `meeting-facilitation` | 1.6.0 | active | pm | 2026-11-21 | — | adopted from templates/common 1.4.1 — common collaborative meeting flow; /meeting command |
 | `monte-carlo-simulation` | 1.2.1 | active | risk-officer | 2026-12-17 | — | Wave 5.8G — ADR-0026 seeded, deterministic `python/monte_carlo.py` P50/P95 NPV | — S8 seeded simulation automation and determinism check |
-| `org-readiness-assessment` | 1.1.1 | active | hr-integration-agent | 2026-12-24 | — | Wave 5.8A reuse layer, adapted from Projects/co-consult |
+| `org-readiness-assessment` | 2.0.0 | active | pm | 2026-12-26 | — | Wave 5.8A reuse layer, adapted from Projects/co-consult |
 | `partner-due-diligence` | 1.1.0 | active | partnership-agent | 2026-08-20 | — | Wave 5.8E — compliance/financial/dependency screening incl. post-transfer competitor risk |
 | `partner-sourcing-strategy` | 1.1.0 | active | partnership-agent | 2026-08-20 | — | Wave 5.8E (design §9.3 partnership + region/industry groups) — ADR-0031 hard/soft partner-dependency classification |
 | `partnership-health-scorecard` | 1.0.1 | experimental | partnership-agent | 2026-12-24 | — | ADR-0185 W2-C — S12 partnership health scorecard and alliance post-launch review |

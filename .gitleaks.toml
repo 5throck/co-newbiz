@@ -50,3 +50,51 @@ paths = [
   '''\.env\.''',
   '''(^|/)\.next/''',
 ]
+
+# co-newbiz only: the common config plus exact false positives of this variant.
+[[rules]]
+id = "generic-api-key"
+
+  [[rules.allowlists]]
+  description = "co-newbiz prompt and message key names, exact values in exact files (user-approved 2026-12-24)"
+  condition = "AND"
+  regexTarget = "secret"
+  paths = [
+    '''^app/web-next/components/stages/DdStage\.tsx$''',
+  ]
+  regexes = [
+    '''^stages\.s9\.stage\.theProposerCannotApproveIt$''',
+  ]
+
+  [[rules.allowlists]]
+  description = "co-newbiz prompt and message key names, exact values in exact files (user-approved 2026-12-24)"
+  condition = "AND"
+  regexTarget = "secret"
+  paths = [
+    '''^app/web-next/lib/pm-catalog\.generated\.ts$''',
+    '''^app/web-next/lib/prompts\.generated\.ts$''',
+    '''^app/web-next/prompts/prompts\.json$''',
+  ]
+  regexes = [
+    '''^s1\.sizing_summarize$''',
+    '''^s11\.integrated_insight$''',
+    '''^s12\.milestone_suggest$''',
+    '''^s3\.synergy_ic\.capability_derivation$''',
+    '''^s4\.route_recommendation$''',
+    '''^s7\.deal_shape_recommend$''',
+    '''^s8\.ev_band_recommend$''',
+    '''^s8\.ev_band_recommend\.repair$''',
+    '''^s9\.dd_tailor\.repair$''',
+  ]
+
+  [[rules.allowlists]]
+  description = "co-newbiz prompt and message key names, exact values in exact files (user-approved 2026-12-24)"
+  condition = "AND"
+  regexTarget = "secret"
+  paths = [
+    '''^scripts/co-newbiz/generate-pm-catalog\.ts$''',
+  ]
+  regexes = [
+    '''^s11\.integrated_insight$''',
+    '''^s12\.milestone_suggest$''',
+  ]
