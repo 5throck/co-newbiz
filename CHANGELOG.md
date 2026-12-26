@@ -7,6 +7,7 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **[2026-12-26]**: fix(web): the app serves a favicon; the `systematic-market-sizing` skill (1.9.4) and one code comment drop project history.
 - **[2026-12-26]**: fix(web): recording a gate decision (opportunity and project) requires a human web session; API tokens get `403 human_only` and can propose a decision for a person to confirm.
 - **[2026-12-26]**: docs: `docs/co-newbiz.context.md` cites architecture records and the implementation history as plain paths instead of links, so the exported template has no broken links.
 - **[2026-12-25]**: chore(template): this project is now an ordinary upgrade target of `templates/co-newbiz` — the temporary `template_role` field is removed from `variant.json` and the delivery baseline at export commit `917798838` is recorded; no upgrade is applied by this change.
