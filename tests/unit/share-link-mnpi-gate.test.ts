@@ -1,4 +1,4 @@
-// @version 1.0.0
+// @version 1.0.1
 /**
  * F-11 (review 2026-11-22) — share-link MNPI gate. POST
  * /api/projects/[id]/share-links must refuse an mnpi_flag=1 project with
