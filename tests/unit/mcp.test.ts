@@ -1,4 +1,4 @@
-// @version 1.5.0
+// @version 1.6.0
 /**
  * MCP server tests — docs/architecture/mcp-integration.md. Runs a real HTTP server
  * (Bun.serve on an ephemeral port dispatching to app/web-next's Route
