@@ -86,7 +86,14 @@ describe.each(CASES)("POST /api/$base/[id]/gate-decisions - human session only",
   test("the delegated MCP principal is refused and nothing is recorded", async () => {
     const before = count(c.type, c.id());
     const res = await runAsPrincipal(
-      { userId: ANALYST, role: "analyst", scopes: ["read", "write"], mustChangePassword: false, tokenId: "t", clientId: "c" },
+      {
+        userId: ANALYST,
+        role: "analyst",
+        scopes: ["read", "write"],
+        mustChangePassword: false,
+        tokenId: "t",
+        clientId: "c",
+      },
       () => nextRequest(path(), { method: "POST", body: body() }),
     );
     await expectRefused(res, before);
