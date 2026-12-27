@@ -24,4 +24,4 @@ The list of human-only routes was enforced for the delegated MCP principal by th
 
 ## Open
 
-Some writes that a registered MCP tool performs today are close to a judgement (competitor registration, value-chain link registration, candidate exclusion from the Long List, deal-shape verdicts). They stay open; changing them removes a tool capability and needs an owner decision.
+Long List exclusions and S7 deal-shape verdicts require a human web session. Competitor registration and market value-chain link registration retain their existing token access.
