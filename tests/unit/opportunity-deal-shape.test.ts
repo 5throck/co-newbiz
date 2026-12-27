@@ -1,4 +1,4 @@
-// @version 1.2.1 (ADR-0201: REST/MCP bodies are overall-viability-first; legacy per-shape rows are raw-SQL fixtures)
+// @version 1.2.2 (ADR-0201: REST/MCP bodies are overall-viability-first; legacy per-shape rows are raw-SQL fixtures)
 /**
  * ADR-0194 item A (PR-1): the opportunity-scope deal-shape evaluation and its use as the data source of kill
  * criterion #9 (deal-shape-chain:no_viable_deal_shape). Real scratch SQLite through the full migration chain and the
@@ -532,7 +532,6 @@ describe("POST write guard (deal-shape-to-S7): 409 deal_shape_not_open before S7
     // the 404 for an unknown opportunity still precedes the guard
     expect((await post("nope", verdict("spv", true))).status).toBe(404);
   });
-
 });
 
 describe("kill criterion #9 filler semantics at the opportunity target_screening gate (risk-officer A-1, A-2; deal-shape-to-S7 R-2)", () => {
