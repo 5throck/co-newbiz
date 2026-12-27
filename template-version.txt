@@ -2,4 +2,4 @@ variant=co-newbiz
 version=0.37.0
 platform=all
 country=KR
-upgraded=2026-12-26T22:28:51.145Z
+upgraded=2026-12-27T01:02:55.074Z

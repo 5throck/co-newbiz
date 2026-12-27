@@ -6,6 +6,7 @@ lang_reason: source-material
 All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
+- **[2026-12-27]**: chore(upgrade): template sync v0.37.0 adjudications — adopt-template `.github/workflows/ci.yml` (marker U-20261223-001 superseded, PROJECT-JOBS kept), `scripts/hooks/pre-push.ts` 1.11.0 (`--isolate`), `scripts/helpers/audit-hook-sweep.ts` 1.1.0 and `PROMOTION_CHECKLIST.md` (keep revoked). Design Gate: EXEMPT E5 (engine-scaffolded template sync).
 - **[2026-12-26]**: chore(upgrade): template sync v0.37.0 (52 file(s) delivered; engine-scaffolded — edit or merge before commit; see templates/CHANGELOG.md v0.37.0)
 
 - **[2026-12-27]**: chore(tests): bump the `@version` header of one test whose expectations changed, so upgrades can tell the copies apart. No test logic change.
