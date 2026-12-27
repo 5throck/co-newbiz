@@ -36,3 +36,11 @@ Scripts that used a token for the acts above receive `403 human_only`. No schema
 `tests/unit/human-only-routes-token.test.ts` (every listed route, every `DELETE` handler, encoded path,
 open machine paths), `tests/unit/human-only-conditional-token.test.ts`, `scripts/co-newbiz/mcp-coverage.ts`,
 unit tests and audit.
+
+## Owner decision: exclusion and deal-shape verdicts
+
+Long List candidate exclusion and recording the S7 deal-shape verdict require
+a human web session. Use the shared route list to refuse REST bearer tokens
+and delegated MCP callers. Remove both write tools from discovery. Deal-shape
+reads and proposals, competitor registration, and market value-chain link
+registration retain their existing access.
