@@ -6,6 +6,36 @@
         "hooks": [
           {
             "type": "command",
+            "command": "bun $GEMINI_PROJECT_DIR/scripts/hooks/delete-guard.ts --platform gemini",
+            "timeout": 5000
+          }
+        ]
+      },
+      {
+        "matcher": "^(write_file|replace)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bun $GEMINI_PROJECT_DIR/scripts/hooks/gateguard-fact-force.ts --platform gemini",
+            "timeout": 5000
+          }
+        ]
+      },
+      {
+        "matcher": "invoke_agent",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bun $GEMINI_PROJECT_DIR/scripts/hooks/pm-dispatch-gate.ts",
+            "timeout": 5000
+          }
+        ]
+      },
+      {
+        "matcher": "run_shell_command",
+        "hooks": [
+          {
+            "type": "command",
             "command": "bun \"${CLAUDE_PROJECT_DIR:-.}/scripts/hooks/delete-guard.ts\" --platform gemini",
             "timeout": 5000
           }
@@ -34,6 +64,24 @@
     ],
     "SessionStart": [
       {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "git config core.hooksPath .githooks",
+            "statusMessage": "Configuring git hooks..."
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bun $GEMINI_PROJECT_DIR/scripts/hooks/pm-role-bootstrap.ts",
+            "timeout": 8000
+          }
+        ]
+      },
+      {
         "type": "command",
         "command": "git config core.hooksPath .githooks",
         "statusMessage": "Configuring git hooks..."
@@ -49,6 +97,16 @@
       }
     ],
     "AfterTool": [
+      {
+        "matcher": "^(write_file|replace)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bun $GEMINI_PROJECT_DIR/scripts/hooks/post-write-lifecycle-check.ts --platform gemini",
+            "timeout": 5000
+          }
+        ]
+      },
       {
         "matcher": "write_file|replace_file_content|multi_replace_file_content",
         "hooks": [

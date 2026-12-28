@@ -240,8 +240,8 @@ bun run <alias>                     # via package.json alias (preferred for CI)
 | `helpers/security-validator.ts` | L0 | 1.3.0 | active | —| —| L0+L1 | —|
 | `helpers/pm-md-parser.ts` | L0 | 1.2.0 | active | —| —| L0+L1 | —|
 | `helpers/template-utils.ts` | L0 | 1.5.0 | active | —| —| L0+L1 | —|
-| `hooks/gateguard-fact-force.ts` | L0 | 1.3.5 | active | —| —| L0+L1 | —|
-| `hooks/post-write-lifecycle-check.ts` | L0 | 1.3.0 | active | —| —| L0+L1 | —|
+| `hooks/gateguard-fact-force.ts` | L0 | 1.6.0 | active | —| —| L0+L1 | —|
+| `hooks/post-write-lifecycle-check.ts` | L0 | 1.4.1 | active | —| —| L0+L1 | —|
 | `hooks/pre-commit.ts` | L0 | 1.16.0 | active | —| —| L0+L1 | —|
 | `hooks/pre-push.ts` | L0 | 1.11.0 | active | — | —| L0+L1 | —|
 | `lib/auth.ts` | L0 | 1.1.0 | active | —| —| L0+L1 | —|
@@ -320,7 +320,7 @@ bun run <alias>                     # via package.json alias (preferred for CI)
 | `tests/deploy-readme-patch.test.ts` | co-newbiz | 1.0.2 | active | —| —| L3-only (project-local bun:test unit tests for patchReadmePagesUrl() in handbook/deploy-handbook.ts) | —|
 | `resolve-variants.ts` | L0 | 1.0.3 | active | —| —| L0+L1 | —|
 | `validate-variant-readiness.ts` | L0 | 3.2.0 | active | —| —| L0+L1 | —|
-| `validate-templates.ts` | L0 | 1.103.0 | active | — | —| L0+L1 | —|
+| `validate-templates.ts` | L0 | 1.104.0 | active | — | —| L0+L1 | —|
 | `helpers/upgrade-versions.ts` | L0+L1 | 1.3.0 | active | —| —| L0+L1 | —|
 | `lib/propagation-map-schema.ts` | L0 | 1.3.0 | active | —| —| L0+L1 | —|
 | `lib/constitution-scrub.ts` | L0 | 1.3.2 | active | —| —| L0+L1 | —|
@@ -344,7 +344,7 @@ bun run <alias>                     # via package.json alias (preferred for CI)
 | `validate-process.ts` | L0 | 1.0.0 | active | — | —| L0+L1 | —|
 | `validate-raci.ts` | L0 | 1.2.1 | active | — | —| L0+L1 | —|
 | `lib/dependency-guard.ts` | L0 | 1.0.2 | active | — | —| L0+L1 | —|
-| `lib/upgrade-policy.ts` | L0 | 1.71.1 | active | — | —| L0+L1 | —|
+| `lib/upgrade-policy.ts` | L0 | 1.72.0 | active | — | —| L0+L1 | —|
 | `helpers/golden-reference-loader.ts` | L0 | 1.1.0 | active | —| —| L0+L1 | —|
 | `helpers/mirror-hygiene.ts` | L0 | 1.0.0 | active | — | —| L0+L1 | —|
 | `helpers/registries/capability-registry.ts` | L0 | 1.1.0 | active | —| —| L0+L1 | —|
@@ -374,7 +374,7 @@ bun run <alias>                     # via package.json alias (preferred for CI)
 | `helpers/gitleaks-merge.ts` | L0+L1 | 1.1.0 | active | — | — | L0+L1 | — |
 | `helpers/registry-append.ts` | L0+L1 | 1.2.0 | active | — | — | L0+L1 | — |
 | `hooks/codex-user-prompt-gate.ts` | L0 | 1.0.0 | active | — | —| L0+L1 | —|
-| `hooks/pm-dispatch-gate.ts` | L0 | 1.3.1 | active | — | —| L0+L1 | —|
+| `hooks/pm-dispatch-gate.ts` | L0 | 1.4.0 | active | — | —| L0+L1 | —|
 | `render-commands.ts` | L0+L1 | 1.1.0 | active | — | — | L0+L1 | — |
 | `helpers/variant-context.ts` | L0+L1 | 1.0.0 | active | — | — | L0+L1 | — |
 | `lib/platform-skeleton-merge.ts` | L0 | 1.3.0 | active | — | —| L0+L1 | —|
@@ -386,7 +386,7 @@ bun run <alias>                     # via package.json alias (preferred for CI)
 | `helpers/spec-header-consistency.ts` | L0+L1 | 1.0.0 | active | — | —| L0+L1 | —|
 | `lib/generator-manifest.ts` | L0 | 1.0.0 | active | — | —| L0+L1 | —|
 | `route-audit-scan.ts` | L0 | 1.0.1 | active | — | —| L0+L1 | —|
-| `lib/hook-dedupe.ts` | L0 | 1.4.0 | active | — | —| L0+L1 | —|
+| `lib/hook-dedupe.ts` | L0 | 1.5.0 | active | — | —| L0+L1 | —|
 | `helpers/hub-topology.ts` | L0+L1 | 1.2.0 | active | — | —| L0+L1 | —|
 | `hooks/agent-model-gate.ts` | L0 | 1.3.1 | active | — | —| L0+L1 | —|
 | `external-deps.ts` | L0 | 1.3.1 | active | — | —| L0+L1 | —|
@@ -394,11 +394,11 @@ bun run <alias>                     # via package.json alias (preferred for CI)
 | `helpers/audit-hook-sweep.ts` | L0 | 1.1.0 | active | — | —| L0+L1 | —|
 | `helpers/memory-union-verify.ts` | L0+L1 | 1.10.0 | active | — | —| L0+L1 | —|
 | `helpers/ticket-drift.ts` | L0+L1 | 1.3.2 | active | — | —| L0+L1 | —|
-| `hooks/delete-guard.ts` | L0 | 1.2.1 | active | — | —| L0+L1 | —|
+| `hooks/delete-guard.ts` | L0 | 1.3.0 | active | — | —| L0+L1 | —|
 | `lib/external-deps.ts` | L0 | 1.12.2 | active | — | —| L0+L1 | —|
 | `lib/fleet.ts` | L0 | 1.4.0 | active | — | —| L0+L1 | —|
 | `lib/git-aware-scan.ts` | L0 | 1.1.0 | active | — | —| L0+L1 | —|
-| `lib/trail-block-parity.ts` | L0 | 1.1.0 | active | — | —| L0+L1 | —|
+| `lib/trail-block-parity.ts` | L0 | 1.2.0 | active | — | —| L0+L1 | —|
 | `detect-backport.ts` | L0 | 1.1.0 | active | — | —| L0+L1 | —|
 | `generate-skill-lifecycle-records.ts` | L0 | 1.5.2 | active | — | —| L0+L1 | —|
 | `lib/country-scoped-agents.ts` | L0 | 1.2.0 | active | — | —| L0+L1 | —|
