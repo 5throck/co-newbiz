@@ -6,6 +6,7 @@ lang_reason: source-material
 All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
+- **[2026-12-29]**: chore(deps): **safe minor/patch refresh** — root + `app/web-next` `marked` 18.4.4 → 18.4.5 (patch), root `js-yaml` 5.6.1 → 5.6.2 (patch), `app/web-next` `unpdf` 3.1.0 → 3.1.1 (patch), and `app/web-next` overrides `cross-spawn` 7.1.1 → 7.1.2 and `effect` 3.22.1 → 3.22.6 (transitive patch alignments; no major jumps). Lockfiles refreshed; only the five target packages changed. Verified: `bun install --frozen-lockfile` (root + app), `bun audit` clean (root 135 packages, app 340 packages, mcp 91 packages), `typecheck:core`, `typecheck:baseline`, `typecheck:web`, `bun scripts/audit.ts`, `db:prisma-check`, Prisma generate, `app/web-next` build, and 12 targeted markdown/wiki/library/glossary/Prisma test files (126 tests) pass.
 - **[2026-12-27]**: chore(upgrade): template sync v0.37.0 adjudications — adopt-template `.github/workflows/ci.yml` (marker U-20261223-001 superseded, PROJECT-JOBS kept), `scripts/hooks/pre-push.ts` 1.11.0 (`--isolate`), `scripts/helpers/audit-hook-sweep.ts` 1.1.0 and `PROMOTION_CHECKLIST.md` (keep revoked). Design Gate: EXEMPT E5 (engine-scaffolded template sync).
 - **[2026-12-26]**: chore(upgrade): template sync v0.37.0 (52 file(s) delivered; engine-scaffolded — edit or merge before commit; see templates/CHANGELOG.md v0.37.0)
 
