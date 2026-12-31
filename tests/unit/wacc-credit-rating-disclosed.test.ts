@@ -7,7 +7,7 @@
  * injected through the runner's test hooks - no live call.
  */
 import { testDataPath } from "../helpers/test-data-path.ts";
-import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, describe, expect, setSystemTime, test } from "bun:test";
 import { testPassword } from "../helpers/test-password.ts";
 import { existsSync, rmSync } from "node:fs";
 
@@ -36,6 +36,7 @@ const { CREDIT_RATING_COLLECT_JOB_KEY, creditRatingCollectionIdle, setCreditRati
   "../../app/web-next/lib/credit-rating-collection-runner.ts"
 );
 
+setSystemTime(new Date("2026-06-15T12:00:00Z"));
 const NOW = new Date().toISOString();
 const TODAY = seoulToday(new Date());
 /** A date `months` before today, as YYYY-MM-DD / YYYY.MM.DD. */
@@ -251,6 +252,7 @@ afterEach(() => {
 });
 
 afterAll(() => {
+  setSystemTime();
   resetDb();
   for (const s of ["", "-wal", "-shm"]) if (existsSync(TEST_DB_PATH + s)) rmSync(TEST_DB_PATH + s);
   for (const [k, v] of Object.entries(ENV_ORIGINALS)) {

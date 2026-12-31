@@ -11,7 +11,9 @@ import { existsSync, rmSync } from "node:fs";
 import { ulid } from "../../db/lib/ulid.ts";
 
 const TEST_DB_PATH = testDataPath("test-gate-aging-track.sqlite");
-const NOW = "2026-10-21T10:00:00Z";
+const BASE_MS = Date.now();
+const daysAgoIso = (days: number) => new Date(BASE_MS - days * 86_400_000).toISOString();
+const NOW = daysAgoIso(5);
 // CO_NEWBIZ_DB_PATH must be set BEFORE the db client module loads —
 // db/client.ts resolves DEFAULT_DB_PATH at import time (review 2026-10-22 L3:
 // the former beforeAll assignment was a no-op after the static import).
@@ -44,7 +46,7 @@ beforeAll(() => {
   );
   db.run(
     "INSERT INTO gate_decision (id, entity_type, entity_id, gate, decision, rationale, decided_by, decided_at) VALUES (?,?,?,?,?,?,?,?)",
-    [ulid(), "opportunity", oppBf, "pre_fs", "hold", "보류", "test", "2026-10-01T00:00:00Z"],
+    [ulid(), "opportunity", oppBf, "pre_fs", "hold", "보류", "test", daysAgoIso(4)],
   );
 
   // Greenfield opportunity: route_decision says greenfield.
@@ -62,7 +64,7 @@ beforeAll(() => {
   );
   db.run(
     "INSERT INTO gate_decision (id, entity_type, entity_id, gate, decision, rationale, decided_by, decided_at) VALUES (?,?,?,?,?,?,?,?)",
-    [ulid(), "opportunity", oppGf, "pre_fs", "hold", "보류", "test", "2026-10-02T00:00:00Z"],
+    [ulid(), "opportunity", oppGf, "pre_fs", "hold", "보류", "test", daysAgoIso(3)],
   );
 
   // Project hold: track lives on md_project itself.
@@ -75,7 +77,7 @@ beforeAll(() => {
   ]);
   db.run(
     "INSERT INTO gate_decision (id, entity_type, entity_id, gate, decision, rationale, decided_by, decided_at) VALUES (?,?,?,?,?,?,?,?)",
-    [ulid(), "project", projectId, "dd", "hold", "보류", "test", "2026-10-03T00:00:00Z"],
+    [ulid(), "project", projectId, "dd", "hold", "보류", "test", daysAgoIso(2)],
   );
 
   // Opportunity with no route_decision at all: track stays null.
@@ -89,7 +91,7 @@ beforeAll(() => {
   ]);
   db.run(
     "INSERT INTO gate_decision (id, entity_type, entity_id, gate, decision, rationale, decided_by, decided_at) VALUES (?,?,?,?,?,?,?,?)",
-    [ulid(), "opportunity", oppNone, "screening", "hold", "보류", "test", "2026-10-04T00:00:00Z"],
+    [ulid(), "opportunity", oppNone, "screening", "hold", "보류", "test", daysAgoIso(2)],
   );
 });
 
