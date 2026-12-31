@@ -4,6 +4,7 @@
 
 | Date | Summary |
 |------|---------|
+| [2026-12-31](2026-12-31.md) | chore(deps): upgrade co-newbiz web-next to TypeScript 7 |
 | [2026-12-29](2026-12-29.md) | chore(co-newbiz): upgrade template to 0.37.0 |
 | [2026-12-27](2026-12-27.md) | chore(tests): bump two test version headers |
 | [2026-12-26](2026-12-26.md) | fix(web): require a human session to record gate decisions |

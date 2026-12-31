@@ -48,8 +48,8 @@ function nowParts(): { iso: string; month: string } {
 
 function priorMonthIso(): string {
   const d = new Date();
-  d.setUTCMonth(d.getUTCMonth() - 1);
-  return d.toISOString();
+  const prior = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - 1, 15, 12, 0, 0));
+  return prior.toISOString();
 }
 
 function addBudgetTables(db: Database): void {
