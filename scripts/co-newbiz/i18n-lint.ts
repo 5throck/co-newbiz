@@ -74,7 +74,7 @@ import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "
 import { join, resolve } from "node:path";
 // TypeScript 5.9 compiler API lives under app/web-next/node_modules (same
 // path import as locale-union-lint.ts / prompt-literal-lint.ts).
-import ts from "../../app/web-next/node_modules/typescript/lib/typescript.js";
+import ts from "../../app/web-next/node_modules/typescript-legacy/lib/typescript.js";
 import localeRegistry from "../../app/web-next/i18n/locales.json";
 import { escapeRegExp } from "../../app/web-next/lib/text-sanitize.ts";
 

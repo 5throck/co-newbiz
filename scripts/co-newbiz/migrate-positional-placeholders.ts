@@ -42,7 +42,7 @@ import { extname, join, relative } from "node:path";
 // TypeScript 5.9 compiler API lives under app/web-next/node_modules (the root
 // devDependency is TypeScript 7, whose classic compiler API is not exposed);
 // same path import as locale-union-lint.ts / locale-format-lint.ts.
-import ts from "../../app/web-next/node_modules/typescript/lib/typescript.js";
+import ts from "../../app/web-next/node_modules/typescript-legacy/lib/typescript.js";
 
 interface DynamicCallSite {
   file: string;
